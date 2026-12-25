@@ -134,7 +134,7 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = true }, { shop = true })
+            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = true }, { shop = true })
             g.sight?.let { s -> Sight(s) }
             // what was just found or caught, for a few seconds
             (g.caught.ifEmpty { g.egg?.let { e -> tr(e.en, e.tr) } ?: "" }).takeIf { it.isNotEmpty() }?.let { n -> Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 13.dp, vertical = 7.dp)) }
@@ -165,6 +165,7 @@ object StreetGame {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
             if (g.indoors && wares) Round(44, shop) { MapGlyph("work", Color.White, 21.dp) }
+            if (g.mine) Round(44, { g.ask { g.furnish(true) } }) { MapGlyph("sofa", Color.White, 23.dp) }
             if (g.dresser) Round(44, { g.dressUp(true) }) { MapGlyph("hanger", Color.White, 22.dp) }
             Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
         // ---- aboard: the line's stops, the next one lit
@@ -202,7 +203,7 @@ object StreetGame {
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "reel" -> PIcon("close", Color.White, 23.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
-                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
+                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "sleep" -> MapGlyph("hotel", ink, 31.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
     private fun glyph(k: String) = when (k) { "restaurant" -> "food"; "cafe" -> "cafe"; "market", "shop" -> "market"; "pharmacy" -> "pharmacy"; "hotel" -> "hotel"; "hospital" -> "hospital"; "home" -> "home"; "" -> "road"; "bus" -> "bus"; "ferry" -> "ferry"; else -> "city" }
 

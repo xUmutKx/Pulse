@@ -91,7 +91,40 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun through(f: () -> Unit) { if (then == null) { then = f; fadeTo = 0f } }
 
     fun goIn(d: SDoor, level: Int = 0) = through { luck = kotlin.random.Random.nextInt(1000); door = d; enterRoom(level); x = room!!.w / 2; y = .8f; yaw = 0f; head = 0f; pitch = -4f }
-    private fun enterRoom(level: Int) { val r = StreetRooms.make(door!!, level, light.night, luck); floor = level; room = r; roomNew = true; stocked = StreetMarket.stamp; vx = 0f; vy = 0f; sat = null; pose = 0; goal = null; indoors = true; glide = null; life.inside = true }
+    /** The key of the house one stands in when it is one's own, or null. */ private var deed: String? = null; /** In a hotel's room that was paid for. */ private var guest = false
+    /** Hours slept, on top of the real ones. */ private var slept = 0f
+    var mine by mutableStateOf(false); private set
+    /** The house is being furnished; [carried] is what one holds. */ var decor by mutableStateOf(false); private set; var carried by mutableStateOf<SPiece?>(null); private set; var steady by mutableStateOf(false); private set
+    private var carryNew = false; private var carryBuf: Buf? = null; private var carryWas: SPiece? = null
+    private fun inside(d: SDoor, level: Int): SRoom { if (guest) return StreetHomes.make(d, level, light.night, luck, inn = true); val h = if (d.kind == "home") set.errands.homeAt(this, d) else null; if (h == null) { deed = null; mine = false; return StreetRooms.make(d, level, light.night, luck) }
+        val k = "%.5f,%.5f/%d".format(java.util.Locale.US, h.lat, h.lon, level); deed = k; mine = true; val o = set.errands.rooms.of(k); return StreetHomes.make(d, level, light.night, luck, own = true, bare = o.bare).also { StreetFurnish.fill(it, o.l) } }
+    private fun again() { val d = door ?: return; room = inside(d, floor); roomNew = true }
+    private fun stuff() = deed?.let { set.errands.rooms.of(it) }
+    fun furnish(on: Boolean) { if (on && !mine) return; if (!on) letGo(); decor = on; if (on && sat != null) stand() }
+    /** Takes a new piece into the hands; it is paid for once it stands. */
+    fun hold(f: SFurn) { letGo(); carried = SPiece(f, x, y, Math.floorMod(Math.round(-yaw / 15f), 24)).also { it.fresh = true }; carryNew = true }
+    /** Takes up the piece before one's feet. */
+    fun lift() { val h = stuff() ?: return; letGo(); val a = yaw * PI.toFloat() / 180f; val px = x + sin(a) * 1.1f; val py = y + cos(a) * 1.1f; val p = h.l.minByOrNull { hypot(it.x - px, it.y - py) - min(it.f.w, it.f.d) / 2 - (if (it.f.way == 3) .4f else 0f) } ?: return; if (hypot(p.x - px, p.y - py) > 1.7f + max(p.f.w, p.f.d) / 2) return; h.l.remove(p); carried = p; carryWas = SPiece(p.f, p.x, p.y, p.turn, p.tint); carryNew = true; again() }
+    fun swing(n: Int) { carried?.let { it.turn = Math.floorMod(it.turn + n, 24); carryNew = true } }
+    fun dye(c: Int) { carried?.let { it.tint = c; carryNew = true } }
+    /** Lets it stand where it is; false when there is no room or no money. */
+    fun putDown(): Boolean { val p = carried ?: return false; val h = stuff() ?: return false; if (!p.fits) return false; if (p.fresh && !set.errands.pay(p.f.price)) return false; val again = p.fresh; p.fresh = false; h.l += p; carried = null; carryWas = null; set.errands.rooms.keep(); again(); if (again && p.f.way == 0 && p.f.sits == 1) hold(p.f).also { carried?.tint = p.tint; carried?.turn = p.turn }; return true }
+    /** Half of what it cost comes back. */
+    fun sell() { val p = carried ?: return; if (!p.fresh) set.errands.earn(p.f.price / 2); carried = null; carryWas = null; set.errands.rooms.keep() }
+    private fun letGo() { val p = carried ?: return; carried = null; carryWas?.let { w -> stuff()?.l?.add(w); carryWas = null; again() }; if (p.fresh) carryWas = null }
+    val bare get() = stuff()?.bare == true
+    /** Out with everything that came with the house, or in again. */
+    fun clearOut() { val h = stuff() ?: return; h.bare = !h.bare; set.errands.rooms.keep(); again() }
+    private fun carry(r: SRoom) { val p = carried ?: return; val t = p.turn; val z0 = p.z; StreetFurnish.carry(r, p, stuff()?.l ?: return, x, y, yaw); if (p.turn != t || p.z != z0) carryNew = true; steady = p.fits }
+    private fun carried(q: Prog) { val p = carried ?: return; if (carryNew) { carryNew = false; drop(carryBuf); val m = SMesh(1 shl 12); val s = SPiece(p.f, 0f, 0f, p.turn, p.tint); StreetFurnish.build(s, m, null); carryBuf = buf(m) }; put(q, p.x, p.y, 0f, p.z + (if (p.fits) 0f else .12f + .03f * sin(time * 5f))); draw(carryBuf); put(q, 0f, 0f, 0f) }
+    val stock get() = stuff()?.l?.size ?: 0
+    fun picture(name: String) = photos(name)
+    /** Those who are in the room now. */ fun guests(): List<SActor> = room?.actors ?: emptyList()
+    /** A room for the night. */
+    private fun checkIn() { if (!set.errands.take(com.umutk.pulse.tr("Hotel room", "Otel odası"), 85)) return; through { guest = true; luck = kotlin.random.Random.nextInt(1000); enterRoom(0); x = room!!.w / 2; y = .8f; yaw = 0f; head = 0f } }
+    private fun sleep() = through { val h = hour(); if (set.hour >= 0) set.hour = 8f else slept = ((slept + 32f - h) % 24f); if (sat != null) stand() }
+
+    private fun enterRoom(level: Int) { carried = null; carryWas = null; val r = inside(door!!, level); floor = level; room = r; roomNew = true; stocked = StreetMarket.stamp; vx = 0f; vy = 0f; sat = null; pose = 0; goal = null; indoors = true; glide = null; life.inside = true }
     fun ride(up: Boolean) = rideTo((if (room != null) floor else floorNow) + if (up) 1 else -1)
     /** The lift, to the floor [n]. */
     fun rideTo(n: Int) { val r = room ?: run { hoist(n); return }; if (n == floor || n !in 0 until r.floors) return; through { if (r.storey == 0f) luck = kotlin.random.Random.nextInt(1000); enterRoom(n); x = room!!.lx; y = .8f; yaw = 0f; head = 0f } }
@@ -102,7 +135,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** Those who stand on the moving stairs. */
     private fun riders(p: Prog, r: SRoom) { for ((i, g) in r.rides.withIndex()) { val l = abs(g[2] - g[1]); for (k in 0 until 3) { val h = StreetShapes.mix(luck + i, k); if (h % 3 == 0) continue; val s = (time * StreetMall.PACE / l + k / 3f + h % 20 / 100f) % 1f; if (glide != null && abs(s - glideS) < .09f && glide!![0] == g[0] && g[3] == 0f) continue; val c = StreetMall.climb(if (g[4] > g[3]) s else 1f - s); val z0 = min(g[3], g[4]); person(p, h % 7, StreetRooms.TOPS[h / 7 % StreetRooms.TOPS.size], StreetRooms.LOWS[h / 11 % StreetRooms.LOWS.size], g[0] + (if (h % 2 == 0) .2f else -.2f), g[1] + (g[2] - g[1]) * s, if (g[2] > g[1]) 0f else 180f, z0 + StreetMall.H * c + .02f, 0f, 0f, 0, 1f) } } }
     var floors by mutableIntStateOf(0); var floorNow by mutableIntStateOf(0)
-    fun goOut() { if (sea != null) { surfaced(); return }; val d = door ?: return; through { room = null; door = null; indoors = false; life.inside = false; at[0] = d.x + d.nx * .9f; at[1] = d.y + d.ny * .9f; life.body(at, .3f); x = at[0]; y = at[1]; yaw = Math.toDegrees(atan2(d.nx, d.ny).toDouble()).toFloat(); head = yaw; vx = 0f; vy = 0f; sat = null; pose = 0 } }
+    fun goOut() { if (sea != null) { surfaced(); return }; val d = door ?: return; if (guest) { through { guest = false; enterRoom(0); x = room!!.w / 2; y = .9f; yaw = 0f; head = 0f }; return }; through { mine = false; deed = null; decor = false; carried = null; carryWas = null; room = null; door = null; indoors = false; life.inside = false; at[0] = d.x + d.nx * .9f; at[1] = d.y + d.ny * .9f; life.body(at, .3f); x = at[0]; y = at[1]; yaw = Math.toDegrees(atan2(d.nx, d.ny).toDouble()).toFloat(); head = yaw; vx = 0f; vy = 0f; sat = null; pose = 0 } }
     /** Five quick taps on the jump button: one flies; five more: one comes down. */
     var flying = false; private set
     private var taps = 0; private var tapAt = 0L; private var hop = 0f; private var rise2 = 0f
@@ -179,11 +212,12 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         routeAt = best
     }
     /** The round button. */
-    fun use() { hall?.let { h -> if (act == "sit") sitBelow(h) else if (act == "stand") riseBelow(h); return }; if (tackle != null) { tackle?.pull(); return }; when (act) { "dig", "strum", "zoom" -> work(); "fish" -> fish(); "dive" -> dive(); "rise" -> surfaced(); "in" -> nearDoor()?.let { goIn(it) }; "out" -> goOut(); "car" -> (life.near(x, y) ?: bridgeCar())?.let { getIn(it) }; "leave" -> getOut(); "stop" -> stop = nearStop(); "sit" -> nearSeat()?.let { sit(it) }; "stand" -> stand(); "board" -> near(1.6f)?.let { if (life.seats.stands(it)) board(it) else life.seats.hail(it) }; "off", "ring" -> alight(); "under" -> nearMouth()?.let { goUnder(it) }; "aboard" -> fleet?.offer(x, y)?.let { getAboard(it) }; "ashore" -> goAshore() } }
+    fun use() { hall?.let { h -> if (act == "sit") sitBelow(h) else if (act == "stand") riseBelow(h); return }; if (tackle != null) { tackle?.pull(); return }; when (act) { "dig", "strum", "zoom" -> work(); "fish" -> fish(); "dive" -> dive(); "rise" -> surfaced(); "in" -> nearDoor()?.let { goIn(it) }; "out" -> goOut(); "car" -> (life.near(x, y) ?: bridgeCar())?.let { getIn(it) }; "leave" -> getOut(); "stop" -> stop = nearStop(); "sit" -> (room?.let { roomSeat(it) } ?: nearSeat())?.let { sit(it) }; "sleep" -> if (guest || mine) sleep() else checkIn(); "stand" -> stand(); "board" -> near(1.6f)?.let { if (life.seats.stands(it)) board(it) else life.seats.hail(it) }; "off", "ring" -> alight(); "under" -> nearMouth()?.let { goUnder(it) }; "aboard" -> fleet?.offer(x, y)?.let { getAboard(it) }; "ashore" -> goAshore() } }
     fun use2() { if (act2 == "reel") { reelIn(); return }; if (hall != null) { if (act2 == "line") change(); return }; crew?.let { q -> if (act2 == "stand") rise(q) else seatNear(q).let { i -> if (i >= 0) { q.seat = i; for (k in 0..2) q.at[k] = q.craft.deck.seats[i * 4 + k] } }; return }; val r = life.ride; when (act2) { "sit" -> if (r != null) life.seats.seat(r).let { if (it >= 0) life.seats.sit(r, it) }; "stand" -> if (r != null) life.seats.rise(r); "hail" -> near(26f)?.let { life.seats.hail(it) } } }
     private fun near(reach: Float) = life.seats.near(x, y, reach)
     private fun nearDoor() = world?.doors?.filter { hypot(it.x - x, it.y - y) < 2.4f }?.minByOrNull { hypot(it.x - x, it.y - y) }
     private fun nearStop() = world?.stops?.filter { hypot(it.x - x, it.y - y) < 4.5f }?.minByOrNull { hypot(it.x - x, it.y - y) }
+    private fun roomSeat(r: SRoom) = r.seats.minByOrNull { hypot(it.x - x, it.y - y) }?.takeIf { s -> !decor && hypot(s.x - x, s.y - y) < 1.05f && r.actors.none { hypot(it.x - s.x, it.y - s.y) < .45f } }
     private fun nearSeat() = world?.seats?.firstOrNull { s -> hypot(s.x - x, s.y - y) < 1.3f && life.men.none { it.seated && hypot(it.x - s.x, it.y - s.y) < .5f } }
 
     /** A tap at [u],[v] (0 to 1 from the top left): goes there, opens the door there, gets into that car, asks that stop, greets that person. */
@@ -235,7 +269,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val w0 = world; val over = r == null && car == null && life.ride == null && crew == null && aloft == null && z < .4f && hop <= 0f && w0 != null && w0.wet(x, y); sunk += ((if (over) 1f else 0f) - sunk) * min(1f, dt * 5f); if (sunk < .004f) sunk = 0f; if (over) phase += dt * 1.6f; flow += ((if (hypot(vx, vy) > .5f) 1f else 0f) - flow) * min(1f, dt * 4f)
         // a car stops at the edge of the water
         if (car != null && w0 != null && aloft == null && w0.wet(car.x + sn(car.head) * car.hl * (if (car.v < 0) -1f else 1f), car.y + cs(car.head) * car.hl * (if (car.v < 0) -1f else 1f))) { if (!wasX.isNaN()) { car.x = wasX; car.y = wasY; x = wasX; y = wasY }; car.v *= -.25f } else if (car != null) { wasX = car.x; wasY = car.y } else wasX = Float.NaN
-        if (crew != null) { aloft = null; life.aloft = false; deck = null; deckHigh = 0f } else { onBridge(); onDeck() }; life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else if (sea == null) actors(r, dt)
+        if (crew != null) { aloft = null; life.aloft = false; deck = null; deckHigh = 0f } else { onBridge(); onDeck() }; life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else if (sea == null) { actors(r, dt); if (carried != null) carry(r) }
         // the bus has moved since the walk inside it was taken: the eye goes with where it stands now, or it trails a frame behind and shakes
         life.ride?.let { rd -> val b = rd.car; life.seats.spot(b, rd.x, rd.y, at); x = at[0]; y = at[1]; yaw = wrap(yaw + wrap(b.head - rd.was)); rd.was = b.head; if (wantOff && life.seats.stands(b)) alight() }
         if (life.ride == null) wantOff = false
@@ -255,7 +289,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun tell(run: Float) { tick++; hourNow = hour(); val r = room; val w = world; val c = life.drive; kmh = ((c?.v ?: life.ride?.car?.v ?: 0f).let { abs(it) } * 3.6f).toInt(); riding = life.ride != null || crew != null
         if (hall == null && crew == null && coming.isNotEmpty() && (r != null || c != null)) coming = emptyList(); leap = false
         if (sea != null) { floors = 1; lift = 0; act = "rise"; act2 = ""; place = com.umutk.pulse.tr("Under the sea", "Denizin altı"); kind = "sea"; return }
-        if (r != null) { val d = door!!; floors = r.floors; floorNow = floor; act = if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (r.storey > 0f) "mall" else if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
+        if (r != null) { val d = door!!; floors = r.floors; floorNow = floor; act = if (sat != null) "stand" else if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else if (!guest && d.kind == "hotel" && floor == 0 && abs(x - r.w * .28f) < 2f && y in r.d * .62f - 2.2f..r.d * .62f) "sleep" else if ((mine || guest) && r.beds.any { hypot(it[0] - x, it[1] - y) < 1.75f }) "sleep" else if (roomSeat(r) != null) "sit" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (r.storey > 0f) "mall" else if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
         val cg = cage(); lift = if (cg == null) 0 else { floors = cg.first.m.lifts.size; floorNow = cg.second; (if (cg.second < floors - 1) 1 else 0) or (if (cg.second > 0) 2 else 0) }; if (w == null) return; crew?.let { tellAboard(it); return }; val rd = life.ride; val own = life.drive; if (rd == null && own != null && wheelLine != null) followRoute(own, wheelLine) else if (rd == null && routeNames.isNotEmpty()) routeNames = emptyList(); if (rd != null) { followRoute(rd.car); act = if (life.seats.stands(rd.car)) "off" else "ring"; act2 = if (rd.seat >= 0 && life.seats.walks(rd.car.type)) "stand" else if (rd.seat < 0 && life.seats.seat(rd) >= 0) "sit" else ""; place = life.boards.getOrNull(rd.car.board)?.takeIf { rd.car.line != null }?.let { (it.first + "  " + it.second).trim() } ?: ""; kind = "bus"; return }
         if (tackle != null) { act = "pull"; act2 = "reel"; kind = "sea"; return }; act2 = if (c == null && nearDoor() == null && near(26f)?.let { it.v > .4f && it.hold <= 0f } == true) "hail" else ""
         val fl = fleet?.takeIf { c == null && z < .5f }; val halt = fl?.halt(x, y); if (halt != null) { fl.call(halt, x, y); coming = nexts(fl, halt.way, halt.x, halt.y) } else if (coming.isNotEmpty()) coming = emptyList()
@@ -461,7 +495,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     // ================================================================ drawing
 
     private val chance = java.util.Random().nextInt(SLight.EVES.size); private fun mood() = if (set.hour > -1.5f) -1 else if (set.mood in SLight.EVES.indices) set.mood else chance
-    private fun hour(): Float = if (set.hour >= 0) set.hour else if (set.hour < -1.5f) SLight.evening(mood(), java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR), lat0.toFloat()) else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f) % 24f }
+    private fun hour(): Float = if (set.hour >= 0) set.hour else if (set.hour < -1.5f) SLight.evening(mood(), java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR), lat0.toFloat()) else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f + slept) % 24f }
     /** The clouds an evening lights from below. */ private val EVENING = SWeather(1, 0f, .40f, .72f, 3f, 1.4f, 26000f, 0f)
     private var light = SLight.of(12f, 150, 41f, 0, 0f); private var lightKey = ""
     /** A model on the graphics chip; its last [see] corners are glass one sees through, drawn after everything else. */
@@ -573,7 +607,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         blob = buf(SMesh(64).apply { quad(-1f, -1f, .03f, 1f, -1f, .03f, 1f, 1f, .03f, -1f, 1f, .03f, 0, K.SHADE, 0f, 0f, 1f, 1f) })
         glGenBuffers(1, one, 0); tri = one[0]; glBindBuffer(GL_ARRAY_BUFFER, tri); val q = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()); q.asFloatBuffer().put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)); glBufferData(GL_ARRAY_BUFFER, 24, q, GL_STATIC_DRAW)
         for (q in famous) { q.near = null; q.far = null; q.made = null; q.asked = false }; hulls.fill(null); hullsAsked.fill(false); stopsBuf = null; stopsTex = 0; fleet?.stale = true; hallBuf = null; hallKey = ""; hallWant = ""; bore = null; boreOf = -1; hallTex = 0; hallSaid = ""; eggBuf.clear()
-        glowTex = 0; ground = null; pools = null; solid = null; far = null; horizon = null; roomBuf = null; airBuf = null; roomNew = room != null; stage.clear(); staged = null; signs = 0; picTex = 0; shadowTex = 0; picW = 0; shX = 1e9f; last = 0L
+        glowTex = 0; ground = null; pools = null; solid = null; far = null; horizon = null; roomBuf = null; airBuf = null; carryBuf = null; carryNew = true; roomNew = room != null; stage.clear(); staged = null; signs = 0; picTex = 0; shadowTex = 0; picW = 0; shX = 1e9f; last = 0L
         // the drawing surface was lost with the town in it (its corners are let go once drawn): built again from the phone's copy
         if (world != null || !busy) load(world?.cx ?: x, world?.cy ?: y) }
     override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { vw = w; vh = h; picW = 0 }
@@ -594,7 +628,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** The sheet of what is on sale, put on the chip whenever there is a newer one; the shop one stands in is stocked again with it. */
     private fun stock() { val n = StreetMarket.stamp; if (n == shopStamp || room == null) return; val b = StreetMarket.sheet ?: return; val first = shopTex == 0; shopStamp = n; if (first) { glGenTextures(1, one, 0); shopTex = one[0] }; glBindTexture(GL_TEXTURE_2D, shopTex); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f); on(11, shopTex)
-        if (stocked != n) { stocked = n; door?.let { d -> room = StreetRooms.make(d, floor, light.night, luck); roomNew = true } } }
+        if (stocked != n) { stocked = n; door?.let { d -> if (sea == null) again() } } }
     private var stocked = 0
     private fun on(unit: Int, t: Int) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_2D, t); glActiveTexture(GL_TEXTURE0) }
     /** The sky as a mirror sees it: whole when the light has changed, else a strip a frame. */
@@ -818,7 +852,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     private fun inRoom(p: Prog, r: SRoom, l: SLight) { val d = door!!; val n = min(8, r.panes.size / 6); val a = FloatArray(32); val zs = FloatArray(16); for (i in 0 until n) { for (j in 0..3) a[i * 4 + j] = r.panes[i * 6 + j]; zs[i * 2] = r.panes[i * 6 + 4]; zs[i * 2 + 1] = r.panes[i * 6 + 5] }; glUniform1f(p["uStorey"], r.storey); if (r.storey > 0f) glUniform3f(p["uGlowAt"], r.floor + d.b.seed % 50 * 10f, 0f, 1f)
         val fx = -d.nx; val fy = -d.ny; var u = l.sun[0] * fy - l.sun[1] * fx; var v = l.sun[0] * fx + l.sun[1] * fy; if (abs(u) < .02f) u = .02f; if (abs(v) < .02f) v = .02f
-        glUniform4fv(p["uPane"], 8, a, 0); glUniform2fv(p["uPaneZ"], 8, zs, 0); glUniform1f(p["uPanes"], n.toFloat()); glUniform3f(p["uRay"], u, v, max(.18f, l.sun[2])); glEnable(GL_DEPTH_TEST); draw(roomBuf)
+        glUniform4fv(p["uPane"], 8, a, 0); glUniform2fv(p["uPaneZ"], 8, zs, 0); glUniform1f(p["uPanes"], n.toFloat()); glUniform3f(p["uRay"], u, v, max(.18f, l.sun[2])); glEnable(GL_DEPTH_TEST); draw(roomBuf); if (carried != null) carried(p)
         if (sea != null) shoals(p); for (q in r.actors) person(p, q.who, q.tint, q.tint2, q.x, q.y, q.head, q.z, q.phase, if (q.walking) 1.1f else 0f, q.pose, q.size); riders(p, r); if (r.air != null && airBuf != null) { put(p, 0f, 0f, 0f); glEnable(GL_BLEND); glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); glDepthMask(false); draw(airBuf); glDepthMask(true); glDisable(GL_BLEND) } }
 
     private fun camera(r: SRoom?) { val rd = life.ride; val car = life.drive ?: rd?.car; val f = set.first; val hold = if (car != null) (if (f) 0f else car.hl * 1.5f + 3f) else if (f) 0f else if (sea != null) 3.6f else if (closet > 0) (if (closet == 2) 1.05f else if (r != null) 2.6f else 3.2f) else if (r != null) 2.1f else if (vw > vh) 4.1f else 3.6f; val cr = crew; val a = yaw; val e = if (closet > 0) pitch.coerceIn(-28f, 14f) else pitch.coerceIn(-70f, 70f); val ce = cs(e); val se = sn(e)

@@ -36,9 +36,9 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     /** The words one can answer with now, by who asked. */ var replies by mutableStateOf<Pair<String, List<String>>?>(null); private set
     private val dug: MutableSet<String> = (sp.getString("sg_dug", "") ?: "").split(',').filter { it.isNotEmpty() }.toMutableSet()
 
-    private enum class Kind { PARCEL, SHOPPING, LIFT, FISH, PHOTO, CAR, SHIFT, BUSK, RING }
+    private enum class Kind { PARCEL, SHOPPING, LIFT, FISH, PHOTO, CAR, SHIFT, BUSK, RING, LAUNDRY, PIZZA, MOVER, FLYERS, WAITER, CLERK, TOUR }
     /** One thing to do: from [a] to [b] (places on the earth), [n] of something, what it pays. */
-    private class Job(val kind: Kind, val who: String, val pay: Int, val a: DoubleArray?, val b: DoubleArray?, val aName: String, val bName: String, val n: Int, val type: Int = -1) { var stage = 0; var done = 0; var secs = 0f; var last = -1 }
+    private class Job(val kind: Kind, val who: String, val pay: Int, val a: DoubleArray?, val b: DoubleArray?, val aName: String, val bName: String, val n: Int, val type: Int = -1) { var stage = 0; var done = 0; var secs = 0f; var last = -1; /** Whom one has been to. */ val met = HashSet<Any>() }
     private var job: Job? = null; private var offer: Job? = null; private var offerAge = 0f
     private var house: SHome? = null; private var houseAge = 0f
     private var next = 25f; private var nextHouse = 160f; private var rent = 0f; private val rnd = Random(System.nanoTime())
@@ -61,6 +61,10 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     /** What was bought in the shops, the newest first: its name and what it cost. */
     var things by mutableStateOf((sp.getString("sg_things", "") ?: "").split('\n').filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }); private set
     fun take(name: String, price: Int): Boolean { if (money < price) return false; money -= price; things = (listOf(name.replace('\t', ' ').replace('\n', ' ') to "₺%,d".format(price)) + things).take(120); sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply(); save(); return true }
+    /** What stands in the player's houses. */ val rooms = SHouse(sp)
+    fun pay(n: Int): Boolean { if (money < n) return false; money -= n; save(); return true }
+    /** The player's own house behind this door. */
+    fun homeAt(g: StreetPlay, d: SDoor): SHome? { val p = earth(g, d.x + d.nx * 1.2f, d.y + d.ny * 1.2f); return homes.firstOrNull { abs(it.lat - p[0]) < 3e-5 && abs(it.lon - p[1]) < 4e-5 } }
     fun earn(n: Int) { money = (money + n).coerceAtLeast(0); save() }
 
     // ---------------------------------------------------------------- told by the game
@@ -78,7 +82,7 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     private fun at(g: StreetPlay, p: DoubleArray) = floatArrayOf(((p[1] - g.lon0) * g.kx).toFloat(), ((p[0] - g.lat0) * g.ky).toFloat())
     private fun far(g: StreetPlay, p: DoubleArray): Float { val q = at(g, p); return hypot(q[0] - g.x, q[1] - g.y) }
     /** The place the next step is at, for the little map. */
-    fun target(g: StreetPlay): FloatArray? = job?.let { j -> (if (j.stage == 0) j.a ?: j.b else j.b)?.let { at(g, it) } }
+    fun target(g: StreetPlay): FloatArray? = job?.let { j -> (if (j.stage != 1) j.a ?: j.b else j.b)?.let { at(g, it) } }
 
     // ---------------------------------------------------------------- the words
     private val names get() = tr("Alice,Tom,Nora,Sam,Grace,Leo,Ruth,Ben,Clara,Max", "Ayşe,Kemal,Zeynep,Murat,Elif,Hasan,Fatma,Can,Derya,Okan").split(',')
@@ -90,17 +94,27 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     private fun call(w: SWorld, d: SDoor): String { val kind = StreetWorld.kindName(d.kind); if (d.name.isNotBlank()) return d.name; var bd = 30f; var n = ""; for (r in w.roads) if (r.name.isNotBlank()) { val q = StreetShapes.near(r.p, d.x, d.y); if (q < bd) { bd = q; n = r.name } }; return if (n.isEmpty()) kind else "$n, " + kind.lowercase() }
     private fun earth(g: StreetPlay, x: Float, y: Float) = doubleArrayOf(g.lat0 + y / g.ky, g.lon0 + x / g.kx)
 
+    private val WASH = Regex("laundr|lavander|wash|çamaşır|kuru tem|temizleme|waschsalon|laverie|ランドリー|洗")
     // ---------------------------------------------------------------- what is asked for
-    private fun make(g: StreetPlay): Job? { val w = g.world ?: return null; val who = names[rnd.nextInt(names.size)]
+    private fun make(g: StreetPlay, want: Kind? = null): Job? { val w = g.world ?: return null; val who = names[rnd.nextInt(names.size)]
         fun door(from: Float, to: Float, ok: (SDoor) -> Boolean) = w.doors.filter { ok(it) && hypot(it.x - g.x, it.y - g.y) in from..to }.randomOrNull(rnd)
         fun pt(d: SDoor) = earth(g, d.x + d.nx * 1.2f, d.y + d.ny * 1.2f)
         fun way(a: SDoor, b: SDoor) = hypot(a.x - b.x, a.y - b.y)
-        return when (Kind.entries[rnd.nextInt(Kind.entries.size)]) {
+        return when (want ?: Kind.entries[rnd.nextInt(Kind.entries.size)]) {
             Kind.PARCEL -> { val a = door(15f, 140f) { it.kind == "shop" || it.kind == "office" } ?: return null; val b = door(30f, 220f) { it.kind == "home" && way(it, a) > 40f } ?: return null; Job(Kind.PARCEL, who, 25 + (way(a, b) * .25f).toInt(), pt(a), pt(b), call(w, a), call(w, b), 1) }
             Kind.SHOPPING -> { val a = door(10f, 180f) { it.kind == "market" || it.kind == "pharmacy" || it.kind == "cafe" } ?: return null; val b = door(30f, 220f) { it.kind == "home" && way(it, a) > 30f } ?: return null; Job(Kind.SHOPPING, who, 35 + (way(a, b) * .25f).toInt(), pt(a), pt(b), call(w, a), call(w, b), 1) }
             // only where a car can come close to both doors
             Kind.LIFT -> { fun road(d: SDoor) = w.roads.any { it.cars && StreetShapes.near(it.p, d.x, d.y) < 14f }
             val a = door(20f, 160f) { road(it) } ?: return null; val b = door(40f, 260f) { way(it, a) > 90f && road(it) } ?: return null; Job(Kind.LIFT, who, 40 + (way(a, b) * .35f).toInt(), pt(a), pt(b), call(w, a), call(w, b), 1) }
+            // the dirty things are fetched, washed at the launderette and brought back
+            Kind.LAUNDRY -> { val a = door(12f, 170f) { it.kind == "home" || it.kind == "hotel" } ?: return null; val wash = door(8f, 260f) { it.kind == "shop" && WASH.containsMatchIn(it.name.lowercase()) } ?: door(20f, 220f) { it.kind == "shop" && way(it, a) > 20f } ?: return null; Job(Kind.LAUNDRY, if (a.kind == "hotel") call(w, a) else who, 60 + (way(a, wash) * .5f).toInt(), pt(a), pt(wash), call(w, a), call(w, wash), 12) }
+            Kind.PIZZA -> { val a = door(10f, 170f) { it.kind == "restaurant" || it.kind == "cafe" } ?: return null; val b = door(40f, 260f) { it.kind == "home" && way(it, a) > 50f } ?: return null; Job(Kind.PIZZA, call(w, a), 40 + (way(a, b) * .35f).toInt(), pt(a), pt(b), call(w, a), call(w, b), 45 + (way(a, b) * .9f).toInt()) }
+            Kind.MOVER -> { fun road(d: SDoor) = w.roads.any { it.cars && StreetShapes.near(it.p, d.x, d.y) < 14f }
+                val a = door(15f, 180f) { it.kind == "shop" && road(it) } ?: return null; val b = door(60f, 280f) { it.kind == "home" && way(it, a) > 80f && road(it) } ?: return null; Job(Kind.MOVER, who, 90 + (way(a, b) * .4f).toInt(), pt(a), pt(b), call(w, a), call(w, b), 1) }
+            Kind.FLYERS -> { val a = door(5f, 200f) { it.kind == "shop" || it.kind == "cafe" || it.kind == "restaurant" } ?: return null; Job(Kind.FLYERS, call(w, a), 70, pt(a), null, call(w, a), "", 8) }
+            Kind.WAITER -> { val a = door(5f, 200f) { it.kind == "restaurant" || it.kind == "cafe" } ?: return null; Job(Kind.WAITER, call(w, a), 85, pt(a), null, call(w, a), "", 4) }
+            Kind.CLERK -> { val a = door(5f, 200f) { it.kind == "market" || it.kind == "pharmacy" || it.kind == "shop" } ?: return null; Job(Kind.CLERK, call(w, a), 95, pt(a), null, call(w, a), "", 45) }
+            Kind.TOUR -> { val a = door(10f, 260f) { it.kind == "hotel" } ?: door(10f, 160f) { it.kind == "cafe" } ?: return null; val b = w.buildings.filter { it.name.isNotBlank() && it.name != a.name && hypot(it.mx - a.x, it.my - a.y) in 50f..280f }.randomOrNull(rnd) ?: return null; Job(Kind.TOUR, tr("Tourists", "Turistler"), 80 + (hypot(b.mx - a.x, b.my - a.y) * .3f).toInt(), pt(a), earth(g, b.mx, b.my), call(w, a), b.name, 1) }
             Kind.FISH -> { if (w.water.isEmpty() && !w.sea) return null; val n = 1 + rnd.nextInt(3); Job(Kind.FISH, who, 45 * n, null, null, "", "", n) }
             Kind.PHOTO -> { val b = w.buildings.filter { it.name.isNotBlank() && hypot(it.mx - g.x, it.my - g.y) in 40f..260f }.randomOrNull(rnd) ?: return null; Job(Kind.PHOTO, who, 50, earth(g, b.mx, b.my), null, b.name, "", 1) }
             Kind.CAR -> { val c = g.life.cars.filter { it.parked && !it.mine && it.tag != "own" && it.type in setOf(StreetShapes.SEDAN, StreetShapes.HATCH, StreetShapes.SUV, StreetShapes.VAN, StreetShapes.OLD) && hypot(it.x - g.x, it.y - g.y) < 170f }.randomOrNull(rnd) ?: return null
@@ -120,7 +134,32 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
             Kind.CAR -> tr("No questions. A ${carName(j.type)} stands $a. Bring it to ${j.bName} ($b). $p.", "Soru sorma. $a bir ${carName(j.type)} duruyor. ${j.bName} önüne getir ($b). $p.")
             Kind.SHIFT -> tr("A driver is ill. Take the wheel of a bus and drive ${j.n} stops of its line, $p.", "Şoförümüz hasta. Bir otobüsün direksiyonuna geç, hattında ${j.n} durak sür, $p.")
             Kind.BUSK -> tr("Our street is so quiet. Play your guitar out there for a minute, $p.", "Sokak çok sessiz. Dışarıda bir dakika gitar çalar mısın, $p.")
+            Kind.LAUNDRY -> tr("The basket is overflowing. Fetch it from ${j.aName} ($a), wash it at ${j.bName} ($b) and bring it back, $p.", "Çamaşır sepeti taştı. ${j.aName} adresinden al ($a), ${j.bName} içinde yıka ($b), geri getir, $p.")
+            Kind.PIZZA -> tr("An order is ready here ($a). Bring it to ${j.bName} ($b) while it is hot: $p, and half as much again if you make it in ${j.n} seconds.", "Sipariş hazır ($a). ${j.bName} adresine sıcakken götür ($b): $p, ${j.n} saniyede yetişirse yarısı kadar da bahşiş.")
+            Kind.MOVER -> tr("My furniture waits at ${j.aName} ($a). Come with a car and take it to ${j.bName} ($b), $p.", "Mobilyalarım ${j.aName} önünde bekliyor ($a). Arabayla gel, ${j.bName} adresine götür ($b), $p.")
+            Kind.FLYERS -> tr("Take a pile of leaflets from us ($a) and hand them to ${j.n} people in the street, $p.", "Bizden bir deste el ilanı al ($a), sokakta ${j.n} kişiye dağıt, $p.")
+            Kind.WAITER -> tr("We are one waiter short ($a). Serve ${j.n} guests, $p.", "Bugün bir garson eksik ($a). ${j.n} müşteriye servis yap, $p.")
+            Kind.CLERK -> tr("Could you mind the shop ($a) for ${j.n} seconds? $p.", "${j.n} saniye dükkâna bakar mısın ($a)? $p.")
+            Kind.TOUR -> tr("We are at ${j.aName} ($a) and would love to see ${j.bName} ($b). Will you walk us there? $p.", "${j.aName} önündeyiz ($a), ${j.bName} görmek istiyoruz ($b). Bizi yürüyerek götürür müsün? $p.")
             Kind.RING -> tr("I lost my ring, about $a. You have a detector, haven't you? $p if you find it.", "Yüzüğümü düşürdüm, yaklaşık $a. Dedektörün var değil mi? Bulursan $p.") } }
+
+    // ---------------------------------------------------------------- the list of work in the telephone
+    class Work(val id: String, val name: String, val glyph: String, val pay: String)
+    val works get() = listOf(Work("PARCEL", tr("Courier", "Kurye"), "work", "₺25+"), Work("PIZZA", tr("Food delivery", "Yemek teslimatı"), "food", "₺40+"), Work("LAUNDRY", tr("Laundry", "Çamaşır"), "shirt", "₺60+"), Work("SHOPPING", tr("Shopping", "Alışveriş"), "market", "₺35+"), Work("WAITER", tr("Waiter", "Garson"), "cafe", "₺85"), Work("CLERK", tr("Shop assistant", "Tezgâhtar"), "market", "₺95"),
+        Work("LIFT", tr("Driver", "Şoför"), "car", "₺40+"), Work("MOVER", tr("Furniture mover", "Nakliye"), "home", "₺90+"), Work("SHIFT", tr("Bus driver", "Otobüs şoförü"), "bus", "₺150"), Work("TOUR", tr("Tour guide", "Rehber"), "walk", "₺80+"), Work("FLYERS", tr("Leaflets", "El ilanı"), "story", "₺70"), Work("PHOTO", tr("Photographer", "Fotoğrafçı"), "city", "₺50"),
+        Work("FISH", tr("Fishing", "Balıkçılık"), "fish", "₺45+"), Work("BUSK", tr("Street music", "Sokak müziği"), "guitar", "₺90"), Work("RING", tr("Treasure hunt", "Define arama"), "detector", "₺"))
+    /** Which work one has now, what is to be done, and how far it is. */
+    var at by mutableStateOf<Triple<String, String, String>?>(null); private set
+    /** Asked for and not to be had here now. */ var none by mutableStateOf(""); private set
+    fun want(g: StreetPlay, id: String) { if (job != null) return; val k = Kind.entries.first { it.name == id }; var j: Job? = null; for (i in 0..3) { j = make(g, k); if (j != null) break }; none = if (j == null) id else ""; if (j == null) return; offer = null; job = j; note(j.who, ask(g, j)); show(g); ask() }
+    fun leave(g: StreetPlay) { val j = job ?: return; job = null; next = 100f; note(j.who, tr("Pity. Never mind.", "Yazık. Neyse, boş ver.")); show(g); ask() }
+    private fun show(g: StreetPlay) { val j = job; at = j?.let { q -> val t = target(g); val m = t?.let { hypot(it[0] - g.x, it[1] - g.y).toInt() }; val part = when (q.kind) { Kind.FLYERS, Kind.WAITER, Kind.FISH, Kind.SHIFT -> "${q.done}/${q.n}"; Kind.CLERK, Kind.BUSK -> "${q.secs.toInt()}/${q.n}"; Kind.LAUNDRY -> if (q.stage == 1 && q.secs > 0f) "${q.secs.toInt()}/${q.n}" else ""; Kind.PIZZA -> if (q.stage == 1) "${(q.n - q.secs).toInt().coerceAtLeast(0)}" else ""; else -> "" }
+        Triple(q.kind.name, if (q.stage == 1 && q.b != null) q.bName else if (q.a != null) q.aName else q.who, listOf(part, m?.let { "$it m" } ?: "").filter { it.isNotEmpty() }.joinToString("   ")) } }
+    /** The agent looks for a house at once. */
+    fun seek(g: StreetPlay) { if (house == null) for (i in 0..5) if (list(g)) return }
+    /** A house near by that is for sale. */
+    private fun list(g: StreetPlay): Boolean { val w = g.world ?: return false; nextHouse = 420f; val d = w.doors.filter { it.kind == "home" && hypot(it.x - g.x, it.y - g.y) < 200f }.randomOrNull(rnd) ?: return false; val p = earth(g, d.x + d.nx * 1.2f, d.y + d.ny * 1.2f); if (homes.any { abs(it.lat - p[0]) < 2e-4 && abs(it.lon - p[1]) < 2e-4 }) return false
+        val h = SHome(p[0], p[1], call(w, d), 900 + d.seed.let { Math.floorMod(it, 32) } * 100); house = h; houseAge = 0f; note(agent, tr("A house has come up: ${h.name}, ${way(g, p)}. ₺${h.price}.", "Bir ev çıktı: ${h.name}, ${way(g, p)}. ₺${h.price}.")); ask(); return true }
 
     // ---------------------------------------------------------------- answers
     /** The player answers with [word]. From the game's own thread. */
@@ -140,14 +179,13 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
 
     /** A tenth of a second or so on. [door] is the door of the house one is in, [bus] whether one drives a bus of a line. */
     fun step(g: StreetPlay, dt: Float, door: SDoor?, bus: Boolean) { val w = g.world ?: return
-        owner(g, dt); job?.let { work(g, it, dt, door, bus) }; fishes = 0; snap = false; played = 0f; ring = false
+        owner(g, dt); job?.let { work(g, it, dt, door, bus) }; show(g); fishes = 0; snap = false; played = 0f; ring = false
         if (homes.isNotEmpty()) { rent += dt; if (rent > 600f) { rent = 0f; val sum = homes.sumOf { it.price } / 40; money += sum; note(agent, tr("Rent has come in: +₺$sum", "Kira yattı: +₺$sum")) } }
         if (offer != null) { offerAge += dt; if (offerAge > 260f) { val o = offer!!; offer = null; note(o.who, tr("I found somebody else, thanks.", "Başkasını buldum, sağ ol.")); next = 80f; ask() } }
         if (house != null) { houseAge += dt; if (houseAge > 400f) { house = null; note(agent, tr("It has been sold.", "O ev satıldı.")); ask() } }
         if (quiet || w.rough) return
         if (job == null && offer == null && house == null) { next -= dt; if (next <= 0f) { val j = make(g); if (j == null) next = 4f else { offer = j; offerAge = 0f; next = 90f; note(j.who, ask(g, j)); ask() } } }
-        nextHouse -= dt; if (nextHouse <= 0f && house == null && offer == null && job == null) { nextHouse = 420f; val d = w.doors.filter { it.kind == "home" && hypot(it.x - g.x, it.y - g.y) < 160f }.randomOrNull(rnd) ?: return; val p = earth(g, d.x + d.nx * 1.2f, d.y + d.ny * 1.2f); if (homes.any { abs(it.lat - p[0]) < 2e-4 && abs(it.lon - p[1]) < 2e-4 }) return
-            val h = SHome(p[0], p[1], call(w, d), 900 + d.seed.let { Math.floorMod(it, 32) } * 100); house = h; houseAge = 0f; note(agent, tr("A house has come up: ${h.name}, ${way(g, p)}. ₺${h.price}.", "Bir ev çıktı: ${h.name}, ${way(g, p)}. ₺${h.price}.")); ask() } }
+        nextHouse -= dt; if (nextHouse <= 0f && house == null && offer == null && job == null) list(g) }
 
     private fun work(g: StreetPlay, j: Job, dt: Float, door: SDoor?, bus: Boolean) {
         val a = j.a; val b = j.b; val car = g.life.drive
@@ -165,6 +203,15 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
             Kind.CAR -> if (j.stage == 0) { if (car != null && taken?.car === car && car.type == j.type) { j.stage = 1; taken?.ours = true; note(j.who, tr("Good. ${j.bName}, ${way(g, b!!)}. Get out there.", "Güzel. ${j.bName}, ${way(g, b!!)}. Orada in.")) } } else { val c = taken?.car; if (c != null && car == null && at(g, b!!).let { hypot(it[0] - c.x, it[1] - c.y) } < 22f) { taken = null; pay(j, tr("We never met.", "Birbirimizi hiç görmedik.")) } }
             Kind.SHIFT -> if (bus && g.routeNames.isNotEmpty()) { if (j.last < 0) j.last = g.routeAt; if (g.routeAt != j.last) { j.last = g.routeAt; j.done++; if (j.done >= j.n) pay(j, tr("Well driven, the shift is yours any time.", "İyi sürdün, istediğin zaman gel.")) } } else j.last = -1
             Kind.BUSK -> { j.secs += played; if (j.secs >= j.n) pay(j, tr("The whole street listened at the window!", "Bütün sokak camdan dinledi!")) }
+            Kind.LAUNDRY -> when (j.stage) { 0 -> if (within(a!!) || foot && !g.indoors && far(g, a) < 3f) { j.stage = 1; note(j.who, tr("All in the bag. Now to ${j.bName}, ${way(g, b!!)}.", "Hepsi torbada. Şimdi ${j.bName}, ${way(g, b!!)}.")) }
+                1 -> if (within(b!!)) { j.secs += dt; if (j.secs > j.n) { j.stage = 2; note(j.who, tr("Washed and dried! Bring it back: ${j.aName}, ${way(g, a!!)}.", "Yıkandı, kurudu! Geri getir: ${j.aName}, ${way(g, a!!)}.")) } }
+                else -> if (within(a!!) || foot && !g.indoors && far(g, a) < 3f) pay(j, tr("It smells wonderful, thank you.", "Mis gibi kokuyor, sağ ol.")) }
+            Kind.PIZZA -> if (j.stage == 0) { if (within(a!!) || foot && !g.indoors && far(g, a) < 3f) { j.stage = 1; note(j.who, tr("Off you go! ${j.bName}, ${way(g, b!!)}.", "Haydi yola! ${j.bName}, ${way(g, b!!)}.")) } } else { j.secs += dt; if (within(b!!) || foot && !g.indoors && far(g, b) < 3f) { if (j.secs < j.n) { money += j.pay / 2; pay(j, tr("Still steaming! A tip of ₺${j.pay / 2} for you.", "Hâlâ dumanı üstünde! ₺${j.pay / 2} bahşiş.")) } else pay(j, tr("A little cold, but thanks.", "Biraz soğumuş ama sağ ol.")) } }
+            Kind.MOVER -> if (car != null && abs(car.v) < 1.5f) { if (j.stage == 0) { if (far(g, a!!) < 16f) { j.stage = 1; note(j.who, tr("Loaded. ${j.bName}, ${way(g, b!!)}. Gently round the corners!", "Yüklendi. ${j.bName}, ${way(g, b!!)}. Virajlarda yavaş!")) } } else if (far(g, b!!) < 16f) pay(j, tr("Not a scratch on it!", "Tek çizik yok, eline sağlık!")) }
+            Kind.FLYERS -> if (j.stage == 0) { if (within(a!!) || foot && !g.indoors && far(g, a) < 3f) { j.stage = 1; note(j.who, tr("Here they are, good luck.", "İşte ilanlar, kolay gelsin.")) } } else if (foot && !g.indoors) for (m in g.life.men) if (!m.wild && m !in j.met && hypot(m.x - g.x, m.y - g.y) < 1.5f) { j.met += m; j.done++; if (j.done >= j.n) { pay(j, tr("All gone already? Well done!", "Hepsi bitti mi? Harika!")); break } }
+            Kind.WAITER -> if (within(a!!)) { if (j.stage == 0) { j.stage = 1; note(j.who, tr("The apron is yours. The guests are waiting.", "Önlük senin. Müşteriler bekliyor.")) }; j.secs += dt; val l = g.guests(); for (m in l) if (m !in j.met && hypot(m.x - g.x, m.y - g.y) < 1.5f) { j.met += m; j.done++ }; if (j.done >= j.n || l.isNotEmpty() && j.secs > 12f && l.all { it in j.met }) pay(j, tr("Everybody is happy. Come again tomorrow!", "Herkes memnun. Yarın yine gel!")) }
+            Kind.CLERK -> if (within(a!!)) { if (j.stage == 0) { j.stage = 1; note(j.who, tr("Thank you! I won't be long.", "Sağ ol! Hemen dönerim.")) }; j.secs += dt; if (j.secs >= j.n) pay(j, tr("I'm back. Not a thing is missing!", "Döndüm. Her şey yerli yerinde!")) }
+            Kind.TOUR -> if (j.stage == 0) { if (foot && !g.indoors && far(g, a!!) < 5f) { j.stage = 1; note(j.who, tr("Lead the way! ${j.bName}, ${way(g, b!!)}.", "Yol senin! ${j.bName}, ${way(g, b!!)}.")) } } else if (car != null) { j.stage = 0; note(j.who, tr("We wanted to walk. We are back at ${j.aName}.", "Biz yürümek istiyorduk. ${j.aName} önüne döndük.")) } else if (foot && far(g, b!!) < 30f) pay(j, tr("How beautiful! Thank you for the walk.", "Ne kadar güzel! Bu yürüyüş için sağ ol."))
             Kind.RING -> if (ring) pay(j, tr("My ring! I can't believe it.", "Yüzüğüm! İnanamıyorum.")) } }
 
     /** Whose car it was: now and then they notice, and want it back where it stood. */

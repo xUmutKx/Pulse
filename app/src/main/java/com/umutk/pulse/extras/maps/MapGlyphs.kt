@@ -100,6 +100,7 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "work" -> { rect(3f, 7.5f, 21f, 20f, 2f); line(9f, 7.5f, 9f, 4.5f, 15f, 4.5f, 15f, 7.5f); line(3f, 13f, 21f, 13f); line(12f, 12f, 12f, 14.5f) }
             "charge" -> { line(13f, 3f, 6f, 13f, 11.5f, 13f, 10f, 21f, 18f, 10f, 12.5f, 10f, 13f, 3f) }
             "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
+            "sofa" -> { line(6f, 11f, 6f, 7.5f, 7.5f, 6f, 16.5f, 6f, 18f, 7.5f, 18f, 11f); line(3f, 18f, 3f, 12f, 4.5f, 10.8f, 6f, 12f, 6f, 14.5f, 18f, 14.5f, 18f, 12f, 19.5f, 10.8f, 21f, 12f, 21f, 18f, 3f, 18f); line(12f, 6f, 12f, 14.5f); line(5.5f, 18f, 5.5f, 20f); line(18.5f, 18f, 18.5f, 20f) }
             "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }
             "door" -> { line(6f, 21f, 6f, 3.5f); line(6f, 3.5f, 18f, 3.5f); line(18f, 3.5f, 18f, 21f); line(3f, 21f, 21f, 21f); circle(14.5f, 12.5f, 1f) }
             // someone in the air: arms up, knees drawn in, the ground below
