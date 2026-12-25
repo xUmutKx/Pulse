@@ -28,7 +28,7 @@ internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<D
     var kind = ""
     var taken = false
     /** Too far for its model: the model's wall and roof colours, so it is the same building from afar. */
-    var plainWall = -1; var plainRoof = 0
+    var plainWall = -1; var plainRoof = 0; var plainDay = 0
     val len get() = u1 - u0
     val wid get() = v1 - v0
     val fill get() = if (len * wid > 1) area / (len * wid) else 0.0
@@ -288,7 +288,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             if (old > 0 && b.h in 5.0..27.0 && b.kind == "flat" && b.hash / 7 % 100 < (if (old == 2) 88 else 55) && Map3d.enabled[kind] != false) {
                 if (old == 2 && !b.known) b.h = maxOf(b.h, 12.9 + b.hash / 9 % 3 * 3.1)
                 val g = StreetFronts.pick(b.cx.toFloat() + (lonOf(0.0) * kx % 70).toFloat(), b.cy.toFloat() + (lat0 * ky % 70).toFloat(), b.hash)
-                if (shapes > budget || b.dist > 520) { val d = StreetFronts.ALL[g]; b.plainWall = tone(d.walls[b.hash % d.walls.size], 1.0, false, false); b.plainRoof = tone(ROOFS_LOW[b.hash / 5 % 8], 1.0, false, false); continue }
+                if (shapes > budget || b.dist > 400) { val d = StreetFronts.ALL[g]; b.plainDay = d.walls[b.hash % d.walls.size]; b.plainWall = tone(b.plainDay, 1.0, false, false); b.plainRoof = tone(ROOFS_LOW[b.hash / 5 % 8], 1.0, false, false); continue }
                 b.taken = true; models++; val doors = if (front > 13) (front / 8.2).roundToInt().coerceIn(1, 9) else 1; val w = front / doors; val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2
                 for (k in 0 until doors) { val s = if (doors == 1) b.hash else mix(b.hash, k); val d = StreetFronts.ALL[if (doors == 1) g else (g + s % 17) % StreetFronts.HOME]; val off = (k - (doors - 1) / 2.0) * w; val lit = s / 13 % 100 < 58
                     for (sh in StreetFronts.blocks(d, w, deep, b.h, s, if (b.dist < 48 && shapes < budget / 3) 2 else if (b.dist < 120 && shapes < budget * 3 / 5) 1 else 0, !back)) { val c = tone(sh.color, .95 + (s / 31 % 12) / 100.0, lit, sh.color == 0x34445E).let { if (sh.color == 0x34445E) glass(it, b, turn, 0.0, sh.pts.sumOf { p -> p.second } / sh.pts.size, w, deep) else it }; open(sh.b, sh.h, c)
@@ -302,7 +302,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             val ideal = when (kind) { "tower" -> if (front > deep * 1.9) maxOf(deep * 1.2, 20.0) else 1e9; "row" -> 8.0; "flat" -> 15.0; "block" -> 25.0; else -> 1e9 }
             val doors = if (front > ideal * 1.55) (front / ideal).roundToInt().coerceIn(1, 6) else 1
             val m = choose(b, kind, stock, own(kind), doors > 1) ?: continue
-            if (shapes > budget || b.dist > 650) { b.plainWall = tone(m.wall, .95 + (b.hash / 31 % 12) / 100.0, false, false); b.plainRoof = tone(m.roof, .95 + (b.hash / 31 % 12) / 100.0, false, false); continue }
+            if (shapes > budget || b.dist > 430) { b.plainDay = m.wall; b.plainWall = tone(m.wall, .95 + (b.hash / 31 % 12) / 100.0, false, false); b.plainRoof = tone(m.roof, .95 + (b.hash / 31 % 12) / 100.0, false, false); continue }
             b.taken = true; models++
             val tint = .95 + (b.hash / 31 % 12) / 100.0; val lit = b.hash / 13 % 100 < 58
             val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2; val w = front / doors
@@ -363,17 +363,27 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     fun plain(wallCount: Int, fronts: Int) {
         for (b in all) {
             if (b.taken) continue
-            if (b.plainWall >= 0) { slab(b, b.min, b.h, b.plainWall); slab(b, b.h, b.h + .45, b.plainRoof); continue }
+            // far off: one body, but with windows on it and in the colour its model has close up (bare boxes stood there before)
+            if (b.plainWall >= 0) {
+                if (patterns) wall(b, MapSources.nearWall(b.plainDay, b.hash), when { b.h < 8 -> intArrayOf(0, 2, 3, 7)[b.hash / 3 % 4]; b.h < 16 -> intArrayOf(3, 4, 5, 7, 2)[b.hash / 3 % 5]; b.h < 28 -> intArrayOf(4, 5, 6, 7)[b.hash / 3 % 4]; b.h < 55 -> intArrayOf(5, 6, 8)[b.hash / 3 % 3]; else -> 8 + b.hash % 2 }.coerceAtMost(fronts - 1))
+                else slab(b, b.min, b.h, b.plainWall)
+                slab(b, b.h, b.h + .45, b.plainRoof); continue
+            }
             val q = quarter(b.cx, b.cy)
             // the quarter's walls: five neighbouring colours of the palette
             val w = (q % wallCount + b.hash % 5) % wallCount
             val f = when { b.h < 8 -> intArrayOf(0, 1, 2, 3)[(q + b.hash % 2) % 4]; b.h < 14 -> intArrayOf(3, 4, 5, 7)[(q + b.hash % 2) % 4]; b.h < 26 -> intArrayOf(4, 5, 6, 7)[(q + b.hash % 2) % 4]; b.h < 55 -> intArrayOf(5, 6, 8)[(q + b.hash % 2) % 3]; else -> 8 + b.hash % 2 }
-            walls.append(if (walls.isEmpty()) "" else ",").append("{\"type\":\"Feature\",\"properties\":{\"b\":"); num(walls, b.min, 2); walls.append(",\"h\":"); num(walls, b.h, 2)
-            walls.append(",\"w\":").append(w)
-            if (patterns) walls.append(",\"p\":\"pv").append(w).append('_').append(minOf(f, fronts - 1)).append(if (night) "_n" else "").append('"')
-            walls.append("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":["); ring(walls, b.pts); b.holes.forEach { walls.append(','); ring(walls, it) }; walls.append("]}}")
+            wall(b, w, minOf(f, fronts - 1))
             if (b.kind != "big") { slab(b, b.h + .02, b.h + .4 + b.hash % 9 * .03, day((if (b.h < 14) ROOFS_LOW else ROOFS_HIGH)[(q + b.hash % 3) % 8])); roofBits(b) }
         }
+    }
+
+    /** A building's walls as one body with the painted front [f] in the colour [w]. */
+    private fun wall(b: CityBuilding, w: Int, f: Int) {
+        walls.append(if (walls.isEmpty()) "" else ",").append("{\"type\":\"Feature\",\"properties\":{\"b\":"); num(walls, b.min, 2); walls.append(",\"h\":"); num(walls, b.h, 2)
+        walls.append(",\"w\":").append(w)
+        if (patterns) walls.append(",\"p\":\"pv").append(w).append('_').append(f).append(if (night) "_n" else "").append('"')
+        walls.append("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":["); ring(walls, b.pts); b.holes.forEach { walls.append(','); ring(walls, it) }; walls.append("]}}")
     }
 
     /** A flat roof is rarely bare in a Turkish street: a chimney, a shed, a satellite dish, a terrace rail or washing on a line. One in three roofs stays plain. */

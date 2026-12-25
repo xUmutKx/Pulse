@@ -245,7 +245,7 @@ object MapSources {
             PropertyFactory.fillExtrusionHeight(h),
             PropertyFactory.fillExtrusionBase(base),
             // a touch see-through over a satellite photo so its roofs still read; solid over the drawn styles
-            PropertyFactory.fillExtrusionOpacity(if (overRaster) 0.80f else 0.95f),
+            PropertyFactory.fillExtrusionOpacity(if (overRaster) 0.80f else 1f),
             PropertyFactory.fillExtrusionVerticalGradient(true),
             PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE),
         )
@@ -294,6 +294,10 @@ object MapSources {
 
     /** The plain wall colour for a wall number, by day or in the dark. */
     fun wallColours(ix: Expression, dark: Boolean): Expression = Expression.match(ix, Expression.color(wallColour(0, dark)), *((1 until WALLS.size).map { Expression.stop(it, Expression.color(wallColour(it, dark))) }.toTypedArray()))
+
+    /** The painted wall colour nearest to [c]; the two nearest take turns, so a street of one model still has two tones. */
+    internal fun nearWall(c: Int, seed: Int): Int { fun d(w: Int): Int { val a = WALLS[w]; val r = (a shr 16 and 255) - (c shr 16 and 255); val g = (a shr 8 and 255) - (c shr 8 and 255); val b = (a and 255) - (c and 255); return 3 * r * r + 4 * g * g + 2 * b * b }
+        var one = 0; var two = 1; if (d(1) < d(0)) { one = 1; two = 0 }; for (i in 2 until WALLS.size) { if (d(i) < d(one)) { two = one; one = i } else if (d(i) < d(two)) two = i }; return if (seed / 11 % 3 == 0) two else one }
 
     private const val FRONTS = 10
     private val WALLS = intArrayOf(0xFFE8DCC4.toInt(), 0xFFD9A65A.toInt(), 0xFFC9774F.toInt(), 0xFFA85A43.toInt(), 0xFFE3B5A4.toInt(),

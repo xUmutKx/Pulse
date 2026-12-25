@@ -527,7 +527,7 @@ private fun MapsHubBody(back: () -> Unit) {
             s.addSource(GeoJsonSource("pulse-walk", EMPTY)); s.addSource(GeoJsonSource("pulse-stops", EMPTY))
             s.addLayer(LineLayer("pulse-walk-line", "pulse-walk").withProperties(PropertyFactory.lineColor(accent), PropertyFactory.lineWidth(5f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f))))
-            s.addLayer(CircleLayer("pulse-stops-dot", "pulse-stops").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(7f),
+            s.addLayer(CircleLayer("pulse-stops-dot", "pulse-stops").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(Expression.switchCase(Expression.has("s"), Expression.literal(4f), Expression.literal(7f))),
                 PropertyFactory.circleStrokeColor("#0B3D91"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(org.maplibre.android.style.layers.SymbolLayer("pulse-stops-label", "pulse-stops").withProperties(
                 PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(13f), PropertyFactory.textColor("#FFFFFF"),
@@ -575,7 +575,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val t = cam.target
         // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
         val gone = if (t == null) 0.0 else kotlin.math.hypot((t.latitude - built[0]) * 110540.0, (t.longitude - built[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(t.latitude)))
-        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (cam.zoom >= 16.3) 170.0 else 280.0)
+        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (navigating || inPip) 420.0 else if (cam.zoom >= 16.3) 230.0 else 420.0)
         if (far) {
             val mid = t ?: bounds.center
             val city = MapCustom3d.turn.withLock {
@@ -586,7 +586,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
                 val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
                 runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
+                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night, navigating || inPip) }; kotlin.coroutines.coroutineContext.ensureActive()
                 runCatching { MapProps.update(s, area, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
             } else {
                 // no data of its own (no network, never been here): what the map itself has
@@ -668,6 +668,8 @@ private fun MapsHubBody(back: () -> Unit) {
             rides.forEach { l ->
                 l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", (when (l.mode) { "minibus" -> tr("Minibus ", "Minibüs "); "share_taxi" -> "Dolmuş "; "tram" -> tr("Tram ", "Tramvay "); "train" -> tr("Train ", "Tren "); "ferry" -> tr("Ferry ", "Vapur "); "subway", "light_rail", "monorail" -> "Metro "; "coach" -> ""; "car" -> tr("Taxi", "Taksi"); else -> tr("Bus ", "Otobüs ") }) + l.line))) }
                 l.coords.lastOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", l.to))) }
+                // the stops on the way, smaller
+                l.stopPts.drop(1).dropLast(1).forEach { (n, la, lo) -> put(MapNav.pointJson(la, lo, org.json.JSONObject().put("t", n).put("s", 1))) }
             }
         }).toString())
     }
@@ -903,17 +905,29 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(style, meModel, navigating) { MeMarker.choose(style, if (navigating && (meModel == "blob" || meModel == "dot")) "arrow" else meModel) }
     // a bus line picked from the top chips or the transit page while navigating: the map stays on that line, it does not jump back to the person
     LaunchedEffect(showBus) { if (showBus && navigating) navFree = true }
-    LaunchedEffect(me, follow, navigating) {
+    // the small window: the person is brought into the free part under the card at once, and again when the window has its size
+    var fitTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(inPip, map) {
+        val m = map ?: return@LaunchedEffect
+        m.uiSettings.isAttributionEnabled = !inPip
+        if (inPip && me == null) lastFix(ctx)?.let { me = it }
+        for (w in longArrayOf(250, 700, 1500)) { delay(w); fitTick++ }
+    }
+    LaunchedEffect(navigating, map) { if (!navigating) runCatching { map?.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0)) } }
+    LaunchedEffect(me, follow, navigating, inPip, navFree, fitTick) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        if (follow || (navigating && !navFree)) {
+        if (follow || inPip || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
-                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) 1.0 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
-                .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
+                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) .6 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
+                .tilt(if (inPip) 40.0 else if (navigating) 60.0 else m.cameraPosition.tilt)
+                // the mark stands below the middle, with the way ahead in sight and clear of the turn card
+                .padding(doubleArrayOf(0.0, if (inPip) view.height * .34 else if (navigating) view.height * .24 else 0.0, 0.0, 0.0))
                 .bearing(if (navigating) route?.let { ahead(it, loc.latitude, loc.longitude) } ?: if (loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
             if (!navigating && m.cameraPosition.zoom < 10) m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+            else if (inPip) m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 300, false)
             // while driving the camera moves at one speed with the mark (no speeding up and braking at every fix)
             else if (navigating) m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, false)
             else m.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 800)
@@ -929,10 +943,10 @@ private fun MapsHubBody(back: () -> Unit) {
         if (next > stepIdx) { stepIdx = next; spoken = 0 }
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
-        if (st.type == "arrive" && d < 25) { say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
+        if (st.type == "arrive" && d < 25) { NavBuzz.go(ctx, 3); say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
-        if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
-        if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
+        if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); NavBuzz.go(ctx, 1); spoken = 1 }
+        if (spoken < 2 && d <= now0) { say(st.voice); NavBuzz.go(ctx, 2); spoken = 2 }
         // on a bus: each stop is named as it is reached, with the next one (the last one says to get off)
         if (profile == "transit") {
             val li = r.steps.getOrNull(stepIdx - 1)?.leg ?: -1
@@ -942,6 +956,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 for (j in 0..k) stopsSaid += "$li:$j"
                 if (k < pts.size - 1) {
                     val nx = pts[k + 1].first
+                    if (k + 1 == pts.size - 1) NavBuzz.go(ctx, 3)
                     say(if (k + 1 == pts.size - 1) NavVoice.t("Next stop $nx, get off there", "Sonraki durak $nx, orada in") else NavVoice.t("Next stop $nx", "Sonraki durak $nx"))
                 }
             }
@@ -1400,7 +1415,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }, contentAlignment = Alignment.Center) { PIcon("share", ink, 22.dp) }
                     Box(Modifier.size(44.dp).clip(shape).pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { voiceDialog = true }, onTap = { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() })
+                        detectTapGestures(onTap = { voiceDialog = true })
                     }, contentAlignment = Alignment.Center) {
                         PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
                         if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
@@ -1909,7 +1924,9 @@ private fun MapsHubBody(back: () -> Unit) {
         street?.let { at -> MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
         if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false }) {
-            Row(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            NavSoundRows(ctx, ink, muted) { muted = it; NavExtras.setMuted(ctx, it); if (it) tts[0]?.stop() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 PIcon("volume", ink, 22.dp)
                 PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
@@ -1919,23 +1936,12 @@ private fun MapsHubBody(back: () -> Unit) {
                     tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
                 }, contentAlignment = Alignment.Center) { Text(voiceLang.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
+            }
         }
         }
     }
 }
 
-/** The next turn as the small window shows it: how far, and what to do. */
-@Composable
-private fun PipTurn(r: Route?, stepIdx: Int, me: Location?, modifier: Modifier) {
-    val st = r?.steps?.getOrNull(stepIdx) ?: return
-    Column(modifier.fillMaxWidth().background(Color(0xE6000000)).padding(horizontal = 8.dp, vertical = 4.dp)) {
-        if (me != null) Text(MapNav.distText(MapNav.meters(me.latitude, me.longitude, st.lat, st.lon)), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text(st.text, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    }
-}
-
-/** The phone's freshest saved fix from any provider, without waiting for a new one. */
-@SuppressLint("MissingPermission")
 /** Runs [content] as its own composable lambda, so its code is a method of its own and MapsHub stays under the JVM's method size. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = content()
@@ -1956,6 +1962,8 @@ private fun betterFix(new: Location, old: Location?): Boolean {
     return new.accuracy <= old.accuracy * 1.5f
 }
 
+/** The phone's freshest saved fix from any provider, without waiting for a new one. */
+@SuppressLint("MissingPermission")
 internal fun lastFix(c: Context): Location? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
