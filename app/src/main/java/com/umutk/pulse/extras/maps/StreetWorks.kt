@@ -10,7 +10,7 @@ internal object StreetWorks {
     private const val TAU = (PI * 2).toFloat()
     private val mix = StreetShapes::mix
     private const val STEEL = 0x8A939A
-    private fun SKit.truss(a0: Float, e0: Float, z0: Float, a1: Float, e1: Float, z1: Float, w: Float, c: Int) { val l = kotlin.math.sqrt((a1 - a0) * (a1 - a0) + (e1 - e0) * (e1 - e0) + (z1 - z0) * (z1 - z0)); val n = max(2, (l / 2.2f).toInt()); val dx = a1 - a0; val dy = e1 - e0; val f = kotlin.math.hypot(dx, dy).coerceAtLeast(.01f); val nx = -dy / f * w / 2; val ny = dx / f * w / 2
+    private fun SKit.truss(a0: Float, e0: Float, z0: Float, a1: Float, e1: Float, z1: Float, w: Float, c: Int) { val l = kotlin.math.sqrt((a1 - a0) * (a1 - a0) + (e1 - e0) * (e1 - e0) + (z1 - z0) * (z1 - z0)); val n = max(2, (l / 2.2f).toInt()); val dx = a1 - a0; val dy = e1 - e0; val f = hypot(dx, dy).coerceAtLeast(.01f); val nx = -dy / f * w / 2; val ny = dx / f * w / 2
         for (g in intArrayOf(-1, 1)) { bar(a0 + nx * g, e0 + ny * g, z0, a1 + nx * g, e1 + ny * g, z1, .07f, c, K.PANEL, 4); bar(a0 + nx * g, e0 + ny * g, z0 + w, a1 + nx * g, e1 + ny * g, z1 + w, .07f, c, K.PANEL, 4)
             for (i in 0 until n) { val t = i / n.toFloat(); val u = (i + 1) / n.toFloat(); fun p(t: Float, h: Float) = floatArrayOf(a0 + dx * t + nx * g, e0 + dy * t + ny * g, z0 + (z1 - z0) * t + h)
                 val p0 = p(t, if (i % 2 == 0) 0f else w); val p1 = p(u, if (i % 2 == 0) w else 0f); bar(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], .045f, c, K.PANEL, 4) } } }

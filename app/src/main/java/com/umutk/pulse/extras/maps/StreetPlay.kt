@@ -21,7 +21,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -80,7 +79,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     @Volatile private var retryAt = 0L
     private fun load(cx: Float, cy: Float) { if (busy || closed) return; busy = true
         Thread({ try { if (!told) { told = true; StreetPlace.tracks = null; runCatching { val l = SLines(timetable(), lat0, lon0); if (l.ways.isNotEmpty()) { StreetPlace.tracks = { a, b -> l.tracks(a, b, 700f) }; fleet = StreetFleet(l, lat0, lon0).also { it.clock = System.currentTimeMillis() / 1000 % 86400 + .0 } } else Thread({ // abroad: the town's own lines, asked of the map once
-                for (go in 0 until 3) if (!closed && fleet == null) runCatching { if (go > 0) Thread.sleep(20_000L * go); val q = SLines(StreetRails.text(dir, lat0, lon0), lat0, lon0); if (q.ways.isNotEmpty() && !closed) { StreetPlace.tracks = { a, b -> q.tracks(a, b, 700f) }; fleet = StreetFleet(q, lat0, lon0).also { it.clock = System.currentTimeMillis() / 1000 % 86400 + .0 } }; return@Thread }.onFailure { android.util.Log.w("StreetPlay", "rails", it) } }, "rails").start() }.onFailure { android.util.Log.w("StreetPlay", "lines", it) } }; SNoise.soft; SNoise.fine; StreetVehicles.all; StreetTrees.all; val w = StreetWorld.load(dir, lat0, lon0, cx, cy, world == null, farI()); if (!closed) { board = boards(w.signs); came = w } } catch (e: Throwable) {
+                for (go in 0 until 3) if (!closed && fleet == null) runCatching { if (go > 0) Thread.sleep(20_000L * go); val q = SLines(StreetRails.text(dir, lat0, lon0), lat0, lon0); if (q.ways.isNotEmpty() && !closed) { StreetPlace.tracks = { a, b -> q.tracks(a, b, 700f) }; fleet = StreetFleet(q, lat0, lon0).also { it.clock = System.currentTimeMillis() / 1000 % 86400 + .0 } }; return@Thread }.onFailure { android.util.Log.w("StreetPlay", "rails", it) } }, "rails").start() }.onFailure { android.util.Log.w("StreetPlay", "lines", it) } }; SNoise.soft; SNoise.fine; StreetVehicles.all; StreetTrees.all; val w = StreetWorld.load(dir, lat0, lon0, cx, cy, world == null, farI()); if (!closed) { board = boards(w.signs); w.ready(); came = w } } catch (e: Throwable) {
             // the first town is asked for again by itself: what was still on its way has mostly arrived by then
             android.util.Log.w("StreetPlay", "load", e)
             if (world == null) { if (tries < 3 && !closed && e !is OutOfMemoryError) { tries++; retryAt = System.currentTimeMillis() + 2500L * tries } else { loading = false; failed = true } } else again = 20f } finally { busy = false } }, "street").apply { priority = Thread.MIN_PRIORITY + 1 }.start() }
@@ -508,7 +507,10 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     // ================================================================ drawing
 
     private val chance = java.util.Random().nextInt(SLight.EVES.size); private fun mood() = if (set.hour > -1.5f) -1 else if (set.mood in SLight.EVES.indices) set.mood else chance
-    private fun hour(): Float = if (set.hour >= 0) set.hour else if (set.hour < -1.5f) SLight.evening(mood(), java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR), lat0.toFloat()) else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f + slept) % 24f }
+    private var hourAt = 0L; private var hourOf = Float.NaN; private var hourSlept = 0f; private var hourKept = 0f; private var hourMood = -9
+    /** What time it is there; the clock is read four times a second. */
+    private fun hour(): Float { val now = System.nanoTime(); if (hourOf != set.hour || hourSlept != slept || hourMood != set.mood || now - hourAt > 250_000_000L || now < hourAt) { hourOf = set.hour; hourSlept = slept; hourMood = set.mood; hourAt = now; hourKept = clock() }; return hourKept }
+    private fun clock(): Float = if (set.hour >= 0) set.hour else if (set.hour < -1.5f) SLight.evening(mood(), java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR), lat0.toFloat()) else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f + slept) % 24f }
     /** The clouds an evening lights from below. */ private val EVENING = SWeather(1, 0f, .40f, .72f, 3f, 1.4f, 26000f, 0f)
     private var wasMood = -9; private var wasHour = -1; private var wasSky = -99; private var wasAir: SWeather? = null; private var light = SLight.of(12f, 150, 41f, 0, 0f); private var lightKey = ""
     /** A model on the graphics chip; its last [see] corners are glass one sees through, drawn after everything else. */
@@ -587,7 +589,11 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val c = found ?: return null; if (take) { taken += mark; c.parked = true; life.cars += c }; return c }
     /** The bridge the player is on, high over what lies under it. */
     private var aloft: Mark? = null; private var rise = 0f
-    private fun deckAt(x: Float, y: Float): Mark? { for (q in famous) { val s = q.m.span ?: continue; if (q.g0.isNaN()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) < q.m.reach * 1.5f && abs(q.m.ix(dx, dy)) < s.half + 2f && abs(q.m.iy(dx, dy)) < s.long) return q }; return null }
+    // of the famous buildings of the whole city, those with a bridge or a paving round here: asked for every car of every picture
+    private var spansNear = emptyArray<Mark>(); private var pavedNear = emptyArray<Mark>(); private var nearX = Float.NaN; private var nearY = 0f; private val spansAll by lazy { famous.filter { it.m.span != null }.toTypedArray() }; private val pavedAll by lazy { famous.filter { it.m.floors.isNotEmpty() }.toTypedArray() }
+    private fun around(x: Float, y: Float): Boolean { if (abs(x - nearX) + abs(y - nearY) < 800f) return true; if (abs(x - this.x) + abs(y - this.y) > 400f) return false; nearX = this.x; nearY = this.y; val r = 1300f
+        spansNear = spansAll.filter { abs(it.x - nearX) + abs(it.y - nearY) < it.m.reach * 1.5f + r }.toTypedArray(); pavedNear = pavedAll.filter { abs(it.x - nearX) + abs(it.y - nearY) < it.m.reach * 2f + r }.toTypedArray(); return true }
+    private fun deckAt(x: Float, y: Float): Mark? { for (q in if (around(x, y)) spansNear else spansAll) { val s = q.m.span ?: continue; if (q.g0.isNaN()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) < q.m.reach * 1.5f && abs(q.m.ix(dx, dy)) < s.half + 2f && abs(q.m.iy(dx, dy)) < s.long) return q }; return null }
     private fun rise(q: Mark, x: Float, y: Float): Float { val g = land.at(x, y); return q.m.span!!.high(q.m.iy(x - q.x, y - q.y), q.g0, q.g1, g) - g }
     /** The height of what the player walks on. */
     private fun floorAt(x: Float, y: Float) = land.at(x, y) + lifted(x, y)
@@ -608,7 +614,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun lifted(x: Float, y: Float) = aloft?.let { rise(it, x, y) } ?: max(deckHigh, paved(x, y))
     /** How far over the land a great mosque's paving is here (it stands level on the highest of the ground, so a slope falls away under it); eased up over three metres of steps round it. */
     private fun paved(x: Float, y: Float): Float {
-        var up = 0f; for (q in famous) { val l = q.m.floors; if (l.isEmpty()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > q.m.reach * 2f) continue; val lx = q.m.ix(dx, dy); val ly = q.m.iy(dx, dy)
+        var up = 0f; for (q in if (around(x, y)) pavedNear else pavedAll) { val l = q.m.floors; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > q.m.reach * 2f) continue; val lx = q.m.ix(dx, dy); val ly = q.m.iy(dx, dy)
             for (f in l) { val out = max(0f, max(abs(lx - f[0]) - f[2], abs(ly - f[1]) - f[3])); if (out < 3f) up = max(up, max(0f, q.z + f[4] - land.at(x, y)) * (1f - out / 3f)) } }
         return up
     }
@@ -795,7 +801,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
             for (q in fliers.all) if (q.h > 7600f && !q.small) { val a = q.track + q.turn; val b = 22f * q.grown; put(p, q.at[0] - sn(a) * b, q.at[1] - cs(a) * b, a, q.at[2], min(700f, 24000f * q.at[3]), size = 13f * q.grown); glUniform3f(p["uTint"], .75f * (1f - .6f * l.cov[2]), 1f, 1f); draw(trail) }; glDisable(GL_BLEND); glDepthMask(true)
             if (pitch > LOOK_UP) for (q in fliers.all) { if (!inView(q.at[0], q.at[1], q.at[2], 25f * q.grown)) continue; col(p, "uTint", 0xFFFFFF); put(p, q.at[0], q.at[1], q.track + q.turn, q.at[2], size = q.grown); if (!q.small) col(p, "uTint", TAILS[Math.floorMod(q.call.take(3).hashCode(), TAILS.size)]); draw(if (q.small) light1 else liner); if (l.night > .25f) { val k = if (q.small) 1 else 0; draw(lamps[k]); if ((time * .9f + q.id.hashCode() % 7 * .3f) % 1f < .09f) draw(lamps[2 + k]) } }
             glUniform1f(p["uFog"], sees(l)); glUniform1f(p["uShade"], if (l.sunC[0] + l.sunC[2] > .02f) 1f else 0f); glDepthMask(false) }
-        lie(p, true); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); for (c in life.cars) { val d = hypot(c.x - x, c.y - y); rise = riseOf(c); if (d > NEAR || !seen(c.x, c.y, 1f + rise, c.hl + .5f)) continue; pose(p, c); draw(rides[c.type][1]) }; rise = 0f; lean(p); glUniform4f(p["uBand"], 0f, 0f, 0f, 0f); lines(p, l, true); smoke(p); glDisable(GL_BLEND); glDepthMask(true) }
+        lie(p, true); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); for (c in life.cars) { val d = hypot(c.x - x, c.y - y); if (d > NEAR) continue; rise = riseOf(c); if (!seen(c.x, c.y, 1f + rise, c.hl + .5f)) continue; pose(p, c); draw(rides[c.type][1]) }; rise = 0f; lean(p); glUniform4f(p["uBand"], 0f, 0f, 0f, 0f); lines(p, l, true); smoke(p); glDisable(GL_BLEND); glDepthMask(true) }
     /** The aeroplane one looks at (through one's own eyes) or has touched. */
     private fun look() { val ce = cs(pitch); val p = if (pitch <= LOOK_UP) null else fliers.picked ?: if (set.first && fliers.all.isNotEmpty()) fliers.near(eye, sn(yaw) * ce, cs(yaw) * ce, sn(pitch), 5f) else null; if (p == null) { if (sight != null) sight = null; return }; val q = FloatArray(4); Matrix.multiplyMV(q, 0, full, 0, floatArrayOf(p.at[0], p.at[1], p.at[2], 1f), 0); if (q[3] <= 0f) { if (sight != null) sight = null; return }; sight = SSight(q[0] / q[3] * .5f + .5f, .5f - q[1] / q[3] * .5f, p.call, p.h.toInt(), (p.speed * 3.6f).toInt()) }
 
@@ -804,7 +810,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun triangle() { for (i in 1..3) glDisableVertexAttribArray(i); glEnableVertexAttribArray(0); glBindBuffer(GL_ARRAY_BUFFER, tri); glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0); glDrawArrays(GL_TRIANGLES, 0, 3) }
 
     private fun inStreet(p: Prog, l: SLight, lush: Boolean) { val low = set.quality == 1; val reach = min((if (low) 130f else if (set.quality == 2) 230f else 130f + 100f * scale) * (set.far / 700f).coerceIn(.5f, 2.2f) * (if (thrift > 2) .5f else if (thrift > 1) .7f else 1f), l.fog * 1.1f)
-        glEnable(GL_DEPTH_TEST); if (orderOf !== chunks || hypot(x - orderX, y - orderY) > 9f) { orderOf = chunks; orderX = x; orderY = y; val l = chunks.sortedBy { hypot(it.x - x, it.y - y) }; order = Array(5) { t -> l.filter { it.tier == t }.toTypedArray() }; squares = (world?.squares ?: emptyList()).sortedByDescending { hypot(it.x - x, it.y - y) }.toTypedArray() }
+        glEnable(GL_DEPTH_TEST); if (orderOf !== chunks || hypot(x - orderX, y - orderY) > 9f) { orderOf = chunks; orderX = x; orderY = y; val l = chunks.map { it to hypot(it.x - x, it.y - y) }.sortedBy { it.second }.map { it.first }; order = Array(5) { t -> l.filter { it.tier == t }.toTypedArray() }; squares = (world?.squares ?: emptyList()).sortedByDescending { hypot(it.x - x, it.y - y) }.toTypedArray() }
         val f = farI(); val thin = if (thrift > 2) .5f else if (low || thrift > 1) .7f else if (thrift > 0) .85f else 1f; val near = SView.trees[f] * thin
         val shade = l.sunC[0] + l.sunC[2] > .02f; val lit = 1f + flash * 1.1f; val t = paint(pt!!, l, false, shade, lit); val n = paint(pn!!, l, false, shade, lit)
         // first all that has no holes, the nearest first, so the chip passes over what is hidden; then the leaves, railings and tufts

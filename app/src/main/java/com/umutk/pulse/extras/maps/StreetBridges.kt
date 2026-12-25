@@ -3,7 +3,6 @@ package com.umutk.pulse.extras.maps
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 

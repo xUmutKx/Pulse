@@ -11,7 +11,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.random.Random
 
 /** A message on the player's telephone; [mine] when the player wrote it. */

@@ -2734,3 +2734,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - (2.8.41 sonrası) Street view, kendi evinde eşya kullanımı (StreetUse.kt, StreetUseUi.kt): gardırop, konsol, mutfak dolabı, buzdolabı, komodin, şifonyer, masa çekmecesi, sandık, valiz ve kasa açılır; alınan şeyler içine konur, geri alınır ve evde kalır; lambalar söner, televizyonda 4 kanal ve kapalı, radyo/gramofon/hoparlör/amfi/piyano 4 müzik çalar. Eşya satılınca içindekiler çantaya döner. Evle gelen (satın alınmayan) dolaplar henüz açılmaz (derlenmedi)
 
 - Harita oyunu: 25 hızlandırma, oyundaki telefonun orta tuşu; navigasyonda şerit okları (kart, yüzen pencere, araç ekranı) ve daha hafif takip (derlenmedi)
+- Harita oyunu: hesap tarafı hızlandırıldı, görüntüden kısılmadı (yakın komşu ızgarası, çöp üretmeyen duvar araması, köprü taraması, yol ağı yükleyicide, küçük harita hazır resimden) (derlenmedi)

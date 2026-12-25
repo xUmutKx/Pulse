@@ -3,7 +3,6 @@ package com.umutk.pulse.extras.maps
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -71,7 +70,7 @@ internal class SNet(val w: SWorld) { val nodes = ArrayList<SNode>(); private val
     fun lane(r: Int, dir: Int, type: Int): Float { val q = w.roads[r]; return if (q.rank == 2) 0f else if (q.oneway) (if (type == 6 || type == 7 || type % 2 == 0) .22f else -.22f) * q.w else if (q.rank == 3 && side[r] != 0) (if (side[r] == dir) .62f else 1.82f) else q.w * .235f }
     /** Whether a road leads nowhere from corner [i] on. */
     fun blind(r: Int, i: Int, dir: Int): Boolean { val l = at[r]; var j = i + dir; while (j in l.indices) { val n = l[j]; if (n != null && n.arms > 2) return false; if (j == 0 || j == l.size - 1) return (n == null || n.arms < 2) && hypot(w.roads[r].p[j * 2] - w.cx, w.roads[r].p[j * 2 + 1] - w.cy) < 170f; j += dir }; return true }
-    companion object { private var made: SNet? = null
+    companion object { @Volatile private var made: SNet? = null
         /** Works the net out ahead of time, on whatever thread loads the town. */
         fun ready(w: SWorld) { made = SNet(w) }
         fun of(w: SWorld): SNet { val m = made; made = null; return if (m != null && m.w === w) m else SNet(w) } } }

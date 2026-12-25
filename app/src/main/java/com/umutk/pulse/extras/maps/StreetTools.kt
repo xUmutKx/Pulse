@@ -7,7 +7,6 @@ import com.umutk.pulse.tr
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 

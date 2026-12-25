@@ -3,7 +3,6 @@ package com.umutk.pulse.extras.maps
 import com.umutk.pulse.extras.maps.StreetShapes.leaves
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 

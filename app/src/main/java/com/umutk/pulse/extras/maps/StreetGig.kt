@@ -4,7 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Something people have come together for: a concert, buskers, dancers, a guided tour, friends in a ring. [head] is where those who play look. */

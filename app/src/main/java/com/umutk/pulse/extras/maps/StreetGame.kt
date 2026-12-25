@@ -44,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -64,7 +66,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.hypot
 
 /**
  * The street as a game: the real buildings, shops, roads and stops round the point (OpenStreetMap), walked and driven through.
@@ -213,17 +214,26 @@ object StreetGame {
     }
     private fun glyph(k: String) = when (k) { "restaurant" -> "food"; "cafe" -> "cafe"; "market", "shop" -> "market"; "pharmacy" -> "pharmacy"; "hotel" -> "hotel"; "hospital" -> "hospital"; "home" -> "home"; "" -> "road"; "bus" -> "bus"; "ferry" -> "ferry"; else -> "city" }
 
+    /** The town from above as a picture, [half] metres each way round [x], [y], [s] dots to the metre. */
+    private class Sheet(val of: SWorld, val x: Float, val y: Float, val half: Float, val s: Float, val image: androidx.compose.ui.graphics.ImageBitmap)
+    /** Drawn once and aside: the little map only turns it and moves it along, instead of drawing every house and road ten times a second. */
+    private fun sheet(w: SWorld, x: Float, y: Float, half: Float, s: Float): Sheet { val n = (half * 2 * s).toInt().coerceIn(16, 2400); val k = n / (half * 2); val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val p = android.graphics.Path(); val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND }
+        fun u(q: Float): Float { return (q - x + half) * k }
+        fun v(q: Float): Float { return (half - q + y) * k }
+        fun area(a: FloatArray, col: Int) { p.reset(); for (i in 0 until a.size / 2) if (i == 0) p.moveTo(u(a[0]), v(a[1])) else p.lineTo(u(a[i * 2]), v(a[i * 2 + 1])); p.close(); fill.color = col; c.drawPath(p, fill) }
+        fun way(a: FloatArray, wide: Float, col: Int) { line.color = col; line.strokeWidth = wide * k; for (i in 0 until a.size / 2 - 1) { val x0 = a[i * 2]; val y0 = a[i * 2 + 1]; val x1 = a[i * 2 + 2]; val y1 = a[i * 2 + 3]; if (minOf(x0, x1) - x > half + wide || x - maxOf(x0, x1) > half + wide || minOf(y0, y1) - y > half + wide || y - maxOf(y0, y1) > half + wide) continue; c.drawLine(u(x0), v(y0), u(x1), v(y1), line) } }
+        for (r in w.water) area(r, 0xFF2A6F97.toInt()); for (r in w.isles) area(r, 0xFF1B2024.toInt()); for (q in w.canals) way(q.p, q.w, 0xFF3C8DBB.toInt())
+        for (q in w.buildings) if (q.x1 > x - half && q.x0 < x + half && q.y1 > y - half && q.y0 < y + half) area(q.p, if (q.kind == "home") 0xFF3A4249.toInt() else 0xFF55606A.toInt())
+        for (r in w.roads) way(r.p, if (r.cars) r.w else 1.6f, if (r.cars) 0xFF9AA5AE.toInt() else 0xFF6E7A70.toInt())
+        return Sheet(w, x, y, half, k, b.asImageBitmap()) }
     /** The town from above, turned the way one looks: streets, houses, stops, buses. */
     @Composable private fun Radar(g: StreetPlay) { val p = remember { Path() }
         // a touch makes the little map large and shows much more of the town
-        var big by remember { mutableStateOf(false) }
+        var big by remember { mutableStateOf(false) }; var sheet by remember { mutableStateOf<Sheet?>(null) }; val dots = with(androidx.compose.ui.platform.LocalDensity.current) { if (big) 320.dp.toPx() / 420f else 104.dp.toPx() / 150f }
+        LaunchedEffect(big, dots) { val half = (if (big) 210f else 75f) * 1.42f + 40f; var old: Sheet? = null; while (true) { val w = g.world; val o = old; val x = g.x; val y = g.y; if (w != null && (o == null || o.of !== w || kotlin.math.abs(x - o.x) > 18f || kotlin.math.abs(y - o.y) > 18f)) { val n = withContext(Dispatchers.Default) { runCatching { sheet(w, x, y, half, dots) }.getOrNull() }; if (n != null) { old = n; sheet = n } }; delay(250) } }
         Canvas(Modifier.size(if (big) 320.dp else 104.dp).clip(if (big) RoundedCornerShape(28.dp) else CircleShape).background(Color(0xE61B2024)).clickable { big = !big }) { g.tick; val w = g.world ?: return@Canvas; val s = size.width / if (big) 420f else 150f; val c = Offset(size.width / 2, size.height / 2)
             rotate(-g.yaw) { fun o(x: Float, y: Float) = Offset(c.x + (x - g.x) * s, c.y - (y - g.y) * s)
-                for (r in w.water) { p.reset(); for (i in 0 until r.size / 2) { val q = o(r[i * 2], r[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF2A6F97)) }
-                for (r in w.isles) { p.reset(); for (i in 0 until r.size / 2) { val q = o(r[i * 2], r[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF1B2024)) }
-                for (k in w.canals) for (i in 0 until k.p.size / 2 - 1) { val a = o(k.p[i * 2], k.p[i * 2 + 1]); val b = o(k.p[i * 2 + 2], k.p[i * 2 + 3]); if ((a - c).getDistance() < size.width * 1.5f || (b - c).getDistance() < size.width * 1.5f) drawLine(Color(0xFF3C8DBB), a, b, k.w * s, StrokeCap.Round) }
-                for (b in w.buildings) if (hypot(b.mx - g.x, b.my - g.y) < if (big) 300f else 95f) { p.reset(); for (i in 0 until b.p.size / 2) { val q = o(b.p[i * 2], b.p[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, if (b.kind == "home") Color(0xFF3A4249) else Color(0xFF55606A)) }
-                for (r in w.roads) for (i in 0 until r.p.size / 2 - 1) { val a = o(r.p[i * 2], r.p[i * 2 + 1]); val b = o(r.p[i * 2 + 2], r.p[i * 2 + 3]); if ((a - c).getDistance() > size.width && (b - c).getDistance() > size.width) continue; drawLine(if (r.cars) Color(0xFF9AA5AE) else Color(0xFF6E7A70), a, b, (if (r.cars) r.w else 1.6f) * s, StrokeCap.Round) }
+                sheet?.let { q -> val at = o(q.x - q.half, q.y + q.half); withTransform({ translate(at.x, at.y); scale(s / q.s, s / q.s, Offset.Zero) }) { drawImage(q.image) } }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
             // where one is wanted: on the edge when it is farther off than the little map shows
             g.set.errands.target(g)?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }

@@ -1,6 +1,5 @@
 package com.umutk.pulse.extras.maps
 
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 

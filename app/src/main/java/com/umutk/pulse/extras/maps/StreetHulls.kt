@@ -28,7 +28,7 @@ internal class SDeck(val half: Float, val hw: Float, val floors: FloatArray, val
     fun settle(at: FloatArray) { if (!ok(at[0], at[1], at[2]).isNaN()) return; var b = 1e9f; val o = at.copyOf(); var i = 0
         while (i < floors.size) { var u = 0; while (u <= 8) { var v = 0; while (v <= 24) { val x = floors[i] + (floors[i + 2] - floors[i]) * u / 8f; val y = floors[i + 1] + (floors[i + 3] - floors[i + 1]) * v / 24f; val h = floors[i + 4] + (floors[i + 5] - floors[i + 4]) * v / 24f; val d = (x - o[0]) * (x - o[0]) + (y - o[1]) * (y - o[1]) + (h - o[2]) * (h - o[2]) * 6f; if (d < b && !ok(x, y, h).isNaN()) { b = d; at[0] = x; at[1] = y; at[2] = h }; v++ }; u++ }; i += 6 } }
     fun roof(x: Float, y: Float, z: Float): Float { var b = 99f; var i = 0; while (i < roofs.size) { if (x >= roofs[i] && x <= roofs[i + 2] && y >= roofs[i + 1] && y <= roofs[i + 3] && roofs[i + 4] > z + .5f) b = min(b, roofs[i + 4]); i += 5 }; return b }
-    fun seat(x: Float, y: Float, z: Float, taken: (Int) -> Boolean): Int { var b = -1; var bd = 1.25f; for (i in 0 until seats.size / 4) { if (abs(seats[i * 4 + 2] - z) > .8f || taken(i)) continue; val dx = seats[i * 4] - x; val dy = seats[i * 4 + 1] - y; val d = kotlin.math.hypot(dx, dy); if (d < bd) { bd = d; b = i } }; return b }
+    fun seat(x: Float, y: Float, z: Float, taken: (Int) -> Boolean): Int { var b = -1; var bd = 1.25f; for (i in 0 until seats.size / 4) { if (abs(seats[i * 4 + 2] - z) > .8f || taken(i)) continue; val dx = seats[i * 4] - x; val dy = seats[i * 4 + 1] - y; val d = hypot(dx, dy); if (d < bd) { bd = d; b = i } }; return b }
     companion object { const val R = .2f }
 }
 
@@ -139,7 +139,7 @@ internal object StreetHulls {
             if (i == 0) for (k in 0 until bands.size - 1) { val (z0, s0, c) = bands[k]; val (z1, s1, _) = bands[k + 1]; wall(-a * s0, y0, a * s1, y0, z0, z1, c.first, c.second, 0f, a * 2, 0f, z1 - z0) } } }
     private var deckZ = 0f
 
-    private fun rail(m: SMesh, x0: Float, y0: Float, x1: Float, y1: Float, z: Float, c: Int = WHITE) { val l = kotlin.math.hypot(x1 - x0, y1 - y0); val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; for (h in floatArrayOf(.38f, .72f, 1.06f)) m.block((x0 + x1) / 2, (y0 + y1) / 2, ux, uy, l, .045f, z + h - .02f, z + h + .02f, c); val n = max(1, (l / 1.7f).toInt()); for (i in 0..n) m.block(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, ux, uy, .05f, .05f, z, z + 1.06f, c) }
+    private fun rail(m: SMesh, x0: Float, y0: Float, x1: Float, y1: Float, z: Float, c: Int = WHITE) { val l = hypot(x1 - x0, y1 - y0); val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; for (h in floatArrayOf(.38f, .72f, 1.06f)) m.block((x0 + x1) / 2, (y0 + y1) / 2, ux, uy, l, .045f, z + h - .02f, z + h + .02f, c); val n = max(1, (l / 1.7f).toInt()); for (i in 0..n) m.block(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, ux, uy, .05f, .05f, z, z + 1.06f, c) }
     /** A cabin with a row of windows one sees through; its ends are open in the middle. */
     private fun cabin(m: SMesh, x: Float, y0: Float, y1: Float, z: Float, h: Float, pane: Float, door: Float, near: Boolean, c: Int = WHITE, inn: Int = 0xE9E2D2) { val sill = z + .95f; val lin = z + h - .42f; val n = max(1, ((y1 - y0) / pane).toInt())
         for (e in floatArrayOf(-1f, 1f)) { fun side(xx: Float, a: Float, b: Float, za: Float, zb: Float, col: Int, k: Float, i: Boolean) { if ((e > 0) != i) m.wall(e * xx, a, e * xx, b, za, zb, col, k, 0f, b - a, 0f, zb - za) else m.wall(e * xx, b, e * xx, a, za, zb, col, k, 0f, b - a, 0f, zb - za) }

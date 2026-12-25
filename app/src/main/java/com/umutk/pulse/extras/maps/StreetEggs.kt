@@ -4,7 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Something odd one may come upon. [at] is where: w on the water, s in the street, k in the sky, u under the ground. [bob] metres up and down, [spin] degrees a second. */

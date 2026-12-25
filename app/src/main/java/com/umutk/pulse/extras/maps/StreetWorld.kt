@@ -8,7 +8,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -17,17 +16,16 @@ import kotlin.math.sqrt
 /** What stops whoever walks: pieces of wall in a grid of 8 m squares, so only the ones at hand are asked. */
 internal class SWalls {
     val plates = SPlates()
-    var a = FloatArray(4096); var n = 0; private val grid = HashMap<Long, IntArray>(); private val fill = HashMap<Long, Int>()
-    private fun key(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+    var a = FloatArray(4096); var n = 0; private val grid = SCells(8f)
     fun add(x0: Float, y0: Float, x1: Float, y1: Float) { if (n + 4 > a.size) a = a.copyOf(a.size * 2); val i = n; a[n++] = x0; a[n++] = y0; a[n++] = x1; a[n++] = y1
-        for (gx in floor((min(x0, x1) - .4f) / 8).toInt()..floor((max(x0, x1) + .4f) / 8).toInt()) for (gy in floor((min(y0, y1) - .4f) / 8).toInt()..floor((max(y0, y1) + .4f) / 8).toInt()) { val k = key(gx, gy); var l = grid[k] ?: IntArray(8); val m = fill[k] ?: 0; if (m == l.size) l = l.copyOf(m * 2); l[m] = i; grid[k] = l; fill[k] = m + 1 } }
+        for (gx in floor((min(x0, x1) - .4f) / 8).toInt()..floor((max(x0, x1) + .4f) / 8).toInt()) for (gy in floor((min(y0, y1) - .4f) / 8).toInt()..floor((max(y0, y1) + .4f) / 8).toInt()) grid.add(gx, gy, i) }
     fun box(x: Float, y: Float, sx: Float, sy: Float) = block(x, y, 1f, 0f, sx, sy)
     fun block(x: Float, y: Float, ux: Float, uy: Float, sx: Float, sy: Float) { val ax = ux * sx / 2; val ay = uy * sx / 2; val bx = -uy * sy / 2; val by = ux * sy / 2
         add(x - ax - bx, y - ay - by, x + ax - bx, y + ay - by); add(x + ax - bx, y + ay - by, x + ax + bx, y + ay + by); add(x + ax + bx, y + ay + by, x - ax + bx, y - ay + by); add(x - ax + bx, y - ay + by, x - ax - bx, y - ay - by) }
     /** Moves the round body at at[0], at[1] of [r] out of every wall it stands too close to; true when it touched one. */
     fun push(at: FloatArray, r: Float): Boolean { var hit = false
-        for (pass in 0 until 2) { val k = key(floor(at[0] / 8).toInt(), floor(at[1] / 8).toInt()); val l = grid[k] ?: return hit; val m = fill[k] ?: 0
-            for (j in 0 until m) { val i = l[j]; val x0 = a[i]; val y0 = a[i + 1]; val dx = a[i + 2] - x0; val dy = a[i + 3] - y0; val q = dx * dx + dy * dy; val t = if (q < 1e-6f) 0f else (((at[0] - x0) * dx + (at[1] - y0) * dy) / q).coerceIn(0f, 1f)
+        for (pass in 0 until 2) { val l = grid.find(at[0], at[1]) ?: return hit
+            for (j in 1..l[0]) { val i = l[j]; val x0 = a[i]; val y0 = a[i + 1]; val dx = a[i + 2] - x0; val dy = a[i + 3] - y0; val q = dx * dx + dy * dy; val t = if (q < 1e-6f) 0f else (((at[0] - x0) * dx + (at[1] - y0) * dy) / q).coerceIn(0f, 1f)
                 val ox = at[0] - x0 - dx * t; val oy = at[1] - y0 - dy * t; val d = ox * ox + oy * oy; if (d < r * r && d > 1e-8f) { val e = sqrt(d); at[0] += ox / e * (r - e); at[1] += oy / e * (r - e); hit = true } } }
         return hit }
 }
@@ -67,7 +65,13 @@ internal class SWorld(val ground: SMesh, val pools: SMesh, val solid: SMesh, val
     fun wet(x: Float, y: Float) = sea0?.at(x, y) == 1
     /** Land within the water, for the little map. */ var isles: List<FloatArray> = emptyList()
     /** Where smoke rises: x, y, height, how wide; and where the hidden peoples live: x, y, which (0 the acorn folk, 1 the dwarfs). */ var fumes: List<FloatArray> = emptyList(); var peoples: List<FloatArray> = emptyList()
-    fun free(x: Float, y: Float) = buildings.none { it.has(x, y) }
+    private val built by lazy { SCells(24f).also { g -> for ((k, b) in buildings.withIndex()) for (i in g.of(b.x0)..g.of(b.x1)) for (j in g.of(b.y0)..g.of(b.y1)) g.add(i, j, k) } }
+    /** The ways one can walk on, and how many metres of them there are near the middle. */
+    val walks by lazy { roads.filter { it.walk } }
+    val walkM by lazy { walks.sumOf { r -> var l = 0.0; for (i in 0 until r.p.size / 2 - 1) if (hypot(r.p[i * 2] - cx, r.p[i * 2 + 1] - cy) < 170f) l += hypot(r.p[i * 2 + 2] - r.p[i * 2], r.p[i * 2 + 3] - r.p[i * 2 + 1]).toDouble(); l }.toFloat() }
+    /** Reckons all that is asked of a town once, away from the drawing: the picture stood still for it before. */
+    fun ready() { free(cx, cy); walkM; SNet.ready(this) }
+    fun free(x: Float, y: Float): Boolean { val l = built.find(x, y) ?: return true; for (k in 1..l[0]) if (buildings[l[k]].has(x, y)) return false; return true }
 }
 
 /** The real street round a point, from OpenStreetMap: near it every wall, shop, balcony and tree, farther only the shapes of the town. */
