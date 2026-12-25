@@ -124,7 +124,7 @@ fun EarthGlobe(g: GlobeState, live: Boolean, mark: Pair<Double, Double>? = null,
         }
         .pointerInput(g) { detectTapGestures(onDoubleTap = { p ->
             // to the place under the finger
-            val c = Offset(size.width / 2f, size.height / 2f); val at = place((p.x - c.x) / (g.r * density), (c.y - p.y) / (g.r * density), g.lat, g.lon)
+            val c = Offset(size.width / 2f, size.height / 2f); val at = place(((p.x - c.x) / (g.r * density)).toFloat(), ((c.y - p.y) / (g.r * density)).toFloat(), g.lat, g.lon)
             glide?.cancel()
             glide = scope.launch { val r0 = g.r; val a0 = g.lat; val o0 = g.lon; val dl = at?.let { wrap(it.second - o0) } ?: 0.0; val da = (at?.first ?: a0) - a0
                 for (i in 1..24) { val k = i / 24.0; val e = k * k * (3 - 2 * k); g.r = r0 + (GlobeState.TO + 4 - r0) * e; g.lat = a0 + da * e; g.lon = wrap(o0 + dl * e); delay(16) }

@@ -354,11 +354,11 @@ fun LinuxXApp(apps: Boolean = false) {
     val ctx = LocalContext.current
     var envReady by remember { mutableStateOf(LinuxEnv.ready(ctx)) }
     var setup by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(pendingDesk?.also { pendingDesk = null } ?: LinuxX.session.ifEmpty { com.umutk.pulse.extras.launcher.LauncherPrefs.lxStr("x.session", "") }.let { if (pendingLaunch != null && !LinuxX.ready(ctx, it)) "" else it }) }
     var showApps by remember { mutableStateOf(apps || (!LinuxX.running() && (pendingLaunch == null || !LinuxX.ready(ctx, full)))) }
     var log by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    var full by remember { mutableStateOf(pendingDesk?.also { pendingDesk = null } ?: LinuxX.session.ifEmpty { com.umutk.pulse.extras.launcher.LauncherPrefs.lxStr("x.session", "") }.let { if (pendingLaunch != null && !LinuxX.ready(ctx, it)) "" else it }) }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     fun work(pkgs: String, then: () -> Unit = {}) {

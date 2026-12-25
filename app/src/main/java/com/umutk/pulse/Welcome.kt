@@ -360,6 +360,7 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Zoomed far out, the map becomes a globe.", "İyice uzaklaşınca harita dünya küresi oluyor."),
         tr("Share, star and close are beside a place's name; the address is further down.", "Paylaş, yıldız ve kapat yer adının yanında; adres daha aşağıda."),
         tr("Kept places are a star, heart or flag.", "Kayıtlı yerler yıldız, kalp veya bayrak."),
         tr("Street view: richer streets, shops, rooms and people; other countries look like themselves.", "Sokak görünümü: daha zengin sokaklar, dükkanlar, odalar ve insanlar; her ülke kendine benziyor."),
@@ -374,14 +375,24 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The chapter's name is beside the time.", "Bölüm adı sürenin yanında."),
     )),
     Triple("terminal", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Kali: Xfce's whole Settings Manager, with nine theme colours, dark or light.", "Kali: Xfce'nin bütün ayar yöneticisi; dokuz tema rengi, koyu veya açık."),
+        tr("Kali's own Xfce and KDE Plasma can be downloaded, with Kali's tool sets.", "Kali'nin kendi Xfce ve KDE Plasma masaüstü, araç setleriyle indirilebiliyor."),
+        tr("Linux desktops: live space wallpaper and taskbar, satellites.", "Linux masaüstleri: canlı uzay duvar kağıdı ve görev çubuğu, uydular."),
         tr("Kali Plasma after Kali's own theme, with its whole menu.", "Kali Plasma, Kali'nin kendi temasıyla ve tüm menüsüyle."),
     )),
     Triple("doc", tr("Office", "Office"), listOf(
         tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
     )),
     Triple("dialpad", tr("Phone", "Telefon"), listOf(
+        tr("New design: recents by day, history, recap, speed dial.", "Yeni tasarım: güne göre aramalar, geçmiş, özet, hızlı arama."),
         tr("Pulse Contacts can be the phone app, with a call screen in every look.", "Pulse Kişiler telefon uygulaması olabiliyor; her görünümde arama ekranı var."),
         tr("Swipe to answer, full photo and more wait in the settings, off.", "Kaydırarak yanıtlama, tam boy fotoğraf ve dahası ayarlarda, kapalı."),
+    )),
+    Triple("weather", tr("Weather", "Hava Durumu"), listOf(
+        tr("Zoomed far out, the map becomes a globe with clouds.", "İyice uzaklaşınca harita bulutlu dünya küresi oluyor."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("A hidden installer window still tells when the app is installed.", "Gizlenen kurulum penceresi, uygulama kurulunca yine haber veriyor."),
     )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("Photos are shown whole and sharp.", "Fotoğraflar tam boy ve net."),
