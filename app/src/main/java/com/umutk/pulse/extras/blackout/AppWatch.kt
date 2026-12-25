@@ -17,7 +17,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.os.Handler
 import android.os.Looper
-import java.util.concurrent.Executors
 
 /** The dark layer: one flat color with holes cut where text and images are, so those keep their full brightness. */
 private class LayerView(c: Context) : View(c) {
@@ -41,7 +40,8 @@ private class LayerView(c: Context) : View(c) {
  *  2. With root: raises the screen's black level, or applies Dark pages, while the chosen apps are open.
  */
 class AppWatch : AccessibilityService() {
-    private val io = Executors.newSingleThreadExecutor()
+    // the system may still call a service it has ended: work that comes then is dropped (it took Pulse down)
+    private val io = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue<Runnable>(), java.util.concurrent.ThreadPoolExecutor.DiscardPolicy())
     private var shown = ""      // what the root filter shows now: "", "crush", "pages"
     private var current = ""
     private var currentCls = ""

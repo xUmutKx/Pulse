@@ -618,7 +618,7 @@ private fun MapsHubBody(back: () -> Unit) {
         while (true) {
             delay(step)
             val now = System.nanoTime()
-            if (!moving[0]) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
+            if (!moving[0] && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
             last = now
         }
     }
@@ -629,7 +629,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (!threeD || bare || !life || navigating || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
-            if (!moving[0]) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
+            if (!moving[0] && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
             delay(if (z >= 17.3) 700 else if (z > 15.3) 220 else 450)
         }
     }

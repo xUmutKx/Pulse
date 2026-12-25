@@ -2737,3 +2737,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Harita oyunu: hesap tarafı hızlandırıldı, görüntüden kısılmadı (yakın komşu ızgarası, çöp üretmeyen duvar araması, köprü taraması, yol ağı yükleyicide, küçük harita hazır resimden) (derlenmedi)
 - Müzik: şarkı menüsünde 5 satır ilk açılışta gizli (altta, gözle geri gelir), Çeşitli ayarlarında 'Şarkı menüsü' anahtarları (derlenmedi)
 - Haritalar: Marmaray saatleri (istasyonda iki yöne gelecek trenler, paylaşın yanında saat tuşu; marmaray.istanbul tablosundan hesap, canlı değil) (derlenmedi)
+- 2.8.43: sokak görünümünün kapanması, Güvenli Klasör kaldırma/geri yükleme/fabrika sürümü, sonuç yazısı çizgiye iner, terminal bildirimi düğme yeri, BlackOut çökmesi (derlenmedi)

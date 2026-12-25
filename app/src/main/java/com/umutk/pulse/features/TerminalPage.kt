@@ -707,8 +707,8 @@ class TermService : android.app.Service() {
         val n = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
             .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(if (held) com.umutk.pulse.tr("Wake lock held", "Uyanık tutuluyor") else com.umutk.pulse.tr("No wake lock", "Wake lock yok"))
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
-            .addAction(0, com.umutk.pulse.tr("Exit", "Çıkış"), action("stop", 0))
             .addAction(0, if (held) com.umutk.pulse.tr("Release wake lock", "Wake lock bırak") else com.umutk.pulse.tr("Wake lock", "Wake lock al"), action("wake", 1))
+            .addAction(0, com.umutk.pulse.tr("Exit", "Çıkış"), action("stop", 0))
             .build()
         // Android may refuse a foreground service (started while Pulse was in the background, or held back by the system): the terminal goes on
         // without it rather than taking Pulse down
