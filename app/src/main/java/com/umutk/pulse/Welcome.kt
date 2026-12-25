@@ -369,6 +369,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Wardrobes, drawers, lamps and the television at home can be used.", "Evdeki dolaplar, çekmeceler, lambalar ve televizyon kullanılabiliyor."),
         tr("The shore follows the real map.", "Kıyılar gerçek haritayı izliyor."),
     )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("A shorter song menu: rarely used entries wait at the bottom, or are switched on in Misc.", "Şarkı menüsü kısaldı: az kullanılanlar altta gizli, Çeşitli ayarlarından açılıyor."),
+    )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede ilk harfler artık kaybolmuyor."),
     )),

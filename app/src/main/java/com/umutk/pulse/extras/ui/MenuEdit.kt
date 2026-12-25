@@ -31,10 +31,20 @@ import com.umutk.pulse.PIcon
  */
 internal class MenuEdit(private val c: Context, private val menu: String) {
     private fun sp() = c.getSharedPreferences("pulse_menus", Context.MODE_PRIVATE)
-    var hidden by mutableStateOf(sp().getStringSet(menu, emptySet()).orEmpty().toSet())
+    var hidden by mutableStateOf(first())
         private set
     var editing by mutableStateOf(false)
     var showHidden by mutableStateOf(false)
+
+    /** What is put away; the entries few people need are put away once, and stay as they are set from then on. */
+    private fun first(): Set<String> {
+        val kept = sp().getStringSet(menu, emptySet()).orEmpty().toSet()
+        val rare = RARE[menu] ?: return kept
+        if (sp().getBoolean(menu + "_rare", false)) return kept
+        val all = kept + rare
+        sp().edit().putStringSet(menu, HashSet(all)).putBoolean(menu + "_rare", true).apply()
+        return all
+    }
 
     fun toggle(key: String) {
         hidden = if (key in hidden) hidden - key else hidden + key
@@ -43,6 +53,8 @@ internal class MenuEdit(private val c: Context, private val menu: String) {
 
     fun <T> shown(all: List<T>, key: (T) -> String): List<T> = all.filter { key(it) !in hidden }
     fun <T> putAway(all: List<T>, key: (T) -> String): List<T> = all.filter { key(it) in hidden }
+
+    private companion object { val RARE = mapOf("music" to setOf("ab", "marks", "split", "ring", "cast")) }
 }
 
 @Composable

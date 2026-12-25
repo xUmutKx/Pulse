@@ -29,6 +29,13 @@ internal fun SongSettingsSections(engine: MusicPlayerEngine, cat: String) {
         var battery by remember { mutableStateOf(MusicSettings.batteryPlayback(c)) }
         SwitchRow(tr("Save battery while the screen is off", "Ekran kapalıyken pil tasarrufu"), battery) { battery = it; MusicSettings.setBatteryPlayback(c, it); engine.reloadSettings() }
     }
+    if (cat == "misc") FlatSection(tr("Song menu", "Şarkı menüsü")) {
+        val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("music")
+        for ((key, name) in listOf(
+            "ab" to tr("Repeat a part", "Bir bölümü tekrarla"), "marks" to tr("Bookmarks", "Yer imleri"), "split" to tr("Split into songs", "Şarkılara ayır"),
+            "ring" to tr("Set as ringtone", "Zil sesi yap"), "cast" to tr("Play on TV or speaker", "TV veya hoparlörde çal"),
+        )) SwitchRow(name, key !in edit.hidden) { edit.toggle(key) }
+    }
     if (cat == "library") {
         FlatSection(tr("Kept online songs", "Saklanan çevrimiçi şarkılar")) {
             var on by remember { mutableStateOf(OfflineCache.enabled(c)) }
