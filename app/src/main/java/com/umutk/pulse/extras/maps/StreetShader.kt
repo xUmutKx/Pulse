@@ -268,8 +268,9 @@ void main(){
   else if(k==15.0){ // small leaves in two layers, the upper one lit, the one behind it in its shade; the card's edge is ragged so no square shows
     vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; float rag=length(mid)+0.45*(vn(vT.xy*2.3+vC.a*9.0)-0.5); if(rag>1.0&&d<120.0) discard;
     vec4 l=leafAt(vT.xy*2.5,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*2.5+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
+    vec3 bl=c; bool fl=c.r>c.g*1.04&&c.b>c.g*1.02; // blossom keeps its own colour
     c=mix(c,vec3(0.30,0.40,0.17),0.35)*(0.52+0.58*l.y)*(1.0-0.36*back);
-    vec2 own=abs(uAt.x)+abs(uAt.y)>0.0?floor(uAt.xy*3.0):floor(vP.xy/6.0); float o1=h1(own+0.5); float o2=h1(own+7.5); c*=mix(vec3(0.80,0.92,0.90),vec3(1.22,1.06,0.72),o1)*(0.80+0.36*o2); c=mix(c,c*vec3(1.45,1.16,0.55),0.42*l.z); c*=1.0-0.28*smoothstep(0.05,0.0,abs(l.w))*clamp(1.0-d/16.0,0.0,1.0); c*=0.80+0.34*vn(vP.xy*0.9+vP.z*0.7); }
+    vec2 own=abs(uAt.x)+abs(uAt.y)>0.0?floor(uAt.xy*3.0):floor(vP.xy/6.0); float o1=h1(own+0.5); float o2=h1(own+7.5); c*=mix(vec3(0.80,0.92,0.90),vec3(1.22,1.06,0.72),o1)*(0.80+0.36*o2); c=mix(c,c*vec3(1.45,1.16,0.55),0.42*l.z); c*=1.0-0.28*smoothstep(0.05,0.0,abs(l.w))*clamp(1.0-d/16.0,0.0,1.0); c*=0.80+0.34*vn(vP.xy*0.9+vP.z*0.7); if(fl) c=bl*(0.80+0.36*l.y)*(1.0-0.24*back)*(0.90+0.16*vn(vP.xy*0.9+vP.z*0.7)); }
   else if(k==2.0||k==3.0){
     vec3 T=normalize(vec3(-N.y,N.x,0.0001)); float st=floor(vC.a+0.5); float lookZ=-V.z; float into=max(0.05,dot(V,N)); float along=-dot(V,T);
     if(k==2.0){

@@ -70,7 +70,8 @@ Uygulamayı/kökü banka taramasından gizleme; mağaza fotoğrafı kopyalama; �
 - [x] Harita küresi tek hareketle geçiş, gezegenler (SpaceSky). Hastane ve eczane zaten vardı; eczane artık gerçek ürün gösteriyor.
 - [x] Galeri çöp kutusu onayı (PhotoBin). Klavye: SMS kodu öneri olarak, yalnız rakam.
 - [x] StreetCampus: bütün okul ve üniversiteler (amfi, derslik, laboratuvar, kütüphane, kantin, müzik, resim; altyazılı ve sesli 10 ders); otel odaları.
-- [ ] Ağaçlar ülkeye göre, 41.02,29.00 yeşil şerit.
+- [x] Ağaçlar ülkeye göre (kuzeyde huş ve çam, Japonya'da kiraz, sıcak yerlerde palmiye, Akdeniz'de zeytin ve servi, Fransa'da çınar).
+- [ ] 41.02,29.00'de denizdeki yeşil şerit.
 
 Kurallar: CLAUDE.md. Dal `ccr-08391553-4zk6u9`. Release yalnız "derle" denince. Aşağıdakilerin hiçbiri cihazda denenmedi.
 Derleme kontrolü: GitHub Actions "Kotlin check" (run 51518529983, e69c34529). ÖNCE ONUN SONUCUNA BAK; hata varsa düzelt.
