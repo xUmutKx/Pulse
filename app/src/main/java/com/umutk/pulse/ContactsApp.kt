@@ -45,6 +45,8 @@ object CtPrefs {
     var dynamic by mutableStateOf(true)
     var accent by mutableStateOf(-1)
     var amoled by mutableStateOf(false)
+    /** The dark Material look: rows on pure black, or on grey cards. */
+    var grey by mutableStateOf(false)
     var lang by mutableStateOf("en")
     var firstFirst by mutableStateOf(true)
     var sortBy by mutableStateOf("first")
@@ -60,13 +62,13 @@ object CtPrefs {
     fun load(c: Context) {
         val p = sp(c)
         look = p.getString("look", "material") ?: "material"; dynamic = p.getBoolean("dynamic", true); accent = p.getInt("accent", -1)
-        amoled = p.getBoolean("amoled", false); lang = p.getString("lang", "en") ?: "en"
+        amoled = p.getBoolean("amoled", false); grey = p.getBoolean("grey", false); lang = p.getString("lang", "en") ?: "en"
         firstFirst = p.getBoolean("firstFirst", true); sortBy = p.getString("sortBy", "first") ?: "first"; fade = p.getBoolean("fade", true); saveTo = p.getString("saveTo", "") ?: ""
         showPrefix = p.getBoolean("showPrefix", false); showMiddle = p.getBoolean("showMiddle", false); showSuffix = p.getBoolean("showSuffix", true); showNick = p.getBoolean("showNick", false)
         dispPrefix = p.getBoolean("dispPrefix", false); dispMiddle = p.getBoolean("dispMiddle", false); dispSuffix = p.getBoolean("dispSuffix", false)
     }
     fun save(c: Context) {
-        sp(c).edit().putString("look", look).putBoolean("dynamic", dynamic).putInt("accent", accent).putBoolean("amoled", amoled)
+        sp(c).edit().putString("look", look).putBoolean("dynamic", dynamic).putInt("accent", accent).putBoolean("amoled", amoled).putBoolean("grey", grey)
             .putString("lang", lang).putBoolean("firstFirst", firstFirst).putString("sortBy", sortBy).putBoolean("fade", fade).putString("saveTo", saveTo)
             .putBoolean("showPrefix", showPrefix).putBoolean("showMiddle", showMiddle).putBoolean("showSuffix", showSuffix).putBoolean("showNick", showNick)
             .putBoolean("dispPrefix", dispPrefix).putBoolean("dispMiddle", dispMiddle).putBoolean("dispSuffix", dispSuffix).apply()
