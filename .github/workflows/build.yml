@@ -45,7 +45,7 @@ jobs:
       - id: p
         run: |
           THIS=$(git show HEAD:app/build.gradle.kts | grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' || true)  # a rebuild of a version that is already out is compared with the version before it, not with itself
-          BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vxF "v$THIS" | head -1)
+          BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vE "^(v|apps-v)${THIS//./\\.}([.-]|$)" | head -1)
           if [ -z "$BASE" ]; then BASE=$(git rev-list --max-parents=0 "$GITHUB_SHA" | tail -1); fi
           APP_IDS=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA")
           APP_VARIANTS=$(python3 -c 'import json,sys; print(",".join(json.dumps("app-"+v) for v in json.loads(sys.argv[1])))' "$APP_IDS")
@@ -99,7 +99,7 @@ jobs:
             app-*)
               ID="${{ matrix.variant }}"; ID="${ID#app-}"
               THIS=$(git show HEAD:app/build.gradle.kts | grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' || true)  # a rebuild of a version that is already out is compared with the version before it, not with itself
-              BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vxF "v$THIS" | head -1 || true)
+              BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vE "^(v|apps-v)${THIS//./\\.}([.-]|$)" | head -1 || true)
               if [ -n "$BASE" ]; then
                 CHANGED=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA" || echo ERR)
                 if [ "$CHANGED" != "ERR" ] && ! python3 -I -c 'import json,sys; sys.exit(0 if sys.argv[2] in json.loads(sys.argv[1]) else 1)' "$CHANGED" "$ID"; then
@@ -424,7 +424,9 @@ jobs:
           # a run of the standalone apps: each goes to its own repository (with APPS_TOKEN), and all of them to one release here as well
           if [ ! -f "files/Pulse-$VER.apk" ] && ls files/Pulse-*-"$APP_VER".apk >/dev/null 2>&1; then
             W=(); [ -f files/PulseWatch.apk ] && W=(files/PulseWatch.apk)
-            gh release create "apps-v$APP_VER-$GITHUB_RUN_NUMBER" files/Pulse-*-"$APP_VER".apk "${W[@]}" --target "$GITHUB_SHA" --latest=false --title "Pulse apps $APP_VER" --notes-file <(python3 -I .github/apps_notes.py "$APP_VER" "$BASELINE" "$BUILT_APP_IDS")
+            # a run started again after one app had failed: its release is there already, the files are put into it
+            if gh release view "apps-v$APP_VER-$GITHUB_RUN_NUMBER" >/dev/null 2>&1; then gh release upload "apps-v$APP_VER-$GITHUB_RUN_NUMBER" files/Pulse-*-"$APP_VER".apk "${W[@]}" --clobber
+            else gh release create "apps-v$APP_VER-$GITHUB_RUN_NUMBER" files/Pulse-*-"$APP_VER".apk "${W[@]}" --target "$GITHUB_SHA" --latest=false --title "Pulse apps $APP_VER" --notes-file <(python3 -I .github/apps_notes.py "$APP_VER" "$BASELINE" "$BUILT_APP_IDS"); fi
             if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$APP_VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
             exit 0
           fi
