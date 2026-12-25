@@ -582,6 +582,8 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         finish(l, r != null); shot?.let { f -> shot = null; runCatching { f(vw, vh) } } }
     /** Asked by the telephone's camera: told on the picture's own thread once the next one is on the screen, with its size. */
     @Volatile var shot: ((Int, Int) -> Unit)? = null
+    /** Turns the eyes to a point of the sky. */
+    fun gaze(turn: Float, up: Float) { yaw = turn; pitch = up.coerceIn(-30f, 60f) }
     /** A vehicle of the player's own is brought before them, on the nearest road if there is one. Only from the game's own thread. */
     fun bring(type: Int, tint: Int): Boolean { if (indoors || life.drive != null || life.ride != null) return false; val w = world ?: return false; var bx = x + sn(yaw) * 6f; var by = y + cs(yaw) * 6f; var bh = yaw + 90f; var bd = 45f
         for (r in w.roads) if (r.cars) for (i in 0 until r.p.size / 2 - 1) { val ax = r.p[i * 2]; val ay = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - ax; val dy = r.p[i * 2 + 3] - ay; val l = hypot(dx, dy); if (l < 4f) continue; val t = (((x - ax) * dx + (y - ay) * dy) / (l * l)).coerceIn(.1f, .9f); val qx = ax + dx * t; val qy = ay + dy * t; val dd = hypot(qx - x, qy - y); if (dd < bd && life.cars.none { hypot(it.x - qx, it.y - qy) < 4.5f }) { bd = dd; val o = r.w * .22f; bx = qx + dy / l * o; by = qy - dx / l * o; bh = Math.toDegrees(kotlin.math.atan2(dx, dy).toDouble()).toFloat() } }

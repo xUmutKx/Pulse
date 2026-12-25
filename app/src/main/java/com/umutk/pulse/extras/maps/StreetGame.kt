@@ -136,7 +136,7 @@ object StreetGame {
             g.sight?.let { s -> Sight(s) }
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (menu) Menu(g, set) { menu = false }
-            if (phone) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
+            if (phone && !g.loading) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
         }
     }
 
@@ -157,8 +157,7 @@ object StreetGame {
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
-            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) }
-            Round(44, phone) { PIcon("phone", Color.White, 21.dp) } }
+            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
             var all by remember { mutableStateOf(false) }
@@ -189,6 +188,7 @@ object StreetGame {
                 }
                 Round(54, { if (lines.isEmpty()) g.ask { g.tour() } else lineList = !lineList }) { MapGlyph("bus", Color.White, 26.dp) }
             }
+            if (!g.driving) Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
