@@ -97,11 +97,11 @@ object MapCustom3d {
             val c = CityPlan(at.longitude, at.latitude, night, pictures, lit)
             val side = kotlin.math.hypot(sun.sol[0], sun.sol[1]).coerceAtLeast(1e-6f); if (sun.sol[2] > .02f) { c.sunX = (sun.sol[0] / side).toDouble(); c.sunY = (sun.sol[1] / side).toDouble() }
             val stand = MapMarks.middles(at).map { c.xOf(it[0]) to c.yOf(it[1]) }
-            c.read(city.buildings, if (small) 700.0 else 1500.0, if (small) 1100 else 4200, gone = { b -> MapMarks.covered(c.lonOf(b.cx), c.latOf(b.cy)) || stand.any { b.has(it.first, it.second) } }, holy = (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
+            c.read(city.buildings, if (small) 700.0 else if (light) 1000.0 else 1500.0, if (small) 1100 else if (light) 2200 else 4200, gone = { b -> MapMarks.covered(c.lonOf(b.cx), c.latOf(b.cy)) || stand.any { b.has(it.first, it.second) } }, holy = (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
             val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")
-            val budget = if (small) 3200 else if (light) 4500 else 8000
+            val budget = if (small) 3200 else if (light) 2600 else 8000
             // parked cars are rare; street trees stand in most of the other places
             c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, if (Map3d.enabled["car"] != false) (Map3d.density["car"] ?: 45) * 6 / 100 else 0, if (small) 3 else 8, if (small) 2 else 6, if (small) 110 else 320)
             c.bigRoofs(people, cars, budget / 3)
@@ -109,7 +109,7 @@ object MapCustom3d {
             c.plain(WALL_COLOURS, WALL_FRONTS)
             // the lower the sun, the longer the shadows, up to twice the height; none when it is down
             val up = sun.sol[2].toDouble(); val flat = side.toDouble(); val long = minOf(flat / maxOf(up, .05), 2.0)
-            val shade = if (lit || up < .02) EMPTY else c.shades(-sun.sol[0] / flat * long, -sun.sol[1] / flat * long, reach)
+            val shade = if (lit || light || up < .02) EMPTY else c.shades(-sun.sol[0] / flat * long, -sun.sol[1] / flat * long, reach)
             listOf(c.mainJson(), c.wallsJson(), shade)
         }
         val walls = s.getLayer(WALLS) as? FillExtrusionLayer ?: return

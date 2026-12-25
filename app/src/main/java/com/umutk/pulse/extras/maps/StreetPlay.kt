@@ -906,7 +906,8 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     /** Keeps the picture moving: fewer dots when the phone falls behind, then less in the street; more again when it has room. How far it had to go is kept, so the next walk starts there and not with a minute of stutter. */
     private fun pace(dt: Float) { val low = set.quality == 1; val floor0 = if (low) .5f else .45f; val top = 1f
-        if (!begun) { begun = true; val k = set.paced; if (k > 0) { scale = (k % 1000 / 100f).coerceIn(floor0, top); thrift = (k / 1000).coerceIn(0, 3); ceil = min(1f, scale + .15f) } else if (low) scale = .7f }
+        if (!begun) { begun = true; val k = set.paced; if (k > 0) { scale = (k % 1000 / 100f).coerceIn(floor0, top); thrift = (k / 1000).coerceIn(0, 3); ceil = min(1f, scale + .15f) } else { // the first walk on this phone: a modest beginning by what it has, and up from there when it keeps pace
+                val cores = Runtime.getRuntime().availableProcessors(); val heap = Runtime.getRuntime().maxMemory() shr 20; val weak = cores < 8 || heap < 256; scale = if (low) .65f else if (weak) .6f else .75f; if (weak && set.quality != 2) thrift = 1 } }
         if (set.quality == 2) thrift = 0
         if (dt > .4f || stage.isNotEmpty() || time < 1.5f) { work = 0L; spent = 0f; frames = 0; return }; spent += dt; frames++; if (spent < (if (spent / frames > .034f) .45f else 1.1f)) return
         val a = spent / frames; val own = work / 1e9f / frames; spent = 0f; frames = 0; work = 0L; val s0 = scale; val t0 = thrift

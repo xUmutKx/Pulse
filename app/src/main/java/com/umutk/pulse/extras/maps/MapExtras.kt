@@ -158,17 +158,21 @@ object MapReviews {
 /** Extra layers on top of the style: every place of the map's own tiles with its name, and the kept places. */
 object MapLayers {
     const val POI = "pulse-poi-all"
+    /** From which zoom on the places up to which rank have a name: a few more at every step (one tile of Galata holds 6494 of them, ranked up to 1320). */
+    private val BATCHES = listOf(16.5f to 10, 16.9f to 25, 17.3f to 50, 17.7f to 100, 18.1f to 200, 18.6f to 330, 19f to 650, 19.5f to 1_000_000)
+    /** While a route is followed only the first batch is there. */
+    fun few(s: Style, on: Boolean) { runCatching { for (k in 1..BATCHES.lastIndex) s.getLayer(if (k == BATCHES.lastIndex) POI else "$POI-$k")?.setProperties(PropertyFactory.visibility(if (on) "none" else "visible")) } }
     fun install(s: Style, c: Context, dark: Boolean) {
         val src = s.sources.firstOrNull { it is VectorSource }?.id
         // the styles show only the most known places (by rank); this shows all of them close up, the map's own collision keeps them from piling up.
         // It starts a little closer than before (crowded streets drew thousands of labels twice), the better-known places win
         // the room first, and the style's own place labels step aside where this one takes over.
         if (src != null && s.getLayer(POI) == null) runCatching {
-            // close up in a dense city (Istanbul) every shop has a name: between 16.5 and 17.5 only the better-known places
-            // (low rank) get a label, from 17.5 on all of them, each with room around it so the names stop stacking
-            s.addLayer(SymbolLayer(POI + "-top", src).withSourceLayer("poi").withProperties(*poiProps(dark))
-                .also { it.minZoom = 16.5f; it.maxZoom = 17.5f; it.setFilter(Expression.lte(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99)), Expression.literal(14))) })
-            s.addLayer(SymbolLayer(POI, src).withSourceLayer("poi").withProperties(*poiProps(dark)).also { it.minZoom = 17.5f })
+            // close up in a dense city (Istanbul) every shop has a name. They come in batches as one zooms in, the best known first, each with room
+            // around it: all at once they had to be read, shaped and fitted in one go, and the map stood still for that long
+            val rank = Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))
+            for ((k, b) in BATCHES.withIndex()) s.addLayer(SymbolLayer(if (k == BATCHES.lastIndex) POI else "$POI-$k", src).withSourceLayer("poi").withProperties(*poiProps(dark)).also { it.minZoom = b.first
+                it.setFilter(Expression.all(Expression.gt(rank, Expression.literal(if (k == 0) -1 else BATCHES[k - 1].second)), Expression.lte(rank, Expression.literal(b.second)))) })
             s.layers.forEach { l ->
                 if (l !is SymbolLayer || l.id.startsWith(POI)) return@forEach
                 when (runCatching { l.sourceLayer }.getOrNull()) {

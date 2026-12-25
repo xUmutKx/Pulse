@@ -304,6 +304,12 @@ private fun MapsHubBody(back: () -> Unit) {
     remember { NavVoice.load(ctx); 0 }
     var voiceLang by remember { mutableStateOf(NavVoice.lang) }
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
+    // ended on the notification: said at once, also while Maps is not in sight (the page itself follows when it is seen again)
+    DisposableEffect(pipAct) {
+        val end: () -> Unit = { navigating = false; tts[0]?.stop(); locOn++; if (android.os.Build.VERSION.SDK_INT >= 26 && pipAct?.isInPictureInPictureMode == true) pipAct.finish() }
+        MapNavNotif.onEnd = end
+        onDispose { if (MapNavNotif.onEnd === end) MapNavNotif.onEnd = null }
+    }
     val stopsSaid = remember(route) { mutableSetOf<String>() }   // the bus stops already named on this trip
     DisposableEffect(Unit) {
         tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) } }
@@ -588,7 +594,7 @@ private fun MapsHubBody(back: () -> Unit) {
             val city = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive()
             if (city != null) {
                 // a fixed square round the middle, whatever the zoom
-                val la = 420 / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
+                val la = (if (navigating || inPip) 260 else 420) / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
                 val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
                 val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
                 runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
@@ -933,7 +939,9 @@ private fun MapsHubBody(back: () -> Unit) {
         for (w in longArrayOf(250, 700, 1500)) { delay(w); fitTick++ }
     }
     // while a route is followed the map draws thirty pictures a second: as smooth to the eye at that pace, at half the work and heat
-    LaunchedEffect(navigating) { runCatching { view.setMaximumFps(if (navigating) 30 else 120) } }
+    LaunchedEffect(navigating) { runCatching { view.setMaximumFps(if (navigating) 30 else 120) }; built[2] = -1.0; if (style != null) idleTick++ }
+    // ...and names only the well-known places: hundreds of shop names were laid out again at every movement of the camera
+    LaunchedEffect(navigating, style) { style?.let { MapLayers.few(it, navigating) } }
     LaunchedEffect(navigating, map) { if (!navigating) runCatching { map?.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0)) } }
     Apart {
     LaunchedEffect(me, follow, navigating, inPip, navFree, fitTick) {

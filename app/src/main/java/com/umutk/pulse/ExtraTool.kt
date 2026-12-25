@@ -540,9 +540,16 @@ class MapsActivity : ExtraToolActivity() {
     /** Maps is open already and another place or route is asked for: the window starts over on it. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(com.umutk.pulse.extras.maps.MapNavNotif.SMALL, false)) { shrink = true; return }
         if (intent.data == null && intent.action != Intent.ACTION_SEND) return
         if (intent.getBooleanExtra("autostart", false)) com.umutk.pulse.features.watch.MapWatch.autoStart = true
         setIntent(intent); recreate()
+    }
+    // asked for on the navigation's notification: the small window can only be made once Maps is in front
+    private var shrink = false
+    override fun onResume() {
+        super.onResume()
+        if (shrink) { shrink = false; window.decorView.post { if (com.umutk.pulse.extras.maps.MapNavNotif.active) onUserLeaveHint() } }
     }
     // a navigation in progress goes on in a small floating window when the person leaves, like Google Maps
     override fun onUserLeaveHint() {

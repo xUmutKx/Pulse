@@ -58,6 +58,13 @@ object MapNavNotif {
             } else {
                 b.setProgress(1000, prog, false)
             }
+            // end it, or go on with it in the small window, without opening Maps first
+            fun act(icon: Int, name: String, p: android.app.PendingIntent) = b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, icon), name, p).build())
+            val fixed = android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            if (Build.VERSION.SDK_INT >= 23) {
+                act(com.umutk.pulse.R.drawable.ic_notif_close, tr("End", "Bitir"), android.app.PendingIntent.getService(c, 1, android.content.Intent(c, NavKeepService::class.java).setAction(END), fixed))
+                if (Build.VERSION.SDK_INT >= 26) act(com.umutk.pulse.R.drawable.cam_pip, tr("Small window", "Küçük pencere"), android.app.PendingIntent.getActivity(c, 2, android.content.Intent(it).putExtra(SMALL, true), fixed))
+            }
             val n = b.build()
             last = n
             nm.notify(ID, n)
@@ -69,6 +76,9 @@ object MapNavNotif {
         return Math.hypot(dx, dy)
     }
     internal const val NOTE = ID
+    internal const val END = "com.umutk.pulse.maps.END"; const val SMALL = "smallWindow"
+    /** Ends the navigation on the open Maps page; set by that page. */
+    @Volatile internal var onEnd: (() -> Unit)? = null
     @Volatile internal var last: Notification? = null
     fun cancel(c: Context) { active = false; NavKeepService.stop(c); runCatching { c.getSystemService(NotificationManager::class.java).cancel(ID) } }
 }
@@ -77,6 +87,7 @@ object MapNavNotif {
 class NavKeepService : android.app.Service() {
     override fun onBind(i: android.content.Intent?) = null
     override fun onStartCommand(i: android.content.Intent?, flags: Int, id: Int): Int {
+        if (i?.action == MapNavNotif.END) { MapNavNotif.onEnd?.invoke(); MapNavNotif.cancel(this); stopSelf(); return START_NOT_STICKY }
         val n = MapNavNotif.last
         val ok = n != null && runCatching {
             if (Build.VERSION.SDK_INT >= 29) startForeground(MapNavNotif.NOTE, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(MapNavNotif.NOTE, n)
