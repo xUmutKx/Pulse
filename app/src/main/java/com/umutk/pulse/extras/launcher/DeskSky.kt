@@ -246,6 +246,11 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
             list.forEach { (id, name) -> Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (cur == id) d.accent else Color(0xFF2E3138)).clickable { LauncherPrefs.setLx(ctx, key, id) }.padding(horizontal = 12.dp, vertical = 7.dp)) { Text(name, color = ink, fontSize = 13.sp) } }
         }
     }
+    // the weather outside, and the computer everything opens in
+    Toggle(tr("Live weather", "Canlı hava"), "sky.wx")
+    if (DeskWeather.on()) Toggle(tr("Weather panel", "Hava paneli"), "sky.wxPanel", true)
+    Toggle(tr("Apps open in the floating computer", "Uygulamalar yüzen bilgisayarda açılsın"), "pc.all")
+    Toggle(tr("Computer always in front", "Bilgisayar hep önde"), "pc.front", true)
     // space: the live wallpaper and the taskbar
     Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(130.dp).clip(RoundedCornerShape(8.dp)).then(if (SpaceKit.wall()) Modifier.border(2.dp, d.accent, RoundedCornerShape(8.dp)) else Modifier)
         .clickable { LauncherPrefs.setLx(ctx, "sky.wall", !SpaceKit.wall()) }) { SpacePicture() }

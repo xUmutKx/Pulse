@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -105,10 +107,17 @@ internal object VirtualPc {
         wins += Win(++ids, p[0], p[1], p[2]).apply { x = p[3].toFloatOrNull() ?: x; y = p[4].toFloatOrNull() ?: y; w = p[5].toFloatOrNull() ?: w; h = p[6].toFloatOrNull() ?: h; max = p[7] == "1"; min = p[8] == "1"; z = ++top } } }
     fun keep(c: Context) = LauncherPrefs.setLx(c, "pc.open", wins.sortedBy { it.z }.take(6).joinToString("\n") { listOf(it.start, it.title.replace('\t', ' ').replace('\n', ' '), it.icon, it.x, it.y, it.w, it.h, if (it.max) 1 else 0, if (it.min) 1 else 0, 0).joinToString("\t") })
 
+    /** The monitor's place on the screen, for what must not be drawn over it; null while it is away. */
+    var place by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    fun cover(): androidx.compose.ui.geometry.Rect? = if (DesktopWindows.list.any { it.start == "win:pc" && !it.min && LinuxDesk.shows(it, LauncherPrefs.look) }) place else null
+    /** The computer stays over the other windows of the desktop. */
+    fun first() = LauncherPrefs.lxOn("pc.front", true)
+    fun raise() { DesktopWindows.list.firstOrNull { it.start == "win:pc" }?.above = first() }
+
     /** Whether everything the Linux desktop opens goes into the computer. */
     fun all() = LauncherPrefs.lxOn("pc.all", false)
     /** Puts [route] into the computer and brings its monitor up; false when it has to stay outside. */
-    fun take(route: String, title: String): Boolean { if (!all() || LauncherPrefs.look !in LINUX_LOOKS || route == "win:pc" || route == "linux:x" || route.startsWith("linux:settings") || route == "linux:mix" || route.startsWith("props:")) return false; restore(); open(route, title); DesktopWindows.open("win:pc", "Windows 11"); return true }
+    fun take(route: String, title: String): Boolean { if (!all() || LauncherPrefs.look !in LINUX_LOOKS || route == "win:pc" || route == "linux:x" || route.startsWith("linux:settings") || route == "linux:mix" || route.startsWith("props:")) return false; restore(); open(route, title); DesktopWindows.open("win:pc", "Windows 11"); raise(); return true }
 }
 
 private val glass = Color(0xE6202329)
@@ -117,12 +126,16 @@ private val soft = Color(0x1FFFFFFF)
 /** The monitor: a dark metal frame, the screen and, where there is room, the chin with its light and the foot. */
 @Composable
 fun VirtualPcScreen() {
-    val ctx = LocalContext.current; LaunchedEffect(Unit) { VirtualPc.restore() }; DisposableEffect(Unit) { onDispose { VirtualPc.keep(ctx) } }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF14161B), Color(0xFF07080A))))) { val foot = maxHeight > 460.dp && maxWidth > 420.dp; val lite = LauncherPrefs.lxOn("lite", false)
+    val ctx = LocalContext.current; LaunchedEffect(Unit) { VirtualPc.restore() }; LaunchedEffect(VirtualPc.first()) { VirtualPc.raise() }; DisposableEffect(Unit) { onDispose { VirtualPc.keep(ctx); VirtualPc.place = null } }; val neon = SatSys.colour() ?: Color(0xFF2E9BFF); val bare = LocalDensity.current.density * 34f
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { val r = it.boundsInRoot(); VirtualPc.place = if (r.isEmpty) null else androidx.compose.ui.geometry.Rect(r.left, r.top - bare, r.right, r.bottom) }.background(Brush.verticalGradient(listOf(Color(0xFF14161B), Color(0xFF07080A))))) { val foot = maxHeight > 460.dp && maxWidth > 420.dp; val lite = LauncherPrefs.lxOn("lite", false) || SatSys.small(ctx)
+        // the light of the frame falls on the wall behind it
+        if (!lite) Canvas(Modifier.fillMaxSize()) { drawRect(Brush.radialGradient(listOf(neon.copy(alpha = .30f), neon.copy(alpha = 0f)), Offset(size.width / 2, size.height * .5f), size.maxDimension * .62f)) }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (foot) 14.dp else 3.dp, vertical = if (foot) 10.dp else 3.dp).then(if (lite) Modifier else Modifier.shadow(18.dp, RoundedCornerShape(12.dp))).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFF3A3E46), Color(0xFF15171B), Color(0xFF2B2E35)))).padding(1.5.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF050506)).padding(start = 6.dp, end = 6.dp, top = 6.dp)) {
-                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp))) { LookHost(lookId = "win11") { _ -> PcDesktop(lite) } }
-                Row(Modifier.fillMaxWidth().height(if (foot) 18.dp else 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.padding(end = 6.dp).size(if (foot) 5.dp else 3.dp).clip(CircleShape).background(Color(0xFF4CC2FF))) } }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (foot) 14.dp else 3.dp, vertical = if (foot) 10.dp else 3.dp).then(if (lite) Modifier else Modifier.shadow(18.dp, RoundedCornerShape(12.dp))).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(neon, neon.copy(red = neon.red * .35f, green = neon.green * .35f, blue = neon.blue * .45f), neon))).padding(1.5.dp).clip(RoundedCornerShape(11.dp)).background(Brush.verticalGradient(listOf(Color(0xFF4A4F59), Color(0xFF1A1C21), Color(0xFF08090B)))).padding(2.5.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF050506)).padding(start = 6.dp, end = 6.dp, top = 6.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp))) { LookHost(lookId = "win11") { _ -> PcDesktop(lite) }
+                    // black glass: the light of the room slides over a corner of it
+                    if (!lite) Canvas(Modifier.fillMaxSize()) { val p = androidx.compose.ui.graphics.Path().apply { moveTo(size.width * .62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height * .62f); close() }; drawPath(p, Brush.linearGradient(listOf(Color(0x17FFFFFF), Color(0x00FFFFFF)), Offset(size.width, 0f), Offset(size.width * .7f, size.height * .4f))) } }
+                Row(Modifier.fillMaxWidth().height(if (foot) 18.dp else 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.padding(end = 6.dp).size(if (foot) 5.dp else 3.dp).clip(CircleShape).background(neon)) } }
             if (foot) Canvas(Modifier.width(210.dp).height(34.dp)) { val w = size.width; val h = size.height; drawRect(Brush.horizontalGradient(listOf(Color(0xFF1B1D22), Color(0xFF4A4F58), Color(0xFF1B1D22)), w * .38f, w * .62f), Offset(w * .38f, -10f), Size(w * .24f, h * .72f)); drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF565B65), Color(0xFF1C1E23))), Offset(0f, h * .6f), Size(w, h * .28f), androidx.compose.ui.geometry.CornerRadius(h * .14f)) }
         } }
 }
@@ -213,9 +226,9 @@ private fun PcStart(w: Dp, h: Dp, close: () -> Unit, open: (String) -> Unit) {
 /** The quick settings: Wi-Fi, Bluetooth, everything in the computer, the sound. */
 @Composable
 private fun PcQuick() { val ctx = LocalContext.current; val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager }; val most = remember { am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }; var vol by remember { mutableFloatStateOf(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / most.toFloat()) }
-    @Composable fun Tile(icon: String, name: String, on: Boolean, click: () -> Unit) = Column(Modifier.width(82.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(6.dp)).background(if (on) Color(0xFF4CC2FF) else Color(0xFF34383F)).clickable(onClick = click), contentAlignment = Alignment.Center) { PIcon(icon, if (on) Color.Black else Color.White, 18.dp) }; Text(name, color = Color.White, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp)) }
+    @Composable fun Tile(icon: String, name: String, on: Boolean, click: () -> Unit) = Column(Modifier.width(62.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(6.dp)).background(if (on) Color(0xFF4CC2FF) else Color(0xFF34383F)).clickable(onClick = click), contentAlignment = Alignment.Center) { PIcon(icon, if (on) Color.Black else Color.White, 18.dp) }; Text(name, color = Color.White, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp)) }
     fun go(s: String) { runCatching { ctx.startActivity(Intent(s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     Column(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xF524272E)).border(1.dp, Color(0xFF3D4149), RoundedCornerShape(9.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { Tile("wifi", "Wi-Fi", false) { go(android.provider.Settings.ACTION_WIFI_SETTINGS) }; Tile("bt", "Bluetooth", false) { go(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS) }; Tile("laptop", tr("All apps here", "Hepsi burada"), VirtualPc.all()) { LauncherPrefs.setLx(ctx, "pc.all", !VirtualPc.all()) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { Tile("wifi", "Wi-Fi", false) { go(android.provider.Settings.ACTION_WIFI_SETTINGS) }; Tile("bt", "Bluetooth", false) { go(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS) }; Tile("laptop", tr("All apps here", "Hepsi burada"), VirtualPc.all()) { LauncherPrefs.setLx(ctx, "pc.all", !VirtualPc.all()) }; Tile("pin", tr("In front", "Önde"), VirtualPc.first()) { LauncherPrefs.setLx(ctx, "pc.front", !VirtualPc.first()); VirtualPc.raise() } }
         Row(Modifier.width(264.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("volume", Color.White, 17.dp); Box(Modifier.padding(start = 10.dp).weight(1f)) { com.umutk.pulse.PSlider(vol, { vol = it; runCatching { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (it * most).toInt(), 0) } }, 0f..1f) {} } } }
 }

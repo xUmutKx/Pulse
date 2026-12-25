@@ -130,10 +130,14 @@ class LauncherActivity : ComponentActivity() {
                 WindowsCursor(look.id) {
                 key(look.id) { CompositionLocalProvider(LocalLauncherEdge provides edge) { LauncherRoot(look, apps) } }
                 // the desktop assistant (off until it is turned on) lives over the Windows and Linux desktops, under the pointer
+                // what flies and walks there keeps behind the floating computer
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(if (look.id in LINUX_LOOKS) androidx.compose.ui.Modifier.behindComputer() else androidx.compose.ui.Modifier)) {
                 if (DeskPointer.on(look.id)) DeskBuddyLayer(look.id)
                 // Kali's bird (off until it is turned on): a decoration on the panel, the dock and the icons
                 if (look.id in LINUX_LOOKS) DeskSkyLayer(look.id)
                 if (look.id == "kali") DeskBirdLayer(look.id)
+                if (look.id in LINUX_LOOKS) DeskWeatherPanel(look.id)
+                }
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
                 // machine, Windows Phone with its own start

@@ -27,7 +27,7 @@ fn render_png() {
     let (dev, q) = (Arc::new(dev), Arc::new(q));
     let (w, h) = (512u32, 960u32);
     let fmt = wgpu::TextureFormat::Rgba8UnormSrgb;
-    let mut shelf = Shelf::new(dev.clone(), q.clone(), fmt, w, h);
+    let mut shelf = Shelf::new(dev.clone(), q.clone(), fmt, w, h, true);
     if let Ok(dir) = std::env::var("COVER_DIR") {
         let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| !p.to_string_lossy().ends_with(".back.png")).filter(|p| p.extension().map(|x| x == "png").unwrap_or(false)).collect();
         files.sort();

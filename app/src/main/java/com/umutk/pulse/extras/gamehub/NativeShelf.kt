@@ -51,6 +51,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 internal object NativeShelf {
     val AVAILABLE: Boolean = try { System.loadLibrary("pulse_shelf"); true } catch (t: Throwable) { false }
     @JvmStatic external fun create(surface: Surface, w: Int, h: Int): Long
+    /** 0 the best graphics interface, 1 OpenGL ES, 2 Vulkan; read by the next [create]. */ @JvmStatic external fun prefer(i: Int)
     @JvmStatic external fun destroy(h: Long)
     @JvmStatic external fun resize(h: Long, w: Int, hh: Int)
     @JvmStatic external fun addGame(h: Long, front: ByteArray, fw: Int, fh: Int, back: ByteArray?, bw: Int, bh: Int, r: Float, g: Float, b: Float)
@@ -84,8 +85,13 @@ internal object ShelfRoom {
     val rev = mutableIntStateOf(0)
     private fun kali() = com.umutk.pulse.extras.launcher.LauncherPrefs.look == "kali"
     fun small(c: Context): Boolean = runCatching { val am = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager; val m = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(m); am.isLowRamDevice || m.totalMem < 3_300_000_000L }.getOrDefault(false)
-    fun lite(c: Context) = prefs(c).getBoolean("room.lite", small(c))
-    fun setLite(c: Context, on: Boolean) { prefs(c).edit().putBoolean("room.lite", on).apply(); rev.intValue++ }
+    private fun strong(c: Context): Boolean = !com.umutk.pulse.BuildConfig.ABI32 && runCatching { val m = android.app.ActivityManager.MemoryInfo(); (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(m); m.totalMem > 5_400_000_000L }.getOrDefault(false)
+    /** The graphics asked for: 0 by the phone itself, 1 low, 2 medium, 3 high (the old light switch counts as low). */
+    fun picked(c: Context) = prefs(c).getInt("room.gfx", if (prefs(c).getBoolean("room.lite", false)) 1 else 0).coerceIn(0, 3)
+    fun level(c: Context): Int = picked(c).let { if (it > 0) it else if (small(c)) 1 else if (strong(c)) 3 else 2 }
+    fun stepLevel(c: Context, d: Int) { prefs(c).edit().putInt("room.gfx", (picked(c) + d + 4) % 4).apply(); rev.intValue++ }
+    fun levelName(c: Context): String { fun n(i: Int) = when (i) { 1 -> tr("Low", "Düşük"); 2 -> tr("Medium", "Orta"); else -> tr("High", "Yüksek") }; return if (picked(c) == 0) tr("Auto", "Otomatik") + " · " + n(level(c)) else n(picked(c)) }
+    fun lite(c: Context) = level(c) == 1
     fun of(c: Context, k: String): Int = prefs(c).getInt("room.$k", if (kali()) when (k) { "back" -> 1; "shelf" -> 3; "light" -> 1; else -> 0 } else when (k) { "shelf" -> 2; "light" -> 1; else -> 0 }).coerceIn(0, names(k).size - 1)
     fun step(c: Context, k: String, d: Int) { val n = names(k).size; prefs(c).edit().putInt("room.$k", (of(c, k) + d + n) % n).apply(); rev.intValue++ }
     fun names(k: String): List<String> = when (k) {
@@ -184,7 +190,7 @@ private fun backOf(c: Context, g: GameRow, side: FloatArray): Bitmap {
 }
 
 /** The surface and its render thread: every call into the Rust renderer happens on that thread. */
-internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit, private val onTapCentre: () -> Unit) : SurfaceView(c), SurfaceHolder.Callback {
+internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit, private val onTapCentre: () -> Unit, private val onBroken: () -> Unit = {}) : SurfaceView(c), SurfaceHolder.Callback {
     private val jobs = ConcurrentLinkedQueue<(Long) -> Unit>()
     @Volatile private var run = false
     private var thread: Thread? = null
@@ -221,13 +227,14 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
         }
     })
 
-    private var lite = ShelfRoom.lite(c)
-    init { if (!lite) { ART_W = 384; ART_H = 576 } else { ART_W = 256; ART_H = 384 }; holder.addCallback(this) }
+    private var level = ShelfRoom.level(c)
+    private val lite get() = level == 1
+    init { if (level > 2) { ART_W = 384; ART_H = 576 } else { ART_W = 256; ART_H = 384 }; holder.addCallback(this) }
 
     /** The look of the room again; the light mode draws fewer points, half as often. */
-    fun room() { lite = ShelfRoom.lite(context); fit(); post2 { ShelfRoom.send(context, it) } }
-    private fun fit() { if (width > 0) { if (lite) holder.setFixedSize(width * 7 / 10, height * 7 / 10) else holder.setSizeFromLayout() } }
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (lite) fit() }
+    fun room() { level = ShelfRoom.level(context); fit(); post2 { ShelfRoom.send(context, it) } }
+    private fun fit() { if (width > 0) { if (level < 3) { val k = if (lite) 70 else 85; holder.setFixedSize(width * k / 100, height * k / 100) } else holder.setSizeFromLayout() } }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (level < 3) fit() }
 
     private fun post2(f: (Long) -> Unit) { jobs.add(f) }
     /** The middle box leaves the shelf towards you (the renderer animates it), then [done] runs (the game starts); the shelf settles back a moment later. */
@@ -256,8 +263,8 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
         val toLoad = ArrayList<Int>(); val toDrop = ArrayList<Int>()
         synchronized(loaded) {
             val n = games.size
-            for (i in (sel - 6).coerceAtLeast(0)..(sel + 6).coerceAtMost(n - 1)) if (loaded.add(i)) toLoad += i
-            loaded.filter { it < sel - 10 || it > sel + 10 }.forEach { loaded.remove(it); toDrop += it }
+            val near = if (lite) 4 else 6; for (i in (sel - near).coerceAtLeast(0)..(sel + near).coerceAtMost(n - 1)) if (loaded.add(i)) toLoad += i
+            loaded.filter { it < sel - near - 3 || it > sel + near + 3 }.forEach { loaded.remove(it); toDrop += it }
         }
         toDrop.forEach { i -> post2 { h -> NativeShelf.clearBox(h, i) } }
         toLoad.forEach { i ->
@@ -289,8 +296,11 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
     private fun start(surface: Surface) {
         run = true
         thread = Thread {
-            handle = NativeShelf.create(surface, sw, sh)
-            if (handle == 0L) { run = false; return@Thread }
+            handle = 0L
+            // the interfaces are tried one after the other until one opens
+            while (run && way < ways.size) { try { NativeShelf.prefer(ways[way]) } catch (_: UnsatisfiedLinkError) { way = ways.size - 1 }; handle = NativeShelf.create(surface, sw, sh); if (handle != 0L) break; way++ }
+            if (handle == 0L) { if (run) ui.post { onBroken() }; run = false; return@Thread }
+            looks = 0; ui.removeCallbacks(look); ui.postDelayed(look, 3000); var misses = 0
             ShelfRoom.send(context, handle)
             ensureWindow(0)
             var last = System.nanoTime(); var lastSel = -1
@@ -298,7 +308,7 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
                 while (true) { val j = jobs.poll() ?: break; j(handle) }
                 if (lite) { val spent = (System.nanoTime() - last) / 1_000_000; if (spent < 32) Thread.sleep(32 - spent) }
                 val now = System.nanoTime(); val dt = (now - last) / 1e9f; last = now
-                if (!NativeShelf.frame(handle, dt)) { Thread.sleep(50) }
+                if (!NativeShelf.frame(handle, dt)) { Thread.sleep(50); if (++misses == 40) ui.post { next() } } else misses = 0
                 launchCb?.let { cb -> if (NativeShelf.launchDone(handle)) { launchCb = null; ui.post(cb); ui.postDelayed({ post2 { NativeShelf.cancelLaunch(it) } }, 1500) } }
                 val sel = NativeShelf.selected(handle)
                 if (sel != lastSel) { lastSel = sel; ensureWindow(sel); ui.post { onSelected(sel) } }
@@ -307,12 +317,26 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
         }.also { it.name = "native-shelf"; it.start() }
     }
 
-    private fun stop() { run = false; thread?.join(2000); thread = null }
+    private fun stop() { run = false; ui.removeCallbacks(look); thread?.join(2000); thread = null }
+
+    // ---- a picture that stays black: some drivers open and draw nothing. It is looked at after a few seconds, and then another interface is tried, at last the web shelf
+    private val ways: IntArray = context.let { c -> val kept = prefs(c).getInt("shelf.way", -1); val all = if (com.umutk.pulse.BuildConfig.ABI32) intArrayOf(1, 2) else intArrayOf(0, 1); if (kept in all) intArrayOf(kept) + all.filter { it != kept } else all }
+    @Volatile private var way = 0
+    private var looks = 0
+    private val look: Runnable = object : Runnable { override fun run() {
+        if (!run || android.os.Build.VERSION.SDK_INT < 26 || !holder.surface.isValid || !isShown || games.isEmpty()) return
+        val b = Bitmap.createBitmap(32, 48, Bitmap.Config.ARGB_8888); val again = this
+        runCatching { android.view.PixelCopy.request(this@NativeShelfView, b, { r ->
+            if (r == android.view.PixelCopy.SUCCESS && run) { val px = IntArray(32 * 48); b.getPixels(px, 0, 32, 0, 0, 32, 48)
+                if (px.any { maxOf(AColor.red(it), AColor.green(it), AColor.blue(it)) > 10 }) prefs(context).edit().putInt("shelf.way", ways[way.coerceIn(0, ways.size - 1)]).apply()
+                else if (++looks < 2) ui.postDelayed(again, 2500) else next() } }, ui) } } }
+    private fun next() { if (!run) return; stop(); jobs.clear(); way++; if (way >= ways.size || !holder.surface.isValid) { if (way >= ways.size) prefs(context).edit().remove("shelf.way").apply(); onBroken(); return }
+        val l = games; start(holder.surface); setGames(l) }
 }
 
 /** The native shelf with its header (title, count, clock, search and buttons), the title of the middle game under it and the play button. */
 @Composable
-internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onSettings: () -> Unit = {}) {
+internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onBroken: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
     remember { ShelfRoom.ready(ctx0) }
     // opens on the game played last
@@ -335,7 +359,7 @@ internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifi
     fun play() { g?.let { gg -> val v = view; if (v == null) onLaunch(gg.pkg) else if (!v.caseOpen) v.openCase() else v.launchGame { onLaunch(gg.pkg) } } }
     Box(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler(enabled = view?.caseOpen == true) { view?.closeCase() }
-        AndroidView(factory = { c -> NativeShelfView(c, { sel = it }, { play() }).also { view = it; it.setGames(shown); if (first > 0 && query.isBlank()) it.select(first) } }, modifier = Modifier.fillMaxSize())
+        AndroidView(factory = { c -> NativeShelfView(c, { sel = it }, { play() }, onBroken).also { view = it; it.setGames(shown); if (first > 0 && query.isBlank()) it.select(first) } }, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -396,7 +420,7 @@ private fun ShelfRoomPanel() {
         }
         val parts = remember(rev) { listOf(Triple("back", "image", tr("Backdrop", "Arka plan")), Triple("shelf", "table", tr("Shelf", "Raf")), Triple("light", "light", tr("Lights", "Işıklar")), Triple("stand", "apps", tr("Boxes", "Kutular"))) }
         parts.forEach { (k, ic, t) -> line(ic, t, ShelfRoom.names(k)[ShelfRoom.of(c, k)], { ShelfRoom.step(c, k, -1) }, { ShelfRoom.step(c, k, 1) }) }
-        val lite = ShelfRoom.lite(c)
-        line("speed", tr("Light mode", "Hafif mod"), if (lite) tr("On", "Açık") else tr("Off", "Kapalı"), { ShelfRoom.setLite(c, !lite) }, { ShelfRoom.setLite(c, !lite) })
+        val level = remember(ShelfRoom.rev.intValue) { ShelfRoom.levelName(c) }
+        line("speed", tr("Graphics", "Grafik"), level, { ShelfRoom.stepLevel(c, -1) }, { ShelfRoom.stepLevel(c, 1) })
     }
 }

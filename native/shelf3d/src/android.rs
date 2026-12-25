@@ -4,20 +4,31 @@ use jni::objects::{JByteArray, JClass, JObject};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::JNIEnv;
 use raw_window_handle::{AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 
 struct State {
-    _window: ndk::native_window::NativeWindow,
     surface: wgpu::Surface<'static>,
     device: Arc<wgpu::Device>,
     queue: Arc<wgpu::Queue>,
     config: wgpu::SurfaceConfiguration,
     shelf: Shelf,
     pending: Vec<GameBox>,
+    bad: Arc<AtomicBool>,
+    // last: the surface is given back before its window
+    _window: ndk::native_window::NativeWindow,
 }
 
 fn st<'a>(h: jlong) -> &'a mut State {
     unsafe { &mut *(h as *mut State) }
+}
+
+/// Which graphics interface to draw with: 0 the best one, 1 OpenGL ES only, 2 Vulkan only.
+static PREFER: AtomicI32 = AtomicI32::new(0);
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_prefer(_e: JNIEnv, _c: JClass, i: jint) {
+    PREFER.store(i, Ordering::Relaxed);
 }
 
 #[no_mangle]
@@ -27,7 +38,8 @@ pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_create(en
             Some(w) => w,
             None => return 0,
         };
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let backends = match PREFER.load(Ordering::Relaxed) { 1 => wgpu::Backends::GL, 2 => wgpu::Backends::VULKAN, _ => wgpu::Backends::all() };
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor { backends, ..Default::default() });
         let handle = RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window.ptr().cast()));
         let surf = match unsafe { instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle { raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()), raw_window_handle: handle }) } {
             Ok(s) => s,
@@ -37,17 +49,29 @@ pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_create(en
             Ok(a) => a,
             Err(_) => return 0,
         };
-        let (device, queue) = match pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()), ..Default::default() })) {
+        // no more is asked for than the shelf needs: an older phone's OpenGL ES 3.0 has no compute shaders or storage buffers, and refused the usual limits
+        let (device, queue) = match pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()), ..Default::default() })) {
             Ok(x) => x,
             Err(_) => return 0,
         };
+        // an error of the driver is remembered and told by [frame], so that the app can try another way
+        let bad = Arc::new(AtomicBool::new(false));
+        let b2 = bad.clone();
+        device.on_uncaptured_error(Box::new(move |_e: wgpu::Error| b2.store(true, Ordering::Relaxed)));
         let caps = surf.get_capabilities(&adapter);
+        if caps.formats.is_empty() || caps.alpha_modes.is_empty() {
+            return 0;
+        }
         let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
         let config = wgpu::SurfaceConfiguration { usage: wgpu::TextureUsages::RENDER_ATTACHMENT, format, width: w.max(1) as u32, height: h.max(1) as u32, present_mode: wgpu::PresentMode::Fifo, desired_maximum_frame_latency: 2, alpha_mode: caps.alpha_modes[0], view_formats: vec![] };
         surf.configure(&device, &config);
+        let smooth = adapter.get_texture_format_features(format).flags.sample_count_supported(4);
         let (device, queue) = (Arc::new(device), Arc::new(queue));
-        let shelf = Shelf::new(device.clone(), queue.clone(), format, config.width, config.height);
-        Box::into_raw(Box::new(State { _window: window, surface: surf, device, queue, config, shelf, pending: Vec::new() })) as jlong
+        let shelf = Shelf::new(device.clone(), queue.clone(), format, config.width, config.height, smooth);
+        if bad.load(Ordering::Relaxed) {
+            return 0;
+        }
+        Box::into_raw(Box::new(State { surface: surf, device, queue, config, shelf, pending: Vec::new(), bad, _window: window })) as jlong
     })
 }
 
@@ -138,6 +162,9 @@ pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_flipped(_
 pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_frame(_e: JNIEnv, _c: JClass, h: jlong, dt: jfloat) -> jboolean {
     crate::jni_guard::guard("frame", 0, move || {
         let s = st(h);
+        if s.bad.load(Ordering::Relaxed) {
+            return 0;
+        }
         s.shelf.update(dt);
         match s.surface.get_current_texture() {
             Ok(t) => {

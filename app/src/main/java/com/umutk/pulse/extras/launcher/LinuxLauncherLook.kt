@@ -167,8 +167,8 @@ object LinuxWalls {
 @Composable
 private fun LinuxBackground(d: Distro, modifier: Modifier, content: @Composable () -> Unit) {
     if (SpaceKit.wall()) { Box(modifier.fillMaxSize().background(Color(0xFF02040A))) { SpaceBackground(d.id)
-        if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f))); content() }; return }
-    if (LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()) { LauncherWallpaper(d.id, d.fallback, modifier, content); return }
+        if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f))); DeskWeatherLayer(d.id); content() }; return }
+    if (LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()) { LauncherWallpaper(d.id, d.fallback, modifier) { DeskWeatherLayer(d.id); content() }; return }
     val ctx = LocalContext.current
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val wi = LauncherPrefs.wallIndex(d.id)
@@ -181,6 +181,7 @@ private fun LinuxBackground(d: Distro, modifier: Modifier, content: @Composable 
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize().background(d.fallback))
         if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f)))
+        DeskWeatherLayer(d.id)
         content()
     }
 }

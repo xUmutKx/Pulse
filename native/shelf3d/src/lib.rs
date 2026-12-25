@@ -70,7 +70,7 @@ pub struct Shelf {
     p_glass: wgpu::RenderPipeline,
     pl: wgpu::PipelineLayout,
     shader: wgpu::ShaderModule,
-    samples: u32,
+    samples: u32, smooth: bool,
     room: Room,
     stand: f32,
     stand_from: u8,
@@ -149,7 +149,8 @@ fn pipelines(device: &wgpu::Device, shader: &wgpu::ShaderModule, pl: &wgpu::Pipe
 }
 
 impl Shelf {
-    pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>, format: wgpu::TextureFormat, w: u32, h: u32) -> Shelf {
+    pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>, format: wgpu::TextureFormat, w: u32, h: u32, smooth: bool) -> Shelf {
+        let samples = if smooth { 4 } else { 1 };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("shelf"), source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()) });
         let g_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -166,7 +167,7 @@ impl Shelf {
         let globals_buf = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: std::mem::size_of::<Globals>() as u64, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let globals_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &g_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals_buf.as_entire_binding() }] });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, mipmap_filter: wgpu::FilterMode::Linear, address_mode_u: wgpu::AddressMode::ClampToEdge, address_mode_v: wgpu::AddressMode::ClampToEdge, anisotropy_clamp: 4, ..Default::default() });
-        let (p_bg, p_box, p_ref, p_glass) = pipelines(&device, &shader, &pl, format, 4);
+        let (p_bg, p_box, p_ref, p_glass) = pipelines(&device, &shader, &pl, format, samples);
         let vcap = 64 * 1024;
         let vbuf = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: vcap, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let placeholder = {
@@ -177,7 +178,7 @@ impl Shelf {
             device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &tex_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) }] })
         };
         let mut s = Shelf {
-            device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, p_glass, pl, shader, samples: 4, room: Room::default(), stand: 1.0, stand_from: 0, vbuf, vcap,
+            device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, p_glass, pl, shader, samples, smooth, room: Room::default(), stand: 1.0, stand_from: 0, vbuf, vcap,
             boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false,
         };
         s.resize(w, h);
@@ -187,7 +188,7 @@ impl Shelf {
     /// Another look for the room; the boxes glide to their new places. The light setting draws without smoothing, mirrors and shadows.
     pub fn set_room(&mut self, r: Room) {
         if r.stand != self.room.stand { self.stand_from = self.room.stand; self.stand = 0.0; }
-        let samples = if r.lite { 1 } else { 4 };
+        let samples = if r.lite || !self.smooth { 1 } else { 4 };
         self.room = r;
         if samples != self.samples {
             self.samples = samples;
@@ -435,7 +436,7 @@ impl Shelf {
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: if lite { view } else { self.msaa.as_ref().unwrap() }, resolve_target: if lite { None } else { Some(view) }, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: if lite { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }})],
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: if self.samples == 1 { view } else { self.msaa.as_ref().unwrap() }, resolve_target: if self.samples == 1 { None } else { Some(view) }, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: if self.samples == 1 { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }})],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: self.depth.as_ref().unwrap(), depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }), stencil_ops: None }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
