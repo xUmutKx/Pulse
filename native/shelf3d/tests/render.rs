@@ -1,4 +1,4 @@
-use pulse_shelf::{GameBox, Shelf};
+use pulse_shelf::{GameBox, Room, Shelf};
 use std::sync::Arc;
 
 fn art(w: u32, h: u32, hue: f32) -> Vec<u8> {
@@ -29,7 +29,7 @@ fn render_png() {
     let fmt = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut shelf = Shelf::new(dev.clone(), q.clone(), fmt, w, h);
     if let Ok(dir) = std::env::var("COVER_DIR") {
-        let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "png").unwrap_or(false)).collect();
+        let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| !p.to_string_lossy().ends_with(".back.png")).filter(|p| p.extension().map(|x| x == "png").unwrap_or(false)).collect();
         files.sort();
         let games: Vec<GameBox> = files.iter().map(|p| {
             let im = image::open(p).unwrap().to_rgba8();
@@ -37,7 +37,9 @@ fn render_png() {
             let n = (w * h) as f32;
             let mut s = [0f32; 3];
             for px in im.pixels() { for c in 0..3 { s[c] += px[c] as f32 / 255.0 / n; } }
-            GameBox { front: im.into_raw(), fw: w, fh: h, back: None, side: s }
+            // <name>.png.back: the back with the spine at its right end
+            let back = image::open(p.with_extension("back.png")).ok().map(|b| { let b = b.to_rgba8(); let (w, h) = b.dimensions(); (b.into_raw(), w, h) });
+            GameBox { front: im.into_raw(), fw: w, fh: h, back, side: s }
         }).collect();
         shelf.set_games(games);
         shelf.select(std::env::var("SEL").ok().and_then(|v| v.parse().ok()).unwrap_or(3));
@@ -48,6 +50,7 @@ fn render_png() {
     shelf.select(1);
     for _ in 0..120 { shelf.update(0.016); }
     }
+    if let Ok(r) = std::env::var("ROOM") { let v: Vec<u8> = r.split(',').map(|x| x.parse().unwrap()).collect(); shelf.set_room(Room { back: v[0], shelf: v[1], light: v[2], stand: v[3], lite: v[4] != 0, ..Room::default() }); for _ in 0..60 { shelf.update(0.016); } }
     if let Ok(n) = std::env::var("OPEN") { shelf.open_case(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
     if let Ok(n) = std::env::var("LAUNCH") { shelf.start_launch(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
     if let Ok(d) = std::env::var("SPIN") { shelf.rotate(d.parse().unwrap()); for _ in 0..60 { shelf.update(0.016); } }

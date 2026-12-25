@@ -8,7 +8,6 @@ mod android;
 #[cfg(target_os = "android")]
 mod jni_guard;
 
-const SAMPLES: u32 = 4;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 pub struct GameBox {
@@ -34,7 +33,15 @@ struct Globals {
     vp: [[f32; 4]; 4],
     eye: [f32; 4],
     time: [f32; 4],
+    room: [f32; 4],
+    accent: [f32; 4],
 }
+
+/// How the shelf looks: the backdrop (0 waves, 1 the hacker's room, 2 gallery, 3 space, 4 black), the shelf (0 none, 1 wood, 2 glass, 3 metal, 4 stone),
+/// the lights (0 even, 1 cinema, 2 neon, 3 warm), how the boxes stand (0 fanned, 1 spines out, 2 in a ring, 3 facing you), the light setting for weak phones, the accent colour.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Room { pub back: u8, pub shelf: u8, pub light: u8, pub stand: u8, pub lite: bool, pub accent: [f32; 3] }
+impl Default for Room { fn default() -> Self { Room { back: 0, shelf: 0, light: 0, stand: 0, lite: false, accent: [0.13, 0.42, 0.94] } } }
 
 struct GpuBox {
     front: wgpu::BindGroup,
@@ -42,6 +49,7 @@ struct GpuBox {
     plain: wgpu::BindGroup,
     side: [f32; 3],
     ratio: f32, // width / height of the front picture
+    spine: f32, // where the spine starts in the back picture (1: it has none)
 }
 
 pub struct Shelf {
@@ -59,6 +67,13 @@ pub struct Shelf {
     p_bg: wgpu::RenderPipeline,
     p_box: wgpu::RenderPipeline,
     p_ref: wgpu::RenderPipeline,
+    p_glass: wgpu::RenderPipeline,
+    pl: wgpu::PipelineLayout,
+    shader: wgpu::ShaderModule,
+    samples: u32,
+    room: Room,
+    stand: f32,
+    stand_from: u8,
     vbuf: wgpu::Buffer,
     vcap: u64,
     boxes: Vec<Option<GpuBox>>,
@@ -107,6 +122,32 @@ fn mip_chain(data: &[u8], w: u32, h: u32) -> Vec<(Vec<u8>, u32, u32)> {
     out
 }
 
+type Pipes = (wgpu::RenderPipeline, wgpu::RenderPipeline, wgpu::RenderPipeline, wgpu::RenderPipeline);
+fn pipelines(device: &wgpu::Device, shader: &wgpu::ShaderModule, pl: &wgpu::PipelineLayout, format: wgpu::TextureFormat, samples: u32) -> Pipes {
+    let attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x4];
+    let vlayout = wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
+    let ms = wgpu::MultisampleState { count: samples, mask: !0, alpha_to_coverage_enabled: false };
+    let prim = wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() };
+    let make = |label: &str, vs: &str, fs: &str, bufs: &[wgpu::VertexBufferLayout], depth_write: bool, blend: Option<wgpu::BlendState>| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(pl),
+            vertex: wgpu::VertexState { module: shader, entry_point: Some(vs), compilation_options: Default::default(), buffers: bufs },
+            primitive: prim,
+            depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: depth_write, depth_compare: wgpu::CompareFunction::LessEqual, stencil: Default::default(), bias: Default::default() }),
+            multisample: ms,
+            fragment: Some(wgpu::FragmentState { module: shader, entry_point: Some(fs), compilation_options: Default::default(), targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })] }),
+            multiview: None,
+            cache: None,
+        })
+    };
+    let p_bg = make("bg", "vs_bg", "fs_bg", &[], false, None);
+    let p_box = make("box", "vs", "fs", &[vlayout.clone()], true, None);
+    let p_ref = make("ref", "vs", "fs_reflect", &[vlayout.clone()], false, Some(wgpu::BlendState::ALPHA_BLENDING));
+    let p_glass = make("glass", "vs", "fs_glass", &[vlayout], false, Some(wgpu::BlendState::ALPHA_BLENDING));
+    (p_bg, p_box, p_ref, p_glass)
+}
+
 impl Shelf {
     pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>, format: wgpu::TextureFormat, w: u32, h: u32) -> Shelf {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("shelf"), source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()) });
@@ -125,26 +166,7 @@ impl Shelf {
         let globals_buf = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: std::mem::size_of::<Globals>() as u64, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let globals_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &g_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals_buf.as_entire_binding() }] });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, mipmap_filter: wgpu::FilterMode::Linear, address_mode_u: wgpu::AddressMode::ClampToEdge, address_mode_v: wgpu::AddressMode::ClampToEdge, anisotropy_clamp: 4, ..Default::default() });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x4];
-        let vlayout = wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
-        let ms = wgpu::MultisampleState { count: SAMPLES, mask: !0, alpha_to_coverage_enabled: false };
-        let prim = wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() };
-        let make = |label: &str, vs: &str, fs: &str, bufs: &[wgpu::VertexBufferLayout], depth_write: bool, blend: Option<wgpu::BlendState>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pl),
-                vertex: wgpu::VertexState { module: &shader, entry_point: Some(vs), compilation_options: Default::default(), buffers: bufs },
-                primitive: prim,
-                depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: depth_write, depth_compare: wgpu::CompareFunction::LessEqual, stencil: Default::default(), bias: Default::default() }),
-                multisample: ms,
-                fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some(fs), compilation_options: Default::default(), targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })] }),
-                multiview: None,
-                cache: None,
-            })
-        };
-        let p_bg = make("bg", "vs_bg", "fs_bg", &[], false, None);
-        let p_box = make("box", "vs", "fs", &[vlayout.clone()], true, None);
-        let p_ref = make("ref", "vs", "fs_reflect", &[vlayout], false, Some(wgpu::BlendState::ALPHA_BLENDING));
+        let (p_bg, p_box, p_ref, p_glass) = pipelines(&device, &shader, &pl, format, 4);
         let vcap = 64 * 1024;
         let vbuf = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: vcap, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let placeholder = {
@@ -155,11 +177,24 @@ impl Shelf {
             device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &tex_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) }] })
         };
         let mut s = Shelf {
-            device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, vbuf, vcap,
+            device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, p_glass, pl, shader, samples: 4, room: Room::default(), stand: 1.0, stand_from: 0, vbuf, vcap,
             boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false,
         };
         s.resize(w, h);
         s
+    }
+
+    /// Another look for the room; the boxes glide to their new places. The light setting draws without smoothing, mirrors and shadows.
+    pub fn set_room(&mut self, r: Room) {
+        if r.stand != self.room.stand { self.stand_from = self.room.stand; self.stand = 0.0; }
+        let samples = if r.lite { 1 } else { 4 };
+        self.room = r;
+        if samples != self.samples {
+            self.samples = samples;
+            let (a, b, c, d) = pipelines(&self.device, &self.shader, &self.pl, self.format, samples);
+            self.p_bg = a; self.p_box = b; self.p_ref = c; self.p_glass = d;
+            self.resize(self.w, self.h);
+        }
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
@@ -167,9 +202,9 @@ impl Shelf {
         self.w = w;
         self.h = h;
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
-        let m = self.device.create_texture(&wgpu::TextureDescriptor { label: None, size, mip_level_count: 1, sample_count: SAMPLES, dimension: wgpu::TextureDimension::D2, format: self.format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] });
+        let m = self.device.create_texture(&wgpu::TextureDescriptor { label: None, size, mip_level_count: 1, sample_count: self.samples, dimension: wgpu::TextureDimension::D2, format: self.format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] });
         self.msaa = Some(m.create_view(&Default::default()));
-        let d = self.device.create_texture(&wgpu::TextureDescriptor { label: None, size, mip_level_count: 1, sample_count: SAMPLES, dimension: wgpu::TextureDimension::D2, format: DEPTH, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] });
+        let d = self.device.create_texture(&wgpu::TextureDescriptor { label: None, size, mip_level_count: 1, sample_count: self.samples, dimension: wgpu::TextureDimension::D2, format: DEPTH, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] });
         self.depth = Some(d.create_view(&Default::default()));
     }
 
@@ -221,8 +256,11 @@ impl Shelf {
             Some((d, w, h)) => self.upload(d, *w, *h),
             None => self.upload(&flat(g.side, 0.5), 2, 2),
         };
+        let ratio = g.fw as f32 / g.fh.max(1) as f32;
+        // a back picture wider than the front carries the spine at its right end
+        let spine = match &g.back { Some((_, w, h)) if *w as f32 / (*h).max(1) as f32 > ratio * 1.05 => ratio * *h as f32 / *w as f32, _ => 1.0 };
         let plain = self.upload(&flat(g.side, 1.0), 2, 2);
-        self.boxes[i] = Some(GpuBox { front, back, plain, side: g.side, ratio: g.fw as f32 / g.fh.max(1) as f32 });
+        self.boxes[i] = Some(GpuBox { front, back, plain, side: g.side, ratio, spine });
     }
 
     /// A box's pictures are given back (the memory of a shelf of hundreds of games is kept to a few at a time).
@@ -285,6 +323,7 @@ impl Shelf {
             self.vel += a * dt;
             self.scroll += self.vel * dt;
         }
+        self.stand = (self.stand + dt * 1.8).min(1.0);
         self.intro = (self.intro + dt * 3.2).min(3.0);
         if self.opened || self.launching {
             self.launch = (self.launch + dt * 6.0).min(1.0);
@@ -305,20 +344,28 @@ impl Shelf {
         let proj = Mat4::perspective_rh(40f32.to_radians(), aspect, 0.5, 40.0);
         let viewm = Mat4::look_at_rh(eye, Vec3::new(0.0, 0.1, 0.0), Vec3::Y);
         let floor = -0.72f32;
-        let g = Globals { vp: (proj * viewm).to_cols_array_2d(), eye: [eye.x, eye.y, eye.z, 1.0], time: [self.time, floor, aspect, 0.0] };
+        let g = Globals { vp: (proj * viewm).to_cols_array_2d(), eye: [eye.x, eye.y, eye.z, 1.0], time: [self.time, floor, aspect, ((self.insert - 0.9) * 10.0).clamp(0.0, 1.0)], room: [self.room.back as f32, self.room.shelf as f32, self.room.light as f32, if self.room.lite { 1.0 } else { 0.0 }], accent: [self.room.accent[0], self.room.accent[1], self.room.accent[2], 1.0] };
         self.queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&g));
 
         let mut verts: Vec<Vertex> = Vec::new();
         let mut draws: Vec<(usize, u8, std::ops::Range<u32>, bool)> = Vec::new(); // (box, part, range, mirrored)
+        let lite = self.room.lite;
         for mirrored in [true, false] {
+            if mirrored && lite { continue; }
             for (i, ob) in self.boxes.iter().enumerate() {
-                let (side, ratio) = ob.as_ref().map(|b| (b.side, b.ratio)).unwrap_or(([0.23, 0.25, 0.30], 0.7));
+                let (side, ratio, spine) = ob.as_ref().map(|b| (b.side, b.ratio, b.spine)).unwrap_or(([0.23, 0.25, 0.30], 0.7, 1.0));
                 let o = i as f32 - self.scroll;
-                if o.abs() > 5.0 || (self.open > 0.97 && i != self.selected()) {
+                if o.abs() > if self.room.stand == 1 { 9.0 } else { 5.0 } || (self.open > 0.97 && i != self.selected()) {
                     continue;
                 }
-                let m = box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel, self.spin, self.open, i == self.selected());
-                let parts = box_parts(side, if mirrored { floor } else { f32::NAN });
+                let at = |stand: u8| box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel, self.spin, self.open, i == self.selected(), stand);
+                let mut m = at(self.room.stand);
+                if self.stand < 1.0 {
+                    let k = self.stand * self.stand * (3.0 - 2.0 * self.stand);
+                    let (s0, q0, t0) = at(self.stand_from).to_scale_rotation_translation(); let (s1, q1, t1) = m.to_scale_rotation_translation();
+                    m = Mat4::from_scale_rotation_translation(s0.lerp(s1, k), q0.slerp(q1, k), t0.lerp(t1, k));
+                }
+                let parts = box_parts(side, spine);
                 let sel = i == self.selected();
                 for (part, mesh) in parts.into_iter().enumerate() {
                     let start = verts.len() as u32;
@@ -349,6 +396,32 @@ impl Shelf {
                 }
             }
         }
+        // the furniture: solid parts, then what is seen through (the shadows under the boxes, the panes)
+        let hide = 1.0 - (self.open * 1.6).min(1.0);
+        let start = verts.len() as u32;
+        if hide > 0.0 { for mut v in furniture(self.room, floor, aspect) { v.pos[1] -= (1.0 - hide) * 2.6; verts.push(v); } }
+        let solid = start..verts.len() as u32;
+        let start = verts.len() as u32;
+        if hide > 0.0 { for mut v in panes(self.room, floor, aspect) { v.pos[1] -= (1.0 - hide) * 2.6; verts.push(v); } }
+        let top = start..verts.len() as u32;
+        let start = verts.len() as u32;
+        if !lite {
+            for i in 0..self.boxes.len() {
+                let o = i as f32 - self.scroll;
+                if o.abs() > 5.0 || self.open > 0.6 { continue; }
+                let m = box_matrix(o, self.flip, 0.7, i, 0.0, self.intro, self.launch, self.vel, self.spin, self.open, i == self.selected(), self.room.stand);
+                let k = 0.62 * (1.0 - self.launch * 0.7);
+                let mut q = flat_quad([0.0, 1.0, 0.0], [-0.72, 0.0, 0.20], [0.72, 0.0, 0.20], [0.72, 0.0, -0.20], [-0.72, 0.0, -0.20], [0.0, 0.0, 0.0]);
+                for (n, v) in q.iter_mut().enumerate() {
+                    let p = m.transform_point3(Vec3::from(v.pos));
+                    v.pos = [p.x, floor + 0.003 + 0.0004 * i as f32, p.z];
+                    v.uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0], [1.0, 0.0], [0.0, 0.0]][n];
+                    v.tint[3] = 6.0 + k;
+                }
+                verts.extend(q);
+            }
+        }
+        let shadows = start..verts.len() as u32;
         let need = (verts.len() * std::mem::size_of::<Vertex>()) as u64;
         if need > self.vcap {
             self.vcap = need.next_power_of_two();
@@ -362,7 +435,7 @@ impl Shelf {
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: self.msaa.as_ref().unwrap(), resolve_target: Some(view), ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Discard }})],
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: if lite { view } else { self.msaa.as_ref().unwrap() }, resolve_target: if lite { None } else { Some(view) }, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: if lite { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }})],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: self.depth.as_ref().unwrap(), depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }), stencil_ops: None }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
@@ -374,14 +447,21 @@ impl Shelf {
                 pass.draw(0..3, 0..1);
             }
             pass.set_vertex_buffer(0, self.vbuf.slice(..));
+            let piece = |pass: &mut wgpu::RenderPass, p: &wgpu::RenderPipeline, r: &std::ops::Range<u32>| if !r.is_empty() {
+                pass.set_pipeline(p);
+                pass.set_bind_group(0, &self.globals_bg, &[]);
+                pass.set_bind_group(1, &self.blank, &[]);
+                pass.draw(r.clone(), 0..1);
+            };
             for pass_mirrored in [true, false] {
+                if !pass_mirrored { piece(&mut pass, &self.p_box, &solid); piece(&mut pass, &self.p_glass, &top); piece(&mut pass, &self.p_glass, &shadows); }
                 pass.set_pipeline(if pass_mirrored { &self.p_ref } else { &self.p_box });
                 pass.set_bind_group(0, &self.globals_bg, &[]);
                 for (i, part, range, mirrored) in &draws {
                     if *mirrored != pass_mirrored {
                         continue;
                     }
-                    let bg = match &self.boxes[*i] { Some(b) => match part { 0 => &b.front, 1 => &b.back, _ => &b.plain }, None => &self.blank };
+                    let bg = match &self.boxes[*i] { Some(b) => match part { 0 => &b.front, 1 | 3 => &b.back, _ => &b.plain }, None => &self.blank };
                     pass.set_bind_group(1, bg, &[]);
                     pass.draw(range.clone(), 0..1);
                 }
@@ -396,7 +476,7 @@ fn flat(c: [f32; 3], k: f32) -> Vec<u8> {
     (0..4).flat_map(|_| px).collect()
 }
 
-fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32, spin: f32, open: f32, chosen: bool) -> Mat4 {
+fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32, spin: f32, open: f32, chosen: bool, stand: u8) -> Mat4 {
     let ax = o.abs();
     let sign = if o < 0.0 { -1.0 } else { 1.0 };
     let x = sign * if ax <= 1.0 { ax * 0.8 } else { 0.8 + (ax - 1.0) * 0.4 };
@@ -404,6 +484,16 @@ fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32
     let tilt = (-vel * 0.045).clamp(-0.35, 0.35);
     let yaw = -sign * ax.min(1.0) * 0.8 + tilt;
     let sc = 1.0 - 0.12 * ax.min(1.0);
+    let far = (ax - 1.0).max(0.0);
+    let (x, z, yaw) = match stand {
+        // spines out, close together like books on a shelf
+        1 => (sign * if ax <= 1.0 { ax * 0.74 } else { 0.74 + far * 0.17 }, -ax.min(1.0) * 0.62, ax.min(1.0) * 1.36 + tilt),
+        // a ring that turns round the viewer's middle
+        2 => { let a = (o * 0.62).clamp(-2.4, 2.4); (a.sin() * 1.35, (a.cos() - 1.0) * 1.35, a * 0.9 + tilt) }
+        // all facing you, side by side
+        3 => (sign * if ax <= 1.0 { ax * 1.02 } else { 1.02 + far * 0.92 }, -ax.min(1.0) * 0.55, tilt),
+        _ => (x, z, yaw),
+    };
     let centre = (1.0 - ax.min(1.0)).max(0.0);
     let flipa = flip * std::f32::consts::PI * centre;
     let w = (ratio * 1.4).clamp(0.9, 1.6);
@@ -427,32 +517,98 @@ fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32
     let (x, sc) = (x + hx, sc * hs.max(0.001));
     Mat4::from_translation(Vec3::new(x + dx + lx, bob + dy + ly, z + dz + lz)) * Mat4::from_rotation_y(yaw + flipa + sway + spin * centre + turn) * Mat4::from_scale(Vec3::splat(sc * isc * ls))
 }
-fn box_parts(side: [f32; 3], _mirror_floor: f32) -> [Vec<Vertex>; 3] {
-    let (hw, hh, hd) = (0.5f32, 0.7f32, 0.045f32);
-    let tex = |n: [f32; 3], a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3]| -> Vec<Vertex> {
-        let t = [1.0, 1.0, 1.0, 1.0];
-        let v = |p: [f32; 3], uv: [f32; 2]| Vertex { pos: p, normal: n, uv, tint: t };
-        vec![v(a, [0.0, 1.0]), v(b, [1.0, 1.0]), v(c, [1.0, 0.0]), v(a, [0.0, 1.0]), v(c, [1.0, 0.0]), v(d, [0.0, 0.0])]
+/// The case: the printed front with its bevelled plastic rim (0), the back (1), the plastic edges (2) and the printed spine (3).
+fn box_parts(side: [f32; 3], spine: f32) -> [Vec<Vertex>; 4] {
+    let (hw, hh, hd) = (HW, HH, HD);
+    let e = 0.013f32;
+    let tex = |n: [f32; 3], a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], u0: f32, u1: f32| -> Vec<Vertex> {
+        let v = |p: [f32; 3], uv: [f32; 2]| Vertex { pos: p, normal: n, uv, tint: [1.0, 1.0, 1.0, 1.0] };
+        vec![v(a, [u0, 1.0]), v(b, [u1, 1.0]), v(c, [u1, 0.0]), v(a, [u0, 1.0]), v(c, [u1, 0.0]), v(d, [u0, 0.0])]
     };
-    let front = tex([0.0, 0.0, 1.0], [-hw, -hh, hd], [hw, -hh, hd], [hw, hh, hd], [-hw, hh, hd]);
-    let back = tex([0.0, 0.0, -1.0], [hw, -hh, -hd], [-hw, -hh, -hd], [-hw, hh, -hd], [hw, hh, -hd]);
-    let col = |k: f32| [side[0] * k, side[1] * k, side[2] * k, 0.0];
-    let flat_q = |n: [f32; 3], a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], k: f32| -> Vec<Vertex> {
-        let v = |p: [f32; 3]| Vertex { pos: p, normal: n, uv: [0.5, 0.5], tint: col(k) };
-        vec![v(a), v(b), v(c), v(a), v(c), v(d)]
+    let col = |k: f32| [side[0] * k + 0.02, side[1] * k + 0.02, side[2] * k + 0.02];
+    // four slanted strips round a face: they catch the light along the edges as moulded plastic does
+    let rim = |z: f32, s: f32| -> Vec<Vertex> {
+        let (x0, y0, x1, y1) = (hw - e, hh - e, hw, hh);
+        let zi = z; let zo = z - s * e;
+        let mut o = Vec::new();
+        o.extend(flat_quad([-0.7, 0.0, 0.7 * s], [-x1, -y1, zo], [-x0, -y0, zi], [-x0, y0, zi], [-x1, y1, zo], col(1.15)));
+        o.extend(flat_quad([0.7, 0.0, 0.7 * s], [x0, -y0, zi], [x1, -y1, zo], [x1, y1, zo], [x0, y0, zi], col(0.95)));
+        o.extend(flat_quad([0.0, 0.7, 0.7 * s], [-x0, y0, zi], [x0, y0, zi], [x1, y1, zo], [-x1, y1, zo], col(1.25)));
+        o.extend(flat_quad([0.0, -0.7, 0.7 * s], [-x1, -y1, zo], [x1, -y1, zo], [x0, -y0, zi], [-x0, -y0, zi], col(0.6)));
+        o
     };
+    let (x, y) = (hw - e, hh - e);
+    let mut front = tex([0.0, 0.0, 1.0], [-x, -y, hd], [x, -y, hd], [x, y, hd], [-x, y, hd], 0.0, 1.0);
+    front.extend(rim(hd, 1.0));
+    let mut back = tex([0.0, 0.0, -1.0], [x, -y, -hd], [-x, -y, -hd], [-x, y, -hd], [x, y, -hd], 0.0, spine);
+    back.extend(rim(-hd, -1.0));
+    let z = hd - e;
     let mut sides = Vec::new();
-    sides.extend(flat_q([-1.0, 0.0, 0.0], [-hw, -hh, -hd], [-hw, -hh, hd], [-hw, hh, hd], [-hw, hh, -hd], 0.95)); // the spine
-    sides.extend(flat_q([1.0, 0.0, 0.0], [hw, -hh, hd], [hw, -hh, -hd], [hw, hh, -hd], [hw, hh, hd], 0.7));
-    sides.extend(flat_q([0.0, 1.0, 0.0], [-hw, hh, hd], [hw, hh, hd], [hw, hh, -hd], [-hw, hh, -hd], 0.8));
-    sides.extend(flat_q([0.0, -1.0, 0.0], [-hw, -hh, -hd], [hw, -hh, -hd], [hw, -hh, hd], [-hw, -hh, hd], 0.5));
-    [front, back, sides]
+    let mut print = Vec::new();
+    if spine < 0.999 { print = tex([-1.0, 0.0, 0.0], [-hw, -hh, -z], [-hw, -hh, z], [-hw, hh, z], [-hw, hh, -z], spine + 0.004, 1.0); }
+    else { sides.extend(flat_quad([-1.0, 0.0, 0.0], [-hw, -hh, -z], [-hw, -hh, z], [-hw, hh, z], [-hw, hh, -z], col(0.95))); }
+    // the opening side: two halves with the gap between them
+    let g = 0.004;
+    sides.extend(flat_quad([1.0, 0.0, 0.0], [hw, -hh, z], [hw, -hh, g], [hw, hh, g], [hw, hh, z], col(0.75)));
+    sides.extend(flat_quad([1.0, 0.0, 0.0], [hw, -hh, g], [hw, -hh, -g], [hw, hh, -g], [hw, hh, g], [0.008, 0.008, 0.01]));
+    sides.extend(flat_quad([1.0, 0.0, 0.0], [hw, -hh, -g], [hw, -hh, -z], [hw, hh, -z], [hw, hh, -g], col(0.7)));
+    sides.extend(flat_quad([0.0, 1.0, 0.0], [-hw, hh, z], [hw, hh, z], [hw, hh, -z], [-hw, hh, -z], col(0.85)));
+    sides.extend(flat_quad([0.0, -1.0, 0.0], [-hw, -hh, -z], [hw, -hh, -z], [hw, -hh, z], [-hw, -hh, z], col(0.5)));
+    [front, back, sides, print]
 }
 
+fn stuff(mut v: Vec<Vertex>, kind: f32) -> Vec<Vertex> { for x in v.iter_mut() { x.tint[3] = kind; } v }
+
+/// The solid parts of the shelf the boxes stand on: its board, the uprights and the board above with its lamp strip.
+fn furniture(r: Room, floor: f32, aspect: f32) -> Vec<Vertex> {
+    let mut o = Vec::new();
+    if r.shelf == 0 { return o; }
+    let wide = (aspect * 3.4).max(1.5); // past the edges of the screen
+    let (front, back, high) = (0.62f32, -1.75f32, 1.02f32);
+    let (kind, col) = match r.shelf { 1 => (2.0, [0.34, 0.17, 0.075]), 2 => (3.0, [0.42, 0.45, 0.50]), 3 => (3.0, [0.028, 0.031, 0.038]), _ => (5.0, [0.045, 0.048, 0.058]) };
+    let glow = |v: Vec<Vertex>, k: f32| -> Vec<Vertex> { let mut v = v; for x in v.iter_mut() { x.tint = [r.accent[0] * k, r.accent[1] * k, r.accent[2] * k, 4.0]; } v };
+    let warm = r.light == 3;
+    if r.shelf != 2 {
+        // the top of the board is left to panes(): it lets the mirrored boxes through a little
+        o.extend(stuff(flat_quad([0.0, 0.0, 1.0], [-wide, floor - 0.10, front], [wide, floor - 0.10, front], [wide, floor, front], [-wide, floor, front], col), kind));
+        o.extend(stuff(flat_quad([0.0, -1.0, 0.0], [-wide, floor - 0.10, back], [wide, floor - 0.10, back], [wide, floor - 0.10, front], [-wide, floor - 0.10, front], [col[0] * 0.4, col[1] * 0.4, col[2] * 0.4]), kind));
+        o.extend(stuff(cuboid([-wide, high, back], [wide, high + 0.09, front - 0.25], col), kind));
+        // the back panel in planks
+        let n = 9; for i in 0..n { let (a, b) = (-wide + 2.0 * wide * i as f32 / n as f32, -wide + 2.0 * wide * (i + 1) as f32 / n as f32); let k = 0.42 + 0.08 * ((i * 7 % 5) as f32 / 4.0);
+            o.extend(stuff(flat_quad([0.0, 0.0, 1.0], [a + 0.006, floor, back], [b - 0.006, floor, back], [b - 0.006, high, back], [a + 0.006, high, back], [col[0] * k, col[1] * k, col[2] * k]), kind)); }
+        o.extend(flat_quad([0.0, 0.0, 1.0], [-wide, floor, back - 0.004], [wide, floor, back - 0.004], [wide, high, back - 0.004], [-wide, high, back - 0.004], [0.003, 0.003, 0.004]));
+    }
+    // the light strips: under the board above, and along the front edge
+    let lamp = |y: f32, z: f32, h: f32| flat_quad([0.0, 0.0, 1.0], [-wide, y, z], [wide, y, z], [wide, y + h, z], [-wide, y + h, z], [0.0; 3]);
+    let set = |v: Vec<Vertex>| if warm { let mut v = v; for x in v.iter_mut() { x.tint = [1.6, 1.0, 0.5, 4.0]; } v } else { glow(v, 1.7) };
+    if r.shelf != 2 { o.extend(set(lamp(high - 0.014, front - 0.249, 0.014))); }
+    o.extend(set(lamp(floor - 0.062, front + 0.002, if r.shelf == 1 { 0.008 } else { 0.014 })));
+    o
+}
+
+/// What light passes through: the top of the board (so the boxes mirror in it) and, on the glass shelf, the whole plate.
+fn panes(r: Room, floor: f32, aspect: f32) -> Vec<Vertex> {
+    let mut o = Vec::new();
+    if r.shelf == 0 { return o; }
+    let wide = (aspect * 3.4).max(1.5);
+    let (front, back) = (0.62f32, -1.75f32);
+    let top = |c: [f32; 3], a: f32| stuff(flat_quad([0.0, 1.0, 0.0], [-wide, floor, front], [wide, floor, front], [wide, floor, back], [-wide, floor, back], c), a);
+    match r.shelf {
+        1 => o.extend(top([0.30, 0.15, 0.065], 0.80)),
+        3 => o.extend(top([0.028, 0.031, 0.038], 0.50)),
+        4 => o.extend(top([0.032, 0.035, 0.045], 0.45)),
+        _ => { // the plate: its top, and its green-blue edge that gathers the light
+            o.extend(top([0.30, 0.46, 0.50], 0.10));
+            let edge = [0.25 + r.accent[0] * 0.5, 0.55 + r.accent[1] * 0.4, 0.62 + r.accent[2] * 0.35];
+            o.extend(stuff(flat_quad([0.0, 0.0, 1.0], [-wide, floor - 0.075, front], [wide, floor - 0.075, front], [wide, floor, front], [-wide, floor, front], edge), 0.62));
+        }
+    }
+    o
+}
 
 const HW: f32 = 0.5;
 const HH: f32 = 0.7;
-const HD: f32 = 0.045;
+const HD: f32 = 0.06;
 
 /// The lid turns about the spine edge (left, front) by up to ~110 degrees.
 fn lid_hinge(open: f32) -> Mat4 {
@@ -482,6 +638,9 @@ fn ring(r0: f32, r1: f32, z: f32, col: [f32; 3]) -> Vec<Vertex> {
     }
     out
 }
+
+/// The mirrored side of the disc: its own place on the disc goes along, the shader draws the rainbow with it.
+fn disc(mut v: Vec<Vertex>) -> Vec<Vertex> { for x in v.iter_mut() { x.uv = [x.pos[0], x.pos[1]]; x.tint[3] = 8.0; } v }
 
 /// A closed box from (x0,y0,z0) to (x1,y1,z1) with one colour and simple shading per face.
 fn cuboid(lo: [f32; 3], hi: [f32; 3], col: [f32; 3]) -> Vec<Vertex> {
@@ -528,18 +687,18 @@ fn case_extras(m: Mat4, open: f32, insert: f32) -> Vec<(Mat4, Vec<Vertex>)> {
     let scale = home.to_scale_rotation_translation().0.x * (1.0 - 0.25 * up);
     let dm = Mat4::from_scale_rotation_translation(Vec3::splat(scale), q, pos);
     if down < 0.97 {
-    out.push((dm, ring(0.07, 0.40, 0.0, [0.80, 0.82, 0.86])));
+    out.push((dm, disc(ring(0.07, 0.40, 0.0, [0.80, 0.82, 0.86]))));
     out.push((dm, ring(0.40, 0.42, 0.0, [0.55, 0.57, 0.62])));
     out.push((dm, ring(0.0, 0.07, 0.001, [0.15, 0.15, 0.17])));
     // the same disc seen from below, so a flat disc is not invisible
-    out.push((dm * Mat4::from_rotation_y(std::f32::consts::PI), ring(0.07, 0.42, 0.0, [0.65, 0.67, 0.72])));
+    out.push((dm * Mat4::from_rotation_y(std::f32::consts::PI), disc(ring(0.07, 0.42, 0.0, [0.65, 0.67, 0.72]))));
     }
 
     // the console rises out of the floor under the box
     let c = (open * 1.4).min(1.0);
     let c = c * c * (3.0 - 2.0 * c);
     let cm = Mat4::from_translation(console_top + Vec3::new(0.0, -(1.0 - c) * 0.35, 0.0)) * Mat4::from_scale(Vec3::new(1.0, c.max(0.01), 1.0));
-    out.push((cm, cuboid([-0.62, -0.19, -0.32], [0.62, 0.0, 0.32], [0.04, 0.04, 0.05])));
+    out.push((cm, cuboid([-0.62, -0.19, -0.32], [0.62, 0.0, 0.32], [0.02, 0.021, 0.026])));
     // the slot and the power light (lights up once the disc is in)
     out.push((cm, flat_quad([0.0, 1.0, 0.0], [-0.30, 0.002, 0.05], [0.30, 0.002, 0.05], [0.30, 0.002, -0.05], [-0.30, 0.002, -0.05], [0.02, 0.02, 0.03])));
     let lit = if insert >= 0.98 { [0.25, 0.95, 0.55] } else { [0.18, 0.22, 0.2] };
