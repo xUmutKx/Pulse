@@ -67,7 +67,7 @@ object Cfg {
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.seeThrough = p.getBoolean("seeThrough", false)
-        Look.dynamic = p.getBoolean("dynamic", false); Look.corner = p.getString("corner", "medium") ?: "medium"
+        Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
     }
@@ -95,7 +95,7 @@ object Cfg {
         val p = sp(c)
         return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]).id ||
             Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
-            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", false)
+            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
     }
 }
 
@@ -322,7 +322,7 @@ fun effective(t: PTheme): PTheme {
 
 private fun materialTheme(t: PTheme, dark: Boolean, dynamic: androidx.compose.material3.ColorScheme?, amoled: Boolean, accent: Color, r: androidx.compose.ui.unit.Dp): PTheme {
     return when {
-        dynamic != null -> PTheme(t.id, t.name, dark, if (dark) Color(0xFF050505) else dynamic.background, if (dark) Color(0xFF111111) else dynamic.surfaceContainer,
+        dynamic != null -> PTheme(t.id, t.name, dark, if (dark) Color.Black else dynamic.surface, dynamic.surfaceContainer,
             dynamic.onBackground, dynamic.onSurfaceVariant, accent, dynamic.outlineVariant, r, material = true, glassA = t.glassA)
         amoled -> PTheme(t.id, t.name, true, t.bg, t.panel, t.text, t.sub, accent, t.line, r, material = true, glassA = t.glassA)
         // Material You off: AMOLED black with the one accent like the other looks, light when the phone (or the Light choice) is light; neutral greys, no lilac
@@ -537,6 +537,11 @@ fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Com
     val front = lc.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     if (front || firstDraw[0]) Look.resolved = if (th !== Look.theme) th else null
     if (front) firstDraw[0] = false
+    // ... and the window that comes to the front works its look out again: one drawn before it was in front kept Pulse's own look for its icons (the coloured Windows ones in an AMOLED picker)
+    androidx.compose.runtime.DisposableEffect(lc) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) LookTick.n++ }
+        lc.addObserver(o); onDispose { lc.removeObserver(o) }
+    }
     // pop-up windows take their own look: the app look, Material, or AMOLED black
     val wl = if (files) (com.umutk.pulse.features.filesLook() ?: th) else when (Look.windowTheme) { "material" -> monoWindow(effective(Themes.first { it.id == "material" })); "amoled" -> amoledWindow(); else -> th }
     val acc = Look.accent

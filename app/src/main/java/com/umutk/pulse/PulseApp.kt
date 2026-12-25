@@ -44,6 +44,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        OfM3.app = this
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this

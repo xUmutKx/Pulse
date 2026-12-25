@@ -165,15 +165,36 @@ fun ofPal(id: String, k: OfKind): OfPal {
     }
 }
 
+/** The Material 3 colours Office draws with: the phone's palette (Android 12+, Material You on and no colour picked), else a neutral scheme of the look's accent. */
+internal object OfM3 {
+    @Volatile var app: android.content.Context? = null
+    private var key: Any? = null
+    private var made: androidx.compose.material3.ColorScheme? = null
+    fun colours(dark: Boolean): androidx.compose.material3.ColorScheme {
+        val c = app
+        val you = c != null && android.os.Build.VERSION.SDK_INT >= 31 && Look.dynamic && Look.matIdx < 0
+        val k = listOf(dark, you, if (you) c!!.getColor(android.R.color.system_accent1_500) else Look.accent)
+        made?.let { if (key == k) return it }
+        val s = if (you) { if (dark) androidx.compose.material3.dynamicDarkColorScheme(c!!).copy(surface = Color.Black, surfaceContainerLowest = Color.Black) else androidx.compose.material3.dynamicLightColorScheme(c!!) }
+        else {
+            val b = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+            val acc = Look.accent.copy(alpha = 1f)
+            if (dark) b.copy(primary = acc, surface = Color.Black, onSurface = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFFB0B0B0), outlineVariant = Color(0xFF303030), surfaceContainer = Color(0xFF161616), surfaceContainerLowest = Color.Black)
+            else b.copy(primary = acc, surface = Color(0xFFFAFAFA), onSurface = Color(0xFF1B1B1B), onSurfaceVariant = Color(0xFF4A4A4A), outlineVariant = Color(0xFFCFCFCF), surfaceContainer = Color(0xFFF0F0F0), surfaceContainerLowest = Color(0xFFE9E9E9))
+        }
+        key = k; made = s
+        return s
+    }
+}
+
 private fun ofPalBase(id: String, k: OfKind): OfPal {
     val a = k.accent
     return when (ofResolveId(id)) {
         "amoled" -> OfPal(Color.Black, Color.White, Color.Black, Color.White, Color.Black, Look.accent,
             Color(0xFF111111), Color.White, Color(0xFF2A2A2A), Color.Black, Color.White, Color.Black, Color(0xFF9E9E9E), Look.accent)
-        "material" -> if (Look.current.dark) OfPal(Color(0xFF141218), Color(0xFFE6E0E9), Color(0xFF141218), Color(0xFFE6E0E9), Color(0xFF141218), Look.accent,
-            Color(0xFF211F26), Color(0xFFE6E0E9), Color(0xFF49454F), Color(0xFF0F0D13), Color.White, Color(0xFF141218), Color(0xFFCAC4D0), Look.accent)
-        else OfPal(Color(0xFFFEF7FF), Color(0xFF1D1B20), Color(0xFFFEF7FF), Color(0xFF1D1B20), Color(0xFFFEF7FF), Look.accent,
-            Color(0xFFF3EDF7), Color(0xFF1D1B20), Color(0xFFCAC4D0), Color(0xFFEDE7F3), Color.White, Color(0xFFFEF7FF), Color(0xFF49454F), Look.accent)
+        // Material 3 in the phone's own palette: the bars on the surface, the tools on a tonal container, the chosen tab in the primary colour
+        "material" -> OfM3.colours(Look.current.dark).let { c -> OfPal(c.surface, c.onSurface, c.surface, c.onSurfaceVariant, c.surface, c.primary,
+            c.surfaceContainer, c.onSurface, c.outlineVariant, c.surfaceContainerLowest, Color.White, c.surface, c.onSurfaceVariant, c.primary) }
         // One UI (Samsung Notes): soft grey page, white rounded bars, blue accent
         "oneui" -> if (Look.current.dark) OfPal(Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF3E91FF),
             Color(0xFF1C1C1E), Color(0xFFFFFFFF), Color(0xFF2C2C2E), Color(0xFF0A0A0A), Color.White, Color(0xFF000000), Color(0xFF9A9AA0), Color(0xFF3E91FF))

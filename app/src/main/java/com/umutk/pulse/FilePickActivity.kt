@@ -55,7 +55,9 @@ class FilePickActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize().background(th.bg).statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
                 ) {
-                    PickerBody(mode, if (mode == "save") emptyList() else mimes, title, onCancel = { cancel() }) { files ->
+                    // the picker wears the icons of its own look: the coloured pictures only in Windows 11, whatever icon style Pulse itself is set to
+                    val colour = look == "win11" && com.umutk.pulse.features.FilesLook.colourIcons
+                    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyleOverride provides (if (colour) "colour" else "line"), LocalFluentIcons provides colour) { PickerBody(mode, if (mode == "save") emptyList() else mimes, title, onCancel = { cancel() }) { files ->
                         when (mode) {
                             "folder" -> files.firstOrNull()?.takeIf { it.isDirectory }?.let { deliverTree(it) }
                             "save" -> files.firstOrNull()?.let { deliver(it, write = true) }
@@ -65,7 +67,7 @@ class FilePickActivity : ComponentActivity() {
                                 if (many) deliverAll(real) else deliver(real[0], write = act == Intent.ACTION_OPEN_DOCUMENT)
                             }
                         }
-                    }
+                    } }
                 }
             }
         }

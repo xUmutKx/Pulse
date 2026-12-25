@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -646,9 +647,11 @@ fun FilesNavSettingsRow() {
 @Composable
 fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
     val mat = T.material
-    val bg = if (filesSeeThrough()) T.panel.copy(alpha = .55f) else if (mat && T.dark) Color.Black else T.panel
-    val fg = if (mat && T.dark) Color(0xFF9A9A9F) else T.sub
-    val accent = T.accent
+    val bg = if (filesSeeThrough()) T.panel.copy(alpha = .55f) else if (T.id == "material") androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer else if (mat && T.dark) Color.Black else T.panel
+    // Material: the navigation bar of Material 3 in the phone's palette (tonal bar, secondary container under the chosen tab); AMOLED stays black and white
+    val m3 = T.id == "material"; val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    val fg = if (m3) cs.onSurfaceVariant else if (mat && T.dark) Color(0xFF9A9A9F) else T.sub
+    val accent = if (m3) cs.onSecondaryContainer else T.accent
     var menu by remember { mutableStateOf(false) }
     val openTool = com.umutk.pulse.LocalOpenTool.current
     val ctxN = androidx.compose.ui.platform.LocalContext.current
@@ -660,7 +663,7 @@ fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
             // a press flashes nothing over the whole cell (the grey square that lit up behind the tab): the pill only gives a little under the finger
             val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val down by press.collectIsPressedAsState()
-            val pill by androidx.compose.animation.animateColorAsState(if (on) accent.copy(alpha = if (mat) (if (T.dark) .16f else .18f) else .22f) else Color.Transparent, label = "pill")
+            val pill by androidx.compose.animation.animateColorAsState(if (on && m3) cs.secondaryContainer else if (on) accent.copy(alpha = if (mat) (if (T.dark) .16f else .18f) else .22f) else Color.Transparent, label = "pill")
             val ink by androidx.compose.animation.animateColorAsState(if (on) accent else fg, label = "ink")
             val sc by androidx.compose.animation.core.animateFloatAsState(if (down) .9f else 1f, label = "press")
             Column(Modifier.weight(1f).clickable(interactionSource = press, indication = null) { filesNavGo(id, target, tab, onTab, onShare) }.padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -727,7 +730,7 @@ fun FilesMorePage(onTab: (String) -> Unit) {
                     Text(info.second, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(info.third, color = T.sub, fontSize = 12.sp)
                 }
-                com.umutk.pulse.features.FilesIc("chevron", T.sub, 20.dp)
+                com.umutk.pulse.features.FilesIc("chevron", T.sub, 20.dp, Modifier.rotate(-90f))
             }
         }
     }

@@ -56,6 +56,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
@@ -246,6 +254,73 @@ private fun RowIcon(f: File, box: androidx.compose.ui.unit.Dp = 44.dp, px: Int =
     }
 }
 
+/** A row's small picture as a button of its own: a tap opens the file to look at, holding it shows it large until the finger is lifted. A folder's belongs to its row. */
+@Composable
+private fun PickThumb(f: File, top: File, onOpen: (File) -> Unit, box: androidx.compose.ui.unit.Dp = 44.dp, px: Int = 128, modifier: Modifier = Modifier) {
+    val dir = remember(f.path) { f.isDirectory }
+    if (dir) { RowIcon(f, box, px, modifier); return }
+    var peek by remember(f.path) { mutableStateOf(false) }
+    val open by androidx.compose.runtime.rememberUpdatedState(onOpen)
+    Box(modifier.pointerInput(f.path) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false).consume()
+            var held = true
+            val up = withTimeoutOrNull(300L) { waitForUpOrCancellation().also { held = false } }
+            if (!held) { if (up != null) { up.consume(); open(f) }; return@awaitEachGesture }
+            peek = true
+            try { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } finally { peek = false }
+        }
+    }) {
+        RowIcon(f, box, px, if (modifier === Modifier) Modifier else Modifier.fillMaxSize())
+        if (peek) com.umutk.pulse.features.ExPeek(f, top)
+    }
+}
+
+/** A file looked at inside the picker: a picture (pinch to zoom), the text of a text file, the page of a document; the tick takes it. */
+@Composable
+private fun PickView(f: File, ok: Boolean, onClose: () -> Unit, onPick: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val img = f.extension.lowercase() in EXT_IMG
+    val textual = remember(f.path) { !img && f.extension.lowercase() !in EXT_APK && ofIsText(f) }
+    val pic by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) {
+        if (!textual) value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (img) PickThumbs.make(ctx, f, 1600)
+            else runCatching { if (f.extension.equals("pdf", true)) com.umutk.pulse.features.pdfFirstPage(f, 1400)?.asImageBitmap() else com.umutk.pulse.features.Thumbs.load(ctx, f) }.getOrNull()
+        }
+    }
+    val lines by produceState<List<String>>(emptyList(), f.path) {
+        if (textual) value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { f.inputStream().use { i -> val b = ByteArray(400_000); var n = 0; while (n < b.size) { val r = i.read(b, n, b.size - n); if (r <= 0) break; n += r }; String(b, 0, n) }.lines() }.getOrDefault(emptyList())
+        }
+    }
+    Column(Modifier.fillMaxSize().background(T.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
+            Text(f.name, color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+            if (ok) Box(Modifier.size(48.dp).clickable { onPick() }, contentAlignment = Alignment.Center) { PIcon("check", T.accent, 26.dp) }
+        }
+        if (textual) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+                items(lines.size) { i -> Text(lines[i], color = T.text, fontSize = 15.sp) }
+            }
+        } else {
+            var zoom by remember(f.path) { mutableStateOf(1f) }
+            var move by remember(f.path) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(f.path) {
+                detectTransformGestures { _, pan, z, _ ->
+                    zoom = (zoom * z).coerceIn(1f, 6f)
+                    val mx = size.width * (zoom - 1f) / 2f; val my = size.height * (zoom - 1f) / 2f
+                    move = androidx.compose.ui.geometry.Offset((move.x + pan.x).coerceIn(-mx, mx), (move.y + pan.y).coerceIn(-my, my))
+                }
+            }, contentAlignment = Alignment.Center) {
+                val b = pic
+                if (b != null) androidx.compose.foundation.Image(b, f.name, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = move.x; translationY = move.y }, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                else PIcon(com.umutk.pulse.features.exKindIcon(f), T.accent, 64.dp)
+            }
+        }
+    }
+}
+
 private val EXT_IMG = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
 private val EXT_VID = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v", "ts")
 private val EXT_AUD = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "amr")
@@ -268,12 +343,31 @@ private fun recentFiles(ctx: Context, mimes: List<String>): List<File> {
             "${MediaStore.Files.FileColumns.DATE_ADDED} DESC")?.use { c ->
             while (c.moveToNext() && out.size < 400) {
                 val f = File(c.getString(0) ?: continue)
-                if (f.isFile && !f.name.startsWith(".") && PulsePick.fits(f.name, mimes)) out += f
+                if (!f.name.startsWith(".") && !pickJunk(f) && PulsePick.fits(f.name, mimes) && f.isFile) out += f
             }
         }
     }
-    return out
+    // the media index is late by a while for a new screenshot, photo or download: the folders they land in are read as well
+    val seen = out.mapTo(HashSet()) { it.path }
+    val since = System.currentTimeMillis() - 3L * 24 * 3600_000
+    val root = Environment.getExternalStorageDirectory()
+    val late = (shotDirs() + listOf("DCIM/Camera", "Download", "Pictures", "Movies", "Documents", "Recordings").map { File(root, it) }).flatMap { d ->
+        d.listFiles().orEmpty().filter { !it.name.startsWith(".") && it.path !in seen && PulsePick.fits(it.name, mimes) && !pickJunk(it) && it.lastModified() > since && it.isFile }
+    }
+    return late + out
 }
+
+/** What no one attaches: the inner files of apps (databases and their journals, the parts of an installed app). */
+private fun pickJunk(f: File): Boolean = f.path.contains("/Android/data/") || f.path.contains("/Android/obb/") || f.name == "base.apk" || (f.name.startsWith("split_") && f.name.endsWith(".apk")) ||
+    f.name.endsWith("-wal") || f.name.endsWith("-shm") || f.name.endsWith("-journal") || f.name.endsWith(".workdb")
+
+/** Where this phone keeps its screenshots (Samsung: DCIM, the others: Pictures), the one used last first. */
+private fun shotDirs(): List<File> = Environment.getExternalStorageDirectory().let { r -> listOf("DCIM/Screenshots", "Pictures/Screenshots", "Screenshots").map { File(r, it) } }
+    .filter { it.isDirectory }.sortedByDescending { it.lastModified() }
+
+/** The last Recent list (with the kinds it was asked for) and the last places: shown at once when a picker opens, while the fresh ones are read. */
+private var recentCache: Pair<List<String>, List<File>>? = null
+private var placeCache: List<PickPlace> = emptyList()
 
 /** The folder that holds the most songs of the phone (MediaStore's audio rows, counted by folder). */
 private var musicFolderCache: File? = null
@@ -309,9 +403,10 @@ private fun placeIcon(d: File) = PLACE_ICON[d.name.lowercase()] ?: "folder"
 private fun places(ctx: Context): List<PickPlace> {
     val root = Environment.getExternalStorageDirectory()
     val out = ArrayList<PickPlace>()
+    shotDirs().firstOrNull()?.let { out += PickPlace(tr("Screenshots", "Ekran görüntüleri"), it, "screenshot") }
     out += PickPlace(tr("Internal storage", "Dahili depolama"), root, "disk")
     listOf("Download" to tr("Downloads", "İndirilenler"), "DCIM" to tr("Camera", "Kamera"), "Pictures" to tr("Pictures", "Resimler"), "Movies" to tr("Videos", "Videolar"),
-        "Music" to tr("Music", "Müzik"), "Documents" to tr("Documents", "Belgeler"), "Pictures/Screenshots" to tr("Screenshots", "Ekran görüntüleri")).forEach { (d, n) -> File(root, d).takeIf { it.isDirectory }?.let { out += PickPlace(n, it, placeIcon(it)) } }
+        "Music" to tr("Music", "Müzik"), "Documents" to tr("Documents", "Belgeler")).forEach { (d, n) -> File(root, d).takeIf { it.isDirectory }?.let { out += PickPlace(n, it, placeIcon(it)) } }
     // the folders opened most lately, like the Frequent list of the file manager
     // (one that is above already is not listed twice, and two of the same name say where they are)
     val fr = frequent(ctx).filter { it.isDirectory && out.none { o -> o.dir == it } }
@@ -357,7 +452,7 @@ internal fun freeName(f: File): File {
     while (true) { val n = File(f.parentFile, "$base ($i)$ext"); if (!n.exists()) return n; i++ }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, onCancel: () -> Unit, onPicked: (List<File>) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -393,11 +488,29 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
     }
     // the folder is read off the main thread: a folder with thousands of pictures must not freeze the window.
     // Every file is listed: the ones the asking app does not take stay in their place, dimmed, so the folder looks as it is
-    val raw by produceState<List<File>?>(null, cur, mode, recents, resolved) {
-        value = null
+    // read again when the picker comes back to the front, when a new file lands on the phone, and when the list is pulled down
+    var tick by remember { mutableIntStateOf(0) }
+    var pulling by remember { mutableStateOf(false) }
+    val lifeP = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifeP) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val again = Runnable { tick++ }
+        val seen = object : android.database.ContentObserver(main) { override fun onChange(self: Boolean) { main.removeCallbacks(again); main.postDelayed(again, 400) } }
+        runCatching { ctx.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, seen) }
+        var first = true
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { if (first) first = false else tick++ } }
+        lifeP.addObserver(o)
+        onDispose { lifeP.removeObserver(o); main.removeCallbacks(again); runCatching { ctx.contentResolver.unregisterContentObserver(seen) } }
+    }
+    val shownFor = remember { arrayOf("") }
+    val raw by produceState<List<File>?>(null, cur, mode, recents, resolved, tick) {
+        val now = viewKey + resolved
+        // the same place read again keeps its list on the screen
+        if (shownFor[0] != now) value = if (recents) recentCache?.takeIf { it.first == mimes }?.second else null
+        shownFor[0] = now
         if (!resolved) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (recents) return@withContext recentFiles(ctx, mimes)
+            if (recents) return@withContext recentFiles(ctx, mimes).also { recentCache = mimes to it }
             // the storage mount can fail for a moment (a new process, or "Transport endpoint is not connected"): asked again, then through root,
             // so Save as and the folder pick no longer open on an empty storage (Recent comes from the media list and never had this)
             val l: List<File> = (cur.listFiles() ?: run { kotlinx.coroutines.delay(350); cur.listFiles() }
@@ -405,6 +518,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 ?: if (com.umutk.pulse.Shell.root != false) com.umutk.pulse.features.exRootList(cur) else emptyList()
             l.filter { f -> !f.name.startsWith(".") }
         }
+        pulling = false
     }
     val q = search?.trim().orEmpty()
     // search: the whole tree under the open folder (from Recent: the whole storage), letters folded so "sarki" finds "Şarkı" and "ISTANBUL" finds "istanbul"
@@ -432,24 +546,33 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         }
         lyrDone = true
     }
-    val listRaw = (if (searching) found else raw)?.let { l ->
-        val dirs = l.filter { it.isDirectory }.let { d -> if (searching) d else d.sortedWith(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) }) }
+    // sorted off the main thread, each file asked once for its date and size (every redraw asked the storage thousands of times over)
+    val source = if (searching) found else raw
+    val listRaw by produceState<List<File>?>(null, source, searching, kind, extOnly, sortBy, desc) {
+        value = source?.let { l -> withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val (folders, plain) = l.partition { it.isDirectory }
+        val num: Map<File, Long> = if (searching || sortBy == 0 || sortBy == 3) emptyMap() else plain.associateWith { if (sortBy == 2) it.length() else it.lastModified() }
+        val dirs = folders.let { d -> if (searching) d else d.sortedWith(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) }) }
         val cmp: Comparator<File> = when (sortBy) {
             0 -> Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) }
-            2 -> compareBy { it.length() }
             3 -> compareBy<File> { it.extension.lowercase() }.then(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) })
-            else -> compareBy { it.lastModified() }
+            else -> compareBy { num[it] ?: 0L }
         }
-        val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) && (extOnly == null || it.extension.equals(extOnly, true)) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
+        val files = plain.filter { (kind == 0 || kindOf(it) == kind) && (extOnly == null || it.extension.equals(extOnly, true)) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
         dirs + files
+        } }
     }
-    val list = if (listRaw == null || !lyrDone || !wantsAudio || searching) listRaw
-        else listRaw.filter { it.isDirectory } + listRaw.filter { it.isFile && lyr[it.path] != true } + listRaw.filter { it.isFile && lyr[it.path] == true }
+    val listNow = listRaw
+    val list = if (listNow == null || !lyrDone || !wantsAudio || searching) listNow
+        else listNow.filter { it.isDirectory } + listNow.filter { it.isFile && lyr[it.path] != true } + listNow.filter { it.isFile && lyr[it.path] == true }
     val featured = if (recents && !searching) list.orEmpty().filter { it.isFile }.take(6) else emptyList()
     val featuredPaths = remember(featured) { featured.mapTo(HashSet()) { it.path } }
     val listBelowFeatured = list?.filterNot { it.path in featuredPaths }
     val firstWithLyrics = if (list == null || !lyrDone || !wantsAudio || searching) -1 else list.indexOfFirst { it.isFile && lyr[it.path] == true }
-    val up: () -> Unit = { if (drawer) drawer = false else if (clash != null) clash = null else if (search != null) { search = null } else if (ticked.isNotEmpty()) ticked.clear() else if (recents) onCancel() else if (cur != top) cur = cur.parentFile ?: top else onCancel() }
+    // a tap on the small picture opens the file to look at (its name picks it), holding it shows it large while the finger is down
+    var look by remember { mutableStateOf<File?>(null) }
+    val view: (File) -> Unit = { f -> if (f.extension.lowercase() !in EXT_VID || !runCatching { com.umutk.pulse.features.exOpenInPulseVideo(ctx, f) }.getOrDefault(false)) look = f }
+    val up: () -> Unit = { if (look != null) look = null else if (drawer) drawer = false else if (clash != null) clash = null else if (search != null) { search = null } else if (ticked.isNotEmpty()) ticked.clear() else if (recents) onCancel() else if (cur != top) cur = cur.parentFile ?: top else onCancel() }
     BackHandler { up() }
     fun go(dir: File) {
         // a folder found by search may sit on another place than the one open: the place it is under becomes the top
@@ -565,6 +688,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { clash = null; save(freeName(f)) }.padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(pulling, { pulling = true; tick++ }, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {
             if (featured.isNotEmpty()) {
                 Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))
                 // the row starts at the newest file: a file added while it was open would leave it scrolled one along, the first card cut at the edge
@@ -588,7 +712,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
-                                RowIcon(f, box = 82.dp, px = 256)
+                                PickThumb(f, storage, view, box = 82.dp, px = 256)
                                 if (on) Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 14.dp) }
                             }
                             Text(f.name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -614,7 +738,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                            RowIcon(f, box = 112.dp, px = 256, modifier = Modifier.fillMaxSize())
+                            PickThumb(f, storage, view, box = 112.dp, px = 256, modifier = Modifier.fillMaxSize())
                             if (on) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 14.dp) }
                         }
                         Text(f.name, color = T.text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -635,7 +759,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RowIcon(f, px = 128)
+                        PickThumb(f, storage, view, px = 128)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(f.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -649,7 +773,9 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                     }
                 }
             }
+            } }
         }
+        look?.let { f -> PickView(f, takes(f), onClose = { look = null }) { look = null; if (mode == "multi") { if (f !in ticked) ticked.add(f) } else open(f) } }
         // the side panel of the three-line button: where to go
         if (drawer) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f)).clickable { drawer = false })
@@ -661,7 +787,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 }
                 Text(tr("Places", "Konumlar"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 var forgot by remember { mutableStateOf(0) }
-                val all = remember(forgot, cur) { places(ctx) }
+                val all by produceState(placeCache, forgot, cur) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { places(ctx) }.also { placeCache = it } }
                 all.forEachIndexed { pi, p ->
                     if (p.recent && !all[pi - 1].recent) Text(tr("Recent folders", "Son klasörler"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                     Row(Modifier.fillMaxWidth().clickable { top = if (p.icon == "disk") p.dir else storage; cur = p.dir; recents = false; search = null; drawer = false; noteFrequent(ctx, p.dir) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
