@@ -360,55 +360,15 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("One pinch goes from the street to the globe and back.", "Tek hareketle sokaktan küreye, küreden sokağa."),
-        tr("The planets stand round the Earth: touch one to read, again to go.", "Dünya'nın çevresinde gezegenler var: dokun oku, bir daha dokun git."),
-        tr("The way stays when a building is touched.", "Binaya dokununca yol tarifi kapanmıyor."),
-        tr("The location no longer searches without end.", "Konum artık sonsuza dek aranmıyor."),
-        tr("Street view: hundreds of outfits by season, your own look, changing weather.", "Sokak görünümü: mevsime göre yüzlerce kombin, kendi görünümün, değişen hava."),
-        tr("Shops sell real goods at today's prices.", "Dükkanlarda gerçek ürünler, bugünün fiyatlarıyla."),
-        tr("Furnish your own houses: 150 pieces, sixteen colours.", "Kendi evini döşe: 150 eşya, on altı renk."),
-        tr("Fifteen jobs on the phone, laundry to tour guide; hotels to sleep in.", "Telefonda on beş iş, çamaşırdan rehberliğe; uyunabilen oteller."),
-        tr("Schools and universities: sit in a real lesson.", "Okullar ve üniversiteler: gerçek bir derse otur."),
-        tr("Concerts and buskers in the streets, and sound.", "Sokaklarda konserler, müzisyenler ve ses."),
-    )),
-    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
-        tr("Delete works from the bin again and asks right there.", "Çöp kutusundan silme yine çalışıyor ve onayı hemen orada soruyor."),
+        tr("Every lane before a turn, the ones to be in bright; in the floating window and the car too.", "Dönüşten önce bütün şeritler, girmen gerekenler parlak; yüzen pencerede ve arabada da."),
+        tr("Lighter navigation, also on long routes.", "Yol tarifi uzun rotalarda da daha hafif."),
+        tr("Street view runs much lighter and settles on what your phone can manage.", "Sokak görünümü çok daha hafif, telefonunun gücüne göre ayarlanıyor."),
+        tr("The phone in the game has a middle button.", "Oyundaki telefonun orta tuşu var."),
+        tr("Wardrobes, drawers, lamps and the television at home can be used.", "Evdeki dolaplar, çekmeceler, lambalar ve televizyon kullanılabiliyor."),
+        tr("The shore follows the real map.", "Kıyılar gerçek haritayı izliyor."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("SMS codes are a suggestion, on the number pad too; digits only.", "SMS kodu öneri olarak çıkıyor, sayı klavyesinde de; yalnız rakam."),
-        tr("Photos and downloads wait for the keyboard to be opened.", "Fotoğraflar ve indirilenler klavye açılana kadar bekliyor."),
-    )),
-    Triple("terminal", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Linux Mix: every distribution in one space desktop, or any of twenty.", "Linux Mix: bütün dağıtımlar tek uzay masaüstünde ya da yirmisinden biri."),
-        tr("A Windows 11 computer in a window of the Linux desktops.", "Linux masaüstlerinde pencere içinde Windows 11 bilgisayarı."),
-        tr("A second assistant, Sheru Bhai; the two talk to each other.", "İkinci asistan Sheru Bhai; ikisi kendi arasında konuşuyor."),
-        tr("Command deck: a voice-driven control room.", "Kumanda merkezi: sesle yönetilen ekran."),
-    )),
-    Triple("apps", tr("Game Hub", "Oyun Merkezi"), listOf(
-        tr("The 3D shelf is real furniture, with rooms and lights to choose.", "3D raf gerçek mobilya gibi; oda ve ışık seçilebiliyor."),
-        tr("VoxelCraft: worlds saved to a zip.", "VoxelCraft: dünyalar zip olarak kaydediliyor."),
-    )),
-    Triple("search", tr("Circle to Search", "Çevreleyerek Ara"), listOf(
-        tr("Works over an open chat bubble, which opens again afterwards.", "Açık sohbet balonunun üstünde çalışıyor, kapanınca balon geri açılıyor."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("What Android refuses is done through root by itself.", "Android'in izin vermediği işler kendiliğinden root ile yapılıyor."),
-        tr("The picker sees new files at once.", "Dosya seçici yeni dosyaları hemen görüyor."),
-    )),
-    Triple("doc", tr("Office", "Office"), listOf(
-        tr("The phone's own palette; dark previews.", "Telefonun kendi paleti; koyu önizlemeler."),
-    )),
-    Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("Whole WhatsApp pictures.", "WhatsApp fotoğrafları tam boy."),
-    )),
-    Triple("dialpad", tr("Phone", "Telefon"), listOf(
-        tr("New design: recents by day, history, recap, speed dial.", "Yeni tasarım: güne göre aramalar, geçmiş, özet, hızlı arama."),
-    )),
-    Triple("weather", tr("Weather", "Hava Durumu"), listOf(
-        tr("The map becomes a globe with clouds.", "Harita bulutlu dünya küresi oluyor."),
-    )),
-    Triple("debloat", tr("Debloat", "Debloat"), listOf(
-        tr("Factory version, lists, bulk reinstall and a weekly check.", "Fabrika sürümü, listeler, toplu geri yükleme ve haftalık denetim."),
+        tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede ilk harfler artık kaybolmuyor."),
     )),
 )
 

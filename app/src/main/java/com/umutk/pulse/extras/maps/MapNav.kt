@@ -124,7 +124,7 @@ object MapNav {
             val last = i == pts.size - 2
             r.steps.forEach { s ->
                 val type = if (!last && s.type == "arrive") "turn" else if (i > 0 && s.type == "depart") "turn" else s.type
-                steps += RouteStep(s.text, s.lat, s.lon, type, s.modifier, (s.idx + off).coerceIn(0, maxOf(0, coords.size - 1)), s.voice, s.leg)
+                steps += RouteStep(s.text, s.lat, s.lon, type, s.modifier, (s.idx + off).coerceIn(0, maxOf(0, coords.size - 1)), s.voice, s.leg).also { it.kind = s.kind; it.lanes = s.lanes; it.exit = s.exit }
             }
             legs += r.legs; meters += r.meters; seconds += r.seconds
         }
