@@ -438,7 +438,6 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     BackHandler(enabled = grid) { grid = false }
     BackHandler(enabled = info) { info = false }
 
-    var pressAt by remember { mutableStateOf(Offset.Zero) }
     val remove = rememberPhotoRemover { l -> items.removeAll(l) }
     fun doDelete(s: ImgSrc) = remove(listOf(s))
 
@@ -468,10 +467,7 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     var meta by remember { mutableStateOf<ImgMeta?>(null) }
     LaunchedEffect(info, cur, rev) { if (info && cur != null) meta = withContext(Dispatchers.IO) { imgMeta(ctx, cur) } }
 
-    Box(Modifier.fillMaxSize().pointerInput(Unit) {
-        // where the last finger landed (the bin button's place, where Delete is then put; it stays while that is asked); nothing is consumed
-        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { if (!del) pressAt = it.position } } }
-    }) {
+    Box(Modifier.fillMaxSize()) {
         val count = "${pager.currentPage + 1} / ${items.size}"
         val gal = imgKind().let { it == ImgKind.MATERIAL || it == ImgKind.ONEUI || it == ImgKind.COLOROS }
         val stamp = cur?.file?.takeIf { gal }?.lastModified()?.let { Date(it) }
@@ -500,7 +496,7 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
                 if (to in items.indices) scope.launch { runCatching { pager.animateScrollToPage(to) } }
             })
         }
-        if (del && cur != null) BinConfirm(pressAt, 1, { del = false }) { del = false; doDelete(cur) }
+        if (del && cur != null) BinConfirm(remember(cur) { listOf(cur) }, { del = false }) { del = false; doDelete(cur) }
         val gridFolder = cur?.file?.parentFile
         if (grid && gridFolder != null) {
             val folder = gridFolder

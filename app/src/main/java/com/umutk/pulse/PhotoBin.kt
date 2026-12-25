@@ -1,5 +1,8 @@
 package com.umutk.pulse
 
+import com.umutk.pulse.features.FilesPrefs
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
@@ -8,24 +11,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,18 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.features.FilesKeep
 import com.umutk.pulse.features.RecycleBin
@@ -55,29 +34,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The question before a delete: Delete lies exactly where the bin was pressed ([at]), Cancel beside it; a tap elsewhere cancels. [count] is shown when there is more than one. */
+/** The question before a delete: what goes, how much room that makes, and whether it goes to the bin or for good (the bin is off). */
 @Composable
-internal fun BinConfirm(at: Offset, count: Int, onCancel: () -> Unit, onDelete: () -> Unit) {
-    BackHandler(onBack = onCancel)
-    val sh = RoundedCornerShape(T.radius.coerceIn(0.dp, 24.dp))
-    Layout({
-        Box(Modifier.pointerInput(Unit) { detectTapGestures { onCancel() } })
-        Row(Modifier.shadow(if (T.radius > 0.dp) 8.dp else 0.dp, sh).clip(sh).background(T.panel).border(1.dp, T.line, sh).clickable(onClick = onCancel).height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            ImgIc("close", Icons.Outlined.Close, T.text, 18.dp); Spacer(Modifier.width(8.dp)); Text(tr("Cancel", "İptal"), color = T.text, fontSize = 14.sp, maxLines = 1)
-        }
-        Row(Modifier.shadow(if (T.radius > 0.dp) 8.dp else 0.dp, sh).clip(sh).background(Color(0xFFD93A40)).clickable(onClick = onDelete).height(48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            ImgIc("delete", Icons.Outlined.Delete, Color.White, 18.dp); Spacer(Modifier.width(8.dp)); Text(tr("Delete", "Sil") + if (count > 1) " ($count)" else "", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-    }, Modifier.fillMaxSize()) { m, c ->
-        val w = c.maxWidth; val h = c.maxHeight; val back = m[0].measure(Constraints.fixed(w, h)); val no = m[1].measure(Constraints()); val yes = m[2].measure(Constraints())
-        val gap = 8.dp.roundToPx(); val edge = 10.dp.roundToPx()
-        val y = (at.y - yes.height / 2f).toInt().coerceIn(edge, (h - yes.height - edge).coerceAtLeast(edge)); var x = (at.x - yes.width / 2f).toInt().coerceIn(edge, (w - yes.width - edge).coerceAtLeast(edge))
-        // Cancel on the side with room for it
-        val left = x - gap - no.width >= edge || x > w / 2
-        if (left) x = x.coerceAtLeast(edge + no.width + gap) else x = x.coerceAtMost((w - edge - no.width - gap - yes.width).coerceAtLeast(edge))
-        layout(w, h) { back.place(0, 0); yes.place(x, y); no.place(if (left) x - gap - no.width else x + yes.width + gap, y) }
-    }
+internal fun BinConfirm(list: List<ImgSrc>, onCancel: () -> Unit, onDelete: () -> Unit) {
+    val ctx = LocalContext.current; val n = list.size; val bin = FilesPrefs.recycle || Opt.recycle
+    val films = remember(list) { list.count { it.name.substringAfterLast('.', "").lowercase() in FILMS } }
+    val size by produceState(-1L, list) { value = withContext(Dispatchers.IO) { list.sumOf { s -> s.file?.length()?.takeIf { it > 0 } ?: runCatching { ctx.contentResolver.openAssetFileDescriptor(s.uri, "r")?.use { it.length } }.getOrNull()?.coerceAtLeast(0L) ?: 0L } } }
+    val en = (if (n == 1) "this " else "$n ") + (if (films == 0) "image" else if (films == n) "video" else "item") + (if (n == 1) "" else "s")
+    val tur = (if (n == 1) "Bu " else "$n ") + (if (films == 0) "resim" else if (films == n) "video" else "öğe")
+    WinAlert(onDismissRequest = onCancel,
+        title = { Text(if (bin) tr("Move $en to the Trash?", "$tur çöp kutusuna taşınsın mı?") else tr("Delete $en for good?", "$tur kalıcı olarak silinsin mi?")) },
+        text = { Text(tr("Frees up", "Açılacak alan") + ": " + if (size < 0) "…" else android.text.format.Formatter.formatFileSize(ctx, size), color = T.sub, fontSize = 14.sp) },
+        confirmButton = { TextButton(onClick = onDelete) { Text(if (bin) tr("Move to Trash", "Çöpe taşı") else tr("Delete", "Sil"), color = if (bin) T.text else Color(0xFFD93A40), fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Cancel", "İptal"), color = T.text) } })
 }
+private val FILMS = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v", "ts")
 
 /** Deletes pictures and videos: at once where Pulse may (into the recycle bin when that is on), through Android's own question for the others. What is gone comes back. */
 @Composable
