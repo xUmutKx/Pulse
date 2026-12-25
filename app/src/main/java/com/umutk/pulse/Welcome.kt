@@ -366,7 +366,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The location no longer searches without end.", "Konum artık sonsuza dek aranmıyor."),
         tr("Street view: hundreds of outfits by season, your own look, changing weather.", "Sokak görünümü: mevsime göre yüzlerce kombin, kendi görünümün, değişen hava."),
         tr("Shops sell real goods at today's prices.", "Dükkanlarda gerçek ürünler, bugünün fiyatlarıyla."),
-        tr("Messages, errands, money and houses of your own.", "Mesajlar, işler, para ve kendi evlerin."),
+        tr("Furnish your own houses: 150 pieces, sixteen colours.", "Kendi evini döşe: 150 eşya, on altı renk."),
+        tr("Fifteen jobs on the phone, laundry to tour guide; hotels to sleep in.", "Telefonda on beş iş, çamaşırdan rehberliğe; uyunabilen oteller."),
+        tr("Concerts and buskers in the streets, and sound.", "Sokaklarda konserler, müzisyenler ve ses."),
     )),
     Triple("image", tr("Photos", "Fotoğraflar"), listOf(
         tr("Delete works from the bin again and asks right there.", "Çöp kutusundan silme yine çalışıyor ve onayı hemen orada soruyor."),

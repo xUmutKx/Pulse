@@ -236,6 +236,7 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 
 - A map of its own (MapLibre, OpenStreetMap data): light, dark, AMOLED black, white and Storybook styles, hills, a city layer with borders and names; pinch-zoom that glides on. Areas can be saved for use with no connection.
 - **3D city**: buildings in their own colours, steep, hipped and pyramid roofs on houses, flat grey roofs with air conditioners, vents and skylights on malls and other big buildings, famous mosques as they stand (minarets, courtyard, Hagia Sophia), people walking, fish in the water and birds in the sky, night lights.
+- **Street view**: walk, drive, sail or fly through any town built from map data. People dress by season, shops sell real goods, every door opens. Fifteen kinds of work, houses to buy and furnish with 150 pieces, hotels to sleep in, concerts in the streets, the real buses and aeroplanes, and your own clothes and face.
 - **Live weather**: rain, snow, storms and fog fall over the map where they are falling now (Open-Meteo; on by default, one switch turns it off).
 - **Places**: search, photos, reviews, opening hours and menus without a Google key, Wikipedia pictures, large photo viewer.
 - **Routes** by car, on foot, by bike and by transit, from your location or another start point, with stops on the way, leaving now or later, avoiding tolls.
