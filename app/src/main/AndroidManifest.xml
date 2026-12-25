@@ -61,6 +61,8 @@
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <!-- location tracking on the Health page, asked only when the user turns it on -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_LOCATION_EXTRA_COMMANDS" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Maps on Android Auto: the navigation screen and the drawing of the route on the car display -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />

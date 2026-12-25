@@ -61,7 +61,7 @@ GROUPS = {
     "call": [P + "CALL_PHONE", P + "READ_CALL_LOG", P + "WRITE_CALL_LOG"],
     "contacts": [P + "READ_CONTACTS", P + "WRITE_CONTACTS"],
     "calendar": [P + "READ_CALENDAR", P + "WRITE_CALENDAR"],
-    "location": [P + "ACCESS_FINE_LOCATION", P + "ACCESS_COARSE_LOCATION"],
+    "location": [P + "ACCESS_FINE_LOCATION", P + "ACCESS_COARSE_LOCATION", P + "ACCESS_LOCATION_EXTRA_COMMANDS", P + "CHANGE_WIFI_STATE", P + "ACCESS_WIFI_STATE"],
     "mic": [P + "RECORD_AUDIO"], "camera": [P + "CAMERA"],
     "bluetooth": [P + "BLUETOOTH_CONNECT", P + "BLUETOOTH_SCAN"], "activity": [P + "ACTIVITY_RECOGNITION"],
     "overlay": [P + "SYSTEM_ALERT_WINDOW"], "install": [P + "REQUEST_INSTALL_PACKAGES", P + "REQUEST_DELETE_PACKAGES"],

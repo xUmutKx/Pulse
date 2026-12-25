@@ -31,12 +31,12 @@ internal object StreetCulture {
             else -> Land.OTHER } }
 
     /** Out of a hundred women drawn with a headscarf, how many keep it here. */
-    private fun scarves() = when (land) { Land.TURKEY -> 60; Land.ARAB -> 100; Land.BRITAIN, Land.FRANCE, Land.GERMAN -> 9; Land.INDIA -> 25; Land.AFRICA -> 35; Land.EASTASIA -> if (lat < 8) 45 else 2; Land.JAPAN, Land.LATIN, Land.IBERIA -> 1; else -> 5 }
+    private fun scarves() = when (land) { Land.ARAB -> 45; Land.TURKEY -> 10; Land.INDIA, Land.AFRICA -> 8; Land.EASTASIA -> if (lat < 8) 12 else 1; else -> 2 }
     private val BARE = intArrayOf(3, 4, 6, 9, 11)
     /** The body for someone meant to be [who]; the same person ([seed]) always gets the same one. */
     fun body(who: Int, seed: Int): Int { val h = StreetShapes.mix(seed, 71) % 100
         if (who == 5) return if (h < scarves()) 5 else BARE[StreetShapes.mix(seed, 72) % BARE.size]
-        return if (land == Land.ARAB && who in BARE && h < 55) 5 else who }
+        return if (land == Land.ARAB && who in BARE && h < 12) 5 else who }
 
     /** How much darker the skin is (0 to 1) and the hair's own tone (0.05 near black, to 1 fair; 0 leaves it). */
     fun skin(seed: Int): Float { val h = StreetShapes.mix(seed, 73) % 100; val v = StreetShapes.mix(seed, 74) % 100 / 100f

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import com.umutk.pulse.extras.blackout.Privilege
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -45,13 +46,18 @@ internal suspend fun rootFix(c: Context): Location? = withContext(Dispatchers.IO
  * missing or stuck and GPS sees no sky. Networks that opted out ("_nomap") and hidden or moving ones are not sent. Null when it can only guess the town.
  */
 @android.annotation.SuppressLint("MissingPermission")
-internal suspend fun networkFix(c: Context): Location? = withContext(Dispatchers.IO) {
+internal suspend fun networkFix(c: Context, town: Boolean = false): Location? = withContext(Dispatchers.IO) {
     runCatching {
         val app = c.applicationContext
+        // a fresh look round: without Google's services nobody else asks for one, and the kept list is empty or hours old
+        val wm = app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        @Suppress("DEPRECATION") val stale = runCatching { wm.scanResults.orEmpty().none { SystemClock.elapsedRealtime() - it.timestamp / 1000 < 60_000L } }.getOrDefault(true)
+        @Suppress("DEPRECATION") if (stale && runCatching { wm.startScan() }.getOrDefault(false)) kotlinx.coroutines.delay(2500)
+        if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { (app.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager).requestCellInfoUpdate(app.mainExecutor, object : android.telephony.TelephonyManager.CellInfoCallback() { override fun onCellInfo(l: MutableList<android.telephony.CellInfo>) {} }); kotlinx.coroutines.delay(600) }
         val wifi = org.json.JSONArray()
         @Suppress("DEPRECATION")
         runCatching {
-            (app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).scanResults.orEmpty()
+            wm.scanResults.orEmpty()
                 .filter { r -> !r.SSID.isNullOrEmpty() && !r.SSID.endsWith("_nomap") && r.BSSID != null && (r.BSSID.take(2).toIntOrNull(16) ?: 2) and 2 == 0 }
                 .sortedByDescending { it.level }.take(25)
                 .forEach { wifi.put(org.json.JSONObject().put("macAddress", it.BSSID).put("signalStrength", it.level).put("frequency", it.frequency)) }
@@ -71,9 +77,13 @@ internal suspend fun networkFix(c: Context): Location? = withContext(Dispatchers
                 }
             }
         }
+        // a 5G mast is told on its own
+        if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { (app.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager).allCellInfo.orEmpty().forEach { i -> if (i is android.telephony.CellInfoNr) (i.cellIdentity as? android.telephony.CellIdentityNr)?.let { n ->
+            val mcc = n.mccString?.toIntOrNull(); val mnc = n.mncString?.toIntOrNull(); if (mcc != null && mnc != null && n.nci in 1..68_719_476_735L && n.tac in 1..0xFFFFFE) cells.put(org.json.JSONObject().put("radioType", "nr").put("mobileCountryCode", mcc).put("mobileNetworkCode", mnc).put("locationAreaCode", n.tac).put("cellId", n.nci)) } } }
         // one network alone is not enough to say where one is
-        if (wifi.length() < 2 && cells.length() == 0) return@runCatching null
-        val ask = org.json.JSONObject().put("considerIp", false).put("wifiAccessPoints", wifi).put("cellTowers", cells).toString()
+        val few = wifi.length() < 2 && cells.length() == 0
+        if (few && !town) return@runCatching null
+        val ask = org.json.JSONObject().put("considerIp", town).put("wifiAccessPoints", wifi).put("cellTowers", cells).toString()
         val h = java.net.URL("https://api.beacondb.net/v1/geolocate").openConnection() as java.net.HttpURLConnection
         val o = try {
             h.requestMethod = "POST"; h.doOutput = true; h.connectTimeout = 8000; h.readTimeout = 10000
@@ -84,14 +94,27 @@ internal suspend fun networkFix(c: Context): Location? = withContext(Dispatchers
         } finally { h.disconnect() }
         val at = o.optJSONObject("location") ?: return@runCatching null
         val acc = o.optDouble("accuracy", 9e9)
-        if (acc > 5000 || o.optString("fallback") == "ipf") return@runCatching null
-        Location("beacons").apply {
+        val vague = few || acc > 5000 || o.optString("fallback") == "ipf"
+        if (vague && !town) return@runCatching null
+        Location(if (vague) "town" else "beacons").apply {
             latitude = at.getDouble("lat"); longitude = at.getDouble("lng"); accuracy = acc.toFloat(); time = System.currentTimeMillis()
             // marked as old, so the first live fix replaces it
             elapsedRealtimeNanos = (SystemClock.elapsedRealtimeNanos() - 60_000_000_000L).coerceAtLeast(1L)
         }
     }.getOrNull()
 }
+
+/** Only about where the phone is: where Maps last saw it, or the town its connection is in. Shown at once, and given up for the first real fix. */
+internal val Location.rough: Boolean get() = provider == "saved" || provider == "town"
+/** Where Maps last saw the phone, kept by itself (the phone forgets its own last fix when it is restarted or its location is switched off). */
+internal fun savedFix(c: Context): Location? = runCatching {
+    val p = c.getSharedPreferences("maps", 0).getString("me_last", null)?.split(',') ?: return@runCatching null
+    Location("saved").apply { latitude = p[0].toDouble(); longitude = p[1].toDouble(); time = p[2].toLong(); accuracy = if (System.currentTimeMillis() - time < 600_000L) 300f else 3000f; elapsedRealtimeNanos = 1L }
+}.getOrNull()
+private var keptAt = 0L
+internal fun keepFix(c: Context, l: Location) { val now = SystemClock.elapsedRealtime(); if (l.rough || keptAt != 0L && now - keptAt < 20_000L) return; keptAt = now; c.getSharedPreferences("maps", 0).edit().putString("me_last", "${l.latitude},${l.longitude},${System.currentTimeMillis()}").apply() }
+/** The satellites' timetable and the time are fetched anew, so that GPS finds itself in seconds instead of minutes. */
+private fun hurryGps(c: Context) { val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager; for (k in listOf("force_time_injection", "force_xtra_injection", "force_psds_injection")) runCatching { lm.sendExtraCommand(LocationManager.GPS_PROVIDER, k, null) } }
 
 /**
  * While Maps is in front and does not know where the phone is, it keeps trying one way after another: the location switched on again (root or Shizuku; closing
@@ -104,14 +127,19 @@ internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedO
     androidx.compose.runtime.LaunchedEffect(on, tick) {
         if (!on) return@LaunchedEffect
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", true)
+        // at once: the place it was last seen at, the masts and networks round it at the same time as the satellites
+        savedFix(c)?.let { if (!known()) found(it) }
+        hurryGps(c)
+        if (ask) launch { networkFix(c, true)?.let { if (!known()) found(it) } }
         var n = 0
         while (true) {
-            kotlinx.coroutines.delay(if (n == 0) 1500L else minOf(4000L * n, 30_000L))
+            kotlinx.coroutines.delay(if (n == 0) 1200L else minOf(4000L * n, 30_000L))
             if (known()) return@LaunchedEffect
             if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled && locationOnWithPrivilege(c)) { switchedOn(); return@LaunchedEffect }
             (lastFix(c) ?: rootFix(c))?.let { if (!known()) found(it) }
             if (known()) return@LaunchedEffect
-            if (c.getSharedPreferences("maps", 0).getBoolean("beacons", true)) networkFix(c)?.let { if (!known()) found(it) }
+            if (ask && n > 0) networkFix(c)?.let { if (!known()) found(it) }
             n++
         }
     }

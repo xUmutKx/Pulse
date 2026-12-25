@@ -200,6 +200,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var navFree by remember { mutableStateOf(false) }
     var navGest by remember { mutableIntStateOf(0) }
     var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
+    var replan by remember { mutableStateOf<Place?>(null) }
     var hasLoc by remember { mutableStateOf(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) }
     var denied by remember { mutableIntStateOf(0) }   // the permission was asked for and refused
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true else denied++ }
@@ -403,7 +404,7 @@ private fun MapsHubBody(back: () -> Unit) {
             // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
             // opened again within half an hour: the map carries on where it was left, without jumping back to the person
             val recent = last != null && last.size >= 4 && System.currentTimeMillis() - last[3].toLong() < 30 * 60_000L
-            val here = if (startAt == "me" && hasLoc && !recent) lastFix(ctx) else null
+            val here = if (startAt == "me" && hasLoc && !recent) lastFix(ctx) ?: savedFix(ctx) else null
             if (here != null) me = me ?: here
             // opens on the person: with no saved fix yet, the first fix that comes in centres the map
             if (startAt == "me" && hasLoc && !recent) follow = true
@@ -802,9 +803,15 @@ private fun MapsHubBody(back: () -> Unit) {
     }
     // the permission may have been given in the phone's settings meanwhile
     LaunchedEffect(live) { if (live && !hasLoc && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) hasLoc = true }
-    KeepFinding(hasLoc && live && me == null, locOn, { me != null }, { locOn++ }) { me = it }
+    // until there is a real fix; a rough one is shown meanwhile, and never put in place of a better one
+    KeepFinding(hasLoc && live && me?.rough != false, locOn, { me?.rough == false }, { locOn++ }) { if (me == null || !it.rough || me?.provider == "saved" && System.currentTimeMillis() - (me?.time ?: 0L) > 3_600_000L) me = it }
+    LaunchedEffect(me) { me?.let { keepFix(ctx, it) } }
+    // a way planned from about here is planned again from right here
+    val vague = me?.rough == true; var wasVague by remember { mutableStateOf(false) }
+    LaunchedEffect(vague) { if (vague) wasVague = true else if (wasVague && me != null) { wasVague = false; if (route != null && startPlace == null) hold.place?.let { again -> replan = again } } }
 
     fun routeTo(p: Place) {
+        if (startPlace == null && me?.provider == "town") saveMsg = tr("Approximate location", "Yaklaşık konum")
         val sp0 = startPlace
         val from = me
         // not known yet where the phone is: the sheet waits with its busy sign, and the route comes with the first fix
@@ -835,6 +842,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // how to go was asked: the route is planned at once (or as soon as the phone knows where it is)
     LaunchedEffect(askFor, me == null) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
+    LaunchedEffect(replan) { replan?.let { replan = null; routeTo(it) } }
     fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); RouteAlts.clear() }
 
     // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
@@ -1345,11 +1353,11 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     follow = true; navFree = false
-                    val at = me ?: lastFix(ctx)
+                    val at = me ?: lastFix(ctx) ?: savedFix(ctx)
                     if (at == null) {
                         saveMsg = tr("Looking for your location", "Konumun aranıyor")
                         // still nothing: say what the phone answers, so the cause can be seen
-                        scope.launch { delay(8000); if (me == null) saveMsg = locationState(ctx) }
+                        scope.launch { delay(8000); if (me?.rough != false) saveMsg = locationState(ctx) }
                     } else {
                         if (me == null) me = at
                         map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(at.latitude, at.longitude), maxOf(m.cameraPosition.zoom, 16.5)), 700) } }
