@@ -365,6 +365,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Kept places are a star, heart or flag.", "Kayıtlı yerler yıldız, kalp veya bayrak."),
         tr("Street view: richer streets, shops, rooms and people; other countries look like themselves.", "Sokak görünümü: daha zengin sokaklar, dükkanlar, odalar ve insanlar; her ülke kendine benziyor."),
         tr("Walk into the metro, ride trams and ferries, find 50 hidden things.", "Metroya in, tramvaya ve vapura bin, 50 gizli şeyi bul."),
+        tr("Street view: towers, palaces, mosques and hospitals one can enter, homes by country, and a phone with nine apps.", "Sokak görünümü: içine girilen kuleler, saraylar, camiler, hastaneler; ülkeye göre evler; dokuz uygulamalı telefon."),
+        tr("Bridges no longer run into each other.", "Köprüler artık birbirine girmiyor."),
     )),
     Triple("search", tr("Circle to Search", "Circle to Search"), listOf(
         tr("HD: a larger copy of the selected picture, to share or save.", "HD: seçilen resmin daha büyük hali; paylaş veya kaydet."),
@@ -379,9 +381,21 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Kali's own Xfce and KDE Plasma can be downloaded, with Kali's tool sets.", "Kali'nin kendi Xfce ve KDE Plasma masaüstü, araç setleriyle indirilebiliyor."),
         tr("Linux desktops: live space wallpaper and taskbar, satellites.", "Linux masaüstleri: canlı uzay duvar kağıdı ve görev çubuğu, uydular."),
         tr("Kali Plasma after Kali's own theme, with its whole menu.", "Kali Plasma, Kali'nin kendi temasıyla ve tüm menüsüyle."),
+        tr("Linux Mix: every distribution in one space desktop, or any of twenty.", "Linux Mix: bütün dağıtımlar tek uzay masaüstünde ya da yirmisinden biri."),
+        tr("A Windows 11 computer in a window of the Linux desktops.", "Linux masaüstlerinde pencere içinde Windows 11 bilgisayarı."),
+        tr("A second assistant, Sheru Bhai; the two talk to each other.", "İkinci asistan Sheru Bhai; ikisi kendi arasında konuşuyor."),
+        tr("Command deck: a voice-driven control room.", "Kumanda merkezi: sesle yönetilen ekran."),
+    )),
+    Triple("apps", tr("Game Hub", "Oyun Merkezi"), listOf(
+        tr("The 3D shelf is real furniture, with rooms, lights and arrangements to choose.", "3D raf gerçek mobilya gibi; oda, ışık ve diziliş seçilebiliyor."),
+        tr("A light mode for phones with little memory.", "Az bellekli telefonlar için hafif mod."),
+    )),
+    Triple("debloat", tr("Debloat", "Debloat"), listOf(
+        tr("Factory version, lists, bulk reinstall and a weekly check.", "Fabrika sürümü, listeler, toplu geri yükleme ve haftalık denetim."),
     )),
     Triple("doc", tr("Office", "Office"), listOf(
         tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
+        tr("The phone's own palette; dark previews.", "Telefonun kendi paleti; koyu önizlemeler."),
     )),
     Triple("dialpad", tr("Phone", "Telefon"), listOf(
         tr("New design: recents by day, history, recap, speed dial.", "Yeni tasarım: güne göre aramalar, geçmiş, özet, hızlı arama."),
@@ -393,13 +407,17 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("A hidden installer window still tells when the app is installed.", "Gizlenen kurulum penceresi, uygulama kurulunca yine haber veriyor."),
+        tr("What Android refuses is done through root by itself.", "Android'in izin vermediği işler kendiliğinden root ile yapılıyor."),
+        tr("The picker sees new files at once.", "Dosya seçici yeni dosyaları hemen görüyor."),
     )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("Photos are shown whole and sharp.", "Fotoğraflar tam boy ve net."),
+        tr("Whole WhatsApp pictures.", "WhatsApp fotoğrafları tam boy."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("Two pure black themes: white outline or no keys.", "İki saf siyah tema: beyaz çizgili veya tuşsuz."),
         tr("Darken all of the keyboard or one side.", "Klavyenin tamamını veya bir yanını karart."),
+        tr("Downloaded pictures are offered again.", "İndirilen resimler yine öneriliyor."),
     )),
     Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
         tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),

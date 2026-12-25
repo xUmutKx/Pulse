@@ -90,6 +90,7 @@ internal object LinuxApps {
             App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "linux:edit"),
             App("mon", mon, if (mon == "KSysGuard") mon else tr("System Monitor", "Sistem İzleyici"), "performance", "linux:sysmon"),
             App("mix", "Linux Mix", "Linux Mix", "palette", "linux:mix"),
+            App("deck", "Command Deck", "Kumanda Merkezi", "mic", "linux:deck"),
             App("pc", "Windows 11 PC", "Windows 11 Bilgisayar", "laptop", "win:pc"),
             App("x", "Linux Programs", "Linux Programları", "apps", "linux:apps"),
             App("store", linuxStoreName(look), linuxStoreName(look), "download", "linux:store"),
