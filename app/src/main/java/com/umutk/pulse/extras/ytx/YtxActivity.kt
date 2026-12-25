@@ -182,7 +182,6 @@ class YtxActivity : ComponentActivity() {
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         enableEdgeToEdge()
         setHighestRefreshRate()
-        YTXTubeApplication.warmTokens()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

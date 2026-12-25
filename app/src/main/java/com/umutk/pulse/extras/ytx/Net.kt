@@ -125,10 +125,12 @@ class NewPipeDownloader private constructor(private val client: OkHttpClient) : 
         builder.removeHeader("Accept-Language")
         builder.addHeader("Accept-Language", "$langCode-$countryCode,$langCode;q=0.9,en-US;q=0.8,en;q=0.7")
 
+        // the headset app the streams come from knows no account: with the account's cookies YouTube refuses it
+        val app = sendData != null && String(sendData, Charsets.UTF_8).contains("\"VISIONOS\"")
         val existingCookie = request.headers()["Cookie"]?.firstOrNull() ?: ""
         val prefCookie = "PREF=hl=$langCode&gl=$countryCode"
         val mergedCookie = buildString {
-            if (Account.signedIn) {
+            if (Account.signedIn && !app) {
                 val acctCookies = Account.cookieHeader()
                 if (acctCookies.isNotEmpty()) append(acctCookies).append("; ")
             }
@@ -141,7 +143,7 @@ class NewPipeDownloader private constructor(private val client: OkHttpClient) : 
             builder.addHeader("Cookie", mergedCookie)
         }
 
-        if (isYouTube && Account.signedIn) {
+        if (isYouTube && Account.signedIn && !app) {
             val auth = Account.authorization()
             if (auth != null && !request.headers().containsKey("Authorization")) {
                 builder.addHeader("Authorization", auth)

@@ -329,7 +329,7 @@ object YouTube {
                 isLive = isLive,
             ),
             description = info.description?.let { d ->
-                if (d.type == Description.HTML) HtmlCompat.fromHtml(d.content, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                if (d.type == Description.Type.HTML) HtmlCompat.fromHtml(d.content, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
                 else d.content.trim()
             }.orEmpty(),
             likes = info.likeCount,
@@ -580,7 +580,7 @@ object StreamCache {
 
 
 
-    fun invalidate(id: String) { entries.remove(id) }
+    fun invalidate(id: String) { entries.remove(id); PlayerFallback.forget(id) }
 
 
     fun invalidateAll() = entries.clear()

@@ -221,7 +221,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.4.1")
     implementation("androidx.media3:media3-database:1.4.1")
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1") // 0.27.2 needs Kotlin 2.4 or newer to compile against
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Files' Connect (files/remote): SFTP and the SSH terminal (JSch, the maintained fork, BSD-3-Clause) and Windows shares (smbj, Apache-2.0).
     // FTP, WebDAV, Telegram (Bot API) and Google Photos are Pulse's own code over sockets and OkHttp; the remote desktop reuses the Linux X screen's VNC viewer

@@ -374,6 +374,21 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede yazılan ilk harfler artık kaybolmuyor."),
     )),
+    Triple("play", "YTXTube", listOf(
+        tr("Videos open again without an account.", "Videolar hesap açmadan yeniden açılıyor."),
+        tr("A refused video gets new addresses by itself, and HDR qualities show again.", "Reddedilen video kendiliğinden yeni adres alıyor, HDR kaliteleri yeniden görünüyor."),
+    )),
+    Triple("game", "Game Hub", listOf(
+        tr("The 3D shelf no longer stays black.", "3D raf artık siyah kalmıyor."),
+        tr("Graphics: Low, Medium, High or Auto.", "Grafik: Düşük, Orta, Yüksek ya da Otomatik."),
+    )),
+    Triple("apps", tr("Launcher", "Launcher"), listOf(
+        tr("Linux desktops: live weather with a panel.", "Linux masaüstleri: canlı hava ve hava paneli."),
+        tr("The floating computer stays in front, with a neon frame.", "Yüzen bilgisayar önde duruyor, neon çerçeveli."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("File picker: the other apps are only in the side panel.", "Dosya seçici: diğer uygulamalar yalnızca yan panelde."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

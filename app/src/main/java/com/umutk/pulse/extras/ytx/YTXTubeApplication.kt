@@ -1,9 +1,7 @@
 package com.umutk.pulse.extras.ytx
 
 import android.content.Context
-import com.umutk.pulse.extras.ytx.potoken.PoTokenGenerator
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 
 /** Version of the YTXTube code this extra app is built from (GPL-3.0, github.com/Koustubh12345/YTXTube). */
 const val YTX_VERSION = "2.2.0"
@@ -16,10 +14,6 @@ object YTXTubeApplication {
     lateinit var appContext: Context
         private set
     @Volatile private var done = false
-
-    private var tokens: PoTokenGenerator? = null
-    /** Makes the token page ahead of the first video. Only YTXTube's own window asks for it: the music player and the watch link start this code too, and a WebView was built under their feet. */
-    fun warmTokens() { tokens?.initialize() }
 
     @Synchronized
     fun init(ctx: Context) {
@@ -41,12 +35,6 @@ object YTXTubeApplication {
         NewPipe.init(NewPipeDownloader.instance)
 
 
-        val poTokenGenerator = PoTokenGenerator()
-        tokens = poTokenGenerator
-        YoutubeStreamExtractor.setPoTokenProvider(YtxPoTokenProvider(poTokenGenerator))
-
-
-        YoutubeStreamExtractor.setFetchIosClient(true)
         HdrItags.install()
         ThemeSettings.init(self)
         NavSettings.init(self)

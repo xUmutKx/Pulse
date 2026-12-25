@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The steps, in order, each tried once per opening of the video:
  *  0: as usual (the adaptive ladder, or the picked video + audio)
  *  1: a fresh extraction (new stream addresses), as usual
- *  2: a fresh extraction through YouTube's other clients (TV, VR, iOS, embedded), no adaptive ladder
+ *  2: a fresh extraction through YouTube's other clients (PlayerFallback), no adaptive ladder
  *  3: the same addresses, read plainly (one stream with picture and sound when there is one, no generated DASH)
  *  4: YouTube's HLS manifest, when it gives one
  * After the last step the error stays on screen with its Retry button.

@@ -1,9 +1,6 @@
 package com.umutk.pulse.extras.ytx
 
 import android.util.Log
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.services.youtube.ItagItem
@@ -23,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * deliberately drops every itag that is not in its static table, and its Android/iOS
  * player responses do not include the 10-bit VP9.2 / AV1 HDR formats either.
  *
- * This asks the iOS InnerTube player directly for the same video and merges the HDR
+ * This takes the answer of [PlayerFallback] for the same video and merges the HDR
  * video-only renditions into the extractor's [StreamInfo]. Everything downstream
  * (quality picker, ExoPlayer source, downloader) then sees them like normal streams.
  */
@@ -33,9 +30,6 @@ object HdrFormats {
     private const val MAX_AGE_MS = 45 * 60 * 1000L
     private const val EMPTY_AGE_MS = 10 * 60 * 1000L
     private const val WAIT_MS = 2_500L
-    private const val CLIENT_VERSION = "20.10.4"
-    private const val USER_AGENT =
-        "com.google.ios.youtube/20.10.4 (iPhone16,3; U; CPU iOS 18_3_1 like Mac OS X;)"
 
     private class Entry(val streams: List<VideoStream>, val loadedAt: Long)
 
@@ -152,38 +146,7 @@ object HdrFormats {
             Log.w(TAG, "VideoStream constructor unavailable; HDR skipped")
             return emptyList()
         }
-        val client = JSONObject()
-            .put("clientName", "IOS")
-            .put("clientVersion", CLIENT_VERSION)
-            .put("hl", "en")
-            .put("gl", "US")
-            .put("utcOffsetMinutes", 0)
-            .put("deviceMake", "Apple")
-            .put("deviceModel", "iPhone16,3")
-            .put("osName", "iPhone")
-            .put("osVersion", "18.3.1.22D72")
-        val body = JSONObject()
-            .put("context", JSONObject().put("client", client))
-            .put("videoId", id)
-            .put("contentCheckOk", true)
-            .put("racyCheckOk", true)
-            .toString()
-
-        val request = Request.Builder()
-            .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-            .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .header("User-Agent", USER_AGENT)
-            .header("X-YouTube-Client-Name", "5")
-            .header("X-YouTube-Client-Version", CLIENT_VERSION)
-            .build()
-
-        val text = Net.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body?.string().orEmpty()
-        }
-        if (text.isBlank()) throw IOException("Empty player response")
-        val root = runCatching { JSONObject(text) }.getOrNull() ?: throw IOException("Malformed player response")
-        if (root.optJSONObject("playabilityStatus")?.optString("status") != "OK") return emptyList()
+        val root = PlayerFallback.openAnswer(id) ?: throw IOException("No player answer")
         val formats = root.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
             ?: return emptyList()
 
@@ -262,9 +225,9 @@ object HdrFormats {
             true,
             mediaFormat,
             DeliveryMethod.PROGRESSIVE_HTTP,
-            null,
-            true,
             resolution,
+            true,
+            null,
             itag,
         ) as VideoStream
     }

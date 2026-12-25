@@ -25,7 +25,8 @@ object PlayerFallback {
     private val cache = ConcurrentHashMap<String, Cached>()
 
     fun handles(url: String) = "/youtubei/v1/reel/reel_item_watch" in url ||
-        "/youtubei/v1/player" in url ||
+        // the extractor's second question, for the date and the pictures only, has no streams and needs none
+        ("/youtubei/v1/player" in url && "fields=microformat" !in url) ||
         "/watch" in url
 
     /** The rescued player response, used for caption tracks when the extractor returns none. */
@@ -67,9 +68,29 @@ object PlayerFallback {
         }
     }
 
+    /** YouTube answers an anonymous app only when it brings the visitor id YouTube itself gave to that kind of app; without one every video asks to sign in "to confirm you're not a bot". */
+    private val visitors = ConcurrentHashMap<String, String>()
+
+    private fun visitor(cfg: ClientConfig, fresh: Boolean): String? {
+        if (!fresh) visitors[cfg.name]?.let { return it }
+        val got = runCatching { post("visitor_id", JSONObject().put("context", JSONObject().put("client", client(cfg, null))), cfg) }
+            .onFailure { Log.w(TAG, "No visitor id for ${cfg.name}", it) }.getOrNull()
+            ?.optJSONObject("responseContext")?.optString("visitorData").orEmpty()
+        if (got.isBlank()) return null
+        visitors[cfg.name] = got
+        return got
+    }
+
+    // what still hands out plain stream addresses (tried 2026-12-25): the iPhone and TV apps give none any more, and the VR one is refused on some lines, so it is last
+    private val CLIENTS = listOf(
+        ClientConfig("VISIONOS", "101", "1.04", "Mozilla/5.0 (Macintosh; Intel Mac OS X 26_6_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15", "visionOS", "26.6.0.23O770", "Apple", "RealityDevice17,1"),
+        ClientConfig("IOS_PRODUCER", "92", "0.147.945", "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", "iPhone", "18.3.2.22D82", "Apple", "iPhone16,2"),
+        ClientConfig("ANDROID_VR", "28", "1.65.10", "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", "Android", "12L", "Oculus", "Quest 3"),
+    )
+
     private fun fetchFallback(videoId: String): JSONObject? {
-
-
+        openAnswer(videoId)?.let { return it }
+        // age-restricted and members' videos need the account
         if (Account.signedIn) {
             runCatching { InnerTube.playerResponse(videoId) }
                 .onFailure { Log.w(TAG, "Signed-in WEB fallback failed for $videoId", it) }
@@ -81,71 +102,34 @@ object PlayerFallback {
                     return it
                 }
         }
+        return null
+    }
 
-
-
-
-        val clients = listOf(
-            ClientConfig(
-                name = "ANDROID_VR",
-                id = "28",
-                version = "1.65.10",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                osName = "Android",
-                osVersion = "12L",
-                deviceMake = "Oculus",
-                deviceModel = "Quest 3",
-                platform = "MOBILE"
-            ),
-            ClientConfig(
-                name = "TVHTML5",
-                id = "7",
-                version = "7.20260213.00.00",
-                userAgent = "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15",
-                osName = "Tizen",
-                osVersion = "4.0.0.2",
-                deviceMake = "Samsung",
-                deviceModel = "SmartTV",
-                platform = "TV"
-            ),
-            ClientConfig(
-                name = "WEB_EMBEDDED_PLAYER",
-                id = "56",
-                version = "1.20260213.00.00",
-                userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-                osName = "Windows",
-                osVersion = "10.0",
-                deviceMake = "",
-                deviceModel = "",
-                platform = "DESKTOP"
-            ),
-            ClientConfig(
-                name = "IOS",
-                id = "5",
-                version = "21.10.3",
-                userAgent = "com.google.ios.youtube/21.10.3 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
-                osName = "iPhone",
-                osVersion = "18.1.0.22B83",
-                deviceMake = "Apple",
-                deviceModel = "iPhone16,2",
-                platform = "MOBILE"
-            ),
-        )
-
-        for (cfg in clients) {
-            val answer = runCatching { ask(videoId, cfg) }
+    /** The answer of the apps that need no account and no player script. */
+    internal fun openAnswer(videoId: String): JSONObject? {
+        cache[videoId]?.let { if (System.currentTimeMillis() - it.at < CACHE_MS) return it.answer }
+        // the extractor asks as the first one itself: when its streams did not play, the others go first
+        val order = if (SourceFallback.usesOtherClients(videoId)) CLIENTS.drop(1) + CLIENTS.first() else CLIENTS
+        for (cfg in order) for (again in 0..1) {
+            val id = visitor(cfg, again == 1) ?: break
+            val answer = runCatching { ask(videoId, cfg, id) }
                 .onFailure { Log.w(TAG, "Fallback ${cfg.name} request failed for $videoId", it) }
-                .getOrNull() ?: continue
+                .getOrNull() ?: break
             if (isPlayable(answer)) {
                 Log.i(TAG, "Rescued $videoId with ${cfg.name}")
                 cache[videoId] = Cached(System.currentTimeMillis(), answer)
                 return answer
             }
-            Log.w(TAG, "Fallback ${cfg.name} had no streams for $videoId " +
-                "(status=${answer.optJSONObject("playabilityStatus")?.optString("status")})")
+            val status = answer.optJSONObject("playabilityStatus")?.optString("status")
+            Log.w(TAG, "Fallback ${cfg.name} had no streams for $videoId (status=$status)")
+            // a used-up visitor id is changed for a new one, once
+            if (status != "LOGIN_REQUIRED") break
         }
         return null
     }
+
+    /** The addresses were refused: the next asking gets new ones. */
+    internal fun forget(videoId: String) { cache.remove(videoId) }
 
     private fun videoIdFrom(requestBody: ByteArray?): String? {
         if (requestBody == null) return null
@@ -169,8 +153,7 @@ object PlayerFallback {
         val osName: String,
         val osVersion: String,
         val deviceMake: String,
-        val deviceModel: String,
-        val platform: String
+        val deviceModel: String
     )
 
 
@@ -179,8 +162,11 @@ object PlayerFallback {
         if (!status.equals("OK", ignoreCase = true)) return false
         val streaming = player.optJSONObject("streamingData") ?: return false
         if (streaming.optString("hlsManifestUrl").isNotBlank()) return true
-        if ((streaming.optJSONArray("formats")?.length() ?: 0) > 0) return true
-        return (streaming.optJSONArray("adaptiveFormats")?.length() ?: 0) > 0
+        // some apps get a list of qualities without an address: nothing in it can be played
+        return listOf("formats", "adaptiveFormats").any { k ->
+            val l = streaming.optJSONArray(k)
+            l != null && (0 until l.length()).any { i -> l.optJSONObject(i)?.let { it.optString("url").isNotBlank() || it.optString("signatureCipher").isNotBlank() || it.optString("cipher").isNotBlank() } == true }
+        }
     }
 
     private fun isBlocked(body: String): Boolean {
@@ -205,46 +191,34 @@ object PlayerFallback {
             ("a bot" in lower || "not a bot" in lower || "confirm you" in lower || "error" in lower)
     }
 
-    private fun ask(videoId: String, cfg: ClientConfig): JSONObject {
-        val client = JSONObject()
-            .put("clientName", cfg.name)
-            .put("clientVersion", cfg.version)
-            .put("clientScreen", if (cfg.name == "WEB_EMBEDDED_PLAYER") "EMBED" else "WATCH")
-            .put("platform", cfg.platform)
-            .put("deviceMake", cfg.deviceMake)
-            .put("deviceModel", cfg.deviceModel)
-            .put("osName", cfg.osName)
-            .put("osVersion", cfg.osVersion)
-            .put("hl", "en")
-            .put("gl", "US")
-        Account.visitorData()?.takeIf { it.isNotBlank() }?.let { client.put("visitorData", it) }
+    private fun client(cfg: ClientConfig, visitor: String?): JSONObject = JSONObject()
+        .put("clientName", cfg.name)
+        .put("clientVersion", cfg.version)
+        .put("clientScreen", "WATCH")
+        .put("platform", "MOBILE")
+        .put("deviceMake", cfg.deviceMake)
+        .put("deviceModel", cfg.deviceModel)
+        .put("osName", cfg.osName)
+        .put("osVersion", cfg.osVersion)
+        .put("hl", "en")
+        .put("gl", "US")
+        .apply { if (visitor != null) put("visitorData", visitor) }
 
-        val body = JSONObject()
-            .put("context", JSONObject().put("client", client))
-            .put("videoId", videoId)
-            .put("contentCheckOk", true)
-            .put("racyCheckOk", true)
-            .apply {
-                if (cfg.name == "WEB_EMBEDDED_PLAYER") {
-                    put("thirdPartyEmbedUrl", "https://www.youtube.com/embed/$videoId")
-                }
-            }
+    private fun ask(videoId: String, cfg: ClientConfig, visitor: String): JSONObject = post("player", JSONObject()
+        .put("context", JSONObject().put("client", client(cfg, visitor)))
+        .put("videoId", videoId)
+        .put("contentCheckOk", true)
+        .put("racyCheckOk", true), cfg)
 
+    private fun post(endpoint: String, body: JSONObject, cfg: ClientConfig): JSONObject {
         val request = okhttp3.Request.Builder()
-            .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .header("User-Agent", cfg.userAgent)
             .header("X-Goog-Api-Format-Version", "2")
             .header("X-YouTube-Client-Name", cfg.id)
             .header("X-YouTube-Client-Version", cfg.version)
-            .apply {
-                if (cfg.name == "WEB_EMBEDDED_PLAYER") {
-                    header("Origin", "https://www.youtube.com")
-                    header("Referer", "https://www.youtube.com/embed/$videoId")
-                }
-            }
             .build()
-
         Net.client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             return JSONObject(response.body!!.string())
