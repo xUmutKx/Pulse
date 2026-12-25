@@ -360,73 +360,49 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Zoomed far out, the map becomes a globe.", "İyice uzaklaşınca harita dünya küresi oluyor."),
-        tr("Share, star and close are beside a place's name; the address is further down.", "Paylaş, yıldız ve kapat yer adının yanında; adres daha aşağıda."),
-        tr("Kept places are a star, heart or flag.", "Kayıtlı yerler yıldız, kalp veya bayrak."),
-        tr("Street view: richer streets, shops, rooms and people; other countries look like themselves.", "Sokak görünümü: daha zengin sokaklar, dükkanlar, odalar ve insanlar; her ülke kendine benziyor."),
-        tr("Walk into the metro, ride trams and ferries, find 50 hidden things.", "Metroya in, tramvaya ve vapura bin, 50 gizli şeyi bul."),
-        tr("A Full black layer; tap an address to copy it.", "Tam siyah katmanı; adrese dokununca kopyalanıyor."),
-        tr("Street view: towers, palaces, mosques and hospitals one can enter, homes by country, and a phone with nine apps.", "Sokak görünümü: içine girilen kuleler, saraylar, camiler, hastaneler; ülkeye göre evler; dokuz uygulamalı telefon."),
-        tr("Bridges no longer run into each other.", "Köprüler artık birbirine girmiyor."),
+        tr("One pinch goes from the street to the globe and back.", "Tek hareketle sokaktan küreye, küreden sokağa."),
+        tr("The planets stand round the Earth: touch one to read, again to go.", "Dünya'nın çevresinde gezegenler var: dokun oku, bir daha dokun git."),
+        tr("The way stays when a building is touched.", "Binaya dokununca yol tarifi kapanmıyor."),
+        tr("The location no longer searches without end.", "Konum artık sonsuza dek aranmıyor."),
+        tr("Street view: hundreds of outfits by season, your own look, changing weather.", "Sokak görünümü: mevsime göre yüzlerce kombin, kendi görünümün, değişen hava."),
+        tr("Shops sell real goods at today's prices.", "Dükkanlarda gerçek ürünler, bugünün fiyatlarıyla."),
+        tr("Messages, errands, money and houses of your own.", "Mesajlar, işler, para ve kendi evlerin."),
     )),
-    Triple("search", tr("Circle to Search", "Circle to Search"), listOf(
-        tr("HD: a larger copy of the selected picture, to share or save.", "HD: seçilen resmin daha büyük hali; paylaş veya kaydet."),
-        tr("The picture itself goes to the AI with the question.", "Resmin kendisi soruyla birlikte yapay zekaya gidiyor."),
+    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
+        tr("Delete works from the bin again and asks right there.", "Çöp kutusundan silme yine çalışıyor ve onayı hemen orada soruyor."),
     )),
-    Triple("play", tr("YTX", "YTX"), listOf(
-        tr("Full screen video fills the screen.", "Tam ekran video ekranı dolduruyor."),
-        tr("The chapter's name is beside the time.", "Bölüm adı sürenin yanında."),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("SMS codes are a suggestion, on the number pad too; digits only.", "SMS kodu öneri olarak çıkıyor, sayı klavyesinde de; yalnız rakam."),
+        tr("Downloaded pictures are offered again.", "İndirilen resimler yine öneriliyor."),
     )),
     Triple("terminal", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Kali: Xfce's whole Settings Manager, with nine theme colours, dark or light.", "Kali: Xfce'nin bütün ayar yöneticisi; dokuz tema rengi, koyu veya açık."),
-        tr("Kali's own Xfce and KDE Plasma can be downloaded, with Kali's tool sets.", "Kali'nin kendi Xfce ve KDE Plasma masaüstü, araç setleriyle indirilebiliyor."),
-        tr("Linux desktops: live space wallpaper and taskbar, satellites.", "Linux masaüstleri: canlı uzay duvar kağıdı ve görev çubuğu, uydular."),
-        tr("Kali Plasma after Kali's own theme, with its whole menu.", "Kali Plasma, Kali'nin kendi temasıyla ve tüm menüsüyle."),
         tr("Linux Mix: every distribution in one space desktop, or any of twenty.", "Linux Mix: bütün dağıtımlar tek uzay masaüstünde ya da yirmisinden biri."),
         tr("A Windows 11 computer in a window of the Linux desktops.", "Linux masaüstlerinde pencere içinde Windows 11 bilgisayarı."),
         tr("A second assistant, Sheru Bhai; the two talk to each other.", "İkinci asistan Sheru Bhai; ikisi kendi arasında konuşuyor."),
         tr("Command deck: a voice-driven control room.", "Kumanda merkezi: sesle yönetilen ekran."),
     )),
     Triple("apps", tr("Game Hub", "Oyun Merkezi"), listOf(
-        tr("The 3D shelf is real furniture, with rooms, lights and arrangements to choose.", "3D raf gerçek mobilya gibi; oda, ışık ve diziliş seçilebiliyor."),
-        tr("A light mode for phones with little memory.", "Az bellekli telefonlar için hafif mod."),
-    )),
-    Triple("debloat", tr("Debloat", "Debloat"), listOf(
-        tr("Factory version, lists, bulk reinstall and a weekly check.", "Fabrika sürümü, listeler, toplu geri yükleme ve haftalık denetim."),
-    )),
-    Triple("doc", tr("Office", "Office"), listOf(
-        tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
-        tr("The phone's own palette; dark previews.", "Telefonun kendi paleti; koyu önizlemeler."),
-    )),
-    Triple("dialpad", tr("Phone", "Telefon"), listOf(
-        tr("New design: recents by day, history, recap, speed dial.", "Yeni tasarım: güne göre aramalar, geçmiş, özet, hızlı arama."),
-        tr("Pulse Contacts can be the phone app, with a call screen in every look.", "Pulse Kişiler telefon uygulaması olabiliyor; her görünümde arama ekranı var."),
-        tr("Swipe to answer, full photo and more wait in the settings, off.", "Kaydırarak yanıtlama, tam boy fotoğraf ve dahası ayarlarda, kapalı."),
-    )),
-    Triple("weather", tr("Weather", "Hava Durumu"), listOf(
-        tr("Zoomed far out, the map becomes a globe with clouds.", "İyice uzaklaşınca harita bulutlu dünya küresi oluyor."),
+        tr("The 3D shelf is real furniture, with rooms and lights to choose.", "3D raf gerçek mobilya gibi; oda ve ışık seçilebiliyor."),
+        tr("VoxelCraft: worlds saved to a zip.", "VoxelCraft: dünyalar zip olarak kaydediliyor."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("A hidden installer window still tells when the app is installed.", "Gizlenen kurulum penceresi, uygulama kurulunca yine haber veriyor."),
         tr("What Android refuses is done through root by itself.", "Android'in izin vermediği işler kendiliğinden root ile yapılıyor."),
         tr("The picker sees new files at once.", "Dosya seçici yeni dosyaları hemen görüyor."),
     )),
+    Triple("doc", tr("Office", "Office"), listOf(
+        tr("The phone's own palette; dark previews.", "Telefonun kendi paleti; koyu önizlemeler."),
+    )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("Photos are shown whole and sharp.", "Fotoğraflar tam boy ve net."),
         tr("Whole WhatsApp pictures.", "WhatsApp fotoğrafları tam boy."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("Two pure black themes: white outline or no keys.", "İki saf siyah tema: beyaz çizgili veya tuşsuz."),
-        tr("Darken all of the keyboard or one side.", "Klavyenin tamamını veya bir yanını karart."),
-        tr("Downloaded pictures are offered again.", "İndirilen resimler yine öneriliyor."),
+    Triple("dialpad", tr("Phone", "Telefon"), listOf(
+        tr("New design: recents by day, history, recap, speed dial.", "Yeni tasarım: güne göre aramalar, geçmiş, özet, hızlı arama."),
     )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("A .vcf opens as its people; add only the missing ones.", ".vcf kişi listesi olarak açılıyor; yalnız eksikler ekleniyor."),
-        tr("Dark previews on dark looks.", "Koyu temalarda koyu önizleme."),
+    Triple("weather", tr("Weather", "Hava Durumu"), listOf(
+        tr("The map becomes a globe with clouds.", "Harita bulutlu dünya küresi oluyor."),
     )),
-    Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
-        tr("Toolkit and Widgets have APKs of their own.", "Araç kutusu ve Widget'ların kendi APK'ları var."),
-        tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),
+    Triple("debloat", tr("Debloat", "Debloat"), listOf(
+        tr("Factory version, lists, bulk reinstall and a weekly check.", "Fabrika sürümü, listeler, toplu geri yükleme ve haftalık denetim."),
     )),
 )
 

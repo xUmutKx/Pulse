@@ -64,6 +64,13 @@ Uygulamayı/kökü banka taramasından gizleme; mağaza fotoğrafı kopyalama; �
 
 [x] olanlar yazıldı, **cihazda denenmedi** (dal `ccr-bb265349-4k1qwr`).
 
+2.8.41 için yazılanlar (derlenmedi, cihazda denenmedi):
+- [x] Sokak oyunu: mevsime göre ~1440 kombin, açık mont/yelek katman olarak, boy farkları, kendi değişen hava, kışın %30 yazlık giyen.
+- [x] Dükkânlarda gerçek ürün/fiyat (StreetStock.enter, StreetBuy), satın alma, kıyafeti giyme.
+- [x] Harita küresi tek hareketle geçiş, gezegenler (SpaceSky). Hastane ve eczane zaten vardı; eczane artık gerçek ürün gösteriyor.
+- [x] Galeri çöp kutusu onayı (PhotoBin). Klavye: SMS kodu öneri olarak, yalnız rakam.
+- [ ] StreetCampus (Boğaziçi, İTÜ, İstanbul Ü.), saray/otel içleri, ağaçlar ülkeye göre, 41.02,29.00 yeşil şerit.
+
 Kurallar: CLAUDE.md. Dal `ccr-08391553-4zk6u9`. Release yalnız "derle" denince. Aşağıdakilerin hiçbiri cihazda denenmedi.
 Derleme kontrolü: GitHub Actions "Kotlin check" (run 51518529983, e69c34529). ÖNCE ONUN SONUCUNA BAK; hata varsa düzelt.
 e69c34529 sonrası iki commit (passkey kaydı, zemin/lamba düzeltmesi) derleme kontrolünden geçmedi.
