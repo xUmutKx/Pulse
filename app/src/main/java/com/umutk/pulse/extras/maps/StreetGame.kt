@@ -75,7 +75,9 @@ object StreetGame {
     private val glass = Color(0xD9101214); private val dim = Color(0xB3FFFFFF)
 
     @Composable
-    fun View(at: Pair<Double, Double>) {
+    fun View(from: Pair<Double, Double>) {
+        // the telephone can take one anywhere: the street then starts there
+        var at by remember(from) { mutableStateOf(from) }; var phone by remember { mutableStateOf(false) }
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
         val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> app.assets.open("map3d/$name").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
@@ -130,10 +132,11 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed) Hud(g, set, { menu = true })
+            if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = true })
             g.sight?.let { s -> Sight(s) }
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (menu) Menu(g, set) { menu = false }
+            if (phone) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
         }
     }
 
@@ -147,14 +150,15 @@ object StreetGame {
         Row(Modifier.align(Alignment.TopStart).padding(start = (w * s.u + (if (left) (-176).dp else 30.dp)).coerceIn(4.dp, (w - 60.dp).coerceAtLeast(4.dp)), top = (h * s.v - 20.dp).coerceIn(4.dp, (h - 50.dp).coerceAtLeast(4.dp))).clip(RoundedCornerShape(13.dp)).background(glass).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("plane", Color.White, 18.dp)
             Column { Text(s.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text("${"%,d".format(s.metres / 10 * 10)} m   ${s.kmh} km/h", color = dim, fontSize = 11.sp, maxLines = 1) } } }
 
-    @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit) {
+    @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit, phone: () -> Unit) {
         // ---- the street's name, the hour, the settings
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) Radar(g)
             if (g.driving || g.riding) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
-            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
+            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) }
+            Round(44, phone) { PIcon("phone", Color.White, 21.dp) } }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
             var all by remember { mutableStateOf(false) }
@@ -175,7 +179,7 @@ object StreetGame {
             if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
             else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
             if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
-            else if (!g.indoors && g.act2 != "hail") {
+            else if (set.bus && !g.indoors && g.act2 != "hail") {
                 // the tour: the lines that run here are offered, so that one knows which bus one gets on and where it goes
                 var lineList by remember { mutableStateOf(false) }
                 val lines = g.life.boards.distinct()
@@ -249,7 +253,8 @@ object StreetGame {
             slide({ PIcon("touch", Color.White, 20.dp) }, tr("Camera speed", "Kamera hızı"), "%.1f×".format(set.look), set.look, .3f..2.5f) { set.look = it }
             slide({ PIcon("scale", Color.White, 20.dp) }, tr("Eye height", "Göz yüksekliği"), "%.2f m".format(set.eye), set.eye, 1.1f..2.2f) { set.eye = it }
             slide({ PIcon("zoomIn", Color.White, 20.dp) }, tr("Field of view", "Görüş açısı"), "${set.fov.toInt()}°", set.fov, 45f..85f) { set.fov = it }
-            slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..1500f) { set.far = Math.round(it / 25f) * 25f }
+            slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..3000f) { set.far = Math.round(it / 25f) * 25f }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
             head({ PIcon("person", Color.White, 20.dp) }, tr("Character", "Karakter"), "${set.who + 1} / ${StreetShapes.PEOPLE}"); PSlider(set.who.toFloat(), { set.who = Math.round(it).coerceIn(0, StreetShapes.PEOPLE - 1); touch() }, 0f..(StreetShapes.PEOPLE - 1f)) { set.keep() }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })

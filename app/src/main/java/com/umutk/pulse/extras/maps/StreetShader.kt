@@ -414,8 +414,8 @@ void main(){
     else if(so<2.5){ float r=floor(q.x); c=vec3(0.52,0.53,0.54)*(0.86+0.22*h1(vec2(r,floor((q.y+r*2.3)/9.0)))); c*=1.0-0.40*w*smoothstep(0.45,0.5,abs(fract(q.x)-0.5)); }
     else if(so<3.5){ c=vec3(0.50,0.47,0.42)*(0.70+0.60*mix(0.5,dt(q*0.9).r,w)); }
     else if(so<4.5){ vec2 g2=q/0.4; vec2 f=abs(fract(g2)-0.5); c=vec3(0.56,0.40,0.32)*(0.86+0.26*h1(floor(g2))*w); c*=1.0-0.30*w*smoothstep(0.44,0.5,max(f.x,f.y)); }
-    else c=mix(vec3(0.42,0.43,0.45),vec3(0.46,0.31,0.26),step(0.5,h1(vec2(st,4.0))))*(0.9+0.2*n2.r);
-    c*=0.76+0.46*n.r; c=mix(c,c*vec3(0.68,0.66,0.62),0.7*smoothstep(0.40,0.80,n2.g+0.25*(n.b-0.5))); c=mix(c,vec3(0.42,0.41,0.39),0.35*smoothstep(0.50,0.85,n2.b+0.25*(n.g-0.5))); }
+    else c=mix(vec3(0.42,0.43,0.45),vec3(0.46,0.31,0.26),step(0.85,h1(vec2(st,4.0))))*(0.95+0.1*n2.r);
+    c*=(0.90+0.18*n.r)*(0.90+0.20*mix(0.5,dt(q*0.35).r,w)); c=mix(c,c*vec3(0.80,0.79,0.76),0.55*smoothstep(0.52,0.80,n2.g+0.25*(n.b-0.5))); c=mix(c,vec3(0.42,0.41,0.39),0.20*smoothstep(0.55,0.85,n2.b+0.25*(n.g-0.5))); }
   else if(k==31.0){ // a stream or canal: the ground is flat, so its bed is looked for along the way one looks: the far bank first, else the water below
     vec2 A=normalize(vN.xy); vec3 r=-V; float dn=max(-r.z,0.015); float du=dot(r.xy,A); bool wild=vC.a<0.5; float D=wild?0.9:1.5; float u=vT.x+du*D/dn; N=vec3(0.0,0.0,1.0); flat1=0.0;
     if(abs(u)>vT.y&&abs(du)>0.0001){ float sd=sign(du); float t=(sd*vT.y-vT.x)/du; float dep=clamp(t*dn/D,0.0,1.0); vec3 q=vP+r*t; float al=dot(q.xy,vec2(-A.y,A.x)); N=normalize(vec3(-A*sd,wild?0.9:0.15)); float ff=clamp(1.0-(d+t)/60.0,0.0,1.0);

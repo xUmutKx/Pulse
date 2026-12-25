@@ -18,7 +18,7 @@ import kotlin.math.tan
 
 /** How far one sees, by the player's choice (0 near, 1 normal, 2 far, 3 very far): where small things, things and trees end, how far the town goes on, and how thin the air is. */
 internal object SView {
-    val props = floatArrayOf(95f, 125f, 150f, 175f); val trees = floatArrayOf(85f, 115f, 140f, 165f); val town = floatArrayOf(420f, 700f, 1050f, 1500f); val air = floatArrayOf(.8f, 1.1f, 1.7f, 2.6f)
+    val props = floatArrayOf(95f, 125f, 150f, 175f, 175f, 175f); val trees = floatArrayOf(85f, 115f, 140f, 165f, 165f, 165f); val town = floatArrayOf(420f, 700f, 1050f, 1500f, 2100f, 2800f); val air = floatArrayOf(.8f, 1.1f, 1.7f, 2.6f, 3.6f, 4.8f)
     /** How far from its middle a piece of town is whole: what is seen of things, and what is driven before the next piece is there. */
     const val REACH = 250f; const val FINE = 62f; const val GRASS = 60f
 }

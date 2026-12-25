@@ -188,7 +188,7 @@ internal object StreetWorld {
         val need = around(lat, lon, kx, ky, SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (first) 6500L else 10_000L)
         val lie = java.util.concurrent.FutureTask { SRelief.of(dir, lat0, lon0).also { it.net(cx, cy) } }; Thread(lie, "street-lie").start()
         val waits = if (dir == null) emptyList() else need.mapNotNull { (i, j) -> val f = file(dir, i, j); if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP) null else fetch(dir, i, j) to f.exists() }
-        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, SView.town[far.coerceIn(0, 3)].toDouble().coerceAtLeast(700.0), if (first) 10_000L else 20_000L) }.getOrNull() }
+        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, SView.town[far.coerceIn(0, 5)].toDouble().coerceAtLeast(700.0), if (first) 10_000L else 20_000L) }.getOrNull() }
         for ((w, old) in waits) if (w != null && !old) runCatching { w.get(max(1L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) }
         late = false; missing = if (dir == null) emptySet() else need.map { file(dir, it.first, it.second) }.filter { !it.exists() }.map { it.path }.toSet(); val got = need.map { (i, j) -> dir?.let { piece(it, i, j, kx, ky, lat0, lon0) } }; val rough = got.any { it == null }
         val wide = city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(); if (got.all { it == null } && wide.isEmpty()) throw java.io.IOException("no map")
@@ -197,7 +197,7 @@ internal object StreetWorld {
         if (rough) { val gone = need.indices.filter { got[it] == null }.map { need[it] }.toSet(); for (t in wide) { val i = floor((lat0 + t.p[1] / ky) / CLAT).toInt(); val j = floor((lon0 + t.p[0] / kx) / CLON).toInt(); if (i to j in gone) things += t } }
         // what lies round about is fetched quietly, so the next piece is there before one arrives
         if (dir != null) { trim(dir); for ((i, j) in around(lat, lon, kx, ky, SView.REACH + 420.0)) if (!file(dir, i, j).exists()) fetch(dir, i, j) }
-        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), SView.town[far.coerceIn(0, 3)])
+        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), SView.town[far.coerceIn(0, 5)])
     }
     /** The same from given texts, for trying it out. */
     fun of(osm: String, city: CityTiles.City?, lat0: Double, lon0: Double): SWorld { val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; return build(json(kx, ky, lat0, lon0, osm), city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(), false, 0f, 0f, lat0, lon0, SRelief(null, lat0, lon0), 620f) }
@@ -446,7 +446,7 @@ internal object StreetWorld {
         // the town behind: walls alone, the same houses in the same colours as when one comes near
         val known = HashSet<Long>(); fun spot(x: Float, y: Float) = (floor(x / 14).toLong() shl 32) xor (floor(y / 14).toLong() and 0xffffffffL)
         for (b in buildings + outer) for (a in -1..1) for (c in -1..1) known += spot(b.mx + a * 7, b.my + c * 7)
-        for (t in wide) if (home(t) && close(t.p[0], t.p[1], seen)) { val p = ring(t.p, true) ?: continue; val b = SBuilding(p, "home", "", (t.s("height").toFloatOrNull() ?: 9f).coerceIn(3f, 200f), 1, mix((t.p[0] / 5).toInt(), (t.p[1] / 5).toInt()), t.t); if (spot(b.mx, b.my) in known || hypot(b.mx - cx, b.my - cy) < near - 20f && buildings.any { it.has(b.mx, b.my) }) continue; outer += b }
+        for (t in wide) if (home(t) && close(t.p[0], t.p[1], seen)) { val p = ring(t.p, true) ?: continue; val b = SBuilding(p, "home", "", (t.s("height").toFloatOrNull() ?: 9f).coerceIn(3f, 200f), 1, mix((t.p[0] / 5).toInt(), (t.p[1] / 5).toInt()), t.t); if (spot(b.mx, b.my) in known || hypot(b.mx - cx, b.my - cy) < near - 20f && buildings.any { it.has(b.mx, b.my) }) continue; /* very far off only what stands out */ val off = hypot(b.mx - cx, b.my - cy); if (off > 1500f && b.area * b.height < (off - 1500f) * 2.4f) continue; outer += b }
         for (b in outer) { val inside = b.mx in hills.ox..hills.x1 && b.my in hills.oy..hills.y1; val f = far.n; shape(b, far); val t = top(b, if (inside) hills::at else relief::at); StreetGround.level(far, f, hills, t); if (!inside) { var o = f; while (o < far.n) { val x = Float.fromBits(far.a[o]); val y = Float.fromBits(far.a[o + 1]); far.a[o + 3] = far.a[o + 3] and 0xffffff; far.a[o + 2] = (Float.fromBits(far.a[o + 2]) + t - hills.at(x, y)).toRawBits(); o += SMesh.STRIDE } }
             }
         // ---- the coast: stones, and no walking into the water

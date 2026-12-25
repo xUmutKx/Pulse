@@ -18,7 +18,7 @@ internal class SPlane(val id: String) { @Volatile var call = ""; var x = 0f; var
 /** What the eye rests on: where on the screen (0 to 1), and what it is. */
 internal class SSight(val u: Float, val v: Float, val name: String, val metres: Int, val kmh: Int)
 
-/** The aeroplanes near the place now (OpenSky, no key): asked for once in 80 seconds while the game is open, flown on between the answers. */
+/** The aeroplanes near the place now (adsb.lol, else OpenSky; no key): asked for once in 45 seconds while the game is open, flown on between the answers. */
 internal class StreetPlanes(private val lat0: Double, private val lon0: Double) {
     class Fix(val id: String, val call: String, val lat: Double, val lon: Double, val h: Double, val track: Double, val speed: Double, val climb: Double, val kind: Int, val age: Double)
     @Volatile var all: List<SPlane> = emptyList(); private val byId = HashMap<String, SPlane>(); @Volatile private var fresh: List<Fix>? = null; private var clock = 0L; var picked: SPlane? = null; private var pickedFor = 0f
@@ -42,9 +42,16 @@ internal class StreetPlanes(private val lat0: Double, private val lon0: Double) 
     fun pick(p: SPlane) { picked = p; pickedFor = 9f }
 
     companion object {
-        const val REACH = 110_000f; const val AWAY = 900f; const val WAIT = 80_000L
+        const val REACH = 110_000f; const val AWAY = 900f; const val WAIT = 45_000L
         /** Those within about a hundred kilometres. */
-        fun fetch(lat: Double, lon: Double): List<Fix>? { val a = .95; val o = .95 / cos(Math.toRadians(lat)).coerceAtLeast(.2); val c = java.net.URL("https://opensky-network.org/api/states/all?lamin=%.3f&lomin=%.3f&lamax=%.3f&lomax=%.3f&extended=1".format(java.util.Locale.US, lat - a, lon - o, lat + a, lon + o)).openConnection() as java.net.HttpURLConnection
+        fun fetch(lat: Double, lon: Double): List<Fix>? = lol(lat, lon)?.takeIf { it.isNotEmpty() } ?: sky(lat, lon)
+        private fun lol(lat: Double, lon: Double): List<Fix>? { val c = java.net.URL("https://api.adsb.lol/v2/point/%.3f/%.3f/58".format(java.util.Locale.US, lat, lon)).openConnection() as java.net.HttpURLConnection
+            return try { c.connectTimeout = 10000; c.readTimeout = 15000; c.setRequestProperty("User-Agent", "map game"); if (c.responseCode !in 200..299) null else read2(c.inputStream.bufferedReader().use { it.readText() }) } catch (e: Exception) { null } finally { c.disconnect() } }
+        /** The other source's answer: feet, knots and feet a minute. */
+        fun read2(body: String): List<Fix>? { val l = runCatching { org.json.JSONObject(body).optJSONArray("ac") }.getOrNull() ?: return null; val out = ArrayList<Fix>()
+            for (i in 0 until l.length()) { val s = l.optJSONObject(i) ?: continue; if (s.optString("alt_baro") == "ground") continue; val h = s.optDouble("alt_geom", s.optDouble("alt_baro", Double.NaN)); val lat = s.optDouble("lat", Double.NaN); val lon = s.optDouble("lon", Double.NaN); if (h.isNaN() || lat.isNaN() || lon.isNaN()) continue; val id = s.optString("hex")
+                out += Fix(id, s.optString("flight").trim().ifEmpty { s.optString("r").ifEmpty { id.uppercase() } }, lat, lon, h * .3048, s.optDouble("track", 0.0), s.optDouble("gs", 0.0) * .5144, s.optDouble("baro_rate", 0.0) * .00508, when (s.optString("category")) { "A1" -> 2; "A7" -> 8; "B1" -> 9; else -> 0 }, s.optDouble("seen_pos", 0.0).coerceIn(0.0, 60.0)) }; return out }
+        private fun sky(lat: Double, lon: Double): List<Fix>? { val a = .95; val o = .95 / cos(Math.toRadians(lat)).coerceAtLeast(.2); val c = java.net.URL("https://opensky-network.org/api/states/all?lamin=%.3f&lomin=%.3f&lamax=%.3f&lomax=%.3f&extended=1".format(java.util.Locale.US, lat - a, lon - o, lat + a, lon + o)).openConnection() as java.net.HttpURLConnection
             return try { c.connectTimeout = 10000; c.readTimeout = 20000; c.setRequestProperty("User-Agent", "Pulse/1.0 (map game)"); if (c.responseCode !in 200..299) null else read(c.inputStream.bufferedReader().use { it.readText() }) } catch (e: Exception) { null } finally { c.disconnect() } }
         fun read(body: String): List<Fix>? { val o = runCatching { org.json.JSONObject(body) }.getOrNull() ?: return null; val now = o.optDouble("time", 0.0); val l = o.optJSONArray("states") ?: return emptyList(); val out = ArrayList<Fix>()
             for (i in 0 until l.length()) { val s = l.optJSONArray(i) ?: continue; fun n(j: Int, d: Double = Double.NaN): Double { return if (s.isNull(j)) d else s.optDouble(j, d) }; val lon = n(5); val lat = n(6); val h = n(13).let { if (it.isNaN()) n(7) else it }; if (lon.isNaN() || lat.isNaN() || h.isNaN() || s.optBoolean(8, false)) continue

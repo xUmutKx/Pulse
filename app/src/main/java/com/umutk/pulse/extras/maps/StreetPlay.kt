@@ -39,7 +39,8 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }
     /** How far one sees, in metres; the weather can bring it nearer. */
     @Volatile var far = sp.getFloat("sg_far", 700f)
-    fun keep() = sp.edit().putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putBoolean("sg_old", old).apply()
+    /** The round button that gets one on a bus. */ @Volatile var bus = sp.getBoolean("sg_bus", false)
+    fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putBoolean("sg_old", old).apply()
 }
 
 /** The street being played: who the player is and where, what moves round them, and the drawing of it all. */
@@ -548,7 +549,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** From where to where things sink away; turned round, where they come up. */
     private fun fade(p: Prog, a: Float = 0f, b: Float = 0f) = glUniform2f(p["uFade"], a, b)
     private fun lean(p: Prog, roll: Float = 0f, nod: Float = 0f) = glUniform4f(p["uLean"], roll, nod, 0f, 0f)
-    private fun farI() = when { set.far < 450f -> 0; set.far < 850f -> 1; set.far < 1250f -> 2; else -> 3 }
+    private fun farI() = when { set.far < 450f -> 0; set.far < 850f -> 1; set.far < 1250f -> 2; set.far < 1750f -> 3; set.far < 2350f -> 4; else -> 5 }
     private fun seen(x: Float, y: Float, z: Float, r: Float) = inView(x, y, z + land.at(x, y), r)
     private fun inView(x: Float, y: Float, z: Float, r: Float): Boolean { for (i in 0 until 4) { val o = i * 4; if (planes[o] * x + planes[o + 1] * y + planes[o + 2] * z + planes[o + 3] < -r) return false }; return true }
     private fun cull() { for (i in 0 until 4) { val s = if (i % 2 == 0) 1f else -1f; val r = i / 2; val a = full[3] + s * full[r]; val b = full[7] + s * full[4 + r]; val c = full[11] + s * full[8 + r]; val d = full[15] + s * full[12 + r]; val l = kotlin.math.sqrt(a * a + b * b + c * c).coerceAtLeast(1e-6f); planes[i * 4] = a / l; planes[i * 4 + 1] = b / l; planes[i * 4 + 2] = c / l; planes[i * 4 + 3] = d / l } }
@@ -587,7 +588,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, shadowTex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, signs); col(p, "uTint", 0xFFFFFF); col(p, "uTint2", 0x33404F); ground(p); if (inside) lie(p, false); put(p, 0f, 0f, 0f); glUniform4f(p["uMet"], 0f, 0f, 0f, 0f); return p }
 
     /** How far one sees now: as set, or as the weather lets one. */
-    private fun sees(l: SLight) = min(set.far.coerceIn(150f, 1500f) * 1.2f * (if (thrift > 1) .75f else 1f), l.fog)
+    private fun sees(l: SLight) = min(set.far.coerceIn(150f, 3000f) * 1.2f * (if (thrift > 1) .75f else 1f), l.fog)
     /** What is drawn once the town stands: the ground's depth, the sky behind it all, the aeroplanes, and the glass one sees through. */
     private fun above(p: Prog, l: SLight) { glUseProgram(p.id); lie(p, false); fade(p)
         glDepthMask(false); glDepthFunc(GL_LEQUAL); screen(pk!!, l, l.moon, l.cloud); glDepthFunc(GL_LESS); glUseProgram(p.id)

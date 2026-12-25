@@ -141,11 +141,17 @@ internal object StreetShapes {
     // ------------------------------------------------------------ animals
 
     /** A gull or a pigeon: its wings (parts 5 and 6) beat. */
-    fun bird(body: Int, wing: Int, tip: Int, beak: Int): SMesh = SMesh().apply {
-        ball(0f, 0f, .1f, .055f, .15f, .06f, body, K.FLAT, 7, 5); ball(0f, .15f, .14f, .038f, .045f, .04f, body, K.FLAT, 6, 4); limb(0f, .18f, .135f, 0f, .24f, .13f, .012f, .012f, .002f, .002f, 4, beak, K.FLAT, false)
-        quad(-.02f, -.12f, .1f, .02f, -.12f, .1f, .06f, -.26f, .1f, -.06f, -.26f, .1f, wing)
-        for (s in intArrayOf(-1, 1)) { part = if (s < 0) 5 else 6; quad(s * .03f, -.07f, .12f, s * .03f, .08f, .12f, s * .26f, .07f, .12f, s * .24f, -.06f, .12f, wing); quad(s * .24f, -.06f, .12f, s * .26f, .07f, .12f, s * .5f, -.04f, .12f, s * .44f, -.07f, .12f, tip) }
-        part = 0; for (s in intArrayOf(-1, 1)) box(s * .02f, .01f, .008f, .008f, 0f, .06f, beak)
+    fun bird(body: Int, wing: Int, tip: Int, beak: Int): SMesh = SMesh().apply { val belly = StreetWorld.shade(body, 1.12f)
+        // the body runs from a full breast to a thin end, the neck into a round head
+        limb(0f, -.17f, .115f, 0f, -.02f, .1f, .018f, .014f, .052f, .05f, 10, body, K.FLAT, false); limb(0f, -.02f, .1f, 0f, .09f, .105f, .052f, .05f, .046f, .046f, 10, belly, K.FLAT, false); limb(0f, .09f, .105f, 0f, .165f, .14f, .046f, .046f, .03f, .031f, 10, body, K.FLAT, false)
+        ball(0f, .175f, .145f, .032f, .038f, .032f, body, K.FLAT, 10, 7); limb(0f, .2f, .14f, 0f, .25f, .127f, .011f, .012f, .003f, .003f, 6, beak, K.FLAT, false); for (e in intArrayOf(-1, 1)) ball(e * .026f, .19f, .152f, .005f, .006f, .006f, 0x14110F, K.FLAT, 5, 4)
+        // the tail: feathers spread like a fan
+        for (i in -2..2) { val a = i * .17f; quad(sin(a) * .02f - .012f, -.14f, .117f, sin(a) * .02f + .012f, -.14f, .117f, sin(a) * .16f + .02f, -.14f - cos(a) * .13f, .112f - abs(i) * .003f, sin(a) * .16f - .02f, -.14f - cos(a) * .13f, .112f - abs(i) * .003f, if (i == 0) wing else StreetWorld.shade(wing, .93f)) }
+        // a wing bows up to its elbow and bends back to its tip; the long feathers end one by one
+        for (s in intArrayOf(-1, 1)) { part = if (s < 0) 5 else 6; val f = arrayOf(floatArrayOf(.03f, .075f, -.075f, .125f), floatArrayOf(.12f, .105f, -.075f, .142f), floatArrayOf(.22f, .115f, -.06f, .15f), floatArrayOf(.32f, .085f, -.055f, .144f))
+            for (i in 0..2) { val a = f[i]; val b = f[i + 1]; for ((g0, g1, c) in listOf(Triple(0f, .4f, belly), Triple(.4f, 1f, wing))) { fun y(q: FloatArray, g: Float): Float { return q[1] + (q[2] - q[1]) * g }; fun z(q: FloatArray, g: Float): Float { return q[3] - g * g * .014f }; quad(s * a[0], y(a, g0), z(a, g0), s * b[0], y(b, g0), z(b, g0), s * b[0], y(b, g1), z(b, g1), s * a[0], y(a, g1), z(a, g1), c) } }
+            for (i in 0..4) { val x0 = .3f + i * .005f; val y0 = .08f - i * .03f; val x1 = .53f - i * .035f; val y1 = -.02f - i * .035f; quad(s * x0, y0, .144f, s * x1, y1 + .012f, .118f + i * .003f, s * (x1 - .006f), y1 - .014f, .118f + i * .003f, s * (x0 - .01f), y0 - .034f, .143f, if (i < 3) tip else wing) } }
+        part = 0; for (s in intArrayOf(-1, 1)) { limb(s * .018f, .005f, 0f, s * .018f, 0f, .06f, .004f, .004f, .006f, .006f, 5, beak, K.FLAT, false); quad(s * .018f - .012f, .03f, .003f, s * .018f + .012f, .03f, .003f, s * .018f + .004f, -.01f, .003f, s * .018f - .004f, -.01f, .003f, beak) }
     }
     /** A cat or a dog: legs are parts 7 and 8. */
     fun pet(dog: Boolean, c: Int, c2: Int, striped: Boolean = false): SMesh = SMesh().apply { style = 0; val s = if (dog) 1.75f else 1f; val h = .17f * s; val dark = StreetWorld.shade(c, .62f)
