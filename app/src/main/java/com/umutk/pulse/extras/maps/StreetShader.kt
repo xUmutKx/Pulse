@@ -98,7 +98,7 @@ vec3 lampsIn(vec3 p,vec3 R,float g){ float r=uMet.x; vec3 o=vec3(0.0); int a=abo
 #endif
 precision highp float;
 uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uTint; uniform vec3 uTint2;
-uniform float uNight; uniform float uFog; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
+uniform float uNight; uniform float uFog; uniform vec2 uFoot; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
 uniform mat4 uLight; uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey; uniform sampler2D uGlow; uniform vec3 uGlowAt; uniform float uDeck; uniform vec4 uAt; uniform vec4 uWear; uniform vec4 uBand; uniform vec4 uSlope; uniform vec2 uAlong; uniform float uBandZ;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;$AIR$TURF
 // the way from this point to the sun, followed out through the windows of the room
@@ -457,6 +457,7 @@ $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from t
   vec3 o=al*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*c*mix(1.0,1.7,uNight),max(glow,shine*0.72*(1.0-uNight)));
   float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.12*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
+  if(uFoot.y>0.0){ float y=d/uFoot.y; float t=max(clamp(1.0-exp(-3.2*y*y*y-0.22*y),0.0,1.0),smoothstep(0.80,0.98,y)); fog=max(fog,t*mix(1.0,0.55,smoothstep(4.0,90.0,vP.z-uFoot.x))); }
   o=mix(o,fc,fog);
   if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); o+=uSunC*vec3(1.0,0.86,0.64)*shafts(d)*(0.014+0.05*g*g+0.13*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
   if(uNight>0.2&&d>170.0&&abs(N.z)<0.35&&vP.z-vG>1.0){ vec2 w=vec2((vP.x+vP.y)/3.4,(vP.z-vG)/3.0); vec2 q=abs(fract(w)-0.5); float on=step(0.70,h1(floor(w)+7.0))*step(q.x,0.34)*step(q.y,0.34); o+=vec3(1.0,0.74,0.42)*on*0.85*uNight*(1.0-0.8*fog)*smoothstep(170.0,240.0,d)*(1.0-smoothstep(0.86,0.98,x)); }

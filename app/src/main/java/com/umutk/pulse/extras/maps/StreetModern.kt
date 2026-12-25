@@ -48,15 +48,83 @@ high|White residence|F2F2EF,E9EAE8|4F6673|2|0|1|g|1|5|2|2.8
 high|Residence of boxes|E7E7E4,DADBD8|3E464C|2|0|1|g|5|3|5|2.9
 high|Finance grid|DADDDD,C9CDCF|515A60|3|0|1|n|0|3|2|3.0
 high|Copper corners|EDEAE4,E2DED6|A8643A|2|0|3|g|3|5|1|2.9
-high|Slate residence|5B646B,667078|C9CED0|2|0|1|g|2|4|2|2.8"""
+high|Slate residence|5B646B,667078|C9CED0|2|0|1|g|2|4|2|2.8
+uslow|Red walk-up|8E4A38,A0604A|D9CDB8|1|1|0|n|0|2|0|2.6
+uslow|Tan brick|C2A27C,B08E68|7A5A44|1|1|0|n|0|2|0|2.7
+uslow|White stucco|EFEBE0,E2DCCD|5A6470|1|0|0|b|3|0|0|2.8
+uslow|Painted boards|DDE3E4,C9D3C4,E8DDC4|F6F4EE|1|0|0|n|0|3|3|2.7
+uslow|Corner store brick|7E4638,8E5644|C9BFA8|1|1|0|n|0|2|0|3.0
+usmid|Prewar brick|9A5F48,B07A5C,7E4A3A|D8CBB0|1|1|0|n|0|2|0|2.5
+usmid|White brick|D8D4C8,CCC8BC|8A8478|1|1|1|b|5|2|0|2.8
+usmid|Limestone|CFC6B2,C4BBA6|E6DECB|1|0|0|n|0|3|0|2.6
+usmid|Glass loft|5B6468,3F4A50|C9CED0|3|0|1|n|0|3|2|3.0
+usmid|Setback brick|A87A5C,8E6048|D8C8A8|1|1|0|n|0|2|6|2.6
+ushigh|Deco limestone|CFC7B6,C2B9A6|E8E0CC|1|0|0|n|0|4|6|2.4
+ushigh|Deco brick|A87A5C,8E6048|D8C8A8|1|1|0|n|0|4|6|2.4
+ushigh|Black glass|2E3338,3A4046|15181B|3|0|0|n|0|4|2|3.0
+ushigh|Silver glass|A9B8C0,9DB0BC|EDEFEF|3|0|0|n|0|2|2|3.0
+ushigh|Sea glass|7FA09C,6F9490|DDE6E4|3|0|0|n|0|4|5|3.0
+ushigh|Bronze glass|7A664E,6C5A46|2E261E|3|0|0|n|0|4|2|3.0
+ushigh|Needle|C9D0D4,D8DCDD|4A545C|3|0|0|n|0|3|5|3.0
+jplow|Tokyo tile|C9BBA6,B8A58E,DAD2C4|6A5A4C|1|2|0|p|1|0|0|2.7
+jplow|Grey mortar|D2D3D0,BFC2C2|4A4E52|1|0|1|g|5|3|0|2.7
+jplow|Slim white|F2F1EC,E6E6E2|3A3E42|2|0|0|b|3|0|0|2.5
+jplow|Dark boards|4A3E36,3A342E|D8CFC0|1|0|0|n|0|7|3|2.6
+jpmid|Mansion tile|B09A82,9C8870|E8E2D6|1|2|0|p|1|2|0|2.8
+jpmid|Mansion white|ECEBE6,DEDDD8|7E8890|1|2|0|g|1|3|0|2.8
+jpmid|Office strip|BFC6CA,AEB6BC|3A4248|3|0|0|n|0|2|2|2.9
+jphigh|Tokyo glass|8FA3AD,A6B4BC|E9ECEC|3|0|0|n|0|4|2|3.0
+jphigh|Tower mansion|DAD8D2,C8C8C4|5A6268|2|0|0|g|1|1|2|2.9
+jphigh|Dark curtain|4A5560,56626C|C9D0D4|3|0|0|n|0|2|5|3.0
+arlow|Sandstone|D9C29A,CDB48A|EFE2C4|0|0|0|n|0|2|0|3.1
+arlow|Lime white|F1ECDF,E8E0CE|8A6A4C|0|0|0|b|3|0|0|3.1
+arlow|Clay|C09468,B28458|E8D2AC|0|0|2|p|2|1|0|3.0
+armid|Sand flats|DCC8A4,D0BA92|A67E52|1|0|0|p|3|2|0|3.0
+armid|White flats|EFEAE0,E2DCCE|6F8E9A|1|0|0|g|2|1|2|3.0
+arhigh|Gulf blue|6F98B4,82A8C0|EDEFEF|3|0|0|n|0|4|5|3.0
+arhigh|Gulf gold|A8905E,B8A070|F0E4C4|3|0|0|n|0|4|6|3.0
+arhigh|White tower|F0F0EC,E6E6E2|6A8A9C|2|0|1|g|1|2|2|2.9
+eulow|Pale render|EFEAE0,E4DCCB,E9DFC8|A8A296|1|0|0|b|3|0|3|2.6
+eulow|Brick terrace|94543E,A2624A,7E4A3A|EDE8DC|1|1|0|n|0|0|3|2.5
+eulow|Oxide red|A2483A,8E4034|F2EEE4|1|0|0|n|0|3|3|2.6
+eulow|Ochre house|DDB878,D2AA68|F4EDDC|1|0|0|n|0|0|3|2.6
+eulow|Timber slats|C2A27C,8A6A4C|3A3E40|2|0|2|g|2|7|0|2.8
+eumid|Rendered block|EDE6D6,DCD4C2|A8A296|1|0|0|b|2|2|0|2.8
+eumid|Clinker flats|8A5442,74463A|DAD6CE|1|1|0|b|5|0|0|2.8
+eumid|Panel block|D8DADA,C8CCCC|7A93A6|1|0|1|p|1|2|0|3.0
+euhigh|Glass office|8FA3AD,9DB0BC|E9ECEC|3|0|0|n|0|4|2|3.0
+euhigh|Stone grid|D6D0C2,C8C2B4|7A766C|2|0|0|n|0|3|2|2.8
+euhigh|Dark tower|4E5A62,5C6870|D8DCDD|3|0|0|n|0|2|5|3.0
+lalow|Sun yellow|E8B84A,DDA93C|F6F0E0|0|0|0|b|3|0|0|2.8
+lalow|Turquoise|58A8A0,6FB8AE|F6F0E0|0|0|0|b|1|0|0|2.8
+lalow|Coral|D9785C,CC6A50|F6F0E0|0|0|0|b|3|2|0|2.8
+lalow|Violet|9A7AB0,8A9AC4|F6F0E0|0|0|0|b|5|0|0|2.8
+lalow|Bare brick|A8654A,B4704E|C9BCA8|0|1|0|p|2|0|0|2.9
+lamid|White flats|F0EEE6,E2E0D8|5F8FA8|1|0|1|g|1|2|4|3.0
+lamid|Mosaic flats|C9D3CC,B8C8CC|7A5A44|1|2|0|g|2|1|2|3.0
+inlow|Cream flats|EADDB8,E0D0A4|A85A3A|0|0|0|p|1|2|0|2.9
+inlow|Pink wash|D99A8A,CC8878|F2E6D4|0|0|0|b|1|1|0|2.9
+inlow|Blue wash|8FB0C8,7FA4C0|F2F0E8|0|0|0|b|3|0|0|2.9
+inmid|Monsoon grey|C4C2B8,B4B2A8|8A5A44|0|0|0|p|1|2|0|3.0
+inmid|Society flats|E9DCC6,DCCDB4|7A5A8A|1|0|0|g|2|1|0|3.0
+ealow|Shophouse|E9D8B8,B8D0C4,E0B8A8|F6F2E6|1|0|0|b|1|1|0|2.6
+ealow|White tile|E8E9E6,DADCD9|6A8A7A|1|2|0|b|1|2|0|2.7
+eamid|Tiled slab|D8D2C4,C8CEC8|A86A54|0|2|0|p|3|1|0|2.8
+eamid|Pastel slab|D9C4BC,BCCED6|F2F0EA|0|2|0|g|1|0|0|2.8
+eahigh|Pastel tower|E2CFC4,C4D4D8,DCD8C0|A86A54|1|2|0|g|6|1|0|2.7
+eahigh|White tower|EDEDE8,DEDEDA|6F8E9A|1|2|0|g|3|3|2|2.7
+eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
     private val SETS: Map<String, List<Design>> by lazy { SOURCE.lines().groupBy({ it.substringBefore('|') }) { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }
         Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) } }
 
     /** Which one a house is; the blocks of an estate, being as high as each other, are alike. [south]: the hot plain of Çukurova; [west]: Thrace. */
     fun pick(b: SBuilding, x: Float, y: Float, south: Boolean, west: Boolean): Design {
-        val l = SETS.getValue(if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low")
+        // every land builds in its own way: brick, limestone and stepped towers in America, tiled slabs in Japan and China, sandstone in Arabia, bright walls in Latin America
+        val size = if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low"
+        val own = when (StreetCulture.land) { StreetCulture.Land.AMERICA -> "us"; StreetCulture.Land.JAPAN -> "jp"; StreetCulture.Land.ARAB, StreetCulture.Land.AFRICA -> "ar"; StreetCulture.Land.LATIN -> "la"; StreetCulture.Land.INDIA -> "in"; StreetCulture.Land.EASTASIA -> "ea"; StreetCulture.Land.TURKEY -> ""; else -> "eu" }
+        val theirs = if (own.isEmpty()) null else SETS[own + size] ?: SETS[if (size == "high") "ushigh" else own + "low"]; val l = theirs ?: SETS.getValue(size)
         val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.seed, 41)
-        if (b.height <= 21f && q % 3 != 0) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
+        if (theirs == null && b.height <= 21f && q % 3 != 0) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
         return l[q / 7 % l.size] }
     fun color(d: Design, s: Int) = d.walls[s % d.walls.size]
     fun style(d: Design) = d.window or (d.panel shl 4) or (d.skin shl 6)
@@ -111,5 +179,11 @@ high|Slate residence|5B646B,667078|C9CED0|2|0|1|g|2|4|2|2.8"""
             2 -> { val z = min(5f, 2.2f + h * .03f); for (e in floatArrayOf(-1f, 1f)) { for (i in -2..2) at(u * i / 2f, v * e) { x, y -> m.block(x, y, q[2], q[3], .3f, .3f, h, h + z, d.accent, K.PANEL) }; at(0f, v * e) { x, y -> m.block(x, y, q[2], q[3], u * 2 + .3f, .34f, h + z, h + z + .4f, d.accent, K.PANEL) }; at(u * e, 0f) { x, y -> m.block(x, y, q[2], q[3], .34f, v * 2, h + z, h + z + .4f, d.accent, K.PANEL) } }; at(0f, 0f) { x, y -> m.block(x, y, q[2], q[3], u, v, h, h + z * .8f, dark(c, .85f), K.PLASTER) } }
             4 -> { for (i in 0 until 7) at(-u * .8f + u * 1.6f * i / 6f, 0f) { x, y -> m.block(x, y, q[2], q[3], .12f, v * 1.5f, h + 2.5f, h + 2.66f, 0x8A6446, K.WOOD) }; for (e in floatArrayOf(-1f, 1f)) for (g in floatArrayOf(-1f, 1f)) at(u * .8f * e, v * .7f * g) { x, y -> m.block(x, y, q[2], q[3], .16f, .16f, h, h + 2.5f, 0x8A6446, K.WOOD) }
                 if (near) for (i in 0 until 4) at(u * (.75f - i * .5f), v * .85f) { x, y -> m.block(x, y, q[2], q[3], .9f, .4f, h, h + .45f, 0xD8D5CD, K.PLASTER); StreetShapes.bush(m, x, y, h + .4f, .35f, b.seed + i) } }
+            // a tower that steps back as it rises, floor by floor, to a spire
+            6 -> { var z = h; var k = .78f; val up = min(34f, h * .16f); for (t in 0 until (if (h > 60f) 3 else 1)) { val z1 = z + up * (1f - t * .25f) / (if (h > 60f) 2.2f else 3f); val su = u * k; val sv = v * k
+                at(0f, 0f) { x, y -> m.style = style(d); for (i in 0 until 4) { val sx = if (i % 2 == 0) su else sv; val sy = if (i % 2 == 0) sv else su; val e = if (i < 2) 1f else -1f; val dx = if (i % 2 == 0) q[2] * e else -q[3] * e; val dy = if (i % 2 == 0) q[3] * e else q[2] * e; val ox = x + dy * sy; val oy = y - dx * sy
+                    m.wall(ox - dx * sx, oy - dy * sx, ox + dx * sx, oy + dy * sx, z, z1, c, K.FACADE, 24f, 24f + max(1f, (sx * 2 / d.cell).toInt().toFloat()), 1f, 1f + max(1f, ((z1 - z) / 3.1f).toInt().toFloat())) }
+                    m.style = 255; m.block(x, y, q[2], q[3], su * 2 + .5f, sv * 2 + .5f, z1 - .1f, z1 + .5f, d.accent, K.PLASTER) }; z = z1 + .4f; k *= .72f }
+                if (h > 60f) at(0f, 0f) { x, y -> val r = min(u, v) * k * .8f; m.limb(x, y, z, x, y, z + up * .8f, r, r, .15f, .15f, 8, 0x8D99A5, K.LEAD, false); m.post(x, y, .12f, z + up * .8f, z + up * 1.5f, 0xB8B8B8, K.FLAT, 6) } }
             5 -> at(0f, 0f) { x, y -> m.block(x, y, q[2], q[3], min(6f, u), min(4.5f, v), h, h + 3.4f, d.accent, K.PLASTER); m.block(x, y, q[2], q[3], min(6f, u) + .1f, min(4.5f, v) + .1f, h + 2.7f, h + 2.95f, 0xFFE2A8, K.GLOW) } } }
 }
