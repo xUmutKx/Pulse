@@ -16,22 +16,25 @@ vec3 air(vec3 d){ float z=clamp(d.z,0.0,1.0); vec3 c=mix(uLow,uHigh,sqrt(z)*(1.0
     const val TURF = """
 vec3 turf(vec4 a,vec4 b){ vec3 c=mix(vec3(0.090,0.180,0.045),vec3(0.180,0.270,0.080),0.60*a.r+0.40*b.g); c=mix(c,vec3(0.300,0.275,0.125),0.62*smoothstep(0.52,0.92,0.62*a.g+0.38*b.r)); c=mix(c,vec3(0.085,0.185,0.060),0.55*smoothstep(0.78,0.94,b.b)); return mix(c,vec3(dot(c,vec3(0.36,0.55,0.09))),0.16)*vec3(1.32,1.36,1.56); }"""
     const val VS = """
-uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec2 uFade; uniform vec3 uEye; uniform vec4 uLean;
+uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec2 uFade; uniform vec3 uEye; uniform vec4 uLean; uniform float uSeed;
 attribute vec3 aP; attribute vec4 aN; attribute vec4 aC; attribute vec3 aT;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;
 // the height of the land at one crossing of its net
 float knot(float i){ float r=floor(i/4.0+0.01); vec4 q=uHill[int(r+0.1)]; float c=i-r*4.0; return c<0.5?q.x:c<1.5?q.y:c<2.5?q.z:q.w; }
 void main(){
   vec3 p=aP*uMove.w; if(aT.z>84.5&&aT.z<85.5) p.y=aP.y*uMove.x; vec3 n=aN.xyz/127.0; float part=aN.w<0.0?aN.w+256.0:aN.w;
+  // a body: poses come with a quarter added, so that nothing else that moves is taken for one
+  float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<7.0&&abs(pf-0.25)<0.01&&part<4.5; float go=clamp(length(uMove.xy),0.0,1.3); bool legs=man&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
   if(part>0.5&&part<14.5&&uMove.w>0.0){
     if(part<4.5){
       float side=(part<1.5||part>3.5)?1.0:-1.0; bool leg=part<2.5;
       float top=(leg?0.9:1.37)*uMove.w; float len=(leg?0.44:0.27)*uMove.w; float t=max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
       if(uMove.z>4.5&&uMove.z<6.5&&!leg){ float g=uMove.z<5.5?0.0:1.0; r1=0.62+g*(0.10+0.42*uMove.x*side*0.35+0.22*uMove.x); r2=1.18+g*0.30*uMove.x; }
       else if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
-      else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { float sw=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5?0.0:uMove.x; r1=side*sw*0.5; r2=r1-max(0.0,-side*uMove.y)*0.95*step(0.01,abs(sw)+abs(uMove.y)); if(uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5) r2=r1; } }
-      else { r1=-side*uMove.x*0.42; r2=r1+0.3; if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
-      if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); }
+      else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { bool still=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5; float sw=still?0.0:side*uMove.x; float cw=still?0.0:side*uMove.y; float up=max(0.0,cw*0.92-sw*0.38); r1=sw*(0.40+0.14*run)+0.04*go+0.16*up+0.16*run*max(0.0,sw); r2=r1-up*(0.95+0.45*run)-0.10*max(0.0,-cw)*go-0.03;
+        if(man&&!still){ float w=sin(uTime*0.31+uSeed*5.0); r1+=idle*0.05*max(0.0,side*w); r2-=idle*0.13*max(0.0,side*w); } } }
+      else { r1=-side*uMove.x*(0.40+0.22*run)+0.02; r2=r1+0.16+0.26*max(0.0,-side*uMove.x)+run*1.05; if(man) r1+=idle*0.022*sin(uTime*0.9+uSeed*3.0+side); if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
+      if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); if(legs&&leg&&b>0.0){ p.y=y0*cos(r2)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(mix(r2,max(r2,-0.35),0.5)); } }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
     else if(part>9.5){ // a vehicle's own moving parts: 10 rolls, 11 rolls and steers, 12 the steering wheel, 13 a needle, 14 a door's leaf
       float dir=aC.a/255.0; vec3 o=vec3((aC.a-128.0)/60.0,aT.xy); vec3 r=p-o;
@@ -41,6 +44,14 @@ void main(){
       else { p.y+=(dir>0.5?0.62:-0.62)*uMove.z; p.x+=0.07*smoothstep(0.0,0.15,uMove.z); } }
     else { float s=part<7.5?1.0:-1.0; float h=max(0.0,0.24*uMove.w-p.z); p.y+=s*uMove.x*h*0.9; }
   }
+  if(man){ float W=uMove.w; float h=p.z/W; float t=uTime+uSeed*7.0; float chest=smoothstep(0.88,1.36,h); float neck=smoothstep(1.44,1.54,h); bool limb=part>0.5; if(limb&&part>2.5){ chest=1.0; neck=0.0; } if(limb&&part<2.5){ chest=0.0; neck=0.0; }
+    // the shoulders turn against the hips, the head keeps looking ahead
+    float turn=legs?(uMove.x*0.15*(chest*2.0-1.0)*step(0.86,limb&&part<2.5?0.0:h)-uMove.x*0.13*neck):0.0; turn+=neck*(0.30*idle+0.07)*sin(t*0.37)*sin(t*0.13+1.0)*1.5; float s=sin(turn); float c=cos(turn); p.xy=vec2(p.x*c+p.y*s,p.y*c-p.x*s); n.xy=vec2(n.x*c+n.y*s,n.y*c-n.x*s);
+    float nod=neck*(0.05+0.09*idle)*sin(t*0.29+2.0); p.y+=nod*(p.z-1.50*W); p.z-=nod*p.y;
+    if(!limb&&h>1.0&&h<1.42) p.y*=1.0+0.030*(0.5+0.5*sin(t*1.5))*smoothstep(1.0,1.2,h)*step(0.0,p.y);
+    float lean=(0.03*go+0.17*run)*max(0.0,min(h,1.6)-0.86); if(!(limb&&part<2.5)) p.y+=lean*W;
+    // the hips go over the foot that carries, and sink a little with every step
+    float bob=0.0; float over=0.0; if(legs){ bob=-0.88*(1.0-cos(uMove.x*(0.40+0.14*run)))*(1.0-0.5*run)+0.05*run*abs(uMove.y); over=-0.022*uMove.y+0.026*idle*sin(uTime*0.31+uSeed*5.0); } p.z+=bob*W; p.x+=over*W*smoothstep(0.0,0.9,h); }
   if(uMove.z<-4.5&&part<9.5){ float t=1.40*clamp(-uMove.z-5.0,0.0,1.0); float s=sin(t); float c=cos(t); float h=p.z-1.0; float y=p.y; if(part<0.5&&p.z>1.42) y-=0.0; p.y=y*c+h*s; p.z=1.0+h*c-y*s; n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s); }
   if(part<9.5||part>11.5&&part<19.5) p+=vec3(-p.z*uLean.x,-p.z*uLean.y,p.x*uLean.x+p.y*uLean.y);
   p.z+=p.x*uLean.z+p.y*uLean.w;
