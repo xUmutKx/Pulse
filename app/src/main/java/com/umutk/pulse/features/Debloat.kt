@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -309,9 +311,15 @@ fun DebloatScreen(onBack: () -> Unit) {
     // Secure Folder is a user of its own: which ones there are, and what is installed in them
     var secure by remember { mutableStateOf<List<Int>>(emptyList()) }
     var secureApps by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
-    var askSecure by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    // the ones that are not there but can be put there, the ones Pulse removed first; whether that list shows; the ticked ones; and the user of the app whose window is open (0: out here)
+    var secureGone by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
+    var goneOpen by remember { mutableStateOf(false) }
+    var pickS by remember { mutableStateOf<Set<Pair<Int, String>>>(emptySet()) }
+    var detailUser by remember { mutableStateOf(0) }
+    var askSecure by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
+    suspend fun readSecure() { val (a, g) = withContext(Dispatchers.IO) { secureLists(ctx, secure) }; secureApps = a; secureGone = g }
     LaunchedEffect(Unit) { secure = withContext(Dispatchers.IO) { secureUsers() } }
-    LaunchedEffect(tab, secure) { if (tab == "secure" && secureApps == null) secureApps = withContext(Dispatchers.IO) { secure.flatMap { u -> Regex("(?m)^package:([A-Za-z0-9_.]+)").findAll(Shell.run("pm list packages --user $u")).map { u to it.groupValues[1] }.toList() } } }
+    LaunchedEffect(tab, secure) { if (tab == "secure" && secureApps == null) readSecure() }
     // search: by app name or package, on both the uninstall and the reinstall lists
     var query by remember { mutableStateOf("") }
     var sys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -388,6 +396,22 @@ fun DebloatScreen(onBack: () -> Unit) {
             busy = false
         }
     }
+    // the same for Secure Folder's own copies. An app's files are one for the whole phone, so the factory version is too
+    fun operateSecure(apps: List<Pair<Int, String>>, restore: Boolean, reset: Boolean = false) = guarded {
+        busy = true
+        scope.launch {
+            var done = 0; var last = ""
+            apps.forEachIndexed { i, (user, pkg) ->
+                note = "${i + 1}/${apps.size}  ${labels[pkg] ?: pkg}"
+                val err = withContext(Dispatchers.IO) { if (restore) secureRestore(ctx, user, pkg) else secureRemove(ctx, user, pkg, reset && pkg in updated) }
+                if (err == null) done++ else last = (labels[pkg] ?: pkg) + ": " + err
+            }
+            if (reset && !restore) data = withContext(Dispatchers.IO) { warmDebloat(ctx); debloatData }
+            readSecure()
+            note = tr("Secure Folder", "Güvenli Klasör") + ": " + (if (restore) tr("Reinstalled", "Geri yüklendi") else tr("Removed", "Kaldırıldı")) + " $done/${apps.size}" + if (last.isNotEmpty()) " · $last" else ""
+            pickS = pickS - apps.toSet(); busy = false
+        }
+    }
     fun act(pkg: String, restore: Boolean) = operate(listOf(pkg), restore)
     fun factoryOnly(pkg: String) = guarded {
         busy = true
@@ -457,18 +481,23 @@ fun DebloatScreen(onBack: () -> Unit) {
                     if (!info?.labels.isNullOrEmpty()) Text(info!!.labels.joinToString(" · "), color = T.sub, fontSize = 11.sp)
                 }
             },
-            confirmButton = { PButton(tr("Uninstall", "Kaldır"), danger = true) { detail = null; factory = false; ask = pkg } },
+            confirmButton = {
+                val u = detailUser
+                if (u != 0 && secureGone.any { it.first == u && it.second == pkg }) PButton(tr("Reinstall", "Geri yükle")) { detail = null; if (!busy) operateSecure(listOf(u to pkg), true) }
+                else PButton(tr("Uninstall", "Kaldır"), danger = true) { detail = null; factory = false; if (u != 0) askSecure = listOf(u to pkg) else ask = pkg }
+            },
             dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (pkg in updated) PButton(tr("Factory version", "Fabrika sürümü")) { detail = null; factoryOnly(pkg) }
+                if (pkg in updated && detailUser == 0) PButton(tr("Factory version", "Fabrika sürümü")) { detail = null; factoryOnly(pkg) }
                 PButton(tr("Close", "Kapat")) { detail = null }
             } },
         )
     }
 
-    @Composable fun FactoryRow(show: Boolean) {
+    @Composable fun FactoryRow(show: Boolean, everywhere: Boolean = false) {
         if (show) Row(Modifier.fillMaxWidth().clickable { factory = !factory }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PCheck(factory, { factory = it }); Spacer(Modifier.width(10.dp))
-            Text(tr("Factory version first (frees the updates and data)", "Önce fabrika sürümüne dön (güncellemeler ve veri silinir)"), color = T.text, fontSize = 13.sp)
+            Text(if (everywhere) tr("Factory version first (outside Secure Folder too)", "Önce fabrika sürümüne dön (Güvenli Klasör dışında da)")
+                else tr("Factory version first (frees the updates and data)", "Önce fabrika sürümüne dön (güncellemeler ve veri silinir)"), color = T.text, fontSize = 13.sp)
         }
     }
     if (askBatch) WinAlert(
@@ -605,20 +634,19 @@ fun DebloatScreen(onBack: () -> Unit) {
         dismissButton = { PButton(tr("Reset", "Sıfırla")) { scope0 = "Any"; levels = emptySet(); flags = emptySet() } },
     )
 
-    askSecure?.let { (user, pkg) ->
+    askSecure?.let { apps ->
+        val one = apps.singleOrNull()?.second
+        val name = one?.let { labels[it] ?: it } ?: tr("${apps.size} apps", "${apps.size} uygulama")
         WinAlert(
             onDismissRequest = { askSecure = null },
-            title = { Text(tr("Remove ${labels[pkg] ?: pkg} from Secure Folder?", "${labels[pkg] ?: pkg} Güvenli Klasör'den kaldırılsın mı?"), color = T.text) },
-            text = { Text(tr("Only Secure Folder's copy goes, with its data there.", "Yalnız Güvenli Klasör'deki kopyası, oradaki verisiyle birlikte gider."), color = T.sub, fontSize = 13.sp) },
-            confirmButton = { PButton(tr("Remove", "Kaldır"), danger = true) {
-                askSecure = null; busy = true
-                scope.launch {
-                    val out = withContext(Dispatchers.IO) { Shell.run("pm uninstall --user $user $pkg") }
-                    if (out.contains("Success")) secureApps = secureApps?.minus(user to pkg)
-                    note = if (out.contains("Success")) "Removed ${labels[pkg] ?: pkg}" else "Failed: ${out.trim().take(120)}"
-                    busy = false
-                }
+            title = { Text(tr("Remove $name from Secure Folder?", "$name Güvenli Klasör'den kaldırılsın mı?"), color = T.text) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (one != null) { LevelBadge(safetyOf(list[one]?.removal.orEmpty())); Text(list[one]?.description.orEmpty(), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+                else Text(apps.joinToString("\n") { labels[it.second] ?: it.second }.take(600), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text(tr("Only Secure Folder's copy goes, with its data there.", "Yalnız Güvenli Klasör'deki kopyası, oradaki verisiyle birlikte gider."), color = T.sub, fontSize = 13.sp)
+                FactoryRow(apps.any { it.second in updated }, everywhere = true)
             } },
+            confirmButton = { PButton(tr("Remove", "Kaldır"), danger = true) { askSecure = null; operateSecure(apps, false, factory) } },
             dismissButton = { PButton(tr("Cancel", "Vazgeç")) { askSecure = null } },
             warn = true,
         )
@@ -652,7 +680,15 @@ fun DebloatScreen(onBack: () -> Unit) {
                 if (tab == "uninstall") IconButton(onClick = { filterOpen = true }) { Icon(Icons.Filled.FilterList, "Filter", tint = if (filtered) Look.accent else T.text) }
             }
         }
-        if (note.isNotEmpty()) item { Text(note, color = Look.accent, fontSize = 12.sp) }
+        // what was done last: it draws in to one thin line after a while, and the line gives it back
+        if (note.isNotEmpty()) item(key = "note") {
+            var open by remember(note) { mutableStateOf(true) }
+            LaunchedEffect(note, busy, open) { if (!busy && open) { kotlinx.coroutines.delay(5_000); open = false } }
+            Box(Modifier.fillMaxWidth().clickable { open = !open }.animateContentSize()) {
+                if (open) Text(note, color = Look.accent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+                else Box(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Box(Modifier.fillMaxWidth().height(2.dp).background(Look.accent.copy(alpha = .55f))) }
+            }
+        }
         item {
             // left: uninstall, right: reinstall (the removed apps)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -676,20 +712,36 @@ fun DebloatScreen(onBack: () -> Unit) {
         else if (list.isEmpty()) item { Text(tr("No list yet.", "Liste henüz yok."), color = T.sub, fontSize = 13.sp) }
 
         if (tab == "secure") {
-            // the other side of the phone: its own copies of the apps, removed there without touching the ones out here
+            // the other side of the phone: its own copies of the apps, removed there and put back there without touching the ones out here
             val there = secureApps
             if (there == null) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Look.accent) } }
             else if (there.isEmpty()) item { Text(tr("Secure Folder did not let its apps be read: it needs root.", "Güvenli Klasör uygulamalarını okutmadı: root gerekiyor."), color = T.sub, fontSize = 13.sp) }
-            else items(there.filter { matchesQuery(it.second, labels, query) }.sortedBy { (labels[it.second] ?: it.second).lowercase() }, key = { "s_" + it.first + "_" + it.second }) { (user, pkg) ->
-                PCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(pkg, 36.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(labels[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            LevelBadge(safetyOf(list[pkg]?.removal.orEmpty()))
+            else {
+                item(key = "s_which") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PChip(!goneOpen, tr("Installed", "Yüklü") + " ${there.size}") { goneOpen = false; pickS = emptySet() }
+                    PChip(goneOpen, tr("Removed", "Kaldırılmış") + " ${secureGone.size}") { goneOpen = true; pickS = emptySet() }
+                } }
+                val shown = if (goneOpen) secureGone else there.sortedBy { (labels[it.second] ?: it.second).lowercase() }
+                items(shown.filter { matchesQuery(it.second, labels, query) }, key = { "s_" + it.first + "_" + it.second }) { app ->
+                    val (user, pkg) = app
+                    val info = list[pkg]
+                    PCard(Modifier.fillMaxWidth().clickable { detailUser = user; detail = pkg }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(pkg, 36.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(labels[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                LevelBadge(safetyOf(info?.removal.orEmpty()))
+                                if (!info?.description.isNullOrBlank()) Text(info!!.description, color = T.sub, fontSize = 12.sp, maxLines = 3,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                            }
+                            if (goneOpen) Box(Modifier.size(40.dp).clickable(enabled = !busy) { operateSecure(listOf(app), true) }, contentAlignment = Alignment.Center) { PIcon("restore", T.accent, 22.dp) }
+                            PCheck(app in pickS, {
+                                if (app in pickS) pickS = pickS - app
+                                else if (!goneOpen && !allowUnsafe && safetyOf(info?.removal.orEmpty()) == "Unsafe") note = tr("Unsafe apps are not ticked (Settings)", "Güvensiz uygulamalar işaretlenmez (Ayarlar)")
+                                else pickS = pickS + app
+                            })
                         }
-                        PButton(tr("Remove", "Kaldır"), danger = true) { askSecure = user to pkg }
                     }
                 }
             }
@@ -698,7 +750,7 @@ fun DebloatScreen(onBack: () -> Unit) {
                 val info = list[pkg]
                 val level = safetyOf(info?.removal.orEmpty())
                 val sel = pkg in picked
-                PCard(Modifier.fillMaxWidth().clickable { detail = pkg }) {
+                PCard(Modifier.fillMaxWidth().clickable { detailUser = 0; detail = pkg }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(pkg, 36.dp)
                         Spacer(Modifier.width(10.dp))
@@ -746,6 +798,12 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
     // the fast scroll thumb on the right edge: drag it to run through a long list at once
     FastScroller(listState, Look.accent, Modifier.align(Alignment.CenterEnd))
+    if (pickS.isNotEmpty() && tab == "secure") {
+        val fab = Look.accent
+        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).background(fab, RoundedCornerShape(50)).clickable(enabled = !busy) { if (goneOpen) operateSecure(pickS.toList(), true) else { factory = false; askSecure = pickS.toList() } }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon(if (goneOpen) "restore" else "delete", onAccent(fab), 22.dp); Spacer(Modifier.width(8.dp)); Text("${pickS.size}", color = onAccent(fab), fontSize = 15.sp)
+        }
+    }
     if (back.isNotEmpty() && tab == "reinstall") {
         val fab = Look.accent
         Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).background(fab, RoundedCornerShape(50)).clickable(enabled = !busy) { askBack = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -768,6 +826,42 @@ private fun secureUsers(): List<Int> = runCatching {
     Regex("UserInfo\\{(\\d+):([^:}]*):").findAll(Shell.run("pm list users")).mapNotNull { m -> val id = m.groupValues[1].toInt(); val name = m.groupValues[2]
         id.takeIf { it != 0 && (it >= 150 || name.contains("Secure", true) || name.contains("Güvenli", true) || name.contains("Knox", true)) } }.toList()
 }.getOrDefault(emptyList())
+
+private const val PREF_SECURE_GONE = "debloat_secure_removed"
+private fun secureRemoved(ctx: Context): List<String> = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString(PREF_SECURE_GONE, "").orEmpty().split('\n').filter { it.isNotBlank() }
+private fun saveSecureRemoved(ctx: Context, l: List<String>) { ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putString(PREF_SECURE_GONE, l.joinToString("\n")).apply() }
+
+private fun pkgsOf(args: String): Set<String> = Regex("(?m)^package:([A-Za-z0-9_.]+)").findAll(Shell.run("pm list packages $args")).map { it.groupValues[1] }.toSet()
+
+/** What is installed in the Secure Folders [users], and what could be put there: the ones Pulse removed (last one first), then the phone's own apps that are not in it. */
+private fun secureLists(ctx: Context, users: List<Int>): Pair<List<Pair<Int, String>>, List<Pair<Int, String>>> {
+    val here = ArrayList<Pair<Int, String>>(); val gone = ArrayList<Pair<Int, String>>(); val mine = secureRemoved(ctx).reversed()
+    val out = if (users.isEmpty()) emptySet() else pkgsOf("--user 0")
+    for (u in users) {
+        val inside = pkgsOf("--user $u"); if (inside.isEmpty()) continue
+        val system = pkgsOf("-s -u --user $u")
+        val own = mine.filter { it.startsWith("$u ") }.map { it.substringAfter(' ') }.filter { it !in inside && (it in system || it in out) }
+        inside.mapTo(here) { u to it }; (own + (system - inside - own.toSet()).sorted()).mapTo(gone) { u to it }
+    }
+    return here to gone
+}
+
+/** Takes [pkg] out of the Secure Folder [user]; with [reset] the app goes back to the version the phone came with first. Null when it worked. */
+private fun secureRemove(ctx: Context, user: Int, pkg: String, reset: Boolean): String? {
+    // one that could not be reset stays, and says so: the box asked for both
+    if (reset) toFactory(ctx, pkg)?.let { return it }
+    val out = Shell.run("pm uninstall --user $user $pkg")
+    if (!out.contains("Success")) return out.trim().take(120).ifEmpty { tr("Not removed", "Kaldırılamadı") }
+    val k = "$user $pkg"; saveSecureRemoved(ctx, secureRemoved(ctx) - k + k)
+    return null
+}
+
+private fun secureRestore(ctx: Context, user: Int, pkg: String): String? {
+    val out = Shell.run("cmd package install-existing --user $user $pkg")
+    if (!out.contains("installed for user")) return out.trim().take(120).ifEmpty { tr("Not reinstalled", "Geri yüklenemedi") }
+    saveSecureRemoved(ctx, secureRemoved(ctx) - "$user $pkg")
+    return null
+}
 
 /** A filter choice with its colour dot; picked ones get an edge in that colour. */
 @Composable

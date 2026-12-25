@@ -360,21 +360,19 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Marmaray: the next trains both ways at every station, the whole day behind the clock button.", "Marmaray: her istasyonda iki yöne gelecek trenler, saat tuşunda bütün gün."),
-        tr("Every lane before a turn, the ones to be in bright; in the floating window and the car too.", "Dönüşten önce bütün şeritler, girmen gerekenler parlak; yüzen pencerede ve arabada da."),
-        tr("Lighter navigation, also on long routes.", "Yol tarifi uzun rotalarda da daha hafif."),
-        tr("Place names come in batches as you zoom in, so crowded streets no longer freeze.", "Yer adları yaklaştıkça parti parti geliyor, kalabalık sokaklar donmuyor."),
-        tr("End and small window buttons on the navigation's notification.", "Yol tarifi bildiriminde bitir ve küçük pencere tuşları."),
-        tr("Street view runs much lighter and settles on what your phone can manage.", "Sokak görünümü çok daha hafif, telefonunun gücüne göre ayarlanıyor."),
-        tr("The phone in the game has a middle button.", "Oyundaki telefonun orta tuşu var."),
-        tr("Wardrobes, drawers, lamps and the television at home can be used.", "Evdeki dolaplar, çekmeceler, lambalar ve televizyon kullanılabiliyor."),
-        tr("The shore follows the real map.", "Kıyılar gerçek haritayı izliyor."),
+        tr("Street view no longer closes by itself.", "Sokak görünümü artık kendi kendine kapanmıyor."),
+        tr("The map's street life and ferries rest while Maps is in the background.", "Haritalar arkadayken haritadaki canlılar ve vapurlar çalışmıyor."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("A shorter song menu: rarely used entries wait at the bottom, or are switched on in Misc.", "Şarkı menüsü kısaldı: az kullanılanlar altta gizli, Çeşitli ayarlarından açılıyor."),
+    Triple("apps", tr("Debloat", "Uygulama kaldırma"), listOf(
+        tr("Secure Folder's apps open their own page, can be ticked together and brought back.", "Güvenli Klasör uygulamaları sayfasıyla açılıyor, topluca işaretlenip geri yükleniyor."),
+        tr("Factory version first, for Secure Folder's apps too.", "Güvenli Klasör uygulamalarında da önce fabrika sürümüne dönülebiliyor."),
+        tr("The result line draws in to a thin line.", "Sonuç yazısı bir süre sonra ince bir çizgiye iniyor."),
+    )),
+    Triple("run", "Terminal", listOf(
+        tr("Wake lock and Exit changed places in the notification.", "Bildirimde wake lock ile çıkışın yeri değişti."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede ilk harfler artık kaybolmuyor."),
+        tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede yazılan ilk harfler artık kaybolmuyor."),
     )),
 )
 

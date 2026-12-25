@@ -919,7 +919,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val a = spent / frames; val own = work / 1e9f / frames; spent = 0f; frames = 0; work = 0L; val s0 = scale; val t0 = thrift
         if (set.quality == 2) { scale = if (a > .040f) max(.7f, scale - .1f) else if (a < .019f) min(1f, scale + .05f) else scale; return }
         // the phone's own reckoning, not the dots, may be what takes the time: then less is put in the street at once
-        if (a > .0225f) { calm = 0; if (own > a * .7f && thrift < 3 || scale <= floor0 + .01f && thrift < 3) thrift++ else if (scale > floor0) { ceil = max(floor0 + .05f, scale - .05f); scale = (scale * kotlin.math.sqrt((.0172f / a).coerceIn(.4f, 1f))).coerceIn(floor0, scale - .04f); if (a > .040f && thrift < 2) thrift++ } }
+        if (a > .0225f) { calm = 0; if (own > a * .7f && thrift < 3 || scale <= floor0 + .01f && thrift < 3) thrift++ else if (scale > floor0) { ceil = max(floor0 + .05f, scale - .05f); scale = (scale * kotlin.math.sqrt((.0172f / a).coerceIn(.4f, 1f))).coerceIn(floor0, max(floor0, scale - .04f)); if (a > .040f && thrift < 2) thrift++ } }
         else if (a < .0185f) { if (++calm > 5) { if (scale + .05f <= min(ceil, top)) { scale += .05f; calm = 0 } else if (calm > 14 && thrift > 0 && a < .0176f) { thrift--; calm = -10 } else if (calm > 40 && ceil < top) { ceil += .05f; calm = 0 } } } else calm = 0
         scale = scale.coerceIn(floor0, top); if (scale != s0 || thrift != t0) set.paced = thrift * 1000 + (scale * 100).toInt() }
     private var begun = false; private var work = 0L

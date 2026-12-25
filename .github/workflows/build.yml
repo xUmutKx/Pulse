@@ -93,6 +93,8 @@ jobs:
       - name: Did this app change since the last release?
         id: chg
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           SKIP=false
           case "${{ matrix.variant }}" in
@@ -100,6 +102,9 @@ jobs:
               ID="${{ matrix.variant }}"; ID="${ID#app-}"
               THIS=$(git show HEAD:app/build.gradle.kts | grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' || true)  # a rebuild of a version that is already out is compared with the version before it, not with itself
               BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vE "^(v|apps-v)${THIS//./\\.}([.-]|$)" | head -1 || true)
+              # compared with the last release that holds this very app: one that was left out of a release keeps its waiting changes
+              HAS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q ".[] | select(.draft | not) | select(.tag_name | startswith(\"apps-v\")) | select(any(.assets[].name; startswith(\"Pulse-$ID-\"))) | .tag_name" | grep -vE "^apps-v${THIS//./\\.}([.-]|$)" | head -1 || true)
+              if [ -n "$HAS" ]; then BASE="$HAS"; fi
               if [ -n "$BASE" ]; then
                 CHANGED=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA" || echo ERR)
                 if [ "$CHANGED" != "ERR" ] && ! python3 -I -c 'import json,sys; sys.exit(0 if sys.argv[2] in json.loads(sys.argv[1]) else 1)' "$CHANGED" "$ID"; then
