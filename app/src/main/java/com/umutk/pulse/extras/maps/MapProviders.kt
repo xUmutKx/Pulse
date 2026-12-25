@@ -109,7 +109,7 @@ object MapProviders {
             "google" to { google(q, lat, lon) }, "mapbox" to { mapbox(q, lat, lon) }, "yandex" to { yandex(q, lat, lon) }, "apple" to { apple(q, lat, lon) })
         for ((id, f) in keyed) if (MapKeys.has(id)) {
             val r = runCatching { f() }.getOrNull()
-            if (!r.isNullOrEmpty()) { lastVia = MapKeys.name(id); return@withContext r }
+            if (!r.isNullOrEmpty()) { lastVia = MapKeys.name(id); return@withContext if (r.size > 3) r else r + free(q, lat, lon).filter { p -> r.none { o -> MapNav.meters(o.lat, o.lon, p.lat, p.lon) < 120 } } }
         }
         lastVia = ""
         free(q, lat, lon)

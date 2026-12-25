@@ -207,6 +207,9 @@ internal object PtyTerm {
         val tango = listOf(0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
             0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC)
         val key = when (preset) { "" -> look; "kali" -> "lx:kali"; "tango" -> "lx:tango"; "campbell" -> "win:"; else -> preset }
+        // a Linux Mix desktop has its own ground, letters and cursor
+        val mix = if (key.startsWith("lx:") && preset.isEmpty()) com.umutk.pulse.extras.launcher.LinuxMix.of(key.removePrefix("lx:")) else null
+        if (mix != null) { val a = com.umutk.pulse.extras.launcher.LinuxMix.accent(mix); set(tango, mix.ink, mix.term, 0xFF000000L or ((a.red * 255).toLong() shl 16) or ((a.green * 255).toLong() shl 8) or (a.blue * 255).toLong()); base[4] = base[258]; base[12] = base[258]; return base to mix.term.toInt() }
         val bg: Long = when (key) {
             "solarized" -> 0xFF002B36.also {
                 set(listOf(0xFF073642, 0xFFDC322F, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFFD33682, 0xFF2AA198, 0xFFEEE8D5,

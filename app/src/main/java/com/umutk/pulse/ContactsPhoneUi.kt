@@ -79,7 +79,7 @@ internal val CT_RED = Color(0xFFE5534B)
 internal val ctOne get() = CtPhone.three && T.material
 /** The page behind everything: pure black in the dark. */
 internal val ctPage get() = if (T.material && T.dark) Color.Black else T.bg
-internal val ctCard get() = if (T.material && T.dark) Color(0xFF1C1C1E) else T.panel
+internal val ctCard get() = if (T.material && T.dark) (if (CtPrefs.grey) Color(0xFF1C1C1E) else Color.Black) else T.panel
 /** Room under a list for the floating bar. */
 internal val ctEnd: Dp get() = if (ctOne) 136.dp else 88.dp
 private val round: Dp get() = if (T.material) 26.dp else T.radius
@@ -176,7 +176,7 @@ private fun rememberCalls(max: Int = 1000): Pair<List<CtCall>?, () -> Unit> {
 }
 
 private fun cardShape(first: Boolean, last: Boolean): Shape = RoundedCornerShape(if (first) round else 0.dp, if (first) round else 0.dp, if (last) round else 0.dp, if (last) round else 0.dp)
-private fun Modifier.card(sh: Shape): Modifier = this.clip(sh).background(ctCard).then(if (T.material) Modifier else Modifier.border(1.dp, T.line, sh))
+private fun Modifier.card(sh: Shape): Modifier = this.clip(sh).background(ctCard).then(if (T.material && !(T.dark && !CtPrefs.grey)) Modifier else Modifier.border(1.dp, if (T.material) T.line.copy(alpha = .45f) else T.line, sh))
 
 @Composable
 private fun Disc(icon: String, fill: Color, ink: Color, size: Dp = 46.dp, onClick: () -> Unit) {

@@ -132,6 +132,8 @@ internal class TcPortal(private val m: TcModel) {
     }
 
     /** Signed in now: what was asked for is opened from its start. The page still stands at the sign-in, so loading that again would lead nowhere. */
+    /** The sign-in this page needs: the service's own way through e-Devlet, or the portal's. */
+    fun sign() { if ("enabiz.gov.tr" in url) m.web.openSite("https://enabiz.gov.tr/", tr("e-Nabız sign-in", "e-Nabız girişi")) else m.web.openPortal() }
     fun again() { asked?.invoke(); askedSign = true }
 
     /** A page that never answers must not leave the user with an empty screen. */
@@ -162,7 +164,8 @@ internal class TcPortal(private val m: TcModel) {
         val at = nav
         if (via > 0 && "enabiz.gov.tr" in u) {
             via--
-            w.evaluateJavascript(VIA_JS) { r -> if (r != "true" && at == nav) places(0) }
+            // inside already: no form is sent again (it would throw the session away)
+            w.evaluateJavascript(IN_JS) { i -> if (at == nav) { if (i == "true") { via = 0; places(0) } else w.evaluateJavascript(VIA_JS) { r -> if (r != "true" && at == nav) places(0) } } }
             return
         }
         val onPortal = "www.turkiye.gov.tr" in u
@@ -232,6 +235,8 @@ internal class TcPortal(private val m: TcModel) {
                 val all = if (t.isEmpty() || from == "health") l else listOf(PRow.Tiles(t, true)) + l
                 rows = all
                 state = if (all.isEmpty()) "fail" else ""
+                // the card's own page: its code goes to the card straight away
+                if (from == "museumCard" && !keep) MuseumPass.fromPage(m, quiet = true)
             }
             if (!keep) pageNo++
             m.title = named.ifEmpty { clean(w.title) }

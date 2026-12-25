@@ -291,11 +291,12 @@ fun PCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     val shape = RoundedCornerShape(if (colorOs) 20.dp else if (t.material) t.radius.coerceIn(16.dp, 28.dp) else t.radius) // M3 cards: 16 to 28 dp corners
     val fx = if (t.id == "win11") Look.effect else "none"
     val surface = when {
-        // Material first: its glassA is for the window backdrop only; cards stay tonal with a soft elevation
+        // Material first: its glassA is for the window backdrop only
         // One UI: big soft white card, no shadow, no edge; ColorOS: flat card with a hairline edge
         oneUi -> Modifier.background(t.panel, shape)
         colorOs -> Modifier.background(t.panel, shape)
-        t.material -> Modifier.shadow(2.dp, shape).background(t.panel, shape)
+        // a filled Material 3 card: a tonal surface, no shadow
+        t.material -> Modifier.background(t.panel, shape)
         // Win7 group box: white with a pale blue-grey rounded edge
         win7Authentic -> Modifier.background(Color.White, shape).border(1.dp, Color(0xFFD5DFE5), shape)
         // 95 group box: grey, etched edge (grey line with a white line 1 px inside)

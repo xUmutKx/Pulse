@@ -154,7 +154,6 @@ fun WhiteNoiseHub(onBack: () -> Unit, blendInk: Color? = null) {
                     if (settingsOpen) tr("Settings", "Ayarlar") else tr("White noise", "Beyaz gürültü"),
                     color = fg, fontSize = 20.sp, modifier = Modifier.weight(1f),
                 )
-                com.umutk.pulse.ExtraLookIcon(fg)
                 Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ac).clickable {
                     // stop is immediate (the fade setting only shapes the start); a 3 s fade-out felt like lag
                     if (playing) AmbientMixer.stopAll()
@@ -170,6 +169,7 @@ fun WhiteNoiseHub(onBack: () -> Unit, blendInk: Color? = null) {
             // own opaque panel so the app-look controls stay readable on any theme background
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(com.umutk.pulse.pageBg).padding(horizontal = 14.dp)) {
                 SettingsSection(tr("Settings", "Ayarlar")) {
+                    com.umutk.pulse.ExtraLookRow()
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PIcon("clock", T.text, 22.dp)
                         listOf(0, 15, 30, 60, 90, 120).forEach { m ->

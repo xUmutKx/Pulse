@@ -77,7 +77,6 @@ fun PaletteHub(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = pageGutter).padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("back", fg, 22.dp, Modifier.clickable { if (tab != 0) tab = 0 else onBack() })
             Text("Palette", color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            com.umutk.pulse.ExtraLookIcon(fg)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) { 0 -> StudioTab(st); 1 -> PreviewTab(st); 2 -> AppsTab(st); 3 -> ApplyTab(st); else -> PaletteSettingsTab(st) }

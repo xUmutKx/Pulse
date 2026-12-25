@@ -265,7 +265,7 @@ object LauncherPrefs {
 
     // Mint's default is the one Mint 22 ships (the green tiles with the ring), Debian's Debian 13's Ceratopsian; the others start at their first
     fun wallIndex(look: String): Int = walls[look] ?: when (look) { "linuxmint" -> 2; "ubuntu" -> 1; "debian" -> DEBIAN_DEFAULT_WALL; else -> 0 }
-    fun setWallIndex(look: String, i: Int) { walls = walls + (look to i); wallFile = ""; if (lxOn("sky.wall", false)) lx = lx + ("sky.wall" to "false") }
+    fun setWallIndex(look: String, i: Int) { walls = walls + (look to i); wallFile = ""; if ("mix.$look" in lx) lx = lx + ("mix.wall.$look" to "false"); if (lxOn("sky.wall", false)) lx = lx + ("sky.wall" to "false") }
 
     private const val FILE = "launcher.properties"
     private const val USE = "use."

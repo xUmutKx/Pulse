@@ -389,6 +389,15 @@ fun smartInvert(b: Bitmap) {
         }
         paperBlk[by * bw + bx] = n > 0 && pw * 10 >= n * 2
     }
+    // only the paper that runs in from outside the picture is such a corner: the white parts inside a photo, a card or a book cover belong to it
+    val corner = BooleanArray(bw * bh); var cp = 0
+    fun reach(k: Int) { if (img[k] && paperBlk[k] && !corner[k]) { corner[k] = true; stack[cp++] = k } }
+    for (k in 0 until bw * bh) if (img[k] && paperBlk[k]) { val x = k % bw; val y = k / bw
+        if (x > 0 && !img[k - 1] && paperBlk[k - 1] || x < bw - 1 && !img[k + 1] && paperBlk[k + 1] || y > 0 && !img[k - bw] && paperBlk[k - bw] || y < bh - 1 && !img[k + bw] && paperBlk[k + bw]) reach(k) }
+    while (cp > 0) { val k = stack[--cp]; val x = k % bw; if (x > 0) reach(k - 1); if (x < bw - 1) reach(k + 1); if (k >= bw) reach(k - bw); if (k + bw < bw * bh) reach(k + bw) }
+    // a page that is one picture (a book cover, a scanned card that fills it) stays as it is
+    var pic = 0; var paper = 0; for (k in img.indices) { if (img[k]) pic++ else if (paperBlk[k]) paper++ }
+    if (pic * 100 >= bw * bh * 70 && paper * 100 <= bw * bh * 12) return
     val src = img.copyOf() // close one-block holes inside photos
     for (by in 1 until bh - 1) for (bx in 1 until bw - 1) if (!src[by * bw + bx]) {
         val k = by * bw + bx
@@ -399,7 +408,7 @@ fun smartInvert(b: Bitmap) {
             val bx = x / bs
             val c0 = px[y * w + x]
             // paper inside a picture's box (the corners round a circle): not a part of the picture
-            val paperHere = img[by * bw + bx] && paperBlk[by * bw + bx] && run { val r = c0 shr 16 and 255; val g = c0 shr 8 and 255; val b2 = c0 and 255; minOf(r, g, b2) > 215 && maxOf(r, g, b2) - minOf(r, g, b2) < 26 }
+            val paperHere = img[by * bw + bx] && corner[by * bw + bx] && run { val r = c0 shr 16 and 255; val g = c0 shr 8 and 255; val b2 = c0 and 255; minOf(r, g, b2) > 215 && maxOf(r, g, b2) - minOf(r, g, b2) < 26 }
             if (paperHere) { px[y * w + x] = (c0 and 0xFF000000.toInt()); continue }
             val isImg = img[by * bw + bx]
             var keep = 0 // 0..3: how much of the original shows (photo edge feather)

@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PCard
@@ -86,6 +85,7 @@ internal fun SignScreen(m: TcModel) {
 
     LaunchedEffect(Unit) {
         var still = 0
+        var idle = 0
         while (true) {
             w.sign(STEP_JS) { r ->
                 val s = signStep(r)
@@ -103,6 +103,9 @@ internal fun SignScreen(m: TcModel) {
                 val c = KbOtp.fresh()
                 if (c != null && c != tried && KbOtp.at >= asked - 5_000 && sent.isEmpty()) { tried = c; KbOtp.spent(); sendCode(c) }
             }
+            // nothing to draw for a while (the page went elsewhere, or answers nothing): the page itself is shown
+            if (sent.isNotEmpty() || step.kind.isEmpty()) idle++ else idle = 0
+            if (idle > 40 && !w.failed && w.shown != "gsb-check") { idle = 0; w.stuck() }
             delay(600)
         }
     }
@@ -110,7 +113,6 @@ internal fun SignScreen(m: TcModel) {
     Column(Modifier.fillMaxSize().background(T.bg).zIndex(2f)) {
         PkBar(tr("e-Devlet sign-in", "e-Devlet girişi"), { w.back() }, w.host) {
             PkTap(tr("The page itself", "Sayfanın kendisi"), onClick = { w.pageOnly = true }) { PkIcon(R.drawable.tcmini_ic_web, T.text, 22.dp) }
-            ExtraLookIcon()
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Badge(when (step.kind) { "wait" -> R.drawable.tcmini_ic_phone; "code" -> R.drawable.tcmini_ic_code; else -> R.drawable.tcmini_ic_person })

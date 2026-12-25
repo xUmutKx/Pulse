@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -71,10 +72,38 @@ internal object NativeShelf {
     @JvmStatic external fun rotate(h: Long, d: Float)
     @JvmStatic external fun openCase(h: Long)
     @JvmStatic external fun closeCase(h: Long)
+    @JvmStatic external fun setRoom(h: Long, back: Int, shelf: Int, light: Int, stand: Int, lite: Boolean, r: Float, g: Float, b: Float)
 }
 
-private const val ART_W = 256
-private const val ART_H = 384
+// the size of a box's printed pictures: finer ones on phones with memory to spare
+private var ART_W = 256
+private var ART_H = 384
+
+/** How the 3D shelf looks: the backdrop, the shelf, its lights, how the boxes stand, and the light mode for phones with little memory. Kali starts with its own black and blue room. */
+internal object ShelfRoom {
+    val rev = mutableIntStateOf(0)
+    private fun kali() = com.umutk.pulse.extras.launcher.LauncherPrefs.look == "kali"
+    fun small(c: Context): Boolean = runCatching { val am = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager; val m = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(m); am.isLowRamDevice || m.totalMem < 3_300_000_000L }.getOrDefault(false)
+    fun lite(c: Context) = prefs(c).getBoolean("room.lite", small(c))
+    fun setLite(c: Context, on: Boolean) { prefs(c).edit().putBoolean("room.lite", on).apply(); rev.intValue++ }
+    fun of(c: Context, k: String): Int = prefs(c).getInt("room.$k", if (kali()) when (k) { "back" -> 1; "shelf" -> 3; "light" -> 1; else -> 0 } else when (k) { "shelf" -> 2; "light" -> 1; else -> 0 }).coerceIn(0, names(k).size - 1)
+    fun step(c: Context, k: String, d: Int) { val n = names(k).size; prefs(c).edit().putInt("room.$k", (of(c, k) + d + n) % n).apply(); rev.intValue++ }
+    fun names(k: String): List<String> = when (k) {
+        "back" -> listOf(tr("Waves", "Dalgalar"), tr("Hacker room", "Hacker odası"), tr("Gallery", "Galeri"), tr("Space", "Uzay"), tr("Black", "Siyah"))
+        "shelf" -> listOf(tr("None", "Yok"), tr("Wood", "Ahşap"), tr("Glass", "Cam"), tr("Metal", "Metal"), tr("Stone", "Taş"))
+        "light" -> listOf(tr("Even", "Düz"), tr("Cinema", "Sinema"), tr("Neon", "Neon"), tr("Warm", "Sıcak"))
+        else -> listOf(tr("Fan", "Yelpaze"), tr("Spines", "Sırtlar"), tr("Ring", "Halka"), tr("Facing", "Yan yana"))
+    }
+    /** Game Hub opened by itself has not read the launcher's look yet. */
+    fun ready(c: Context) { if (com.umutk.pulse.extras.launcher.LauncherPrefs.look == "material") runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c) } }
+    fun send(c: Context, h: Long) {
+        val lk = com.umutk.pulse.extras.launcher.LauncherPrefs.look
+        val a = if (lk in com.umutk.pulse.extras.launcher.LINUX_LOOKS) com.umutk.pulse.extras.launcher.distro(lk).accent else Color(0xFF2E7DF0)
+        fun lin(v: Float) = Math.pow(v.toDouble(), 2.2).toFloat()
+        // an older renderer without the call simply keeps its own look
+        try { NativeShelf.setRoom(h, of(c, "back"), of(c, "shelf"), of(c, "light"), of(c, "stand"), lite(c), lin(a.red), lin(a.green), lin(a.blue)) } catch (_: UnsatisfiedLinkError) {}
+    }
+}
 
 private fun decode(f: File): Bitmap? = if (f.isFile) runCatching {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -122,23 +151,35 @@ private fun frontOf(c: Context, g: GameRow): Bitmap {
         val icon = c.packageManager.getApplicationIcon(g.pkg)
         val s = ART_W * .5f; icon.setBounds(((ART_W - s) / 2).toInt(), (ART_H * .28f).toInt(), ((ART_W + s) / 2).toInt(), (ART_H * .28f + s).toInt()); icon.draw(cv)
     }
-    p.color = AColor.WHITE; p.textSize = 34f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+    p.color = AColor.WHITE; p.textSize = 34f * ART_W / 256f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
     cv.drawText(g.name.take(18), ART_W / 2f, ART_H * .84f, p)
     return out
 }
 
 /** The back: the game's first screenshot at the top and its name, on the front's own colour. */
 private fun backOf(c: Context, g: GameRow, side: FloatArray): Bitmap {
-    val out = Bitmap.createBitmap(ART_W, ART_H, Bitmap.Config.ARGB_8888)
+    // the spine goes along at the right end of the picture; the renderer finds it by the width
+    val sp = ART_W / 7; val u = ART_W / 256f
+    val out = Bitmap.createBitmap(ART_W + sp, ART_H, Bitmap.Config.ARGB_8888)
     val cv = Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.shader = LinearGradient(0f, 0f, 0f, ART_H.toFloat(), AColor.rgb((side[0] * 140).toInt(), (side[1] * 140).toInt(), (side[2] * 140).toInt()), AColor.rgb((side[0] * 56).toInt(), (side[1] * 56).toInt(), (side[2] * 56).toInt()), Shader.TileMode.CLAMP)
     cv.drawRect(0f, 0f, ART_W.toFloat(), ART_H.toFloat(), p); p.shader = null
-    p.color = AColor.WHITE; p.textSize = 30f; p.isFakeBoldText = true
-    cv.drawText(g.name.take(22), 28f, 56f, p)
+    p.color = AColor.WHITE; p.textSize = 26f * u; p.isFakeBoldText = true
+    cv.drawText(android.text.TextUtils.ellipsize(g.name, android.text.TextPaint(p), ART_W - 40f * u, android.text.TextUtils.TruncateAt.END).toString(), 20f * u, 46f * u, p)
     decode(steamShotFile(c, g.pkg, 0))?.let { s ->
-        val w = ART_W - 56f; val h = w * s.height / s.width
-        cv.drawBitmap(s, null, android.graphics.RectF(28f, 84f, 28f + w, 84f + h), Paint(Paint.FILTER_BITMAP_FLAG))
+        val w = ART_W - 40f * u; val h = w * s.height / s.width
+        cv.drawBitmap(s, null, android.graphics.RectF(20f * u, 66f * u, 20f * u + w, 66f * u + h), Paint(Paint.FILTER_BITMAP_FLAG))
     }
+    // the spine: the game's own colour, a darker cap with its icon, and the name along it
+    val hsv = FloatArray(3); AColor.colorToHSV(AColor.rgb((side[0] * 255).toInt(), (side[1] * 255).toInt(), (side[2] * 255).toInt()), hsv)
+    hsv[1] = (hsv[1] * 1.25f).coerceAtMost(.85f); hsv[2] = hsv[2].coerceIn(.28f, .6f)
+    val x0 = ART_W.toFloat(); val capH = sp * 1.5f
+    p.isFakeBoldText = true; p.color = AColor.HSVToColor(hsv); cv.drawRect(x0, 0f, x0 + sp, ART_H.toFloat(), p)
+    hsv[2] *= .45f; p.color = AColor.HSVToColor(hsv); cv.drawRect(x0, 0f, x0 + sp, capH, p)
+    runCatching { val ic = c.packageManager.getApplicationIcon(g.pkg); val m = sp * .16f; ic.setBounds((x0 + m).toInt(), (capH / 2 - sp / 2f + m).toInt(), (x0 + sp - m).toInt(), (capH / 2 + sp / 2f - m).toInt()); ic.draw(cv) }
+    p.color = AColor.WHITE; p.textSize = sp * .52f
+    val name = android.text.TextUtils.ellipsize(g.name, android.text.TextPaint(p), ART_H - capH - sp * 1.2f, android.text.TextUtils.TruncateAt.END).toString()
+    cv.save(); cv.rotate(90f, x0 + sp / 2f, capH + sp * .5f); cv.drawText(name, x0 + sp / 2f, capH + sp * .5f - (p.ascent() + p.descent()) / 2, p); cv.restore()
     return out
 }
 
@@ -180,7 +221,13 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
         }
     })
 
-    init { holder.addCallback(this) }
+    private var lite = ShelfRoom.lite(c)
+    init { if (!lite) { ART_W = 384; ART_H = 576 } else { ART_W = 256; ART_H = 384 }; holder.addCallback(this) }
+
+    /** The look of the room again; the light mode draws fewer points, half as often. */
+    fun room() { lite = ShelfRoom.lite(context); fit(); post2 { ShelfRoom.send(context, it) } }
+    private fun fit() { if (width > 0) { if (lite) holder.setFixedSize(width * 7 / 10, height * 7 / 10) else holder.setSizeFromLayout() } }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (lite) fit() }
 
     private fun post2(f: (Long) -> Unit) { jobs.add(f) }
     /** The middle box leaves the shelf towards you (the renderer animates it), then [done] runs (the game starts); the shelf settles back a moment later. */
@@ -219,7 +266,7 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
                 runCatching {
                     val f = frontOf(ctx, g); val side = average(f); val b = backOf(ctx, g, side)
                     val fd = rgba(f); val bd = rgba(b); f.recycle(); b.recycle()
-                    post2 { h -> NativeShelf.setBox(h, i, fd, ART_W, ART_H, bd, ART_W, ART_H, side[0], side[1], side[2]) }
+                    post2 { h -> NativeShelf.setBox(h, i, fd, ART_W, ART_H, bd, ART_W + ART_W / 7, ART_H, side[0], side[1], side[2]) }
                 }
             }
         }
@@ -244,10 +291,12 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
         thread = Thread {
             handle = NativeShelf.create(surface, sw, sh)
             if (handle == 0L) { run = false; return@Thread }
+            ShelfRoom.send(context, handle)
             ensureWindow(0)
             var last = System.nanoTime(); var lastSel = -1
             while (run) {
                 while (true) { val j = jobs.poll() ?: break; j(handle) }
+                if (lite) { val spent = (System.nanoTime() - last) / 1_000_000; if (spent < 32) Thread.sleep(32 - spent) }
                 val now = System.nanoTime(); val dt = (now - last) / 1e9f; last = now
                 if (!NativeShelf.frame(handle, dt)) { Thread.sleep(50) }
                 launchCb?.let { cb -> if (NativeShelf.launchDone(handle)) { launchCb = null; ui.post(cb); ui.postDelayed({ post2 { NativeShelf.cancelLaunch(it) } }, 1500) } }
@@ -265,11 +314,14 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
 @Composable
 internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onSettings: () -> Unit = {}) {
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    remember { ShelfRoom.ready(ctx0) }
     // opens on the game played last
     val first = remember { lastGame(ctx0)?.let { p -> games.indexOfFirst { it.pkg == p } }?.coerceAtLeast(0) ?: 0 }
     var sel by remember { mutableIntStateOf(first) }
     var view by remember { mutableStateOf<NativeShelfView?>(null) }
     var searching by remember { mutableStateOf(false) }
+    var dressing by remember { mutableStateOf(false) }
+    LaunchedEffect(ShelfRoom.rev.intValue) { if (ShelfRoom.rev.intValue > 0) view?.room() }
     var query by remember { mutableStateOf("") }
     val shown = remember(games, query) { if (query.isBlank()) games else games.filter { it.name.contains(query, true) } }
     LaunchedEffect(shown) { view?.setGames(shown) }
@@ -305,6 +357,7 @@ internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifi
                 pill("search", searching) { searching = !searching; if (!searching) query = "" }
                 pill("info") { g?.let { onDetails(it.pkg) } }
                 pill("refresh", view?.flipped == true) { view?.flip() }
+                pill("palette", dressing) { dressing = !dressing }
                 pill("menu") { onSettings() }
             }
             if (searching) androidx.compose.foundation.text.BasicTextField(query, { query = it; sel = 0 }, singleLine = true,
@@ -318,7 +371,32 @@ internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifi
             androidx.compose.foundation.layout.Spacer(Modifier.weight(.30f))
             Box(Modifier.padding(bottom = 18.dp).androidx_clickable { play() }) { FluentIcon("play", Color.White, 40.dp) }
         }
+        androidx.activity.compose.BackHandler(enabled = dressing) { dressing = false }
+        androidx.compose.animation.AnimatedVisibility(dressing, Modifier.align(Alignment.BottomCenter), enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) { ShelfRoomPanel() }
     }
 }
 
 private fun Modifier.androidx_clickable(f: () -> Unit): Modifier = this.then(Modifier.clickable { f() })
+
+/** The shelf's own look, changed while it is seen: one row for each part, the arrows go through its kinds. */
+@Composable
+private fun ShelfRoomPanel() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val rev = ShelfRoom.rev.intValue
+    Column(Modifier.fillMaxWidth().background(Color(0xF2000000), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+        .border(1.dp, Color(0x33FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        @Composable fun line(icon: String, title: String, value: String, back: () -> Unit, next: () -> Unit) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                FluentIcon(icon, Color.White, 20.dp)
+                Text(title, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                Box(Modifier.size(40.dp).androidx_clickable(back), contentAlignment = Alignment.Center) { Box(Modifier.graphicsLayer { rotationZ = 90f }) { FluentIcon("chevron", Color.White, 18.dp) } }
+                Text(value, color = Color.White, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.size(width = 104.dp, height = 22.dp), maxLines = 1)
+                Box(Modifier.size(40.dp).androidx_clickable(next), contentAlignment = Alignment.Center) { Box(Modifier.graphicsLayer { rotationZ = -90f }) { FluentIcon("chevron", Color.White, 18.dp) } }
+            }
+        }
+        val parts = remember(rev) { listOf(Triple("back", "image", tr("Backdrop", "Arka plan")), Triple("shelf", "table", tr("Shelf", "Raf")), Triple("light", "light", tr("Lights", "Işıklar")), Triple("stand", "apps", tr("Boxes", "Kutular"))) }
+        parts.forEach { (k, ic, t) -> line(ic, t, ShelfRoom.names(k)[ShelfRoom.of(c, k)], { ShelfRoom.step(c, k, -1) }, { ShelfRoom.step(c, k, 1) }) }
+        val lite = ShelfRoom.lite(c)
+        line("speed", tr("Light mode", "Hafif mod"), if (lite) tr("On", "Açık") else tr("Off", "Kapalı"), { ShelfRoom.setLite(c, !lite) }, { ShelfRoom.setLite(c, !lite) })
+    }
+}

@@ -13,7 +13,8 @@ internal class SFlyover(val p: FloatArray, val s: FloatArray, val w: Float, var 
     private var x0 = p[0]; private var x1 = p[0]; private var y0 = p[1]; private var y1 = p[1]
     init { for (i in 0 until p.size / 2) { x0 = min(x0, p[i * 2]); x1 = max(x1, p[i * 2]); y0 = min(y0, p[i * 2 + 1]); y1 = max(y1, p[i * 2 + 1]) } }
     /** How high the road is, [d] metres along it: flat between [from] and [to], sloping down over [up] before and [down] after. */
-    fun high(d: Float): Float { val t = when { d < from -> 1f - (from - d) / up; d > to -> 1f - (d - to) / down; else -> 1f }.coerceIn(0f, 1f); return HIGH * t * t * (3 - 2 * t) }
+    fun high(d: Float): Float { val t = when { d < from -> 1f - (from - d) / up; d > to -> 1f - (d - to) / down; else -> 1f }.coerceIn(0f, 1f); return top * t * t * (3 - 2 * t) }
+    /** Its height in the middle; more where it goes over another bridge. */ var top = HIGH
     /** The nearest point of it to x, y: how far to the side, how far along, and which way it runs there. */
     fun find(x: Float, y: Float, o: FloatArray): Boolean {
         if (x < x0 - w || x > x1 + w || y < y0 - w || y > y1 + w) return false
@@ -128,6 +129,16 @@ internal class SFlyovers(val all: List<SFlyover>) {
                     for (i in 0 until p.size / 2 - 1) { if (s[i + 1] >= c) { val t = (c - s[i]) / (s[i + 1] - s[i]).coerceAtLeast(.01f); px = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t; py = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t; break } }
                     if (d.find(px, py, x) && d.high(x[1]) > 1f) { d.from = min(d.from, x[1] - flat); d.to = max(d.to, x[1] + flat); return }
                 }
+                // two bridges never run into each other: what goes on along the same line is one longer bridge, what crosses goes over the other
+                var q = max(0f, c - flat - up); val stop = min(len, c + flat + down); var i = 0
+                while (q <= stop) { while (i < s.size - 2 && s[i + 1] < q) i++; val l = (s[i + 1] - s[i]).coerceAtLeast(.01f); val t = ((q - s[i]) / l).coerceIn(0f, 1f); val ux = (p[i * 2 + 2] - p[i * 2]) / l; val uy = (p[i * 2 + 3] - p[i * 2 + 1]) / l; val x1 = p[i * 2] + ux * l * t; val y1 = p[i * 2 + 1] + uy * l * t; val mine = deck.high(q)
+                    if (mine > .05f) for (d in out) if (d.find(x1, y1, x) && d.high(x[1]) > .05f) { if (abs(ux * x[2] + uy * x[3]) > .8f) { if (x[0] > 3f) continue
+                                // the same road: its bridge reaches on as far as this crossing, when the crossing lies on it
+                                val e = FloatArray(6); var px = p[0]; var py = p[1]; for (k in 0 until s.size - 1) if (s[k + 1] >= c) { val v = (c - s[k]) / (s[k + 1] - s[k]).coerceAtLeast(.01f); px = p[k * 2] + (p[k * 2 + 2] - p[k * 2]) * v; py = p[k * 2 + 1] + (p[k * 2 + 3] - p[k * 2 + 1]) * v; break }
+                                val end = d.s[d.s.size - 1]; if (d.find(px, py, e) && e[0] < 3f && e[1] - flat > 16f && end - e[1] - flat > 16f) { d.from = min(d.from, e[1] - flat); d.to = max(d.to, e[1] + flat); d.up = min(SFlyover.RAMP, d.from); d.down = min(SFlyover.RAMP, end - d.to) }; return }
+                            // across another one: over it where both are high and the ramps are long enough, else it is left out
+                            if (mine < 3f || d.high(x[1]) < 3f || up < 30f || down < 30f || d.top > SFlyover.HIGH) return; deck.top = max(deck.top, d.top + SFlyover.HIGH) }
+                    q += 2.5f }
                 out += deck
             }
             for (a in cars) {

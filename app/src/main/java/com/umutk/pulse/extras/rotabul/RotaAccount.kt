@@ -60,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.ExtraLookRow
 import com.umutk.pulse.PRadio
 import com.umutk.pulse.PSlider
@@ -89,7 +88,7 @@ private fun VaultNote() {
 @Composable
 internal fun AccountScreen(back: () -> Unit) {
     val pax = Store.defaultPax()
-    RPage(tr("Account", "Hesap"), onBack = back, actions = { ExtraLookIcon() }) {
+    RPage(tr("Account", "Hesap"), onBack = back) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

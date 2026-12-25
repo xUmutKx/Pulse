@@ -99,11 +99,12 @@ internal enum class Distro(val id: String, val en: String, private val bg0: Colo
     private val kde get() = id == "kali" && LauncherPrefs.lxStr("kaliDesk", "xfce") == "kde"
     /** Kali on Xfce wears the theme picked in Appearance: one of nine colours, dark or light. */
     private val xf get() = id == "kali" && !kde
-    val bg get() = if (kde) Plasma.well else if (xf && KaliConf.light()) Color.White else bg0
-    val panel get() = if (kde) Plasma.bg else if (xf) KaliConf.title else panel0
-    val accent get() = if (kde) Plasma.hi else if (xf) KaliConf.accent else accent0
-    val text get() = if (kde) Color.White else if (xf && KaliConf.light()) Color(0xFF454850) else text0
-    val sub get() = if (xf && KaliConf.light()) Color(0xFF7A7F87) else sub0
+    private val mix get() = LinuxMix.of(id)
+    val bg get() = mix?.down(.35f) ?: if (kde) Plasma.well else if (xf && KaliConf.light()) Color.White else bg0
+    val panel get() = mix?.let { if (gnome) Color.Black else it.base } ?: if (kde) Plasma.bg else if (xf) KaliConf.title else panel0
+    val accent get() = mix?.let { LinuxMix.accent(it) } ?: if (kde) Plasma.hi else if (xf) KaliConf.accent else accent0
+    val text get() = if (mix != null) Color(0xFFF2F2F2) else if (kde) Color.White else if (xf && KaliConf.light()) Color(0xFF454850) else text0
+    val sub get() = mix?.up(.55f) ?: if (xf && KaliConf.light()) Color(0xFF7A7F87) else sub0
 }
 
 internal fun distro(id: String) = Distro.values().first { it.id == id }
@@ -151,6 +152,8 @@ object LinuxWalls {
     }
 
     fun bitmap(c: Context, id: String, land: Boolean, maxSide: Int, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1)): ImageBitmap? = runCatching {
+        // a mix paints its own; the small pictures of the picker stay the distribution's
+        if (maxSide > 300) LinuxMix.wall(c, id, land, maxSide)?.let { return it }
         val f = file(c, id, land, i).takeIf { it.isFile } ?: file(c, id, !land, i).takeIf { it.isFile } ?: return null
         val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, b)

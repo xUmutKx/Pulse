@@ -52,6 +52,7 @@ object MapCustom3d {
     const val FROM = 14.4f
 
     private var empty: Style? = null
+    private var dressed: Any? = null; private var dressedAs = ""
 
     fun clear(s: Style) {
         MapSources.boxes(s, false)
@@ -86,7 +87,7 @@ object MapCustom3d {
         s.light?.apply { setAnchor(org.maplibre.android.style.layers.Property.ANCHOR_MAP); setPosition(org.maplibre.android.style.light.Position(1.4f, az, if (night) 35f else (90f - Math.toDegrees(kotlin.math.asin(v[2].coerceIn(-1f, 1f)).toDouble()).toFloat()).coerceIn(22f, 66f)))
             setColor(if (night) 0xFFC4D2FF.toInt() else android.graphics.Color.rgb(255, (250 - 34 * low).toInt(), (240 - 78 * low).toInt())); setIntensity(if (night) .38f else .62f) } }
 
-    internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City, lit: Boolean = night) {
+    internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City, lit: Boolean = night, light: Boolean = false) {
         val small = small(ctx)
         val sfx = if (night) "_n" else ""
         val pictures = s.getImage("pv0_0$sfx") != null
@@ -100,7 +101,7 @@ object MapCustom3d {
             val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")
-            val budget = if (small) 4000 else 11500
+            val budget = if (small) 3200 else if (light) 4500 else 8000
             // parked cars are rare; street trees stand in most of the other places
             c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, if (Map3d.enabled["car"] != false) (Map3d.density["car"] ?: 45) * 6 / 100 else 0, if (small) 3 else 8, if (small) 2 else 6, if (small) 110 else 320)
             c.bigRoofs(people, cars, budget / 3)
@@ -113,8 +114,11 @@ object MapCustom3d {
         }
         val walls = s.getLayer(WALLS) as? FillExtrusionLayer ?: return
         // the pictures of the walls, or their plain colours when the textures are off
+        // once for each style: setting them again makes every wall anew
+        val dress = "$pictures$night"
+        if (dressed !== walls || dressedAs != dress) { dressed = walls; dressedAs = dress
         if (pictures) walls.setProperties(PropertyFactory.fillExtrusionPattern(Expression.get("p")))
-        else walls.setProperties(PropertyFactory.fillExtrusionColor(MapSources.wallColours(Expression.toNumber(Expression.get("w")), night)))
+        else walls.setProperties(PropertyFactory.fillExtrusionColor(MapSources.wallColours(Expression.toNumber(Expression.get("w")), night))) }
         empty = null
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(plan[0])
         (s.getSource(WALLS) as? GeoJsonSource)?.setGeoJson(plan[1])

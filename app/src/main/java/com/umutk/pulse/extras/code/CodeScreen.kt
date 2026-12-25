@@ -347,6 +347,10 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
     // the project panel (the folder of the file, on the whole left side) and Pulse AI's bar
     var project by remember { mutableStateOf(false) }
     var ai by remember { mutableStateOf(false) }
+    // finding one's way: the open strip (see CodeNavBar), the name it is about, more than one declaration of it
+    var nav by remember(src) { mutableStateOf(0) }
+    var navWord by remember(src) { mutableStateOf("") }
+    var navHits by remember(src) { mutableStateOf(emptyList<CodeNav.Hit>()) }
 
     LaunchedEffect(src) {
         val t = withContext(Dispatchers.IO) { src.read() }
@@ -374,6 +378,15 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
         matches = ed.searcher.matchedPositionCount.let { n -> if (n > 0) "${ed.searcher.currentMatchedPositionIndex + 1}/$n" else "0" }
     }
 
+    // a file opened from a place in another one: the editor goes to that line once it is there
+    LaunchedEffect(src, text) {
+        val j = CodeNav.jump ?: return@LaunchedEffect
+        if (text == null || j.first != File(src.path, src.name).path) return@LaunchedEffect
+        CodeNav.jump = null
+        kotlinx.coroutines.delay(350)
+        h.ed?.let { CodeNav.go(it, j.second) }
+    }
+
     // inside a window of the desktop the editor is drawn in that window; anywhere else it takes the whole screen
     val inWin = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null
     var langMenu by remember { mutableStateOf(false) }
@@ -387,6 +400,17 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
         val root = projectRoot ?: src.path.takeIf { it.isNotEmpty() }?.let { File(it) }
         LaunchedEffect(docked) { if (docked && root != null) project = true }
         fun pick(f: File) { project = false; if (f.path != here) { if (h.dirty) save { onOpen?.invoke(f) } else onOpen?.invoke(f) } }
+        fun unfold() { h.ed?.let { ed -> h.quiet { PulseCode.unfoldAll(ed, h.folds) } } }
+        fun strip(mode: Int) { val ed = h.ed ?: return; unfold(); val w = CodeNav.word(ed); if (nav == mode) { nav = 0; return }; if (mode == 3 && w.isEmpty()) { note = tr("No name here", "Burada ad yok"); return }; navWord = w; navHits = emptyList(); if (mode == 3) editing = true; nav = mode }
+        /** To where the name under the cursor is declared: in this file, else in the project. */
+        fun declaration() { val ed = h.ed ?: return; unfold(); val w = CodeNav.word(ed); if (w.isEmpty()) { note = tr("No name here", "Burada ad yok"); return }; val t = ed.text.toString()
+            scope.launch {
+                var l = withContext(Dispatchers.Default) { CodeNav.definition(t, w, null) }
+                if (l.isEmpty() && root != null && onOpen != null) l = withContext(Dispatchers.IO) { CodeNav.files(root).filter { it.path != here }.flatMap { f -> CodeNav.definition(CodeNav.read(f), w, f) }.take(200) }
+                val one = l.singleOrNull()
+                when { l.isEmpty() -> note = tr("Not found", "Bulunamadı"); one == null -> { navWord = w; navHits = l; nav = 4 }
+                    one.file == null -> CodeNav.go(ed, one); else -> { CodeNav.jump = one.file.path to one; pick(one.file) } }
+            } }
         Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().background(ground).then(if (inWin) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().imePadding())) {
         if (docked && project) ProjectTree(root, here, { pick(it) }, { r -> onProjectRoot?.invoke(r) }, null, Modifier.fillMaxHeight().width((conf.screenWidthDp * .3f).dp))
@@ -434,6 +458,10 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                 ToolIcon(androidx.compose.material.icons.Icons.Outlined.AutoAwesome, ai) { ai = !ai; if (ai && !editing) { h.ed?.let { ed -> h.quiet { PulseCode.unfoldAll(ed, h.folds) } }; editing = true } }
                 ToolIcon(Icons.Outlined.WrapText, wrap) { wrap = !wrap; prefs.edit().putBoolean("wrap", wrap).apply() }
                 ToolIcon(Icons.Outlined.ViewSidebar, mini) { mini = !mini; prefs.edit().putBoolean("minimap", mini).apply() }
+                TopIcon("bullets", accent = nav == 1) { strip(1) }
+                TopIcon("forward") { declaration() }
+                TopIcon("link", accent = nav == 2) { strip(2) }
+                TopIcon("rename", accent = nav == 3) { strip(3) }
                 if (!editing) {
                     ToolIcon(Icons.Outlined.ExpandLess) { h.ed?.let { ed -> h.quiet { if (!PulseCode.foldAtCursor(ed, h.folds)) note = tr("No block here", "Burada blok yok") } } }
                     ToolIcon(Icons.Outlined.UnfoldLess) { h.ed?.let { ed -> h.quiet { PulseCode.foldAll(ed, h.folds) } } }
@@ -461,6 +489,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                 if (t == null) Text(tr("Reading…", "Okunuyor…"), color = T.sub, modifier = Modifier.align(Alignment.Center))
                 else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground, minimap = mini)
             }
+            if (nav != 0) CodeNavBar(h, nav, src.name, root, here, navWord, navHits, editing, if (onOpen != null) ({ f: File -> pick(f) }) else null, { note = it }, { then -> save(then) }) { nav = 0 }
             if (ai) CodeAiBar(h, lang?.label, src.name) { ai = false }
             if (editing) SymbolBar(h)
         }

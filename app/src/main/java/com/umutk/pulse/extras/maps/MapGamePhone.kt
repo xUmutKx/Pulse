@@ -1,0 +1,160 @@
+package com.umutk.pulse.extras.maps
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.tr
+import kotlinx.coroutines.delay
+import kotlin.math.hypot
+
+/** The telephone in the player's hand: a search that takes one to any place on earth, the buses round about, vehicles to send for, a camera, the weather and the hour, the aeroplanes overhead, music and who one is. */
+internal object StreetPhone {
+    private val dim = Color(0x99FFFFFF); private val card = Color(0xFF1C1F24)
+
+    private class App(val id: String, val name: String, val a: Long, val b: Long, val icon: @Composable (Color, Int) -> Unit)
+    private val apps get() = listOf(
+        App("go", tr("Maps", "Haritalar"), 0xFF34A853, 0xFF1E7BD8) { c, s -> PIcon("location", c, s.dp) }, App("bus", tr("Buses", "Otobüsler"), 0xFF14C4B4, 0xFF0A8A94) { c, s -> MapGlyph("bus", c, s.dp) }, App("car", tr("Garage", "Garaj"), 0xFFF2873A, 0xFFD0451E) { c, s -> MapGlyph("car", c, s.dp) },
+        App("cam", tr("Camera", "Kamera"), 0xFF6A7280, 0xFF2B3038) { c, s -> PIcon("camera", c, s.dp) }, App("sky", tr("Weather", "Hava"), 0xFF56B7F2, 0xFF2A6BD8) { c, s -> MapGlyph("sun", c, s.dp) }, App("time", tr("Clock", "Saat"), 0xFF2A2D34, 0xFF08090B) { c, s -> PIcon("clock", c, s.dp) },
+        App("fly", tr("Planes", "Uçaklar"), 0xFF7A8CF0, 0xFF3E48B8) { c, s -> MapGlyph("plane", c, s.dp) }, App("song", tr("Music", "Müzik"), 0xFFF0567A, 0xFFB01E5A) { c, s -> PIcon("music", c, s.dp) }, App("who", tr("Character", "Karakter"), 0xFFB57AE8, 0xFF6E3AB0) { c, s -> PIcon("person", c, s.dp) })
+
+    /** The telephone comes up from the lower right corner; the street stays free to walk and look round in. Lying screens turn it on its side. */
+    @Composable
+    fun BoxScope.Phone(g: StreetPlay, at: Pair<Double, Double>, go: (Double, Double) -> Unit, close: () -> Unit) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        var page by remember { mutableStateOf("") }; val lies = maxWidth > maxHeight; val up = remember { androidx.compose.animation.core.Animatable(1f) }; LaunchedEffect(Unit) { up.animateTo(0f, androidx.compose.animation.core.spring(.82f, 380f)) }
+        androidx.activity.compose.BackHandler { if (page.isEmpty()) close() else page = "" }
+        val w = if (lies) minOf(440.dp, maxWidth * .56f) else minOf(278.dp, maxWidth * .8f); val h = if (lies) minOf(262.dp, maxHeight - 24.dp) else minOf(548.dp, maxHeight - 90.dp)
+        Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 14.dp, bottom = 12.dp).graphicsLayer { translationY = up.value * (size.height + 60f); rotationZ = up.value * 9f }.size(w, h).clip(RoundedCornerShape(34.dp)).background(Color(0xFF05060A)).border(2.5.dp, Brush.linearGradient(listOf(Color(0xFF7A808A), Color(0xFF24272C), Color(0xFF5A6068))), RoundedCornerShape(34.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } }.padding(6.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF2B3F78), Color(0xFF5A2A6A), Color(0xFF14101E))))) {
+            Column(Modifier.weight(1f).fillMaxWidth().background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11))) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { g.tick; val t = if (g.set.hour >= 0) g.set.hour else g.hourNow
+                    Text("%02d:%02d".format(t.toInt() % 24, (t % 1 * 60).toInt()), color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Box(Modifier.size(9.dp).clip(CircleShape).background(Color.Black)); Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { PIcon("wifi", Color.White, 14.dp) } }
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { when (page) {
+                    "" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (lies) 10.dp else 18.dp, Alignment.CenterVertically)) { for (r in apps.chunked(if (lies) 5 else 3)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        for (a in r) Column(Modifier.width(66.dp).clip(RoundedCornerShape(14.dp)).clickable { page = a.id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Box(Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(a.a), Color(a.b)))), contentAlignment = Alignment.Center) { a.icon(Color.White, 28) }; Text(a.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        repeat((if (lies) 5 else 3) - r.size) { Box(Modifier.width(66.dp)) } } }
+                    "go" -> Search(g, at) { la, lo -> close(); go(la, lo) }
+                    "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); else -> Who(g) } } }
+            Box(Modifier.fillMaxWidth().background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11)).clickable { if (page.isEmpty()) close() else page = "" }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(104.dp, 4.5.dp).clip(CircleShape).background(Color.White)) }
+        }
+    }
+
+    @Composable private fun Line(onClick: () -> Unit, c: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = c)
+
+    @Composable private fun Search(g: StreetPlay, at: Pair<Double, Double>, go: (Double, Double) -> Unit) {
+        var q by remember { mutableStateOf("") }; var found by remember { mutableStateOf<List<Place>?>(null) }; var busy by remember { mutableStateOf(false) }
+        LaunchedEffect(q) { if (q.trim().length < 2) { found = null; busy = false; return@LaunchedEffect }; busy = true; delay(450); found = try { MapProviders.search(q.trim(), at.first + g.y / g.ky, at.second + g.x / g.kx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }; busy = false }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().clip(CircleShape).background(card).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) { PIcon("search", dim, 17.dp)
+                BasicTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = SolidColor(Color.White), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), decorationBox = { f -> Box { if (q.isEmpty()) Text(tr("Search a place", "Yer ara"), color = dim, fontSize = 14.sp); f() } })
+                if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp) else if (q.isNotEmpty()) Box(Modifier.size(18.dp).clickable { q = "" }, contentAlignment = Alignment.Center) { PIcon("close", dim, 15.dp) } }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val l = found?.map { Triple(it.name, it.detail, it.lat to it.lon) } ?: if (q.isBlank()) FAMED else emptyList()
+                for ((name, about, p) in l) Line({ go(p.first, p.second) }) { PIcon("location", Color(0xFFFF6B5E), 19.dp); Column(Modifier.weight(1f)) { Text(name, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (about.isNotBlank()) Text(about, color = dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                if (found?.isEmpty() == true && !busy) Text(tr("Nothing found", "Bulunamadı"), color = dim, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) } }
+    }
+
+    @Composable private fun Stops(g: StreetPlay, close: () -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // the lines that drive here now, to get on at once
+        val lines = g.life.boards.distinct(); for ((label, toward) in lines.take(6)) Line({ close(); g.ask { if (!g.tourOn(label, toward)) g.tour() } }) { LineBadge(label, "bus"); Text(toward, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        val w = g.world; val near = remember(w) { w?.stops?.distinctBy { it.name.ifBlank { "${it.x}" } + (it.x / 40).toInt() }?.sortedBy { hypot(it.x - g.x, it.y - g.y) }?.take(14) ?: emptyList() }
+        if (near.isEmpty() && lines.isEmpty()) Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { MapGlyph("bus", dim, 40.dp) }
+        for (s in near) Line({ g.stop = s; close() }) { Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF0FB5B8)), contentAlignment = Alignment.Center) { MapGlyph("bus", Color.White, 19.dp) }
+            Column(Modifier.weight(1f)) { Text(s.name.ifBlank { tr("Bus stop", "Otobüs durağı") }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${hypot(s.x - g.x, s.y - g.y).toInt()} m", color = dim, fontSize = 11.sp) }
+            Box(Modifier.size(34.dp).clip(CircleShape).clickable { close(); g.ask { if (!g.indoors && !g.driving && !g.riding) { g.x = s.x + s.nx * 1.4f; g.y = s.y + s.ny * 1.4f } } }, contentAlignment = Alignment.Center) { MapGlyph("walk", Color(0xFF7CC4FF), 20.dp) } }
+    }
+
+    private val PAINTS = intArrayOf(0xF2F2F0, 0x17181B, 0xB3262A, 0x1F4F9C, 0x2E6B4A, 0xE8A72A, 0x8A9099, 0x6A3A8A)
+    /** Sends for a vehicle: it stands on the nearest road a moment later. */
+    @Composable private fun Garage(g: StreetPlay, lies: Boolean, close: () -> Unit) { var paint by remember { mutableIntStateOf(0) }; val kinds = listOf(StreetShapes.SEDAN to tr("Saloon", "Sedan"), StreetShapes.HATCH to tr("Hatchback", "Hatchback"), StreetShapes.SUV to "SUV", StreetShapes.VAN to tr("Van", "Minibüs"), StreetShapes.OLD to tr("Classic", "Klasik"), StreetShapes.TAXI to tr("Taxi", "Taksi"), StreetShapes.BUS to tr("Bus", "Otobüs"), StreetShapes.TRUCK to tr("Lorry", "Kamyon"), StreetShapes.SCOOTER to tr("Scooter", "Scooter"), StreetShapes.BIKE to tr("Bicycle", "Bisiklet"), StreetShapes.MOTO to tr("Motorcycle", "Motosiklet"))
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { PAINTS.forEachIndexed { i, c -> Box(Modifier.size(25.dp).clip(CircleShape).background(Color(0xFF000000 or c.toLong())).border(if (i == paint) 2.5.dp else 1.dp, if (i == paint) Color.White else Color(0x55FFFFFF), CircleShape).clickable { paint = i }) } }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (r in kinds.chunked(if (lies) 2 else 1)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for ((t, n) in r) Box(Modifier.weight(1f)) { Line({ close(); g.ask { g.bring(t, PAINTS[paint]) } }) { if (t == StreetShapes.BIKE || t == StreetShapes.SCOOTER || t == StreetShapes.MOTO) MapGlyph("bike", Color(0xFFFFA35A), 22.dp) else MapGlyph(if (t == StreetShapes.BUS) "bus" else "car", Color(0xFFFFA35A), 22.dp); Text(n, color = Color.White, fontSize = 13.5.sp, maxLines = 1) } }; if (r.size == 1 && lies) Box(Modifier.weight(1f)) } } } }
+
+    /** The picture of the street as it is on the screen, without the buttons; it is kept in Pictures/Pulse. */
+    @Composable private fun Cam(g: StreetPlay) { val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext; var last by remember { mutableStateOf<android.graphics.Bitmap?>(null) }; var flash by remember { mutableStateOf(false) }; LaunchedEffect(flash) { if (flash) { delay(90); flash = false } }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (flash) Color.White else Color.Black), contentAlignment = Alignment.Center) { last?.let { b -> if (!flash) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit) } ?: PIcon("camera", dim, 40.dp) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) { Box(Modifier.size(42.dp).clip(CircleShape).background(card).clickable { g.set.first = !g.set.first; g.set.keep() }, contentAlignment = Alignment.Center) { PIcon("person", Color.White, 20.dp) }
+                Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White).clickable { flash = true; g.shot = { w, h -> val b = grab(w, h); Thread { keep(ctx, b); last = b }.start() } }.padding(4.dp).border(2.dp, Color.Black, CircleShape)); Box(Modifier.size(42.dp)) } } }
+    /** The screen's points, turned the right way up. Only on the picture's own thread. */
+    private fun grab(w: Int, h: Int): android.graphics.Bitmap { val b = java.nio.ByteBuffer.allocateDirect(w * h * 4).order(java.nio.ByteOrder.nativeOrder()); android.opengl.GLES20.glPixelStorei(android.opengl.GLES20.GL_PACK_ALIGNMENT, 1); android.opengl.GLES20.glReadPixels(0, 0, w, h, android.opengl.GLES20.GL_RGBA, android.opengl.GLES20.GL_UNSIGNED_BYTE, b); val raw = ByteArray(w * h * 4); b.get(raw); val o = IntArray(w * h)
+        for (y in 0 until h) { var i = (h - 1 - y) * w * 4; for (x in 0 until w) { o[y * w + x] = -0x1000000 or ((raw[i].toInt() and 255) shl 16) or ((raw[i + 1].toInt() and 255) shl 8) or (raw[i + 2].toInt() and 255); i += 4 } }; return android.graphics.Bitmap.createBitmap(o, w, h, android.graphics.Bitmap.Config.ARGB_8888) }
+    private fun keep(ctx: android.content.Context, b: android.graphics.Bitmap) = runCatching { val name = "Pulse_street_${System.currentTimeMillis()}.jpg"
+        if (android.os.Build.VERSION.SDK_INT >= 29) { val v = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg"); put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Pulse") }; ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)?.let { u -> ctx.contentResolver.openOutputStream(u)?.use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 93, it) } } }
+        else { val d = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "Pulse").apply { mkdirs() }; val f = java.io.File(d, name); f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 93, it) }; android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.path), null, null) }; Unit }
+
+    @Composable private fun Sky(g: StreetPlay, lies: Boolean) { var n by remember { mutableIntStateOf(g.set.sky) }; val l = listOf(Triple(-1, "globe", tr("Now", "Şu an")), Triple(0, "sun", tr("Clear", "Açık")), Triple(1, "cloud", tr("Cloudy", "Bulutlu")), Triple(2, "rain", tr("Rain", "Yağmur")), Triple(3, "snow", tr("Snow", "Kar")), Triple(4, "air", tr("Fog", "Sis")), Triple(5, "bolt", tr("Storm", "Fırtına")))
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (r in l.chunked(if (lies) 4 else 2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((i, ic, t) in r) Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if (n == i) Color(0xFF2F7BEA) else card).clickable { n = i; g.set.sky = i; g.set.keep() }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) { if (ic == "bolt") PIcon("bolt", Color.White, 27.dp) else if (ic == "snow") Flake() else MapGlyph(ic, Color.White, 27.dp); Text(t, color = Color.White, fontSize = 12.5.sp, maxLines = 1) }; repeat((if (lies) 4 else 2) - r.size) { Box(Modifier.weight(1f)) } } } }
+
+    @Composable private fun Flake() = androidx.compose.foundation.Canvas(Modifier.size(27.dp)) { val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2); val r = size.width * .42f; for (i in 0 until 6) { val a = i * 1.0472f; fun p(k: Float, t: Float): androidx.compose.ui.geometry.Offset { return androidx.compose.ui.geometry.Offset(c.x + kotlin.math.sin(a + t) * r * k, c.y - kotlin.math.cos(a + t) * r * k) }
+        drawLine(Color.White, c, p(1f, 0f), 4f, androidx.compose.ui.graphics.StrokeCap.Round); for (t in floatArrayOf(-.32f, .32f)) drawLine(Color.White, p(.55f, 0f), p(.85f, t), 4f, androidx.compose.ui.graphics.StrokeCap.Round) } }
+
+    @Composable private fun Clock(g: StreetPlay) { var n by remember { mutableFloatStateOf(g.set.hour) }; g.tick; val t = if (n >= 0f) n else g.hourNow
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+            androidx.compose.foundation.Canvas(Modifier.weight(1f, false).size(170.dp)) { val r = size.minDimension / 2; val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2); fun p(a: Float, k: Float): androidx.compose.ui.geometry.Offset { return androidx.compose.ui.geometry.Offset(c.x + r * k * kotlin.math.sin(a * 6.28318f), c.y - r * k * kotlin.math.cos(a * 6.28318f)) }
+        drawCircle(Color(0xFF1C1F24), r, c); for (i in 0 until 60) drawLine(if (i % 5 == 0) Color.White else Color(0x55FFFFFF), p(i / 60f, .95f), p(i / 60f, if (i % 5 == 0) .84f else .91f), if (i % 5 == 0) 5f else 2f, androidx.compose.ui.graphics.StrokeCap.Round); drawLine(Color.White, c, p(t % 12 / 12f, .5f), 11f, androidx.compose.ui.graphics.StrokeCap.Round); drawLine(Color.White, c, p(t % 1f, .76f), 7f, androidx.compose.ui.graphics.StrokeCap.Round); drawCircle(Color(0xFFFF9F0A), 8f, c) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((v, ic) in listOf(-1f to "clock", 7f to "sunrise", 13f to "sun", 19.3f to "dusk", 23f to "moon")) Box(Modifier.size(42.dp).clip(CircleShape).background(if (n == v) Color(0xFFFF9F0A) else card).clickable { n = v; g.set.hour = v; g.set.keep() }, contentAlignment = Alignment.Center) { if (ic == "clock") PIcon("clock", Color.White, 20.dp) else if (v == 7f || v == 19.3f) Text("${v.toInt()}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) else MapGlyph(ic, Color.White, 20.dp) } }
+            com.umutk.pulse.PSlider(t, { n = it; g.set.hour = it }, 0f..23.98f) { g.set.keep() } } }
+
+    /** The real aeroplanes in the sky here, the nearest first, with the way to look. */
+    @Composable private fun Planes(g: StreetPlay) { var n by remember { mutableIntStateOf(0) }; LaunchedEffect(Unit) { while (true) { delay(1000); n++ } }; n
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { val l = g.fliers.all.sortedBy { hypot(it.x - g.x, it.y - g.y) }; if (l.isEmpty()) Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { MapGlyph("plane", dim, 40.dp) }
+            for (p in l) { val dx = p.at[0] - g.x; val dy = p.at[1] - g.y; val turn = Math.toDegrees(kotlin.math.atan2(dx, dy).toDouble()).toFloat(); Line({ g.ask { g.gaze(turn, Math.toDegrees(kotlin.math.atan2(p.at[2], hypot(dx, dy)).toDouble()).toFloat()); g.fliers.pick(p) } }) { Box(Modifier.graphicsLayer { rotationZ = p.track - g.yaw }) { MapGlyph("plane", Color(0xFF9FB0FF), 22.dp) }; Column(Modifier.weight(1f)) { Text(p.call, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text("${p.h.toInt() / 10 * 10} m   ${(p.speed * 3.6f).toInt()} km/h", color = dim, fontSize = 11.sp, maxLines = 1) }; Text("${(hypot(p.x - g.x, p.y - g.y) / 1000).toInt()} km", color = dim, fontSize = 12.sp) } } } }
+
+    /** Whatever plays music on the phone is told to go on, stop or change. */
+    @Composable private fun Song() { val ctx = androidx.compose.ui.platform.LocalContext.current; val am = remember { ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }; var on by remember { mutableStateOf(am.isMusicActive) }; LaunchedEffect(Unit) { while (true) { delay(700); on = am.isMusicActive } }
+        fun send(k: Int) { for (a in intArrayOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) am.dispatchMediaKeyEvent(android.view.KeyEvent(a, k)) }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) { Box(Modifier.weight(1f, false).size(150.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFFF0567A), Color(0xFF5A1E8A)))), contentAlignment = Alignment.Center) { PIcon("music", Color.White, 64.dp) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { @Composable fun b(s: Int, c: Color, k: Int, d: @Composable () -> Unit) = Box(Modifier.size(s.dp).clip(CircleShape).background(c).clickable { send(k); if (k == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) on = !on }, contentAlignment = Alignment.Center) { d() }
+                b(48, card, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) { PIcon("back", Color.White, 22.dp) }; b(64, Color.White, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) { PIcon(if (on) "pause" else "play", Color.Black, 28.dp) }; b(48, card, android.view.KeyEvent.KEYCODE_MEDIA_NEXT) { PIcon("forward", Color.White, 22.dp) } } } }
+
+    @Composable private fun Who(g: StreetPlay) { var n by remember { mutableIntStateOf(g.set.who) }; fun to(k: Int) { n = Math.floorMod(k, StreetShapes.PEOPLE); g.set.who = n; g.set.keep(); if (g.set.first) g.set.first = false }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) { Box(Modifier.size(104.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) { PIcon("person", Color.White, 54.dp) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) { Box(Modifier.size(50.dp).clip(CircleShape).background(card).clickable { to(n - 1) }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 22.dp) }; Text("${n + 1} / ${StreetShapes.PEOPLE}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); Box(Modifier.size(50.dp).clip(CircleShape).background(card).clickable { to(n + 1) }, contentAlignment = Alignment.Center) { PIcon("forward", Color.White, 22.dp) } } } }
+
+    /** Where one may like to go when nothing is typed yet. */
+    private val FAMED = listOf(Triple("Galata Kulesi", "İstanbul", 41.02505 to 28.97405), Triple("Sultanahmet", "İstanbul", 41.0062 to 28.9760), Triple("Dolmabahçe Sarayı", "İstanbul", 41.0394 to 28.9990), Triple("Haydarpaşa", "İstanbul", 40.9972 to 29.0190), Triple("Tour Eiffel", "Paris", 48.8566 to 2.2968), Triple("Times Square", "New York", 40.7580 to -73.9855), Triple("Piazza Navona", "Roma", 41.8990 to 12.4731), Triple("Shibuya", "Tokyo", 35.6595 to 139.7005), Triple("Tower Bridge", "London", 51.5067 to -.0754), Triple("Dam", "Amsterdam", 52.3731 to 4.8926))
+}

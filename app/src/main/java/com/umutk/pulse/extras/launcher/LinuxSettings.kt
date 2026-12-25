@@ -73,6 +73,7 @@ fun LinuxSettingsManager(start: String = "") {
     class Tile(val id: String, val flat: String, val en: String, val trName: String, val enDesc: String, val trDesc: String)
     val tiles = listOf(
         Tile("look", "settings", "Appearance", "Görünüm", "Distribution, desktop, clock", "Dağıtım, masaüstü, saat"),
+        Tile("mix", "packages", "Linux Mix", "Linux Mix", "Twenty distributions, tools, library", "Yirmi dağıtım, araçlar, kitaplık"),
         Tile("desk", "pictures", "Desktop", "Masaüstü", "Wallpaper and icons", "Duvar kâğıdı ve simgeler"),
         Tile("panel", "desktop", "Panel", "Panel", "Desktop environment, panel and dock", "Masaüstü ortamı, panel ve dok"),
         Tile("ws", "apps", "Workspaces", "Çalışma alanları", "How many desktops", "Kaç masaüstü olacağı"),
@@ -97,8 +98,8 @@ fun LinuxSettingsManager(start: String = "") {
         }
         @Composable fun Page(p: String) {
             when (p) {
-                "" -> if (kaliX) KaliSettingsHome(tiles.filter { it.id in setOf("bird", "sky", "term", "apps", "about") }.map { t ->
-                    KaliExtra(tr(t.en, t.trName), { TilePicture(t, 34.dp) }) { if (t.id == "apps") open("linux:apps", tr("Linux Programs", "Linux Programları")) else page = t.id }
+                "" -> if (kaliX) KaliSettingsHome(tiles.filter { it.id in setOf("mix", "bird", "sky", "term", "apps", "about") }.map { t ->
+                    KaliExtra(tr(t.en, t.trName), { TilePicture(t, 34.dp) }) { if (t.id == "mix") open("linux:mix", "Linux Mix") else if (t.id == "apps") open("linux:apps", tr("Linux Programs", "Linux Programları")) else page = t.id }
                 }) { page = it } else {
                     tiles.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,6 +107,7 @@ fun LinuxSettingsManager(start: String = "") {
                                 Column(Modifier.weight(1f).padding(bottom = 8.dp).clip(RoundedCornerShape(8.dp)).background(tile).clickable {
                                     when (t.id) {
                                         "mouse" -> open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey"))
+                                        "mix" -> open("linux:mix", "Linux Mix")
                                         "apps" -> open("linux:apps", tr("Linux Programs", "Linux Programları"))
                                         else -> page = t.id
                                     }
@@ -199,7 +201,7 @@ fun LinuxSettingsManager(start: String = "") {
                     val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                     val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
                     val rows = listOf(
-                        tr("Distribution", "Dağıtım") to d.en,
+                        tr("Distribution", "Dağıtım") to (LinuxMix.of(look)?.name ?: d.en),
                         tr("Desktop", "Masaüstü") to (lxDesks(d).firstOrNull { it.first == lxDesk(d) }?.second ?: ""),
                         tr("Kernel", "Çekirdek") to ("Linux " + (System.getProperty("os.version") ?: "")),
                         tr("Architecture", "Mimari") to (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
@@ -212,7 +214,7 @@ fun LinuxSettingsManager(start: String = "") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (d == Distro.KALI) KaliPicture("panel-menu.png", 72.dp) { FlatRemixIcon("kali", 72.dp) } else FlatRemixIcon(d.id, 72.dp)
                         Spacer(Modifier.width(14.dp))
-                        Text(d.en, color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(LinuxMix.of(look)?.name ?: d.en, color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(12.dp))
                     rows.forEach { (k, v) ->

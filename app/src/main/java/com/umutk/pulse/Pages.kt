@@ -157,7 +157,10 @@ fun PButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false
         if (t.material) {
             // a tonal button: a soft fill instead of a heavy outline; on a black screen (LocalBlackControls) a thin edge on black, no grey fill
             val black = LocalBlackControls.current
-            Row(modifier.clip(CircleShape).then(if (black) Modifier.border(1.dp, fg.copy(alpha = .28f), CircleShape) else Modifier.background(fg.copy(alpha = if (danger) .12f else .09f)))
+            // Material: the filled tonal button of Material 3, in the secondary container of the palette
+            val m3 = t.id == "material" && !black && !danger && InWinBtnText.current == null
+            val fg = if (m3) MaterialTheme.colorScheme.onSecondaryContainer else fg
+            Row(modifier.clip(CircleShape).then(if (black) Modifier.border(1.dp, fg.copy(alpha = .28f), CircleShape) else if (m3) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier.background(fg.copy(alpha = if (danger) .12f else .09f)))
                 .clickable(onClick = onClick).padding(horizontal = if (compact) 10.dp else 24.dp, vertical = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 // the icon was given but never drawn here
                 if (icon != null) { Icon(icon, null, Modifier.size(if (compact) 16.dp else 18.dp), tint = fg); Spacer(Modifier.width(8.dp)) }

@@ -45,6 +45,8 @@ object CtPrefs {
     var dynamic by mutableStateOf(true)
     var accent by mutableStateOf(-1)
     var amoled by mutableStateOf(false)
+    /** The dark Material look: rows on pure black, or on grey cards. */
+    var grey by mutableStateOf(false)
     var lang by mutableStateOf("en")
     var firstFirst by mutableStateOf(true)
     var sortBy by mutableStateOf("first")
@@ -60,13 +62,13 @@ object CtPrefs {
     fun load(c: Context) {
         val p = sp(c)
         look = p.getString("look", "material") ?: "material"; dynamic = p.getBoolean("dynamic", true); accent = p.getInt("accent", -1)
-        amoled = p.getBoolean("amoled", false); lang = p.getString("lang", "en") ?: "en"
+        amoled = p.getBoolean("amoled", false); grey = p.getBoolean("grey", false); lang = p.getString("lang", "en") ?: "en"
         firstFirst = p.getBoolean("firstFirst", true); sortBy = p.getString("sortBy", "first") ?: "first"; fade = p.getBoolean("fade", true); saveTo = p.getString("saveTo", "") ?: ""
         showPrefix = p.getBoolean("showPrefix", false); showMiddle = p.getBoolean("showMiddle", false); showSuffix = p.getBoolean("showSuffix", true); showNick = p.getBoolean("showNick", false)
         dispPrefix = p.getBoolean("dispPrefix", false); dispMiddle = p.getBoolean("dispMiddle", false); dispSuffix = p.getBoolean("dispSuffix", false)
     }
     fun save(c: Context) {
-        sp(c).edit().putString("look", look).putBoolean("dynamic", dynamic).putInt("accent", accent).putBoolean("amoled", amoled)
+        sp(c).edit().putString("look", look).putBoolean("dynamic", dynamic).putInt("accent", accent).putBoolean("amoled", amoled).putBoolean("grey", grey)
             .putString("lang", lang).putBoolean("firstFirst", firstFirst).putString("sortBy", sortBy).putBoolean("fade", fade).putString("saveTo", saveTo)
             .putBoolean("showPrefix", showPrefix).putBoolean("showMiddle", showMiddle).putBoolean("showSuffix", showSuffix).putBoolean("showNick", showNick)
             .putBoolean("dispPrefix", dispPrefix).putBoolean("dispMiddle", dispMiddle).putBoolean("dispSuffix", dispSuffix).apply()
@@ -212,6 +214,18 @@ internal fun ctBestPhoto(ctx: Context, d: CtDetail): Bitmap? {
     val best = uris.map { it to edge(it) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first ?: return null
     return ctPhotoBitmap(ctx, best, 1440)
 }
+
+/** A contact's picture into Pictures/Contacts, under the contact's name. */
+internal fun ctPhotoToGallery(ctx: Context, b: Bitmap, name: String): Boolean = runCatching {
+    val file = name.replace(Regex("[\\/:*?\"<>|\n]"), " ").trim().ifBlank { "Contact" } + "_" + System.currentTimeMillis() / 1000 + ".jpg"
+    val v = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Contacts")
+    }
+    val u = ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return@runCatching false
+    val ok = ctx.contentResolver.openOutputStream(u)?.use { b.compress(Bitmap.CompressFormat.JPEG, 97, it) } == true
+    if (!ok) ctx.contentResolver.delete(u, null, null); ok
+}.getOrDefault(false)
 
 internal fun ctJpeg(b: Bitmap): ByteArray = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 

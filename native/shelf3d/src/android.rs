@@ -236,3 +236,10 @@ pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_caseOpen(
         st(h).shelf.case_open() as jboolean
     })
 }
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_setRoom(_e: JNIEnv, _c: JClass, h: jlong, back: jint, shelf: jint, light: jint, stand: jint, lite: jboolean, r: jfloat, g: jfloat, b: jfloat) {
+    crate::jni_guard::guard("setRoom", (), move || {
+        st(h).shelf.set_room(crate::Room { back: back as u8, shelf: shelf as u8, light: light as u8, stand: stand as u8, lite: lite != 0, accent: [r, g, b] });
+    })
+}

@@ -224,6 +224,8 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onSizeChanged
@@ -840,7 +842,13 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 if (code >= 0) Box(Modifier.clickable { act.slot(code) }.padding(horizontal = 8.dp)) { CodeChip(st.slots[code].drop(1), th) }
                 if (st.vaultChips.isNotEmpty() && st.vaultChips[0].icon == "timer") VaultChips(st, th, act)
                 st.inline.forEach { v -> key(v) {
-                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(lerp(th.key, Color(0xFF808080), .07f))) {
+                    // the chip is drawn by the password manager on a surface of its own over the keyboard: it is cut by hand to what of it is still in the scrolling
+                    // part, or its text would run on over the arrows and the buttons beside it
+                    Box(Modifier.onGloballyPositioned { p ->
+                        val b = p.boundsInWindow(); val o = p.positionInWindow()
+                        val r = android.graphics.Rect((b.left - o.x).toInt(), 0, (b.right - o.x).toInt(), p.size.height)
+                        v.clipBounds = if (r.width() <= 0) android.graphics.Rect(0, 0, 1, 1) else r
+                    }.clip(RoundedCornerShape(20.dp)).background(lerp(th.key, Color(0xFF808080), .07f))) {
                         androidx.compose.ui.viewinterop.AndroidView(factory = { c ->
                             // the chip's picture is a surface of its own; it stays on top of the window (the default), because a surface behind the window
                             // gets no touches: a tap on the password manager's chip then did nothing and nothing was filled in

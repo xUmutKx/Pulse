@@ -57,7 +57,7 @@ object FilePreviews {
     /** The same picture as [load], waited for (the documents provider answers the phone's picker from a worker thread). */
     fun loadNow(ctx: Context, f: File): Bitmap? = if (f.isDirectory || !supports(f.extension.lowercase())) null else kotlinx.coroutines.runBlocking { load(ctx, f) }
 
-    private fun key(f: File) = MessageDigest.getInstance("MD5").digest("v3|${f.path}|${f.lastModified()}|${f.length()}".toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun key(f: File) = MessageDigest.getInstance("MD5").digest("v4|${com.umutk.pulse.T.dark}|${f.path}|${f.lastModified()}|${f.length()}".toByteArray()).joinToString("") { "%02x".format(it) }
     fun cached(f: File): Bitmap? = mem.get(key(f))
 
     suspend fun load(ctx: Context, f: File): Bitmap? = withContext(io) {
@@ -79,16 +79,7 @@ object FilePreviews {
     private fun render(ctx: Context, f: File): Bitmap? {
         val e = f.extension.lowercase()
         return when {
-            e == "pdf" -> android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                android.graphics.pdf.PdfRenderer(fd).use { r ->
-                    if (r.pageCount == 0) return null
-                    r.openPage(0).use { p ->
-                        val w = PX; val h = (PX.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
-                        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(AColor.WHITE)
-                        p.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); b
-                    }
-                }
-            }
+            e == "pdf" -> pdfFirstPage(f, PX)
             e in OFFICE -> java.util.zip.ZipFile(f).use { z ->
                 val en = listOf("docProps/thumbnail.jpeg", "docProps/thumbnail.jpg", "docProps/thumbnail.png", "Thumbnails/thumbnail.png").firstNotNullOfOrNull { z.getEntry(it) } ?: return null
                 z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { scaled(it) }
@@ -136,18 +127,29 @@ object FilePreviews {
         d.setBounds(0, 0, 256, 256); d.draw(Canvas(b)); return b
     }
 
-    /** The first lines of a text file on a small white page (RTF without its control words). */
+    /** The first lines of a text file on a small page, black in a dark look (RTF without its control words). */
     private fun textPage(f: File): Bitmap? {
         if (f.length() <= 0) return null
         var raw = f.inputStream().use { i -> val buf = ByteArray(6000); val n = i.read(buf); if (n <= 0) "" else String(buf, 0, n, Charsets.UTF_8) }
         if (f.extension.equals("rtf", true)) raw = raw.replace(Regex("""\\[a-z]+-?\d* ?|[{}]"""), "")
-        val lines = raw.lines().map { it.replace("\t", "  ").trimEnd() }.filter { it.isNotEmpty() }.take(22)
-        if (lines.isEmpty()) return null
-        val w = 300; val h = 400
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(AColor.WHITE)
+        val src = raw.lines().map { it.replace("\t", "  ").trimEnd() }.dropWhile { it.isEmpty() }.dropLastWhile { it.isEmpty() }.take(30)
+        if (src.isEmpty()) return null
+        // a short text is written larger, with free lines above it; its long lines go on in the next one
+        val k = previewScale(src.count { it.isNotEmpty() }, 1, 48).let { if (src.sumOf { l -> 1 + l.length / 26 } > 14) 1f else it }
+        val w = 450; val h = 600; val dark = com.umutk.pulse.T.dark
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(if (dark) AColor.BLACK else AColor.WHITE)
         val c = Canvas(b)
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333333.toInt(); textSize = 13f }
-        lines.forEachIndexed { i, l -> c.drawText(l.take(48), 14f, 26f + i * 17f, p) }
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFFEDEDED.toInt() else 0xFF222222.toInt(); textSize = 19f * k }
+        val step = 25f * k; var y = 38f + (if (k > 1.2f) step * 2.5f else 0f)
+        for (l in src) {
+            var rest = l
+            do {
+                val n = p.breakText(rest, true, w - 42f, null).coerceAtLeast(1).coerceAtMost(rest.length)
+                val cut = if (n < rest.length) rest.lastIndexOf(' ', n).takeIf { it > n / 2 } ?: n else n
+                c.drawText(rest, 0, cut, 21f, y, p); y += step; rest = rest.substring(cut).trimStart()
+            } while (rest.isNotEmpty() && y < h + step)
+            if (y > h + step) break
+        }
         return b
     }
 

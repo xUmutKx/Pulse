@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PCard
@@ -225,7 +224,6 @@ fun ShareHub(back: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text(tr("Share", "Paylaş"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            ExtraLookIcon()
         }
 
         // this phone: its name (the same on both networks) and whether others can see it
@@ -387,6 +385,7 @@ fun ShareHub(back: () -> Unit) {
             PIcon("chevron", T.sub, 18.dp)
         }
         if (more) PCard {
+            com.umutk.pulse.ExtraLookRow()
             if (relayOk) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Stay available when the app is closed", "Uygulama kapalıyken de açık kal"), Modifier.weight(1f), color = T.text, fontSize = 14.sp)

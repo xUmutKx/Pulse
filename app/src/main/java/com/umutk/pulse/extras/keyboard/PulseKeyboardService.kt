@@ -890,10 +890,26 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * The new screenshots, camera photos and downloaded pictures: only those made in the last moments, each of them once. The newest waits in the right slot of the bar and is
      * pasted from where it is, like a video: nothing of it goes into the clipboard (its history stays for what the person copied).
      */
+    /** Pictures and videos can be seen: with their own permission, or with the access to all files (which the list of pictures takes too; it was not asked about, and nobody with only that was offered a picture). */
+    private fun maySee(perm: String) = checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+        android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
+    /** When a file reached its place on the phone: its own date can be the server's, the date of its entry cannot. */
+    private fun landed(f: java.io.File) = runCatching { android.system.Os.stat(f.path).st_ctime }.getOrDefault(f.lastModified() / 1000)
+    /** Pictures in Download and Pictures (and the folders in them) that the phone's list does not have yet; only folders something was put in within the last [secs] are opened. */
+    private fun freshPictures(secs: Long): List<Triple<Long, Long, String>> {
+        if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) return emptyList()
+        val now = System.currentTimeMillis() / 1000
+        val tops = listOf(android.os.Environment.DIRECTORY_DOWNLOADS, android.os.Environment.DIRECTORY_PICTURES).map { android.os.Environment.getExternalStoragePublicDirectory(it) }
+        return tops.flatMap { t -> listOf(t) + (t.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }?.toList().orEmpty()) }
+            .filter { now - it.lastModified() / 1000 <= secs }
+            .flatMap { d -> d.listFiles { f -> f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif") && !f.name.startsWith(".") }?.toList().orEmpty() }
+            .mapNotNull { f -> val a = now - landed(f); if (a in 0..secs && f.length() > 0) Triple(-(f.path.hashCode().toLong().and(0xffffffffL)) - 2, a, f.path) else null }
+    }
+
     private suspend fun checkShot(fromStart: Boolean = false) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_EXTERNAL_STORAGE
-        if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!maySee(perm)) return
         if (!shotLock.tryLock()) return
         var newest: Triple<Long, Long, String>? = null
         val batchPaths = ArrayList<String>()
@@ -937,7 +953,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             val ageD = nowS - c.getLong(2)
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
                             // (when the keyboard comes up, e.g. back from the camera or from the recent apps, a wider look: a photo made in the last quarter of an hour)
-                            if (shot && age <= (if (fromStart) 60 else 45) || cam && age <= (if (fromStart) 60 else 30) || down && ageD <= (if (fromStart) 60 else 45)) {
+                            if (shot && age <= (if (fromStart) 180 else 45) || cam && age <= (if (fromStart) 180 else 30) || down && ageD <= (if (fromStart) 300 else 60)) {
                                 val a = if (down && !shot && !cam) ageD else age
                                 out += Triple(c.getLong(0), a, path); madeAt[c.getLong(0)] = (nowS - a) * 1000 + 999
                                 if (!shot && (down || cam)) plainIds += c.getLong(0)
@@ -945,7 +961,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         }
                     }
                     // several pictures made at once that are not screenshots (a zip unpacked, a folder copied in) are not a picture the person just took: none of them is offered
-                    if (plainIds.size > 2) out.removeAll { it.first in plainIds }
+                    if (plainIds.size > 5) out.removeAll { it.first in plainIds }
+                    // a picture whose app has not told the phone's list of it yet is found in its folder
+                    else { val known = out.mapTo(HashSet()) { it.third }; val more = runCatching { freshPictures(if (fromStart) 300 else 60) }.getOrDefault(emptyList()).filter { it.third !in known }
+                        if (more.size <= 5) more.forEach { out += it; madeAt[it.first] = System.currentTimeMillis() - it.second * 1000 + 999 } }
                     out
                 }.getOrNull()
             }.orEmpty().filter { it.first !in shotsTaken && !offeredBefore(it.third) }
@@ -963,7 +982,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             sp.edit().putString("ids", shotsTaken.joinToString(",")).apply()
         } finally { shotLock.unlock() }
         val hit = newest ?: return
-        if (hit.second > (if (fromStart) 900 else 40)) return
+        if (hit.second > (if (fromStart) 900 else 90)) return
         val file = java.io.File(hit.third)
         // pictures of the same kind taken together wait as one stack: one tap sends them all
         fun kind(p: String) = if (p.contains("/dcim/", true) || p.contains("/camera/", true)) 1 else if (p.contains("/download", true) || p.contains("/pictures/", true)) 2 else 0
@@ -1129,7 +1148,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO else android.Manifest.permission.READ_EXTERNAL_STORAGE
-        if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!maySee(perm)) return
         val V = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val hit = withContext(Dispatchers.IO) {
             runCatching {
@@ -1670,7 +1689,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a hardware keyboard: the screen keyboard still comes up, as its suggestion bar only
         st.hardware = hardwareAttached()
         st.hwOpen = false
-        st.inline = emptyList(); st.emojiQuery = null
+        inlineAll = emptyList(); st.inline = emptyList(); st.emojiQuery = null
         st.forceLayout = null; st.panel = "keys"
         st.clipItems = ClipStore.load(this)
         // the settings may have changed the language since the last field
@@ -1876,7 +1895,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { trackLogin() }
         super.onFinishInput()
         askLoginSoon()
-        st.inline = emptyList()
+        inlineAll = emptyList(); st.inline = emptyList()
         lastEmail?.let { e -> getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).let { p -> p.edit().putString("list", (listOf(e) + p.getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() && it != e }).take(5).joinToString("\n")).apply() } }
         lastEmail = null
         word.clear(); lastCorrection = null
@@ -2879,7 +2898,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     @androidx.annotation.RequiresApi(30)
     private fun inlineResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
         val list = response.inlineSuggestions
-        if (list.isEmpty()) { st.inline = emptyList(); return false }
+        if (list.isEmpty()) { inlineAll = emptyList(); st.inline = emptyList(); return false }
         val d = resources.displayMetrics.density
         val size = android.util.Size((260 * d).toInt(), (42 * d).toInt())
         val views = arrayOfNulls<android.view.View>(list.size)
@@ -2888,14 +2907,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         list.forEachIndexed { i, sug ->
             sug.inflate(this, size, main) { v ->
                 views[i] = v
-                if (--left == 0) { st.inline = views.filterNotNull(); if (inlineAstray()) st.inline = emptyList(); oneOfEach(); armInlineHide() }
+                if (--left == 0) { inlineAll = views.filterNotNull(); inlineByText(); oneOfEach(); armInlineHide() }
             }
         }
         return true
     }
 
     // the autofill chips (an address, a card, a login) leave the bar when none was tapped within ten seconds; the words come back in their place
-    private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { st.inline = emptyList(); runCatching { updateSuggestions() } } }
+    private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { inlineAll = emptyList(); st.inline = emptyList(); runCatching { updateSuggestions() } } }
     private fun armInlineHide() { quickExpiry.removeCallbacks(inlineHide); if (st.inline.isNotEmpty() && !st.numpad && !passwordField) quickExpiry.postDelayed(inlineHide, 10_000L) }
 
     override fun longFeedback() {
@@ -4332,7 +4351,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         val list = list0.filter { !KeyboardDictionary.isBanned(it) }
         // the system's autofill chips do not follow what is typed (they kept showing other addresses after "umut"): once there is text, only the bar's own suggestions stay
-        if (tok.isNotEmpty() && st.inline.isNotEmpty()) st.inline = emptyList()
+        inlineByText()
         // at least three slots, so the code that reads the first three never meets a short list
         slotWords = (list + listOf("", "", "")).take(maxOf(3, list.size)).toTypedArray()
         st.slots = slotWords.toList()
@@ -4502,8 +4521,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
     }
 
-    /** The suggestions of the vault do not fit what is typed any more. */
-    private fun inlineAstray(): Boolean = st.inline.isNotEmpty() && KbVault.astray(currentInputEditorInfo?.packageName, passwordField, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty())
+    /** The phone's own autofill chips ("Passwords", an address): kept for the box they came for, and shown only while nothing is typed in it. */
+    private var inlineAll: List<android.view.View> = emptyList()
+    private fun inlineByText() { if (inlineAll.isEmpty() && st.inline.isEmpty()) return; val c = currentInputConnection; val bare = c != null && c.getTextBeforeCursor(1, 0).isNullOrEmpty() && c.getTextAfterCursor(1, 0).isNullOrEmpty(); st.inline = if (bare) inlineAll else emptyList() }
     /** The vault's logins came through Android's autofill too: they stand in the bar once. */
     private fun oneOfEach() { if (st.inline.isNotEmpty() && st.vaultChips.isNotEmpty() && KbVault.pageItems(currentInputEditorInfo?.packageName).isNotEmpty()) st.vaultChips = st.vaultChips.filter { it.icon == "timer" } }
 
@@ -4516,7 +4536,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
             KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), KbVault.pageItems(currentInputEditorInfo?.packageName))
         }.getOrDefault(emptyList())
-        if (inlineAstray()) st.inline = emptyList()
+        inlineByText()
         oneOfEach()
         if (KbVault.openList && currentInputConnection != null && !st.incognito) { KbVault.openList = false; if (SystemClock.elapsedRealtime() < KbVault.openUntil && KbVault.box(currentInputEditorInfo).let { it == KbVault.USER || it == KbVault.PASS }) kbRoot?.post { showVault() } }
         if (showOtp() || showCodeAsk()) return

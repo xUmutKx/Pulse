@@ -86,7 +86,7 @@ fun PSwitch(on: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
             uncheckedTrackColor = Color.Black, uncheckedBorderColor = Color(0xFF9E9E9E), uncheckedThumbColor = Color(0xFF9E9E9E)))
         t.material -> Switch(on, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Look.accent,
             // a light accent (white on AMOLED black) gets a dark thumb, so the switch reads as on
-            checkedThumbColor = if (Look.accent.luminance() > .6f) Color.Black else Color.White))
+            checkedThumbColor = onAccent(Look.accent)))
         classic -> PCheck(on, onChange, enabled)
         else -> { // Windows 10 / 11 toggle
             val a = if (enabled) 1f else .45f

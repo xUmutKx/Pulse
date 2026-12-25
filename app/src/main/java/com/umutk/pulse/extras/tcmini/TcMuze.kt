@@ -164,7 +164,7 @@ internal fun MuseumPage(m: TcModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             TileRow(listOf(
-                TileFace(tr("My card", "Kartım"), R.drawable.tcmini_ic_card) { m.portal.open(Muze.ROOT + "/", name = tr("My card", "Kartım"), step = listOf("kartlarım", "müzekartlarım", "hesabım", "profilim", "üyelik bilgilerim", "giriş yap")) },
+                TileFace(tr("My card", "Kartım"), R.drawable.tcmini_ic_card) { m.go("museumCard", "MüzeKart") },
                 TileFace(tr("Get a card", "Kart al"), R.drawable.tcmini_ic_money) { m.portal.open(Muze.ROOT + "/MuseumPass", name = "MüzeKart") },
                 TileFace(tr("At night", "Gece müzesi"), R.drawable.tcmini_ic_star) { m.portal.open(Muze.ROOT + "/NightMuseum", name = tr("Museums at night", "Gece müzeciliği")) },
             ))

@@ -38,7 +38,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PProgress
@@ -194,9 +193,11 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
     fun back(leave: () -> Unit) {
         when {
             web.shown.isNotEmpty() -> web.back()
+            page == "portal" && portal.from == "museumCard" -> go("museumCard", "MüzeKart")
             page == "portal" && portal.canGoBack() -> portal.goBack()
             page == "portal" && portal.from == "health" -> go("health", "e-Nabız")
             page == "portal" && portal.from == "museum" -> go("museum", tr("Museums", "Müzeler"))
+            page == "museumCard" -> go("museum", tr("Museums", "Müzeler"))
             page == "museumView" -> { museums.removeLastOrNull(); if (museums.isEmpty()) go("museum", tr("Museums", "Müzeler")) else go("museumView", museums.last().name) }
             page == "leaveForm" -> go("leave", tr("Leave", "İzin"))
             page != "home" -> home()
@@ -237,7 +238,6 @@ fun TcMiniHub(back: () -> Unit) {
                     }
                     PkTap(tr("The page itself", "Sayfanın kendisi"), onClick = { m.web.reveal(m.title, byUser = true) }) { PkIcon(R.drawable.tcmini_ic_web, T.text, 22.dp) }
                 }
-                ExtraLookIcon()
             }
             val tabs = listOf(
                 PkTab(tr("Home", "Ana sayfa")) { PkIcon(R.drawable.tcmini_ic_home, it, 20.dp) },
@@ -264,6 +264,7 @@ fun TcMiniHub(back: () -> Unit) {
                         "health" -> HealthPage(m)
                         "museum" -> MuseumPage(m)
                         "museumView" -> MuseumView(m)
+                        "museumCard" -> CardPage(m)
                     }
                 }
             }

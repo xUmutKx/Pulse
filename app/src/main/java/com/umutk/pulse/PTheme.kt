@@ -176,7 +176,12 @@ object Look {
     var corner by mutableStateOf("medium")   // Material corners: small / medium / large
     val cornerDp get() = when (corner) { "small" -> 8.dp; "large" -> 28.dp; else -> 20.dp }
     @Volatile var resolved: PTheme? = null   // the Material look as resolved for this composition (see effective in MainActivity)
-    val current get() = resolved ?: theme
+        set(v) { field = v; if (v != null) { last = v; lastFor = theme } }
+    // Material has no colours of its own (light and dark, the wallpaper's palette and AMOLED are worked out from it): when another window has cleared the resolved
+    // look, the last one worked out for the same choice is used. The bare one is a white sheet with black writing, and it was drawn over the black page of Files
+    private var last: PTheme? = null
+    private var lastFor: PTheme? = null
+    val current: PTheme get() { resolved?.let { return it }; val t = theme; return if (t.material && lastFor === t) last ?: t else t }
     // Material: the resolved look's accent (the wallpaper's with Material You, the picked swatch, or the default orange)
     /** A page that draws in one colour (App info, App Lock on a dark page): set while it shows, read by every control through [accent]. */
     var accentOverride by mutableStateOf<Color?>(null)
@@ -196,7 +201,7 @@ val MaterialDefaultAccent = Color.White
  */
 fun lookScheme(th: PTheme, acc: Color, dyn: androidx.compose.material3.ColorScheme? = null): androidx.compose.material3.ColorScheme {
     if (dyn != null) return dyn.copy(background = th.bg, surface = th.panel, onBackground = th.text, onSurface = th.text, onSurfaceVariant = th.sub,
-        outline = th.line, surfaceContainerHigh = th.panel)
+        outline = th.line, surfaceTint = Color.Transparent)
     fun mix(a: Color, b: Color, k: Float) = androidx.compose.ui.graphics.lerp(a, b, k)
     val on = onAccent(acc)
     val container = mix(th.panel, acc, if (th.dark) .28f else .18f)
@@ -291,9 +296,10 @@ fun WinAlert(onDismissRequest: () -> Unit, title: (@Composable () -> Unit)? = nu
     if (w.id in winButtonLooks) { WinDialog(w, onDismissRequest, title, text, confirmButton, dismissButton, containerColor, noDim, warn, iconKey); return }
     // Material and AMOLED windows use their own accent (black or white); the Windows looks keep the app's accent
     val primary = when { w.tabs -> w.text; w.material -> w.accent; else -> Look.accent }
-    val cs = lookScheme(w, primary)
+    val dyn = if (w.id == "material" && Look.matIdx == -1) materialYou(w, w.dark) else null
+    val cs = lookScheme(w, primary, dyn)
     // AMOLED (and a black Material window): the pop-up is pure black like the page
-    val blackWin = w.id == "amoled" || (w.material && w.dark && w.bg == Color.Black)
+    val blackWin = w.id == "amoled" || (w.material && w.dark && w.bg == Color.Black && dyn == null)
     MaterialTheme(colorScheme = cs) {
         // the Windows looks get a flat window: no tonal lift, the look's own corners, and a thin edge like a real dialog
         val flat = !w.material

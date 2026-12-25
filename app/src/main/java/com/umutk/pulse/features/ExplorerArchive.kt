@@ -1351,6 +1351,8 @@ object FilesLook {
         // no Files choice saved yet: Pulse's own colours / language are the fallback (read from Pulse's settings file, not "p")
         val pulse = com.umutk.pulse.ownPrefs(c, "pulse_settings")
         dynamic = q.getBoolean("files_dyn", pulse.getBoolean("dynamic", true)); accentIdx = q.getInt("files_accent", pulse.getInt("accent2", -1)); lang = q.getString("files_lang", pulse.getString("lang", "auto")) ?: "auto"
+        // once: with no colour picked, Material goes back to the phone's palette (an old "off" from Pulse's settings had left it black and white)
+        if (!q.getBoolean("files_dyn_v2", false)) { if (accentIdx == -1) dynamic = true; q.edit().putBoolean("files_dyn_v2", true).putBoolean("files_dyn", dynamic).apply() }
         // Files has a look of its own: Material when nothing was picked, never the Pulse / launcher look by itself. A saved "app" came from turning the
         // AMOLED switch off (it wrote "app", so a Windows 11 launcher look put its Fluent icons into Files): taken back to Material once.
         if (!q.getBoolean("files_theme_own", false)) {
@@ -1358,8 +1360,12 @@ object FilesLook {
             q.edit().putBoolean("files_theme_own", true).apply()
         }
         theme = (q.getString("files_theme", "material") ?: "material")
-            .takeIf { it == "app" || it == "amoled" || com.umutk.pulse.Themes.any { t -> t.id == it } } ?: "material"
+            .takeIf { it == "app" || it == "amoled" || com.umutk.pulse.Themes.any { t -> t.id == it } } ?.takeIf { it != "oneui" && it != "coloros" } ?: "material"
+        colourIcons = q.getBoolean("files_colour_icons", true)
     }
+    /** Windows 11: the coloured Fluent pictures (off: the thin line glyphs). Windows 10 has the line glyphs only. */
+    var colourIcons by mutableStateOf(true)
+    fun setColourIcons(c: android.content.Context, v: Boolean) { colourIcons = v; sp(c).edit().putBoolean("files_colour_icons", v).apply() }
     fun set(c: android.content.Context, v: String) { theme = v; sp(c).edit().putString("files_theme", v).apply() }
 }
 
@@ -1372,9 +1378,9 @@ internal fun filesLook(): com.umutk.pulse.PTheme? {
     return when (id) {
         "amoled" -> com.umutk.pulse.PTheme("amoled", "AMOLED", true, androidx.compose.ui.graphics.Color(0xFF000000), androidx.compose.ui.graphics.Color(0xFF000000), androidx.compose.ui.graphics.Color(0xFFFFFFFF),
             androidx.compose.ui.graphics.Color(0xFFB0B0B0), androidx.compose.ui.graphics.Color(0xFFFFFFFF), androidx.compose.ui.graphics.Color(0xFF222222), 16.dp, material = true)
-        "coloros" -> com.umutk.pulse.effective(com.umutk.pulse.Themes.first { it.id == "coloros" })
-        in com.umutk.pulse.winButtonLooks, "oneui" -> com.umutk.pulse.effective(com.umutk.pulse.Themes.first { it.id == id })
-        else -> com.umutk.pulse.monoWindow(com.umutk.pulse.effective(com.umutk.pulse.Themes.first { it.id == "material" }))
+        in com.umutk.pulse.winButtonLooks -> com.umutk.pulse.effective(com.umutk.pulse.Themes.first { it.id == id })
+        // Material: the phone's own palette (Material You), or the picked accent over neutral surfaces
+        else -> com.umutk.pulse.effective(com.umutk.pulse.Themes.first { it.id == "material" })
     }
 }
 
@@ -1397,7 +1403,7 @@ object FilesPrefs {
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
     // two rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,shortcut,bookmark,secure,newTab:w,verify:w,chmod:w,never:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,verify,shortcut,bookmark,secure,newTab:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private",
@@ -1498,6 +1504,11 @@ object FilesPrefs {
             val tools = listOf("newTab", "verify", "chmod", "never")
             if (p.getBoolean("ex_menu_v7", false)) m else (m.split(',').filter { it.isNotBlank() && it.substringBefore(':') !in tools } + tools.map { "$it:w" }).joinToString(",")
                 .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v7", true).apply() }
+        }.let { m ->
+            // once: Compare and checksums is an icon of the second row, Permissions and Never clean are off (Settings > File menu turns them on)
+            if (p.getBoolean("ex_menu_v8", false)) m else m.split(',').filter { it.isNotBlank() && it.substringBefore(':') !in setOf("verify", "chmod", "never") }.toMutableList()
+                .also { l -> l.add((l.indexOfFirst { it.substringBefore(':') == "private" } + 1).takeIf { it > 0 } ?: l.indexOfFirst { it.endsWith(":w") }.takeIf { it >= 0 } ?: l.size, "verify") }.joinToString(",")
+                .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v8", true).apply() }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
@@ -1612,12 +1623,13 @@ fun FilesSettings() {
     } }
     com.umutk.pulse.PCard {
         Sec(tr("Look", "Görünüm"), "palette") {
-        val looks = listOf("app" to tr("App theme", "Uygulama teması"), "material" to "Material You", "amoled" to "AMOLED black", "coloros" to "ColorOS", "win11" to "Windows 11",
-            "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95", "oneui" to "One UI")
+        val looks = listOf("app" to tr("App theme", "Uygulama teması"), "material" to "Material You", "amoled" to "AMOLED black", "win11" to "Windows 11",
+            "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
         if (hit(tr("Bottom bar", "Alt çubuk"))) com.umutk.pulse.files.home.FilesNavSettingsRow()
         if (hit(tr("Look", "Görünüm"), *looks.map { it.second }.toTypedArray())) FilesPickRow("palette", tr("Look", "Görünüm"), looks.map { it.second }, looks.indexOfFirst { it.first == FilesLook.theme }.coerceAtLeast(0),
             { n -> val id = looks[n].first; Box(Modifier.width(64.dp)) { com.umutk.pulse.ThemePreview(if (id == "app") Look.theme else com.umutk.pulse.Themes.first { it.id == id }) } }) { FilesLook.set(ctx, looks[it].first) }
         }
+        if (FilesLook.theme == "win11") Sec(tr("Icons", "Simgeler"), "palette") { SwRow(tr("Colour icons", "Renkli simgeler"), "palette", FilesLook.colourIcons) { FilesLook.setColourIcons(ctx, it) } }
         // Windows 11: the Pulse Launcher's glass (its desktop picture, blurred) behind Files only
         if (FilesLook.theme == "win11") Sec(tr("Launcher glass", "Başlatıcı camı"), "image") {
             var lg by remember { mutableStateOf(com.umutk.pulse.filesPrefs(ctx).getBoolean("launcher_glass", false)) }

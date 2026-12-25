@@ -250,7 +250,10 @@ fun FilesPage() {
     val saved = remember { Look.resolved }
     Look.resolved = fl ?: saved
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Look.resolved = saved } }
-    if (fl == null) FilesPageInner() else androidx.compose.runtime.CompositionLocalProvider(LocalWindowLook provides fl) { FilesPageInner() }
+    if (fl == null) FilesPageInner() else androidx.compose.runtime.CompositionLocalProvider(LocalWindowLook provides fl,
+        // Windows 11 wears the coloured Fluent pictures, every other look its own plain line icons
+        com.umutk.pulse.LocalIconStyleOverride provides (if (fl.id == "win11" && FilesLook.colourIcons) "colour" else "line"),
+        com.umutk.pulse.LocalFluentIcons provides (fl.id == "win11" && FilesLook.colourIcons)) { FilesPageInner() }
 }
 
 @Composable
@@ -936,6 +939,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val inDeskWindow = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null
     // an APK asks first: view its contents, or install it (a tap on other files opens them as before)
     fun openFile(f: File) {
+        // a file of the shared storage nobody but root may read (copied there by a root tool) is given back to the storage first
+        if (Shell.root == true && !RootFs.needsRoot(f.path) && !File(f.path).canRead() && File(f.path).isFile) { scope.launch { if (withContext(Dispatchers.IO) { com.umutk.pulse.files.root.RootDo.heal(f) }) openFile(File(f.path)) }; return }
         if (filePick != null) { if (!pickMatches(pickMime, f)) return; if (pickAny || f.extension.lowercase() in com.umutk.pulse.OF_EXTS || com.umutk.pulse.ofIsText(f)) filePick(f); return }
         // a download a browser left with its working name (.crdownload, .part, .download …) that is a whole APK or XAPK inside: it takes its real name and installs
         if (f.isFile && f.extension.lowercase() in setOf("crdownload", "part", "download", "partial", "tmp", "opdownload", "baredownload", "chromedownload", "bin")) {
@@ -1073,8 +1078,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 for (f in files) {
                     var t = File(dir, f.name); var k = 2
                     while (t.exists()) { t = File(dir, (if (f.isDirectory) f.name else f.nameWithoutExtension) + " ($k)" + (if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension)); k++ }
-                    if (move && f.renameTo(t)) { FilesKeep.moved(f, t); n++; continue }
-                    if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t)
+                    if (move && com.umutk.pulse.files.root.RootDo.move(f, t)) { FilesKeep.moved(f, t); n++; continue }
+                    runCatching { if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); Unit }.getOrElse { if (!com.umutk.pulse.files.root.RootDo.copy(f, t)) throw it }
                     if (move) { FilesKeep.moved(f, t); f.deleteRecursively() }
                     n++
                 }
@@ -2435,7 +2440,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
                 val ok = name.isNotBlank() && !target.exists() && runCatching {
-                    if (kind == "rename") f.renameTo(target).also { if (it) FilesKeep.moved(f, target) } else target.mkdirs()
+                    if (kind == "rename") com.umutk.pulse.files.root.RootDo.move(f, target).also { if (it) FilesKeep.moved(f, target) } else com.umutk.pulse.files.root.RootDo.mkdirs(target)
                 }.getOrDefault(false)
                 note = if (ok) "" else "Could not use that name"
                 // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
@@ -2584,7 +2589,7 @@ private fun ExBulkRenameDialog(files: List<File>, close: () -> Unit, done: (Stri
                     val renamed = if (n.isBlank() || '/' in n) false else if (n.equals(f.name, ignoreCase = true)) runCatching {
                         val tmp = File(f.parentFile, f.name + ".pulse_tmp")
                         !tmp.exists() && f.renameTo(tmp) && (tmp.renameTo(t) || (tmp.renameTo(f) && false))
-                    }.getOrDefault(false) else !t.exists() && runCatching { f.renameTo(t) }.getOrDefault(false)
+                    }.getOrDefault(false) else !t.exists() && runCatching { com.umutk.pulse.files.root.RootDo.move(f, t) }.getOrDefault(false)
                     if (!renamed) bad++ else { ok++; FilesKeep.moved(f, t) }
                 }
                 done(tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else "")
@@ -2694,6 +2699,9 @@ private class RootFile(path: String, private val dir: Boolean, private val size:
     override fun length() = size
     override fun lastModified() = mtime
 }
+
+/** A row of a folder read through root, at the path the person knows it by. */
+internal fun exRootFile(path: String, of: File): File = RootFile(path, of.isDirectory, of.length(), of.lastModified())
 
 internal fun exRootList(dir: File, onError: (String) -> Unit = {}): List<File> = when (val r = RootFs.list(dir)) {
     is RootFs.Result.Ok -> r.entries.map { RootFile(File(dir, it.name).path, it.dir, it.size, it.mtime) }
@@ -3197,7 +3205,7 @@ private fun exSmartDate(ms: Long): String {
 }
 
 /** Documents whose preview is a white page: PDF and the Office / Open Document files. */
-private val EX_PAPER_EXT = setOf("pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "doc", "xls", "ppt", "rtf")
+internal val EX_PAPER_EXT = setOf("pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "doc", "xls", "ppt", "rtf")
 
 private val EX_IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
 
@@ -3207,47 +3215,17 @@ internal fun exThumb(f: File): ImageBitmap? {
     if (!FilesPrefs.thumbs || !canPreview(f)) return null
     val ctx = LocalContext.current
     // a row reused for another file must not keep the old file's picture: every new path starts from its own cache entry (or a fresh load)
-    // in a dark look a document page (PDF, Word, Excel, PowerPoint, Open Document) is shown dark: black paper, white text (a plain colour inversion; the page itself is not touched)
-    // a PDF keeps its own page (the small picture was too small to tell its photos from its text, and the photos turned black)
-    // in AMOLED every page is dark, a PDF's too (white previews stood out on the black)
-    val lk = com.umutk.pulse.LocalWindowLook.current
-    val dark = lk.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && (it != "pdf" || lk.id == "amoled" || T.id == "amoled") }
+    // in a dark look a document's page (PDF, Word, Excel, PowerPoint, Open Document) is shown dark, as Office shows it: black paper, white text, its photos as they are
+    val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase() in EX_PAPER_EXT
     // a row scrolled back into view shows its picture in the same frame when it is in memory (the dark copy too): it no longer flashed empty,
     // then as the type icon, then as the picture, which made the list look broken while scrolling in AMOLED
-    val first = remember(f.path, dark) { Thumbs.cached(f)?.let { if (dark) invertedCached(f.path, it) else it } }
+    val first = remember(f.path, dark) { if (dark) Thumbs.cachedDark(f) else Thumbs.cached(f) }
     return produceState(first, f.path, dark) {
         // produceState keeps its last value when its keys change: a reused row would show the previous file's picture (and stop there)
         value = first
         if (value != null) return@produceState
-        val base = Thumbs.cached(f) ?: Thumbs.load(ctx, f)
-        value = if (dark && base != null) withContext(kotlinx.coroutines.Dispatchers.Default) { invertedPage(f.path, base) } else base
+        value = if (dark) Thumbs.loadDark(ctx, f) else Thumbs.load(ctx, f)
     }.value
-}
-
-// big enough for a few screens of document pages: a smaller one dropped the rows just scrolled past, and they were inverted again on the way back
-private val invertedPages = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(16 shl 20) {
-    override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
-}
-
-private fun invertedKey(path: String, src: androidx.compose.ui.graphics.ImageBitmap): String { val s = File(path); return "$path|${s.lastModified()}|${s.length()}|${src.width}x${src.height}" }
-
-/** The dark copy of a page when it is already made; null otherwise (it is made off the main thread). */
-private fun invertedCached(path: String, src: androidx.compose.ui.graphics.ImageBitmap) = invertedPages.get(invertedKey(path, src))
-
-/** [src] with its colours inverted (white page to black, black text to white). */
-private fun invertedPage(path: String, src: androidx.compose.ui.graphics.ImageBitmap): androidx.compose.ui.graphics.ImageBitmap {
-    val key = invertedKey(path, src)
-    invertedPages.get(key)?.let { return it }
-    val b = src.asAndroidBitmap()
-    val out = b.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-    if (path.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) {
-        com.umutk.pulse.smartInvert(out)
-    } else {
-        val p = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
-            -1f, 0f, 0f, 0f, 255f,  0f, -1f, 0f, 0f, 255f,  0f, 0f, -1f, 0f, 255f,  0f, 0f, 0f, 1f, 0f))) }
-        android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, p)
-    }
-    return out.asImageBitmap().also { invertedPages.put(key, it) }
 }
 
 /** Total and free bytes of the shared storage; zeros when the system will not say. */
@@ -3264,7 +3242,7 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
     val failed = java.util.Collections.synchronizedList(ArrayList<File>())
     val moves = files.mapIndexedNotNull { i, f ->
         val t = File(trash, "$stamp-$i-${f.name}")
-        if (f.renameTo(t)) (t to f) else { failed += f; null }
+        if (com.umutk.pulse.files.root.RootDo.move(f, t)) (t to f) else { failed += f; null }
     }
     RecycleBin.rememberAll(moves)
     if (failed.isNotEmpty()) {
@@ -3279,7 +3257,7 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
 /** Moves each file back to where it came from; a spot taken since then is skipped. Returns a note when some stayed put. */
 private fun exUndo(u: ExUndo): String {
     var failed = 0
-    for ((now, was) in u.moves) if (was.exists() || !now.renameTo(was)) failed++
+    for ((now, was) in u.moves) if (was.exists() || !com.umutk.pulse.files.root.RootDo.move(now, was)) failed++
     return if (failed == 0) "" else "$failed could not be put back"
 }
 
@@ -3334,7 +3312,7 @@ private fun exProps(f: File): ExProps {
 private fun exHash(f: File): Pair<String, String> {
     val md5 = MessageDigest.getInstance("MD5")
     val sha = MessageDigest.getInstance("SHA-256")
-    f.inputStream().buffered().use { ins ->
+    com.umutk.pulse.files.root.RootDo.read(f).buffered().use { ins ->
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = ins.read(buf)
@@ -3368,11 +3346,13 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
         var n = 1
         while (target.exists()) target = File(dir, "$n-${src.name}").also { n++ }
         val ok = runCatching {
-            if (c.move && src.renameTo(target)) { moved += (target to src); FilesKeep.moved(src, target); true }
+            if (c.move && com.umutk.pulse.files.root.RootDo.move(src, target)) { moved += (target to src); FilesKeep.moved(src, target); true }
             else {
                 // every real copy shows its bar in Files at once (and in a notification), not only the big ones
                 if (job == null) job = FileJobs.begin(ctx, if (c.move) tr("Moving", "Taşınıyor") else tr("Copying", "Kopyalanıyor"), total)
-                FileJobs.copyTree(src, target, job)
+                // refused by Android, or a folder it does not list: root copies it
+                val shut = Shell.root == true && (!File(src.path).canRead() || src.isDirectory && com.umutk.pulse.files.root.RootDo.walk(src).any { !File(it.path).canRead() })
+                if (!shut || !com.umutk.pulse.files.root.RootDo.copy(src, target)) FileJobs.copyTree(src, target, job)
                 // the source of a move across storage goes through the native rm (far faster than walking it here)
                 if (c.move && job?.cancelled != true) { FilesKeep.moved(src, target); if (src.isDirectory) runCatching { ProcessBuilder("rm", "-rf", src.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (src.exists()) src.deleteRecursively() }
                 true
@@ -3651,7 +3631,7 @@ private fun ExHtmlViewer(f: File, onClose: () -> Unit, @Suppress("UNUSED_PARAMET
 internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", "ts", "flv", "wmv", "mpg", "mpeg", "m2ts", "ogv") + ExMore.VIDEO_MORE
 
 /** Starts Pulse's video player on [f]. False when it cannot be started (the caller then falls back to the other ways). */
-private fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
+internal fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
     val i = Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").putExtra("route", "video")
     i.clipData = ClipData.newRawUri("", uri)
@@ -3918,8 +3898,8 @@ private fun exZipForShare(ctx: Context, picks: List<File>): File {
     java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { z ->
         picks.forEach { root ->
             val base = root.parentFile ?: root
-            (if (root.isDirectory) root.walkTopDown().filter { it.isFile } else sequenceOf(root)).forEach { f ->
-                z.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(base).path.replace('\\', '/'))); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+            com.umutk.pulse.files.root.RootDo.walk(root).filter { it.isFile }.forEach { f ->
+                z.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(base).path.replace('\\', '/'))); com.umutk.pulse.files.root.RootDo.read(f).use { it.copyTo(z) }; z.closeEntry()
             }
         }
     }
@@ -4235,22 +4215,21 @@ private object ExPeekHold {
 
 /** The big preview of a held thumbnail: it grows out of the row (a picture or a PDF's first page in a larger size; a folder: its place and the first things in it). */
 @Composable
-private fun ExPeek(f: File, top: File) {
+internal fun ExPeek(f: File, top: File) {
     // the colours of the Files look (T: panel, text, sub)
     val grow = remember { androidx.compose.animation.core.Animatable(0.4f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 520f)) }
     // other files: the small preview Files already makes (a composable, so it is read here, not inside the loader)
-    val small = exPreview(f)
+    val small = exPreview(f); val row = exThumb(f)
+    // a document's page is dark in a dark look, like the small picture of the row
+    val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase() in EX_PAPER_EXT
+    val ctxP = LocalContext.current
     val big0 by produceState<ImageBitmap?>(null, f.path) {
         value = if (f.isDirectory) null else withContext(Dispatchers.IO) {
             runCatching {
                 when {
-                    f.extension.equals("pdf", true) -> android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                        android.graphics.pdf.PdfRenderer(pfd).use { r -> r.openPage(0).use { pg ->
-                            val w = 900; val h = (w * pg.height / pg.width.coerceAtLeast(1)).coerceAtMost(1400)
-                            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(android.graphics.Color.WHITE); pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }.asImageBitmap()
-                        } }
-                    }
+                    dark -> darkPage(f, if (f.extension.equals("pdf", true)) null else FilePreviews.load(ctxP, f), 1000)?.asImageBitmap()
+                    f.extension.equals("pdf", true) -> pdfFirstPage(f, 900)?.asImageBitmap()
                     else -> {
                         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeFile(f.path, o)
                         var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 1400) ss *= 2
@@ -4260,11 +4239,7 @@ private fun ExPeek(f: File, top: File) {
             }.getOrNull()
         }
     }
-    val lk = com.umutk.pulse.LocalWindowLook.current
-    val darkPage = lk.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && (it != "pdf" || lk.id == "amoled" || T.id == "amoled") }
-    val big1 = big0 ?: small
-    // a document page shown dark in a dark look, like the small picture of the row
-    val big = if (darkPage && big1 != null) remember(big1) { invertedPage(f.path, big1) } else big1
+    val big = big0 ?: (if (dark) row else null) ?: small
     val kids = remember(f.path) { if (f.isDirectory) (f.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()) else emptyList() }
     // placed in the middle of the window, whatever row it grows out of (it was centred on the small picture at the left edge, half off the screen), and never larger than the screen
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp

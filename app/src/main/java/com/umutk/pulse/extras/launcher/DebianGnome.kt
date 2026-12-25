@@ -109,17 +109,18 @@ internal fun isDebGnome(lookId: String): Boolean = lookId == "debian" && debGnom
 
 /** libadwaita's dark palette (GNOME 48) and GNOME Shell's. */
 internal object Adw {
-    val accent = Color(0xFF3584E4)
+    private val mix get() = LinuxMix.of("debian")
+    val accent get() = LinuxMix.accentOf("debian") ?: Color(0xFF3584E4)
     val bar = Color(0xFF000000)
-    val headerbar = Color(0xFF2E2E32)
-    val window = Color(0xFF222226)
-    val view = Color(0xFF1D1D20)
-    val popover = Color(0xFF2E2E32)
-    val button = Color(0xFF3A3A3F)
-    val buttonOn = Color(0xFF4A4A50)
+    val headerbar get() = mix?.base ?: Color(0xFF2E2E32)
+    val window get() = mix?.down(.2f) ?: Color(0xFF222226)
+    val view get() = mix?.down(.3f) ?: Color(0xFF1D1D20)
+    val popover get() = mix?.base ?: Color(0xFF2E2E32)
+    val button get() = mix?.up(.07f) ?: Color(0xFF3A3A3F)
+    val buttonOn get() = mix?.up(.15f) ?: Color(0xFF4A4A50)
     val ink = Color(0xFFFFFFFF)
     val sub = Color(0xFFB0B0B6)
-    val red = Color(0xFFD70A53)
+    val red get() = LinuxMix.accentOf("debian") ?: Color(0xFFD70A53)
 }
 
 /** The Debian logo pictures (the swirl, and the swirl with the "debian" word), taken from the Debian artwork in extras/linux. */
@@ -134,6 +135,7 @@ internal object DebianArt {
 @Composable
 internal fun DebianLogo(height: Dp, modifier: Modifier = Modifier, word: Boolean = false, white: Boolean = false) {
     val ctx = LocalContext.current
+    if (LinuxMix.of("debian") != null) { Box(modifier) { MixLogo("debian", height) {} }; return }
     val b = remember(word, white) { DebianArt.bitmap(ctx, if (word) "logo" else if (white) "swirl_white" else "swirl") }
     if (b != null) Image(b, null, modifier.height(height).aspectRatio(b.width / b.height.toFloat()), contentScale = ContentScale.Fit)
 }

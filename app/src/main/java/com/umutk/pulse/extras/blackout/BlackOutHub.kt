@@ -119,7 +119,6 @@ fun BlackOutHub(onBack: () -> Unit) {
             PIcon("back", T.text, 22.dp, Modifier.clickable { back() })
             if (a != null) { Spacer(Modifier.width(10.dp)); AppIcon(a.pkg, 30) }
             Text(title, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            com.umutk.pulse.ExtraLookIcon(T.text)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!detected) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.umutk.pulse.PLoader() }; return@Box }
@@ -150,6 +149,7 @@ fun BlackOutHub(onBack: () -> Unit) {
                 "setup" -> SetupFlow(setup, mode, prefs, onMode = { mode = it }, onFinish = { prefs.edit().putBoolean("setup_seen", true).apply(); page = "home" })
                 "apps" -> AppsList(apps, group, { group = it }, query, { query = it }, results) { open = it }
                 "settings" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (cat.isEmpty()) BoCard { com.umutk.pulse.ExtraLookRow() }
                     when (cat) {
                         "surface" -> BoCard {
                             BoText(tr("Which greys count as surfaces", "Hangi griler yüzey sayılır"), 14, T.text)

@@ -7,6 +7,10 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.umutk.pulse.extras.blackout.Privilege
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +40,83 @@ internal suspend fun rootFix(c: Context): Location? = withContext(Dispatchers.IO
     }.getOrNull()
 }
 
+/**
+ * Where the phone is by the Wi-Fi networks and phone masts round it (BeaconDB, a free and open list; no key), for phones whose own network location is
+ * missing or stuck and GPS sees no sky. Networks that opted out ("_nomap") and hidden or moving ones are not sent. Null when it can only guess the town.
+ */
+@android.annotation.SuppressLint("MissingPermission")
+internal suspend fun networkFix(c: Context): Location? = withContext(Dispatchers.IO) {
+    runCatching {
+        val app = c.applicationContext
+        val wifi = org.json.JSONArray()
+        @Suppress("DEPRECATION")
+        runCatching {
+            (app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).scanResults.orEmpty()
+                .filter { r -> !r.SSID.isNullOrEmpty() && !r.SSID.endsWith("_nomap") && r.BSSID != null && (r.BSSID.take(2).toIntOrNull(16) ?: 2) and 2 == 0 }
+                .sortedByDescending { it.level }.take(25)
+                .forEach { wifi.put(org.json.JSONObject().put("macAddress", it.BSSID).put("signalStrength", it.level).put("frequency", it.frequency)) }
+        }
+        val cells = org.json.JSONArray()
+        fun cell(kind: String, mcc: Int, mnc: Int, area: Int, id: Int, dbm: Int) {
+            if (mcc in 1..999 && mnc in 0..999 && area in 1..0xFFFFFE && id in 1..0xFFFFFFE)
+                cells.put(org.json.JSONObject().put("radioType", kind).put("mobileCountryCode", mcc).put("mobileNetworkCode", mnc).put("locationAreaCode", area).put("cellId", id).put("signalStrength", dbm))
+        }
+        @Suppress("DEPRECATION")
+        runCatching {
+            (app.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager).allCellInfo.orEmpty().forEach { i ->
+                when (i) {
+                    is android.telephony.CellInfoLte -> i.cellIdentity.let { cell("lte", it.mcc, it.mnc, it.tac, it.ci, i.cellSignalStrength.dbm) }
+                    is android.telephony.CellInfoWcdma -> i.cellIdentity.let { cell("wcdma", it.mcc, it.mnc, it.lac, it.cid, i.cellSignalStrength.dbm) }
+                    is android.telephony.CellInfoGsm -> i.cellIdentity.let { cell("gsm", it.mcc, it.mnc, it.lac, it.cid, i.cellSignalStrength.dbm) }
+                }
+            }
+        }
+        // one network alone is not enough to say where one is
+        if (wifi.length() < 2 && cells.length() == 0) return@runCatching null
+        val ask = org.json.JSONObject().put("considerIp", false).put("wifiAccessPoints", wifi).put("cellTowers", cells).toString()
+        val h = java.net.URL("https://api.beacondb.net/v1/geolocate").openConnection() as java.net.HttpURLConnection
+        val o = try {
+            h.requestMethod = "POST"; h.doOutput = true; h.connectTimeout = 8000; h.readTimeout = 10000
+            h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("User-Agent", "Pulse-Maps/1.0 (Android)")
+            h.outputStream.use { it.write(ask.toByteArray()) }
+            if (h.responseCode != 200) return@runCatching null
+            org.json.JSONObject(h.inputStream.bufferedReader().use { it.readText() })
+        } finally { h.disconnect() }
+        val at = o.optJSONObject("location") ?: return@runCatching null
+        val acc = o.optDouble("accuracy", 9e9)
+        if (acc > 5000 || o.optString("fallback") == "ipf") return@runCatching null
+        Location("beacons").apply {
+            latitude = at.getDouble("lat"); longitude = at.getDouble("lng"); accuracy = acc.toFloat(); time = System.currentTimeMillis()
+            // marked as old, so the first live fix replaces it
+            elapsedRealtimeNanos = (SystemClock.elapsedRealtimeNanos() - 60_000_000_000L).coerceAtLeast(1L)
+        }
+    }.getOrNull()
+}
+
+/**
+ * While Maps is in front and does not know where the phone is, it keeps trying one way after another: the location switched on again (root or Shizuku; closing
+ * an earlier Maps may have switched it off a moment after this one opened), every provider's kept fix, the system's own last fix, Wi-Fi and masts. The live
+ * providers go on listening all the while and take over with their first fix.
+ */
+@androidx.compose.runtime.Composable
+internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedOn: () -> Unit, found: (Location) -> Unit) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(on, tick) {
+        if (!on) return@LaunchedEffect
+        val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        var n = 0
+        while (true) {
+            kotlinx.coroutines.delay(if (n == 0) 1500L else minOf(4000L * n, 30_000L))
+            if (known()) return@LaunchedEffect
+            if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled && locationOnWithPrivilege(c)) { switchedOn(); return@LaunchedEffect }
+            (lastFix(c) ?: rootFix(c))?.let { if (!known()) found(it) }
+            if (known()) return@LaunchedEffect
+            if (c.getSharedPreferences("maps", 0).getBoolean("beacons", true)) networkFix(c)?.let { if (!known()) found(it) }
+            n++
+        }
+    }
+}
+
 /** What the phone says about location, in one line, for the message shown when no fix comes. */
 internal fun locationState(c: Context): String = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -47,3 +128,14 @@ internal fun locationState(c: Context): String = runCatching {
         " · " + tr("network ", "ağ ") + yes(LocationManager.NETWORK_PROVIDER in lm.getProviders(true)) +
         " · " + if (precise) tr("precise", "kesin izin") else tr("approximate", "yaklaşık izin")
 }.getOrDefault(tr("No fix", "Konum yok"))
+
+/** The switch for finding the phone by Wi-Fi and masts (what is round it is asked of beacondb.net, and only while the phone itself gives no location). */
+@androidx.compose.runtime.Composable
+internal fun BeaconRow(c: Context) {
+    val sp = c.getSharedPreferences("maps", 0)
+    val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sp.getBoolean("beacons", true)) }
+    androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Text(tr("Wi-Fi location (BeaconDB)", "Wi-Fi ile konum (BeaconDB)"), color = com.umutk.pulse.T.text, fontSize = 15.sp, modifier = androidx.compose.ui.Modifier.weight(1f))
+        com.umutk.pulse.PSwitch(on.value, { on.value = it; sp.edit().putBoolean("beacons", it).apply() })
+    }
+}

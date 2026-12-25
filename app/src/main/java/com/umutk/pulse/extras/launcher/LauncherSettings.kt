@@ -803,6 +803,8 @@ internal fun LookGroups(current: String, onPick: (String) -> Unit) {
                                 row.forEach { l -> Card(l.id, tr(l.nameEn, l.nameTr), l.id == current, l.id) }
                             }
                         }
+                        // twenty more distributions on these four desktops
+                        if (name == "Linux") { val c = androidx.compose.ui.platform.LocalContext.current; Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, T.line, RoundedCornerShape(8.dp)).clickable { openDesktopItem(c, "pulse:x:linux:mix", if (current in LINUX_LOOKS) current else "") }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("palette", com.umutk.pulse.Look.accent, 22.dp); Text("Linux Mix", color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f)); Text(LinuxMix.now()?.name ?: "20", color = T.sub, fontSize = 12.sp) } }
                     }
                 }
             }

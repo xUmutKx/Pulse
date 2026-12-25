@@ -330,20 +330,15 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
 private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
     // the same picture the list shows (photos, videos, PDF and Office pages, APK icons, album art …), and a plain decode when list pictures are off
     val shared = if (f.isFile) exThumb(f) else null
-    val decoded by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) {
+    val darkDoc = com.umutk.pulse.LocalWindowLook.current.dark
+    val decoded by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path, darkDoc) {
         value = withContext(Dispatchers.IO) {
             val ext = f.extension.lowercase()
             if (f.isFile && ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp"))
                 runCatching { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap() }.getOrNull()
             else if (f.isFile && ext == "pdf") runCatching {
-                // the first page of a PDF, drawn on white
-                android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    android.graphics.pdf.PdfRenderer(pfd).use { r -> r.openPage(0).use { pg ->
-                        val w = 1000; val h = (w * pg.height / pg.width.coerceAtLeast(1)).coerceIn(1, 2600)
-                        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(android.graphics.Color.WHITE)
-                        pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); b.asImageBitmap()
-                    } }
-                }
+                // the first page of a PDF: on white, or the dark copy of Office in a dark look
+                (if (darkDoc) darkPage(f, null, 1000) else pdfFirstPage(f, 1000))?.asImageBitmap()
             }.getOrNull()
             else null
         }
@@ -366,7 +361,8 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
         // dark looks: white on black as the editor shows it; the light Windows looks: a white Notepad page with a thin edge, square as theirs
         val pgBg = if (T.dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
         val pgShape = RoundedCornerShape(if (T.material) 10.dp else 2.dp)
-        if (head.isNotEmpty()) Text(head, color = if (T.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 28,
+        val few = head.lines().size <= 3
+        if (head.isNotEmpty()) Text(if (few) "\n\n$head\n" else head, color = if (T.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = if (few) 18.sp else 11.sp, lineHeight = 14.sp, maxLines = 28,
             modifier = Modifier.fillMaxWidth().clip(pgShape).background(pgBg).border(1.dp, T.line, pgShape).padding(8.dp))
     }
     @Composable fun line(k: String, v: String) { if (v.isNotBlank()) Column { Text(k, color = T.sub, fontSize = 11.sp); Text(v, color = T.text, fontSize = 13.sp) } }

@@ -363,6 +363,7 @@ internal fun UbuntuDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxSep()
         LxItem(null, tr("Change Background…", "Arka Planı Değiştir…")) { onClose(); LinuxDesk.wallPick = true }
         LxItem(null, tr("Widgets…", "Pencere Öğeleri…")) { onClose(); HomeSheetState.sheet = true }
+        LxItem(null, "Linux Mix") { onClose(); DesktopWindows.open("linux:mix", "Linux Mix") }
         LxItem(null, tr("Settings", "Ayarlar")) { onClose(); openLinuxSettings(ctx, lookId) }
         LxSep()
         LxItem(null, tr("Workspaces", "Çalışma Alanları"), more = true, open = sub == "ws") { toggle("ws") }

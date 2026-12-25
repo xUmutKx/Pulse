@@ -42,7 +42,8 @@ internal fun linuxTitleAlign(skin: WinSkin) = if (skin.kind == "xfce" && Launche
     else if (skin.kind == "gnome" || skin.kind == "kde") androidx.compose.ui.text.style.TextAlign.Center else null
 
 /** The frame for a launcher look: Windows 95 / XP / 7 / 10 / 11 as that Windows draws a window, anything else as a Material card. */
-internal fun frameSkin(look: String): WinSkin = when (look) {
+internal fun frameSkin(look: String): WinSkin = LinuxMix.tint(plainSkin(look), look)
+private fun plainSkin(look: String): WinSkin = when (look) {
     "win7" -> W7_WINDOW
     "xp" -> XP_WINDOW
     "win95" -> W95_WINDOW
@@ -83,7 +84,7 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
  */
 @Composable
 fun FramedWindow(look: String, title: String, onClose: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val skin = remember(look) { frameSkin(look) }
+    val skin = remember(look, LinuxMix.of(look), LinuxMix.accentOf(look)) { frameSkin(look) }
     val none = remember { MutableInteractionSource() }
     // the window opens in the middle of the screen; the middle caption button grows it to the whole screen and back
     var maxed by remember { androidx.compose.runtime.mutableStateOf(false) }
