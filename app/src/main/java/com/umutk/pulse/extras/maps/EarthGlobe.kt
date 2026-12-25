@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.TextureView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -65,17 +68,23 @@ import kotlinx.coroutines.withContext
  */
 @Stable
 class GlobeState(private val worldDp: Double) {
-    var on by mutableStateOf(false); private set
+    /** Out among the planets. */
+    internal val space = SpaceState()
+    /** Fingers are on the ball: it leads and the flat map under it comes after. */
+    internal var held = false
+    var on by mutableStateOf(false); internal set
     var lat by mutableDoubleStateOf(0.0); var lon by mutableDoubleStateOf(0.0); var r by mutableDoubleStateOf(170.0)
     private fun size(z: Double, at: Double) = worldDp * 2.0.pow(z) / (2 * PI * cos(Math.toRadians(at.coerceIn(-75.0, 75.0))))
     fun zoom(): Double = ln(r * 2 * PI * cos(Math.toRadians(lat.coerceIn(-75.0, 75.0))) / worldDp) / ln(2.0)
-    /** The flat map moved to [z]: past [FROM] the ball takes over. While the same fingers go on with the map, only its scale is followed. */
+    /** The flat map moved to [z]: past [TO] the ball comes over it. While the same fingers go on with the map, only its scale is followed. */
     fun follow(at: Double, l: Double, z: Double) {
-        val s = size(z, if (on) lat else at)
-        if (!on) { if (s < FROM) { lat = at.coerceIn(-85.0, 85.0); lon = l; r = s; on = true } } else if (s > TO) on = false else r = s.coerceIn(MIN, FROM)
+        if (held || space.on) return
+        val s = size(z, at)
+        if (s < TO) { lat = at.coerceIn(-85.0, 85.0); lon = l; r = s.coerceAtLeast(MIN); on = true } else on = false
     }
-    fun leave() { on = false }
-    companion object { const val FROM = 430.0; const val TO = 500.0; const val MIN = 90.0; const val MAX = 520.0 }
+    fun leave() { on = false; space.on = false }
+    /** Between [FROM] and [TO] the ball fades over the flat map, which has the same place and the same size there. */
+    companion object { const val FROM = 400.0; const val TO = 560.0; const val MIN = 150.0; const val MAX = 2.0e6 }
 }
 
 /** Where the sun stands above the Earth: latitude and longitude in radians. */
@@ -97,41 +106,61 @@ fun EarthGlobe(g: GlobeState, live: Boolean, mark: Pair<Double, Double>? = null,
     val view = remember { GlobeView(ctx) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     var glide by remember { mutableStateOf<Job?>(null) }
-    fun back() { val z = g.zoom(); onMap(g.lat, g.lon, z); g.leave() }
+    fun back() { onMap(g.lat, g.lon, g.zoom()); g.leave() }
+    var ready by remember { mutableStateOf(false) }
+    val sp = g.space
+    fun move(at: Offset, pan: Offset, k: Float, w: Float, h: Float) {
+        if (sp.on) { sp.move(((at.x - w / 2) / density).toDouble(), ((at.y - h / 2) / density).toDouble(), (pan.x / density).toDouble(), (pan.y / density).toDouble(), k.toDouble(), w / density)
+            // close to the Earth again: it is the globe
+            if (sp.at == SpaceState.EARTH) { g.lat = sp.lat; g.lon = sp.lon; g.r = sp.size(SpaceState.EARTH); if (g.r > GlobeState.MIN) sp.on = false }
+            return }
+        g.r = (g.r * k).coerceAtMost(GlobeState.MAX)
+        val turn = Math.toDegrees(1.0 / (g.r * density))
+        g.lon = wrap(g.lon - pan.x * turn / cos(Math.toRadians(g.lat)).coerceAtLeast(.2)); g.lat = (g.lat + pan.y * turn).coerceIn(-85.0, 85.0)
+        // out past the smallest ball the other planets come; in past the biggest the flat map goes on under the same fingers
+        if (g.r < GlobeState.MIN) sp.from(g.r, g.lat, g.lon) else if (g.r > GlobeState.FROM) onMap(g.lat, g.lon, g.zoom())
+    }
     LaunchedEffect(Unit) {
-        view.show(withContext(Dispatchers.IO) { EarthPictures.own(ctx) })
+        view.show(withContext(Dispatchers.IO) { EarthPictures.own(ctx) }); delay(60); ready = true
         withContext(Dispatchers.IO) { EarthPictures.day(ctx) }?.let { view.day(it) }
         if (live) withContext(Dispatchers.IO) { EarthPictures.now(ctx) }?.let { view.now(it) }
     }
     val sun = remember { sunAt() }
     val turkish = tr("en", "tr") == "tr"
     val names = remember(turkish) { val to = Locale(if (turkish) "tr" else "en"); LANDS.split(' ').map { l -> val f = l.split(','); Land(Locale("", f[0]).getDisplayCountry(to), f[1].toDouble(), f[2].toDouble(), f[3].toInt()) } }
-    Box(Modifier.fillMaxSize()
+    androidx.activity.compose.BackHandler(sp.on) { glide?.cancel(); glide = scope.launch { sp.fly(SpaceState.EARTH); g.lat = sp.lat; g.lon = sp.lon; g.r = sp.size(SpaceState.EARTH); sp.on = false } }
+    val shown = if (sp.on || g.r <= GlobeState.FROM) 1f else (1 - (g.r - GlobeState.FROM) / (GlobeState.TO - GlobeState.FROM)).coerceIn(0.0, 1.0).toFloat().let { it * it * (3 - 2 * it) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (ready) shown else 0f }
+        // as long as a finger is down the ball keeps them, even when the flat map has taken over: one pinch goes all the way
+        .pointerInput(g) { awaitEachGesture { awaitFirstDown(false, androidx.compose.ui.input.pointer.PointerEventPass.Initial); g.held = true
+            try { do { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final) } while (e.changes.any { it.pressed }) } finally { g.held = false; if (g.r > GlobeState.FROM && !sp.on) back() } } }
         .pointerInput(g) {
             var last = 0L; var vx = 0f; var vy = 0f
             detectTransformGestures { at, pan, k, _ ->
                 glide?.cancel()
-                g.r = (g.r * k).coerceIn(GlobeState.MIN, GlobeState.MAX)
-                val turn = Math.toDegrees(1.0 / (g.r * density))
-                g.lon = wrap(g.lon - pan.x * turn / cos(Math.toRadians(g.lat)).coerceAtLeast(.35)); g.lat = (g.lat + pan.y * turn).coerceIn(-85.0, 85.0)
+                move(at, pan, k, size.width.toFloat(), size.height.toFloat())
                 val t = System.nanoTime(); val dt = ((t - last) / 1e9f).coerceIn(.004f, .1f); last = t; vx = pan.x / dt; vy = pan.y / dt
-                if (g.r > GlobeState.TO) back()
                 // it goes on turning a little when it is let go
-                glide = scope.launch { delay(40); var a = vx.coerceIn(-9000f, 9000f); var b = vy.coerceIn(-9000f, 9000f)
-                    while (isActive && a * a + b * b > 900f) { delay(16); val q = Math.toDegrees(1.0 / (g.r * density)) * .016
-                        g.lon = wrap(g.lon - a * q / cos(Math.toRadians(g.lat)).coerceAtLeast(.35)); g.lat = (g.lat + b * q).coerceIn(-85.0, 85.0); a *= .94f; b *= .94f } }
+                if (g.r < GlobeState.FROM) glide = scope.launch { delay(40); var a = vx.coerceIn(-9000f, 9000f); var b = vy.coerceIn(-9000f, 9000f)
+                    while (isActive && a * a + b * b > 900f) { delay(16); move(Offset.Zero, Offset(a * .016f, b * .016f), 1f, size.width.toFloat(), size.height.toFloat()); a *= .94f; b *= .94f } }
             }
         }
-        .pointerInput(g) { detectTapGestures(onDoubleTap = { p ->
+        .pointerInput(g) { detectTapGestures(onTap = { p ->
+            // among the planets: the first touch tells about one, the next goes there
+            if (sp.on) { val i = sp.hit((p.x - size.width / 2f) / density, (p.y - size.height / 2f) / density)
+                if (i >= 0 && i == sp.told && sp.size(i) < 90) { glide?.cancel(); glide = scope.launch { sp.fly(i) } } else sp.told = i }
+        }, onDoubleTap = { p ->
+            val c = Offset(size.width / 2f, size.height / 2f); glide?.cancel()
+            if (sp.on) { val i = sp.hit((p.x - c.x) / density, (p.y - c.y) / density); if (i >= 0) { sp.told = i; glide = scope.launch { sp.fly(i) } } }
+            else {
             // to the place under the finger
-            val c = Offset(size.width / 2f, size.height / 2f); val at = place(((p.x - c.x) / (g.r * density)).toFloat(), ((c.y - p.y) / (g.r * density)).toFloat(), g.lat, g.lon)
-            glide?.cancel()
-            glide = scope.launch { val r0 = g.r; val a0 = g.lat; val o0 = g.lon; val dl = at?.let { wrap(it.second - o0) } ?: 0.0; val da = (at?.first ?: a0) - a0
-                for (i in 1..24) { val k = i / 24.0; val e = k * k * (3 - 2 * k); g.r = r0 + (GlobeState.TO + 4 - r0) * e; g.lat = a0 + da * e; g.lon = wrap(o0 + dl * e); delay(16) }
-                back() }
+            val at = place(((p.x - c.x) / (g.r * density)).toFloat(), ((c.y - p.y) / (g.r * density)).toFloat(), g.lat, g.lon)
+            glide = scope.launch { val r0 = g.r; val a0 = g.lat; val o0 = g.lon; val dl = at?.let { wrap(it.second - o0) } ?: 0.0; val da = (at?.first ?: a0) - a0; g.held = true
+                try { for (i in 1..30) { val k = i / 30.0; val e = k * k * (3 - 2 * k); g.r = r0 * ((GlobeState.TO + 4) / r0).pow(e); g.lat = a0 + da * e; g.lon = wrap(o0 + dl * e); if (g.r > GlobeState.FROM) onMap(g.lat, g.lon, g.zoom()); delay(16) } } finally { g.held = false }
+                back() } }
         }) }) {
         AndroidView({ view }, Modifier.fillMaxSize(), update = { it.look(g.lat, g.lon, (g.r * density).toFloat(), sun.first, sun.second, live) })
-        Canvas(Modifier.fillMaxSize()) {
+        if (!sp.on) Canvas(Modifier.fillMaxSize()) {
             val r = (g.r * density).toFloat(); val c = Offset(size.width / 2, size.height / 2)
             fun at(la: Double, lo: Double): Offset? { val a = Math.toRadians(la); val o = Math.toRadians(lo - g.lon); val t = Math.toRadians(g.lat)
                 val z = sin(t) * sin(a) + cos(t) * cos(a) * cos(o); if (z < .28) return null
@@ -146,6 +175,7 @@ fun EarthGlobe(g: GlobeState, live: Boolean, mark: Pair<Double, Double>? = null,
                 taken += box; drawText(m, topLeft = o) }
             mark?.let { at(it.first, it.second) }?.let { p -> drawCircle(Color.White, 6.5.dp.toPx(), p); drawCircle(Color(0xFF1A73E8), 4.8.dp.toPx(), p) }
         }
+        if (sp.on) SpaceSky(sp) { i -> glide?.cancel(); glide = scope.launch { sp.fly(i); if (i == SpaceState.EARTH) { g.lat = sp.lat; g.lon = sp.lon; g.r = sp.size(i); sp.on = false } } }
     }
 }
 
@@ -168,10 +198,11 @@ private const val LANDS = "TR,39,35,1 US,39.5,-98,1 CA,57,-106,1 BR,-10,-53,1 RU
     "CU,21.6,-79,3 GT,15.6,-90.3,3 NI,12.9,-85,3 PA,8.5,-80,3 EC,-1.4,-78.4,3 PY,-23.3,-58.4,3 UY,-32.8,-56,3 GY,4.8,-58.9,3 DO,18.9,-70.5,3"
 
 /** The Earth's pictures: a small one in the app, NASA's sharp one and yesterday's clouds (GIBS, public domain, no key), both kept on the phone. */
-private object EarthPictures {
+internal object EarthPictures {
     private const val FROM = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&SRS=EPSG:4326&BBOX=-180,-90,180,90&STYLES=&FORMAT=image/jpeg&LAYERS="
     private fun asset(c: Context, n: String): Bitmap = c.assets.open("space/$n.webp").use { BitmapFactory.decodeStream(it) }!!
-    fun own(c: Context): Pair<Bitmap, Bitmap>? = runCatching { asset(c, "earth_day") to asset(c, "earth_aux") }.getOrNull()
+    private var kept: java.lang.ref.SoftReference<Pair<Bitmap, Bitmap>>? = null
+    fun own(c: Context): Pair<Bitmap, Bitmap>? = kept?.get() ?: runCatching { asset(c, "earth_day") to asset(c, "earth_aux") }.getOrNull()?.also { kept = java.lang.ref.SoftReference(it) }
     private fun dir(c: Context) = File(c.cacheDir, "globe").apply { mkdirs() }
     fun day(c: Context): Bitmap? { val low = (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
         return get(File(dir(c), "day.jpg"), FROM + "BlueMarble_ShadedRelief_Bathymetry&WIDTH=4096&HEIGHT=2048", if (low) 2 else 1) }
@@ -192,11 +223,15 @@ private object EarthPictures {
 }
 
 /** The ball itself: one shader over the whole view, drawn only when something changed. */
-private class GlobeView(c: Context) : TextureView(c), TextureView.SurfaceTextureListener {
+internal class GlobeView(c: Context, private val code: String = BALL) : TextureView(c), TextureView.SurfaceTextureListener {
     private var gl: Handler? = null; private var thread: HandlerThread? = null
     private var dpy = EGL14.EGL_NO_DISPLAY; private var ectx = EGL14.EGL_NO_CONTEXT; private var surf = EGL14.EGL_NO_SURFACE
     private var prog = 0; private val tex = IntArray(3); private var w = 1; private var h = 1
     private var own: Pair<Bitmap, Bitmap>? = null; private var sharp: Bitmap? = null; private var clouds: Bitmap? = null; @Volatile private var hasNow = false
+    /** The planets instead of the one ball: where each is, its light and how it is turned, four, three and two numbers each. */
+    class Sky(val at: FloatArray, val light: FloatArray, val turn: FloatArray, val x: Float, val y: Float)
+    @Volatile private var sky: Sky? = null
+    fun sky(s: Sky) { sky = s; ask() }
     private class Look(val lat: Float, val lon: Float, val r: Float, val sx: Float, val sy: Float, val sz: Float, val amb: Float)
     @Volatile private var at: Look? = null; private val draw = Runnable { frame() }
     init { surfaceTextureListener = this; isOpaque = true }
@@ -224,7 +259,7 @@ private class GlobeView(c: Context) : TextureView(c), TextureView.SurfaceTexture
         surf = EGL14.eglCreateWindowSurface(dpy, cfg[0], s, intArrayOf(EGL14.EGL_NONE), 0)
         if (!EGL14.eglMakeCurrent(dpy, surf, surf, ectx)) return
         fun sh(t: Int, src: String) = GLES20.glCreateShader(t).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
-        prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, sh(GLES20.GL_VERTEX_SHADER, "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }")); GLES20.glAttachShader(prog, sh(GLES20.GL_FRAGMENT_SHADER, BALL))
+        prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, sh(GLES20.GL_VERTEX_SHADER, "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }")); GLES20.glAttachShader(prog, sh(GLES20.GL_FRAGMENT_SHADER, code))
         GLES20.glBindAttribLocation(prog, 0, "a"); GLES20.glLinkProgram(prog); GLES20.glUseProgram(prog)
         val q = java.nio.ByteBuffer.allocateDirect(24).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)); position(0) }
         GLES20.glEnableVertexAttribArray(0); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, q)
@@ -232,9 +267,12 @@ private class GlobeView(c: Context) : TextureView(c), TextureView.SurfaceTexture
         own?.let { put(0, sharp ?: it.first); put(1, it.second); put(2, clouds ?: it.first) }
     }
     private fun frame() {
-        val l = at ?: return; if (prog == 0 || own == null) return
+        if (prog == 0 || own == null) return
         fun u(n: String) = GLES20.glGetUniformLocation(prog, n)
         GLES20.glViewport(0, 0, w, h)
+        sky?.let { GLES20.glUniform2f(u("uC"), w / 2f, h / 2f); GLES20.glUniform2f(u("uAt"), it.x, it.y); GLES20.glUniform4fv(u("uB"), 10, it.at, 0); GLES20.glUniform3fv(u("uL"), 10, it.light, 0); GLES20.glUniform2fv(u("uT"), 10, it.turn, 0)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3); EGL14.eglSwapBuffers(dpy, surf); return }
+        val l = at ?: return
         GLES20.glUniform2f(u("uC"), w / 2f, h / 2f); GLES20.glUniform1f(u("uR"), l.r); GLES20.glUniform2f(u("uAt"), l.lat, l.lon); GLES20.glUniform3f(u("uSun"), l.sx, l.sy, l.sz)
         GLES20.glUniform1f(u("uAmb"), l.amb); GLES20.glUniform1f(u("uLive"), if (hasNow) 1f else 0f); GLES20.glUniform1f(u("uA"), 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3); EGL14.eglSwapBuffers(dpy, surf)

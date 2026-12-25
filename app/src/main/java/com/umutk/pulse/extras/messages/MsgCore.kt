@@ -25,7 +25,6 @@ object MsgCore {
     private val keyWords = Regex("(code|kod|otp|pin|password|passcode|şifre|sifre|doğrulama|dogrulama|verification|verify|onay|giriş|security|güvenlik|token)", RegexOption.IGNORE_CASE)
     private val dashed = Regex("""\b\d{3}[- ]\d{3}\b""")
     private val plain = Regex("""(?<![\d+])\d{4,8}(?![\d])""")
-    private val alnum = Regex("""\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,8}\b""")
 
     /** A verification code in [body] (4-8 digits, or 3+3 with a dash), only when the text talks about a code. */
     fun otp(body: String): String? {
@@ -36,7 +35,7 @@ object MsgCore {
         if (near != null) return near
         val before = Regex("""(?<![\d+])(\d{4,8})(?!\d)\D{0,25}(?:${keyWords.pattern})""", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1)
         if (before != null) return before
-        return plain.find(body)?.value ?: alnum.find(body)?.value
+        return plain.find(body)?.value
     }
 
     /** The phone numbers and web links in [body] as (start, end, kind) with kind "tel" or "url". */

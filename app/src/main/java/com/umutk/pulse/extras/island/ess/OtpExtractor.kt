@@ -1,6 +1,6 @@
 /*
  * From Essentials by Sameera Sandakelum (github.com/sameerasw/essentials), MIT License, Copyright (c) 2025 Sameera Sandakelum.
- * Changes for Pulse: Turkish words for a one-time code added.
+ * Changes for Pulse: Turkish words for a one-time code added; a code is digits only.
  */
 package com.umutk.pulse.extras.island.ess
 
@@ -16,11 +16,10 @@ internal object OtpExtractor {
         Regex("\\b[A-Z]{1,3}-(\\d{4,8})\\b"),
         Regex("(?<![\\d-])(\\d{3,4}[ -]\\d{3,4})(?![\\d-])"),
         Regex("\\b(\\d{4,8})\\b"),
-        Regex("\\b((?=[A-Z0-9]*\\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8})\\b"),
     )
 
     private val DOMAIN_BOUND =
-        Regex("@[\\w.-]+\\.[a-z]{2,}\\s+#((?=[A-Za-z0-9]*\\d)[A-Za-z0-9]{4,10})\\b", RegexOption.IGNORE_CASE)
+        Regex("@[\\w.-]+\\.[a-z]{2,}\\s+#(\\d{4,8})\\b", RegexOption.IGNORE_CASE)
 
     private val CURRENCY_BEFORE = Regex(
         "([$€£¥₹#]|\\b(usd|mxn|eur|gbp|cop|ars|clp|pen|brl|rs|inr|no|nr|num)\\.?)\\s*$",

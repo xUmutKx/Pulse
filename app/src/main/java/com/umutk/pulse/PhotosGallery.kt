@@ -360,19 +360,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     BackHandler(sel.isNotEmpty()) { sel = emptySet() }
     BackHandler(settings) { settings = false }
 
-    fun runDelete() {
-        val gone = src.filter { it.src.uri.toString() in sel }
-        sel = emptySet()
-        scope.launch {
-            val done = withContext(Dispatchers.IO) {
-                gone.filter { p -> runCatching {
-                    if (p.src.file != null) { val d = p.src.file.delete(); MediaScannerConnection.scanFile(ctx, arrayOf(p.src.file.absolutePath), null, null); d }
-                    else ctx.contentResolver.delete(p.src.uri, null, null) > 0
-                }.getOrDefault(false) }
-            }
-            all = all?.filter { a -> done.none { it === a } }
-        }
-    }
+    val remove = rememberPhotoRemover { l -> all = all?.filter { a -> l.none { it === a.src } } }
+    fun runDelete() { val gone = src.filter { it.src.uri.toString() in sel }.map { it.src }; sel = emptySet(); remove(gone) }
+    var pressAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     fun toggle(u: String) { sel = if (u in sel) sel - u else sel + u }
     // square tiles with thin gaps, as in Samsung's Gallery, or the design chosen in the settings
     val r = when { PhotosPrefs.tiles != "round" -> 0.dp; T.material -> 14.dp; else -> T.radius.coerceAtMost(8.dp) }
@@ -392,7 +382,10 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     val smallTitleA by animateFloatAsState(if (!bigTitle || gridState.firstVisibleItemIndex > 0) 1f else 0f, label = "smallTitle")
     val titleText = album ?: when (tab) { 1 -> tr("Albums", "Albümler"); 2 -> tr("Favorites", "Favoriler"); 3 -> tr("Stories", "Hikâyeler"); else -> tr("Pictures", "Resimler") }
 
-    Box(Modifier.fillMaxSize().background(T.bg)) {
+    Box(Modifier.fillMaxSize().background(T.bg).pointerInput(Unit) {
+        // where the bin was pressed: Delete is put there
+        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { if (!confirmDel) pressAt = it.position } } }
+    }) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // top bar: selection actions, the search field, or the title with search / settings
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -565,12 +558,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             androidx.activity.compose.BackHandler { playing = null }
             Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.video.VideoPlayerScreen(v.uri, { playing = null }) }
         }
-        if (confirmDel) WinAlert(onDismissRequest = { confirmDel = false },
-            title = { Text(tr("Delete ${sel.size} pictures?", "${sel.size} resim silinsin mi?")) },
-            confirmButton = {
-                TextButton({ confirmDel = false; runDelete() }) { Text(tr("Delete", "Sil")) }
-            },
-            dismissButton = { TextButton({ confirmDel = false }) { Text(tr("Cancel", "İptal")) } })
+        if (confirmDel && sel.isNotEmpty()) BinConfirm(pressAt, sel.size, { confirmDel = false }) { confirmDel = false; runDelete() }
     }
 }
 

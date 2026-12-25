@@ -32,7 +32,7 @@ import kotlin.random.Random
 object MapSky {
     enum class Kind { NONE, DRIZZLE, RAIN, SNOW, STORM, FOG }
     /** [wind] is the lean of the rain; the rest is for the street: clouds low, middle and high (0 to 1), the wind and where it comes from, how far one sees and the snow lying, in metres. */
-    class Now(val kind: Kind, val power: Float, val wind: Float, val low: Float = 0f, val mid: Float = 0f, val high: Float = 0f, val windKmh: Float = 0f, val windFrom: Double = 0.0, val sight: Float = 0f, val snowDepth: Float = 0f)
+    class Now(val kind: Kind, val power: Float, val wind: Float, val low: Float = 0f, val mid: Float = 0f, val high: Float = 0f, val windKmh: Float = 0f, val windFrom: Double = 0.0, val sight: Float = 0f, val snowDepth: Float = 0f, val warmth: Float = Float.NaN)
 
     private var lastLat = 0.0; private var lastLon = 0.0; private var lastAt = 0L; private var last: Now? = null
 
@@ -43,7 +43,7 @@ object MapSky {
             abs(lat - lastLat) * 111.0 < 8 && abs(lon - lastLon) * 111.0 * cos(Math.toRadians(lat)) < 8) return cached
         val now = withContext(Dispatchers.IO) {
             runCatching {
-                val c = URL("https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=weather_code,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,snow_depth"
+                val c = URL("https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,snow_depth"
                     .format(java.util.Locale.US, lat, lon)).openConnection() as HttpURLConnection
                 c.connectTimeout = 10000; c.readTimeout = 15000
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("current")
@@ -65,7 +65,7 @@ object MapSky {
                 val ws = o.optDouble("wind_speed_10m", 0.0).toFloat(); val wd = o.optDouble("wind_direction_10m", 0.0)
                 val lean = (-sin(Math.toRadians(wd)) * (ws / 40.0)).toFloat().coerceIn(-0.6f, 0.6f)
                 fun num(k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0f else it.toFloat() }
-                Now(kind, power, lean, num("cloud_cover_low") / 100, num("cloud_cover_mid") / 100, num("cloud_cover_high") / 100, ws, wd, num("visibility"), num("snow_depth"))
+                Now(kind, power, lean, num("cloud_cover_low") / 100, num("cloud_cover_mid") / 100, num("cloud_cover_high") / 100, ws, wd, num("visibility"), num("snow_depth"), o.optDouble("temperature_2m", Double.NaN).toFloat())
             }.getOrNull()
         } ?: return last
         last = now; lastAt = System.currentTimeMillis(); lastLat = lat; lastLon = lon

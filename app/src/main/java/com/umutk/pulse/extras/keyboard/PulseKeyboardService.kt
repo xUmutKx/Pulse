@@ -270,6 +270,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (KeyboardPrefs.otpOn && clip.itemCount == 1 && clip.getItemAt(0).uri == null) {
             val code = KbOtp.copied(runCatching { clip.getItemAt(0).text?.toString() }.getOrNull().orEmpty(), clip.description.label?.toString().orEmpty())
             val sig0 = clipSignature(clip)
+            // the same copy seen again: it is the code in the bar (or was just typed), not something to paste
+            if (code != null && sig0 == lastClipSig && (KbOtp.fresh() == code || KbOtp.wasUsed(code))) { quickClip = null; quickDeadline = 0L; return }
             if (code != null && sig0 != lastClipSig) {
                 lastClipSig = sig0
                 val age = if (stamp != 0L) (android.os.SystemClock.elapsedRealtime() - stamp).coerceAtLeast(0L) else 0L
@@ -4472,14 +4474,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** The one-time code the bar shows now (null: none), in place [OTP_SLOT]. */
     private var otpShown: String? = null
-    private val OTP_SLOT = 2
+    private val OTP_SLOT = 1
 
     /** The digits typed at the end of the text before the cursor (the start of a code typed by hand). */
     private fun typedDigits(): String = currentInputConnection?.getTextBeforeCursor(12, 0)?.toString().orEmpty().takeLastWhile(Char::isDigit)
 
     /**
-     * A fresh one-time code (an SMS, a notification or a copy, read in the background) is offered at the right end of the bar the way a copy is, with the clipboard
-     * mark: in every field (a number or password box too), whether a word is being typed or not; not once it is written in full.
+     * A fresh one-time code (an SMS, a notification or a copy, read in the background) stands in the middle of the bar as a suggestion:
+     * in every field (a number or password box too), whether a word is being typed or not; not once it is written in full.
      */
     private fun showOtp(): Boolean {
         if (currentInputConnection == null || !KeyboardPrefs.otpOn || st.incognito) return false
@@ -4489,13 +4491,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val n = maxOf(3, slotWords.size)
         val w = Array(n) { slotWords.getOrElse(it) { "" } }
         val sl = MutableList(n) { st.slots.getOrElse(it) { "" } }
-        // a word at the right end moves to the left one when that is free; the code takes the right end
-        if (sl[2].isNotBlank() && !sl[2].startsWith("\u0001") && sl[0].isBlank()) { w[0] = w[2]; sl[0] = sl[2] }
+        // the word in the middle moves to the side that is free; the code takes its place, and a copy of the same code goes
+        val same = sl[2].startsWith("\u0001") && quickClip?.filter(Char::isDigit) == otp; if (same) { w[2] = ""; sl[2] = "" }
+        if (sl[1].isNotBlank() && !sl[1].startsWith("\u0005")) { if (sl[0].isBlank()) { w[0] = w[1]; sl[0] = sl[1] } else if (sl[2].isBlank()) { w[2] = w[1]; sl[2] = sl[1] } }
         w[OTP_SLOT] = otp; sl[OTP_SLOT] = "\u0005$otp"
         slotWords = w; st.slots = sl
         otpShown = otp
-        // it stands in the clipboard list too for as long as it is good, on top
-        if (st.clipItems.none { it.text == otp }) st.clipItems = listOf(ClipItem(-System.nanoTime(), otp, null, System.currentTimeMillis(), false, null)) + st.clipItems
         return true
     }
 

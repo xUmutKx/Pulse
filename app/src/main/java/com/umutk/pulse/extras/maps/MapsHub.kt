@@ -1040,7 +1040,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
-        if (!inPip) Split { EarthGlobe(globe, false, me?.let { it.latitude to it.longitude }) { la, lo, z -> map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(la, lo), z)) } }
+        if (!inPip) Split { EarthGlobe(globe, false, me?.let { it.latitude to it.longitude }) { la, lo, z -> map?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(la, lo)).zoom(z).bearing(0.0).tilt(0.0).build())) } }
         if (inPip) Split { PipTurn(route, stepIdx, me, Modifier.align(Alignment.TopCenter)) } else Split {
         // walking: the block person, and a stick under the finger wherever it touches (under the buttons, so they still work)
         // its own method: MapsHub alone is over the JVM method size

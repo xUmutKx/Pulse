@@ -44,6 +44,7 @@ object KbNumerals {
 
 /** A one-time code read from a new notification, an SMS or a copy (when the setting is on): offered in the bar as a word for two minutes, a tap types it. */
 object KbOtp {
+    /** How long a code is offered. */ private const val GOOD = 240_000L
     @Volatile var code: String? = null
     @Volatile var at = 0L
     @Volatile var from = ""
@@ -53,7 +54,7 @@ object KbOtp {
     /** The code in a message, or null: the same reading as Pulse Messages (a 123-456 code too), then any 4-8 digit number that is not a year. */
     fun extract(text: String): String? {
         if (!near.containsMatchIn(text)) return null
-        return runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.any(Char::isDigit) }
+        return runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.all(Char::isDigit) }
             ?: digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) }
     }
 
@@ -87,7 +88,7 @@ object KbOtp {
 
     /** A code that came here or from the other Pulse app: the open keyboard's bar shows it at once. */
     fun take(m: String, time: Long, pkg: String) {
-        if (m.isBlank() || System.currentTimeMillis() - time > 120_000L) return
+        if (m.length !in 4..8 || !m.all(Char::isDigit) || System.currentTimeMillis() - time > GOOD) return
         code = m; at = time; from = pkg
         listener?.let { l -> android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { l() } } }
     }
@@ -107,10 +108,11 @@ object KbOtp {
     /** Set by the open keyboard: called when a code comes in. */
     @Volatile var listener: (() -> Unit)? = null
 
-    fun fresh(): String? = code?.takeIf { System.currentTimeMillis() - at < 120_000L }
+    fun fresh(): String? = code?.takeIf { System.currentTimeMillis() - at < GOOD }
 
     /** The code just written into a box: the same SMS does not bring it back. */
     @Volatile private var used = ""; @Volatile private var usedAt = 0L
+    fun wasUsed(m: String) = m == used && System.currentTimeMillis() - usedAt < GOOD
     fun spent() { used = code.orEmpty(); usedAt = System.currentTimeMillis(); code = null }
 
     @Volatile private var readUpTo = 0L
@@ -121,7 +123,7 @@ object KbOtp {
     fun fromInbox(c: android.content.Context): Boolean {
         if (!KeyboardPrefs.otpCodes(c)) return false
         if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
-        val since = maxOf(System.currentTimeMillis() - 120_000L, readUpTo)
+        val since = maxOf(System.currentTimeMillis() - GOOD, readUpTo)
         return runCatching {
             c.contentResolver.query(android.provider.Telephony.Sms.Inbox.CONTENT_URI, arrayOf("address", "body", "date"), "date > ?", arrayOf(since.toString()), "date DESC")?.use { cur ->
                 var hit = false

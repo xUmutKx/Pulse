@@ -30,11 +30,18 @@ internal object StreetCulture {
             la in -56.0..24.5 && lo in -118.0..-34.0 -> Land.LATIN
             else -> Land.OTHER } }
 
-    private val BARE = intArrayOf(3, 4, 6, 9, 11); private val LADIES = (StreetPeople.COUNT until StreetPeople.ALL).filter { StreetPeople.woman(it) }; private val MEN = (StreetPeople.COUNT until StreetPeople.ALL).filter { !StreetPeople.woman(it) }
-    /** The body for someone meant to be [who]; the same person ([seed]) always gets the same one. With [free] it may be any of the many, else one the things of a trade fit on. One in a million wears a headscarf. */
+    private val BARE = intArrayOf(3, 4, 6, 9, 11)
+    /** What people are dressed for: 0 summer, 1 between, 2 winter. */ @Volatile var season = 1
+    /** The looks for each season, women's and men's. */
+    private val looks by lazy { Array(6) { q -> (StreetPeople.COUNT until StreetPeople.ALL).filter { n -> StreetPeople.woman(n) == (q < 3) && StreetPeople.season(n).let { it == q % 3 || it < 0 && q % 3 < 2 } }.toIntArray() } }
+    /** The body for someone meant to be [who]; the same person ([seed]) always gets the same one. With [free] it may be any of the many looks of the season, else one the things of a trade fit on. One in a million wears a headscarf. */
     fun body(who: Int, seed: Int, free: Boolean = true): Int { val own = if (who != 5) who else if (StreetShapes.mix(seed, 71) % 1_000_000 == 0) return 5 else BARE[StreetShapes.mix(seed, 72) % BARE.size]
-        if (!free || own == 7 || own >= StreetPeople.COUNT) return own; val h = StreetShapes.mix(seed, 77) % 100; val l = if (own in BARE) LADIES else MEN
-        return if (h < 100 * l.size / (l.size + (if (own in BARE) 5 else 8))) l[StreetShapes.mix(seed, 78) % l.size] else own }
+        if (!free || own == 7 || own >= StreetPeople.COUNT) return own; val t = season.let { s -> if (s == 2 && StreetShapes.mix(seed, 80) % 100 < 30) 0 else s }; val l = looks[t + (if (own in BARE) 0 else 3)]
+        // some of the plain ones too; in winter three in ten go about as if it were summer
+        return if (season < 2 && StreetShapes.mix(seed, 77) % 100 < 6) own else l[StreetShapes.mix(seed, 78) % l.size] }
+
+    /** How tall someone is against the others. */
+    fun tall(seed: Int, lady: Boolean): Float { val a = StreetShapes.mix(seed, 81) % 1000 / 1000f; val b = StreetShapes.mix(seed, 82) % 1000 / 1000f; return (if (lady) .885f else .94f) + .16f * (a + b) / 2 }
 
     /** How much darker the skin is (0 to 1) and the hair's own tone (0.05 near black, to 1 fair; 0 leaves it). */
     fun skin(seed: Int): Float { val h = StreetShapes.mix(seed, 73) % 100; val v = StreetShapes.mix(seed, 74) % 100 / 100f

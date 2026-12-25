@@ -407,32 +407,6 @@ private fun imgSetAs(ctx: Context, s: ImgSrc) {
 
 // ---------------------------------------------------------------------------------------------------------------- screen
 
-/** The question before a picture is deleted: a small rounded card with the picture's name, Cancel and a red Delete. */
-@Composable
-private fun ImgDeleteCard(name: String, onCancel: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
-    val red = Color(0xFFE5484D)
-    val sh = RoundedCornerShape(22.dp)
-    Column(modifier.widthIn(max = 340.dp).clip(sh).background(T.panel.copy(alpha = .98f)).border(1.dp, T.line.copy(alpha = .6f), sh).padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Delete, null, Modifier.size(22.dp), red)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("Delete this picture?", "Bu resim silinsin mi?"), color = T.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                Text(name, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(T.text.copy(alpha = .08f)).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
-                Text(tr("Cancel", "İptal"), color = T.text, fontSize = 14.sp)
-            }
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp)).background(red).clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
-                Text(tr("Delete", "Sil"), color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
 @Composable
 internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFinish: () -> Unit) {
     val ctx = LocalContext.current
@@ -465,13 +439,8 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     BackHandler(enabled = info) { info = false }
 
     var pressAt by remember { mutableStateOf(Offset.Zero) }
-    fun doDelete(s: ImgSrc) {
-        val ok = runCatching { if (s.file != null) s.file.delete() else ctx.contentResolver.delete(s.uri, null, null) > 0 }.getOrDefault(false)
-        if (ok) {
-            s.file?.let { MediaScannerConnection.scanFile(ctx, arrayOf(it.absolutePath), null, null) }
-            items.remove(s)
-        } else Toast.makeText(ctx, tr("Could not delete", "Silinemedi"), Toast.LENGTH_SHORT).show()
-    }
+    val remove = rememberPhotoRemover { l -> items.removeAll(l) }
+    fun doDelete(s: ImgSrc) = remove(listOf(s))
 
     val acts = ImgActs(
         onBack = onFinish,
@@ -500,8 +469,8 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     LaunchedEffect(info, cur, rev) { if (info && cur != null) meta = withContext(Dispatchers.IO) { imgMeta(ctx, cur) } }
 
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
-        // where the last finger landed (the bin button's place, for the Delete pill above it); nothing is consumed
-        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { pressAt = it.position } } }
+        // where the last finger landed (the bin button's place, where Delete is then put; it stays while that is asked); nothing is consumed
+        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { if (!del) pressAt = it.position } } }
     }) {
         val count = "${pager.currentPage + 1} / ${items.size}"
         val gal = imgKind().let { it == ImgKind.MATERIAL || it == ImgKind.ONEUI || it == ImgKind.COLOROS }
@@ -531,23 +500,7 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
                 if (to in items.indices) scope.launch { runCatching { pager.animateScrollToPage(to) } }
             })
         }
-        // the question before a delete: one red "Delete" right above the bin button that was pressed (one more tap deletes; a tap elsewhere cancels)
-        if (del && cur != null) {
-            BackHandler { del = false }
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { del = false } })
-            val dens = androidx.compose.ui.platform.LocalDensity.current
-            val red = Color(0xFFE5484D)
-            var pillW by remember { mutableIntStateOf(0) }
-            var pillH by remember { mutableIntStateOf(0) }
-            Row(Modifier.offset { IntOffset((pressAt.x - pillW / 2f).roundToInt().coerceAtLeast(8), (pressAt.y - pillH - with(dens) { 34.dp.toPx() }).roundToInt().coerceAtLeast(8)) }
-                .onSizeChanged { pillW = it.width; pillH = it.height }
-                .shadow(6.dp, RoundedCornerShape(if (T.radius > 0.dp) 20.dp else 0.dp)).clip(RoundedCornerShape(if (T.radius > 0.dp) 20.dp else 0.dp)).background(red)
-                .clickable { del = false; doDelete(cur) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ImgIc("delete", Icons.Outlined.Delete, Color.White, 18.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Delete", "Sil"), color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            }
-        }
+        if (del && cur != null) BinConfirm(pressAt, 1, { del = false }) { del = false; doDelete(cur) }
         val gridFolder = cur?.file?.parentFile
         if (grid && gridFolder != null) {
             val folder = gridFolder
