@@ -67,6 +67,8 @@ GROUPS = {
     "overlay": [P + "SYSTEM_ALERT_WINDOW"], "install": [P + "REQUEST_INSTALL_PACKAGES", P + "REQUEST_DELETE_PACKAGES"],
     "secure": [P + "WRITE_SECURE_SETTINGS", P + "WRITE_SETTINGS"], "usage": [P + "PACKAGE_USAGE_STATS"], "packages": [P + "QUERY_ALL_PACKAGES"],
     "shizuku": ["moe.shizuku.manager.permission.API_V23", "com.termux.permission.RUN_COMMAND"],
+    # closing other apps in the background, installing an update without asking, signing in with passkeys for other sites (a browser's right), starting with the phone
+    "kill": [P + "KILL_BACKGROUND_PROCESSES"], "silent": [P + "UPDATE_PACKAGES_WITHOUT_USER_ACTION"], "passkey": [P + "CREDENTIAL_MANAGER_SET_ORIGIN"], "boot": [P + "RECEIVE_BOOT_COMPLETED"],
     "wallpaper": [P + "SET_WALLPAPER"], "dnd": [P + "ACCESS_NOTIFICATION_POLICY"],
 }
 # the components that belong to a group of rights (removed with it)
@@ -95,6 +97,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     "widgets": {"location", "calendar", "contacts", "usage", "packages", "activity", "bluetooth", "storage", "secure", "dnd", "wallpaper"},
     "toolkit": {"location", "mic", "camera", "storage", "overlay", "usage", "packages", "bluetooth", "secure", "dnd", "shizuku", "wallpaper", "install", "a11y_autoclick"},
+    "setedit": {"secure", "shizuku"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
     "core": ALL_SENSITIVE - {"sms", "sms_read", "call", "contacts", "calendar"},
 }
@@ -205,8 +208,13 @@ def others(i, already):
             out += f'        <{tag} android:name="{n}" tools:node="remove" />\n'
     return out
 
+BOOT_RECEIVERS = {n if not n.startswith(".") else "com.umutk.pulse" + n for e in doc.getElementsByTagName("receiver") for n in [e.getAttributeNS(A, "name")]
+                  if any(x.getAttributeNS(A, "name") == "android.intent.action.BOOT_COMPLETED" for x in e.getElementsByTagName("action"))}
+for i, more in {"gamehub": {"kill"}, "panels": {"kill"}, "toolkit": {"kill", "silent"}, "launcher": {"kill"}, "files": {"silent"}, "extrastore": {"silent"}, "ytx": {"silent"}, "browser": {"passkey"}}.items(): KEEP[i] = KEEP[i] | more
 def trimmed(i):
-    keep = KEEP.get(i, ALL_SENSITIVE)
+    keep = set(KEEP.get(i, ALL_SENSITIVE))
+    # an app starts with the phone only when one of its own receivers waits for that
+    if "boot" not in keep and any(owner_of("receiver", n) == i or (owner_of("receiver", n) is None and i in CORELIKE + ("launcher",)) for n in BOOT_RECEIVERS): keep.add("boot")
     out = ""
     for g in sorted(ALL_SENSITIVE - keep):
         for pm in GROUPS.get(g, []):
