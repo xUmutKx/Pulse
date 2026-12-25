@@ -80,7 +80,7 @@ internal object StreetPhone {
                         repeat((if (lies) 5 else 3) - r.size) { Box(Modifier.width(66.dp)) } } }
                     "go" -> Search(g, at) { la, lo -> close(); go(la, lo) }
                     "msg" -> Notes(g, at, go, close); "bag" -> Bag(g)
-                    "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); else -> Who(g) } } }
+                    "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); else -> LaunchedEffect(Unit) { close(); g.dressUp(true) } } } }
             Box(Modifier.fillMaxWidth().background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11)).clickable { if (page.isEmpty()) close() else page = "" }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(104.dp, 4.5.dp).clip(CircleShape).background(Color.White)) }
         }
     }
@@ -152,10 +152,6 @@ internal object StreetPhone {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) { Box(Modifier.weight(1f, false).size(150.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFFF0567A), Color(0xFF5A1E8A)))), contentAlignment = Alignment.Center) { PIcon("music", Color.White, 64.dp) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { @Composable fun b(s: Int, c: Color, k: Int, d: @Composable () -> Unit) = Box(Modifier.size(s.dp).clip(CircleShape).background(c).clickable { send(k); if (k == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) on = !on }, contentAlignment = Alignment.Center) { d() }
                 b(48, card, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) { PIcon("back", Color.White, 22.dp) }; b(64, Color.White, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) { PIcon(if (on) "pause" else "play", Color.Black, 28.dp) }; b(48, card, android.view.KeyEvent.KEYCODE_MEDIA_NEXT) { PIcon("forward", Color.White, 22.dp) } } } }
-
-    @Composable private fun Who(g: StreetPlay) { var n by remember { mutableIntStateOf(g.set.who) }; fun to(k: Int) { n = Math.floorMod(k, StreetShapes.PEOPLE); g.set.who = n; g.set.keep(); if (g.set.first) g.set.first = false }
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) { Box(Modifier.size(104.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) { PIcon("person", Color.White, 54.dp) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) { Box(Modifier.size(50.dp).clip(CircleShape).background(card).clickable { to(n - 1) }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 22.dp) }; Text("${n + 1} / ${StreetShapes.PEOPLE}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); Box(Modifier.size(50.dp).clip(CircleShape).background(card).clickable { to(n + 1) }, contentAlignment = Alignment.Center) { PIcon("forward", Color.White, 22.dp) } } } }
 
     /** What people wrote, and the words to answer with. The houses one owns stand under the last message; a touch takes one there. */
     @Composable private fun Notes(g: StreetPlay, at: Pair<Double, Double>, go: (Double, Double) -> Unit, close: () -> Unit) { val e = g.set.errands; val l = e.notes; val st = androidx.compose.foundation.lazy.rememberLazyListState(); LaunchedEffect(l.size) { if (l.isNotEmpty()) st.scrollToItem(l.size); e.seen() }

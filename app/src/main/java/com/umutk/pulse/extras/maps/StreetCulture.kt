@@ -30,13 +30,11 @@ internal object StreetCulture {
             la in -56.0..24.5 && lo in -118.0..-34.0 -> Land.LATIN
             else -> Land.OTHER } }
 
-    /** Out of a hundred women drawn with a headscarf, how many keep it here. */
-    private fun scarves() = when (land) { Land.ARAB -> 45; Land.TURKEY -> 10; Land.INDIA, Land.AFRICA -> 8; Land.EASTASIA -> if (lat < 8) 12 else 1; else -> 2 }
-    private val BARE = intArrayOf(3, 4, 6, 9, 11)
-    /** The body for someone meant to be [who]; the same person ([seed]) always gets the same one. */
-    fun body(who: Int, seed: Int): Int { val h = StreetShapes.mix(seed, 71) % 100
-        if (who == 5) return if (h < scarves()) 5 else BARE[StreetShapes.mix(seed, 72) % BARE.size]
-        return if (land == Land.ARAB && who in BARE && h < 12) 5 else who }
+    private val BARE = intArrayOf(3, 4, 6, 9, 11); private val LADIES = (StreetPeople.COUNT until StreetPeople.ALL).filter { StreetPeople.woman(it) }; private val MEN = (StreetPeople.COUNT until StreetPeople.ALL).filter { !StreetPeople.woman(it) }
+    /** The body for someone meant to be [who]; the same person ([seed]) always gets the same one. With [free] it may be any of the many, else one the things of a trade fit on. One in a million wears a headscarf. */
+    fun body(who: Int, seed: Int, free: Boolean = true): Int { val own = if (who != 5) who else if (StreetShapes.mix(seed, 71) % 1_000_000 == 0) return 5 else BARE[StreetShapes.mix(seed, 72) % BARE.size]
+        if (!free || own == 7 || own >= StreetPeople.COUNT) return own; val h = StreetShapes.mix(seed, 77) % 100; val l = if (own in BARE) LADIES else MEN
+        return if (h < 100 * l.size / (l.size + (if (own in BARE) 5 else 8))) l[StreetShapes.mix(seed, 78) % l.size] else own }
 
     /** How much darker the skin is (0 to 1) and the hair's own tone (0.05 near black, to 1 fair; 0 leaves it). */
     fun skin(seed: Int): Float { val h = StreetShapes.mix(seed, 73) % 100; val v = StreetShapes.mix(seed, 74) % 100 / 100f
@@ -44,7 +42,7 @@ internal object StreetCulture {
         return if (h < dark) (if (land == Land.INDIA || land == Land.ARAB) .28f + .35f * v else .35f + .60f * v) else .10f * v }
     fun hair(seed: Int, skin: Float): Float { val v = StreetShapes.mix(seed, 75) % 100 / 100f
         val fair = when (land) { Land.NORTH -> 1f; Land.BRITAIN, Land.GERMAN, Land.AMERICA -> .85f; Land.FRANCE, Land.OTHER -> .7f; Land.TURKEY, Land.ITALY, Land.IBERIA, Land.LATIN -> .45f; else -> .12f }
-        return if (skin > .25f) .05f + .10f * v else .05f + fair * v * v.coerceAtLeast(.35f) }
+        if (skin < .2f && StreetShapes.mix(seed, 79) % 100 < 9 + 26 * fair) return .72f + .28f * v; return if (skin > .25f) .05f + .10f * v else .05f + fair * v * v.coerceAtLeast(.35f) }
     /** What is on a shirt: 0 plain, 1 stripes, 2 checks, 3 a band over the chest, 4 pinstripes, 5 dots, 6 other shoulders, 7 a print. */
     fun shirt(seed: Int): Float { val h = StreetShapes.mix(seed, 76) % 24; return if (h < 8) h.toFloat() else 0f }
 

@@ -117,10 +117,10 @@ object StreetGame {
                 awaitEachGesture {
                     // each finger has its own work: one that lands on the left is the stick, any other one turns the camera; a short touch that stays put is a tap
                     val first = awaitFirstDown(); val base = HashMap<PointerId, Offset>(); val since = HashMap<PointerId, Long>(); val moved = HashSet<PointerId>(); var stick: PointerId? = null
-                    base[first.id] = first.position; since[first.id] = first.uptimeMillis; if (first.position.x < size.width * .45f) stick = first.id; first.consume()
+                    base[first.id] = first.position; since[first.id] = first.uptimeMillis; if (g.closet == 0 && first.position.x < size.width * .45f) stick = first.id; first.consume()
                     while (true) { val e = awaitPointerEvent()
                         for (c in e.changes) {
-                            if (c.pressed && !c.previousPressed) { base[c.id] = c.position; since[c.id] = c.uptimeMillis; if (stick == null && c.position.x < size.width * .45f) stick = c.id }
+                            if (c.pressed && !c.previousPressed) { base[c.id] = c.position; since[c.id] = c.uptimeMillis; if (g.closet == 0 && stick == null && c.position.x < size.width * .45f) stick = c.id }
                             val b = base[c.id] ?: continue; if ((c.position - b).getDistance() > slop) moved += c.id
                             if (!c.pressed) { if (c.id == stick) { stick = null; origin = null; knob = Offset.Zero; g.stickX = 0f; g.stickY = 0f }
                                 if (c.id !in moved && c.uptimeMillis - (since[c.id] ?: 0L) < 320) { val u = c.position.x / size.width; val v = c.position.y / size.height; g.ask { g.tap(u, v) } }; base.remove(c.id); moved.remove(c.id)
@@ -134,7 +134,7 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = true })
+            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = true })
             g.sight?.let { s -> Sight(s) }
             // what was just found or caught, for a few seconds
             (g.caught.ifEmpty { g.egg?.let { e -> tr(e.en, e.tr) } ?: "" }).takeIf { it.isNotEmpty() }?.let { n -> Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 13.dp, vertical = 7.dp)) }
@@ -161,6 +161,7 @@ object StreetGame {
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
+            if (g.dresser) Round(44, { g.dressUp(true) }) { MapGlyph("hanger", Color.White, 22.dp) }
             Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
@@ -263,7 +264,7 @@ object StreetGame {
             slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..3000f) { set.far = Math.round(it / 25f) * 25f }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
-            head({ PIcon("person", Color.White, 20.dp) }, tr("Character", "Karakter"), "${set.who + 1} / ${StreetShapes.PEOPLE}"); PSlider(set.who.toFloat(), { set.who = Math.round(it).coerceIn(0, StreetShapes.PEOPLE - 1); touch() }, 0f..(StreetShapes.PEOPLE - 1f)) { set.keep() }
+            if (!g.driving && !g.riding) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { close(); g.dressUp(true) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("person", Color.White, 20.dp); Text(tr("Character", "Karakter"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); MapGlyph("hanger", dim, 20.dp) }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("image", Color.White, 20.dp); Text(tr("Old game look", "Eski oyun görünümü"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.old, { on -> set.old = on; set.keep(); touch() }) }

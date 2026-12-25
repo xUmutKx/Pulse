@@ -49,6 +49,15 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             drawRoundRect(tint, Offset(l * u, t * u), Size((r - l) * u, (b - t) * u), CornerRadius(rad * u, rad * u), style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else st)
         fun circle(x: Float, y: Float, r: Float, fill: Boolean = false) = drawCircle(tint, r * u, p(x, y), style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else st)
         when (kind) {
+            "weight" -> { rect(4f, 5f, 20f, 20f, 4f); drawArc(tint, 200f, 140f, false, Offset(8f * u, 8f * u), Size(8f * u, 8f * u), style = st); line(12f, 12f, 13.8f, 9.4f) }
+            "muscle" -> { line(3.5f, 9f, 3.5f, 15f); line(6.5f, 6.5f, 6.5f, 17.5f); line(6.5f, 12f, 17.5f, 12f); line(17.5f, 6.5f, 17.5f, 17.5f); line(20.5f, 9f, 20.5f, 15f) }
+            "hanger" -> { line(10f, 6.6f, 10.4f, 5f, 12f, 4.2f, 13.7f, 5.2f, 13.6f, 7.2f, 12f, 8.4f, 12f, 10f); line(12f, 10f, 21f, 16f, 20.4f, 18f, 3.6f, 18f, 3f, 16f, 12f, 10f) }
+            "shirt" -> line(8.5f, 3.5f, 3f, 6.5f, 4.6f, 11f, 7f, 10.4f, 7f, 20.5f, 17f, 20.5f, 17f, 10.4f, 19.4f, 11f, 21f, 6.5f, 15.5f, 3.5f, 14.2f, 5.6f, 12f, 6.4f, 9.8f, 5.6f, 8.5f, 3.5f)
+            "trousers" -> { line(7f, 3.5f, 17f, 3.5f, 18.4f, 20.5f, 13.8f, 20.5f, 12f, 10f, 10.2f, 20.5f, 5.6f, 20.5f, 7f, 3.5f); line(6.8f, 6.8f, 17.2f, 6.8f) }
+            "shoe" -> { line(3f, 7f, 3f, 18f, 21f, 18f, 21f, 15.4f, 19f, 13.4f, 14.4f, 12f, 10.6f, 7.4f, 8f, 9f, 3f, 7f); line(3f, 15f, 21f, 15.6f) }
+            "facelook" -> { circle(12f, 12f, 8.5f); circle(9f, 10.4f, 1.1f, true); circle(15f, 10.4f, 1.1f, true); line(8.6f, 14.6f, 10.4f, 16f, 13.6f, 16f, 15.4f, 14.6f) }
+            "hairdo" -> { line(5f, 13f, 4.4f, 8.4f, 7f, 4.6f, 12f, 3.2f, 17f, 4.6f, 19.6f, 8.4f, 19f, 13f); line(5f, 13f, 7f, 9.4f, 10.6f, 9.8f, 14f, 7.4f, 17f, 9.6f, 19f, 13f); line(6.4f, 13.4f, 8f, 18.6f, 12f, 21f, 16f, 18.6f, 17.6f, 13.4f) }
+            "hatlook" -> { line(3f, 16f, 21f, 16f); line(6.4f, 16f, 6.4f, 9.4f, 9f, 6.2f, 15f, 6.2f, 17.6f, 9.4f, 17.6f, 16f); line(6.4f, 12.8f, 17.6f, 12.8f) }
             "car" -> { line(4f, 13f, 6f, 7.5f, 18f, 7.5f, 20f, 13f); rect(3f, 13f, 21f, 18f, 2.5f); circle(7.5f, 15.5f, 1.2f, true); circle(16.5f, 15.5f, 1.2f, true); line(5f, 18f, 5f, 20f); line(19f, 18f, 19f, 20f) }
             "bus", "transit" -> { rect(5f, 3f, 19f, 18f, 3f); line(5f, 11f, 19f, 11f); line(9f, 6f, 15f, 6f); circle(8.5f, 14.5f, 1f, true); circle(15.5f, 14.5f, 1f, true); line(7f, 18f, 7f, 21f); line(17f, 18f, 17f, 21f) }
             "walk", "foot" -> { circle(13f, 4.5f, 1.8f, true); line(12f, 8f, 10f, 14f, 8f, 21f); line(10f, 14f, 14f, 16f, 15f, 21f); line(12f, 8f, 16f, 12f, 18f, 12f); line(11.5f, 8.5f, 8f, 11f, 7f, 13f) }
