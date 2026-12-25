@@ -105,8 +105,9 @@ internal object Plasma {
     /** The windows' animations; none in the light mode. */
     fun anim(look: String) = on(look) && LauncherPrefs.lxOn("kde.anim", true) && !LauncherPrefs.lxOn("lite", false)
     // Kali's own colour scheme (kali-themes: KaliDark.colors): one grey for everything, the blue of the highlight; the raised and the sunken parts are Breeze's shades of it
-    val bg = Color(0xFF23252E); val card = Color(0xFF2D3039); val line = Color(0xFF43464F); val well = Color(0xFF1B1D24)
-    val hi = Color(0xFF2777FF); val dim = Color(0xFF9A9FAA)
+    private val mix get() = LinuxMix.of("kali")
+    val bg get() = mix?.base ?: Color(0xFF23252E); val card get() = mix?.up(.05f) ?: Color(0xFF2D3039); val line get() = mix?.up(.16f) ?: Color(0xFF43464F); val well get() = mix?.down(.22f) ?: Color(0xFF1B1D24)
+    val hi get() = LinuxMix.accentOf("kali") ?: Color(0xFF2777FF); val dim get() = mix?.up(.55f) ?: Color(0xFF9A9FAA)
     /** KRunner is open. */
     var runner by mutableStateOf(false)
     /** Where each program's button stands on the panel: a window that is minimised flies there and comes back from there. */
@@ -134,7 +135,7 @@ internal fun PlasmaPanel(state: LauncherState, d: Distro, modifier: Modifier, ed
         .clip(shape).then(if (SpaceKit.bar(d.id)) Modifier.spaceGlass(Plasma.atTop(), if (Plasma.floating()) 10.dp else 0.dp) else Modifier.background(Plasma.bg.copy(alpha = Plasma.solid()))).then(if (Plasma.floating()) Modifier.border(1.dp, Plasma.line, shape) else Modifier)) {
         Row(Modifier.fillMaxSize().padding(horizontal = if (Plasma.floating()) 4.dp else maxOf(4.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             PanelButton(d, LauncherSession.startOpen, Modifier.width(40.dp), onLong = { Plasma.runner = true }, onClick = { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false; LauncherSession.startOpen = !LauncherSession.startOpen }) {
-                KaliPicture("kde-start.png", (Plasma.bar() - 14.dp).coerceIn(24.dp, 36.dp)) { XfceMenuPicture(d, 26.dp) }
+                MixLogo(d.id, (Plasma.bar() - 16.dp).coerceIn(22.dp, 34.dp)) { KaliPicture("kde-start.png", (Plasma.bar() - 14.dp).coerceIn(24.dp, 36.dp)) { XfceMenuPicture(d, 26.dp) } }
             }
             if (LinuxDesk.count() > 1 && LauncherPrefs.lxOn("kde.pager", true)) PlasmaPager(Plasma.bar())
             if (Plasma.centred()) Spacer(Modifier.weight(1f))

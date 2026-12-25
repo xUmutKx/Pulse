@@ -338,7 +338,7 @@ internal fun neofetchDistro(cmd: String): String? {
 private fun termDistro(): String? = com.umutk.pulse.extras.launcher.LauncherPrefs.look.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
 
 /** user@host of the distribution's default terminal. */
-private fun termHost(d: String) = when (d) { "kali" -> "kali@kali"; "debian" -> "user@debian"; "ubuntu" -> "user@ubuntu"; else -> "user@mint" }
+private fun termHost(d: String) = com.umutk.pulse.extras.launcher.LinuxMix.host(d) ?: when (d) { "kali" -> "kali@kali"; "debian" -> "user@debian"; "ubuntu" -> "user@ubuntu"; else -> "user@mint" }
 
 /** The cwd as the prompt shows it: the home folder as ~. */
 private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }

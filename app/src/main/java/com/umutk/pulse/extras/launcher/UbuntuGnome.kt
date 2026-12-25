@@ -107,17 +107,18 @@ import java.util.Locale
 
 /** GNOME's colours (Yaru dark). */
 internal object Yaru {
-    val orange = Color(0xFFE95420)
+    private val mix get() = LinuxMix.of("ubuntu")
+    val orange get() = LinuxMix.accentOf("ubuntu") ?: Color(0xFFE95420)
     val bar = Color(0xFF000000)
-    val popover = Color(0xFF2A2A2A)
-    val button = Color(0xFF424242)
-    val buttonHi = Color(0xFF4E4E4E)
+    val popover get() = mix?.base ?: Color(0xFF2A2A2A)
+    val button get() = mix?.up(.1f) ?: Color(0xFF424242)
+    val buttonHi get() = mix?.up(.16f) ?: Color(0xFF4E4E4E)
     val text = Color(0xFFF7F7F7)
     val sub = Color(0xFFB0B0B0)
-    val view = Color(0xFF1E1E1E)
-    val header = Color(0xFF303030)
-    val sidebar = Color(0xFF262626)
-    val line = Color(0xFF3A3A3A)
+    val view get() = mix?.down(.3f) ?: Color(0xFF1E1E1E)
+    val header get() = mix?.up(.02f) ?: Color(0xFF303030)
+    val sidebar get() = mix?.down(.12f) ?: Color(0xFF262626)
+    val line get() = mix?.up(.08f) ?: Color(0xFF3A3A3A)
     val dock = Color(0xE6161616)
 }
 
@@ -134,6 +135,7 @@ internal fun ubuntuGnome(lookId: String = LauncherPrefs.look) = lookId == "ubunt
 /** Ubuntu's Circle of Friends: three heads round a broken ring. */
 @Composable
 internal fun UbuntuLogo(size: Dp, color: Color = Color.White, modifier: Modifier = Modifier) {
+    if (LinuxMix.of("ubuntu").let { it != null && it.id != "ubuntu" }) { Box(modifier) { MixLogo("ubuntu", size) {} }; return }
     Canvas(modifier.size(size)) {
         val r = this.size.minDimension / 2f
         val ring = r * .58f; val stroke = r * .19f; val head = r * .17f; val headAt = r * .80f

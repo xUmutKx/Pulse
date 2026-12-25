@@ -95,13 +95,14 @@ import java.util.Locale
 
 /** Mint-Y-Dark's colours. */
 internal object MintY {
-    val panel = Color(0xFF2F2F2F)
-    val menu = Color(0xFF383838)
-    val side = Color(0xFF2F2F2F)
-    val field = Color(0xFF262626)
-    val line = Color(0xFF252525)
-    val hover = Color(0xFF4A4A4A)
-    val green = Color(0xFF35A854)
+    private val mix get() = LinuxMix.of("linuxmint")
+    val panel get() = mix?.base ?: Color(0xFF2F2F2F)
+    val menu get() = mix?.up(.04f) ?: Color(0xFF383838)
+    val side get() = mix?.base ?: Color(0xFF2F2F2F)
+    val field get() = mix?.down(.2f) ?: Color(0xFF262626)
+    val line get() = mix?.down(.22f) ?: Color(0xFF252525)
+    val hover get() = mix?.up(.13f) ?: Color(0xFF4A4A4A)
+    val green get() = LinuxMix.accentOf("linuxmint") ?: Color(0xFF35A854)
     val text = Color(0xFFEDEDED)
     val sub = Color(0xFFA8A8A8)
 }
@@ -131,6 +132,7 @@ internal fun MintIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
 /** The Linux Mint logo: the ring, open at the top left where the l leaves it, and the l and the m inside. */
 @Composable
 internal fun MintLogo(size: Dp, color: Color = Color.White, modifier: Modifier = Modifier) {
+    if (LinuxMix.of("linuxmint").let { it != null && it.id != "mint" }) { Box(modifier) { MixLogo("linuxmint", size) {} }; return }
     Canvas(modifier.size(size)) {
         val w = this.size.minDimension
         val s = Stroke(width = w * .085f, cap = StrokeCap.Round)
@@ -561,6 +563,7 @@ internal fun MintDesktopMenu(onClose: () -> Unit) {
         LxItem("image", tr("Change Desktop Background", "Masaüstü Arka Planını Değiştir"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
         LxItem("tune", tr("Customize", "Özelleştir"), flat = "desktop") { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Desktop Settings", "Masaüstü Ayarları"), flat = "settings") { onClose(); DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) }
+        LxItem("palette", "Linux Mix") { onClose(); DesktopWindows.open("linux:mix", "Linux Mix") }
         LxItem("settings", tr("System Settings", "Sistem Ayarları"), flat = "cat_prefs") { onClose(); openLinuxSettings(ctx, "linuxmint") }
         LxItem("home", tr("Show Desktop", "Masaüstünü Göster"), "Ctrl+Alt+D") { onClose(); LinuxDesk.showDesktop("linuxmint") }
         LxSep()

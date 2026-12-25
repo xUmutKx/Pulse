@@ -289,6 +289,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
             if (LauncherPrefs.windowedApps) DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) else LinuxDesk.wallPick = true
         }
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
+        LxItem("palette", "Linux Mix") { onClose(); DesktopWindows.open("linux:mix", "Linux Mix") }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
         LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
         if (lookId == "kali") LxItem("bird", tr("Desktop bird…", "Masaüstü kuşu…")) { onClose(); DesktopWindows.open("linux:settings:bird", tr("Desktop bird", "Masaüstü kuşu")) }
@@ -296,7 +297,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxSep()
         LxItem("sort", tr("Distribution", "Dağıtım"), more = true, open = sub == "distro") { toggle("distro") }
         if (sub == "distro") LxSub {
-            Distro.values().forEach { x -> LxItem(null, x.en, checked = x.id == lookId) { onClose(); if (x.id != lookId) switchLauncherLook(ctx, x.id) } }
+            Distro.values().forEach { x -> LxItem(null, x.en, checked = x.id == lookId && LinuxMix.of(lookId) == null) { onClose(); if (x.id != lookId) switchLauncherLook(ctx, x.id); LinuxMix.off(ctx) } }
         }
         val dd = distro(lookId)
         LxItem("tune", tr("Desktop Environment", "Masaüstü ortamı"), more = true, open = sub == "kde") { toggle("kde") }
@@ -466,6 +467,8 @@ private fun KaliTaskList(d: Distro, modifier: Modifier) {
 /** A picture of Kali's own artwork (assets/kali), or [fallback] when it can't be read. */
 @Composable
 internal fun KaliPicture(path: String, size: Dp, fallback: @Composable () -> Unit) {
+    // the menu button and the user's picture carry the mix's logo
+    if (path == "panel-menu.png" || path == "kde-start.png") LinuxMix.of("kali")?.let { m -> if (m.id != "kali") { MixLogo("kali", size, fallback); return } }
     val b = KaliArt.bitmap(LocalContext.current, path)
     if (b != null) androidx.compose.foundation.Image(b, null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) else fallback()
 }

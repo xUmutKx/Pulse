@@ -66,7 +66,7 @@ internal object MapMarks {
         if (m.span != null) return bridge(m, night)
         val mesh = m.mesh(true) { _, _ -> 0f }
         // a tower or a fountain is cut finer than a whole palace
-        val cell = (m.reach / 70f).coerceIn(if (m.reach < 30f) .55f else .9f, 3.5f)
+        val cell = (m.reach / 105f).coerceIn(if (m.reach < 30f) .38f else .62f, 2.4f)
         // every triangle of the model marks the cells it goes through
         val filled = HashMap<Long, HashMap<Int, Int>>()
         val a = mesh.a

@@ -89,6 +89,7 @@ internal object LinuxApps {
             App("files", files, if (files == "Files") "Dosyalar" else files, "folder", "page:filestabs"),
             App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "linux:edit"),
             App("mon", mon, if (mon == "KSysGuard") mon else tr("System Monitor", "Sistem İzleyici"), "performance", "linux:sysmon"),
+            App("mix", "Linux Mix", "Linux Mix", "palette", "linux:mix"),
             App("x", "Linux Programs", "Linux Programları", "apps", "linux:apps"),
             App("store", linuxStoreName(look), linuxStoreName(look), "download", "linux:store"),
             App("updates", if (look == "ubuntu") "Software Updater" else "Update Manager", if (look == "ubuntu") "Yazılım Güncelleyici" else "Güncelleme Yöneticisi", "download", "linux:updates", desk = false),

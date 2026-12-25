@@ -23,9 +23,13 @@ object FlatRemix {
      * The icon theme of the desktop in view: Debian's GNOME draws GNOME's own app icons and Adwaita's folders (assets/adwaita); Mint its Mint-Y; the others Flat Remix.
      * On Debian's GNOME an app GNOME has no icon of its own for keeps its own Android icon, as it would on Debian; only the distribution logos and the menu groups fall back.
      */
-    fun theme(): String = if (isDebGnome(LauncherPrefs.look)) "adwaita" else if (LauncherPrefs.look == "kali") "kali" + KaliConf.iconColour() else LauncherPrefs.look
+    fun theme(): String = LauncherPrefs.lxStr("mix.icons", "") + "/" + LinuxMix.now()?.id + "/" + if (isDebGnome(LauncherPrefs.look)) "adwaita" else if (LauncherPrefs.look == "kali") "kali" + KaliConf.iconColour() else LauncherPrefs.look
 
     fun bitmap(ctx: Context, key: String): ImageBitmap? {
+        val look = LauncherPrefs.look
+        if (key == look) LinuxMix.of(look)?.let { m -> LinuxMix.logo(ctx, m.id)?.let { return it } }
+        // the icon theme picked in Linux Mix stands before the desktop's own
+        if (look in LINUX_LOOKS) when (LauncherPrefs.lxStr("mix.icons", "")) { "flatremix" -> flat(ctx, key)?.let { return it }; "minty" -> return Minty.bitmap(ctx, key) ?: flat(ctx, key); "adwaita" -> return synchronized(cache) { cache.getOrPut("adwaita/$key") { load(ctx, "adwaita", key) } } ?: flat(ctx, key) }
         // Linux Mint draws its own Mint-Y pictures; the ones Mint-Y has no match for stay Flat Remix
         if (LauncherPrefs.look == "linuxmint") Minty.bitmap(ctx, key)?.let { return it }
         if (isDebGnome(LauncherPrefs.look)) return synchronized(cache) {

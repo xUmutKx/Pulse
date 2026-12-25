@@ -294,7 +294,7 @@ object NeofetchText {
                 when {
                     seg.text == "pulse" && seg.bold -> NfSeg(user, col, true)
                     seg.color == KEY -> NfSeg(seg.text, col, seg.bold)
-                    seg.text.startsWith("Android ") -> NfSeg((DISTRO_NAME[look] ?: look) + if (compact) "" else " on " + seg.text, seg.color, seg.bold)
+                    seg.text.startsWith("Android ") -> NfSeg((com.umutk.pulse.extras.launcher.LinuxMix.of(look)?.name ?: DISTRO_NAME[look] ?: look) + if (compact) "" else " on " + seg.text, seg.color, seg.bold)
                     seg.text == "Pulse Launcher" -> NfSeg((if (look == "debian" && com.umutk.pulse.extras.launcher.debGnome()) "GNOME 48" else DISTRO_DE[look]) ?: seg.text, seg.color, seg.bold)
                     seg.text == "sh (Pulse Terminal)" -> NfSeg(if (look == "kali") "zsh 5.9" else "bash 5.2", seg.color, seg.bold)
                     else -> seg

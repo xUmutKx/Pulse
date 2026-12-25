@@ -424,6 +424,7 @@ internal fun PlasmaDesktopMenu(look: String, onClose: () -> Unit) {
         LxItem("gridView", tr("Overview", "Genel bakış"), "Meta+W") { onClose(); LauncherSession.taskViewOpen = true }
         LxSep()
         LxItem("tune", tr("Add or Manage Widgets…", "Araç takımı ekle, yönet…")) { onClose(); HomeSheetState.sheet = true }
+        LxItem("palette", "Linux Mix") { onClose(); DesktopWindows.open("linux:mix", "Linux Mix") }
         LxItem("tune", tr("Configure Panel…", "Paneli yapılandır…")) { onClose(); DesktopWindows.open("linux:settings:panel", "Panel") }
         LxItem("image", tr("Desktop and Wallpaper…", "Masaüstü ve duvar kâğıdı…"), flat = "pictures") {
             onClose(); if (LauncherPrefs.windowedApps) DesktopWindows.open("linux:settings:desk", tr("Desktop and Wallpaper", "Masaüstü ve duvar kâğıdı")) else LinuxDesk.wallPick = true
