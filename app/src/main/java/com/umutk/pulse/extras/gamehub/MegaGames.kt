@@ -633,7 +633,34 @@ class MegaGameActivity : Activity() {
     private var runner: ShotRunner? = null
     private var progress: android.widget.TextView? = null
 
+    /** A file a game asks for (a texture pack, a skin, a world): the phone's own picker, and its answer back to the page. */
+    private var picking: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private val chooser = object : android.webkit.WebChromeClient() {
+        override fun onShowFileChooser(v: WebView?, cb: android.webkit.ValueCallback<Array<android.net.Uri>>?, p: FileChooserParams?): Boolean {
+            picking?.onReceiveValue(null); picking = cb
+            val image = p?.acceptTypes?.any { it.startsWith("image/") } == true
+            val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (image) "image/*" else "*/*")
+            return runCatching { @Suppress("DEPRECATION") startActivityForResult(i, 71); true }.getOrElse { picking?.onReceiveValue(null); picking = null; true }
+        }
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 71) { picking?.onReceiveValue(data?.data?.takeIf { resultCode == RESULT_OK }?.let { arrayOf(it) }); picking = null }
+    }
+
     inner class Bridge {
+        /** A world of VoxelCraft as a zip into Downloads. */
+        @JavascriptInterface fun saveFile(name: String, b64: String): Boolean = runCatching {
+            val n = name.replace(Regex("[/\\\\:*?\"<>|]"), "").trimStart('.').take(80).let { if (it.endsWith(".zip", true)) it else "$it.zip" }
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val dl = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                val u = contentResolver.insert(dl, android.content.ContentValues().apply { put("_display_name", n); put("mime_type", "application/zip") }) ?: return@runCatching false
+                (contentResolver.openOutputStream(u) ?: return@runCatching false).use { it.write(bytes) }
+            } else java.io.File(com.umutk.pulse.PulseDirs.sub("Games").also { it.mkdirs() }, n).writeBytes(bytes)
+            true
+        }.getOrDefault(false)
         /** The page went back to its own list (the game was left): this window closes, the shelf is under it. */
         @JavascriptInterface fun hubShown() { runOnUiThread { if (started && !shoot) { web?.alpha = 0f; finish() } } }
         /** The started game has drawn its first frames: the opening goes once that picture is on the screen. */
@@ -669,6 +696,7 @@ class MegaGameActivity : Activity() {
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         w.addJavascriptInterface(Bridge(), "AndroidBridge")
+        w.webChromeClient = chooser
         // Lost Path is a page of its own: its ambience is White Noise's loops (fetched in the background when they are not on the phone yet)
         val lost = id == "lostpath"
         if (lost && com.umutk.pulse.extras.whitenoise.ambientMissing(this)) Thread { runCatching { com.umutk.pulse.extras.whitenoise.fetchAmbient(applicationContext) } }.start()
