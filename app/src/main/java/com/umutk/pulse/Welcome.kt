@@ -368,6 +368,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Shops sell real goods at today's prices.", "Dükkanlarda gerçek ürünler, bugünün fiyatlarıyla."),
         tr("Furnish your own houses: 150 pieces, sixteen colours.", "Kendi evini döşe: 150 eşya, on altı renk."),
         tr("Fifteen jobs on the phone, laundry to tour guide; hotels to sleep in.", "Telefonda on beş iş, çamaşırdan rehberliğe; uyunabilen oteller."),
+        tr("Schools and universities: sit in a real lesson.", "Okullar ve üniversiteler: gerçek bir derse otur."),
         tr("Concerts and buskers in the streets, and sound.", "Sokaklarda konserler, müzisyenler ve ses."),
     )),
     Triple("image", tr("Photos", "Fotoğraflar"), listOf(

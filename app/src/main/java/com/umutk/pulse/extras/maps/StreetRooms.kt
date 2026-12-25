@@ -16,6 +16,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** What is written within, on a picture of its own, four in a row. */ val signs: List<SSign> = emptyList(), /** Pieces of the mesh one may leave out when they are behind: x, y, height, reach, first corner, corners; what comes before the first of them is always drawn. */ val pieces: List<FloatArray> = emptyList()) {
     /** Where one may sit, and where beds stand. */ var seats: List<SSpot> = emptyList(); var beds: List<FloatArray> = emptyList()
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
+    /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
 }
 
 /** The insides: every door opens into a room of its own, the same one each time, with whoever is there at that hour. */
@@ -34,6 +35,7 @@ internal object StreetRooms {
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
+        if (door.kind == "school" && door.b.area > 90f) return StreetCampus.make(door, floor, night, luck)
         if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck)
         if (food) return StreetShops.room(door, floor, night)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"
@@ -125,6 +127,6 @@ internal object StreetRooms {
     fun flipped(r: SRoom): SRoom { val m = r.mesh; val w = r.w; var i = 0; while (i < m.n) { m.a[i] = (w - Float.fromBits(m.a[i])).toRawBits(); val n = m.a[i + 3]; val nx = -(n shl 24 shr 24); m.a[i + 3] = (n and 0xFF.inv()) or (nx and 255); i += SMesh.STRIDE }
         val p = r.panes.copyOf(); for (j in 0 until p.size / 6) if (p[j * 6] > .5f) { val a = p[j * 6 + 2]; p[j * 6 + 2] = w - p[j * 6 + 3]; p[j * 6 + 3] = w - a } else p[j * 6 + 1] = w - p[j * 6 + 1]
         val q = SWalls().also { o -> for (j in 0 until r.walls.n / 4) o.add(w - r.walls.a[j * 4], r.walls.a[j * 4 + 1], w - r.walls.a[j * 4 + 2], r.walls.a[j * 4 + 3]) }
-        return SRoom(m, q, r.actors.map { a -> SActor(a.who, a.tint, a.tint2, a.spots.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }, a.size).also { it.wait = a.wait } }, w, r.d, r.floor, r.floors, r.event, p, w - r.lx, r.high).also { o -> o.solid = r.solid; o.seats = r.seats.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }; o.beds = r.beds.map { floatArrayOf(w - it[0], it[1]) } }
+        return SRoom(m, q, r.actors.map { a -> SActor(a.who, a.tint, a.tint2, a.spots.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }, a.size).also { it.wait = a.wait } }, w, r.d, r.floor, r.floors, r.event, p, w - r.lx, r.high).also { o -> o.solid = r.solid; o.lessons = r.lessons.map { SLesson(it.title, it.board, it.says, w - it.x1, w - it.x0, it.y0, null) }; o.seats = r.seats.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }; o.beds = r.beds.map { floatArrayOf(w - it[0], it[1]) } }
     }
 }
