@@ -157,11 +157,12 @@ fun CommandDeck() {
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).imePadding()) {
         Canvas(Modifier.fillMaxSize()) { val s = 28.dp.toPx(); var x = 0f; while (x < size.width) { drawLine(ac.copy(alpha = .05f), Offset(x, 0f), Offset(x, size.height), 1f); x += s }; var y = 0f; while (y < size.height) { drawLine(ac.copy(alpha = .05f), Offset(0f, y), Offset(size.width, y), 1f); y += s } }
+        val low = maxHeight < 560.dp
         if (maxWidth > maxHeight && maxWidth > 560.dp) Row(Modifier.fillMaxSize().padding(6.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { core(Modifier.fillMaxHeight()) }; gauges(Modifier.fillMaxWidth()) }
             Column(Modifier.weight(1f).fillMaxHeight()) { log(Modifier.weight(1f).fillMaxWidth()); line() }
         } else Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            core(Modifier.width(if (maxHeight < 560.dp) 150.dp else 230.dp)); gauges(Modifier.fillMaxWidth()); log(Modifier.weight(1f).fillMaxWidth()); line()
+            core(Modifier.width(if (low) 150.dp else 230.dp)); gauges(Modifier.fillMaxWidth()); log(Modifier.weight(1f).fillMaxWidth()); line()
         }
     }
 }
