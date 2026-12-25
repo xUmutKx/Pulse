@@ -938,6 +938,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val inDeskWindow = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null
     // an APK asks first: view its contents, or install it (a tap on other files opens them as before)
     fun openFile(f: File) {
+        // a file of the shared storage nobody but root may read (copied there by a root tool) is given back to the storage first
+        if (Shell.root == true && !RootFs.needsRoot(f.path) && !File(f.path).canRead() && File(f.path).isFile) { scope.launch { if (withContext(Dispatchers.IO) { com.umutk.pulse.files.root.RootDo.heal(f) }) openFile(File(f.path)) }; return }
         if (filePick != null) { if (!pickMatches(pickMime, f)) return; if (pickAny || f.extension.lowercase() in com.umutk.pulse.OF_EXTS || com.umutk.pulse.ofIsText(f)) filePick(f); return }
         // a download a browser left with its working name (.crdownload, .part, .download …) that is a whole APK or XAPK inside: it takes its real name and installs
         if (f.isFile && f.extension.lowercase() in setOf("crdownload", "part", "download", "partial", "tmp", "opdownload", "baredownload", "chromedownload", "bin")) {
@@ -1073,8 +1075,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 for (f in files) {
                     var t = File(dir, f.name); var k = 2
                     while (t.exists()) { t = File(dir, (if (f.isDirectory) f.name else f.nameWithoutExtension) + " ($k)" + (if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension)); k++ }
-                    if (move && f.renameTo(t)) { FilesKeep.moved(f, t); n++; continue }
-                    if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t)
+                    if (move && com.umutk.pulse.files.root.RootDo.move(f, t)) { FilesKeep.moved(f, t); n++; continue }
+                    runCatching { if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); Unit }.getOrElse { if (!com.umutk.pulse.files.root.RootDo.copy(f, t)) throw it }
                     if (move) { FilesKeep.moved(f, t); f.deleteRecursively() }
                     n++
                 }
@@ -2434,7 +2436,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
                 val ok = name.isNotBlank() && !target.exists() && runCatching {
-                    if (kind == "rename") f.renameTo(target).also { if (it) FilesKeep.moved(f, target) } else target.mkdirs()
+                    if (kind == "rename") com.umutk.pulse.files.root.RootDo.move(f, target).also { if (it) FilesKeep.moved(f, target) } else com.umutk.pulse.files.root.RootDo.mkdirs(target)
                 }.getOrDefault(false)
                 note = if (ok) "" else "Could not use that name"
                 // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
@@ -2583,7 +2585,7 @@ private fun ExBulkRenameDialog(files: List<File>, close: () -> Unit, done: (Stri
                     val renamed = if (n.isBlank() || '/' in n) false else if (n.equals(f.name, ignoreCase = true)) runCatching {
                         val tmp = File(f.parentFile, f.name + ".pulse_tmp")
                         !tmp.exists() && f.renameTo(tmp) && (tmp.renameTo(t) || (tmp.renameTo(f) && false))
-                    }.getOrDefault(false) else !t.exists() && runCatching { f.renameTo(t) }.getOrDefault(false)
+                    }.getOrDefault(false) else !t.exists() && runCatching { com.umutk.pulse.files.root.RootDo.move(f, t) }.getOrDefault(false)
                     if (!renamed) bad++ else { ok++; FilesKeep.moved(f, t) }
                 }
                 done(tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else "")
@@ -2693,6 +2695,9 @@ private class RootFile(path: String, private val dir: Boolean, private val size:
     override fun length() = size
     override fun lastModified() = mtime
 }
+
+/** A row of a folder read through root, at the path the person knows it by. */
+internal fun exRootFile(path: String, of: File): File = RootFile(path, of.isDirectory, of.length(), of.lastModified())
 
 internal fun exRootList(dir: File, onError: (String) -> Unit = {}): List<File> = when (val r = RootFs.list(dir)) {
     is RootFs.Result.Ok -> r.entries.map { RootFile(File(dir, it.name).path, it.dir, it.size, it.mtime) }
@@ -3233,7 +3238,7 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
     val failed = java.util.Collections.synchronizedList(ArrayList<File>())
     val moves = files.mapIndexedNotNull { i, f ->
         val t = File(trash, "$stamp-$i-${f.name}")
-        if (f.renameTo(t)) (t to f) else { failed += f; null }
+        if (com.umutk.pulse.files.root.RootDo.move(f, t)) (t to f) else { failed += f; null }
     }
     RecycleBin.rememberAll(moves)
     if (failed.isNotEmpty()) {
@@ -3248,7 +3253,7 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
 /** Moves each file back to where it came from; a spot taken since then is skipped. Returns a note when some stayed put. */
 private fun exUndo(u: ExUndo): String {
     var failed = 0
-    for ((now, was) in u.moves) if (was.exists() || !now.renameTo(was)) failed++
+    for ((now, was) in u.moves) if (was.exists() || !com.umutk.pulse.files.root.RootDo.move(now, was)) failed++
     return if (failed == 0) "" else "$failed could not be put back"
 }
 
@@ -3303,7 +3308,7 @@ private fun exProps(f: File): ExProps {
 private fun exHash(f: File): Pair<String, String> {
     val md5 = MessageDigest.getInstance("MD5")
     val sha = MessageDigest.getInstance("SHA-256")
-    f.inputStream().buffered().use { ins ->
+    com.umutk.pulse.files.root.RootDo.read(f).buffered().use { ins ->
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = ins.read(buf)
@@ -3337,11 +3342,13 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
         var n = 1
         while (target.exists()) target = File(dir, "$n-${src.name}").also { n++ }
         val ok = runCatching {
-            if (c.move && src.renameTo(target)) { moved += (target to src); FilesKeep.moved(src, target); true }
+            if (c.move && com.umutk.pulse.files.root.RootDo.move(src, target)) { moved += (target to src); FilesKeep.moved(src, target); true }
             else {
                 // every real copy shows its bar in Files at once (and in a notification), not only the big ones
                 if (job == null) job = FileJobs.begin(ctx, if (c.move) tr("Moving", "Taşınıyor") else tr("Copying", "Kopyalanıyor"), total)
-                FileJobs.copyTree(src, target, job)
+                // refused by Android, or a folder it does not list: root copies it
+                val shut = Shell.root == true && (!File(src.path).canRead() || src.isDirectory && com.umutk.pulse.files.root.RootDo.walk(src).any { !File(it.path).canRead() })
+                if (!shut || !com.umutk.pulse.files.root.RootDo.copy(src, target)) FileJobs.copyTree(src, target, job)
                 // the source of a move across storage goes through the native rm (far faster than walking it here)
                 if (c.move && job?.cancelled != true) { FilesKeep.moved(src, target); if (src.isDirectory) runCatching { ProcessBuilder("rm", "-rf", src.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (src.exists()) src.deleteRecursively() }
                 true
@@ -3886,8 +3893,8 @@ private fun exZipForShare(ctx: Context, picks: List<File>): File {
     java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { z ->
         picks.forEach { root ->
             val base = root.parentFile ?: root
-            (if (root.isDirectory) root.walkTopDown().filter { it.isFile } else sequenceOf(root)).forEach { f ->
-                z.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(base).path.replace('\\', '/'))); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+            com.umutk.pulse.files.root.RootDo.walk(root).filter { it.isFile }.forEach { f ->
+                z.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(base).path.replace('\\', '/'))); com.umutk.pulse.files.root.RootDo.read(f).use { it.copyTo(z) }; z.closeEntry()
             }
         }
     }

@@ -30,6 +30,7 @@ internal object StreetRooms {
         val food = door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy")
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
+        if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck)
         if (food) return StreetShops.room(door, floor, night)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"

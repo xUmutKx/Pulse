@@ -579,7 +579,13 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val rd = life.ride; if (r == null && (life.drive != null || rd != null)) { rise = life.ride?.car?.let { riseOf(it) } ?: lifted(x, y); sitters(p); rise = 0f } else if (!set.first && cam > .75f) { val v = hypot(vx, vy); rise = if (crew != null) 0f else lifted(x, y); if (sunk > .4f) { col(p, "uTint", 0x2F5D9E); col(p, "uTint2", 0x2A2E38); put(p, x, y, head, -1.35f + .42f * flow + .05f * sin(time * 1.7f), sin(phase * 2.4f), (phase * 1.15f) % 6.2831855f, -5f - flow); draw(people[set.who.coerceIn(0, people.size - 1)]) } else person(p, set.who, 0x2F5D9E, 0x2A2E38, x, y, head, z, phase, if (sat != null) 0f else v, if (z > .05f && sat == null) 0 else pose, 1f); rise = 0f }
         if (r == null) above(p, l)
         if (r == null && l.fall > 0) { glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); screen(pf!!, l, floatArrayOf(l.fall - 1f, (l.wind[0] * cs(yaw) - l.wind[1] * sn(yaw)) * .05f, 0f), l.power); glDisable(GL_BLEND) }
-        finish(l, r != null) }
+        finish(l, r != null); shot?.let { f -> shot = null; runCatching { f(vw, vh) } } }
+    /** Asked by the telephone's camera: told on the picture's own thread once the next one is on the screen, with its size. */
+    @Volatile var shot: ((Int, Int) -> Unit)? = null
+    /** A vehicle of the player's own is brought before them, on the nearest road if there is one. Only from the game's own thread. */
+    fun bring(type: Int, tint: Int): Boolean { if (indoors || life.drive != null || life.ride != null) return false; val w = world ?: return false; var bx = x + sn(yaw) * 6f; var by = y + cs(yaw) * 6f; var bh = yaw + 90f; var bd = 45f
+        for (r in w.roads) if (r.cars) for (i in 0 until r.p.size / 2 - 1) { val ax = r.p[i * 2]; val ay = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - ax; val dy = r.p[i * 2 + 3] - ay; val l = hypot(dx, dy); if (l < 4f) continue; val t = (((x - ax) * dx + (y - ay) * dy) / (l * l)).coerceIn(.1f, .9f); val qx = ax + dx * t; val qy = ay + dy * t; val dd = hypot(qx - x, qy - y); if (dd < bd && life.cars.none { hypot(it.x - qx, it.y - qy) < 4.5f }) { bd = dd; val o = r.w * .22f; bx = qx + dy / l * o; by = qy - dx / l * o; bh = Math.toDegrees(kotlin.math.atan2(dx, dy).toDouble()).toFloat() } }
+        if (!w.free(bx, by) || w.wet(bx, by)) return false; life.cars.removeAll { it.tag == "own" && it !== life.drive }; life.cars += SCar(type, tint, bx, by, bh).also { it.parked = true; it.mine = true; it.tag = "own" }; if (bd < 45f) { x = bx - sn(bh) * 0f + cs(bh) * -2.4f; y = by + sn(bh) * 2.4f }; return true }
 
     /** Sets the street's shader for this frame: the light, the pictures, the land. */
     private fun paint(l: SLight, inside: Boolean, shade: Boolean, lit: Float): Prog {

@@ -161,7 +161,7 @@ private fun zipWrite(job: ZipJob) {
     ZipOutputStream(java.io.BufferedOutputStream(job.target.outputStream(), 256 * 1024)).use { zos ->
         for (f in job.files) {
             val root = f.parentFile ?: job.target.absoluteFile.parentFile
-            f.walkTopDown().forEach { e ->
+            com.umutk.pulse.files.root.RootDo.walk(f).forEach { e ->
                 if (job.cancelled) throw ZipCancelled()
                 val rel = e.relativeTo(root).path.replace(File.separatorChar, '/')
                 val ze = ZipEntry(if (e.isDirectory) "$rel/" else rel)
@@ -172,7 +172,7 @@ private fun zipWrite(job: ZipJob) {
                     if (e.extension.lowercase() in ZIP_PACKED) {
                         // a stored entry must say its size and checksum before its data
                         val crc = java.util.zip.CRC32()
-                        e.inputStream().buffered().use { ins -> val buf = ByteArray(64 * 1024); while (true) { val n = ins.read(buf); if (n < 0) break; crc.update(buf, 0, n) } }
+                        com.umutk.pulse.files.root.RootDo.read(e).buffered().use { ins -> val buf = ByteArray(64 * 1024); while (true) { val n = ins.read(buf); if (n < 0) break; crc.update(buf, 0, n) } }
                         ze.method = ZipEntry.STORED; ze.size = e.length(); ze.compressedSize = e.length(); ze.crc = crc.value
                     } else ze.method = ZipEntry.DEFLATED
                     zos.putNextEntry(ze)
@@ -207,7 +207,10 @@ private fun zip4jWrite(job: ZipJob) {
         for (f in job.files) {
             if (job.cancelled) throw ZipCancelled()
             cur.set(sizeOf(f))
-            if (f.isDirectory) zf.addFolder(f, params) else zf.addFile(f, params)
+            // what Android does not let one read goes in as a stream read through root
+            val all = com.umutk.pulse.files.root.RootDo.walk(f)
+            if (all.all { File(it.path).canRead() }) { if (f.isDirectory) zf.addFolder(f, params) else zf.addFile(f, params) }
+            else { val root = f.parentFile ?: job.target.absoluteFile.parentFile; for (e in all) { if (job.cancelled) throw ZipCancelled(); if (e.isFile) com.umutk.pulse.files.root.RootDo.read(e).use { i -> zf.addStream(i, net.lingala.zip4j.model.ZipParameters(params).apply { fileNameInZip = e.relativeTo(root).path }) } } }
             base.addAndGet(cur.get()); cur.set(0)
             job.done.value = base.get()
         }
@@ -217,7 +220,7 @@ private fun zip4jWrite(job: ZipJob) {
 }
 
 /** A file read for the zip: the bytes counted into the job's progress, and a cancel stops the read. */
-private class CountingIn(f: File, private val job: ZipJob) : java.io.FilterInputStream(f.inputStream().buffered(256 * 1024)) {
+private class CountingIn(f: File, private val job: ZipJob) : java.io.FilterInputStream(com.umutk.pulse.files.root.RootDo.read(f).buffered(256 * 1024)) {
     override fun read(): Int { if (job.cancelled) throw ZipCancelled(); val b = super.read(); if (b >= 0) job.done.update { it + 1L }; return b }
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (job.cancelled) throw ZipCancelled()
@@ -236,11 +239,11 @@ private fun sevenZWrite(job: ZipJob) {
         z.setContentMethods(listOf(org.apache.commons.compress.archivers.sevenz.SevenZMethodConfiguration(org.apache.commons.compress.archivers.sevenz.SevenZMethod.LZMA2, org.tukaani.xz.LZMA2Options().apply { setPreset(0); mode = org.tukaani.xz.LZMA2Options.MODE_FAST })))
         for (f in job.files) {
             val root = f.parentFile ?: job.target.absoluteFile.parentFile
-            f.walkTopDown().forEach { e ->
+            com.umutk.pulse.files.root.RootDo.walk(f).forEach { e ->
                 if (job.cancelled) throw ZipCancelled()
                 val rel = e.relativeTo(root).path.replace(File.separatorChar, '/')
                 z.putArchiveEntry(z.createArchiveEntry(e, rel))
-                if (e.isFile) e.inputStream().use { ins ->
+                if (e.isFile) com.umutk.pulse.files.root.RootDo.read(e).use { ins ->
                     while (true) {
                         if (job.cancelled) throw ZipCancelled()
                         val n = ins.read(buf)
@@ -265,7 +268,7 @@ private fun zipTarget(dir: File, name: String, ext: String): File {
     return target
 }
 
-private fun sizeOf(f: File): Long = if (f.isFile) f.length() else f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+private fun sizeOf(f: File): Long = if (f.isFile) f.length() else com.umutk.pulse.files.root.RootDo.walk(f).filter { it.isFile }.sumOf { it.length() }
 
 private fun endText(job: ZipJob, st: ZipState): String = when (st) {
     ZipState.DONE -> tr("Compressed ${job.target.name} · ${exSize(job.target.length())}", "${job.target.name} sıkıştırıldı · ${exSize(job.target.length())}")
