@@ -104,6 +104,13 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "clock" -> { circle(12f, 12f, 8.5f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
             "leaf" -> { line(5f, 19f, 13f, 11f); line(6.5f, 17.5f, 5.5f, 12f, 8.5f, 7f, 14f, 4.8f, 20f, 4f, 19.2f, 10f, 17f, 15.5f, 12f, 18.5f, 6.5f, 17.5f) }
             "mountain" -> { line(2.5f, 19f, 9f, 8f, 12.5f, 13f, 15.5f, 9f, 21.5f, 19f, 2.5f, 19f); line(7.3f, 11f, 9f, 12f, 10.6f, 10.8f) }
+            "umbrella" -> { val path = Path(); path.moveTo(3f * u, 12f * u); path.cubicTo(3.5f * u, 1.5f * u, 20.5f * u, 1.5f * u, 21f * u, 12f * u); path.close(); drawPath(path, tint, style = st); line(12f, 12f, 12f, 19.5f, 10.5f, 21f, 8.8f, 19.5f) }
+            "balloon" -> { drawOval(tint, Offset(6f * u, 2.5f * u), Size(12f * u, 13.5f * u), style = st); line(10.8f, 18f, 12f, 16f, 13.2f, 18f, 10.8f, 18f); line(12f, 18f, 11f, 20f, 12.5f, 22f) }
+            "kite" -> { line(14f, 2.5f, 20.5f, 8f, 12f, 16f, 7f, 7f, 14f, 2.5f); line(14f, 2.5f, 12f, 16f); line(7f, 7f, 20.5f, 8f); line(12f, 16f, 9f, 17.5f, 9.5f, 20f, 5f, 21.5f) }
+            "zoom" -> { circle(7f, 15.5f, 4f); circle(17f, 15.5f, 4f); line(4.2f, 12.5f, 6.5f, 5f, 9.5f, 5f, 10.5f, 13.5f); line(19.8f, 12.5f, 17.5f, 5f, 14.5f, 5f, 13.5f, 13.5f); line(10.5f, 9.5f, 13.5f, 9.5f) }
+            "torch" -> { line(6f, 3f, 18f, 3f, 18f, 7f, 15f, 11f, 15f, 21f, 9f, 21f, 9f, 11f, 6f, 7f, 6f, 3f); line(6f, 7f, 18f, 7f); line(12f, 13f, 12f, 15.5f) }
+            "guitar" -> { circle(7.6f, 16.4f, 4.6f); circle(12.4f, 11.8f, 3f); line(14.5f, 9.6f, 19.5f, 4.5f); line(18f, 3f, 21f, 6f); circle(8.6f, 15.4f, 1.1f, true) }
+            "detector" -> { line(17.5f, 3f, 20.5f, 4.5f); line(19f, 3.8f, 10.5f, 17f); drawOval(tint, Offset(3f * u, 15.5f * u), Size(13f * u, 5.5f * u), style = st); line(15f, 7.5f, 18f, 9.3f) }
             else -> circle(12f, 12f, 3f, true)
         }
     }

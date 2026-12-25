@@ -88,7 +88,7 @@ object StreetGame {
             val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) gl?.onPause() else if (e == Lifecycle.Event.ON_RESUME) gl?.onResume() }
             owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
         }
-        DisposableEffect(g) { onDispose { g.close(); StreetHorn.release() } }
+        DisposableEffect(g) { onDispose { g.close(); StreetHorn.release(); StreetTools.release() } }
         // the weather there now, and the real buses of the lines that stop near by
         LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n) }; delay(600_000) } }
         LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SRidge.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
@@ -107,6 +107,8 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
+        // a message makes the phone buzz once
+        val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current; var had by remember { mutableStateOf(set.errands.unread) }; LaunchedEffect(set.errands.unread) { if (set.errands.unread > had) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); had = set.errands.unread }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetSmooth); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
@@ -190,11 +192,12 @@ object StreetGame {
                 }
                 Round(54, { if (lines.isEmpty()) g.ask { g.tour() } else lineList = !lineList }) { MapGlyph("bus", Color.White, 26.dp) }
             }
-            if (!g.driving) Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
+            // somebody has written: a dot on the telephone, which then is there at the wheel too
+            val news = set.errands.unread; if (!g.driving || news > 0) Box { Round(54, phone) { PIcon("phone", Color.White, 25.dp) }; if (news > 0) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(Color(0xFFFF3B30))) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "reel" -> PIcon("close", Color.White, 23.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
-                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
+                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
     private fun glyph(k: String) = when (k) { "restaurant" -> "food"; "cafe" -> "cafe"; "market", "shop" -> "market"; "pharmacy" -> "pharmacy"; "hotel" -> "hotel"; "hospital" -> "hospital"; "home" -> "home"; "" -> "road"; "bus" -> "bus"; "ferry" -> "ferry"; else -> "city" }
 
@@ -210,6 +213,8 @@ object StreetGame {
                 for (b in w.buildings) if (hypot(b.mx - g.x, b.my - g.y) < if (big) 300f else 95f) { p.reset(); for (i in 0 until b.p.size / 2) { val q = o(b.p[i * 2], b.p[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, if (b.kind == "home") Color(0xFF3A4249) else Color(0xFF55606A)) }
                 for (r in w.roads) for (i in 0 until r.p.size / 2 - 1) { val a = o(r.p[i * 2], r.p[i * 2 + 1]); val b = o(r.p[i * 2 + 2], r.p[i * 2 + 3]); if ((a - c).getDistance() > size.width && (b - c).getDistance() > size.width) continue; drawLine(if (r.cars) Color(0xFF9AA5AE) else Color(0xFF6E7A70), a, b, (if (r.cars) r.w else 1.6f) * s, StrokeCap.Round) }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
+            // where one is wanted: on the edge when it is farther off than the little map shows
+            g.set.errands.target(g)?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
             p.reset(); val r = 6.5.dp.toPx(); p.moveTo(c.x, c.y - r); p.lineTo(c.x + r * .72f, c.y + r * .8f); p.lineTo(c.x, c.y + r * .4f); p.lineTo(c.x - r * .72f, c.y + r * .8f); p.close(); drawPath(p, Color.White); if (!big) drawCircle(Color(0x66FFFFFF), size.width / 2 - 1.dp.toPx(), c, style = Stroke(1.5.dp.toPx())) } }
 
     /** What one line shows once it is opened. */
