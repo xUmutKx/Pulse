@@ -24,6 +24,7 @@ float knot(float i){ float r=floor(i/4.0+0.01); vec4 q=uHill[int(r+0.1)]; float 
 void main(){
   vec3 p=aP*uMove.w; if(aT.z>84.5&&aT.z<85.5) p.y=aP.y*uMove.x; vec3 n=aN.xyz/127.0; float part=aN.w<0.0?aN.w+256.0:aN.w;
   // a body: poses come with a quarter added, so that nothing else that moves is taken for one
+#ifndef TOWN
   float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<7.0&&abs(pf-0.25)<0.01&&part<4.5; float go=clamp(length(uMove.xy),0.0,1.3); bool legs=man&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
   // no two of a kind alike: the jaw, the cheeks, the nose, the mouth, the eyes and how stout one is follow from the seed (the player, 3.7, is as chosen)
   bool me=abs(uSeed-3.7)<0.001; if(man){ float W=uMove.w; vec3 b=p/W; vec4 f=fract(uSeed*vec4(7.137,3.713,5.391,9.177)+vec4(0.13,0.57,0.31,0.79))-0.5; vec4 g=fract(uSeed*vec4(2.913,6.271,8.553,4.419)+vec4(0.91,0.23,0.67,0.41))-0.5; float stout=max(0.0,g.w)*2.0; stout=stout*stout*0.50-0.26; float mus=max(0.0,f.w)*1.3; if(me){ f=vec4(0.0); g=vec4(0.0); stout=uBuild.x; mus=uBuild.y; }
@@ -72,6 +73,7 @@ void main(){
     float bob=0.0; float over=0.0; if(legs){ bob=-0.88*(1.0-cos(uMove.x*(0.40+0.14*run)))*(1.0-0.5*run)+0.05*run*abs(uMove.y); over=-0.022*uMove.y+0.026*idle*sin(uTime*0.31+uSeed*5.0); } p.z+=bob*W; p.x+=over*W*smoothstep(0.0,0.9,h); }
   if(uMove.z<-4.5&&part<9.5){ float t=1.40*clamp(-uMove.z-5.0,0.0,1.0); float s=sin(t); float c=cos(t); float h=p.z-1.0; float y=p.y; if(part<0.5&&p.z>1.42) y-=0.0; p.y=y*c+h*s; p.z=1.0+h*c-y*s; n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s); }
   if(part<9.5||part>11.5&&part<19.5) p+=vec3(-p.z*uLean.x,-p.z*uLean.y,p.x*uLean.x+p.y*uLean.y);
+#endif
   p.z+=p.x*uLean.z+p.y*uLean.w;
   p=vec3(p.x*uAt.w+p.y*uAt.z+uAt.x,-p.x*uAt.z+p.y*uAt.w+uAt.y,p.z+uZ);
   vN=vec3(n.x*uAt.w+n.y*uAt.z,-n.x*uAt.z+n.y*uAt.w,n.z);
@@ -162,12 +164,13 @@ float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0
 vec3 aged(vec3 c,vec2 p,float hz){ vec4 m=nz(p*0.047); c*=0.80+0.38*m.r; if(uFine>0.5){ c=mix(c,c*vec3(0.82,0.77,0.69),0.30*smoothstep(0.50,0.78,nz(vec2(p.x*0.21,p.y*0.021)).g)); c*=0.93+0.14*dt(p*0.55).r; } return mix(c,c*vec3(0.64,0.61,0.56),0.55*smoothstep(0.45+1.1*m.g,0.0,hz)); }
 float hit(vec2 p,float z){ return step(z,unpack(texture2D(uMap,p))); }
 float four(vec2 p,float z){ float n=uFine>0.5?2048.0:1024.0; float t=1.0/n; vec2 q=p*n-0.5; vec2 f=fract(q); p=(floor(q)+0.5)*t; return mix(mix(hit(p,z),hit(p+vec2(t,0.0),z),f.x),mix(hit(p+vec2(0.0,t),z),hit(p+vec2(t,t),z),f.x),f.y); }
-float sun(){ float cl=1.0; if(uDrift.z>0.0) cl=1.0-uDrift.z*smoothstep(uDrift.w,uDrift.w+0.22,nz(vP.xy*0.00045-uDrift.xy*4.0).r); if(uShade<0.01) return cl; vec3 q=vL.xyz*0.5+0.5; vec2 e=abs(vL.xy); if(max(e.x,e.y)>0.98||q.z>0.999) return cl; float z=q.z-0.0010; float s;
-  if(uFine>0.5){ const float t=1.0/2048.0; s=0.28*four(q.xy,z)+0.18*(four(q.xy+vec2(1.6,0.7)*t,z)+four(q.xy+vec2(-0.7,1.6)*t,z)+four(q.xy+vec2(-1.6,-0.7)*t,z)+four(q.xy+vec2(0.7,-1.6)*t,z)); } else s=four(q.xy,z);
+float sun(float d){ float cl=1.0; if(uDrift.z>0.0) cl=1.0-uDrift.z*smoothstep(uDrift.w,uDrift.w+0.22,nz(vP.xy*0.00045-uDrift.xy*4.0).r); if(uShade<0.01) return cl; vec3 q=vL.xyz*0.5+0.5; vec2 e=abs(vL.xy); if(max(e.x,e.y)>0.98||q.z>0.999) return cl; float z=q.z-0.0010; float s;
+  // the soft edge is only worked out in full where it can be seen; further off a few looks do
+  if(uFine>0.5&&d<11.0){ const float t=1.0/2048.0; s=0.28*four(q.xy,z)+0.18*(four(q.xy+vec2(1.6,0.7)*t,z)+four(q.xy+vec2(-0.7,1.6)*t,z)+four(q.xy+vec2(-1.6,-0.7)*t,z)+four(q.xy+vec2(0.7,-1.6)*t,z)); } else if(uFine>0.5&&d<32.0){ const vec2 t=vec2(1.1,0.5)/2048.0; s=0.5*(four(q.xy+t,z)+four(q.xy-t,z)); } else s=four(q.xy,z);
   float edge=smoothstep(0.80,0.98,max(e.x,e.y)); return cl*mix(1.0,mix(s,1.0,edge),uShade); }
 // how much of the air between the eye and this place the sun shines through: its beams stand in the gaps between houses and leaves
 float shafts(float d){ float far=min(d,46.0); vec4 a=uLight*vec4(uEye,1.0); vec4 b=uLight*vec4(uEye+(vP-uEye)*(far/max(d,0.01)),1.0); float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float s=0.0;
-  for(int i=0;i<7;i++){ vec3 q=mix(a.xyz,b.xyz,(float(i)+n)/7.0); vec3 p=q*0.5+0.5; s+=max(abs(q.x),abs(q.y))>0.98?1.0:hit(p.xy,p.z-0.0008); } return s/7.0*(1.0-exp(-far*0.030)); }
+  for(int i=0;i<5;i++){ vec3 q=mix(a.xyz,b.xyz,(float(i)+n)/5.0); vec3 p=q*0.5+0.5; s+=max(abs(q.x),abs(q.y))>0.98?1.0:hit(p.xy,p.z-0.0008); } return s/5.0*(1.0-exp(-far*0.030)); }
 // paving stones at g: x how near a joint (1 in it), y the stone's own chance, zw where on the stone
 vec4 pave(vec2 g,float ty,float e){ vec2 q; vec2 i; vec2 f; vec2 sz;
   if(ty<0.5){ sz=vec2(0.40); q=g/sz; q.x+=0.5*mod(floor(q.y),2.0); i=floor(q); f=fract(q); }
@@ -302,7 +305,7 @@ void main(){
         // curtains, blinds or the room behind
         float cs=floor(h1(id+17.0)*5.0); vec3 rm=vec3(0.13,0.125,0.12)*(0.7+0.6*h1(id+31.0)); float cur=0.0; vec3 inr=vec3(0.6);
         if(win<2.5){ if(cs<2.0){ cur=max(step(m.x,0.24+0.12*r),step(0.76-0.12*r,m.x)); } else if(cs<3.0) cur=1.0; else if(cs<4.0) cur=step(1.0-0.55*r,m.y); }
-        if(d<70.0&&cur<0.5){ // nothing of the room is reckoned behind a drawn curtain
+        if(d<(uFine>0.5?52.0:26.0)&&cur<0.5){ // nothing of the room is reckoned behind a drawn curtain
           vec3 rd=vec3(along,lookZ,into); vec3 o0=vec3(q.x*2.95,q.y*3.05,0.0); float tx=rd.x>0.0?(2.95-o0.x)/max(rd.x,0.0001):-o0.x/min(rd.x,-0.0001); float ty=rd.y>0.0?(2.85-o0.y)/max(rd.y,0.0001):(0.05-o0.y)/min(rd.y,-0.0001); float tz=2.4/rd.z; float t=max(0.0,min(tx,min(ty,tz))); vec3 at=o0+rd*t; float hr=h1(id+31.0);
           vec3 wp=hr<0.25?vec3(0.86,0.76,0.58):hr<0.5?vec3(0.56,0.66,0.72):hr<0.75?vec3(0.80,0.58,0.48):vec3(0.84,0.84,0.78);
           if(t==tz){ float kd=h1(id+41.0); inr=hang(at.xy,id,wp*(0.93+0.07*step(0.5,fract(at.x*5.0))));
@@ -458,12 +461,14 @@ void main(){
       c*=1.0-0.45*dep; }
     else { vec3 q=vP+r*D/dn; float t=uTime*0.5; vec2 al=vec2(dot(q.xy,vec2(-A.y,A.x)),u); vec2 p=vec2(al.x*0.7-t,al.y*1.6); float a=vn(p)+0.5*vn(p*2.7-t); float e=vn(p+vec2(0.15,0.0))+0.5*vn((p+vec2(0.15,0.0))*2.7-t); float o=vn(p+vec2(0.0,0.15))+0.5*vn((p+vec2(0.0,0.15))*2.7-t); vec3 w=normalize(vec3((a-e)*0.9,(a-o)*0.9,1.0)); vec3 rf=reflect(r,w); rf.z=abs(rf.z); float fr=0.10+0.75*pow(1.0-max(0.0,dot(-r,w)),3.0);
       float sh=smoothstep(0.0,0.9,vT.y-abs(u)); c=mix(vec3(0.10,0.17,0.13),vec3(0.13,0.29,0.31),sh)*(0.8+0.3*a); c=mix(c,skyc(rf)*mix(0.45,1.0,sh),fr); gloss=0.7; shine=0.45; } }
+#ifndef STREET
   if(uIn>0.5&&uStorey>0.0){ float st=floor((vP.z+0.004)/uStorey)+uGlowAt.x; float day=1.0-uWet; vec3 lit=c*mall(vP+N*0.02,N,day,st); float lz=mod(vP.z+0.004,uStorey);
     if(N.z>0.9&&lz<0.06){ // the polished floor carries the lamps and the shops
       vec3 rf=reflect(-V,N); float fr=0.05+0.75*pow(1.0-max(0.0,dot(V,N)),4.0); vec2 q=vP.xy+rf.xy/max(rf.z,0.05)*4.5; vec3 t; float dd; float sh=shopAt(q,st,t,dd); vec2 w=abs(vec2(min(abs(q.x-11.5),abs(q.x-32.5)),(fract((q.y-5.0)/3.2+0.5)-0.5)*3.2)); float lamp=smoothstep(0.55,0.12,max(w.x,w.y))*step(9.0,q.x)*step(q.x,35.0); vec2 q2=vP.xy+rf.xy/max(length(rf.xy),0.05)*min(14.0,1.6/max(rf.z,0.05)); vec3 t2; float d2; float s2=shopAt(q2,st,t2,d2); vec3 rl=vec3(1.0,0.92,0.78)*lamp*1.6+(d2>0.0&&q2.y>9.0?t2*s2*0.55:vec3(0.10)); lit+=rl*fr*(0.75+0.25*nz(vP.xy*0.6).r); }
     c=mix(lit,c*(k==4.0?1.25:1.35),glow); if(k==6.0&&vC.b<0.5) c*=1.0; gl_FragColor=vec4(tone(c),0.0); return; }
 $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from the side, corners darker
     float l=0.84+0.17*N.z+0.16*N.x+0.10*N.y; if(N.z<-0.5) l=0.90; float lz=uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z; if(abs(N.z)<0.3) l*=0.90+0.13*smoothstep(3.0,1.2,lz); l*=0.80+0.20*clamp((uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z)/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*0.85; lit+=c*uSunC*0.05; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } if(N.z>0.9&&lz<0.03&&k!=16.0){ float fr=pow(1.0-max(0.0,dot(V,N)),3.0); lit=lit*(1.0-0.25*fr)+mix(vec3(0.42,0.38,0.33),uLow,0.3)*fr*0.55; } if(k==121.0||k==116.0) lit*=1.06; c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
+#endif
   // the scanned surfaces on streets, pavements and walls
   if(k==10.0||k==84.0){ float pw=surf(0.0,3.0,N,pc,pn); if(pw>0.0){ c*=mix(1.0,clamp(pc.g/0.265,0.35,2.2),pw*0.9); bumpN=pn; bumped=1.0; } }
   else if(k==11.0||k==12.0){ vec3 kc=floor(vC.rgb*255.0+0.5); float ty=vC.a<249.5?floor(vC.a+0.5):k==12.0?(kc.r>170.0?1.0:4.0):floor(h1(kc.rg)*3.99); bool big=ty<0.5||ty>2.5&&ty<3.5; float pw=surf(big?2.0:1.0,big?2.4:1.6,N,pc,pn); if(pw>0.0){ c=mix(c,pc*mix(vec3(1.0),vC.rgb/max(dot(vC.rgb,vec3(0.333)),0.05),0.3)*(big?0.70:0.82),pw); bumpN=pn; bumped=1.0; gloss=max(gloss,0.12); } }
@@ -477,7 +482,7 @@ $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from t
   if(uSnow>0.0&&(k==29.0||k==15.0)) c=mix(c,vec3(0.84,0.87,0.92),uSnow*(k==29.0?1.15:0.72*smoothstep(0.0,0.7,N.z)));
   if(uWet>0.0&&flat1>0.5&&vP.z-vG<0.6){ bool hard=k==10.0||k==84.0||k==11.0||k==12.0; float pud=smoothstep(hard?0.60:0.80,hard?0.72:0.90,0.75*nz(g*0.043).r+0.25*nz(rot(g)*0.31).g)*(k==13.0?0.35:1.0); c*=1.0-(hard?0.45:0.26)*uWet; c=mix(c,c*0.72,pud*uWet); vec2 rp=vec2(0.0); if(fine>0.05){ vec2 q=g*2.6; vec2 ic=floor(q); float r=h1(ic); float ph=fract(uTime*(0.9+0.5*r)+r*9.0); vec2 f=fract(q)-0.5-0.4*vec2(fract(r*71.0)-0.5,fract(r*37.0)-0.5); float l=length(f); rp=f/max(l,0.02)*sin((l-ph*0.45)*52.0)*smoothstep(0.07,0.0,abs(l-ph*0.45))*(1.0-ph)*0.22*fine; }
     vec3 wn=normalize(vec3(N.xy*(1.0-pud)*0.6+rp*pud+0.012*vec2(sin(g.x*9.0+uTime*5.0),sin(g.y*8.0+uTime*4.0))*pud,1.0)); vec3 rf=reflect(-V,wn); float fr=pow(1.0-max(0.0,dot(V,wn)),4.0); rfl=sky(rf); rfa=uWet*mix(hard?0.05+0.42*fr:0.10*fr,0.12+0.80*fr,pud); gloss=max(gloss,uWet*(hard?0.5:0.1)); }
-  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); if(s>0.0&&uSunC.r+uSunC.b>0.02) s*=sun()*rec; if(k==75.0) s*=0.38;
+  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); if(s>0.0&&uSunC.r+uSunC.b>0.02) s*=sun(d)*rec; if(k==75.0) s*=0.38;
   // the open sky over this place (told by the plan of the lamps), what the lit ground throws back, and more light from the sun's side of the sky
   float hz=max(0.0,vP.z-vG); float op=1.0-(1.0-texture2D(uGlow,(vP.xy+N.xy*1.2-uGlowAt.xy)*uGlowAt.z+0.5).a)*exp(-hz*0.075); if(k>105.5&&k<110.5) op=1.0;
   vec3 amb=uAmb*(0.30+0.70*op)*(0.66+0.34*N.z)*(1.0+0.30*dot(N.xy,uSun.xy)); amb*=0.72+0.28*clamp(hz*0.9,0.0,1.0)+0.28*flat1*step(hz,0.3);
@@ -493,7 +498,8 @@ $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from t
   float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.12*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
   if(uFoot.y>0.0){ float y=d/uFoot.y; float t=max(clamp(1.0-exp(-3.2*y*y*y-0.22*y),0.0,1.0),smoothstep(0.80,0.98,y)); fog=max(fog,t*mix(1.0,0.55,smoothstep(4.0,90.0,vP.z-uFoot.x))); }
   o=mix(o,fc,fog);
-  if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); o+=uSunC*vec3(1.0,0.86,0.64)*shafts(d)*(0.014+0.05*g*g+0.13*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
+  if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); float sh=0.62*(1.0-exp(-min(d,46.0)*0.030)); if(g>0.25) sh=mix(sh,shafts(d),smoothstep(0.25,0.45,g)); // looked for only towards the sun, where they show
+    o+=uSunC*vec3(1.0,0.86,0.64)*sh*(0.014+0.05*g*g+0.13*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
   if(uNight>0.2&&d>170.0&&abs(N.z)<0.35&&vP.z-vG>1.0){ vec2 w=vec2((vP.x+vP.y)/3.4,(vP.z-vG)/3.0); vec2 q=abs(fract(w)-0.5); float on=step(0.70,h1(floor(w)+7.0))*step(q.x,0.34)*step(q.y,0.34); o+=vec3(1.0,0.74,0.42)*on*0.85*uNight*(1.0-0.8*fog)*smoothstep(170.0,240.0,d)*(1.0-smoothstep(0.86,0.98,x)); }
   gl_FragColor=vec4(film(o),0.0);
 }"""
@@ -566,7 +572,7 @@ void main(){ vec3 d=normalize(vD); float az=atan(d.x,d.y); float a=0.0; for(int 
     const val POST_VS = "attribute vec2 aQ; varying vec2 vU; void main(){ vU=aQ*0.5+0.5; gl_Position=vec4(aQ,0.0,1.0); }"
     /** The finished picture: smoothed edges, the sun's rays coming past the trees and roofs, a little more colour. */
     const val POST_FS = """
-precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
+precision mediump float; uniform float uLite; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
 float b2(vec2 a){ a=floor(a); return fract(a.x*0.5+a.y*a.y*0.75); }
 void main(){
   // the look of an old game: big dots, few colours with a woven step between them, and a faded, empty-afternoon tone; it leaves out all that follows, so it costs less
@@ -575,11 +581,11 @@ void main(){
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
-  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*min(s,3.0)*0.020*uSunAt.z; }
+  if(uLite<0.5&&uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*min(s,3.0)*0.020*uSunAt.z; }
   // the grain of stone and brick stands out: a little sharpening where no hard edge is
   m=clamp(m+vec3((e-(a+b+c+d)*0.25)*0.5*(1.0-smoothstep(0.10,0.30,hi-lo))),0.0,1.0);
   // what is bright glows a little into what is beside it
-  vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105);
+  if(uLite<0.5){ vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105); }
   float g=dot(m,l); m=clamp(mix(vec3(g),m,1.18),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
 }
 

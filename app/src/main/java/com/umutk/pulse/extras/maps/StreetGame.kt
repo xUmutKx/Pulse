@@ -111,7 +111,11 @@ object StreetGame {
         val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current; var had by remember { mutableStateOf(set.errands.unread) }; LaunchedEffect(set.errands.unread) { if (set.errands.unread > had) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); had = set.errands.unread }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetSmooth); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
+            key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
+                // the window has no more dots than the street is drawn with at its best; the screen itself makes it larger, for nothing
+                addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> val s = minOf(r - l, b - t); val most = if (set.quality == 1) 720 else 1080; if (s > 0) { if (s > most) holder.setFixedSize((r - l) * most / s, (b - t) * most / s) else holder.setSizeFromLayout() } }
+                // sixty pictures a second are wanted, on a screen of a hundred and twenty too: twice the work would only make the phone hot and then slow
+                holder.addCallback(object : android.view.SurfaceHolder.Callback { override fun surfaceCreated(h: android.view.SurfaceHolder) { if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { h.surface.setFrameRate(60f, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) } }; override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, i: Int) {}; override fun surfaceDestroyed(h: android.view.SurfaceHolder) {} }) } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
             Canvas(Modifier.fillMaxSize().pointerInput(g) {
                 val reach = 58.dp.toPx(); val slop = 9.dp.toPx(); val turn = 118f / minOf(size.width, size.height)
                 awaitEachGesture {
@@ -284,16 +288,14 @@ object StreetGame {
     @Composable private fun Snow(c: Color) = Canvas(Modifier.size(20.dp)) { for (i in 0 until 3) rotate(i * 60f) { drawLine(c, Offset(size.width / 2, size.height * .08f), Offset(size.width / 2, size.height * .92f), 1.6.dp.toPx(), StrokeCap.Round); for (e in listOf(-1f, 1f)) for (s in listOf(-1f, 1f)) drawLine(c, Offset(size.width / 2, size.height * (.5f + s * .26f)), Offset(size.width * (.5f + e * .15f), size.height * (.5f + s * .4f)), 1.6.dp.toPx(), StrokeCap.Round) } }
 }
 
-/** Edges smoothed four times over, so that ropes, railings and roof lines are clean and not stairs of dots; a plain picture where the phone cannot. */
-private object StreetSmooth : GLSurfaceView.EGLConfigChooser {
+/** The window the finished picture is laid on: neither depth nor smoothing of its own, for the street is drawn and smoothed on a picture apart, and four dots kept for each one here only cost time. */
+private object StreetWindow : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: javax.microedition.khronos.egl.EGL10, display: javax.microedition.khronos.egl.EGLDisplay): javax.microedition.khronos.egl.EGLConfig {
-        val out = arrayOfNulls<javax.microedition.khronos.egl.EGLConfig>(1); val n = IntArray(1)
-        for ((samples, depth) in listOf(4 to 24, 4 to 16, 0 to 24, 0 to 16)) {
-            val want = intArrayOf(javax.microedition.khronos.egl.EGL10.EGL_RED_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_GREEN_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_BLUE_SIZE, 8,
-                javax.microedition.khronos.egl.EGL10.EGL_DEPTH_SIZE, depth, javax.microedition.khronos.egl.EGL10.EGL_RENDERABLE_TYPE, 4, javax.microedition.khronos.egl.EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0,
-                javax.microedition.khronos.egl.EGL10.EGL_SAMPLES, samples, javax.microedition.khronos.egl.EGL10.EGL_NONE)
-            if (egl.eglChooseConfig(display, want, out, 1, n) && n[0] > 0) return out[0]!!
-        }
-        throw IllegalStateException("no picture to draw on")
+        val all = arrayOfNulls<javax.microedition.khronos.egl.EGLConfig>(64); val n = IntArray(1); val v = IntArray(1); val e = javax.microedition.khronos.egl.EGL10.EGL_NONE
+        val want = intArrayOf(javax.microedition.khronos.egl.EGL10.EGL_RED_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_GREEN_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_BLUE_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_RENDERABLE_TYPE, 4, e)
+        if (!egl.eglChooseConfig(display, want, all, all.size, n) || n[0] < 1) throw IllegalStateException("no picture to draw on")
+        fun of(c: javax.microedition.khronos.egl.EGLConfig, k: Int) = if (egl.eglGetConfigAttrib(display, c, k, v)) v[0] else 0
+        // the lightest of them: few bits a dot, no depth, no stencil, one sample
+        return all.take(n[0]).filterNotNull().minByOrNull { of(it, javax.microedition.khronos.egl.EGL10.EGL_SAMPLES) * 1000 + of(it, javax.microedition.khronos.egl.EGL10.EGL_DEPTH_SIZE) + of(it, javax.microedition.khronos.egl.EGL10.EGL_STENCIL_SIZE) + of(it, javax.microedition.khronos.egl.EGL10.EGL_RED_SIZE) * 100 + of(it, javax.microedition.khronos.egl.EGL10.EGL_ALPHA_SIZE) }!!
     }
 }

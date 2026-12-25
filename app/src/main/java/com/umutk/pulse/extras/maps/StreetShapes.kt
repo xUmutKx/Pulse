@@ -49,6 +49,11 @@ internal class SMesh(size: Int = 1 shl 12) {
     fun corner(x: Float, y: Float, u: Float, w: Float, b: IntArray, o: Int) { raw(b, o, STRIDE); a[n - 8] = x.toRawBits(); a[n - 7] = y.toRawBits(); a[n - 3] = u.toRawBits(); a[n - 2] = w.toRawBits() }
     fun add(o: SMesh) { if (n + o.n > a.size) a = a.copyOf(max(a.size * 2, n + o.n)); System.arraycopy(o.a, 0, a, n, o.n); n += o.n }
 
+    /** Whether the triangle at corner [i] is one with holes: leaves, tufts, corn, railings, lace, chain and what is cut out of a picture. */
+    private fun holed(i: Int): Boolean { val o = i * STRIDE; return when ((Float.fromBits(a[o + 7]) + .5f).toInt()) { 0 -> a[o + 4] ushr 24 == 7; 15, 25, 29, 62, 63, 96, 97, 119, 125 -> true; else -> false } }
+    /** Lays the triangles with holes, or all the others, into [o]: what has none can be drawn by a program that never looks for any, and the chip then skips all that is hidden before reckoning its colour. */
+    fun sift(o: SMesh, holes: Boolean) { val t = STRIDE * 3; var i = 0; while (i < n) { val from = i; while (i < n && holed(i / STRIDE) == holes) i += t; if (i > from) o.raw(a, from, i - from); while (i < n && holed(i / STRIDE) != holes) i += t } }
+
     /** Four corners in turn, facing the way they turn (seen from outside they run counter-clockwise). */
     fun quad(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float, dx: Float, dy: Float, dz: Float, c: Int, k: Float = 0f,
              u0: Float = 0f, v0: Float = 0f, u1: Float = 1f, v1: Float = 1f) {
