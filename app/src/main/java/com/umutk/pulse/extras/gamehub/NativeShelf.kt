@@ -90,7 +90,8 @@ internal object ShelfRoom {
     fun picked(c: Context) = prefs(c).getInt("room.gfx", if (prefs(c).getBoolean("room.lite", false)) 1 else 0).coerceIn(0, 3)
     fun level(c: Context): Int = picked(c).let { if (it > 0) it else if (small(c)) 1 else if (strong(c)) 3 else 2 }
     fun stepLevel(c: Context, d: Int) { prefs(c).edit().putInt("room.gfx", (picked(c) + d + 4) % 4).apply(); rev.intValue++ }
-    fun levelName(c: Context): String { fun n(i: Int) = when (i) { 1 -> tr("Low", "Düşük"); 2 -> tr("Medium", "Orta"); else -> tr("High", "Yüksek") }; return if (picked(c) == 0) tr("Auto", "Otomatik") + " · " + n(level(c)) else n(picked(c)) }
+    fun levelName(c: Context): String { fun n(i: Int): String { return when (i) { 1 -> tr("Low", "Düşük"); 2 -> tr("Medium", "Orta"); else -> tr("High", "Yüksek") } }
+        return if (picked(c) == 0) tr("Auto", "Otomatik") + " · " + n(level(c)) else n(picked(c)) }
     fun lite(c: Context) = level(c) == 1
     fun of(c: Context, k: String): Int = prefs(c).getInt("room.$k", if (kali()) when (k) { "back" -> 1; "shelf" -> 3; "light" -> 1; else -> 0 } else when (k) { "shelf" -> 2; "light" -> 1; else -> 0 }).coerceIn(0, names(k).size - 1)
     fun step(c: Context, k: String, d: Int) { val n = names(k).size; prefs(c).edit().putInt("room.$k", (of(c, k) + d + n) % n).apply(); rev.intValue++ }
