@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -43,8 +45,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** One lane before a turn: the ways it goes (left, straight, slight right...) and whether it is one to be in for the turn. */
-class Lane(val turns: List<String>, val on: Boolean)
+/** One lane before a turn: the ways it goes (left, straight, slight right...) and whether it is one to be in for the turn. [use]: the one of its ways that is taken ("" when it is not told). */
+class Lane(val turns: List<String>, val on: Boolean, val use: String = "")
 
 /** A speed camera on the route: where, at which point of the route line, and its limit (0 when unknown). */
 class SpeedCam(val lat: Double, val lon: Double, val idx: Int, val limit: Int)
@@ -76,7 +78,7 @@ object NavExtras {
         if (a == null || a.length() < 2) return emptyList()
         return (0 until a.length()).map { i ->
             val l = a.getJSONObject(i); val ind = l.optJSONArray("indications")
-            Lane((0 until (ind?.length() ?: 0)).map { ind!!.getString(it) }.ifEmpty { listOf("straight") }, l.optBoolean("valid", false))
+            Lane((0 until (ind?.length() ?: 0)).map { ind!!.getString(it) }.ifEmpty { listOf("straight") }, l.optBoolean("valid", false), l.optString("valid_indication"))
         }
     }
 
@@ -84,8 +86,11 @@ object NavExtras {
      * The lanes and exit numbers for a car route's turns: the same trip asked of OSRM (which reads the lane markings of OpenStreetMap), each of
      * its turns matched to the route's turn within 40 m. The route's own exit numbers (Valhalla's signs) are kept.
      */
-    suspend fun addLanes(r: Route) = withContext(Dispatchers.IO) {
-        if (r.coords.size < 2 || r.steps.isEmpty()) return@withContext
+    suspend fun addLanes(r: Route) { if (r.coords.size < 2 || r.steps.isEmpty()) return; fromOsrm(r); NavLanes.count(r) }
+
+    private suspend fun fromOsrm(r: Route) = withContext(Dispatchers.IO) {
+        // Valhalla has told the lanes and the exits already
+        if (r.steps.any { it.kind >= 0 && it.lanes.isNotEmpty() }) return@withContext
         runCatching {
             val a = r.coords.first(); val b = r.coords.last()
             val o = JSONObject(get("https://routing.openstreetmap.de/routed-car/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false&steps=true"))
@@ -180,54 +185,16 @@ object NavExtras {
     fun warnText(d: Double, limit: Int) = tr("Speed camera in ${MapNav.distText(d)}", "${MapNav.distText(d)} ileride hız kamerası") +
         if (limit > 0) tr(", limit $limit", ", sınır $limit") else ""
 
-    private fun angleOf(t: String) = when (t) {
-        "slight right" -> 40f; "right" -> 90f; "sharp right" -> 135f; "uturn" -> -180f
-        "slight left" -> -40f; "left" -> -90f; "sharp left" -> -135f; else -> 0f
-    }
-
-    /** One lane's arrows, drawn: bright when it is a lane for the turn, faint when not. */
+    /** The lanes of the turn in a row, on the turn card itself, and the exit number in a sign when there is one. */
     @Composable
-    fun LaneArrows(l: Lane, size: Dp = 26.dp) {
-        val ink = if (l.on) Color.White else Color.White.copy(alpha = .32f)
-        Canvas(Modifier.size(size)) {
-            val w = this.size.width; val h = this.size.height; val sw = w * .1f
-            for (t in l.turns) {
-                val a = angleOf(t)
-                val base = Offset(w / 2, h * .95f); val mid = Offset(w / 2, h * .5f)
-                val len = h * .36f
-                val rad = Math.toRadians((a - 90).toDouble())
-                val end = if (a == -180f) Offset(w * .22f, h * .7f) else Offset(mid.x + (cos(rad) * len).toFloat(), mid.y + (sin(rad) * len).toFloat())
-                val p = Path().apply {
-                    moveTo(base.x, base.y); lineTo(mid.x, mid.y)
-                    if (a == -180f) { cubicTo(mid.x, h * .12f, w * .22f, h * .12f, end.x, end.y) } else lineTo(end.x, end.y)
-                }
-                drawPath(p, ink, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                // the head: two short strokes back from the tip
-                val dir = if (a == -180f) PI / 2 else rad
-                val hl = w * .18f
-                for (side in listOf(-1, 1)) {
-                    val b2 = dir + PI + side * PI / 5
-                    drawLine(ink, end, Offset(end.x + (cos(b2) * hl).toFloat(), end.y + (sin(b2) * hl).toFloat()), sw, StrokeCap.Round)
-                }
-            }
-        }
-    }
-
-    /** The row of lanes under the turn card, and the exit number in a sign when there is one. */
-    @Composable
-    fun LanesBar(st: RouteStep?, modifier: Modifier = Modifier) {
+    fun LanesRow(st: RouteStep?, size: Dp, modifier: Modifier = Modifier) {
         if (st == null || (st.lanes.isEmpty() && st.exit.isEmpty())) return
-        Row(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xE6101418)).padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            for (l in st.lanes) Canvas(Modifier.weight(1f, false).size(size)) { val s = minOf(this.size.width, this.size.height); drawIntoCanvas { NavLanes.paint(it.nativeCanvas, l, (this.size.width - s) / 2, 0f, s, st.kind) } }
             if (st.exit.isNotEmpty()) {
-                val round = st.type == "roundabout" || st.type == "rotary" || st.text.contains("kavşak", true) || st.text.contains("roundabout", true)
-                Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (round) Color(0xFF2B6CB0) else Color(0xFF0B6B3A)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                    Text((if (round) tr("Exit ", "Çıkış ") else tr("Exit ", "Çıkış ")) + st.exit, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            st.lanes.forEachIndexed { i, l ->
-                if (i > 0) Box(Modifier.size(width = 1.dp, height = 22.dp).background(Color.White.copy(alpha = .25f)))
-                LaneArrows(l)
+                val round = st.type == "roundabout" || st.type == "rotary" || st.type == "turn" && (st.text.contains("kavşak", true) || st.text.contains("roundabout", true))
+                Text(tr("Exit ", "Çıkış ") + st.exit, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    modifier = Modifier.padding(start = if (st.lanes.isEmpty()) 0.dp else 10.dp).clip(RoundedCornerShape(6.dp)).background(if (round) Color(0xFF2B6CB0) else Color(0xFF0B6B3A)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }

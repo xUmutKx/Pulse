@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -82,7 +83,8 @@ internal object StreetPhone {
                     "go" -> Search(g, at) { la, lo -> close(); go(la, lo) }
                     "msg" -> Notes(g, at, go, close); "bag" -> Bag(g); "job" -> Jobs(g); "home" -> Homes(g, go, close) { page = "msg" }
                     "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); else -> LaunchedEffect(Unit) { close(); g.dressUp(true) } } } }
-            Box(Modifier.fillMaxWidth().background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11)).clickable { if (page.isEmpty()) close() else page = "" }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(104.dp, 4.5.dp).clip(CircleShape).background(Color.White)) }
+            // the button in the middle: out of what is open to the home screen, and from there the telephone goes away
+            Box(Modifier.fillMaxWidth().height(50.dp).background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11)).clickable { if (page.isEmpty()) close() else page = "" }, contentAlignment = Alignment.Center) { Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x30FFFFFF)).border(2.dp, Color(0xE6FFFFFF), CircleShape), contentAlignment = Alignment.Center) { PIcon(if (page.isEmpty()) "close" else "home", Color.White, 17.dp) } }
         }
     }
 

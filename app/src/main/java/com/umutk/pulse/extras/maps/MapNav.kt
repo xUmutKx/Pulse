@@ -22,6 +22,8 @@ class RouteStep(val text: String, val lat: Double, val lon: Double, val type: St
     /** the lanes before this turn (empty: not known), and the exit to take: a roundabout's count or a motorway exit's number ("" none) */
     @Volatile var lanes: List<Lane> = emptyList()
     @Volatile var exit: String = ""
+    /** what Valhalla calls this turn (its own number for it); -1 from any other service */
+    var kind: Int = -1
 }
 
 /**
@@ -174,7 +176,7 @@ object MapNav {
                 .apply { if (profile == "foot" && RouteAvoid.wheelchair) put("costing_options", JSONObject().put("pedestrian", JSONObject().put("type", "wheelchair").put("step_penalty", 600).put("max_grade", 8))) }
                 // by bike: keep to the bike lanes and the quiet streets
                 .apply { if (profile == "bike" && RouteAvoid.bikeLanes) put("costing_options", JSONObject().put("bicycle", JSONObject().put("use_roads", 0.15).put("avoid_bad_surfaces", 0.4))) }
-                .put("directions_options", JSONObject().put("language", NavVoice.t("en-US", "tr-TR")).put("units", "kilometers"))
+                .put("directions_options", JSONObject().put("language", NavVoice.t("en-US", "tr-TR")).put("units", "kilometers")).put("turn_lanes", profile == "car")
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
             tripRoute(o.getJSONObject("trip"), profile)
         }.getOrNull()
@@ -193,10 +195,11 @@ object MapNav {
                 for (i in 0 until ms.length()) {
                     val m = ms.getJSONObject(i)
                     val at = (off + m.optInt("begin_shape_index", 0)).coerceIn(0, coords.size - 1)
-                    val type = when (m.optInt("type")) { 1, 2, 3 -> "depart"; 4, 5, 6 -> "arrive"; else -> "turn" }
+                    val kind = m.optInt("type"); val (type, side) = NavLanes.turn(kind)
                     val text = m.optString("instruction")
                     val voice = m.optString("verbal_pre_transition_instruction").ifBlank { text }
-                    steps += RouteStep(text, coords[at][1], coords[at][0], type, "", at, voice).also { rs ->
+                    steps += RouteStep(text, coords[at][1], coords[at][0], type, side, at, voice).also { rs ->
+                        rs.kind = kind; if (profile == "car") rs.lanes = NavLanes.read(m.optJSONArray("lanes"), kind)
                         // the exit: how many exits round a roundabout, or the number on a motorway exit's sign
                         val n = m.optInt("roundabout_exit_count", 0)
                         rs.exit = if (n > 0) n.toString() else m.optJSONObject("sign")?.optJSONArray("exit_number_elements")?.optJSONObject(0)?.optString("text").orEmpty()
@@ -552,20 +555,35 @@ object MapNav {
         return best
     }
 
+    /**
+     * The same while a route is followed: from [from] on only as far as the line runs near the place. Once a point close by is found and the line has
+     * gone well away from it the rest is not looked at, so a long route costs no more than a short one, and a way that comes back past here later is not mistaken for now.
+     */
+    fun onWay(lat: Double, lon: Double, coords: List<DoubleArray>, from: Int): Int {
+        var best = from.coerceIn(0, maxOf(0, coords.size - 1)); var bd = Double.MAX_VALUE; val k = cos(Math.toRadians(lat)) * 111320.0; val m = 110540.0
+        for (i in best until coords.size) {
+            val dx = (coords[i][0] - lon) * k; val dy = (coords[i][1] - lat) * m; val d = dx * dx + dy * dy
+            if (d < bd) { bd = d; best = i } else if (bd < 6400.0 && d > 640_000.0) break
+        }
+        return best
+    }
+
     /** How far a point is from the route line (metres, to the nearest segment, flat-earth within a segment). */
-    fun offRoute(lat: Double, lon: Double, coords: List<DoubleArray>): Double {
+    fun offRoute(lat: Double, lon: Double, coords: List<DoubleArray>, from: Int = -1): Double {
         if (coords.size < 2) return 0.0
         val k = cos(Math.toRadians(lat)) * 111320.0; val m = 110540.0
         var best = Double.MAX_VALUE
-        for (i in 0 until coords.size - 1) {
+        for (i in maxOf(0, from) until coords.size - 1) {
             val ax = (coords[i][0] - lon) * k; val ay = (coords[i][1] - lat) * m
             val bx = (coords[i + 1][0] - lon) * k; val by = (coords[i + 1][1] - lat) * m
             val dx = bx - ax; val dy = by - ay; val len = dx * dx + dy * dy
             val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
             val px = ax + t * dx; val py = ay + t * dy
-            best = minOf(best, sqrt(px * px + py * py))
+            val d = px * px + py * py; if (d < best) best = d else if (from >= 0 && best < 900.0 && d > 640_000.0) break
         }
-        return best
+        best = sqrt(best)
+        // nothing near from there on: the whole line is asked before anyone is called lost
+        return if (from > 0 && best > 45) minOf(best, offRoute(lat, lon, coords)) else best
     }
 
     fun lineJson(coords: List<DoubleArray>): String {

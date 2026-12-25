@@ -67,6 +67,7 @@ internal fun PipTurn(r: Route?, stepIdx: Int, me: Location?, modifier: Modifier)
             if (me != null) Text(MapNav.distText(MapNav.meters(me.latitude, me.longitude, st.lat, st.lon)), color = Color.White, fontSize = size(16f), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp).weight(1f))
             if (leg != null) Text(leg.line, color = Color.Black, fontSize = size(11f), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         }
+        NavExtras.LanesRow(st, 24.dp, Modifier.padding(vertical = 2.dp))
         val what = if (leg == null) st.text else listOf(leg.dep, leg.from).filter { it.isNotBlank() }.joinToString(" · ")
         Text(what, color = Color.White, fontSize = size(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (leg != null && leg.to.isNotBlank()) Text("→ " + leg.to, color = Color(0xFFB8C4D6), fontSize = size(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)

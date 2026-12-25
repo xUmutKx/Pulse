@@ -107,7 +107,7 @@ object RouteAlts {
             .put("costing", "auto")
             .put("costing_options", JSONObject().put("auto", auto))
             .put("alternates", 2)
-            .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
+            .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers")).put("turn_lanes", true)
         val o = JSONObject(MapNav.get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
         val out = ArrayList<Route>()
         MapNav.tripRoute(o.getJSONObject("trip"), "car")?.let { out += it }

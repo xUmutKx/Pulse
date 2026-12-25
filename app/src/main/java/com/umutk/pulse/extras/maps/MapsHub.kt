@@ -604,7 +604,7 @@ private fun MapsHubBody(back: () -> Unit) {
             built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
         }
         // very close in every step of the life redraws the whole 3D scene at its heaviest: from 17.8 on it rests
-        if (!life || cam.zoom < 15.5 || cam.zoom >= 17.8) { MapLife.clear(s); return@LaunchedEffect }
+        if (!life || navigating || cam.zoom < 15.5 || cam.zoom >= 17.8) { MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapLife.seed(bounds, night || black) }
         // fish and birds move about 12 times a second (half as often close in), and stand still while the map is being moved
         val step = if (cam.zoom >= 16.8) 170L else 80L
@@ -617,10 +617,10 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
     // the ferries on their lines, from a little further off than the street life
-    LaunchedEffect(style, idleTick, threeD, life, rail, pure, sourceId) {
+    LaunchedEffect(style, idleTick, threeD, life, rail, pure, sourceId, navigating) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         val z = m.cameraPosition.zoom; val c = m.cameraPosition.target
-        if (!threeD || bare || !life || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
+        if (!threeD || bare || !life || navigating || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
             if (!moving[0]) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
@@ -748,6 +748,7 @@ private fun MapsHubBody(back: () -> Unit) {
     val meHeading = remember { floatArrayOf(0f) }
     // where the mark is drawn now (latitude, longitude, heading): between two fixes it glides, it does not hop once a second
     val meShown = remember { doubleArrayOf(Double.NaN, 0.0, 0.0) }
+    Apart {
     LaunchedEffect(style, me) {
         val st = style ?: return@LaunchedEffect
         val fix = me
@@ -767,11 +768,12 @@ private fun MapsHubBody(back: () -> Unit) {
             val now = androidx.compose.runtime.withFrameMillis { it }
             val k = ((now - began) / 1000.0).coerceAtMost(1.0)
             // thirty times a second is smooth enough and leaves the map its frames
-            if (now - drawn < 32 && k < 1.0) continue
+            if (now - drawn < (if (navigating) 48 else 32) && k < 1.0) continue
             drawn = now
             draw(lat0 + (fix.latitude - lat0) * k, lon0 + (fix.longitude - lon0) * k, (b0 + turn * k + 360.0) % 360.0)
             if (k >= 1.0) break
         }
+    }
     }
 
     // location updates
@@ -804,10 +806,13 @@ private fun MapsHubBody(back: () -> Unit) {
     // the permission may have been given in the phone's settings meanwhile
     LaunchedEffect(live) { if (live && !hasLoc && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) hasLoc = true }
     // until there is a real fix; a rough one is shown meanwhile, and never put in place of a better one
-    KeepFinding(hasLoc && live && me?.rough != false, locOn, { me?.rough == false }, { locOn++ }) { if (me == null || !it.rough || me?.provider == "saved" && System.currentTimeMillis() - (me?.time ?: 0L) > 3_600_000L) me = it }
+    val located by remember { androidx.compose.runtime.derivedStateOf { me != null } }; val vague by remember { androidx.compose.runtime.derivedStateOf { me?.rough == true } }
+    KeepFinding(hasLoc && live && (!located || vague), locOn, { me?.rough == false }, { locOn++ }) { if (me == null || !it.rough || me?.provider == "saved" && System.currentTimeMillis() - (me?.time ?: 0L) > 3_600_000L) me = it }
+    Apart {
     LaunchedEffect(me) { me?.let { keepFix(ctx, it) } }
+    }
     // a way planned from about here is planned again from right here
-    val vague = me?.rough == true; var wasVague by remember { mutableStateOf(false) }
+    var wasVague by remember { mutableStateOf(false) }
     LaunchedEffect(vague) { if (vague) wasVague = true else if (wasVague && me != null) { wasVague = false; if (route != null && startPlace == null) hold.place?.let { again -> replan = again } } }
 
     fun routeTo(p: Place) {
@@ -841,7 +846,7 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 
     // how to go was asked: the route is planned at once (or as soon as the phone knows where it is)
-    LaunchedEffect(askFor, me == null) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
+    LaunchedEffect(askFor, !located) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
     LaunchedEffect(replan) { replan?.let { replan = null; routeTo(it) } }
     fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); RouteAlts.clear() }
 
@@ -870,7 +875,7 @@ private fun MapsHubBody(back: () -> Unit) {
     }
     fun pick(kind: String, dest: Place) { askFor = dest; picking = kind; target = dest; place = null; route = null }
     // no location to be had (refused, or nothing after a good while): the start is picked by hand, a tap on Car or Transit never ends in nothing
-    LaunchedEffect(askFor, denied, me == null, startPlace == null) {
+    LaunchedEffect(askFor, denied, !located, startPlace == null) {
         val a = askFor ?: return@LaunchedEffect
         if (me != null || startPlace != null || picking != null) return@LaunchedEffect
         if (hasLoc || denied == 0) delay(if (hasLoc) 14_000 else 60_000)
@@ -927,7 +932,10 @@ private fun MapsHubBody(back: () -> Unit) {
         if (inPip && me == null) lastFix(ctx)?.let { me = it }
         for (w in longArrayOf(250, 700, 1500)) { delay(w); fitTick++ }
     }
+    // while a route is followed the map draws thirty pictures a second: as smooth to the eye at that pace, at half the work and heat
+    LaunchedEffect(navigating) { runCatching { view.setMaximumFps(if (navigating) 30 else 120) } }
     LaunchedEffect(navigating, map) { if (!navigating) runCatching { map?.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0)) } }
+    Apart {
     LaunchedEffect(me, follow, navigating, inPip, navFree, fitTick) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
@@ -938,7 +946,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 .tilt(if (inPip) 40.0 else if (navigating) 60.0 else m.cameraPosition.tilt)
                 // the mark stands below the middle, with the way ahead in sight and clear of the turn card
                 .padding(doubleArrayOf(0.0, if (inPip) view.height * .34 else if (navigating) view.height * .24 else 0.0, 0.0, 0.0))
-                .bearing(if (navigating) route?.let { ahead(it, loc.latitude, loc.longitude) } ?: if (loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing else m.cameraPosition.bearing).build()
+                .bearing(if (navigating) route?.let { ahead(it, loc.latitude, loc.longitude, progress - 3) } ?: if (loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
             if (!navigating && m.cameraPosition.zoom < 10) m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
             else if (inPip) m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 300, false)
@@ -950,7 +958,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (!navigating) return@LaunchedEffect
         // the turn that comes next: where the person is along the route line, then the first turn ahead of that point
         // (a fix that jumps past a turn still moves on, unlike a circle around each turn)
-        progress = MapNav.nearest(loc.latitude, loc.longitude, r.coords, maxOf(0, progress - 3))
+        progress = MapNav.onWay(loc.latitude, loc.longitude, r.coords, maxOf(0, progress - 3))
         var next = r.steps.indexOfFirst { s -> s.idx > progress || (s.idx == progress && MapNav.meters(loc.latitude, loc.longitude, s.lat, s.lon) > 15) }
         if (next < 0) next = r.steps.size - 1
         if (next == 0 && r.steps.size > 1) next = 1
@@ -985,10 +993,11 @@ private fun MapsHubBody(back: () -> Unit) {
         // off the route by more than 60 m: a new route from here (at most every 10 s)
         val now = System.currentTimeMillis()
         val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0)
-        if (MapNav.offRoute(loc.latitude, loc.longitude, r.coords) > slack && now - lastReroute > 8_000) {
+        if (now - lastReroute > 8_000 && MapNav.offRoute(loc.latitude, loc.longitude, r.coords, maxOf(0, progress - 5)) > slack) {
             lastReroute = now
             place?.let { p -> say(NavVoice.t("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
         }
+    }
     }
 
     // the buses of a route's bus rides, live on their own line (every 15 s), for as long as the route is shown or driven
@@ -1006,14 +1015,18 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 
     // the navigation notification: the step now and the next one (the stop to get off at on a bus), gone when the navigation ends
-    val meKey = me?.let { (it.latitude * 2000).toInt() * 31 + (it.longitude * 2000).toInt() }
-    LaunchedEffect(navigating, stepIdx, route, meKey) {
-        val r = route
-        if (navigating && r != null) MapNavNotif.show(ctx, r, stepIdx, place?.name.orEmpty(), me) else MapNavNotif.cancel(ctx)
+    Apart {
+        val meKey = me?.let { (it.latitude * 2000).toInt() * 31 + (it.longitude * 2000).toInt() }
+        LaunchedEffect(navigating, stepIdx, route, meKey) {
+            val r = route
+            if (navigating && r != null) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MapNavNotif.lengths(r) }; MapNavNotif.show(ctx, r, stepIdx, place?.name.orEmpty(), me) } else MapNavNotif.cancel(ctx)
+        }
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MapNavNotif.cancel(ctx) } }
     // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
+    Apart {
     WatchNavBridge(navigating, stepIdx, me, route, place) { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; r.steps.firstOrNull()?.let { say(it.text) } }
+    }
 
     val searchFocus = androidx.compose.ui.platform.LocalFocusManager.current
     BackHandler {
@@ -1051,7 +1064,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 WalkMode(map, style, remember { me?.let { LatLng(it.latitude, it.longitude) } })
             }
         }
-        if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
+        if (skyFx && !navigating) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
         // under the open ⋮ menu: a touch anywhere outside closes it, and does nothing else
         Split { if (menu) Box(Modifier.fillMaxSize().zIndex(4.9f).clickable(remember { MutableInteractionSource() }, null) { menu = false }) }
@@ -1067,14 +1080,13 @@ private fun MapsHubBody(back: () -> Unit) {
                 Text(tr("OK", "Tamam"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White).clickable { arrived = false }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
             if (navigating) {
-                NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
+                NavBanner(route, stepIdx, me, amoled, shape, lanesTick) { i -> stepIdx = i; spoken = 2 }
                 NavStopsRow(stops, place, amoled, { i -> stops.add(0, stops.removeAt(i)); place?.let { routeTo(it) } }) { i -> stops.removeAt(i); place?.let { routeTo(it) } }
                 key(lanesTick) {
                     val st = route?.steps?.getOrNull(stepIdx); val at = me
                     val dj = if (st != null && at != null) MapNav.meters(at.latitude, at.longitude, st.lat, st.lon) else Double.MAX_VALUE
-                    // a motorway exit or a fork close ahead: the big junction view in place of the lanes row
+                    // a motorway exit or a fork close ahead: the big junction view under the card with the lanes
                     if (route?.profile == "car" && Junction.wants(st) && dj < 800 && sp.getBoolean("junction_view", true)) Junction.View(st!!, dj, Modifier.padding(top = 6.dp))
-                    else NavExtras.LanesBar(st, Modifier.padding(top = 6.dp))
                 }
                 val here = me
                 val cam = if (here == null) null else cams.firstOrNull { it.idx > progress }
@@ -1963,6 +1975,10 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 }
 
+/** A part that is worked out again on its own: what it reads (where the person is, above all, new every second) does not make the whole page do so. */
+@Composable
+private fun Apart(content: @Composable () -> Unit) = content()
+
 /** Runs [content] as its own composable lambda, so its code is a method of its own and MapsHub stays under the JVM's method size. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = content()
@@ -2016,10 +2032,11 @@ internal fun locationOffIfMapsTurnedItOn() {
 
 /** The turn card at the top while navigating: the arrow, the distance to the turn, the whole instruction, the one after it, and buttons to step through them. */
 @androidx.compose.runtime.Composable
-private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, shape: androidx.compose.ui.graphics.Shape, setStep: (Int) -> Unit) {
+private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, shape: androidx.compose.ui.graphics.Shape, lanes: Int, setStep: (Int) -> Unit) {
     val st = r?.steps?.getOrNull(stepIdx)
     // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
-    Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (st?.type == "arrive") PIcon("location", Color.White, 34.dp)
         else if (st != null && r.profile == "transit") TripGlyph(r, st, Color.White, 34.dp)
         else PIcon("back", Color.White, 34.dp, Modifier.rotate(st?.let { MapNav.turnAngle(it) } ?: 90f))
@@ -2037,6 +2054,9 @@ private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, s
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx < last) setStep(stepIdx + 1) }, contentAlignment = Alignment.Center) {
                 PIcon("back", Color.White.copy(alpha = if (stepIdx < last) 1f else .35f), 20.dp, Modifier.rotate(270f)) }
         }
+    }
+    // every lane of the road before the turn, the ones to be in bright
+    androidx.compose.runtime.key(lanes) { NavExtras.LanesRow(st, 38.dp, Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -2267,19 +2287,19 @@ private fun WatchNavBridge(navigating: Boolean, stepIdx: Int, me: Location?, rou
 }
 
 /** The heading of the road ahead: from where the person is to about 35 m further along the route; null when they are off it. */
-private fun ahead(r: Route, lat: Double, lon: Double): Double? {
+private fun ahead(r: Route, lat: Double, lon: Double, from: Int = 0): Double? {
     if (r.coords.size < 2) return null
     val kx = 111_320.0 * Math.cos(Math.toRadians(lat)); val ky = 110_540.0
     var best = Double.MAX_VALUE; var at = 0; var px = 0.0; var py = 0.0
-    for (i in 0 until r.coords.size - 1) {
+    for (i in from.coerceIn(0, r.coords.size - 2) until r.coords.size - 1) {
         val ax = (r.coords[i][0] - lon) * kx; val ay = (r.coords[i][1] - lat) * ky
         val dx = (r.coords[i + 1][0] - lon) * kx - ax; val dy = (r.coords[i + 1][1] - lat) * ky - ay
         val l2 = dx * dx + dy * dy
         val t = if (l2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
         val d = Math.hypot(ax + dx * t, ay + dy * t)
-        if (d < best) { best = d; at = i; px = ax + dx * t; py = ay + dy * t }
+        if (d < best) { best = d; at = i; px = ax + dx * t; py = ay + dy * t } else if (best < 60.0 && d > 800.0) break
     }
-    if (best > 60.0) return null
+    if (best > 60.0) return if (from > 0) ahead(r, lat, lon) else null
     var x = px; var y = py; var left = 35.0; var i = at + 1
     while (i < r.coords.size) {
         val nx = (r.coords[i][0] - lon) * kx; val ny = (r.coords[i][1] - lat) * ky

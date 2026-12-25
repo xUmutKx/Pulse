@@ -46,6 +46,7 @@ import androidx.lifecycle.lifecycleScope
 import com.umutk.pulse.tr
 import kotlinx.coroutines.launch
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 
@@ -96,6 +97,7 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
     private val nav = c.getCarService(NavigationManager::class.java)
     private var started = false
     private var asking = false
+    private var at = 0   // the point of the line reached
 
     init {
         c.getCarService(AppManager::class.java).setSurfaceCallback(this)
@@ -132,8 +134,8 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
         if (r == null) plan(l)
         else {
             // the step whose turn is still ahead: the nearest point of the line, then the first turn past it
-            val near = r.coords.indices.minByOrNull { MapNav.meters(l.latitude, l.longitude, r.coords[it][1], r.coords[it][0]) } ?: 0
-            val off = MapNav.meters(l.latitude, l.longitude, r.coords[near][1], r.coords[near][0])
+            val near = MapNav.onWay(l.latitude, l.longitude, r.coords, max(0, at - 3))
+            val off = MapNav.offRoute(l.latitude, l.longitude, r.coords, max(0, near - 5)); at = near
             if (off > 80 && !asking) { plan(l); return }
             step = r.steps.indexOfFirst { it.idx > near }.let { if (it < 0) r.steps.size - 1 else it }
             val st = r.steps.getOrNull(step)
@@ -150,7 +152,8 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
             val r = runCatching { MapNav.route(l.latitude, l.longitude, to.lat, to.lon, "car", if (l.hasBearing()) l.bearing else null, avoidTolls = RouteAvoid.tolls) }.getOrNull()
             asking = false
             if (r == null) { err = tr("No route found.", "Rota bulunamadı."); invalidate(); return@launch }
-            route = r; step = 0; err = null
+            route = r; step = 0; at = 0; err = null
+            launch { NavExtras.addLanes(r); if (route === r) invalidate() }
             if (!started) { runCatching { nav.navigationStarted() }; started = true }
             invalidate(); draw()
         }
@@ -163,6 +166,8 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
             st.type == "depart" -> Maneuver.TYPE_DEPART
             k.contains("roundabout") || k.contains("rotary") -> Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW
             k.contains("uturn") -> Maneuver.TYPE_U_TURN_LEFT
+            k.contains("on ramp") && k.contains("left") -> Maneuver.TYPE_ON_RAMP_SLIGHT_LEFT
+            k.contains("on ramp") -> Maneuver.TYPE_ON_RAMP_SLIGHT_RIGHT
             k.contains("off ramp") && k.contains("left") -> Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT
             k.contains("off ramp") -> Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT
             k.contains("fork") && k.contains("left") -> Maneuver.TYPE_FORK_LEFT
@@ -203,7 +208,9 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
         val man = Maneuver.Builder(maneuver(st)).setIcon(arrow(st)).apply {
             if (maneuver(st) == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) setRoundaboutExitNumber(st.exit.toIntOrNull()?.coerceIn(1, 9) ?: 1)
         }.build()
-        val info = RoutingInfo.Builder().setCurrentStep(Step.Builder(st.text).setManeuver(man).build(), dist(d))
+        val info = RoutingInfo.Builder().setCurrentStep(Step.Builder(st.text).setManeuver(man).apply {
+            if (st.lanes.isNotEmpty()) { for (q in NavLanes.forCar(st)) addLane(q); setLanesImage(CarIcon.Builder(IconCompat.createWithBitmap(NavLanes.picture(st))).build()) }
+        }.build(), dist(d))
         r.steps.getOrNull(step + 1)?.let { n -> info.setNextStep(Step.Builder(n.text).setManeuver(Maneuver.Builder(maneuver(n)).setIcon(arrow(n)).apply {
             if (maneuver(n) == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) setRoundaboutExitNumber(n.exit.toIntOrNull()?.coerceIn(1, 9) ?: 1) }.build()).build()) }
         b.setNavigationInfo(info.build())
@@ -242,7 +249,8 @@ private class CarNav(c: CarContext, val to: Place) : Screen(c), SurfaceCallback,
                 fun x(lon: Double) = (cx + (lon - l.longitude) * 111320.0 * k / mPerPx).toFloat()
                 fun y(lat: Double) = (cy - (lat - l.latitude) * 110540.0 / mPerPx).toFloat()
                 val path = Path()
-                r.coords.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p[0]), y(p[1])) else path.lineTo(x(p[0]), y(p[1])) }
+                // only what is on the screen, not the whole way to the end
+                for (i in max(0, at - 40)..r.coords.lastIndex) { val p = r.coords[i]; if (path.isEmpty) path.moveTo(x(p[0]), y(p[1])) else path.lineTo(x(p[0]), y(p[1])); if (i > at + 40 && (abs(x(p[0]) - cx) > sc.width * 2 || abs(y(p[1]) - cy) > sc.height * 2)) break }
                 cv.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 22f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = if (dark) 0xFF0B3A66.toInt() else 0xFF7FB3F0.toInt() })
                 cv.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFF1A73E8.toInt() })
                 route?.steps?.getOrNull(step)?.let { st -> cv.drawCircle(x(st.lon), y(st.lat), 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }) }

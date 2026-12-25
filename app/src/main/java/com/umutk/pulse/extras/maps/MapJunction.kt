@@ -31,7 +31,7 @@ object Junction {
     /** a step worth the big view: a ramp, a fork or a numbered motorway exit (not a roundabout's) */
     fun wants(st: RouteStep?): Boolean {
         if (st == null) return false
-        val round = st.type == "roundabout" || st.type == "rotary" || st.text.contains("kavşak", true) || st.text.contains("roundabout", true)
+        val round = st.type == "roundabout" || st.type == "rotary" || st.type == "turn" && (st.text.contains("kavşak", true) || st.text.contains("roundabout", true))
         if (round) return false
         return st.type in setOf("fork", "off ramp", "on ramp", "ramp", "exit") || st.exit.isNotEmpty() ||
             (st.lanes.size >= 3 && st.modifier.startsWith("slight"))

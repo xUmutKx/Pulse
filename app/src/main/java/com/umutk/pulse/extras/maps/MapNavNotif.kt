@@ -12,6 +12,9 @@ object MapNavNotif {
     private const val ID = 7412
     /** True while a navigation is running: leaving the app then shrinks Maps into a small floating window, like Google Maps. */
     @Volatile var active = false
+    private var measured: Pair<Route, DoubleArray>? = null
+    /** How far each point of the line is from its start: reckoned once for a route, and not on the thread that draws when asked for beforehand. */
+    fun lengths(r: Route): DoubleArray { measured?.let { if (it.first === r) return it.second }; val cum = DoubleArray(r.coords.size); for (i in 1 until r.coords.size) cum[i] = cum[i - 1] + hav(r.coords[i - 1], r.coords[i]); measured = r to cum; return cum }
     fun show(c: Context, r: Route, stepIdx: Int, place: String, me: android.location.Location? = null) {
         runCatching {
             val nm = c.getSystemService(NotificationManager::class.java)
@@ -26,10 +29,9 @@ object MapNavNotif {
             b.setSmallIcon(android.R.drawable.ic_menu_directions).setContentTitle(st.text)
                 .setContentText(nx?.let { tr("Then: ", "Sonra: ") + it.text } ?: place).setSubText(place).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             // where on the route the person is, as 0..1000 (the nearest point of the line; the start of the step when there is no fix)
-            val cum = DoubleArray(r.coords.size)
-            for (i in 1 until r.coords.size) cum[i] = cum[i - 1] + hav(r.coords[i - 1], r.coords[i])
+            val cum = lengths(r)
             val total = cum.last().coerceAtLeast(1.0)
-            val near = if (me != null) r.coords.indices.minByOrNull { i -> val q = r.coords[i]; (q[1] - me.latitude) * (q[1] - me.latitude) + (q[0] - me.longitude) * (q[0] - me.longitude) } ?: 0
+            val near = if (me != null) MapNav.onWay(me.latitude, me.longitude, r.coords, (r.steps.getOrNull(stepIdx - 1)?.idx ?: 0) - 3)
                 else st.idx.coerceIn(0, r.coords.size - 1)
             val frac = (cum[near] / total).coerceIn(0.0, 1.0)
             val prog = (frac * 1000).toInt()
