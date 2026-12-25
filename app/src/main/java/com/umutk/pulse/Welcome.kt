@@ -368,7 +368,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Factory version first, for Secure Folder's apps too.", "Güvenli Klasör uygulamalarında da önce fabrika sürümüne dönülebiliyor."),
         tr("The result line draws in to a thin line.", "Sonuç yazısı bir süre sonra ince bir çizgiye iniyor."),
     )),
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+    Triple("run", "Terminal", listOf(
         tr("Wake lock and Exit changed places in the notification.", "Bildirimde wake lock ile çıkışın yeri değişti."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
