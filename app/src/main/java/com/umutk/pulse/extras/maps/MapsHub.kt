@@ -1506,6 +1506,8 @@ private fun MapsHubBody(back: () -> Unit) {
                     // the name with share, keep and close beside it; the stars under it; the address waits further down
                     Row(verticalAlignment = Alignment.Top) {
                         Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 5.dp))
+                        // a Marmaray station: the day's trains
+                        MarmarayTimes.Clock(p, ink)
                         // share the place: its name and a link any phone opens
                         Box(Modifier.size(36.dp).clickable {
                             val link = "https://www.google.com/maps/search/?api=1&query=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
@@ -1560,6 +1562,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) TripSteps(r, ink)
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     if (!going) {
+                    MarmarayTimes.Next(p, ink)
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink) { street = p.lat to p.lon }
                     // the address (a tap copies it)
@@ -1895,7 +1898,7 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         LaunchedEffect(railLine, style) { runCatching { IstRail.light(style, railLine) } }
         railLine?.let { l ->
-            if (place == null && route == null) RailLineCard(l, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            if (place == null && route == null) RailLineCard(l, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), me?.let { it.latitude to it.longitude },
                 station = { s -> railLine = null; place = Place(s.name, IstRail.lineText(l.kind, l.ref), s.lat, s.lon); map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(s.lat, s.lon), 14.5)) },
                 whole = {
                     val pts = l.dirs.maxByOrNull { it.path.size }?.path.orEmpty()

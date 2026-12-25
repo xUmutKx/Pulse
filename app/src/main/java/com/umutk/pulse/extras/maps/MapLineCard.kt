@@ -29,7 +29,7 @@ import com.umutk.pulse.T
 
 /** The line that was tapped on the map: what it is, where it runs and its stations in order. */
 @Composable
-internal fun RailLineCard(line: IstRail.RLine, glass: Color, ink: Color, modifier: Modifier, station: (Tekulas.TStop) -> Unit, whole: () -> Unit, close: () -> Unit) {
+internal fun RailLineCard(line: IstRail.RLine, glass: Color, ink: Color, modifier: Modifier, me: Pair<Double, Double>? = null, station: (Tekulas.TStop) -> Unit, whole: () -> Unit, close: () -> Unit) {
     val colour = runCatching { Color(android.graphics.Color.parseColor(line.color)) }.getOrDefault(T.accent)
     val stops = line.dirs.maxByOrNull { it.path.size }?.stops.orEmpty()
     val title = IstRail.lineText(line.kind, line.ref)
@@ -38,6 +38,7 @@ internal fun RailLineCard(line: IstRail.RLine, glass: Color, ink: Color, modifie
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(14.dp).clip(CircleShape).background(colour))
             Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (line.kind == "marmaray") MarmarayTimes.Button(androidx.compose.runtime.remember { me?.let { MarmarayTimes.nearest(it.first, it.second) } ?: 0 }, ink)
             Box(Modifier.size(36.dp).clickable { whole() }, contentAlignment = Alignment.Center) { PIcon("fullscreen", ink, 20.dp) }
             Box(Modifier.size(36.dp).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
         }

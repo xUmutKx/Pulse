@@ -77,8 +77,10 @@ object IstRail {
     )
     const val MARMARAY_COLOR = "#2B6CB0"
 
+    /** Marmaray's stations from Halkalı to Gebze. */
+    internal val marmarayStops by lazy { MARMARAY.map { Tekulas.TStop(it.first, it.second[0], it.second[1]) } }
     private fun builtInMarmaray(): RLine {
-        val st = MARMARAY.map { Tekulas.TStop(it.first, it.second[0], it.second[1]) }
+        val st = marmarayStops
         val go = Tekulas.TDir("Halkalı → Gebze", st, st.map { doubleArrayOf(it.lon, it.lat) })
         val back = st.reversed().let { r -> Tekulas.TDir("Gebze → Halkalı", r, r.map { doubleArrayOf(it.lon, it.lat) }) }
         return RLine("marmaray", "Marmaray", "Marmaray Halkalı - Gebze", "marmaray", MARMARAY_COLOR, listOf(go, back))

@@ -360,6 +360,7 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Marmaray: the next trains both ways at every station, the whole day behind the clock button.", "Marmaray: her istasyonda iki yöne gelecek trenler, saat tuşunda bütün gün."),
         tr("Every lane before a turn, the ones to be in bright; in the floating window and the car too.", "Dönüşten önce bütün şeritler, girmen gerekenler parlak; yüzen pencerede ve arabada da."),
         tr("Lighter navigation, also on long routes.", "Yol tarifi uzun rotalarda da daha hafif."),
         tr("Place names come in batches as you zoom in, so crowded streets no longer freeze.", "Yer adları yaklaştıkça parti parti geliyor, kalabalık sokaklar donmuyor."),

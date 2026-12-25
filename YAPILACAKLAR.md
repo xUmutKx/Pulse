@@ -2736,3 +2736,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Harita oyunu: 25 hızlandırma, oyundaki telefonun orta tuşu; navigasyonda şerit okları (kart, yüzen pencere, araç ekranı) ve daha hafif takip (derlenmedi)
 - Harita oyunu: hesap tarafı hızlandırıldı, görüntüden kısılmadı (yakın komşu ızgarası, çöp üretmeyen duvar araması, köprü taraması, yol ağı yükleyicide, küçük harita hazır resimden) (derlenmedi)
 - Müzik: şarkı menüsünde 5 satır ilk açılışta gizli (altta, gözle geri gelir), Çeşitli ayarlarında 'Şarkı menüsü' anahtarları (derlenmedi)
+- Haritalar: Marmaray saatleri (istasyonda iki yöne gelecek trenler, paylaşın yanında saat tuşu; marmaray.istanbul tablosundan hesap, canlı değil) (derlenmedi)
