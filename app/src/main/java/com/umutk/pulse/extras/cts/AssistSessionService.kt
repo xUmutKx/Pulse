@@ -155,6 +155,8 @@ class AssistSessionService : VoiceInteractionSessionService() {
             // first wins. Without the accessibility service wait a little longer for the
             // system screenshot requested via SHOW_WITH_SCREENSHOT.
             captureLaunched = false
+            // a chat bubble is open: its picture is taken at once, before the phone folds it
+            if (CircleToSearchAccessibilityService.instance?.let { CtsBubble.look(it) } == true) { captureLaunched = true; CircleToSearchAccessibilityService.triggerCapture(); return }
             val a11yAvailable = CircleToSearchAccessibilityService.instance != null
             val fallbackDelayMs = if (a11yAvailable) 200L else 650L
             sessionHandler.postDelayed({

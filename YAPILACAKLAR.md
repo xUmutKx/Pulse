@@ -2725,3 +2725,5 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 🟢 Sokak: bütün gövdeli insanlar, tüylü kediler ve köpekler (kapı önlerinde oturan kediler), yeni apartmanlar, her zaman kendi renginde akşam (kapatılabilir)
 - 🟢 Office: sekmeler ve menüler Türkçe
 - 🟡 Telefonda denenmedi: Kali kurulumu ve X ekranı, market resimleri, sokak hızı
+
+- 2026-12-25: insanlar (4 yeni üst, 4 yeni alt, haç/boncuk kolye, 6 hazır kombin, kişiye göre omuz/kalça/bacak oranı ve duruş), CTS sohbet balonu (CtsBubble.kt), klavye hızlı yapıştırma 15 dk bekliyor: telefonda denenmedi

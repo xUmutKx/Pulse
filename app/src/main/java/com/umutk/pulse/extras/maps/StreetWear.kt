@@ -15,9 +15,9 @@ internal data class SWear(val top: Int = 0x2F5D9E, val low: Int = 0x2A2E38, val 
     companion object {
         fun read(s: String): SWear { val p = s.split(','); if (p.size < 5) return SWear(); return runCatching { fun n(i: Int, m: Int): Int { return (p.getOrNull(i)?.toIntOrNull() ?: -1).coerceIn(-1, m) }
             SWear(p[0].toInt() and 0xFFFFFF, p[1].toInt() and 0xFFFFFF, p[2].toInt().coerceIn(0, 7), p[3].toFloat().coerceIn(0f, 1f), p[4].toFloat().coerceIn(0f, 1f), n(5, CUTS - 1), n(6, HAIRDOS - 1), n(7, BEARDS - 1), n(8, HATS - 1), n(9, GLASSES - 1), n(10, BAGS - 1), n(11, 0xFFFFFF), n(12, 0xFFFFFF), n(13, StreetPeople.SHOWN - 1), n(14, 0xFFFFFF), (p.getOrNull(15)?.toFloatOrNull() ?: 1f).coerceIn(.86f, 1.12f), n(16, LEGS - 1), n(17, BOOTS - 1), n(18, NECKS - 1), n(19, PAINTS - 1), n(20, GEMS - 1), (p.getOrNull(21)?.toFloatOrNull() ?: 0f).coerceIn(-.6f, 1f), (p.getOrNull(22)?.toFloatOrNull() ?: 0f).coerceIn(0f, 1f)) }.getOrDefault(SWear()) }
-        /** T-shirt, shirt, hoodie, suit, coat, dress, jumper, vest, cardigan, a top without sleeves, a thin dress, a quilted jacket, a parka, a fur coat, a roll-neck, a laced bodice, a long gothic gown, a short jacket worn open, a trench coat, a knitted vest over a blouse, a long coat and a quilted vest worn open, a wide jumper, a fitted top. */ const val CUTS = 24
+        /** T-shirt, shirt, hoodie, suit, coat, dress, jumper, vest, cardigan, a top without sleeves, a thin dress, a quilted jacket, a parka, a fur coat, a roll-neck, a laced bodice, a long gothic gown, a short jacket worn open, a trench coat, a knitted vest over a blouse, a long coat and a quilted vest worn open, a wide jumper, a fitted top, a short top, one with bare shoulders, a big open cardigan, a short frilled dress. */ const val CUTS = 28
         /** As StreetPeople numbers them, 14 for none at all, 15 two tails, 16 long and straight with a fringe, 17 long waves. */ const val HAIRDOS = 18
-        /** Trousers, a short skirt, a skirt over tights, shorts, a long skirt, a frilled one over striped tights, wide trousers, a short skirt with long socks. */ const val LEGS = 8
+        /** Trousers, a short skirt, a skirt over tights, shorts, a long skirt, a frilled one over striped tights, wide trousers, a short skirt with long socks, trousers with thigh pockets, a striped skirt with white socks, a skirt with braces over pale tights. */ const val LEGS = 11
         /** Shoes, ankle boots, high boots, lined ones, thick-soled ones with buckles. */ const val BOOTS = 5
         /** Closed, open, open with a band round the neck, closed with one. */ const val NECKS = 4
         /** None, red lips, dark ones and dark eyes. */ const val PAINTS = 3
@@ -25,7 +25,7 @@ internal data class SWear(val top: Int = 0x2F5D9E, val low: Int = 0x2A2E38, val 
         /** None, a cap, a flat cap, headphones, a knitted cap, a sun hat, and on as StreetPeople has them. */ const val HATS = 18
         /** None, thin round ones, dark ones. */ const val GLASSES = 11
         /** None, on the back, over the shoulder, and on. */ const val BAGS = 13
-        /** Chains, rings, a watch and the like. */ const val GEMS = 12
+        /** Chains, rings, a watch and the like. */ const val GEMS = 14
         val TOPS = intArrayOf(0x2F5D9E, 0xE8E6E0, 0x1E2022, 0xB03030, 0x2E7A4A, 0xE0A030, 0x7A4A94, 0xD87A9A, 0x5AA8B8, 0x8A6A4A, 0x6E7478, 0xE86A30, 0x1F2F52, 0x5A1F2A, 0xC9B48E, 0x8FA88A)
         val LOWS = intArrayOf(0x2A2E38, 0x3A5478, 0x15171A, 0x8A7A5E, 0x5A5E62, 0x4A5A3A, 0x6A3A34, 0xD8D2C4, 0x6F8FB4, 0x3A2C24)
         val SKINS = floatArrayOf(0f, .12f, .3f, .5f, .72f, .95f)

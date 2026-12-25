@@ -67,6 +67,8 @@ class AssistEntryActivity : Activity() {
         if (intent?.getBooleanExtra(LauncherCtsGate.FORCE, false) != true && LauncherCtsGate.blocked(this) && homeOnTop()) { finish(); return }
         android.util.Log.d("CircleToSearchAssist", "Assist intent received: ${intent?.action}")
         screenshot = extractScreenshot(intent)
+        // over an open chat bubble there is no time for the session: this very screen makes the phone fold it
+        if (screenshot == null && CircleToSearchAccessibilityService.instance?.let { CtsBubble.look(it) } == true) { CircleToSearchAccessibilityService.triggerCapture(); finish(); return }
         attemptHandoff(0)
     }
 

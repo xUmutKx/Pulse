@@ -373,7 +373,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("SMS codes are a suggestion, on the number pad too; digits only.", "SMS kodu öneri olarak çıkıyor, sayı klavyesinde de; yalnız rakam."),
-        tr("Downloaded pictures are offered again.", "İndirilen resimler yine öneriliyor."),
+        tr("Photos and downloads wait for the keyboard to be opened.", "Fotoğraflar ve indirilenler klavye açılana kadar bekliyor."),
     )),
     Triple("terminal", tr("Launcher", "Başlatıcı"), listOf(
         tr("Linux Mix: every distribution in one space desktop, or any of twenty.", "Linux Mix: bütün dağıtımlar tek uzay masaüstünde ya da yirmisinden biri."),
@@ -384,6 +384,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("apps", tr("Game Hub", "Oyun Merkezi"), listOf(
         tr("The 3D shelf is real furniture, with rooms and lights to choose.", "3D raf gerçek mobilya gibi; oda ve ışık seçilebiliyor."),
         tr("VoxelCraft: worlds saved to a zip.", "VoxelCraft: dünyalar zip olarak kaydediliyor."),
+    )),
+    Triple("search", tr("Circle to Search", "Çevreleyerek Ara"), listOf(
+        tr("Works over an open chat bubble, which opens again afterwards.", "Açık sohbet balonunun üstünde çalışıyor, kapanınca balon geri açılıyor."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("What Android refuses is done through root by itself.", "Android'in izin vermediği işler kendiliğinden root ile yapılıyor."),

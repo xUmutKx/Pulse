@@ -34,6 +34,9 @@ void main(){
     float tr=smoothstep(0.70,0.95,b.z)*(1.0-smoothstep(1.12,1.40,b.z)); if(part<0.5){ if(b.z<1.44){ float ch=exp(-pow((b.z-1.29)/0.075,2.0)); b.x*=1.0+mus*0.09*ch; b.y*=1.0+mus*0.14*ch*step(0.0,b.y); b.x*=1.0+stout*0.30*tr; b.y*=1.0+stout*(b.y>0.0?0.62:0.36)*tr; } else if(b.z<1.50) b.xy*=1.0+max(0.0,stout)*0.16*smoothstep(1.50,1.46,b.z); }
     else if(part>2.5){ float sd=part>3.5?1.0:-1.0; float a0=sd*0.186; float dn=1.0-smoothstep(1.16,1.36,b.z); b.x=a0+(b.x-a0)*(1.0+stout*0.24*dn*smoothstep(0.80,0.95,b.z))+sd*(max(0.0,stout)*0.045+mus*0.012)*dn; float bi=exp(-pow((b.z-1.24)/0.075,2.0))+0.6*exp(-pow((b.z-1.02)/0.06,2.0)); b.x=a0+(b.x-a0)*(1.0+mus*0.30*bi); b.y*=1.0+mus*0.34*bi; }
     else { float sd=part<1.5?-1.0:1.0; float a0=sd*0.086; float up=smoothstep(0.10,0.60,b.z); b.x=a0+(b.x-a0)*(1.0+stout*0.24*up); b.y*=1.0+stout*0.26*up; b.y*=1.0+mus*0.14*(exp(-pow((b.z-0.66)/0.12,2.0))+0.7*exp(-pow((b.z-0.34)/0.08,2.0))); }
+    // the frame: how broad the shoulders and the hips are, and how much of the height is leg
+    if(!me){ float sw=1.0+f.y*0.11; float hw=1.0+g.y*0.13; float at=part>2.5?1.0:smoothstep(1.02,1.30,b.z); float nk=part>2.5?0.0:smoothstep(1.40,1.47,b.z); float wide=mix(mix(mix(1.0,hw,smoothstep(0.45,0.90,b.z)),sw,at),1.0,nk); if(part>2.5){ float a0=part>3.5?0.186:-0.186; b.x+=a0*(sw-1.0); } else if(part>0.5){ float a0=part<1.5?-0.086:0.086; b.x=a0*mix(1.0,hw,0.7)+(b.x-a0)*wide; } else b.x*=wide;
+      float lk=f.z*0.075; b.z+=lk*(b.z<0.90?b.z:0.90*(1.0-smoothstep(0.90,1.36,b.z))); }
     p=b*W; }
   if(part>0.5&&part<14.5&&uMove.w>0.0){
     if(part<4.5){
@@ -43,7 +46,7 @@ void main(){
       else if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
       else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { bool still=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5; float sw=still?0.0:side*uMove.x; float cw=still?0.0:side*uMove.y; float up=max(0.0,cw*0.92-sw*0.38); r1=sw*(0.40+0.14*run)+0.04*go+0.16*up+0.16*run*max(0.0,sw); r2=r1-up*(0.95+0.45*run)-0.10*max(0.0,-cw)*go-0.03;
         if(man&&!still){ float w=sin(uTime*0.31+uSeed*5.0); r1+=idle*0.05*max(0.0,side*w); r2-=idle*0.13*max(0.0,side*w); } } }
-      else { r1=-side*uMove.x*(0.40+0.22*run)+0.02; r2=r1+0.16+0.26*max(0.0,-side*uMove.x)+run*1.05; if(man) r1+=idle*0.022*sin(uTime*0.9+uSeed*3.0+side); if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
+      else { r1=-side*uMove.x*(0.40+0.22*run)+0.02; r2=r1+0.16+0.26*max(0.0,-side*uMove.x)+run*1.05; if(man){ r1+=idle*0.022*sin(uTime*0.9+uSeed*3.0+side); float el=fract(uSeed*3.37+(side>0.0?0.0:0.41)); if(!me) r2+=idle*(0.10+1.25*smoothstep(0.62,0.80,el)*step(0.0,side*(fract(uSeed*5.71)-0.5))); } if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
       if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); if(legs&&leg&&b>0.0){ p.y=y0*cos(r2)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(mix(r2,max(r2,-0.35),0.5)); } }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
     else if(part>9.5){ // a vehicle's own moving parts: 10 rolls, 11 rolls and steers, 12 the steering wheel, 13 a needle, 14 a door's leaf
@@ -54,6 +57,8 @@ void main(){
       else { p.y+=(dir>0.5?0.62:-0.62)*uMove.z; p.x+=0.07*smoothstep(0.0,0.15,uMove.z); } }
     else { float s=part<7.5?1.0:-1.0; float h=max(0.0,0.24*uMove.w-p.z); p.y+=s*uMove.x*h*0.9; }
   }
+  // standing: the weight is on one leg, so the hip goes out to that side and the shoulders lean the other way
+  if(legs&&idle>0.0){ float W=uMove.w; float h=part>2.5?1.36:p.z/W; float k=idle*(fract(uSeed*2.31)>0.5?1.0:-1.0)*(0.5+fract(uSeed*4.13)); float hip=smoothstep(0.10,0.92,h)*(1.0-0.75*smoothstep(0.98,1.40,h)); p.x+=k*W*0.026*hip; float up=smoothstep(1.02,1.34,h)*(1.0-smoothstep(1.42,1.52,h)); p.z-=k*0.085*p.x*up; }
   if(man){ float W=uMove.w; float h=p.z/W; float t=uTime+uSeed*7.0; float chest=smoothstep(0.88,1.36,h); float neck=smoothstep(1.44,1.54,h); bool limb=part>0.5; if(limb&&part>2.5){ chest=1.0; neck=0.0; } if(limb&&part<2.5){ chest=0.0; neck=0.0; }
     // the shoulders turn against the hips, the head keeps looking ahead
     float turn=legs?(uMove.x*0.15*(chest*2.0-1.0)*step(0.86,limb&&part<2.5?0.0:h)-uMove.x*0.13*neck):0.0; turn+=neck*(0.30*idle+0.07)*sin(t*0.37)*sin(t*0.13+1.0)*1.5; float s=sin(turn); float c=cos(turn); p.xy=vec2(p.x*c+p.y*s,p.y*c-p.x*s); n.xy=vec2(n.x*c+n.y*s,n.y*c-n.x*s);

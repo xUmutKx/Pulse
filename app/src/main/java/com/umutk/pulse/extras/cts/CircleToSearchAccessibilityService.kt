@@ -180,6 +180,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         info.flags = info.flags or 
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
             // (no enhanced web accessibility and no not-important views here: they make every browser, YouTube and app build its full accessibility tree all day and lag the phone)
+            // the names of the parts of the phone's own windows: an open bubble is told by them (CtsBubble)
+            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
             // Route volume/power keys through onKeyEvent so hardware triggers work
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
             // Pulse: the accessibility button / shortcut (both volume keys held) opens the search too: a way in when the home-bar hold is taken (Samsung)
@@ -1222,6 +1224,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     private fun performCapture(searchModeOverride: Boolean? = null) {
         android.util.Log.d("CircleToSearch", "performCapture called. hasWindowManager=${windowManager != null}")
         
+        // an open chat bubble is noticed before anything of ours comes up and folds it
+        if (!sessionActive || !OverlayActivity.alive) CtsBubble.look(this)
         // the text model loads while the screenshot is taken and the overlay starts, so the words are not late
         ocrIdle.removeCallbacks(ocrRelease)
         InstantOcrScanner.warmUp()
@@ -2169,6 +2173,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      */
     fun seedForegroundPackageFromActiveWindow() {
         val again = sessionActive
+        if (!again) CtsBubble.look(this)
+        if (CtsBubble.mine(again && OverlayActivity.alive)) {
+            // over a bubble: the app to go back to is the one under it, never the chat itself (that opened it full screen and ended the bubble)
+            sessionActive = true; lastForegroundPackage = CtsBubble.under; lastForegroundComponent = null
+            if (!again) CtsReturn.look(applicationContext, lastForegroundPackage)
+            return
+        }
         seedPackage()
         // a new session: whose app it is (a search opened again over the open one keeps the answer)
         if (!again) CtsReturn.look(applicationContext, lastForegroundPackage.takeIf { lastForegroundComponent == null })
@@ -2614,11 +2625,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             // A deliberate external launch (Lens) is coming up: never pull the
             // previous app back over it.
             returnToAppSuppressed = false
+            CtsBubble.forget()
             overlay.moveTaskToBack(true)
             android.util.Log.d("CircleToSearch", "close: parked (external launch takes precedence)")
             return
         }
         android.util.Log.d("CircleToSearch", "close: target=$pkg own=$own")
+        CtsBubble.restore(this)
         val homePkg = overlay.packageManager
             .resolveActivity(
                 android.content.Intent(android.content.Intent.ACTION_MAIN)

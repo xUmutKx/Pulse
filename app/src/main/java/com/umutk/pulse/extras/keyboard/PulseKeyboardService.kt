@@ -792,12 +792,20 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var shotItem: ClipItem? = null
     // a photo or screenshot waits 30 seconds in the bar, then it goes (the bar is refreshed then too)
     private val shotExpiry = android.os.Handler(android.os.Looper.getMainLooper())
-    /** When the keyboard was last shown: a picture waiting in the bar is shown for 15 seconds from then, and never past a minute from the shot (keyboard up, closed or the screen off). */
+    /** When the keyboard was last shown, and when a picture waiting in the bar was first seen there: it waits for the keyboard to come up (it used to go after a minute, seen or not), then stays 20 seconds. */
     private var kbOpenAt = 0L
+    private var shotSeen = 0L
+    /** How long, in seconds, a picture or a file waits for the keyboard to be opened. */
+    private val WAITS = 900
+    /** More than five that reached the phone within a few seconds (a zip unpacked, a folder copied): not things the person took or downloaded one by one. */
+    private fun poured(ages: List<Long>): Boolean { val a = ages.sorted(); return (0..a.size - 6).any { a[it + 5] - a[it] <= 6 } }
     private fun shotLeftMs(): Long {
         val now = SystemClock.elapsedRealtime()
-        val life = 60_000L - (now - shotAt)
-        return if (isInputViewShown) minOf(life, 15_000L - (now - maxOf(shotAt, kbOpenAt))) else life
+        if (isInputViewShown && shotSeen < shotAt) shotSeen = maxOf(shotAt, kbOpenAt)
+        // not seen yet: it waits; seen: a minute in all, twenty seconds of them with the keyboard up
+        if (shotSeen < shotAt) return WAITS * 1000L - (now - shotAt)
+        val life = 60_000L - (now - shotSeen)
+        return if (isInputViewShown) minOf(life, 20_000L - (now - maxOf(shotSeen, kbOpenAt))) else life
     }
     private val shotExpire: Runnable = Runnable {
         if ((shotItem != null || shotVideo != null) && !shotPinned) {
@@ -955,18 +963,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             val ageD = nowS - c.getLong(2)
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
                             // (when the keyboard comes up, e.g. back from the camera or from the recent apps, a wider look: a photo made in the last quarter of an hour)
-                            if (shot && age <= (if (fromStart) 180 else 45) || cam && age <= (if (fromStart) 180 else 30) || down && ageD <= (if (fromStart) 300 else 60)) {
+                            if (shot && age <= (if (fromStart) WAITS else 45) || cam && age <= (if (fromStart) WAITS else 30) || down && ageD <= (if (fromStart) WAITS else 60)) {
                                 val a = if (down && !shot && !cam) ageD else age
                                 out += Triple(c.getLong(0), a, path); madeAt[c.getLong(0)] = (nowS - a) * 1000 + 999
-                                if (!shot && (down || cam)) plainIds += c.getLong(0)
+                                if (!shot && !cam && down) plainIds += c.getLong(0)
                             }
                         }
                     }
                     // several pictures made at once that are not screenshots (a zip unpacked, a folder copied in) are not a picture the person just took: none of them is offered
-                    if (plainIds.size > 5) out.removeAll { it.first in plainIds }
+                    if (poured(out.filter { it.first in plainIds }.map { it.second })) out.removeAll { it.first in plainIds }
                     // a picture whose app has not told the phone's list of it yet is found in its folder
-                    else { val known = out.mapTo(HashSet()) { it.third }; val more = runCatching { freshPictures(if (fromStart) 300 else 60) }.getOrDefault(emptyList()).filter { it.third !in known }
-                        if (more.size <= 5) more.forEach { out += it; madeAt[it.first] = System.currentTimeMillis() - it.second * 1000 + 999 } }
+                    else { val known = out.mapTo(HashSet()) { it.third }; val more = runCatching { freshPictures(if (fromStart) WAITS.toLong() else 60L) }.getOrDefault(emptyList()).filter { it.third !in known }
+                        if (!poured(more.map { it.second })) more.sortedBy { it.second }.take(8).forEach { out += it; madeAt[it.first] = System.currentTimeMillis() - it.second * 1000 + 999 } }
                     out
                 }.getOrNull()
             }.orEmpty().filter { it.first !in shotsTaken && !offeredBefore(it.third) }
@@ -984,13 +992,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             sp.edit().putString("ids", shotsTaken.joinToString(",")).apply()
         } finally { shotLock.unlock() }
         val hit = newest ?: return
-        if (hit.second > (if (fromStart) 900 else 90)) return
+        if (hit.second > (if (fromStart) WAITS else 90)) return
         val file = java.io.File(hit.third)
         // pictures of the same kind taken together wait as one stack: one tap sends them all
         fun kind(p: String) = if (p.contains("/dcim/", true) || p.contains("/camera/", true)) 1 else if (p.contains("/download", true) || p.contains("/pictures/", true)) 2 else 0
         val same = batchPaths.filter { kind(it) == kind(hit.third) }.map { java.io.File(it) }.filter { it.isFile && it.length() > 0 }
-        // many pictures at once that are not from the camera or a screenshot (a zip opened, a folder copied) are not a thing to paste: nothing shows in the bar
-        if (kind(hit.third) == 2 && same.size > 5) return
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
@@ -1007,7 +1013,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // each newly detected batch replaces the previous one; an earlier screenshot is never carried into the new stack
         // pictures that come one by one (a run of screenshots, a few seconds apart) join the stack still waiting in the bar instead of replacing it
         val imgExt = setOf("png", "jpg", "jpeg", "webp", "gif", "heic", "heif")
-        val prevStack = if (shotVideo != null && !st.shotVideo && st.shotFile.isEmpty() && SystemClock.elapsedRealtime() - shotAt < 60_000L)
+        val prevStack = if (shotVideo != null && !st.shotVideo && st.shotFile.isEmpty() && (shotSeen < shotAt || SystemClock.elapsedRealtime() - shotAt < 60_000L))
             (if (shotGroup.isNotEmpty()) shotGroup else listOfNotNull(shotVideo)).filter { it.isFile && it.length() > 0 && it.extension.lowercase() in imgExt && kind(it.path) == kind(hit.third) } else emptyList()
         shotGroup = (listOf(file) + same + prevStack).distinctBy { it.path }.take(12)
         st.shotCount = shotGroup.size
@@ -1061,7 +1067,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var secureLook: kotlinx.coroutines.Job? = null
     private fun lookOnOpen() {
         openLook?.cancel()
-        openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(60) }; runCatching { checkFile(60) }; delay(600); runCatching { checkVideo(60) }; runCatching { checkFile(60) }; delay(1800); runCatching { checkFile(60) }
+        openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(WAITS) }; runCatching { checkFile(WAITS) }; delay(600); runCatching { checkVideo(WAITS) }; runCatching { checkFile(WAITS) }; delay(1800); runCatching { checkFile(WAITS) }
             // a photo just taken reaches the phone's picture list late (the camera finishes it after the shot, often more than a minute): looked at again every second and a half while the keyboard stays up
             repeat(40) { delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(60) } } }
         // Secure Folder's screenshots (root, a setting): looked at only when the keyboard comes up, never in the background (it costs a root call each time). A second look
