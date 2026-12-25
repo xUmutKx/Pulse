@@ -1,3 +1,65 @@
+# DEVAM LİSTESİ (2026-12-25) — sıradaki oturum buradan başlasın
+
+**Dal:** `ccr-08391553-4zk6u9` (hepsi burada). `main`'e gönderme ve sürüm çıkarma yalnız kullanıcı kendisi isteyince ("derle").
+Kurallar `CLAUDE.md`'de: alt ajan yok, commit xUmutKx adına ve ek satırsız, Gradle yok, sık denetim yok.
+Aşağıdaki "yazıldı" işlerinin hiçbiri **telefonda denenmedi**; sokak oyunu bilgisayarda çizdirilip bakıldı.
+
+## Bu dalda yazılanlar (sürüm notuna girecek)
+- **Haritalar, sokak oyunu:** saray bahçeleri; orman, ağaçlar, patikalar, hayvanlar; fabrika ve şantiyeler; deniz altı (mercan, yosun, balık, kabarcık);
+  balık tutma (görevsiz, puansız); rastgele sürprizler; çok seyrek bulut şehri; ormanda avcı ve köpeği, oduncu, mantar toplayan, gezgin; içine girilen kütük kulübe;
+  kıyıda balık tutanlar; mandallı, rüzgârda sallanan gerçek çamaşırlar; insanların yürüyüşü, koşusu, duruşu baştan (diz, bilek, omuz, baş, nefes).
+- **Haritalar:** konum düzeltmeleri, küçük pencere (PiP), ses, titreşim, 3B evler; görünüş düğmeleri ayarlarda.
+- **Klavye:** telefonun şifre önerileri yalnız kutu boşken; yazınca normal öneriler.
+- **Kişiler:** tam ekran fotoğrafta kaydet düğmesi (WhatsApp'tan gelen büyük fotoğraf da, `Pictures/Contacts`).
+- **TC mini:** E-Nabız girişi, MüzeKart (yalnız kullanıcının kendi kartının kodu). **Kod düzenleyici** işleri. **VoxelCraft** 1.5.0. `playmini` (rootsuz, kullanılmayan izinler gerçekten çıkarıldı).
+
+## 1. SIRADAKİ İŞ: insanlar düz görünüyor (`StreetPeople.kt`)
+İstek: "tüm insanlar çok düz, daha gerçekçi olsun". Yürüyüş bitti, görünüş kaldı. Plan:
+1. **Yüz tek parça olsun.** Şimdi baş düz bir küre, burun/göz/dudak üstüne yapıştırılmış. Yakın model (`near`) için açı × yükseklik ızgarası kur
+   (önde 40 sütun, gözde ve dudakta sık satır), yüzeyi öne doğru şu tümseklerle it (metre, z yerden): burun köprüsü 1.655'ten uca 1.606'ya .004→.024, kanatlar x=±.0115;
+   göz çukuru −.010 (x=±.032, z=1.645); kaş kemiği +.004 (1.668); elmacık +.004 (±.045, 1.615); üst dudak +.006 (1.577), alt +.007 (1.566), arası −.004 (1.572); çene +.008 (1.530), altı −.003 (1.551).
+   Normalleri komşu noktalardan hesapla; dudak, yanak, burun deliği rengi köşe rengiyle.
+2. **Göz:** gerçek küre (r .0125), iris halkası + göz bebeği + parıltı; badem biçimli göz kapağı ayrı ince ızgara (20 dilim × 4 halka), üst kenar koyu (kirpik).
+   Kaş yüzeye oturan incelen şerit. Kulak kıvrımlı.
+3. **Saç/sakal:** miğfer gibi durmasın: sütun 48, satır 14, tutam tutam kalınlık, dağınık alın çizgisi; sakal yüzeyden .005 dışarı, aynı ızgaradan.
+4. **Gövde:** omuzlar kutu gibi, kol ayrı boru gibi duruyor: omuz eğimi 1.35:.95, 1.385:.86, 1.41:.70, 1.432:.52, 1.452:.36, 1.466 boyun; kol başını 1.398'e indir. Yaka, düğme, cep, dikiş, kumaş kıvrımı; ten çok beyaz çıkıyor (shader `k==121`), kıs.
+5. **Yüz tipi:** köşeleri sonradan ölçekle (z>1.50): oval, yuvarlak, köşeli, uzun, kalp, geniş burun; herkes tohumuna göre başka.
+
+## 2. Karakter düzenleyici
+Karaktere dokununca alttan açılan panel (`StreetWear.kt` `SWear`, `StreetSet.wear`, `who`): yüz tipi, göz rengi, saç biçimi/rengi, sakal, şapka, gözlük, boy, üst/alt/desen, ayakkabı, çanta; canlı önizleme. Oyuncunun modeli kendi tamponunda.
+Giyim mağazası bunu açsın. Her görünüşte çizilsin, Fluent simge.
+
+## 3. Evler, mekânlar
+- Ev içleri birbirinden farklı ve dolu (`StreetHomes.kt`); açılan çekmece/dolap, içinde eşya; buhurdan.
+- Saray, kale, kule içleri eşyalı. Camide saf, mihrap, avize, buhur; otelde lobi, oda.
+- Okul/üniversite: sınıfta oturup ders dinleme (altyazı + telefonun sesi), amfi, kütüphane. Yerler: Boğaziçi 41.0846,29.0510; İTÜ 41.1055,29.0250; İstanbul Ü. 41.0130,28.9635. Yeni dosya `StreetCampus.kt`.
+- Dükkânlar türüne göre başka mal, dolu raf (kendi çizimimiz; mağaza sitelerinden fotoğraf alınmaz).
+
+## 4. Harita ve görüntü
+- Uydu gibi yer renkleri, daha çok bulut, performans; "50 yeni fikir" listesi ve uygulanması.
+- Bak: bulut şehri hâlâ çok parlak mı; uçan daire ve maden çizimi; 41.02,29.00'de denizdeki ince yeşil şerit.
+- Tren görünüşü ülkeye göre, canlı İETT, pil, Eyfel/Çamlıca asansörü, tiyatro ve hastane odaları.
+
+## 5. Öteki uygulamalar
+- Müzik: aynı söz her yerde, son çalınan adı, stüdyoda geri, kilit ekranı beklemesin, yatay düzen, söz penceresi AMOLED.
+- Fiziksel klavyede öneri (#59). VoxelCraft: zip dışa aktarma, mobilya, 30 biyom dosyası (#58).
+- "Bozuk butonlar": hangileri olduğu bekleniyor. Passkey: "Son denemeler" satırı bekleniyor.
+- TT Lite: düzeltme `ttlite` deposunda aynı adlı dalda (1.14); `main`'i kendiliğinden yayımlar, kullanıcı onayı gerekir.
+
+## 6. Sürümden önce
+1. `main` bu daldan 5 commit ileride: önce `git merge origin/main`.
+2. "Kotlin check" sonucuna bak, hataları düzelt.
+3. `.github/notes/2.8.40.md` ve `Welcome.kt` `WHATS_NEW` (EN + TR, uygulama başlıklı) baştan yaz; sürüm 2.8.40 / 1016.
+
+## Yapılmayacaklar
+Uygulamayı/kökü banka taramasından gizleme; mağaza fotoğrafı kopyalama; Şirinler; uydurma MüzeKart kodu; sahte Samsung hesabı.
+**Kullanıcıya sorulacak:** para, iş, hırsızlık, ev satın alma istendi ama kullanıcı daha önce "Görev falan ekleme, sadece gezme olacak" dedi.
+
+## Sokak oyununu bilgisayarda çizme
+`tools/streetrig/` (four.sh + main.kt; Kotlin derleyicisi ve GL kurulu bir ortam ister). Örnek: `"41.0110 28.9790 ad hour=13 do=walkers"`; `do=faces`, `do=wash`, `post=25`, `cabin=1`, `rod=1`, `dive=`, `odd=`.
+
+---
+
 # AÇIK İŞLER (2026-12-24) — sıradaki oturum buradan başlasın
 
 [x] olanlar yazıldı, **cihazda denenmedi** (dal `ccr-bb265349-4k1qwr`).
