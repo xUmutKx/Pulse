@@ -137,6 +137,8 @@ San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
     /** One house of a wall: from [a] to [e], its windows, what it is painted. */
     class Part(val a: Float, val e: Float, val d: Design, val color: Int, val seed: Int, val cells: Int, val style: Int, val u: Float)
     private fun style(d: Design) = d.window or (d.skin shl 6)
+    /** The front of the houses in the grounds of a palace. */
+    val PALACE by lazy { ALL.indexOfFirst { it.name == "Teşvikiye palace" } }
     fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.seed % d.walls.size] }
     fun style(b: SBuilding) = style(ALL[b.front])
     private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84)
@@ -144,8 +146,8 @@ San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
     private fun beside(front: Int, n: Int): Design { val i = KINDS.indexOfLast { it <= front }; val a = KINDS[i]; return ALL[a + (front - a + n) % (KINDS[i + 1] - a)] }
     /** The houses side by side in a wall of length [l]. */
     fun parts(b: SBuilding, i: Int, l: Float): List<Part> { val n = if (l > 15f && b.area > 260f) (l / (6.6f + b.seed % 4 * .7f)).roundToInt().coerceIn(2, 12) else 1; val out = ArrayList<Part>(n); var a = 0f
-        for (k in 0 until n) { val s = if (n == 1) b.seed else StreetShapes.mix(b.seed + i * 31, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1) ALL[b.front] else beside(b.front, StreetShapes.mix(s, 5) % 17)
-            out += Part(a, e, d, d.walls[s % d.walls.size], s, max(1, ((e - a) / d.cell).roundToInt()), style(d), (StreetShapes.mix(s, i) % 90) * 12f); a = e }
+        for (k in 0 until n) { val s = if (n == 1) b.seed else StreetShapes.mix(b.seed + i * 31, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1 || b.wash >= 0) ALL[b.front] else beside(b.front, StreetShapes.mix(s, 5) % 17)
+            out += Part(a, e, d, if (b.wash >= 0) b.wash else d.walls[s % d.walls.size], s, max(1, ((e - a) / d.cell).roundToInt()), style(d), (StreetShapes.mix(s, i) % 90) * 12f); a = e }
         return out }
     /** Whether the top of a house hides its roof. */
     fun flat(b: SBuilding) = ALL[b.front].top >= 3 || b.area > 260f || b.seed / 11 % 3 != 0

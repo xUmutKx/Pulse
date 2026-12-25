@@ -182,7 +182,7 @@ internal object StreetShapes {
     // ------------------------------------------------------------ plants
 
     /** Cards of leaves round a middle: each faces out, so the crown is lit like a ball. */
-    private fun SMesh.leaves(x: Float, y: Float, z: Float, rx: Float, rz: Float, cards: Int, size: Float, c: Int, seed: Int) {
+    fun SMesh.leaves(x: Float, y: Float, z: Float, rx: Float, rz: Float, cards: Int, size: Float, c: Int, seed: Int) {
         for (i in 0 until cards) { val f = (i + .5f) / cards; val e = 1 - 2 * f; val a = i * 2.399963f + rnd(seed, i) * .6f; val q = sqrt(1 - e * e); val nx = cos(a) * q; val ny = sin(a) * q; val nz = e; val r = .72f + .3f * rnd(seed, i + 99)
             val px = x + nx * rx * r; val py = y + ny * rx * r; val pz = z + nz * rz * r; val s = size * (.75f + .5f * rnd(seed, i + 7)); val t = rnd(seed, i + 31) * PI2
             // two ways along the card, turned by chance
@@ -214,8 +214,18 @@ internal object StreetShapes {
         for (i in 0 until 16) { val b = i * PI2 / 16 + rnd(seed, i) * .3f; val up = .5f + .75f * rnd(seed, i + 50) - (if (i % 3 == 0) .75f else 0f); var qx = px; var qy = py; var qz = h + .1f; var hw = .05f; val ln = 1.5f + .5f * rnd(seed, i + 70); val c = if (i % 3 == 0) 0x8E8A4A else 0x5F8F46
             for (j in 1..4) { val f = j / 4f; val nx = px + cos(b) * ln * f; val ny = py + sin(b) * ln * f; val nz = h + .1f + up * f * 1.2f - f * f * 1.35f; val w = floatArrayOf(.05f, .26f, .3f, .22f, .02f)[j]; val sx = -sin(b); val sy = cos(b)
                 for (e in floatArrayOf(-1f, 1f)) m.quad(qx, qy, qz, qx + sx * hw * e, qy + sy * hw * e, qz - hw * .5f, nx + sx * w * e, ny + sy * w * e, nz - w * .5f, nx, ny, nz, c); qx = nx; qy = ny; qz = nz; hw = w } } }
-    fun conifer(m: SMesh, x: Float, y: Float, h: Float, seed: Int, slim: Boolean) { m.limb(x, y, 0f, x, y, h * .5f, .12f, .12f, .07f, .07f, 7, 0x5A4636, K.BARK, false); val r = h * (if (slim) .13f else .24f); val c = if (slim) 0x35563A else 0x3B6440   // the crown is full: many close whorls over a dark core
-        m.style = 0; val lv = 24; for (i in 0 until lv) { val f = i / lv.toFloat(); m.leaves(x, y, h * (.23f + .75f * f), r * (1.12f - f), h * .024f, 32 - i, h * (if (slim) .026f else .033f) * (1.4f - f * .7f), if (i % 3 == 0) StreetWorld.shade(c, .86f) else c, seed + i) }; m.style = 7; m.limb(x, y, h * .21f, x, y, h, r * .82f, r * .82f, .02f, .02f, 9, (c shr 1) and 0x7F7F7F, K.FLAT, false) ; m.style = 255 }
+    /** A cypress ([slim]): one spindle of dense leaf. A pine or fir: boughs in whorls that hang down at their tips, shorter and shorter to the top. */
+    fun conifer(m: SMesh, x: Float, y: Float, h: Float, seed: Int, slim: Boolean) { m.limb(x, y, 0f, x, y, h * .9f, .15f, .15f, .02f, .02f, 7, 0x5A4636, K.BARK, false); m.style = 0
+        if (slim) { val c = 0x3A5C3C; val r = h * .115f; m.style = 7; m.ball(x, y, h * .53f, r * .72f, r * .72f, h * .43f, (c shr 1) and 0x7F7F7F, K.FLAT, 9, 9); m.style = 0; for (i in 0 until 3) { val a = i * 2.1f + seed; m.leaves(x + cos(a) * r * .2f, y + sin(a) * r * .2f, h * (.5f + i * .03f), r * .92f, h * (.45f - i * .03f), 96, h * .034f, if (i == 1) StreetWorld.shade(c, 1.14f) else c, seed + i) } }
+        else { val c = 0x4C7440; val r = h * .27f; val lv = 13; m.style = 7; m.limb(x, y, h * .17f, x, y, h * .97f, r * .36f, r * .36f, .02f, .02f, 8, (c shr 1) and 0x7F7F7F, K.FLAT, false); m.style = 0
+            for (i in 0 until lv) { val f = i / (lv - 1f); val z = h * (.17f + .78f * f); val n = 9 - i / 3; for (j in 0 until n) { val a = (j + rnd(seed + i, j) * .5f) * PI2 / n + i * 1.3f; val l = r * (1.06f - f) * (.82f + .36f * rnd(seed + i, j + 20)) + .12f; val dx = cos(a); val dy = sin(a); val w = l * .36f + .1f; val col = StreetWorld.shade(c, .8f + .4f * rnd(seed + i, j + 40)); var q0 = l * .12f; var z0 = z + l * .1f; var w0 = w * .7f
+                for (k in 1..2) { val t = k / 2f; val q1 = l * (.12f + .88f * t); val z1 = z + l * (.1f + .06f * t - .5f * t * t); val w1 = w * (if (k == 1) 1f else .3f); val u = (mix(seed + i, j) % 32) * 4f + (k - 1) * 3.2f
+                    // two halves that fall away from the twig, and one card on edge below it
+                    for (e in floatArrayOf(-1f, 1f)) { fun p(q: Float, o: Float, zz: Float, uu: Float, vv: Float) = m.v(x + dx * q - dy * o * e, y + dy * q + dx * o * e, zz, dx * .45f - dy * .35f * e, dy * .45f + dx * .35f * e, .8f, col, uu, vv, K.LEAF)
+                        p(q0, 0f, z0, u, 3f); p(q1, 0f, z1, u + 3.2f, 3f); p(q1, w1, z1 - w1 * .45f, u + 3.2f, 6f); p(q0, 0f, z0, u, 3f); p(q1, w1, z1 - w1 * .45f, u + 3.2f, 6f); p(q0, w0, z0 - w0 * .45f, u, 6f) }
+                    fun s(q: Float, zz: Float, uu: Float, vv: Float) = m.v(x + dx * q, y + dy * q, zz, -dy * .7f + dx * .3f, dx * .7f + dy * .3f, .3f, StreetWorld.shade(col, .85f), uu, vv, K.LEAF)
+                    s(q0, z0 + .04f, u, 0f); s(q1, z1 + .04f, u + 3.2f, 0f); s(q1, z1 - w1 * .7f, u + 3.2f, 3f); s(q0, z0 + .04f, u, 0f); s(q1, z1 - w1 * .7f, u + 3.2f, 3f); s(q0, z0 - w0 * .7f, u, 3f); q0 = q1; z0 = z1; w0 = w1 } } }
+            m.leaves(x, y, h * .97f, h * .02f, h * .045f, 12, h * .022f, c, seed) }; m.style = 255 }
     fun bush(m: SMesh, x: Float, y: Float, z: Float, r: Float, seed: Int, c: Int = GREENS[seed % 4]) { m.ball(x, y, z + r * .9f, r * .75f, r * .75f, r * .8f, (c shr 1) and 0x7F7F7F, K.FLAT, 6, 4); m.leaves(x, y, z + r, r * .95f, r, 22, r * .42f, c, seed) }
     /** A few leaves together: grass, a small plant, the skin of a hedge. */
     fun sprig(m: SMesh, x: Float, y: Float, z: Float, r: Float, seed: Int, c: Int = GREENS[seed % 4]) = m.leaves(x, y, z + r * .55f, r * .75f, r * .6f, 7, r * .62f, c, seed)
