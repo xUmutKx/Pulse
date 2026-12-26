@@ -89,7 +89,7 @@ private fun selectionText(words: List<OcrWord>, s: Int, e: Int): String {
     var row = -1
     for (i in s..e) {
         val w = words.getOrNull(i) ?: continue
-        if (sb.isNotEmpty()) sb.append(if (w.row != row) "\n" else " ")
+        if (sb.isNotEmpty()) { if (w.row != row) sb.append('\n') else if (!com.umutk.pulse.extras.cts.utils.LineReader.joins(sb.last(), w.text.firstOrNull() ?: ' ')) sb.append(' ') }
         sb.append(w.text); row = w.row
     }
     return sb.toString()

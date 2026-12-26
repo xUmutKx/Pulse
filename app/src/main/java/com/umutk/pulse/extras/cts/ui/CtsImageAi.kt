@@ -407,7 +407,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry, shot, shot == null)
     // the words read from the picture (empty when none): the picture sits beside the answer
     val pictureWords by androidx.compose.runtime.produceState<List<com.umutk.pulse.ai.OcrWordBox>?>(null, bmp) {
-        value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() } ?: emptyList()
+        value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.extras.cts.utils.WorldOcr.words(ctx.applicationContext, bmp) }.getOrNull() } ?: emptyList()
     }
     // Pulse AI chosen: it starts once the picture's words and the matches are in (it cannot search, so they are what the web found)
     var pulseWaited by remember(bmp) { mutableStateOf(false) }

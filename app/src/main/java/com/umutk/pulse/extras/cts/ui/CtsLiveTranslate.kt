@@ -62,7 +62,7 @@ internal object CtsLive {
 
     /** The lines of the picture with their boxes (null when this build reads no word boxes). */
     suspend fun lines(c: android.content.Context, bmp: Bitmap): List<Line>? {
-        val words = runCatching { com.umutk.pulse.ai.Ocr.words(c.applicationContext, bmp) }.getOrNull() ?: return null
+        val words = runCatching { com.umutk.pulse.extras.cts.utils.WorldOcr.words(c.applicationContext, bmp) }.getOrNull() ?: return null
         // a line is cut where its words stand far apart (two buttons, two keys, a frame between them): each part is its own line,
         // so words of separate boxes are never glued into one sentence; key rows (single letters) are left as they are
         return words.groupBy { it.line }.values.flatMap { ws0 ->
@@ -72,11 +72,11 @@ internal object CtsLive {
             ws.forEach { w -> val last = runs.lastOrNull()?.lastOrNull(); if (last == null || w.box.left - last.box.right > h * 1.3f) runs += mutableListOf(w) else runs.last() += w }
             runs
         }.mapNotNull { ws ->
-            val t = ws.joinToString(" ") { it.text.trim() }.trim()
+            val t = com.umutk.pulse.extras.cts.utils.WorldOcr.line(ws); val dense = t.any(com.umutk.pulse.extras.cts.utils.LineReader::dense)
             if (t.length < 2 || t.count { it.isLetter() } < 2) return@mapNotNull null
-            if (ws.size >= 3 && ws.all { it.text.trim().length <= 1 }) return@mapNotNull null
+            if (!dense && ws.size >= 3 && ws.all { it.text.trim().length <= 1 }) return@mapNotNull null
             // keys, icons and stray marks (no word of three letters) are not text to translate: they stay as they are
-            if (ws.none { w -> w.text.count { it.isLetter() } >= 3 }) return@mapNotNull null
+            if (!dense && ws.none { w -> w.text.count { it.isLetter() } >= 3 }) return@mapNotNull null
             val r = RectF(ws.minOf { it.box.left }, ws.minOf { it.box.top }, ws.maxOf { it.box.right }, ws.maxOf { it.box.bottom })
             val (bg, ink) = colours(bmp, r)
             Line(r, t, bg, ink)

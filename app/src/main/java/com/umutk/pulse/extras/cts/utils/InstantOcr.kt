@@ -31,16 +31,30 @@ internal object InstantOcrScanner {
     fun warmUp() { runCatching { Ocr.warmUp() } }
 
     /** Lets the text model go (tens of MB held by the always-on service); the next capture loads it again. */
-    fun release() { runCatching { Ocr.release() } }
+    fun release() { runCatching { Ocr.release() }; runCatching { WorldOcr.release() } }
 
     suspend fun scan(
         context: Context,
         bmp: Bitmap,
         onRegions: (DetectedRegions) -> Unit = {},
     ): InstantOcrScan? {
-        val first = runCatching { Ocr.words(context.applicationContext, bmp) }.getOrNull() ?: return null
+        val first = runCatching { Ocr.words(context.applicationContext, bmp) }.getOrNull() ?: if (WorldOcr.on(context)) emptyList() else return null
         // the downloaded line reader (handwriting) reads each line again when it is switched on
         val boxes = if (HandwritingOcr.enabled(context)) runCatching { HandwritingOcr.improve(context.applicationContext, bmp, first) }.getOrDefault(first) else first
+        return built(bmp, boxes, onRegions).also { read = java.lang.ref.WeakReference(bmp) to boxes }
+    }
+
+    /** What the phone read of the last picture, for [more]. */
+    @Volatile private var read: Pair<java.lang.ref.WeakReference<Bitmap>, List<com.umutk.pulse.ai.OcrWordBox>>? = null
+
+    /** The same picture with the lines of the other alphabets read too; null when there is none (or none is on the phone). */
+    suspend fun more(context: Context, bmp: Bitmap): InstantOcrScan? {
+        if (!WorldOcr.on(context)) return null
+        val first = read?.takeIf { it.first.get() === bmp }?.second ?: runCatching { Ocr.words(context.applicationContext, bmp) }.getOrNull().orEmpty()
+        return WorldOcr.merge(context.applicationContext, bmp, first)?.let { built(bmp, it) {} }
+    }
+
+    private fun built(bmp: Bitmap, boxes: List<com.umutk.pulse.ai.OcrWordBox>, onRegions: (DetectedRegions) -> Unit): InstantOcrScan? {
         // TextGrab's clean-up: specks and icon glyphs are dropped, side-by-side lines share a row, words go in reading order
         val lines = boxes.groupBy { it.line }.values.mapNotNull { ws ->
             val kept = ws.mapNotNull { w ->

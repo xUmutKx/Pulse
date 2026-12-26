@@ -24,7 +24,7 @@ object CtsTranslate {
 
     fun screen(context: Context, bmp: Bitmap, scope: CoroutineScope) {
         scope.launch {
-            val text = withContext(Dispatchers.Default) { runCatching { Ocr.read(context.applicationContext, bmp) }.getOrNull() }?.trim()
+            val text = withContext(Dispatchers.Default) { runCatching { com.umutk.pulse.extras.cts.utils.WorldOcr.text(context.applicationContext, bmp) }.getOrNull() }?.trim()
             if (text.isNullOrEmpty()) {
                 Toast.makeText(context, tr("No text found to translate", "Çevrilecek yazı bulunamadı"), Toast.LENGTH_SHORT).show()
                 return@launch

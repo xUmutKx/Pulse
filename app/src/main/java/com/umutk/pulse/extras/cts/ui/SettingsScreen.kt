@@ -204,6 +204,10 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            AlphabetSettings(context)
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // Opening: the bottom edge stays the phone's own unless Pulse's hold strip is switched on; the hold time is set here
             val overlayCfg = remember { com.umutk.pulse.extras.cts.data.OverlayConfigurationManager(context) }
             var bottomHold by remember { mutableStateOf(overlayCfg.bottomHold) }
@@ -436,6 +440,37 @@ fun <T> EngineOrderChipsRow(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The alphabets the phone's reader does not know, each fetched and removed on its own. */
+@Composable
+private fun AlphabetSettings(context: android.content.Context) {
+    val scope = rememberCoroutineScope(); val world = com.umutk.pulse.extras.cts.utils.WorldOcr
+    var open by remember { mutableStateOf(false) }; var have by remember { mutableStateOf(world.ALL.filter { world.has(context, it.id) }.map { it.id }.toSet()) }
+    var busy by remember { mutableStateOf<String?>(null) }; var prog by remember { mutableStateOf(0f) }; var failed by remember { mutableStateOf<String?>(null) }
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.umutk.pulse.PIcon("globe", soft, 24.dp); Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(com.umutk.pulse.tr("Other alphabets", "Başka alfabeler"), style = MaterialTheme.typography.bodyLarge)
+            Text(world.ALL.filter { it.id in have }.joinToString(" · ") { com.umutk.pulse.tr(it.en, it.tr) }.ifEmpty { "Кириллица · العربية · 日本語 · 한국어" }, style = MaterialTheme.typography.bodyMedium, color = soft)
+        }
+        com.umutk.pulse.PIcon(if (open) "up" else "down", soft, 18.dp)
+    }
+    if (open) for (s in world.ALL) {
+        val on = s.id in have; val now = busy == s.id
+        Row(Modifier.fillMaxWidth().clickable(enabled = busy == null) {
+            if (on) { have = have - s.id; scope.launch(kotlinx.coroutines.Dispatchers.IO) { world.delete(context, s.id) } } else { failed = null; busy = s.id; prog = 0f
+                scope.launch { val ok = world.download(context, s) { prog = it }; busy = null; if (ok) have = have + s.id else failed = s.id } }
+        }.padding(start = 56.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(com.umutk.pulse.tr(s.en, s.tr), style = MaterialTheme.typography.bodyLarge)
+                if (now) LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                else Text(if (failed == s.id) com.umutk.pulse.tr("Failed, try again", "Olmadı, tekrar dene") else s.sample + " · " + s.mb + " MB", style = MaterialTheme.typography.bodyMedium, color = soft)
+            }
+            Spacer(Modifier.width(12.dp)); com.umutk.pulse.PIcon(if (on) "trash" else "download", soft, 20.dp)
         }
     }
 }

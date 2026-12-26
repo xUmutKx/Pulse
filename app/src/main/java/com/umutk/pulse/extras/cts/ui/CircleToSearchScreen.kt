@@ -1716,6 +1716,15 @@ fun CircleToSearchScreen(
         }
     }
 
+    // the lines of other alphabets (Cyrillic, Arabic, Japanese ...) come in a moment after the first words, never under a selection
+    LaunchedEffect(screenshot, instantOcrDone) {
+        val bmp = screenshot ?: return@LaunchedEffect
+        if (!instantOcrDone) return@LaunchedEffect
+        val more = InstantOcrScanner.more(context, bmp) ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { wordSelected }.first { !it }
+        instantWords = more.words; instantRegions = more.regions
+    }
+
     // The word overlay unmounts in these modes (dropping its selection) - drop ours too so
     // the bottom bar doesn't stay hidden after leaving them.
     LaunchedEffect(isEntityExtractMode, isTranslatorMode) {

@@ -30,7 +30,8 @@ object HandwritingOcr {
     fun installed(c: Context) = model(c).length() > 1_000_000 && keys(c).length() > 100 && File(libDir(c), "libonnxruntime.so").length() > 1_000_000
     fun enabled(c: Context) = sp(c).getBoolean("hw_on", true) && installed(c)
     fun setEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("hw_on", v).apply()
-    fun delete(c: Context) { dir(c).deleteRecursively(); session = null }
+    /** The runtime stays while another alphabet uses it. */
+    fun delete(c: Context) { session = null; if (WorldOcr.any(c)) { model(c).delete(); keys(c).delete() } else dir(c).deleteRecursively() }
 
     /** Downloads the model and its character list; [onProgress] gets 0..1. Returns true when it is ready. */
     suspend fun download(c: Context, onProgress: (Float) -> Unit): Boolean = withContext(Dispatchers.IO) {
@@ -48,26 +49,35 @@ object HandwritingOcr {
                 while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; onProgress(.25f * (done.toFloat() / total).coerceIn(0f, 1f)) }
             } }
             check(tmp.renameTo(model(c)))
-            // the runtime library: about 28 MB to fetch, 18 MB kept
-            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
-            libDir(c).mkdirs()
-            val ac = URL(ORT_AAR).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
-            val at = ac.contentLengthLong.coerceAtLeast(1L)
-            var got = 0L
-            val counting = object : java.io.FilterInputStream(ac.getInputStream()) {
-                override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) { got += n; onProgress(.25f + .75f * (got.toFloat() / at).coerceIn(0f, 1f)) }; return n }
-            }
-            java.util.zip.ZipInputStream(counting.buffered()).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    if (e.name.startsWith("jni/$abi/") && e.name.endsWith(".so")) File(libDir(c), e.name.substringAfterLast('/')).outputStream().use { z.copyTo(it) }
-                }
-            }
-            check(File(libDir(c), "libonnxruntime.so").length() > 1_000_000 && File(libDir(c), "libonnxruntime4j_jni.so").length() > 10_000) { "runtime" }
+            fetchRuntime(c) { onProgress(.25f + .75f * it) }
             keys(c).writeText(chars.joinToString("\n"))
             session = null
             true
-        }.getOrElse { dir(c).deleteRecursively(); false }
+        }.getOrElse { delete(c); false }
+    }
+
+    /** The runtime is on the phone (the other alphabets' readers use it too). */
+    internal fun runtime(c: Context) = File(libDir(c), "libonnxruntime.so").length() > 1_000_000 && File(libDir(c), "libonnxruntime4j_jni.so").length() > 10_000
+
+    /** The runtime library: about 28 MB to fetch, 18 MB kept; nothing when it is there already. */
+    internal fun fetchRuntime(c: Context, onProgress: (Float) -> Unit) {
+        if (runtime(c)) return
+        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
+        libDir(c).mkdirs()
+        val ac = URL(ORT_AAR).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
+        val at = ac.contentLengthLong.coerceAtLeast(1L)
+        var got = 0L
+        val counting = object : java.io.FilterInputStream(ac.getInputStream()) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) { got += n; onProgress((got.toFloat() / at).coerceIn(0f, 1f)) }; return n }
+        }
+        java.util.zip.ZipInputStream(counting.buffered()).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                // each file gets its name only when it is whole
+                if (e.name.startsWith("jni/$abi/") && e.name.endsWith(".so")) { val f = File(libDir(c), e.name.substringAfterLast('/')); val part = File(f.path + ".part"); part.outputStream().use { z.copyTo(it) }; check(part.renameTo(f)) }
+            }
+        }
+        check(runtime(c)) { "runtime" }
     }
 
     private fun parseDict(yml: String): List<String> {
@@ -85,7 +95,7 @@ object HandwritingOcr {
 
     @Volatile private var session: Pair<OrtSession, List<String>>? = null
     @Volatile private var libsReady = false
-    private fun loadLibs(c: Context) {
+    @Synchronized internal fun loadLibs(c: Context) {
         if (libsReady) return
         addLibraryDir(HandwritingOcr::class.java.classLoader!!, libDir(c))
         System.load(File(libDir(c), "libonnxruntime.so").absolutePath)
