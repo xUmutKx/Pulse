@@ -57,6 +57,15 @@ def pack(src):
 
 if sys.argv[1] == '--zip': pack(sys.argv[2])
 elif sys.argv[1] == '--own':
-    t = tempfile.mkdtemp(); zipfile.ZipFile(out).extractall(t); shutil.copytree(os.path.join(root, 'extras', 'src', 'arcade'), t, dirs_exist_ok=True); pack(t); shutil.rmtree(t)
+    src = os.path.join(root, 'extras', 'src', 'arcade')
+    t = tempfile.mkdtemp(); zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*'))
+    # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
+    for d in os.listdir(src):
+        p = os.path.join(t, d, 'index.html')
+        if d.startswith('_') or not os.path.isfile(p): continue
+        s = open(p, encoding='utf-8').read()
+        s = re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
+        open(p, 'w', encoding='utf-8').write(s)
+    pack(t); shutil.rmtree(t)
 else:
     t = tempfile.mkdtemp(); build(sys.argv[1], t); pack(t); shutil.rmtree(t)
