@@ -512,6 +512,7 @@ fun PlayerScreen(
                     onClose = { state.sheet = null },
                     creatorAvatar = detailItem?.avatar,
                     creatorName = detailItem?.channel.orEmpty(),
+                    onTime = { state.seekTo(it) },
                 )
             }
         }
@@ -2045,6 +2046,7 @@ private fun VideoDetailsBlock(
                 linkColor = c.primary,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
+                onTime = { state.seekTo(it) },
             )
         }
         Spacer(Modifier.height(16.dp))

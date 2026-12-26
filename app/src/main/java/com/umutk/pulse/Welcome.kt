@@ -373,6 +373,17 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("music", tr("Music", "Müzik"), listOf(
         tr("Lyrics are looked for by the real artist, not the video's channel.", "Şarkı sözü videonun kanalıyla değil, gerçek sanatçıyla aranıyor."),
     )),
+    Triple("search", "Circle to Search", listOf(
+        tr("Reads Cyrillic, Arabic, Chinese, Japanese, Korean, Greek and Thai too.", "Kiril, Arapça, Çince, Japonca, Korece, Yunanca ve Tayca da okuyor."),
+    )),
+    Triple("video", "YTXTube", listOf(
+        tr("Links and times in comments and descriptions work.", "Yorum ve açıklamalardaki bağlantılar ve dakikalar çalışıyor."),
+    )),
+    Triple("desktop", "Launcher", listOf(
+        tr("Linux desktops: a smoked glass ring taskbar you can shape yourself.", "Linux masaüstleri: kendin ayarlayabildiğin füme cam halka görev çubuğu."),
+        tr("A switch for each part of the live weather.", "Canlı havanın her parçasına ayrı anahtar."),
+        tr("Two new desktop friends: Shandu and Gendu.", "İki yeni masaüstü arkadaşı: Shandu ve Gendu."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

@@ -341,6 +341,7 @@ fun CommentsPanel(
     onClose: () -> Unit,
     creatorAvatar: String? = null,
     creatorName: String = "",
+    onTime: ((Long) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -459,7 +460,7 @@ fun CommentsPanel(
             LaunchedEffect(nearEnd) { if (nearEnd) state.loadMore() }
             LazyColumn(state = list, modifier = Modifier.weight(1f).nestedScroll(listPull)) {
                 items(state.comments, key = { it.id }) {
-                    CommentRow(it, state, creatorAvatar, creatorName)
+                    CommentRow(it, state, creatorAvatar, creatorName, onTime = onTime)
                 }
                 if (state.loading || state.hasMore) item {
                     Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
@@ -578,6 +579,7 @@ private fun CommentRow(
     creatorAvatar: String?,
     creatorName: String,
     isReply: Boolean = false,
+    onTime: ((Long) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = if (isReply) 62.dp else 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp)) {
@@ -590,7 +592,7 @@ private fun CommentRow(
                 comment.ago?.let { Text(it, color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
             }
             Spacer(Modifier.height(3.dp))
-            Text(comment.text, fontSize = 14.sp, lineHeight = 20.sp)
+            LinkText(comment.text, color = c.onSurface, linkColor = c.primary, fontSize = 14.sp, lineHeight = 20.sp, onTime = onTime)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
 
@@ -657,7 +659,7 @@ private fun CommentRow(
     }
     if (!isReply) {
         state.replies[comment.id]?.forEach { reply ->
-            CommentRow(reply, state, creatorAvatar, creatorName, isReply = true)
+            CommentRow(reply, state, creatorAvatar, creatorName, isReply = true, onTime = onTime)
         }
     }
 }

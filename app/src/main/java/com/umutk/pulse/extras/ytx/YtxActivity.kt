@@ -597,6 +597,9 @@ fun YtxTubeApp() {
 
     fun handleIntent(inIntent: Intent?) {
         val target = parseIncomingIntent(inIntent) ?: return
+        val from = linkStart(inIntent?.dataString ?: inIntent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+        // the video that is already on: only its place changes
+        if (!target.isShort && player.current?.id == target.videoId && !player.isMusicMode) { player.sheet = null; player.expanded = true; player.seekTo(from); return }
         if (target.isShort) {
             shortsEntry = VideoItem(
                 id = target.videoId,
@@ -610,6 +613,8 @@ fun YtxTubeApp() {
                 uploaded = null,
             )
         } else {
+            // tapped in a short's comments: the short goes quiet and away
+            mainActivity?.shortsPlayerHolder?.pause(); shortsEntry = null; player.sheet = null
             player.open(
                 VideoItem(
                     id = target.videoId,
@@ -624,6 +629,7 @@ fun YtxTubeApp() {
                 )
             )
             player.expanded = true
+            if (from > 0) player.seekTo(from)
         }
     }
 
