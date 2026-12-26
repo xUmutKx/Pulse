@@ -38,7 +38,7 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** Which of the hidden things were found. */ val found: MutableSet<Int> = java.util.Collections.synchronizedSet((sp.getString("sg_eggs", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.toMutableSet())
     /** What the player wears. */ @Volatile var wear = sp.getString("sg_wear", null)?.let { SWear.read(it) } ?: START
     init { // whoever never chose anybody gets the new first one
-        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0)) { who = FIRST; wear = START } }
+        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; sp.edit().putBoolean("sg_new", true).apply() }
     val body get() = StreetBeasts.of(beast)
     /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp)
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }
@@ -49,7 +49,7 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** How far the picture had to be thinned out for this phone last time: hundredths of its dots, and a thousand for each step of less in the street. */
     var paced: Int get() = sp.getInt("sg_paced$quality", 0); set(v) { sp.edit().putInt("sg_paced$quality", v).apply() }
     fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putBoolean("sg_old", old).putString("sg_wear", wear.text()).apply()
-    companion object { /** Who one is before one has chosen: a man in a brown jacket and jeans. */ const val FIRST = 48; val START = SWear(0x7C4C2A, 0x2F4870, weave = 2) }
+    companion object { /** Who one is before one has chosen: long pale hair, a buckled corset, a tiered skirt and platform boots, all in black. */ const val FIRST = 44; val START = SWear(0x1B1A20, 0x18171C) }
 }
 
 /** Stands for the player's own clothes where a colour is asked for. */ private const val ME = 1 shl 28
