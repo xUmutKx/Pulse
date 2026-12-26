@@ -689,7 +689,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     // a move to the bin asks nothing (it can be undone, and its question came twice); only a delete for good asks first
     // locked items are left out of the question (deleteNow says how many stayed)
-    val askDelete: (List<File>) -> Unit = { all ->
+    // a file of the system itself: never without the warning, whatever the delete settings say
+    var brick by remember { mutableStateOf<List<File>?>(null) }
+    val askDelete: (List<File>) -> Unit = ask@{ all ->
+        if (all.any { RootFs.isSystem(it.path) }) { brick = all; return@ask }
         val kept = FilesKeep.blocked(all)
         val rest = all.filter { it !in kept }
         if (rest.isEmpty()) { note = FilesKeep.note(kept.size) }
@@ -2319,6 +2322,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         finder?.let { kind -> ExFinderDialog(kind, dir, top, { go(it) }) { finder = null } }
 
         keepAsk?.let { files -> KeepAskDialog(files, { keepAsk = null }) { msg -> keepAsk = null; sel = emptySet(); note = msg } }
+        brick?.let { files ->
+            WinAlert(onDismissRequest = { brick = null }, title = { Text(tr("System files", "Sistem dosyaları")) },
+                text = { Column { Text(files.take(3).joinToString("\n") { it.path } + if (files.size > 3) "\n+${files.size - 3}" else "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Careful, brick risk! These belong to Android itself. Without them the phone may not start again.", "Dikkat, brick riski! Bunlar Android'in kendi dosyaları. Silinirse telefon bir daha açılmayabilir."), Modifier.padding(top = 8.dp), color = Color(0xFFE0483C), fontSize = 13.sp) } },
+                confirmButton = { com.umutk.pulse.PButton(tr("I know what I am doing", "Ne yaptığımı biliyorum"), danger = true) { brick = null; deleteNow(files) } },
+                dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { brick = null } })
+        }
         bulk?.let { files ->
             val title = if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File"
             val msg = if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))

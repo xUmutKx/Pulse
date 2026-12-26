@@ -24,6 +24,9 @@ object RootFs {
     /** Folders the app cannot list by itself: they only show up through root. */
     fun needsRoot(path: String) = path.startsWith("/data") || path.contains("/Android/data") || path.contains("/Android/obb")
 
+    /** Android's own part of the phone (/system, /vendor, /product, /boot …): a file deleted there can leave the phone unable to start. /data and the storage are not. */
+    fun isSystem(path: String): Boolean { val p = runCatching { File(path).canonicalPath }.getOrDefault(path).trimEnd('/'); return listOf("/data", "/storage", "/sdcard", "/mnt/media_rw", "/mnt/user", "/mnt/runtime", "/mnt/pass_through").none { r -> p.startsWith("$r/") || path.startsWith("$r/") } }
+
     /** Files can start without Pulse's main screen, so the root check may never have run: run it once here. */
     fun ensureChecked() { if (Shell.root == null) Shell.detectRoot() }
 

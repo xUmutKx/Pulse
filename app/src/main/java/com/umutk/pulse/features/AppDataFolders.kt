@@ -17,7 +17,12 @@ object AppDataFolders {
     @Volatile private var listed: List<File>? = null
 
     /** One folder per installed package, sorted by name; read once per run (Refresh in Files reads it again through [forget]). Listing them needs root (see Explorer). */
-    fun list(ctx: Context): List<File> = listed ?: ctx.packageManager.getInstalledApplications(0).map { File(ROOT + it.packageName) }.sortedBy { it.name }.also { listed = it }
+    fun list(ctx: Context): List<File> = listed ?: run {
+        // root's own list first (it holds the folders of apps the system does not name to Pulse, and those left behind), then what the system names
+        val seen = if (com.umutk.pulse.Shell.root == true) com.umutk.pulse.Shell.appFolders() else emptyList()
+        val named = runCatching { ctx.packageManager.getInstalledApplications(0).map { it.packageName } }.getOrDefault(emptyList())
+        (seen + named).distinct().sorted().map { File(ROOT + it) }.also { if (it.size > 1) listed = it }
+    }
 
     fun forget() { listed = null }
 

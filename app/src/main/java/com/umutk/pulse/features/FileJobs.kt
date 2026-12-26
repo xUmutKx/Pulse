@@ -198,7 +198,7 @@ object FileJobs {
 
     private fun rootRm(path: String) {
         val q = "'" + path.replace("'", "'\\''") + "'"
-        runCatching { if (com.umutk.pulse.Shell.root == true) com.umutk.pulse.Shell.runRoot("rm -rf $q") else if (com.umutk.pulse.Shell.shizukuOk()) com.umutk.pulse.Shell.run("rm -rf $q") }
+        runCatching { if (com.umutk.pulse.Shell.root == true) com.umutk.pulse.Shell.runRoot("rm -rf $q", com.umutk.pulse.Shell.rootMode) else if (com.umutk.pulse.Shell.shizukuOk()) com.umutk.pulse.Shell.run("rm -rf $q") }
     }
 
     /** Tells the media index the files are gone, so Recent and the Files home drop them at once (they kept a row for a deleted file). */

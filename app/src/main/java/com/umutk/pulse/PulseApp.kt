@@ -27,7 +27,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         val proc = runCatching { procName() }.getOrDefault(packageName).substringAfter(':', "main")
         loaderMade = true
         // each process has a folder of its own: the ones that show few pictures get a small one
-        val diskMb = if (!Lean.on(this, Lean.SMALLCACHE)) 300L else if (proc == "main" || proc == "ytx" || proc == "music") 150L else 48L
+        val diskMb = if (!Lean.on(this, Lean.SMALLCACHE)) 200L else if (proc == "main" || proc == "ytx" || proc == "music") 64L else 16L
         return coil.ImageLoader.Builder(this)
             .respectCacheHeaders(false)
             // 10% of the process's memory class (it was 15% of the large heap, about 75 MB in every process); emptied when no Pulse screen is in front (onTrimMemory)

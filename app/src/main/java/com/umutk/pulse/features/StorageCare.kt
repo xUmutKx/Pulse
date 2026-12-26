@@ -101,7 +101,7 @@ object StorageCare {
                 val stamp = File(app.filesDir, "care.sweep")
                 if (System.currentTimeMillis() - stamp.lastModified() < DAY) return@runCatching
                 stamp.writeText("1")
-                if (on(app, SWEEP)) sweep(app)
+                if (on(app, SWEEP)) { sweep(app); trim(app, false) }
                 TempCopies.sweep(app)
                 // the bin's 30 days: purged even when the bin page is never opened (asking for its items does it)
                 if (com.umutk.pulse.Compat.isStorageManager()) RecycleBin.items()
@@ -158,6 +158,28 @@ object StorageCare {
             }
         }
         cache.listFiles()?.filter { it.isFile && it.name.startsWith("studio_") && now - touched(it) > 3 * DAY }?.forEach { drop(it) }
+        return freed
+    }
+
+    /** What the app keeps only to be quicker and makes again by itself: the cache folders, the web pages' own caches and the packages the terminal's Linux has already installed. Never a file in use. */
+    private fun spare(c: Context): List<File> {
+        val out = ArrayList<File>()
+        listOfNotNull(c.cacheDir, c.externalCacheDir).forEach { r -> r.listFiles()?.let { out += it } }
+        c.dataDir().listFiles()?.filter { it.name.startsWith("app_webview") || it.name.startsWith("app_ytx") }?.forEach { w ->
+            w.walkTopDown().maxDepth(4).filter { it.isDirectory && it.name in setOf("Cache", "HTTP Cache", "Code Cache", "GPUCache", "GrShaderCache", "ShaderCache", "CacheStorage", "ScriptCache") }.forEach { out += it }
+        }
+        out += File(LinuxEnv.prefix(c), "var/cache/apt/archives")
+        return out
+    }
+    private fun Context.dataDir() = File(applicationInfo.dataDir)
+    private fun files(f: File) = f.walkTopDown().onEnter { !com.umutk.pulse.Compat.isLink(it) }.filter { it.isFile && !com.umutk.pulse.Compat.isLink(it) }
+    fun spareBytes(c: Context): Long = runCatching { spare(c).sumOf { r -> files(r).sumOf { it.length() } } }.getOrDefault(0L)
+    /** [all]: everything of it, now (the button). Otherwise, once a day, what nobody touched for ten days and the installed packages. */
+    fun trim(c: Context, all: Boolean): Long {
+        val busy = openFiles(); val now = System.currentTimeMillis(); var freed = 0L
+        for (r in spare(c)) files(r).toList().forEach { f -> val age = now - touched(f)
+            if (f.name in busy || age < (if (all) 60_000L else if (r.name == "archives") DAY else 10 * DAY)) return@forEach
+            val n = f.length(); if (f.delete()) freed += n }
         return freed
     }
 }

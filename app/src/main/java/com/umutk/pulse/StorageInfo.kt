@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -177,6 +178,15 @@ fun StorageCard() {
         }
     }
     if (open) PCard {
+        // the part that can go at once: Pulse makes it again by itself when it needs it
+        var spare by remember { mutableStateOf<Long?>(null) }; var busy by remember { mutableStateOf(false) }; val sc = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.runtime.LaunchedEffect(reload) { spare = withContext(Dispatchers.IO) { com.umutk.pulse.features.StorageCare.spareBytes(ctx) } }
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("clean", Look.accent, 20.dp); Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { Text(tr("Can be cleaned", "Temizlenebilir"), color = T.text, fontSize = 14.sp); Text(if (busy) tr("Cleaning…", "Temizleniyor…") else spare?.let { sizeText(it) } ?: "…", color = T.sub, fontSize = 12.sp) }
+            PButton(tr("Clean", "Temizle"), compact = true) { if (!busy) { busy = true; sc.launch { withContext(Dispatchers.IO) { com.umutk.pulse.features.StorageCare.trim(ctx, true) }; busy = false; reload++ } } }
+        }
+        com.umutk.pulse.features.LinuxStorageRows { reload++ }
         Text(
             tr("Where Pulse keeps its data and cache, and what each part is for. The path is inside the app's own folder.",
                 "Pulse'ın veri ve önbelleğinin yeri ve her parçanın ne için olduğu. Yol uygulamanın kendi klasörü içindedir."),

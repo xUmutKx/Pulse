@@ -280,7 +280,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
     }
     var linuxSetup by remember { mutableStateOf(false) }
     var kaliSetup by remember { mutableStateOf(false) }
-    var kaliGone by remember { mutableStateOf(false) }
+    var kaliGone by remember { mutableStateOf(false) }; var linuxGone by remember { mutableStateOf(false) }
     // the kept commands: the chosen one is typed at the prompt, without Enter
     var commands by remember { mutableStateOf(false) }
     if (commands) TermCommandsDialog(onPick = { c -> tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))?.let { t -> t.session.write(c.lineFor(t.kind == PtyTerm.Kind.ROOT)) } }, onDismiss = { commands = false })
@@ -384,6 +384,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(tr("Send Ctrl+C", "Ctrl+C Gönder"), cur != null) { cur?.session?.write("\u0003") }
                                 item(tr("Commands…", "Komutlar…"), cur != null) { commands = true }
                                 if (KaliRoot.ready(ctx)) item(tr("Remove Kali Linux…", "Kali Linux'u Kaldır…")) { kaliGone = true }
+                                if (LinuxEnv.ready(ctx)) item(tr("Remove Linux (pkg)…", "Linux'u Kaldır (pkg)…")) { linuxGone = true }
                             }
                             "view" -> {
                                 item(tr("Zoom In", "Yakınlaştır")) { setSize(sizeSp + 1) }
@@ -427,6 +428,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
             val p = PtyTerm.pending; PtyTerm.pending = null
             if (ok) openTab(PtyTerm.Kind.LINUX, cmd = p)
         })
+        if (linuxGone) LinuxRemoveAsk(false, { linuxGone = false }) { tabs.filter { it.kind == PtyTerm.Kind.LINUX || it.kind == PtyTerm.Kind.KALI }.forEach { closeTab(it) } }
         if (kaliGone) androidx.compose.material3.AlertDialog(onDismissRequest = { kaliGone = false },
             title = { Text(tr("Remove Kali Linux?", "Kali Linux kaldırılsın mı?")) }, text = { Text(tr("Everything inside it goes too, its home folder included.", "Ev klasörüyle birlikte içindeki her şey silinir.")) },
             dismissButton = { androidx.compose.material3.TextButton({ kaliGone = false }) { Text(tr("Cancel", "Vazgeç")) } },

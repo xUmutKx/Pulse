@@ -108,6 +108,21 @@ object Shell {
         return null
     }
 
+    /**
+     * The list of every app's data folder as root's own `ls -la` gives it. An isolated mount view shows only a few of them, so every view is asked how many it sees and the fullest one is
+     * taken (and kept as [rootMode], so that the folders inside open through it too). Names only; empty when root sees none.
+     */
+    fun appFolders(): List<String> {
+        var best = emptyList<String>(); var mode = rootMode
+        for (m in listOf(rootMode) + (0 until ROOT_MODES).filter { it != rootMode }) for (p in listOf("/data/data", "/data/user/0")) {
+            val l = runRoot("ls -la $p/ 2>/dev/null", m).lines().mapNotNull { r -> if (!r.startsWith("d")) null else r.trim().split(Regex("\\s+"), 8).getOrNull(7)?.trimEnd('/')?.takeIf { it != "." && it != ".." && it.isNotEmpty() } }
+            if (l.size > best.size) { best = l; mode = m }
+            if (best.size > 60) { rootMode = mode; return best }
+        }
+        if (best.isNotEmpty()) rootMode = mode
+        return best
+    }
+
     /** Data folder aliases for one package: the same files through the paths a mount view may expose. */
     fun dataPaths(pkg: String) = listOf("/data/user/0/$pkg", "/data/data/$pkg", "/data_mirror/data_ce/null/0/$pkg", "/data/user_de/0/$pkg")
 

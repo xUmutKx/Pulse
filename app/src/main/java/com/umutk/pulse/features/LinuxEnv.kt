@@ -224,7 +224,9 @@ internal object LinuxEnv {
     }
 
     /** Removes the environment and everything installed in it (the home folder stays). */
-    fun remove(c: Context) { File(base(c), ".ready").delete(); prefix(c).deleteRecursively(); File(base(c), "usr.new").deleteRecursively() }
+    fun remove(c: Context) { File(base(c), ".ready").delete(); wipe(prefix(c)); wipe(File(base(c), "usr.new")) }
+    /** rm of the phone's own shell: links are not followed and folders shut to writing are opened first. */
+    private fun wipe(f: File) { if (f.exists()) runCatching { ProcessBuilder("/system/bin/sh", "-c", "chmod -R u+rwX ${q(f.path)} 2>/dev/null; rm -rf ${q(f.path)}").redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (f.exists()) f.deleteRecursively() }
 
     /** The size of the environment on the phone, in MB. */
     fun sizeMb(c: Context): Long = prefix(c).walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1048576

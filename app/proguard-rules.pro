@@ -155,3 +155,11 @@
 -dontwarn javax.annotation.**
 -keep class com.yubico.yubikit.fido.** { *; }
 
+
+# Kotlin's own null checks on every parameter (a call and a name for each): the compiler has already made sure of them, and together they are a large part of the code
+-assumenosideeffects class kotlin.jvm.internal.Intrinsics {
+    static void checkNotNullParameter(java.lang.Object, java.lang.String);
+    static void checkParameterIsNotNull(java.lang.Object, java.lang.String);
+    static void checkNotNullExpressionValue(java.lang.Object, java.lang.String);
+    static void checkExpressionValueIsNotNull(java.lang.Object, java.lang.String);
+}
