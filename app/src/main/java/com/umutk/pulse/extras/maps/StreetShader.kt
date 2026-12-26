@@ -355,7 +355,7 @@ void main(){
   if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy*2.0; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*9.0)-0.5); float r=h1(vec2(floor(ln*9.0),floor(q.x/3.0))); if(d<60.0&&sd>0.08&&(f>0.36||sd>0.75+0.75*r)) discard; c*=0.55+0.34*r+0.18*sd; if(sd<0.04) c*=0.7; }
   else if(k==15.0){ // small leaves in two layers, the upper one lit, the one behind it in its shade; the card's edge is ragged so no square shows
     vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; float rag=length(mid)+0.45*(vn(vT.xy*2.3+vC.a*9.0)-0.5); if(rag>1.0&&d<120.0) discard;
-    vec4 l=leafAt(vT.xy*2.5,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*2.5+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
+    vec4 l=leafAt(vT.xy*3.3,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*3.3+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
     vec3 bl=c; bool fl=c.r>c.g*1.04&&c.b>c.g*1.02; // blossom keeps its own colour
     c=mix(c,vec3(0.30,0.40,0.17),0.35)*(0.52+0.58*l.y)*(1.0-0.36*back);
     vec2 own=abs(uAt.x)+abs(uAt.y)>0.0?floor(uAt.xy*3.0):floor(vP.xy/6.0); float o1=h1(own+0.5); float o2=h1(own+7.5); c*=mix(vec3(0.80,0.92,0.90),vec3(1.22,1.06,0.72),o1)*(0.80+0.36*o2); c=mix(c,c*vec3(1.45,1.16,0.55),0.42*l.z); c*=1.0-0.28*smoothstep(0.05,0.0,abs(l.w))*clamp(1.0-d/16.0,0.0,1.0); c*=0.80+0.34*vn(vP.xy*0.9+vP.z*0.7); if(fl) c=bl*(0.80+0.36*l.y)*(1.0-0.24*back)*(0.90+0.16*vn(vP.xy*0.9+vP.z*0.7)); }
@@ -503,7 +503,7 @@ void main(){
     bool lit=vC.a>199.0&&vC.a<201.0; float w=clamp(1.0-d/160.0,0.0,1.0); vec3 rf=reflect(-V,N); float fl=0.0;
     if(k==91.0||k==92.0){ float old=vn(vec2(vT.x*0.31,vT.y*0.17)); vec2 q=vec2(vT.x/0.98,vT.y/0.44); float brick=0.0; if(k==92.0){ float pr=fract(vT.y/1.25); brick=step(0.56,pr); q=brick>0.5?vec2(vT.x/0.34,vT.y/1.25/0.11):vec2(vT.x/0.72,vT.y/0.35); }
       float rw=floor(q.y); q.x+=0.5*mod(rw,2.0)+0.21*h1(vec2(rw,3.0)); vec2 id=floor(q); vec2 f=abs(fract(q)-0.5); float r=h1(id+0.7); if(k==92.0) c=mix(mix(c,vec3(0.80,0.76,0.68),0.30),vec3(0.62,0.38,0.30),brick*0.48);
-      c*=mix(0.96,0.80+0.32*r,0.35+0.65*w); c=mix(c,c*vec3(1.06,0.98,0.84),0.6*h1(id+4.0)); float jt=smoothstep(brick>0.5?0.40:0.455,0.5,f.y)+smoothstep(0.47,0.5,f.x); c=mix(c,brick>0.5?vec3(0.70,0.66,0.60):c*0.58,min(1.0,jt)*0.75*w);
+      c*=mix(0.97,0.86+0.22*r,0.35+0.65*w); c=mix(c,c*vec3(1.05,0.98,0.87),0.6*h1(id+4.0)); float up=fract(q.y)-0.5; float ed=smoothstep(0.33,0.44,abs(up))*(1.0-smoothstep(0.44,0.47,abs(up))); c*=1.0+(up>0.0?0.20:-0.22)*ed*w*fine; c*=0.90+0.20*vn(q*vec2(2.6,1.9)+r*17.0); float jt=smoothstep(brick>0.5?0.40:0.455,0.5,f.y)+smoothstep(0.47,0.5,f.x); c=mix(c,brick>0.5?vec3(0.70,0.66,0.60):c*0.58,min(1.0,jt)*0.75*w);
       c*=0.84+0.26*old; c*=1.0-0.16*smoothstep(0.45,0.9,vn(vec2(vT.x*1.9,vT.y*0.13))); c*=0.93+0.14*vn(vT.xy*9.0)*fine; fl=1.0; }
     else if(k==93.0){ c*=0.94+0.09*vn(vec2(vT.x*0.7,vT.y*0.35)); c*=1.0-0.07*smoothstep(0.55,0.95,vn(vec2(vT.x*3.1,vT.y*0.2))); gloss=0.12; fl=1.0; }
     else if(k==94.0){ float f=abs(fract(vT.x)-0.5); c*=0.88+0.20*vn(vec2(floor(vT.x)*3.7,vT.y*0.5)); c*=1.0-0.34*smoothstep(0.40,0.5,f)*(0.35+0.65*w); c*=1.0-0.18*smoothstep(0.46,0.5,abs(fract(vT.y/1.9+0.5*mod(floor(vT.x),2.0))-0.5))*w; rfl=sky(vec3(rf.xy,abs(rf.z))); rfa=0.10; gloss=0.35; fl=0.55; }
@@ -570,7 +570,7 @@ $METRO_LIT$HALL_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's lig
   else if(k==26.0){ float pw=surf(3.0,2.0,N,pc,pn); if(pw>0.0){ c=mix(c,pc*mix(vec3(1.0),vC.rgb/max(dot(vC.rgb,vec3(0.333)),0.05),0.35),pw); bumpN=pn; bumped=1.0; } }
   else if(k==1.0&&abs(N.z)<0.5){ float pw=surf(7.0,2.6,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pc*pc/0.69,pw); bumpN=pn; bumped=1.0; } }
   else if(k==93.0){ float pw=surf(5.0,2.2,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pow(pc/0.683,vec3(1.9)),pw); bumpN=pn; bumped=1.0; } vec3 rf=reflect(-V,N); rfl=sky(vec3(rf.xy,abs(rf.z))); rfa=0.07+0.45*pow(1.0-abs(dot(V,N)),4.0); gloss=0.8; }
-  else if(k==91.0||k==92.0){ float pw=surf(6.0,1.6,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pc/0.697,pw*0.9); bumpN=pn; bumped=1.0; } }
+  else if(k==91.0||k==92.0){ float pw=surf(6.0,2.3,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),0.55+0.45*pc/0.697,pw*0.9); pn=normalize(mix(N,pn,0.6)); bumpN=pn; bumped=1.0; } }
   else if(k==111.0){ float pw=surf(4.0,2.5,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pc/0.517,pw*0.8); bumpN=pn; bumped=1.0; } }
   if(bumped>0.5&&glow<=0.0) N=bumpN;
   if(uSnow>0.0&&(k<69.5||k>79.5&&k<129.5)&&k!=4.0&&k!=6.0&&k!=20.0&&k!=86.0&&k!=8.0&&k!=9.0&&k!=0.0||uSnow>0.0&&k==0.0&&N.z>0.8) c=mix(c,vec3(0.84,0.87,0.92),min(1.0,uSnow)*flat1*(0.80+0.20*nz(g*0.4).g)*(k==10.0||k==84.0?0.62+0.30*smoothstep(0.85,1.15,uSnow):1.0)*smoothstep(0.0,0.35,uSnow*1.25-0.5+0.6*nz(g*0.05).r));

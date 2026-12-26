@@ -22,8 +22,8 @@ internal class SKit(val m: SMesh, val q: SWalls?, val ox: Float, val oy: Float, 
     }
 
     fun box(a: Float, e: Float, sa: Float, se: Float, z0: Float, z1: Float, c: Int, k: Float = 0f) = m.block(x(a, e), y(a, e), ux, uy, sa, se, z + z0, z + z1, c, k)
-    fun stop(a: Float, e: Float, sa: Float, se: Float) { q?.block(x(a, e), y(a, e), ux, uy, sa, se) }
-    fun solid(a: Float, e: Float, sa: Float, se: Float, z0: Float, z1: Float, c: Int, k: Float = 0f) { box(a, e, sa, se, z0, z1, c, k); stop(a, e, sa, se) }
+    fun stop(a: Float, e: Float, sa: Float, se: Float, high: Boolean = false) { val w = q ?: return; val from = w.n / 4; w.block(x(a, e), y(a, e), ux, uy, sa, se); if (high) (w.tall ?: java.util.BitSet().also { w.tall = it }).set(from, w.n / 4) }
+    fun solid(a: Float, e: Float, sa: Float, se: Float, z0: Float, z1: Float, c: Int, k: Float = 0f) { box(a, e, sa, se, z0, z1, c, k); stop(a, e, sa, se, z1 > 1.2f) }
 
     /** One upright face from a0 to a1 at depth [e], looking at whoever stands before it. */
     fun face(a0: Float, a1: Float, e: Float, z0: Float, z1: Float, c: Int, k: Float = 0f) = m.wall(x(a0, e), y(a0, e), x(a1, e), y(a1, e), z + z0, z + z1, c, k, 0f, a1 - a0, 0f, z1 - z0)

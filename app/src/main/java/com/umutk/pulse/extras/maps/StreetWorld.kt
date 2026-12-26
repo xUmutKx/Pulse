@@ -28,6 +28,9 @@ internal class SWalls {
             for (j in 1..l[0]) { val i = l[j]; val x0 = a[i]; val y0 = a[i + 1]; val dx = a[i + 2] - x0; val dy = a[i + 3] - y0; val q = dx * dx + dy * dy; val t = if (q < 1e-6f) 0f else (((at[0] - x0) * dx + (at[1] - y0) * dy) / q).coerceIn(0f, 1f)
                 val ox = at[0] - x0 - dx * t; val oy = at[1] - y0 - dy * t; val d = ox * ox + oy * oy; if (d < r * r && d > 1e-8f) { val e = sqrt(d); at[0] += ox / e * (r - e); at[1] += oy / e * (r - e); hit = true } } }
         return hit }
+    /** Which of them are of furniture taller than a camera hangs. */ var tall: java.util.BitSet? = null
+    /** Whether one of the first [to] numbers' walls is nearer than [r]: the house's own walls come before its furniture. */
+    fun near(x: Float, y: Float, r: Float, to: Int): Boolean { val l = grid.find(x, y) ?: return false; for (j in 1..l[0]) { val i = l[j]; if ((i < to || tall != null && tall!!.get(i / 4)) && StreetShapes.dist(x, y, a[i], a[i + 1], a[i + 2], a[i + 3]) < r) return true }; return false }
 }
 
 /** The places already taken by something that stands: no two things of the street share one. Trees also keep off each other's crowns. */
