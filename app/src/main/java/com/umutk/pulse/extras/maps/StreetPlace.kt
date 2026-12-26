@@ -24,7 +24,7 @@ internal object StreetPlace {
     /** The inside of a great city, where no field lies between the houses whatever the map leaves out. */
     fun city(a: Double, o: Double) = a in 40.965..41.115 && o in 28.86..29.115 || a in 38.395..38.475 && o in 27.10..27.20 || a in 39.89..39.96 && o in 32.80..32.89
     /** How wide a street for walkers is where the map says nothing. */
-    fun broad(name: String) = when (name) { "İstiklal Caddesi" -> 11.5f; else -> 6f }
+    fun broad(name: String) = if (name.lowercase(java.util.Locale("tr")) == "istiklal caddesi" || name.lowercase(java.util.Locale.ROOT).contains("stiklal caddesi")) 12f else 6f
     /** The tracks of the trams round a place, set by whoever knows the lines. */
     @Volatile var tracks: ((Float, Float) -> List<FloatArray>)? = null
     /** Squares paved from house to house: a middle line, how broad, colour. */

@@ -182,6 +182,8 @@ Belleville patchwork|D9C6A2,C7A98C,B7B9A8,E6D9C2|EFE8DA|4|0|1|1|0|0|0|0|2.2"""
     private fun style(d: Design) = d.window or (d.skin shl 6)
     /** The front of the houses in the grounds of a palace. */
     val PALACE by lazy { ALL.indexOfFirst { it.name == "Teşvikiye palace" } }
+    private val names by lazy { HashMap<String, Int>().also { m -> for (i in ALL.indices) if (ALL[i].name !in m) m[ALL[i].name] = i } }
+    fun named(n: String) = names[n] ?: PALACE
     fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.skin % d.walls.size] }
     fun style(b: SBuilding) = style(ALL[b.front])
     private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84, 116)
@@ -189,7 +191,7 @@ Belleville patchwork|D9C6A2,C7A98C,B7B9A8,E6D9C2|EFE8DA|4|0|1|1|0|0|0|0|2.2"""
     private fun beside(front: Int, n: Int): Design { val i = KINDS.indexOfLast { it <= front }; val a = KINDS[i]; return ALL[a + (front - a + n) % (KINDS[i + 1] - a)] }
     /** The houses side by side in a wall of length [l]. */
     fun parts(b: SBuilding, i: Int, l: Float): List<Part> { val n = count(l, b.area, b.skin); val out = ArrayList<Part>(n); var a = 0f
-        for (k in 0 until n) { val s = if (n == 1) b.skin else StreetShapes.mix(b.skin, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1 || b.wash >= 0) ALL[b.front] else next(b.front, s)
+        for (k in 0 until n) { val s = if (n == 1) b.skin else StreetShapes.mix(b.skin, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1 || b.wash >= 0) ALL[b.front] else if (b.grand) ALL[named(StreetGrand.name(s))] else next(b.front, s)
             out += Part(a, e, d, if (b.wash >= 0) b.wash else d.walls[s % d.walls.size], s, max(1, ((e - a) / d.cell).roundToInt()), style(d), (StreetShapes.mix(s, i) % 90) * 12f); a = e }
         return out }
     /** Whether the top of a house hides its roof. */

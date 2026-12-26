@@ -18,6 +18,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** Where one may sit, and where beds stand. */ var seats: List<SSpot> = emptyList(); var beds: List<FloatArray> = emptyList()
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
     /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
+    /** Whether a play is on, see StreetStage. */ var play = false
     /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
     /** Stairs to the other storey of the same home: x0, x1, where they begin (y0) and end (y1), how high the storey is, 1 when they go up from here and -1 when they come up to here. */ var stair: FloatArray? = null
     /** Doors within: the hinge's x and y, 1 when the wall runs along x, how far they stand open now. */ var doors: List<FloatArray> = emptyList(); var leaf: SMesh? = null; var slides = false
@@ -48,6 +49,7 @@ internal object StreetRooms {
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
         if (door.b.kind == "mall" && (door.name.isBlank() || door.name == door.b.name)) return StreetMall.make(door, floor, night, luck)
         val food = door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy")
+        if (StreetStage.fits(door, floor)) return StreetStage.room(door, night, luck)
         StreetVenues.kind(door, floor)?.let { return StreetVenues.room(door, it, night) }
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return if (StreetPalace.late(door.b)) StreetPalace.room(door, floor, night, luck) else StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
