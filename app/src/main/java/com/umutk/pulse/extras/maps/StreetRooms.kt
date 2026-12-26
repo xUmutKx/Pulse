@@ -16,6 +16,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** What is written within, on a picture of its own, four in a row. */ val signs: List<SSign> = emptyList(), /** Pieces of the mesh one may leave out when they are behind: x, y, height, reach, first corner, corners; what comes before the first of them is always drawn. */ val pieces: List<FloatArray> = emptyList()) {
     /** Where one may sit, and where beds stand. */ var seats: List<SSpot> = emptyList(); var beds: List<FloatArray> = emptyList()
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
+    /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
     /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
 }
 

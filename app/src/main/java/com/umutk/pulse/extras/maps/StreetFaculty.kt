@@ -85,7 +85,7 @@ internal object StreetFaculty {
         if (open) for (i in 0..3) man(SSpot(w / 2 + (i - 1.5f) * 1.1f, ya - .7f + i % 2 * .5f, i * 80f), SSpot(cx + (i - 1.5f) * .9f, ya + 1f, 0f), SSpot(w * .2f + i * w * .2f, d - 1.6f, 180f))
         // the reception
         val rc = k.at(if (sx < w / 2) w - 2.2f else 2.2f, 2.3f); if (rc.ox in 1.5f..(w - 1.5f) && kotlin.math.abs(rc.ox - sh.lx) > 1.4f) { rc.solid(0f, 0f, 1.9f, .6f, 0f, 1.05f, if (raw) 0xB4B1A9 else BIRCH, if (raw) K.PLASTER else K.WOOD); rc.box(0f, 0f, 2f, .7f, 1.05f, 1.1f, if (raw) ORANGE else 0xF4F2EC, K.WOOD); mark(rc.ox, rc.oy, 2f, .7f); rc.box(.4f, .05f, .45f, .04f, 1.15f, 1.45f, DARK, K.PANEL); if (open) man(SSpot(rc.x(0f, .75f), rc.y(0f, .75f), 180f, 3)) }
-        val house = q.n; sh.close(-1); return SRoom(m, q, who, w, d, floor, floors, 0, sh.panes.toFloatArray(), sh.lx, high, signs = signs).also { it.solid = house; it.seats = sits }
+        val house = q.n; sh.close(-1); return SRoom(m, q, who, w, d, floor, floors, 0, sh.panes.toFloatArray(), sh.lx, high, signs = signs).also { it.solid = house; it.seats = sits; it.hall = floatArrayOf(x0, x1, ya, yb, gz, high, if (way == 2) .035f else .08f) }
     }
 
     /** What is worked on there: small on a table at [z], or large in the middle of the hall. */

@@ -126,6 +126,40 @@ vec3 lampsIn(vec3 p,vec3 R,float g){ float r=uMet.x; vec3 o=vec3(0.0); int a=abo
     if(flr){ R=normalize(R+vec3((dt(vP.xy*0.8).rg-0.5)*0.035,0.0)); } if(sp>0.0){ float fr=0.045+0.70*pow(1.0-nv,5.0); float dirt=flr?0.45+0.75*nz(vP.xy*0.21+0.3).g:0.8; lit+=lampsIn(vP+N*0.02,R,flr?0.045:0.07)*fr*sp*dirt*2.2; }
     if(glow>0.0) lit=mix(lit,c*c*(k==6.0?2.6:0.95),k==6.0?1.0:clamp(glow,0.0,1.0)*(k==4.0?0.55:0.8)); lit=mix(lit,vec3(0.020,0.022,0.024),1.0-exp(-d/210.0)); gl_FragColor=vec4(film(lit),0.0); return; }
 """.trimEnd() + "\n"
+    private val HALL = """// ---- a hall under skylights, two storeys round an open middle: uHall the middle (x0, x1, y0, y1), uHallZ the gallery's height, the roof's, how wide and how deep it all is, uHallW the ribs' half width (0: no such hall)
+uniform vec4 uHall; uniform vec4 uHallZ; uniform float uHallW;
+float side(vec3 a,vec3 b,vec3 N){ float t=acos(clamp(dot(a,b),-0.9999,0.9999)); return dot(cross(a,b),N)*t/max(sin(t),0.001); }
+// how much of the sky in the roof a face at p sees; under the gallery only what its opening lets through
+float skyE(vec3 p,vec3 N){ vec4 o=uHall; if(p.z<uHallZ.x){ float k=(uHallZ.y-p.z)/max(uHallZ.x-p.z,0.05); o.xz=max(o.xz,p.xy+(uHall.xz-p.xy)*k); o.yw=min(o.yw,p.xy+(uHall.yw-p.xy)*k); }
+  if(N.x>0.7) o.x=max(o.x,p.x); if(N.x<-0.7) o.y=min(o.y,p.x); if(N.y>0.7) o.z=max(o.z,p.y); if(N.y<-0.7) o.w=min(o.w,p.y); if(o.y-o.x<0.01||o.w-o.z<0.01) return 0.0; float h=max(uHallZ.y-p.z,0.05);
+  vec3 a=normalize(vec3(o.x-p.x,o.z-p.y,h)); vec3 b=normalize(vec3(o.y-p.x,o.z-p.y,h)); vec3 c=normalize(vec3(o.y-p.x,o.w-p.y,h)); vec3 d=normalize(vec3(o.x-p.x,o.w-p.y,h)); return max(0.0,(side(a,b,N)+side(b,c,N)+side(c,d,N)+side(d,a,N))/6.2832); }
+float inMid(vec2 q,float e){ return smoothstep(uHall.x-e,uHall.x+e,q.x)*smoothstep(uHall.y+e,uHall.y-e,q.x)*smoothstep(uHall.z-e,uHall.z+e,q.y)*smoothstep(uHall.w+e,uHall.w-e,q.y); }
+// the ribs between the panes, as wide as they look from where the light comes
+float ribs(vec2 q,vec2 lean,float e){ vec2 l=uHall.yw-uHall.xz; vec2 s=l/max(vec2(3.0),floor(l/1.7)); vec2 f=abs(fract((q-uHall.xz)/s+0.5)-0.5)*s; vec2 w=min(vec2(uHallW)+abs(lean)*uHallW*1.6,s*0.40); vec2 m=smoothstep(w-e,w+e,f); return m.x*m.y; }
+float sunIn(vec3 p,float px){ if(uSunC.r<0.05) return 0.0; float t=(uHallZ.y-p.z)/uRay.z; if(t<0.02) return 0.0; float e=0.012+t*0.007+px; vec2 q=p.xy+uRay.xy*t; float m=inMid(q,e); if(m<=0.0) return 0.0; if(p.z<uHallZ.x+0.28) m*=inMid(p.xy+uRay.xy*((uHallZ.x+0.28-p.z)/uRay.z),e); return m*ribs(q,uRay.xy/uRay.z,e); }
+vec3 skyTone(){ return mix(mix(vec3(0.90,0.98,1.10),uLow*1.05,0.40),vec3(0.018,0.026,0.050),uWet); }
+vec3 hall(vec3 p,vec3 N){ float day=1.0-uWet; vec3 e=skyTone()*skyE(p,N)*1.30; vec2 od=max(max(uHall.xz-p.xy,p.xy-uHall.yw),0.0); float near0=exp(-length(od)/3.0); bool low=p.z<uHallZ.x+0.02;
+  // what the lit floor and the walls give back, warmer than the sky
+  e+=vec3(1.0,0.90,0.78)*(0.055+(low?0.20*near0:0.23))*(0.62+0.38*max(0.0,-N.z)+0.22*abs(N.y)+0.10*N.x)*(day*0.92+0.08)*(1.0+0.22*uSunC.r*step(0.05,uSunC.r));
+  vec2 g=uHall.xz; if(low){ float zl=uHallZ.x-0.42; float y0=1.0; float y1=uHallZ.w-1.0; e+=vec3(1.0,0.76,0.48)*(tube(p,N,g.x*0.5,zl,y0,y1)+tube(p,N,uHallZ.z-g.x*0.5,zl,y0,y1))*(0.34+0.30*uWet); }
+  // the lamps like bells: a warm round of light under each
+  vec2 l=uHall.yw-uHall.xz; vec2 n=max(vec2(2.0),floor(l/5.0+0.5)); vec2 c=l/n; vec2 i0=floor((p.xy-uHall.xz)/c-0.5); for(int a=0;a<2;a++) for(int b=0;b<2;b++){ vec2 i=clamp(i0+vec2(float(a),float(b)),vec2(0.0),n-1.0); vec3 q=vec3(uHall.xz+(i+0.5)*c,4.88+mod(i.x+i.y,2.0)*0.5); vec3 v=q-p; float dn=v.z/max(length(v),0.05); e+=vec3(1.0,0.70,0.40)*bulb(p,N,q)*smoothstep(0.22,0.62,dn)*(1.5+3.6*uWet); }
+  if(!low) e+=vec3(1.0,0.72,0.44)*0.16*uWet;
+  // darker where walls and floor meet, and round the feet of the columns
+  vec2 wd=min(p.xy,uHallZ.zw-p.xy); float ao=1.0; if(abs(N.z)>0.7) ao*=0.55+0.45*smoothstep(0.0,0.9,min(wd.x,wd.y)); else ao*=0.70+0.30*smoothstep(0.0,0.8,p.z); if(N.z<-0.7) ao*=0.80; if(low&&N.z<0.7) ao*=0.78+0.22*smoothstep(0.0,0.7,uHallZ.x-p.z);
+  if(N.z>0.7&&p.z<0.1){ vec2 k=(p.xy-uHall.xz)/c; vec2 r=clamp(floor(k+0.5),vec2(0.0),n); if(r.x<0.5||r.x>n.x-0.5||r.y<0.5||r.y>n.y-0.5){ float o=length((k-r)*c)-0.22; ao*=0.45+0.55*smoothstep(-0.05,0.65,o); } }
+  return e*ao; }
+// what a polished floor shows along R
+vec3 hallIn(vec3 p,vec3 R,float g){ if(R.z<0.02) return vec3(0.12); float t=(uHallZ.x-p.z)/R.z; vec2 q=p.xy+R.xy*t; float m=inMid(q,0.10+g*t); vec3 o=vec3(0.13,0.12,0.11)*(1.0-0.75*uWet); float x=min(abs(q.x-uHall.x*0.5),abs(q.x-uHallZ.z+uHall.x*0.5)); float w=0.10+g*t; o+=vec3(1.0,0.76,0.48)*smoothstep(0.75+w,0.75-w,x)*0.8; if(m<=0.0) return o; t=(uHallZ.y-p.z)/R.z; q=p.xy+R.xy*t; float e=0.03+g*t; float s=inMid(q,e*2.0); vec3 up=mix(vec3(0.30,0.28,0.26)*(1.0-0.8*uWet),skyTone()*1.7*mix(0.45,1.0,ribs(q,R.xy/R.z,e)),s); return mix(o,up,m); }
+""".trimStart()
+    private val HALL_LIT = """  if(uHallW>0.0){ float dv=length(uEye-vP); bool flr=N.z>0.9&&vP.z<0.05&&(k==27.0||k==93.0||k==1.0); if(k==1.0) c*=0.94+0.10*nz(vec2(dot(vP.xy,vec2(N.y+N.z,N.x)),vP.z+vP.y*N.z)*0.23).r; if(flr){ vec4 gr=dt(vP.xy*1.7); c*=0.90+0.20*gr.r; }
+    vec3 alb=c*(0.06+0.88*c); vec3 q=vP+N*0.012; vec3 lit=alb*hall(q,N)*mix(1.38,1.75,uWet)*(vP.z>uHallZ.y-0.6&&N.z<0.7?0.62:1.0); float nl=dot(N,uRay); if(nl>0.0) lit+=alb*uSunC*sunIn(q,dv*0.0015)*nl*1.25; if(uSunC.r>0.05) lit+=alb*uSunC*beam(q)*max(0.10,nl)*0.95;
+    float nv=max(0.0,dot(V,N)); vec3 R=reflect(-V,N); float sp=flr?1.0:k==5.0||k==16.0||k>20.2&&k<20.8?0.55:k==18.0?0.30:0.0; if(sp>0.0){ if(flr) R=normalize(R+vec3((dt(vP.xy*0.9).rg-0.5)*0.030,0.0)); float fr=0.045+0.62*pow(1.0-nv,5.0); lit+=(R.z>0.0?hallIn(q,R,flr?0.05:0.10):alb*0.5)*fr*sp*(flr?0.55+0.55*nz(vP.xy*0.19).g:0.8)*1.35; }
+    if(k>119.5&&k<140.0){ float fr=pow(1.0-nv,3.0); lit+=(alb*0.6+0.02)*fr*(0.5+0.5*N.z)*(1.0-0.6*uWet); }
+    // dust in the sun's beams
+    if(uFine>0.5&&uSunC.r>0.05){ vec3 st=(vP-uEye)*min(1.0,22.0/max(dv,0.1))/7.0; vec3 at=uEye+st*h1(gl_FragCoord.xy*0.37+0.7); float s=0.0; for(int i=0;i<7;i++){ s+=sunIn(at,0.10); at+=st; } lit+=uSunC*s/7.0*min(dv,22.0)*0.0042; }
+    if(glow>0.0) lit=mix(lit,c*c*(k==6.0?2.3:0.95),k==6.0?1.0:clamp(glow,0.0,1.0)*(k==4.0?0.55:0.8)); gl_FragColor=vec4(film(lit),0.0); return; }
+""".trimEnd() + "\n"
     /** Scanned surfaces (brick, stone, marble, granite, plaster, paving, asphalt; ambientCG, CC0) laid over what is drawn from numbers, each with its own relief: eight in an atlas of four by two (map3d/albedo.jpg, normal.jpg). */
     val FS = """
 #ifdef GL_OES_standard_derivatives
@@ -142,7 +176,7 @@ varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4
 // the way from this point to the sun, followed out through the windows of the room
 float beam(vec3 p){ float s=0.0; for(int i=0;i<8;i++){ if(float(i)>=uPanes) break; vec4 w=uPane[i]; float t=w.x>0.5?(w.y-p.y)/uRay.y:(w.y-p.x)/uRay.x; if(t<0.02||t>40.0) continue; vec3 q=p+uRay*t; float a=w.x>0.5?q.x:q.y; float e=0.012+t*0.010; float m=smoothstep(w.z-e,w.z+e,a)*smoothstep(w.w+e,w.w-e,a)*smoothstep(uPaneZ[i].x-e,uPaneZ[i].x+e,q.z)*smoothstep(uPaneZ[i].y+e,uPaneZ[i].y-e,q.z); float b=abs(a-(w.z+w.w)*0.5); m*=smoothstep(0.018,0.018+e*1.4,b); s=max(s,m); } return s; }
 vec4 nz(vec2 p){ return texture2D(uNoi,p); }
-${METRO}uniform sampler2D uScan; uniform sampler2D uShop; uniform sampler2D uPhA; uniform sampler2D uPhN; uniform float uPhoto; vec3 gPx; vec3 gPy;
+${METRO}${HALL}uniform sampler2D uScan; uniform sampler2D uShop; uniform sampler2D uPhA; uniform sampler2D uPhN; uniform float uPhoto; vec3 gPx; vec3 gPy;
 // the scanned surface id at this place, one picture being size metres wide: its colour, the face bent by its relief, and how much of it shows (none far off)
 float surf(float id,float size,vec3 n,out vec3 col,out vec3 bent){ col=vec3(0.5); bent=n;
 #if defined(GL_EXT_shader_texture_lod) && defined(GL_OES_standard_derivatives)
@@ -521,7 +555,7 @@ void main(){
     if(N.z>0.9&&lz<0.06){ // the polished floor carries the lamps and the shops
       vec3 rf=reflect(-V,N); float fr=0.05+0.75*pow(1.0-max(0.0,dot(V,N)),4.0); vec2 q=vP.xy+rf.xy/max(rf.z,0.05)*4.5; vec3 t; float dd; float sh=shopAt(q,st,t,dd); vec2 w=abs(vec2(min(abs(q.x-11.5),abs(q.x-32.5)),(fract((q.y-5.0)/3.2+0.5)-0.5)*3.2)); float lamp=smoothstep(0.55,0.12,max(w.x,w.y))*step(9.0,q.x)*step(q.x,35.0); vec2 q2=vP.xy+rf.xy/max(length(rf.xy),0.05)*min(14.0,1.6/max(rf.z,0.05)); vec3 t2; float d2; float s2=shopAt(q2,st,t2,d2); vec3 rl=vec3(1.0,0.92,0.78)*lamp*1.6+(d2>0.0&&q2.y>9.0?t2*s2*0.55:vec3(0.10)); lit+=rl*fr*(0.75+0.25*nz(vP.xy*0.6).r); }
     c=mix(lit,c*(k==4.0?1.25:1.35),glow); if(k==6.0&&vC.b<0.5) c*=1.0; gl_FragColor=vec4(tone(c),0.0); return; }
-$METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from the side, corners darker
+$METRO_LIT$HALL_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from the side, corners darker
     float l=0.84+0.17*N.z+0.16*N.x+0.10*N.y; if(N.z<-0.5) l=0.90; float lz=uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z; if(abs(N.z)<0.3) l*=0.90+0.13*smoothstep(3.0,1.2,lz); l*=0.80+0.20*clamp((uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z)/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*0.85; lit+=c*uSunC*0.05; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } if(N.z>0.9&&lz<0.03&&k!=16.0){ float fr=pow(1.0-max(0.0,dot(V,N)),3.0); lit=lit*(1.0-0.25*fr)+mix(vec3(0.42,0.38,0.33),uLow,0.3)*fr*0.55; } if(k==121.0||k==116.0) lit*=1.06; if(k>129.5){ float nv=max(0.0,dot(N,V)); float fr=pow(1.0-nv,3.0); vec3 lc=mix(vec3(1.0),vec3(1.12,0.98,0.80),uWet); float a1=pow(max(0.0,dot(N,normalize(V+vec3(0.35,0.20,1.0)))),dex); float a2=pow(max(0.0,dot(N,normalize(V+vec3(-0.6,-0.3,0.55)))),dex); lit*=1.0+0.10*N.z; lit+=lc*(a1*0.85+a2*0.35)*dgl*0.62; lit+=(c*0.5+0.10)*fr*dfz*0.75; if(dsk>0.0) lit+=c*vec3(0.55,0.20,0.14)*fr*0.40*dsk; if(k==132.0) lit+=(c*0.9+0.12)*max(dmt,0.0)*lc*1.4; if(k==134.0||dmt<-0.5){ vec3 rf=reflect(-V,N); float e=smoothstep(-0.25,0.85,rf.z)*0.85+0.18*step(0.35,fract(atan(rf.y,rf.x)*1.6)); lit=k==134.0?c*lc*(0.04+0.62*e*e):lit+lc*e*(0.05+0.35*fr); } }
     c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
 #endif
