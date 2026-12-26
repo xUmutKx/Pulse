@@ -229,7 +229,7 @@ fun PowerampApp(
                         translationX = blendSlide + i * blendW * 1.04f
                         val k = if (blendW > 0f) (1f - kotlin.math.abs(translationX) / blendW * .06f).coerceIn(.9f, 1f) else 1f
                         scaleX = k; scaleY = k
-                    }) { BlendedCover(art, PowerampPrefs.blendBlur(ctx), sharp = now) }
+                    }) { BlendedCover(art, PowerampPrefs.blendBlur(ctx), sharp = now, foot = with(androidx.compose.ui.platform.LocalDensity.current) { tabsH.toDp() }) }
                 }
                 if (now && blendW > 0f && blendSlide > .5f) artPrev?.let { page(it, -1) }
                 if (now && blendW > 0f && blendSlide < -.5f) artNext?.let { page(it, 1) }
@@ -404,7 +404,7 @@ private fun SearchGated(library: List<Track>, current: Track?, style: PowerampSt
  * on as the same colours (no seam, no second picture to match). The sharp cover fades out over that; the foot gets darker slowly, so the text lies on it, with no step at the cover's edge.
  */
 @Composable
-private fun BlendedCover(cv: androidx.compose.ui.graphics.ImageBitmap, blurDp: Int, sharp: Boolean = true) {
+private fun BlendedCover(cv: androidx.compose.ui.graphics.ImageBitmap, blurDp: Int, sharp: Boolean = true, /** The height of the tabs under the page. */ foot: androidx.compose.ui.unit.Dp = 0.dp) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // a wide window or an upright tablet: the player keeps its cover square smaller (left, or centred on top); the blurred picture fills the screen
         // and the sharp cover sits where the player's square is, instead of one screen-wide square that hid the buttons
@@ -413,10 +413,12 @@ private fun BlendedCover(cv: androidx.compose.ui.graphics.ImageBitmap, blurDp: I
             val wide = maxWidth > maxHeight * 1.05f
             Image(cv, null, Modifier.fillMaxSize().blur(blurDp.dp), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (sharp) .45f else .6f)))
-            if (sharp) Image(cv, null,
-                (if (wide) Modifier.align(Alignment.CenterStart).padding(start = 13.dp) else Modifier.align(Alignment.TopCenter).padding(top = 13.dp))
-                    .size(side + 16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
-                contentScale = ContentScale.Crop)
+            // measured in the very space the player's page has (inside the system bars, above the tabs), so the cover lies exactly under its star, lyrics and menu buttons
+            if (sharp) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = foot)) {
+                val own = playerCoverSide(maxWidth, maxHeight)
+                Image(cv, null, (if (maxWidth > maxHeight * 1.05f) Modifier.align(Alignment.CenterStart).padding(start = 13.dp) else Modifier.align(Alignment.TopCenter).padding(top = 13.dp))
+                    .size(own + 16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
+            }
             return@BoxWithConstraints
         }
         val coverBottom = (maxWidth / maxHeight).coerceIn(0.05f, 1f)

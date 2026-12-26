@@ -658,9 +658,11 @@ fun YtxTubeApp() {
     val isTabletOrTv = TvMode.isTv || LocalConfiguration.current.smallestScreenWidthDp >= 600
 
     val fullscreenBeforePip = remember { mutableStateOf(false) }
+    // which way up the phone is counts in the very same frame: told a moment later, the upright page was drawn squeezed into the sideways screen (and the other way round) for an instant
+    val sideways = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && !isTabletOrTv && !(android.os.Build.VERSION.SDK_INT >= 24 && activity.isInMultiWindowMode)
+    val wasSideways = remember { booleanArrayOf(sideways) }
     val showFullscreen = if (pip.active) fullscreenBeforePip.value
-        else if (isTabletOrTv) (playerOpen && (player.fullscreen || player.portraitFullscreen) && !player.isMusicMode)
-        else (playerOpen && (player.fullscreen || player.portraitFullscreen) && !player.isMusicMode)
+        else playerOpen && !player.isMusicMode && (player.portraitFullscreen || sideways || player.fullscreen && !(wasSideways[0] && !sideways && !isTabletOrTv))
     SideEffect { if (!pip.active) fullscreenBeforePip.value = showFullscreen }
     LaunchedEffect(showFullscreen) { player.fullscreen = showFullscreen }
     SystemBarsHidden(showFullscreen || player.cinemaMode)
@@ -689,6 +691,7 @@ fun YtxTubeApp() {
     // and turned upright again it leaves it, like YouTube; tablets, TVs and the picture-in-picture window keep their own layout
     val landscapeNow = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     LaunchedEffect(landscapeNow) {
+        wasSideways[0] = sideways
         if (isTabletOrTv || pip.active || activity.isInPictureInPictureMode) return@LaunchedEffect
         if (landscapeNow) {
             if (playerOpen && !player.isMusicMode && !player.fullscreen) player.fullscreen = true

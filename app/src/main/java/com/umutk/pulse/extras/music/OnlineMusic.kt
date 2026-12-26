@@ -249,7 +249,7 @@ object OnlineMusic {
      * Plays [list] from [index] in the music player itself (its engine, its queue, its notification, whichever look is on): nothing else opens.
      * The tapped song starts first; the next ones are found in the background and join the queue as they are ready.
      */
-    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false): Boolean {
+    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false, /** An address already found (YTXTube's own, when the song comes from there). */ ready: String? = null, fromMs: Int = 0): Boolean {
         val h = list.getOrNull(index) ?: return false
         ytInit(ctx)
         radioJob?.cancel()
@@ -257,15 +257,15 @@ object OnlineMusic {
         val seedId = try { withContext(Dispatchers.IO) { idOf(ctx, h) } ?: idOf(ctx, h) } catch (e: Throwable) { null }
         if (seedId == null) { loading.value = null; failed.value = h.title; return false }
         // a song kept on the phone starts from there
-        val first = kept(ctx, seedId) ?: streamUrlRetry(seedId)
+        val first = kept(ctx, seedId) ?: ready ?: streamUrlRetry(seedId)
         if (first == null) { loading.value = null; failed.value = h.title; return false }
         val engine = MusicPlayerEngine.get(ctx)
-        withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, first, seedId)), 0) }
+        withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, first, seedId)), 0); if (fromMs > 0) engine.seekTo(fromMs) }
         // the song may still not start (an address that has expired, a stall): after a few seconds it is asked again once with a fresh address
-        val started = kotlinx.coroutines.withTimeoutOrNull(9_000L) { engine.state.first { it.isPlaying } } != null
+        val started = kotlinx.coroutines.withTimeoutOrNull(if (ready != null) 5_000L else 9_000L) { engine.state.first { it.isPlaying } } != null
         if (!started && engine.state.value.current?.path == first) {
             runCatching { com.umutk.pulse.extras.ytx.StreamCache.invalidate(seedId) }
-            streamUrlRetry(seedId)?.takeIf { it != first }?.let { again -> withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, again, seedId)), 0) } }
+            streamUrlRetry(seedId)?.takeIf { it != first }?.let { again -> withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, again, seedId)), 0); if (fromMs > 0) engine.seekTo(fromMs) } }
         }
         loading.value = null
         // the radio runs from the first song on (it fills the queue behind the rest of the list and goes on for as long as online songs play)
@@ -324,11 +324,12 @@ object OnlineMusic {
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
     private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
-    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false) {
+    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false, ready: String? = null, fromMs: Int = 0, begun: () -> Unit = {}) {
         val app = ctx.applicationContext
         playScope.launch {
-            val ok = runCatching { playHere(app, list, index, max, similar) }.getOrDefault(false)
+            val ok = runCatching { playHere(app, list, index, max, similar, ready, fromMs) }.getOrDefault(false)
             loading.value = null
+            begun()
             if (!ok) list.getOrNull(index)?.let { runCatching { play(app, it) } }
         }
     }

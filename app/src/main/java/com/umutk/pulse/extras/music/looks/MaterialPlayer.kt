@@ -491,8 +491,11 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                 // the keyboard (or anything else) can shrink this sheet's own height without changing its width; the cover's side follows
                 // the smaller of the two, so title, slider and the transport row always keep their own room below it instead of being
                 // pushed under a cover that stayed full width
-                val coverSide = minOf(maxWidth - 48.dp, (maxHeight - 345.dp).coerceAtLeast(120.dp))
-                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // a phone on its side is lower than all of this together: everything is drawn smaller by one measure, so the buttons and the queue stay on the screen
+                val own = androidx.compose.ui.platform.LocalDensity.current
+                val fit = (maxHeight / 545.dp).coerceIn(.5f, 1f)
+                val coverSide = minOf(maxWidth / fit - 48.dp, (maxHeight / fit - 345.dp).coerceAtLeast(120.dp))
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(own.density * fit, own.fontScale)) { Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TXT, modifier = Modifier.size(36.dp).clickable { showQueue = false; showNow = false })
                         Spacer(Modifier.weight(1f))
@@ -592,7 +595,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         Text(st.queue.getOrNull(nextIdx)?.shown().orEmpty(), color = SUB, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
                         Icon(if (showQueue) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.size(20.dp))
                     }
-                }
+                } }
             }
         }
     }

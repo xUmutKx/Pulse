@@ -3,9 +3,6 @@ package com.umutk.pulse.extras.music
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * "Open as Music" from a video of YTXTube (which runs in its own process): the song is played in Pulse's music player, as one of YouTube Music's (its audio stream, its
@@ -17,11 +14,13 @@ class OpenAsMusicReceiver : BroadcastReceiver() {
         val hit = OnlineMusic.Hit(i.getStringExtra("title").orEmpty(), i.getStringExtra("channel").orEmpty().replace(" - Topic", "", true).trim(), i.getStringExtra("thumb"), "yt", id)
         // written into the music player's online history at once, whether or not the song starts
         runCatching { OnlineHistory.record(ctx.applicationContext, id, hit.title, hit.artist, hit.thumb) }
+        // it is started in the music player's own scope: tied to this broadcast, a slow line ran out of the broadcast's time and the song never came.
+        // the broadcast itself is let go after a few seconds at the latest (the music page is on the screen by then and keeps the process alive)
         val pending = goAsync()
-        CoroutineScope(Dispatchers.Main).launch {
-            runCatching { OnlineMusic.playHere(ctx.applicationContext, listOf(hit), 0) }
-            pending.finish()
-        }
+        var done = false
+        fun finish() { if (!done) { done = true; runCatching { pending.finish() } } }
+        OnlineMusic.start(ctx.applicationContext, listOf(hit), 0, ready = i.getStringExtra("audio")?.takeIf { it.startsWith("http") }, fromMs = i.getIntExtra("at", 0), begun = { finish() })
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish() }, 7_000)
     }
 
     companion object {

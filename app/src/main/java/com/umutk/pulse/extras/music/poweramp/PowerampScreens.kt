@@ -414,8 +414,8 @@ fun NowPlayingScreen(
                     ) }
                 }
             }
-        }) {
-            Spacer(Modifier.height(20.dp))
+        }) { FitDown(wide, maxHeight - 28.dp) {
+            Spacer(Modifier.height(if (wide) 4.dp else 20.dp))
             // the artist / album line's long press runs the action picked in settings (PowerampLineAction)
             val effectsNow by rememberUpdatedState(onOpenEffects)
             var sleepOpen by remember { mutableStateOf(false) }
@@ -575,7 +575,7 @@ fun NowPlayingScreen(
                     Text(text, color = style.textDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (wide) 2.dp else 8.dp)) }
             // suggested songs and artists, back at the bottom of the page
             suggestions?.invoke()
         }
@@ -584,13 +584,26 @@ fun NowPlayingScreen(
 
 /** The side of the player's cover square for a window of this size (PowerampApp draws the blended cover at the same place). */
 internal fun playerCoverSide(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
-    if (w > h * 1.05f) minOf(h - 42.dp - 64.dp, w * .40f) else minOf(w - 26.dp, h * .5f)
+    if (w > h * 1.05f) minOf(h - 42.dp, w * .40f) else minOf(w - 26.dp, h * .5f)
+
+/** On its side a phone is lower than the title, the buttons and the wave are together: they are all drawn smaller by the same measure, so that nothing is cut off. */
+@Composable
+private fun FitDown(on: Boolean, high: androidx.compose.ui.unit.Dp, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    if (!on) { Column(Modifier.fillMaxWidth()) { content() }; return }
+    val own = androidx.compose.ui.platform.LocalDensity.current
+    // how high it all is at full size, in dp: a good guess first, then what it turned out to be
+    var tall by remember { androidx.compose.runtime.mutableFloatStateOf(372f) }
+    val k = (high.value / tall).coerceIn(.45f, 1f)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(own.density * k, own.fontScale)) {
+        Column(Modifier.fillMaxWidth().onGloballyPositioned { c -> val t = c.size.height / (own.density * k); if (t > 60f && kotlin.math.abs(t - tall) > 3f) tall = t }) { content() }
+    }
+}
 
 /** The player page's frame: cover at the left and the rest at the right on a wide window, else the cover on top, centred. */
 @Composable
 private fun PlayerFrame(wide: Boolean, side: androidx.compose.ui.unit.Dp, cover: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    // on its side the page keeps the bottom bar's height free (the transport and the wave ran under it) and the cover stays in its own square (it reached under the title)
-    if (wide) Row(Modifier.fillMaxSize().padding(start = 13.dp, end = 13.dp, top = 13.dp, bottom = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    // the bottom bar has its own place under this page; the cover stays in its own square (it reached under the title)
+    if (wide) Row(Modifier.fillMaxSize().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(start = 8.dp).width(side).clipToBounds()) { cover() }
         Spacer(Modifier.width(34.dp))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.Center) { rest() }

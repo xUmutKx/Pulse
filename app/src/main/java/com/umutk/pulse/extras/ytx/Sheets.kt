@@ -76,8 +76,9 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
         add(SheetAction("add", com.umutk.pulse.tr("Queue", "Kuyruğa ekle")) { player.addToQueue(video); onDismiss() })
         add(SheetAction("music", com.umutk.pulse.tr("Music player", "Müzik çalar")) {
             // the video stops here, so the song isn't heard twice (once in each player)
+            val at = if (player.current?.id == video.id) player.controller?.currentPosition ?: 0L else 0L
             player.handOffToMusic()
-            openInMusicPlayer(context, video)
+            openInMusicPlayer(context, video, at)
             player.actionMessage = "Playing in the music player"
             onDismiss()
         })
@@ -465,13 +466,16 @@ fun SubtitlesSheet(
 
 
 /** The video plays as a song in Pulse's music player (main process, handed over in a broadcast) and the music player opens on it. */
-fun openInMusicPlayer(context: android.content.Context, video: VideoItem) {
+fun openInMusicPlayer(context: android.content.Context, video: VideoItem, atMs: Long = 0L) {
     // the song goes into the history here too (it plays in the music player, so YTXTube's player never wrote it down)
     runCatching { RecentMusic.record(video); WatchedLog.record(video) }
     runCatching {
         context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
             .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title)
-            .putExtra("channel", video.channel).putExtra("thumb", video.thumbnail))
+            .putExtra("channel", video.channel).putExtra("thumb", video.thumbnail)
+            // the sound's address is known here already: the music player starts at once and at the same second, without asking YouTube again
+            .putExtra("audio", StreamCache.get(video.id)?.let { runCatching { StreamSelection.selectAudio(it)?.content }.getOrNull() }).putExtra("at", atMs.toInt())
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
     }
     // the video window must not stay: auto picture-in-picture is turned off before leaving, and an open window is closed
     runCatching {

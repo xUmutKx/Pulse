@@ -690,8 +690,9 @@ private fun PlayerActions(state: PlayerState) {
                 shape = RoundedCornerShape(18.dp),
                 description = "Open in the music player",
             ) {
+                val at = state.controller?.currentPosition ?: 0L
                 state.handOffToMusic()
-                openInMusicPlayer(context, item)
+                openInMusicPlayer(context, item, at)
             }
             ActionPill(
                 icon = Icons.Rounded.Share,
