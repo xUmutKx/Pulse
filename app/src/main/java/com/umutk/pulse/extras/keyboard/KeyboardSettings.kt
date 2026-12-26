@@ -1456,7 +1456,15 @@ private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { fa
 private class KbSearchHit(val title: String, val sub: String, val on: Boolean, val row: (@Composable () -> Unit)? = null, val onChange: (Boolean) -> Unit = {})
 /** Letters without their marks, spaces and case: "deadzone" finds "Dead zone", "olu bolge" finds "Ölü bölge". */
 private fun plain(s: String) = buildString { s.lowercase(java.util.Locale.ROOT).forEach { c -> when (c) { ' ', '-', '\u0307' -> {}; 'ı' -> append('i'); 'ö' -> append('o'); 'ü' -> append('u'); 'ş' -> append('s'); 'ç' -> append('c'); 'ğ' -> append('g'); else -> append(c) } } }
-private fun found(text: String, q: String) = plain(text).contains(plain(q))
+private fun found(text: String, q: String): Boolean {
+    val t = plain(text); val k = plain(q); if (k in t) return true
+    // a slip in what is looked for ("sead zone") still finds it
+    if (k.length < 5) return false
+    val most = if (k.length >= 9) 2 else 1
+    var row = IntArray(t.length + 1)
+    for (i in k.indices) { val next = IntArray(t.length + 1); next[0] = i + 1; for (j in 1..t.length) next[j] = minOf(next[j - 1] + 1, row[j] + 1, row[j - 1] + if (k[i] == t[j - 1]) 0 else 1); row = next }
+    return row.min() <= most
+}
 
 /** A named slider with its value; the settings search finds it by its English or its Turkish name and shows the slider itself. */
 @Composable

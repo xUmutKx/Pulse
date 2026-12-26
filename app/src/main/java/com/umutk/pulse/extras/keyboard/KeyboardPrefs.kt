@@ -76,7 +76,7 @@ object KeyboardPrefs {
     fun proRowAt(land: Boolean) = if (land) landProRow else proRow
     fun numberRowAt(land: Boolean) = if (land) landNumberRow else numberRow
     /** A typed word this much like a known word (percent, letters that match) is corrected on its own. */
-    var autoRatio by mutableStateOf(70)
+    var autoRatio by mutableStateOf(60)
     /** A typed word at least this much like a word of the dictionary (percent) is taken as a form of that word (a known word) when it is learned; below it, a near miss is a slip. */
     var dictMatch by mutableStateOf(85)
     /** How far an automatic correction may reach: 0 modest, 1 normal, 2 aggressive, 3 very aggressive. */
@@ -427,6 +427,8 @@ object KeyboardPrefs {
         if (p.getInt("ratioVer", 0) < 3) { if (autoRatio == 70) autoRatio = 75; p.edit().putInt("autoRatio", autoRatio).putInt("ratioVer", 3).apply() }
         // the next word is corrected at 70% again (75 mended too eagerly)
         if (p.getInt("ratioVer", 0) < 4) { if (autoRatio == 75) autoRatio = 70; neural = false; p.edit().putInt("autoRatio", autoRatio).putBoolean("neural", false).putInt("ratioVer", 4).apply() }
+        // 60% alike is enough for a word no list knows (70 left most of them as typed)
+        if (p.getInt("ratioVer", 0) < 5) { autoRatio = 60; p.edit().putInt("autoRatio", 60).putInt("ratioVer", 5).apply() }
         // the side room: portrait 0 and sideways 48 dp by default (one value served both before); the keyboard a little lower by default
         if (p.getInt("sideVer", 0) < 1) {
             if (sidePad == 2) sidePad = 0
@@ -705,7 +707,7 @@ object KeyboardPrefs {
     fun factoryReset(c: Context) {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
         loaded = false
-        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; proRow = false; proRow2 = false; heightPct = 104; landHeightPct = 120; landProRow = false; samProRow = false; landNumberRow = true; autoRatio = 70; dictMatch = 85; autoLevel = 1; sidePad = 0; landSidePad = 48; landCutPct = 100; switchAccent = 0xFFFFFFFF.toInt(); bottomPad = 0; keyGap = 3; compact = false; compactPct = 66; emojiRight = false; emojiFull = true; modeShrink = 15; commaShrink = 10; oneHand = "off"; langs = "tr,en"
+        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; proRow = false; proRow2 = false; heightPct = 104; landHeightPct = 120; landProRow = false; samProRow = false; landNumberRow = true; autoRatio = 60; dictMatch = 85; autoLevel = 1; sidePad = 0; landSidePad = 48; landCutPct = 100; switchAccent = 0xFFFFFFFF.toInt(); bottomPad = 0; keyGap = 3; compact = false; compactPct = 66; emojiRight = false; emojiFull = true; modeShrink = 15; commaShrink = 10; oneHand = "off"; langs = "tr,en"
         numberRow = false; arrows = false; emojiKey = true; bottomKey = "emoji"; largeText = false; keyPopups = false; longPressSymbols = true; spaceLabel = true; keyHoldShortcuts = emptyMap(); mergeClipPrefixes = true
         suggestions = true; autocorrect = true; undoOnBackspace = true; quickPrediction = false; quickPeriod = true; autoCap = true; autoSpace = true
         numEnter = "enter"; numPadTools = true; cursorControl = true; cursorSens = 100; spaceDead = 18; keyDead = 24; holdMs = 0; emojiCtrl = 10; splitOn = true; splitMin = 4; quickDelete = true; emojiPredictions = true; learn = true; learnMode = 3; autoLang = true; glide = true; flick = true; corners = false; cornerShortcuts = emptyMap(); anim = true; smooth = false; autoSmoothVideo = true; videoPlaying = false; cornerHints = true; circleGestures = false; multiTap = false; ringPad = false; ringExtra = false; fileSuggest = false; proRow = true; proKeys = ExtraKeys.DEFAULT; proBottom = true; editRow = false; editKeys = "selectAll,copy,paste,undo,redo"; editAt = "bottom"; proIcons = true; split = false; floating = false; floatX = .5f; floatY = 0f; menuItems = ExtraKeys.DEFAULT_MENU; toolbarItems = ExtraKeys.DEFAULT_TOOLBAR; haptic = true; bright = 100; bottomBright = 100; topBright = 100; bottomShift = false; dirLayout = false; keyFx = 0; boardFx = 0; motionFx = 0; pressFx = 0; fxColor = 0; fxSpeed = 100; soundKind = 0; rgb = 0; hapticMs = 8; sound = false

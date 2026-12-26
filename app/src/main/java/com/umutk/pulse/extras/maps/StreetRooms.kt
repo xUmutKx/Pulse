@@ -51,6 +51,7 @@ internal object StreetRooms {
         StreetVenues.kind(door, floor)?.let { return StreetVenues.room(door, it, night) }
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
+        if (door.kind == "church") return StreetNave.room(door, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         if (door.kind == "school" && door.b.area > 90f) return StreetCampus.make(door, floor, night, luck)
         if (door.kind == "home" && StreetHomes.flight(door, floor) != 0) return StreetHomes.make(door, floor, night, luck)

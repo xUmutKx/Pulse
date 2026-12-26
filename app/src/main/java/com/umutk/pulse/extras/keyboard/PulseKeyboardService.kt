@@ -108,6 +108,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var quickClip: String? = null
     /** Words corrected in the last minutes (what was typed, when): typed again, they are learned instead of corrected twice. */
     private val recentFixed = LinkedHashMap<String, Long>()
+    /** What each of those words became. */
+    private val recentTo = HashMap<String, String>()
+    /** The person means [lw]: it was mended a moment ago, the mended word was taken out again, and the same letters were typed once more. The mended word still
+     *  standing there says the opposite: the same slip was made twice, and is mended twice (it used to be learned as a word, and nothing mended it from then on). */
+    private fun means(lw: String): Boolean {
+        val at = recentFixed[lw] ?: return false
+        if (SystemClock.uptimeMillis() - at > 60_000L) return false
+        val to = recentTo[lw] ?: return false
+        val before = currentInputConnection?.getTextBeforeCursor(200, 0)?.toString() ?: return false
+        return before.length > lw.length && !before.contains(to, true)
+    }
     /** The rhythm of the word being typed (WM Keyboard's KeystrokeTiming): slow, careful letters are a word meant as it is. */
     private val rhythm = KeystrokeTiming()
 
@@ -117,12 +128,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      */
     private fun hybridCount(made: Boolean) {
         val sp = getSharedPreferences("pulse_kb_hybrid", MODE_PRIVATE)
-        var m = sp.getInt("made", 0); var u = sp.getInt("undone", 0)
+        var m = sp.getInt("made2", 0); var u = sp.getInt("undone2", 0)
         if (made) m++ else u++
         if (m > 200) { m /= 2; u /= 2 }
-        sp.edit().putInt("made", m).putInt("undone", u).apply()
+        sp.edit().putInt("made2", m).putInt("undone2", u).apply()
     }
-    private fun hybridStrict(): Boolean { val sp = getSharedPreferences("pulse_kb_hybrid", MODE_PRIVATE); val m = sp.getInt("made", 0); return m >= 20 && sp.getInt("undone", 0) * 10 > m }
+    private fun hybridStrict(): Boolean { val sp = getSharedPreferences("pulse_kb_hybrid", MODE_PRIVATE); val m = sp.getInt("made2", 0); return m >= 40 && sp.getInt("undone2", 0) * 3 > m }
     private fun editDistance(a: String, b: String): Int {
         val d = IntArray(b.length + 1) { it }
         for (i in 1..a.length) { var prev = d[0]; d[0] = i; for (j in 1..b.length) { val tmp = d[j]; d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1); prev = tmp } }
@@ -2270,8 +2281,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (correct && KeyboardPrefs.hybridFix && KeyboardPrefs.autocorrect && !inAddr && !st.plain && !urlNow()) t = hybridDecide(typed, t, slotWords)
         // the same word typed again soon after it was corrected: the person means it, so it is learned as a word and left alone from now on
         if (correct && t != null && !t.equals(typed, true) && typed.length >= 2 && typed.none { it.isDigit() }) {
-            val lk = typed.lowercase(lang.locale); val at = recentFixed[lk]
-            if (at != null && SystemClock.uptimeMillis() - at < 300_000L) {
+            val lk = typed.lowercase(lang.locale)
+            if (means(lk)) {
                 recentFixed.remove(lk); t = null
                 if (KeyboardPrefs.learn && !st.incognito) KeyboardDictionary.learnWord(typed, 4)
             }
@@ -2304,7 +2315,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
             }
         }
-        if (correct && out != typed && !out.equals(typed, true)) { hybridCount(true); recentFixed[typed.lowercase(lang.locale)] = SystemClock.uptimeMillis(); if (recentFixed.size > 40) recentFixed.remove(recentFixed.keys.first()) }
+        if (correct && out != typed && !out.equals(typed, true)) { hybridCount(true); recentFixed[typed.lowercase(lang.locale)] = SystemClock.uptimeMillis(); recentTo[typed.lowercase(lang.locale)] = out; if (recentFixed.size > 40) recentFixed.keys.first().let { recentFixed.remove(it); recentTo.remove(it) } }
         // abbreviations and formulas typed in small letters get their capitals back (tbmm -> TBMM, tubitak -> TÜBİTAK, h2o -> H2O)
         if (correct && !inAddr && !st.plain && !st.incognito && !urlNow()) KeyboardDictionary.abbrFix(typed)?.let { out = it }
         // easter eggs: a few made-up words make the keyboard do a trick (the word itself is typed as it is)
@@ -2368,8 +2379,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         var t = t0
         val lw = typed.lowercase(lang.locale)
         val known = KeyboardDictionary.isWord(lang.code, lw) || KeyboardDictionary.isKnown(lw)
-        // typed slowly and carefully (a name, a foreign word): not rewritten silently, it stays in the bar to be picked
-        if (rhythm.multiplier(1f) >= 1.3) t = null
+        // typed slowly and carefully: a real word is not rewritten; one that is no word at all is a slip however slowly it was typed
+        if (known && rhythm.multiplier(1f) >= 1.3) t = null
         // WM Keyboard's own engine (its fuzzy search over the same word list): when both engines name the same word, the fix is sure;
         // when Pulse found nothing, WM's clear one-letter fix is taken. When they disagree Pulse's stays (it reads the sentence around the word).
         val dl = KeyboardLayouts.dict(st.lang); WmFix.warm(this, dl)
@@ -2392,11 +2403,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // a Turkish word with endings is not in the list itself (only its base): it is scored as an ordinary word of the list
                 fun sc(x: String) = KeyboardDictionary.lexScore(lang.code, x).let { v -> if (v <= 0f && KeyboardDictionary.isWord(lang.code, x)) 8f else v }
                 val p = CorrectionGate.probability(lw, lc, sc(lc), run, run?.let { sc(it) } ?: 0f)
-                if (p < CorrectionGate.THRESHOLD) t = null
+                if (p < CorrectionGate.THRESHOLD && (known || sc(lc) < 6f || alike(lw, lc) < KeyboardPrefs.autoRatio / 100f)) t = null
             }
         }
         // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
-        val slow = rhythm.multiplier(1f) >= 1.3
+        val slow = known && rhythm.multiplier(1f) >= 1.3
         if (!known && !slow && !agree && t != null && ' ' !in t!!) {
             val lc = t!!.lowercase(lang.locale)
             if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
@@ -2429,9 +2440,29 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // (the whole word is read from its touches first: it reaches slips in the base and in the ending of a Turkish word at once)
             if (t == null && !slow && !hybridStrict() && KeyboardLayouts.dict(st.lang) == "tr") t = KeyboardDictionary.thumbFix(lw, lastTc?.takeIf { it.first == typed }?.second, prevWord?.lowercase(lang.locale))
             if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
+            // still nothing, and it is no word: the likeliest listed word that is the chosen share alike (60% by default) is put in, the one the bar shows
+            if (t == null) t = likeFix(lw, typed)
             if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
         }
         return t
+    }
+
+    /** How much alike two words are, 0..1: the letters that need no change, marks and dots left out of it (s and ş are one). */
+    private fun alike(a: String, b: String): Float {
+        val x = String(CharArray(a.length) { KeyboardDictionary.fold(a[it]) }); val y = String(CharArray(b.length) { KeyboardDictionary.fold(b[it]) })
+        return 1f - CorrectionGate.dist(x, y) / maxOf(x.length, y.length, 1).toFloat()
+    }
+
+    /** The listed word most likely meant by [lw], a word no list knows: at least the chosen share alike, the common ones first. */
+    private fun likeFix(lw: String, typed: String): String? {
+        if (lw.length !in 4..24 || lw.any { !it.isLetter() } || Regex("(\\p{L})\\1\\1").containsMatchIn(lw)) return null
+        if (lw in KeyboardDictionary.properNouns || KeyboardDictionary.userCount(lw) >= 2 || MULTI_SPOKEN.any { lw.endsWith(it) }) return null
+        val need = KeyboardPrefs.autoRatio / 100f; val code = st.lang; val tr = KeyboardLayouts.dict(code) == "tr"
+        fun score(w: String) = KeyboardDictionary.lexScore(code, w).let { v -> if (v <= 0f && KeyboardDictionary.isWord(code, w)) 7f else v }
+        fun ok(w: String) = w != lw && ' ' !in w && kotlin.math.abs(w.length - lw.length) <= (if (lw.length >= 8) 2 else 1) && alike(lw, w) >= need && !KeyboardDictionary.isBanned(w) && KeyboardDictionary.rejectCount(lw, w) == 0
+        if (tr) runCatching { KeyboardDictionary.thumbReads(lw, lastTc?.takeIf { it.first == typed }?.second, prevWord?.lowercase(lang.locale)) }.getOrDefault(emptyList()).firstOrNull { ok(it.word) && score(it.word) >= 6f }?.let { return it.word }
+        return runCatching { KeyboardDictionary.correct(code, lw, if (lw.length >= 8) MULTI_REACH_LONG else MULTI_REACH, null) }.getOrDefault(emptyList())
+            .filter { ok(it.word) && score(it.word) >= 6f }.maxByOrNull { score(it.word) + 2f * KeyboardDictionary.userCount(it.word).coerceAtMost(4) - 4f * it.cost }?.word
     }
 
     /** The word a space would put in for [typed] (the space key's own rules on the bar's fix [t0]), or null when the word would stay as typed. Runs off the main thread. */
@@ -4680,7 +4711,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val res = if (!autoNow || typed.isEmpty() || cycle > 0) res0 else {
                 val dec = withContext(Dispatchers.Default) { runCatching { barDecide(typed, res0.third, res0.second, hybridNow) }.getOrDefault(res0.third) }
                 if (word.toString() != typed) return@launch
-                val recent = dec != null && recentFixed[typed.lowercase(l.locale)]?.let { SystemClock.uptimeMillis() - it < 300_000L } == true
+                val recent = dec != null && means(typed.lowercase(l.locale))
                 realign(typed, res0, if (recent) null else dec)
             }
             // nothing to suggest (an unknown word before, no completion): the bar is never left empty, it offers the words that most often come next

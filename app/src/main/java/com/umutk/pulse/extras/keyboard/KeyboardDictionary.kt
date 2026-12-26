@@ -685,16 +685,16 @@ object KeyboardDictionary {
      * however often it was typed; names and words like no listed word stay, and so do the names kept with their capital and the abbreviations.
      */
     private fun cleanSlipsOnce(c: Context) {
-        if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v3").exists()) return
+        if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v5").exists()) return
         if (!KeyboardPrefs.langList().map { KeyboardLayouts.dict(it) }.all { lexes.containsKey(it) }) return
         if (!userLoaded) loadUser(c)
-        File(c.filesDir, "kbd_clean_v3").writeText("0")
+        File(c.filesDir, "kbd_clean_v5").writeText("0")
         saver.execute {
             runCatching {
                 uncancelled {
                     val langs = lexes.keys.toList()
                     val gone = user.keys.filter { w ->
-                        !inAnyLexicon(w) && !forms.containsKey(w) && w !in abbrWords && w !in properNouns && w !in seedWords && w !in commonNames && w.length >= 3 &&
+                        !inAnyLexicon(w) && !forms.containsKey(w) && w !in abbrWords && w !in properNouns && w !in seedWords && w !in commonNames && w !in kept && w.length >= 3 &&
                             langs.any { lang -> correctAll(lang, w, 2.1f, null).any { it.word != w && likeness(w, it.word) >= 55 } }
                     }
                     gone.forEach { user.remove(it); nearClass[it] = 2 }
@@ -702,7 +702,7 @@ object KeyboardDictionary {
                     typos.entries.removeAll { (_, t) -> !inAnyLexicon(t) }
                     File(c.filesDir, "kbd_typos.txt").writeText(typos.entries.take(4000).joinToString("\n") { "${it.key} ${it.value}" })
                     File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
-                    File(c.filesDir, "kbd_clean_v3").writeText("${gone.size}")
+                    File(c.filesDir, "kbd_clean_v5").writeText("${gone.size}")
                     dirty = 1; writeUser(c)
                 }
             }
