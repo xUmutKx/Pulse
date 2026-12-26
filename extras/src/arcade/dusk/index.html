@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ten Thousand Wings</title>
+<meta name="description" content="Ten Thousand Wings: an experiment with a flock of starlings at dusk. You are the wind that carries them: draw the flock through the evening, slip the falcon, and the sky plays what they fly.">
+<style>
+:root{--ink:#fff1e4;--dim:#d9b6ac;--go:#ffb27a}
+[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#2b2140;color:var(--ink);font:16px/1.4 Georgia,"Times New Roman",serif}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}button{font:inherit;color:inherit;border:0;background:none;text-align:left}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 16px;display:flex;gap:22px;align-items:flex-start;pointer-events:none;text-shadow:0 1px 8px #0006}
+#hud b{display:block;font-size:26px;line-height:1;font-weight:400}#hud small{color:#ffe3d2;font-size:13px}#m{margin-left:auto;pointer-events:auto;width:46px;height:46px;border-radius:50%;background:#00000026;display:grid;place-items:center}
+#say{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(24px,6vw,38px);font-style:italic;opacity:0;transition:opacity .9s;pointer-events:none;text-shadow:0 2px 16px #0008;padding:0 20px}
+#veil{position:absolute;inset:0;display:grid;align-items:center;padding:26px;overflow:auto;background:linear-gradient(90deg,#1d1530ee,#1d153088 70%,#1d153033)}.card{max-width:520px;width:100%}
+h1{font-size:clamp(42px,9.5vw,70px);font-weight:400;font-style:italic;letter-spacing:-1.5px;line-height:1}.card p{color:var(--dim);margin:14px 0}
+.row{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.row button{border:1px solid #ffffff3a;border-radius:99px;padding:11px 20px;min-height:46px}.row .go{background:var(--go);border-color:var(--go);color:#38190a}.row .no{opacity:.38}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="hud" hidden><div><b id="n"></b><small id="nT"></small></div><div><b id="q"></b><small id="qT"></small></div><button id="m" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4v12M14 4v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+<div id="say"></div><div id="veil"></div>
+<script>
+'use strict';
+const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e,$=i=>document.getElementById(i),TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k;
+let keep={lv:0,best:0,sound:1};try{keep={...keep,...JSON.parse(localStorage.getItem('wings')||'{}')}}catch(e){}const put=()=>{try{localStorage.setItem('wings',JSON.stringify(keep))}catch(e){}};
+const cv=$('c'),cx=cv.getContext('2d');let vw=1,vh=1,dpr=1,U=1;
+/** The sky is always 1000 long on its short side's own scale, so a phone upright and a wide screen fly the same flock. */
+function size(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;U=Math.sqrt(vw*vh/600000);back=null}addEventListener('resize',size);
+
+// ---------------------------------------------------------------- the flock: flat arrays and a grid of neighbours
+const MAX=2600,X=new Float32Array(MAX),Y=new Float32Array(MAX),VX=new Float32Array(MAX),VY=new Float32Array(MAX),FEAR=new Float32Array(MAX),PH=new Float32Array(MAX),ZD=new Float32Array(MAX),NEXT=new Int32Array(MAX);let N=0,HEAD=new Int32Array(1),GWn=1,GHn=1;
+const SEE=26;
+function add(x,y,vx,vy){if(N>=MAX)return;const i=N++;X[i]=x;Y[i]=y;VX[i]=vx;VY[i]=vy;FEAR[i]=0;PH[i]=Math.random()*TAU;ZD[i]=Math.random()}
+function lose(i){const l=--N;for(const a of[X,Y,VX,VY,FEAR,PH,ZD])a[i]=a[l]}
+let C={x:0,y:0,vx:0,vy:0,r:1,calm:1},wind=null,G=null;
+function flock(dt){const S=SEE*U,r2=S*S,near2=(S*.42)**2;GWn=Math.ceil((vw+400)/S)+1;GHn=Math.ceil((vh+400)/S)+1;if(HEAD.length<GWn*GHn)HEAD=new Int32Array(GWn*GHn);HEAD.fill(-1);
+  const cell=(x,y)=>clamp((y+200)/S|0,0,GHn-1)*GWn+clamp((x+200)/S|0,0,GWn-1);for(let i=0;i<N;i++){const c=cell(X[i],Y[i]);NEXT[i]=HEAD[c];HEAD[c]=i}
+  let sx=0,sy=0,svx=0,svy=0;const w=wind,fs=G?G.falcons:[],V0=118*U,V1=232*U;
+  for(let i=0;i<N;i++){const x=X[i],y=Y[i];let ax=0,ay=0,mx=0,my=0,cx1=0,cy1=0,n=0;const gx=clamp((x+200)/S|0,0,GWn-1),gy=clamp((y+200)/S|0,0,GHn-1);
+    // only the first handful of neighbours count, as with real starlings: seven is enough
+    out:for(let q=Math.max(0,gy-1);q<=Math.min(GHn-1,gy+1);q++)for(let p=Math.max(0,gx-1);p<=Math.min(GWn-1,gx+1);p++)for(let j=HEAD[q*GWn+p];j>=0;j=NEXT[j]){if(j===i)continue;const dx=X[j]-x,dy=Y[j]-y,d=dx*dx+dy*dy;if(d>r2)continue;mx+=VX[j];my+=VY[j];cx1+=dx;cy1+=dy;if(d<near2){const k=(1-d/near2)*900*U/Math.sqrt(d+1);ax-=dx*k;ay-=dy*k}if(FEAR[j]>FEAR[i]+.12)FEAR[i]=mix(FEAR[i],FEAR[j],.10);if(++n>=9)break out}
+    if(n){ax+=(mx/n-VX[i])*2.4;ay+=(my/n-VY[i])*2.4;ax+=cx1/n*7;ay+=cy1/n*7}
+    // the whole pulls a little, so no bird is lost for good
+    const hx=C.x-x,hy=C.y-y,hd=Math.hypot(hx,hy)+1,far=Math.max(0,hd-C.want);ax+=hx/hd*far*1.7;ay+=hy/hd*far*1.7;
+    // the hand: a wind along its own way, and a pull towards it
+    if(w){const dx=w.x-x,dy=w.y-y,d=Math.hypot(dx,dy)+1,k=clamp(1.25-d/(420*U),.22,1);ax+=dx/d*430*U*k+w.vx*1.5*k;ay+=dy/d*430*U*k+w.vy*1.5*k;if(d<60*U){ax+=-dy/d*300*U;ay+=dx/d*300*U}}
+    else{const a=Math.sin(x*.004/U+T*.35)+Math.cos(y*.005/U-T*.28);ax+=Math.cos(a*2.2)*60*U;ay+=Math.sin(a*2.2)*60*U}
+    for(const f of fs){const dx=x-f.x,dy=y-f.y,d2=dx*dx+dy*dy,R=(f.dive>0?135:82)*U;if(d2<R*R){const d=Math.sqrt(d2)+1,k=(1-d/R);FEAR[i]=Math.max(FEAR[i],k);const side=(dx*f.vy-dy*f.vx)>0?1:-1;ax+=(dx/d*1500+side*f.vy/(f.sp+1)*900)*k*U;ay+=(dy/d*1500-side*f.vx/(f.sp+1)*900)*k*U}}
+    const M=70*U,B=vh*.86;if(x<M)ax+=(M-x)*14;else if(x>vw-M)ax-=(x-vw+M)*14;if(y<M)ay+=(M-y)*14;else if(y>B-M)ay-=(y-B+M)*16;
+    let vx=VX[i]+ax*dt,vy=VY[i]+ay*dt,v=Math.hypot(vx,vy)||1;const hi=V1*(1+FEAR[i]*.5),lo=V0;const k=v>hi?hi/v:v<lo?lo/v:1;vx*=k;vy*=k;VX[i]=vx;VY[i]=vy;X[i]=x+vx*dt;Y[i]=y+vy*dt;FEAR[i]*=1-dt*1.5;sx+=x;sy+=y;svx+=vx;svy+=vy}
+  if(N){const k=1-Math.pow(.02,dt);C.x=mix(C.x,sx/N,k);C.y=mix(C.y,sy/N,k);C.vx=svx/N;C.vy=svy/N;C.want=Math.sqrt(N)*3.4*U;C.calm=Math.hypot(C.vx,C.vy)/V1;let s=0;for(let i=0;i<N;i+=9)s+=Math.hypot(X[i]-C.x,Y[i]-C.y);C.r=s/(N/9)}}
+
+// ---------------------------------------------------------------- the evenings: rings of light to fly, stragglers to gather, falcons to slip
+const NIGHTS=[
+  {n:t('The first evening','İlk akşam'),birds:420,rings:7,join:160,falcon:0,sky:0},{n:t('Reeds','Sazlık'),birds:520,rings:9,join:240,falcon:0,sky:1,shy:1},
+  {n:t('The falcon','Doğan'),birds:700,rings:9,join:220,falcon:1,sky:2},{n:t('Weather','Hava'),birds:760,rings:11,join:260,falcon:1,sky:3,gust:1},
+  {n:t('Two shadows','İki gölge'),birds:900,rings:12,join:320,falcon:2,sky:4},{n:t('Ten thousand wings','On bin kanat'),birds:1200,rings:14,join:500,falcon:3,sky:5,gust:1},
+  {n:t('Only flying','Yalnız uçmak'),birds:1500,rings:0,join:0,falcon:0,sky:1,free:1}];
+const SKY=[['#2d2a55','#a75a6a','#ffb26b','#ffe2a8'],['#1f3a56','#6c7d95','#f0a882','#ffe6c0'],['#3a1f45','#b2434f','#ff8b4d','#ffd38a'],['#27343f','#5f6f78','#b9a58f','#f0dcb4'],['#1a1c40','#5b3a7a','#e27486','#ffc58d'],['#131a35','#2f3f73','#a5608a','#ffab7a']];
+let T=0,back=null;
+function start(i){const L=NIGHTS[i];G={L,i,ring:null,got:0,falcons:[],loose:[],time:0,over:0,lost:0,bits:[],chord:0,gust:0,gx:0,gy:0,best:0,notes:0};N=0;const x=vw*.5,y=vh*.42;C={x,y,vx:0,vy:0,r:60,calm:1,want:100};const n=Math.min(MAX,L.birds);for(let k=0;k<n;k++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*Math.sqrt(n)*3.2*U;add(x+Math.cos(a)*r,y+Math.sin(a)*r,150*U,20*U)}
+  for(let k=0;k<L.falcon;k++)G.falcons.push({x:k%2?vw+80:-80,y:vh*.15,vx:0,vy:0,sp:1,dive:0,rest:7+k*5,got:0,a:0,wing:0});back=null;ring();wind=null;$('veil').hidden=true;$('hud').hidden=false;say(L.n);hud()}
+/** The next ring: somewhere across the sky, wide at first and narrower with every evening. */
+function ring(){const g=G;if(!g||g.L.free||g.got>=g.L.rings)return;const m=110*U;let x,y,n=0;do{x=mix(m,vw-m,Math.random());y=mix(m+44,vh*.80-m,Math.random())}while(g.ring&&Math.hypot(x-g.ring.x,y-g.ring.y)<Math.min(vw,vh)*.42&&n++<40);const k=g.got/g.L.rings;g.ring={x,y,r:mix(92,62,k)*U,fill:0,t:0,c:g.got,k:g.i>1&&Math.random()<.34?'turn':'fly',a:Math.random()*TAU};
+  if(g.L.join&&g.got%2===0){const c=Math.ceil(g.L.join/(g.L.rings/2)),a=Math.random()*TAU,lx=clamp(mix(vw*.5,x,-.7)+Math.cos(a)*vw*.2,60,vw-60),ly=clamp(mix(vh*.4,y,-.6),60,vh*.72);const l=[];for(let i=0;i<c;i++)l.push([lx+(Math.random()-.5)*70*U,ly+(Math.random()-.5)*46*U,Math.random()*TAU]);g.loose.push({x:lx,y:ly,b:l,t:0})}}
+function play(dt){const g=G;if(!g||g.over){flock(dt);return}g.time+=dt;
+  if(g.L.gust){g.gust-=dt;if(g.gust<-7-Math.random()*5){g.gust=2.6;const a=Math.random()<.5?0:Math.PI;g.gx=Math.cos(a)*290*U;g.gy=(Math.random()-.5)*110*U;snd('gust')}if(g.gust>0){const k=Math.sin(g.gust/2.6*Math.PI)*dt;for(let i=0;i<N;i++){VX[i]+=g.gx*k*(.6+ZD[i]*.8);VY[i]+=g.gy*k}}}
+  flock(dt);for(const f of g.falcons)hunt(f,dt);
+  const r=g.ring;if(r){r.t+=dt;let c=0,spin=0;for(let i=0;i<N;i++){const dx=X[i]-r.x,dy=Y[i]-r.y;if(dx*dx+dy*dy<r.r*r.r){c++;spin+=dx*VY[i]-dy*VX[i]}}const share=c/Math.min(N,420),sp=Math.abs(spin)/(c+1)/(r.r*170*U);r.in=share;
+    // a ring wants the flock passing through; a turning ring wants it to go round
+    r.fill+=(r.k==='turn'?share*clamp(sp*2.6,0,1)*.72:share*.78)*dt-(share<.05?.05*dt:0);r.fill=clamp(r.fill,0,1);if(r.fill>=1){g.got++;sing(g.got);for(let i=0;i<46;i++){const a=i/46*TAU;g.bits.push({x:r.x+Math.cos(a)*r.r,y:r.y+Math.sin(a)*r.r,vx:Math.cos(a)*(50+Math.random()*90)*U,vy:Math.sin(a)*(50+Math.random()*90)*U,t:0,l:1+Math.random()})}if(g.got>=g.L.rings){g.ring=null;roost()}else ring();hud()}}
+  for(const l of g.loose){l.t+=dt;if(Math.hypot(l.x-C.x,l.y-C.y)<C.r*1.1+44*U){for(const[x,y]of l.b)add(x,y,C.vx,C.vy);l.done=1;snd('join');hud()}}g.loose=g.loose.filter(l=>!l.done);
+  for(const b of g.bits){b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-dt;b.vy*=1-dt}g.bits=g.bits.filter(b=>b.t<b.l);if(N<g.L.birds*.35){g.over=1;setTimeout(()=>{if(G===g)done(0)},900)}}
+/** A falcon climbs, chooses the edge of the flock, folds its wings and falls. A tight, fast flock is hard to pick one bird out of. */
+function hunt(f,dt){f.wing+=dt*(f.dive>0?2:7);if(f.dive<=0){f.rest-=dt;const tx=C.x+Math.cos(T*.5+f.wing*.02)*vw*.3,ty=Math.max(50*U,C.y-vh*.42);steer(f,tx,ty,150*U,1.6,dt);if(f.rest<=0&&N>20){let b=0,s=-1;for(let k=0;k<26;k++){const i=Math.random()*N|0,d=Math.hypot(X[i]-C.x,Y[i]-C.y)-Math.hypot(X[i]-f.x,Y[i]-f.y)*.12;if(d>s||s<0){s=d;b=i}}f.dive=2.3;f.aim=b;snd('dive')}}
+  else{f.dive-=dt;let b=-1,s=1e9;for(let i=0;i<N;i++){const d=Math.hypot(X[i]-f.x,Y[i]-f.y);if(d<s){s=d;b=i}}const i=s<75*U?b:Math.min(f.aim,N-1);if(i>=0)steer(f,X[i]+VX[i]*.12,Y[i]+VY[i]*.12,430*U,3.3,dt);
+    const dense=clamp(C.want/(C.r+1)*.9,0,1.3)*clamp(C.calm*1.35,0,1);if(b>=0&&s<13*U&&Math.random()<dt*(26-20*dense)){for(let k=0;k<5;k++)G.bits.push({x:X[b],y:Y[b],vx:(Math.random()-.5)*60*U,vy:Math.random()*30*U,t:0,l:1.6,f:1});lose(b);f.got++;G.lost++;snd('hit');hud();if(f.got%3===0)f.dive=0}
+    if(f.dive<=0){f.rest=5.5+Math.random()*5;f.dive=0}}}
+function steer(f,x,y,v,k,dt){const dx=x-f.x,dy=y-f.y,d=Math.hypot(dx,dy)+1;f.vx+=(dx/d*v-f.vx)*k*dt;f.vy+=(dy/d*v-f.vy)*k*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.sp=Math.hypot(f.vx,f.vy);f.a=Math.atan2(f.vy,f.vx)}
+function roost(){G.over=1;const g=G;wind=null;setTimeout(()=>{if(G===g)done(1)},3200);say(t('Down into the reeds','Sazlara doğru'));g.roost=1}
+
+// ---------------------------------------------------------------- the picture
+function scene(){const k=SKY[G?G.L.sky:0];back=document.createElement('canvas');const q=Math.min(1.5,dpr);back.width=vw*q;back.height=vh*q;const c=back.getContext('2d');c.scale(q,q);const g=c.createLinearGradient(0,0,0,vh*.88);k.forEach((v,i)=>g.addColorStop([0,.42,.76,1][i],v));c.fillStyle=g;c.fillRect(0,0,vw,vh);
+  const sx=vw*.64,sy=vh*.80,s=c.createRadialGradient(sx,sy,6,sx,sy,vh*.55);s.addColorStop(0,'#fff6d8');s.addColorStop(.07,'#fff0c4dd');s.addColorStop(.13,k[3]+'77');s.addColorStop(1,k[2]+'00');c.fillStyle=s;c.fillRect(0,0,vw,vh);
+  // clouds lit from below, in thin sheets
+  let z=7;const r=()=>{z=(z*16807)%2147483647;return z/2147483647};for(let i=0;i<30;i++){const x=r()*vw*1.2-vw*.1,y=vh*(.08+r()*.62),w=vw*(.10+r()*.26),h=vh*(.004+r()*.014),l=c.createLinearGradient(0,y-h,0,y+h);l.addColorStop(0,k[1]+'55');l.addColorStop(1,k[3]+'66');c.fillStyle=l;c.globalAlpha=.25+r()*.5;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()}c.globalAlpha=1;
+  // hills, the marsh and its water
+  const hill=(y,a,col,f)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,vh);for(let x=0;x<=vw+8;x+=8)c.lineTo(x,y-Math.sin(x*f+a)*vh*.017-Math.sin(x*f*2.7+a*3)*vh*.008);c.lineTo(vw,vh);c.fill()};hill(vh*.835,1,mixC(k[1],k[2],.5),.0052);hill(vh*.858,4,mixC(k[0],k[1],.6),.0075);
+  const w=c.createLinearGradient(0,vh*.87,0,vh);w.addColorStop(0,k[3]);w.addColorStop(.25,k[2]);w.addColorStop(1,k[0]);c.fillStyle=w;c.fillRect(0,vh*.872,vw,vh*.13);c.fillStyle='#fff6d8';for(let i=0;i<26;i++){const u=i/26,y=vh*(.876+u*.118);c.globalAlpha=.6*(1-u);c.fillRect(sx-(8+u*46)*(.4+r()),y,(16+u*92)*(.4+r()*.6),1.4)}c.globalAlpha=1;
+  c.strokeStyle='#150f22';c.lineCap='round';for(let i=0;i<vw/3.2;i++){const x=r()*vw,e=Math.abs(x/vw-.5)*2,h=vh*(.025+.105*r()*Math.pow(e,1.2)+.012),b=(r()-.5)*15;c.lineWidth=.8+r()*1.4;c.beginPath();c.moveTo(x,vh+3);c.quadraticCurveTo(x,vh-h*.6,x+b,vh-h);c.stroke();if(r()<.22){c.lineWidth=4;c.beginPath();c.moveTo(x+b*.8,vh-h*.93);c.lineTo(x+b,vh-h-7);c.stroke()}}}
+function mixC(a,b,k){const p=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),x=p(a),y=p(b);return'rgb('+x.map((v,i)=>Math.round(mix(v,y[i],k))).join()+')'}
+function draw(){cx.setTransform(dpr,0,0,dpr,0,0);if(!back)scene();cx.drawImage(back,0,0,vw,vh);const g=G;
+  if(g&&g.gust>0){cx.strokeStyle='#ffffff';cx.globalAlpha=.16*Math.sin(g.gust/2.6*Math.PI);cx.lineWidth=1.4;cx.beginPath();for(let i=0;i<26;i++){const x=((i*173+T*g.gx*2.2)%(vw+300)+vw+300)%(vw+300)-150,y=(i*97)%(vh*.8);cx.moveTo(x,y);cx.quadraticCurveTo(x+60,y-9,x+130,y+4)}cx.stroke();cx.globalAlpha=1}
+  if(g&&g.ring){const r=g.ring,b=1+Math.sin(T*2)*.015,o=clamp(r.t,0,1);const h=cx.createRadialGradient(r.x,r.y,r.r*.6,r.x,r.y,r.r*1.35);h.addColorStop(0,'#fff0c400');h.addColorStop(.55,'rgba(255,240,196,'+(.16+.2*(r.in||0))*o+')');h.addColorStop(1,'#fff0c400');cx.fillStyle=h;cx.beginPath();cx.arc(r.x,r.y,r.r*1.35,0,TAU);cx.fill();cx.lineWidth=2;cx.strokeStyle='rgba(255,246,220,'+.42*o+')';cx.setLineDash(r.k==='turn'?[16*U,11*U]:[]);cx.lineDashOffset=-T*40;cx.beginPath();cx.arc(r.x,r.y,r.r*b,0,TAU);cx.stroke();cx.setLineDash([]);cx.lineWidth=5;cx.lineCap='round';cx.strokeStyle='#fff6dc';cx.beginPath();cx.arc(r.x,r.y,r.r*b,-Math.PI/2,-Math.PI/2+TAU*r.fill);if(r.fill>.01)cx.stroke();
+    if(r.k==='turn'){for(let i=0;i<2;i++){const a=T*1.1+i*Math.PI,x=r.x+Math.cos(a)*r.r,y=r.y+Math.sin(a)*r.r;cx.fillStyle='#fff6dc';cx.beginPath();cx.moveTo(x+Math.cos(a+1.57)*10,y+Math.sin(a+1.57)*10);cx.lineTo(x+Math.cos(a)*6,y+Math.sin(a)*6);cx.lineTo(x-Math.cos(a)*6,y-Math.sin(a)*6);cx.fill()}}}
+  if(g)for(const l of g.loose){cx.fillStyle='#241a33';for(const b of l.b){b[2]+=.04;const x=b[0]+Math.cos(b[2])*13*U,y=b[1]+Math.sin(b[2]*1.4)*7*U;cx.fillRect(x-1.3,y-1,2.7,1.9)}cx.strokeStyle='rgba(255,246,220,'+(.25+.2*Math.sin(T*3))+')';cx.lineWidth=1.5;cx.beginPath();cx.arc(l.x,l.y,54*U,0,TAU);cx.stroke()}
+  // the birds, three depths in one stroke each: wings beat between a dash and a speck
+  const z=.78*Math.sqrt(U)+.2;for(let d=0;d<3;d++){cx.strokeStyle=['#3b2c4b','#291d38','#170f22'][d];cx.lineWidth=(1.15+d*.45)*z;cx.lineCap='round';cx.beginPath();for(let i=0;i<N;i++){if((ZD[i]*3|0)!==d)continue;const v=Math.hypot(VX[i],VY[i])||1,ux=VX[i]/v,uy=VY[i]/v,w=(.9+Math.abs(Math.sin(PH[i]+T*13))*2.9)*z,l=(1.7+d*.45)*z,x=X[i],y=Y[i];const b=l*.75;cx.moveTo(x-uy*w-ux*b,y+ux*w-uy*b);cx.lineTo(x+ux*l*.7,y+uy*l*.7);cx.lineTo(x+uy*w-ux*b,y-ux*w-uy*b)}cx.stroke()}
+  if(g)for(const f of g.falcons){cx.save();cx.translate(f.x,f.y);cx.rotate(f.a);const s=U*.95+.3,d=f.dive>0?.42:1,w=Math.sin(f.wing)*4*d;cx.scale(s,s);cx.fillStyle=f.dive>0?'#5b1420':'#1a1024';cx.beginPath();cx.moveTo(15,0);cx.quadraticCurveTo(7,-5,2,-4);cx.quadraticCurveTo(-3,-19*d-w,-13,-27*d-w);cx.quadraticCurveTo(-9,-11*d,-7,-4);cx.lineTo(-19,-4);cx.lineTo(-19,4);cx.lineTo(-7,4);cx.quadraticCurveTo(-9,11*d,-13,27*d+w);cx.quadraticCurveTo(-3,19*d+w,2,4);cx.quadraticCurveTo(7,5,15,0);cx.fill();cx.restore();if(f.dive<=0&&f.rest<1.6){cx.strokeStyle='rgba(255,120,110,'+(1.6-f.rest)/1.6+')';cx.lineWidth=2;cx.beginPath();cx.arc(f.x,f.y,(24+f.rest*22)*U,0,TAU);cx.stroke()}}
+  if(g)for(const b of g.bits){cx.globalAlpha=1-b.t/b.l;if(b.f){cx.strokeStyle='#241a33';cx.lineWidth=1.6;cx.beginPath();const a=b.t*4;cx.moveTo(b.x-Math.cos(a)*4,b.y-2);cx.lineTo(b.x+Math.cos(a)*4,b.y+2);cx.stroke()}else{cx.fillStyle='#fff6dc';cx.beginPath();cx.arc(b.x,b.y,2.2,0,TAU);cx.fill()}}cx.globalAlpha=1;
+  if(wind){const w=wind;cx.strokeStyle='#fff6dc';for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i];cx.globalAlpha=i/w.p.length*.34;cx.lineWidth=i/w.p.length*7;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()}cx.globalAlpha=1}}
+
+// ---------------------------------------------------------------- the hand
+const move=e=>{if(!wind||wind.id!==e.pointerId)return;const n=performance.now(),d=Math.max(.008,(n-wind.t)/1000);wind.vx=mix(wind.vx,clamp((e.clientX-wind.x)/d,-900,900),.3);wind.vy=mix(wind.vy,clamp((e.clientY-wind.y)/d,-900,900),.3);wind.x=e.clientX;wind.y=e.clientY;wind.t=n};
+cv.addEventListener('pointerdown',e=>{wake();if(!G||G.roost)return;cv.setPointerCapture(e.pointerId);wind={id:e.pointerId,x:e.clientX,y:e.clientY,vx:0,vy:0,t:performance.now(),p:[]}});cv.addEventListener('pointermove',move);const up=e=>{if(wind&&wind.id===e.pointerId)wind=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const key={};addEventListener('keydown',e=>{key[e.code]=1;if(e.code==='Escape'&&G&&$('veil').hidden)menu();if((e.code==='Enter'||e.code==='Space')&&!$('veil').hidden){const b=document.querySelector('.go');if(b){e.preventDefault();b.click()}}});addEventListener('keyup',e=>key[e.code]=0);
+function keys(){const x=(key.ArrowRight||key.KeyD?1:0)-(key.ArrowLeft||key.KeyA?1:0),y=(key.ArrowDown||key.KeyS?1:0)-(key.ArrowUp||key.KeyW?1:0);if(x||y){if(!wind||wind.id!==-1)wind={id:-1,p:[]};const l=Math.hypot(x,y);wind.x=clamp(C.x+x/l*210*U,20,vw-20);wind.y=clamp(C.y+y/l*210*U,20,vh*.84);wind.vx=x*160;wind.vy=y*160;wind.t=performance.now()}else if(wind&&wind.id===-1)wind=null}
+
+// ---------------------------------------------------------------- pages
+function hud(){if(!G)return;$('n').textContent=N;$('nT').textContent=t('birds','kuş');$('q').textContent=G.L.free?'':G.got+' / '+G.L.rings;$('qT').textContent=G.L.free?'':t('rings','halka')}
+let sayT=0;function say(s){const e=$('say');e.textContent=s;e.style.opacity=1;clearTimeout(sayT);sayT=setTimeout(()=>e.style.opacity=0,2200)}
+function page(h){$('veil').innerHTML='<div class="card">'+h+'</div>';$('veil').hidden=false;$('hud').hidden=true;$('say').style.opacity=0}
+const sb=()=>'<button id="s">'+(keep.sound?t('Sound on','Ses açık'):t('Sound off','Ses kapalı'))+'</button>';
+function title(){if(!G){start(0);G.idle=1;G.ring=null;G.loose=[]}page('<h1>Ten Thousand Wings</h1><p>'+t('A flock has no leader. Tonight it has a wind.','Sürünün lideri yoktur. Bu akşam bir rüzgârı var.')+'</p><div class="row">'+NIGHTS.map((l,i)=>'<button data-i="'+i+'" class="'+(i===Math.min(keep.lv,5)?'go':i>keep.lv&&!l.free?'no':'')+'">'+l.n+'</button>').join('')+'</div><div class="row">'+sb()+'</div>');document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i>keep.lv&&!NIGHTS[i].free)return;wake();start(i)});$('s').onclick=()=>{keep.sound=keep.sound?0:1;put();title()}}
+function menu(){page('<h1>'+G.L.n+'</h1><p>'+N+' '+t('birds','kuş')+'</p><div class="row"><button class="go" id="g">'+t('Fly on','Uçmaya devam')+'</button><button id="r">'+t('Again','Baştan')+'</button><button id="q1">'+t('Evenings','Akşamlar')+'</button>'+sb()+'</div>');$('g').onclick=()=>{$('veil').hidden=true;$('hud').hidden=false};$('r').onclick=()=>start(G.i);$('q1').onclick=()=>{G=null;title()};$('s').onclick=()=>{keep.sound=keep.sound?0:1;put();menu()}}
+function done(w){const g=G;if(w&&g.i>=keep.lv&&g.i<5)keep.lv=g.i+1;if(w)keep.best=Math.max(keep.best,N);put();page('<h1>'+(w?t('Night','Gece'):t('Scattered','Dağıldılar'))+'</h1><p>'+N+' '+t('birds home','kuş yuvada')+(g.lost?' · '+g.lost+' '+t('taken','kayıp'):'')+' · '+Math.floor(g.time/60)+':'+String(Math.floor(g.time%60)).padStart(2,'0')+'</p><div class="row">'+(w&&g.i<5?'<button class="go" id="x">'+NIGHTS[g.i+1].n+'</button>':'')+'<button id="r" class="'+(w&&g.i<5?'':'go')+'">'+t('Again','Baştan')+'</button><button id="q1">'+t('Evenings','Akşamlar')+'</button></div>');if($('x'))$('x').onclick=()=>start(g.i+1);$('r').onclick=()=>start(g.i);$('q1').onclick=()=>{G=null;title()}}
+$('m').onclick=menu;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G&&$('veil').hidden)menu();if(pad)pad.g.gain.value=0}});
+
+// ---------------------------------------------------------------- the sky plays what they fly: a held chord that opens with speed and moves with the flock's place
+let ac=null,pad=null;const CH=[[0,7,12,16],[-3,4,9,12],[-7,0,5,9],[-5,2,7,11]];
+function wake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();if(!pad){const g=ac.createGain(),f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=400;g.gain.value=0;f.connect(g).connect(ac.destination);const o=[0,1,2,3].map(i=>{const a=ac.createOscillator(),b=ac.createGain();a.type=i%2?'triangle':'sawtooth';b.gain.value=i%2?.32:.13;a.frequency.value=110*Math.pow(2,CH[0][i]/12);a.detune.value=(i-1.5)*5;a.connect(b).connect(f);a.start();return a});const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const w=ac.createBufferSource(),wf=ac.createBiquadFilter(),wg=ac.createGain();w.buffer=n;w.loop=true;wf.type='bandpass';wf.frequency.value=700;wf.Q.value=.7;wg.gain.value=0;w.connect(wf).connect(wg).connect(ac.destination);w.start();pad={g,f,o,wf,wg,c:0}}}catch(e){}}
+function music(){if(!pad)return;const on=keep.sound&&$('veil').hidden&&G&&!document.hidden,n=ac.currentTime,s=clamp(C.calm,0,1);pad.g.gain.setTargetAtTime(on?.05+.05*s:0,n,.6);pad.f.frequency.setTargetAtTime(260+s*900+(1-clamp(C.y/vh,0,1))*900,n,.4);pad.wg.gain.setTargetAtTime(on?.014+.05*s*clamp(N/1200,.3,1):0,n,.3);pad.wf.frequency.setTargetAtTime(500+s*900,n,.3);const c=clamp(C.x/vw*4|0,0,3);if(c!==pad.c){pad.c=c;pad.o.forEach((o,i)=>o.frequency.setTargetAtTime(110*Math.pow(2,CH[c][i]/12),n,.5))}}
+function bell(f,v,w=0,l=2.2){const n=ac.currentTime+w;for(const[k,a]of[[1,1],[2.01,.35],[3.02,.13]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*k;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v*a,n+.01);g.gain.exponentialRampToValueAtTime(.0006,n+l/k);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+l)}}
+function sing(k){if(!keep.sound||!ac)return;const s=[0,4,7,12,14,16,19,24],b=CH[pad?pad.c:0][0];[0,2,4].forEach((d,i)=>bell(440*Math.pow(2,(b+s[(k+d)%8])/12),.09,i*.13))}
+function snd(k){if(!keep.sound||!ac)return;try{if(k==='join')[0,1,2,3].forEach(i=>bell(1300+Math.random()*900,.02,i*.05,.3));else if(k==='hit'){bell(150,.12,0,.5)}else{const l=k==='gust'?2.4:1.1,b=ac.createBuffer(1,ac.sampleRate*l|0,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length);const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;q.type='bandpass';q.Q.value=2;q.frequency.setValueAtTime(k==='gust'?300:1900,ac.currentTime);q.frequency.linearRampToValueAtTime(k==='gust'?800:420,ac.currentTime+l);g.gain.value=.22;s.connect(q).connect(g).connect(ac.destination);s.start()}}catch(e){}}
+
+// ---------------------------------------------------------------- running; the flock thins itself on a slow phone before the picture does
+let last=0,mt=0;function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;T+=dt;if(G&&($('veil').hidden||G.idle)){if($('veil').hidden)keys();if(wind){wind.p.push([wind.x,wind.y]);if(wind.p.length>18)wind.p.shift();if(performance.now()-wind.t>60){wind.vx*=.9;wind.vy*=.9}}if(G.roost){for(let i=0;i<N;i++){VY[i]+=260*U*dt;VX[i]+=(vw*.5+Math.sin(i)*vw*.45-X[i])*dt*1.4}C.y=vh;for(let i=N-1;i>=0;i--)if(Y[i]>vh*.84&&Math.random()<dt*2.2){Y[i]=vh*3;X[i]=-900}}play(dt)}draw();mt+=dt;if(mt>.25){mt=0;music()}requestAnimationFrame(loop)}
+size();title();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds extras/packs/arcade.zip, the Arcade web games of Game Hub.
   arcadepack.py <games-folder>   one folder per game (its .html, art), covers in assets/arcade/<folder>.webp
+  arcadepack.py --own            lays our own games (extras/src/arcade/<id>/) over the pack that is there
   arcadepack.py --zip <built>    only zips an already built folder (<id>/index.html, cover.jpg)
 Prints size and SHA-256: put them in the "arcade" entry of HdWalls.fallback (InlinePack.kt) and raise its version."""
 import base64, hashlib, io, os, re, shutil, sys, tempfile, zipfile
@@ -55,5 +56,7 @@ def pack(src):
     data = open(out, 'rb').read(); print(len(data), hashlib.sha256(data).hexdigest())
 
 if sys.argv[1] == '--zip': pack(sys.argv[2])
+elif sys.argv[1] == '--own':
+    t = tempfile.mkdtemp(); zipfile.ZipFile(out).extractall(t); shutil.copytree(os.path.join(root, 'extras', 'src', 'arcade'), t, dirs_exist_ok=True); pack(t); shutil.rmtree(t)
 else:
     t = tempfile.mkdtemp(); build(sys.argv[1], t); pack(t); shutil.rmtree(t)

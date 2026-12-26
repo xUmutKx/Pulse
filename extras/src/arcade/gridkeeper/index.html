@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gridkeeper</title>
+<meta name="description" content="Gridkeeper: a power grid simulation. Wire an island together, keep supply and demand level through nights, clouds and storms, and watch one hot line bring down the next.">
+<style>
+:root{--ink:#eef3ea;--dim:#a4b5ae;--panel:#13211fee;--line:#ffffff18;--go:#f6c945;--bad:#ff6a55;--good:#79d49a}
+[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#0f2a33;color:var(--ink);font:14px/1.35 "Segoe UI",Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+canvas{display:block}#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;text-align:left}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.p{background:var(--panel);border-radius:12px;padding:7px 11px;pointer-events:auto}
+.p b{font-size:17px;display:block;line-height:1.1}.p small{color:var(--dim);font-size:11.5px}
+#speed{display:flex;padding:3px;gap:2px;margin-left:auto}#speed button{width:42px;height:40px;border-radius:9px;display:grid;place-items:center}#speed .on{background:var(--go);color:#2a2205}
+#gr{padding:5px 8px}#task{flex-basis:100%;background:none;padding:0 4px;font-weight:600;text-shadow:0 1px 4px #000}
+#low{position:absolute;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+#tools{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;width:max-content;max-width:100%}#tools::-webkit-scrollbar{display:none}
+#tools button{flex:none;background:var(--panel);border-radius:13px;width:76px;padding:8px 4px 7px;text-align:center;font-size:12px}
+#tools svg{width:26px;height:26px;display:block;margin:0 auto 3px}#tools small{display:block;color:var(--dim)}#tools .no{opacity:.45}#tools .on{background:var(--go);color:#2a2205}#tools .on small{color:#5d4c0c}
+#card{pointer-events:auto;max-width:430px;margin-bottom:8px;padding:11px 13px}#card h3{font-size:16px}#card p{color:var(--dim);margin-top:2px}
+#card .r{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}#card .r button{background:#ffffff16;border-radius:10px;padding:9px 13px;min-height:42px}#card .r .no{opacity:.4}#card .r .hot{background:var(--go);color:#2a2205;font-weight:700}
+.meter{height:7px;border-radius:4px;background:#ffffff1c;margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--good)}
+#log{position:absolute;right:10px;top:150px;width:210px;display:flex;flex-direction:column;gap:5px;pointer-events:none;align-items:flex-end}#log div{background:var(--panel);border-radius:9px;padding:6px 10px;font-size:12.5px;border-right:3px solid var(--dim)}#log .bad{border-color:var(--bad)}#log .good{border-color:var(--good)}
+#veil{position:absolute;inset:0;background:#0b1a1ee6;display:grid;place-items:center;padding:20px;overflow:auto}.card{max-width:500px;width:100%}h1{font-size:46px;letter-spacing:-1.5px;line-height:1}.card p{color:var(--dim);margin:12px 0;font-size:15px}
+.big{background:var(--go);color:#2a2205;font-weight:800;font-size:17px;border-radius:12px;padding:13px 22px;margin:6px 8px 0 0}.big.alt{background:#ffffff18;color:var(--ink)}
+@media(max-width:560px){#log{top:auto;bottom:210px}#gr{order:3}#gr canvas{width:140px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" hidden><div class="p"><b id="mo"></b><small id="moT"></small></div><div class="p"><b id="cl"></b><small id="clT"></small></div><div class="p"><b id="tr"></b><small id="trT"></small></div><div class="p" id="gr"><canvas id="g" width="420" height="92" style="width:210px;height:46px"></canvas></div><div class="p" id="speed"></div><div class="p" id="task"></div></div>
+<div id="log"></div>
+<div id="low"><div class="p" id="card" hidden></div><div id="tools" hidden></div></div>
+<div id="veil"></div>
+<script>
+'use strict';
+const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e,$=i=>document.getElementById(i),TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+// ---------------------------------------------------------------- what can be built. MW, coin, coin a day
+const KIND={
+  wind:{n:t('Wind farm','Rüzgâr'),mw:14,cost:170,keep:3,d:t('Best on high ground and open coast','En iyi yüksekte ve açık kıyıda')},
+  solar:{n:t('Solar field','Güneş'),mw:16,cost:130,keep:2,d:t('Day only, clouds cut it','Yalnız gündüz, bulut azaltır')},
+  gas:{n:t('Gas turbine','Gaz türbini'),mw:26,cost:140,keep:4,fuel:.15,d:t('Any hour, but it burns money and dirties the air','Her saat; para yakar, havayı kirletir')},
+  hydro:{n:t('Dam','Baraj'),mw:24,cost:330,keep:5,store:260,d:t('On a river. The lake fills with rain','Irmak üstüne. Gölü yağmur doldurur')},
+  heat:{n:t('Hot rock','Sıcak kaya'),mw:18,cost:300,keep:5,d:t('On a hot spring. Never stops','Kaplıca üstüne. Hiç durmaz')},
+  store:{n:t('Battery','Pil'),mw:16,cost:150,keep:2,store:90,d:t('Fills when there is too much, gives when there is too little','Fazlayken dolar, azken verir')},
+  hub:{n:t('Substation','Trafo'),mw:0,cost:35,keep:1,d:t('A corner for the lines','Hatlar için bir köşe')}};
+const LINES=[{n:t('Single line','Tek hat'),cap:26,cost:.34},{n:t('Double line','Çift hat'),cap:58,cost:.5},{n:t('High voltage','Yüksek gerilim'),cap:130,cost:.8}];
+const TARIFF=.225,HOUR=2.4,W=1500,H=1050,REACH=330;
+const NAMES=['Almond Bay','Corran','Tidewell','Oakmere','Highfold','Port Selby','Lark Hill','Fenwick','Stonebridge','Emberly','Westrow','Millrace'];
+let S=null,sel=null,tool=null,from=null,speed=1,cam={x:W/2,y:H/2,z:1},land=null,vw=1,vh=1,dpr=1,hm=null,field=null;
+
+// ---------------------------------------------------------------- the island
+let sd=1;const rnd=()=>{sd=(sd+0x6D2B79F5)|0;let x=Math.imul(sd^sd>>>15,1|sd);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+function noise(s){sd=s;const g=Float32Array.from({length:1024},rnd),v=(x,y)=>g[(x&31)+(y&31)*32];return(x,y)=>{const a=Math.floor(x),b=Math.floor(y);let u=x-a,w=y-b;u=u*u*(3-2*u);w=w*w*(3-2*w);return(v(a,b)*(1-u)+v(a+1,b)*u)*(1-w)+(v(a,b+1)*(1-u)+v(a+1,b+1)*u)*w}}
+const GX=150,GY=105,CS=10;
+const high=(x,y)=>{const a=clamp(x/CS,0,GX-1.01),b=clamp(y/CS,0,GY-1.01),i=a|0,j=b|0,u=a-i,v=b-j,q=(m,n)=>hm[n*GX+m];return(q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v};
+function terrain(seed){const n=noise(seed),m=noise(seed+5);hm=new Float32Array(GX*GY);for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const u=(x/GX-.5)*2,v=(y/GY-.5)*2,e=Math.pow(Math.hypot(u*.92,v*.96),2.6);hm[y*GX+x]=n(x*.045,y*.045)*.62+n(x*.11+7,y*.11)*.26+m(x*.25,y*.25)*.12+.16-e*.66}
+  // rivers: from high ground always down to the sea
+  // (the way down is known for every spot at once: a spread from the shore that climbs gladly and only cuts through a rise when it must)
+  const cost=new Float32Array(GX*GY).fill(1e9),down=new Int32Array(GX*GY).fill(-1),heap=[];const push=(c,i)=>{let k=heap.push([c,i])-1;while(k){const p=k-1>>1;if(heap[p][0]<=heap[k][0])break;[heap[p],heap[k]]=[heap[k],heap[p]];k=p}},pop=()=>{const r=heap[0],e=heap.pop();if(heap.length){heap[0]=e;let k=0;while(true){let a=k*2+1;if(a>=heap.length)break;if(a+1<heap.length&&heap[a+1][0]<heap[a][0])a++;if(heap[k][0]<=heap[a][0])break;[heap[a],heap[k]]=[heap[k],heap[a]];k=a}}return r};
+  for(let i=0;i<hm.length;i++)if(hm[i]<.345){cost[i]=0;push(0,i)}
+  while(heap.length){const[c,i]=pop();if(c>cost[i])continue;const x=i%GX,y=i/GX|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=x+a,Y=y+b;if((!a&&!b)||X<0||Y<0||X>=GX||Y>=GY)continue;const n=Y*GX+X,d=c+(a&&b?1.4:1)*(1+Math.max(0,hm[i]-hm[n])*260+Math.max(0,.004-(hm[n]-hm[i]))*90);if(d<cost[n]){cost[n]=d;down[n]=i;push(d,n)}}}
+  const riv=[];for(let k=0;k<400&&riv.length<4;k++){const i0=Math.floor(rnd()*hm.length);if(hm[i0]<.6||riv.some(r=>Math.hypot(r[0][0]-i0%GX*CS,r[0][1]-(i0/GX|0)*CS)<260))continue;let p=[];for(let i=i0;i>=0&&p.length<260;i=down[i])p.push([i%GX*CS+(rnd()-.5)*6,(i/GX|0)*CS+(rnd()-.5)*6]);if(p.length<16)continue;for(let q=0;q<3;q++)p=p.map((v,i)=>i&&i<p.length-1?[(p[i-1][0]+v[0]*2+p[i+1][0])/4,(p[i-1][1]+v[1]*2+p[i+1][1])/4]:v);riv.push(p)}
+  return riv}
+const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+/** The ground is painted once, like a survey sheet: tints by height, light from the west, contour lines. */
+function paint(){land=document.createElement('canvas');const q=1.4;land.width=W*q;land.height=H*q;const c=land.getContext('2d'),im=c.createImageData(land.width,land.height),d=im.data,w=land.width;
+  const TINT=[[.30,[26,74,92]],[.352,[58,128,138]],[.356,[214,198,150]],[.385,[150,178,112]],[.5,[118,156,94]],[.64,[150,150,98]],[.78,[158,136,110]],[.95,[226,222,214]]];
+  for(let y=0;y<land.height;y++)for(let x=0;x<w;x++){const X=x/q,Y=y/q,h=high(X,Y);let i=1;while(i<TINT.length-1&&h>TINT[i][0])i++;const a=TINT[i-1],b=TINT[i];let col=mix(a[1],b[1],clamp((h-a[0])/(b[0]-a[0]),0,1));
+    if(h>.355){const s=(h-high(X-7,Y-7))*9;col=col.map(v=>v*(1+clamp(s,-.32,.3)));const k=(h*26)%1;if(k<.06&&h>.4)col=col.map(v=>v*.86)}else{const k=(h*34)%1;if(k<.07&&h>.2)col=col.map(v=>v*1.09)}
+    const g=((x*7919^y*104729)%13)/13*5-2.5,o=(y*w+x)*4;d[o]=col[0]+g;d[o+1]=col[1]+g;d[o+2]=col[2]+g;d[o+3]=255}
+  c.putImageData(im,0,0);c.scale(q,q);c.lineCap=c.lineJoin='round';for(const r of S.riv)for(let i=1;i<r.length;i++){c.strokeStyle='#3f8b99';c.lineWidth=2+i/r.length*6;c.beginPath();c.moveTo(...r[i-1]);c.lineTo(...r[i]);c.stroke()}
+  // woods
+  const f=noise(S.seed+31);sd=S.seed;for(let i=0;i<2600;i++){const x=rnd()*W,y=rnd()*H,h=high(x,y);if(h<.39||h>.7||f(x*.012,y*.012)<.52||S.n.some(n=>Math.hypot(n.x-x,n.y-y)<34))continue;const r=3+rnd()*3.4;c.fillStyle='#0002';c.beginPath();c.arc(x+2,y+2,r,0,TAU);c.fill();c.fillStyle=['#567f4c','#648d52','#4b7347'][i%3];c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.fillStyle='#ffffff14';c.beginPath();c.arc(x-1,y-1,r*.55,0,TAU);c.fill()}
+  for(const s of S.spots){if(s.k==='heat'){for(let i=0;i<4;i++){c.strokeStyle='rgba(235,140,80,'+(.6-i*.13)+')';c.lineWidth=3;c.beginPath();c.arc(s.x,s.y,5+i*6,0,TAU);c.stroke()}}else{c.strokeStyle='#d7f2f4';c.lineWidth=2.5;c.setLineDash([4,5]);c.beginPath();c.arc(s.x,s.y,17,0,TAU);c.stroke();c.setLineDash([])}}}
+let uid=1;
+function make(seed){S={seed,coin:520,h:6,trust:70,n:[],l:[],spots:[],riv:[],task:0,clouds:[],wind:.6,windTo:.6,rain:0,rainTo:0,hist:[],air:0,clean:0,over:0,free:0,best:0,storm:0,dark:0,made:0,grown:0};uid=1;S.riv=terrain(seed);sd=seed+3;
+  // towns: on low flat land, well apart
+  const nm=[...NAMES];for(let k=0;k<6000&&S.n.length<9;k++){const x=90+rnd()*(W-180),y=90+rnd()*(H-180),h=high(x,y);if(h<.375||h>.56)continue;if(S.n.some(n=>Math.hypot(n.x-x,n.y-y)<(k<4000?235:170)))continue;S.n.push({id:uid++,k:'town',x,y,name:nm.splice(Math.floor(rnd()*nm.length),1)[0],size:7+rnd()*5,need:0,got:0,sat:1,on:0,s:rnd()*1e6|0,joined:0})}
+  for(const r of S.riv){for(let j=0;j<2;j++){const p=r[Math.floor(r.length*(.38+j*.34))];if(p&&high(...p)>.37&&!S.spots.some(s=>Math.hypot(s.x-p[0],s.y-p[1])<90)&&!S.n.some(n=>Math.hypot(n.x-p[0],n.y-p[1])<60))S.spots.push({k:'hydro',x:p[0],y:p[1]})}}
+  for(let k=0;k<3000&&S.spots.filter(s=>s.k==='heat').length<3;k++){const x=rnd()*W,y=rnd()*H;if(high(x,y)>.5&&[...S.n,...S.spots].every(s=>Math.hypot(s.x-x,s.y-y)>120))S.spots.push({k:'heat',x,y})}
+  for(let i=0;i<9;i++)S.clouds.push({x:rnd()*W*1.4,y:rnd()*H,r:90+rnd()*120,s:rnd()*99|0});
+  // it begins with the two nearest towns, one turbine between them
+  let a=null,b=null,s=1e9;for(const p of S.n)for(const q of S.n)if(p!==q){const d=Math.hypot(p.x-q.x,p.y-q.y)+Math.hypot(p.x-W/2,p.y-H/2)*.4;if(d<s){s=d;a=p;b=q}}
+  const g=near((a.x+b.x)/2+30,(a.y+b.y)/2-20);const gas={id:uid++,k:'gas',x:g[0],y:g[1],out:0,on:1};S.n.push(gas);wire(gas,a,0);wire(gas,b,0);paint();cam.x=gas.x;cam.y=gas.y;flow(0)}
+function near(x,y){for(let r=0;r<200;r+=8)for(let a=0;a<TAU;a+=.5){const X=x+Math.cos(a)*r,Y=y+Math.sin(a)*r;if(fits(X,Y))return[X,Y]}return[x,y]}
+const fits=(x,y)=>x>30&&y>30&&x<W-30&&y<H-30&&high(x,y)>.37&&S.n.every(n=>Math.hypot(n.x-x,n.y-y)>46);
+function wire(a,b,lv){const l={a:a.id,b:b.id,lv,f:0,heat:0,cut:0,len:Math.hypot(a.x-b.x,a.y-b.y)};S.l.push(l);return l}
+const N=id=>S.n.find(n=>n.id===id),priceLine=(a,b,lv=0)=>Math.round(Math.hypot(a.x-b.x,a.y-b.y)*LINES[lv].cost);
+const linked=(a,b)=>S.l.find(l=>(l.a===a.id&&l.b===b.id)||(l.a===b.id&&l.b===a.id));
+
+// ---------------------------------------------------------------- the weather and the hours
+const hour=()=>S.h%24,day=()=>Math.floor(S.h/24)+1,sun=h=>Math.max(0,Math.sin((h-6)/12*Math.PI)),night=()=>clamp(1-sun(hour())*2.6,0,1);
+const shade=(x,y)=>{let c=0;for(const o of S.clouds){const d=Math.hypot((o.x-x),(o.y-y)*1.25);if(d<o.r)c+=(1-d/o.r)*1.5}return clamp(c*(.65+S.rain*.5),0,.88)};
+/** What a person uses by the hour: a breakfast rise, a working day, the big evening. */
+const use=h=>.52+.24*Math.exp(-((h-8)**2)/5)+.17*Math.exp(-((h-13)**2)/14)+.55*Math.exp(-((h-19.6)**2)/7);
+const windAt=n=>clamp(S.wind*(.45+clamp((high(n.x,n.y)-.36)*2.1,0,.75)+(coast(n)?.28:0)),0,1);
+const coast=n=>{for(let a=0;a<TAU;a+=.8)if(high(n.x+Math.cos(a)*55,n.y+Math.sin(a)*55)<.35)return true;return false};
+function can(n){if(n.off||n.broke>0)return 0;const m=KIND[n.k].mw;switch(n.k){case'wind':return m*windAt(n);case'solar':return m*sun(hour())*(1-shade(n.x,n.y));case'gas':case'heat':return m;case'hydro':return n.st>1?m:Math.min(m,2+S.rain*8);case'store':return n.st>.2?m:0}return 0}
+
+// ---------------------------------------------------------------- the flow of power
+/** One settling of the grid: islands are found, plants put to work cheapest first, then the lines share the load by the shape of the net. */
+function flow(dh){const byId=new Map(S.n.map(n=>[n.id,n])),nb=new Map(S.n.map(n=>[n.id,[]]));for(const l of S.l){l.f=0;if(!l.cut){nb.get(l.a).push([l.b,l]);nb.get(l.b).push([l.a,l])}}
+  let supply=0,demand=0,served=0,spare=0,burnt=0;const seen=new Set();S.made=0;
+  for(const n of S.n){if(n.k==='town')n.need=n.size*use(hour())*(1+.05*Math.sin(S.h*3+n.id));n.inj=0}
+  for(const s0 of S.n){if(seen.has(s0.id))continue;const g=[],q=[s0.id];seen.add(s0.id);while(q.length){const i=q.pop();g.push(byId.get(i));for(const[j]of nb.get(i))if(!seen.has(j)){seen.add(j);q.push(j)}}
+    const towns=g.filter(n=>n.k==='town'),need=towns.reduce((a,n)=>a+n.need,0),gens=g.filter(n=>n.k!=='town'&&n.k!=='hub');demand+=towns.some(n=>n.joined)||gens.length?need:0;
+    let left=need;const wave=k=>{const l=gens.filter(n=>n.k===k),c=l.map(can),sum=c.reduce((a,b)=>a+b,0),u=sum?Math.min(1,left/sum):0;l.forEach((n,i)=>{n.max=c[i];n.out=c[i]*u;n.inj+=n.out;if(n.k==='gas')burnt+=n.out;supply+=c[i]});left-=sum*u;return sum*(1-u)};
+    let over=0;for(const k of['heat','wind','solar'])over+=wave(k);
+    // too much of the free kind fills the batteries, then waits behind the dams
+    const bats=gens.filter(n=>n.k==='store'&&!n.off);for(const b of bats){const room=Math.min(KIND.store.mw,over,(KIND.store.store-b.st)*4);if(room>.05){b.inj-=room;b.out=-room;b.st+=room*dh*.92;over-=room;const src=gens.filter(n=>'heat wind solar'.includes(n.k)&&n.max>n.out+.01),sp=src.reduce((a,n)=>a+n.max-n.out,0);for(const n of src){const v=room*(n.max-n.out)/sp;n.out+=v;n.inj+=v}}else b.out=0}
+    spare+=over;if(left>.01){wave('store');for(const b of bats)if(b.out>0)b.st=Math.max(0,b.st-b.out*dh);wave('hydro');wave('gas')}else for(const n of gens)if(n.k==='hydro'||n.k==='gas'){n.max=can(n);n.out=0;supply+=n.max}
+    const k=need?clamp(1-left/need,0,1):1;for(const n of towns){n.got=n.need*k;n.inj-=n.got;n.on=gens.length>0?k:0;served+=n.got;n.alive=gens.length>0}
+    solve(g,nb)}
+  for(const n of S.n){if(n.k==='hydro'){n.st=clamp(n.st-(n.out||0)*dh+(2.6+S.rain*17)*dh,0,KIND.hydro.store)}}
+  S.supply=supply;S.demand=demand;S.served=served;S.spare=spare;S.burnt=burnt;return served}
+/** Phase angles of the nodes from what each gives and takes (a small linear system), and from those the load of every line. */
+function solve(g,nb){const n=g.length;if(n<2)return;const ix=new Map(g.map((x,i)=>[x.id,i])),A=g.map(()=>new Float64Array(n+1));g.forEach((x,i)=>{A[i][n]=x.inj;for(const[j,l]of nb.get(x.id)){const w=(l.lv+1)*180/(l.len+60),k=ix.get(j);A[i][i]+=w;A[i][k]-=w}});
+  for(let i=0;i<n;i++){A[0][i]=0}A[0][0]=1;A[0][n]=0;
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];const d=A[c][c];if(Math.abs(d)<1e-9)continue;for(let r=c+1;r<n;r++){const f=A[r][c]/d;if(f)for(let k=c;k<=n;k++)A[r][k]-=f*A[c][k]}}
+  const x=new Float64Array(n);for(let r=n-1;r>=0;r--){let s=A[r][n];for(let k=r+1;k<n;k++)s-=A[r][k]*x[k];x[r]=Math.abs(A[r][r])<1e-9?0:s/A[r][r]}
+  for(const l of S.l)if(!l.cut&&ix.has(l.a)&&ix.has(l.b))l.f=(x[ix.get(l.a)]-x[ix.get(l.b)])*(l.lv+1)*180/(l.len+60)}
+
+// ---------------------------------------------------------------- the passing of time
+function tick(dt){const dh=dt/HOUR,h0=S.h;S.h+=dh;const k=dh;
+  S.wind+=(S.windTo-S.wind)*k*.5;S.rain+=(S.rainTo-S.rain)*k*.5;if(Math.random()<k*.13){S.windTo=clamp(.12+Math.random()*.95,0,1);S.rainTo=Math.random()<.32?Math.random():0}
+  const hard=clamp((day()-4)/20,0,1);if(!S.storm&&day()>4&&Math.random()<k*(.006+hard*.012)){S.storm=9+Math.random()*8;note(t('A storm is coming in','Fırtına geliyor'),'bad');snd('low')}
+  if(S.storm){S.storm-=dh;S.windTo=1;S.rainTo=1;if(Math.random()<k*(.10+hard*.16)){const l=S.l[Math.floor(Math.random()*S.l.length)];if(l&&!l.cut){l.cut=4+Math.random()*5;l.hit=1;S.bolt={x:(N(l.a).x+N(l.b).x)/2,y:(N(l.a).y+N(l.b).y)/2,t:.5};note(t('Lightning cut a line','Yıldırım bir hattı kesti'),'bad');snd('bolt')}}if(S.storm<=0){S.storm=0;S.windTo=.5;S.rainTo=0;note(t('The storm has passed','Fırtına geçti'),'good')}}
+  for(const c of S.clouds){c.x+=(6+S.wind*26)*dh*3.4;if(c.x-c.r>W+60){c.x=-c.r-60;c.y=Math.random()*H;c.r=90+Math.random()*120}}
+  flow(dh);
+  // money: sold power, fuel, upkeep
+  const sold=S.served*dh*TARIFF,fuel=S.burnt*dh*KIND.gas.fuel,keep=S.n.reduce((a,n)=>a+(n.k==='town'?0:KIND[n.k].keep),0)/24*dh;S.coin+=sold-fuel-keep;S.air+=(S.burnt/Math.max(1,S.served)-S.air)*k*.08;S.clean=S.burnt<.05&&S.served>1?S.clean+dh:0;
+  // hot lines sag and let go, and what they carried goes to the others
+  for(const l of S.l){if(l.cut){l.cut-=dh;if(l.cut<=0){l.cut=0;l.heat=0;l.hit=0;note(t('A line is back','Bir hat geri geldi'),'good')}continue}const u=Math.abs(l.f)/LINES[l.lv].cap;l.heat=clamp(l.heat+(u>1?(u*u-1)*k*.55+k*.03:-k*.7),0,1);if(l.heat>=1){l.cut=3.2;l.heat=0;note(t('A line overheated and tripped','Bir hat aşırı ısındı ve attı'),'bad');snd('trip')}}
+  for(const n of S.n)if(n.broke>0){n.broke-=dh}
+  // the towns: how they are served is how they grow and what they think
+  let bad=0,cnt=0;for(const n of S.n)if(n.k==='town'){if(n.alive&&!n.joined){n.joined=1;S.coin+=60;note(n.name+t(' has light',' aydınlandı')+' +60','good');snd('good')}if(!n.joined)continue;cnt++;const on=n.alive?n.on:0;n.sat+=(on-n.sat)*k*.35;if(on<.97)bad+=1-on;if(n.sat>.97&&S.trust>45){const g=n.size*k*.0034*(1-S.air*.5);n.size=Math.min(52,n.size+g)}}
+  if(cnt){S.trust+=bad>0?-bad/cnt*k*2.5:k*.34*(1-S.air*.5);S.trust=clamp(S.trust,0,100)}S.dark=bad>.02?S.dark+dh:0;
+  if(Math.floor(S.h*2)!==Math.floor(h0*2)){S.hist.push([S.served,S.demand,S.burnt]);if(S.hist.length>48)S.hist.shift()}
+  if(Math.floor(S.h/24)!==Math.floor(h0/24)){save();snd('day')}
+  if(S.coin<-150)S.broke=(S.broke||0)+dh;else S.broke=0;
+  if(!S.over&&(S.trust<=0||S.broke>24)){S.over=1;end()}goals()}
+const TASKS=[
+  {n:t('Bring light to a third town','Üçüncü kasabaya ışık götür'),ok:()=>joined()>=3,p:120},{n:t('Build something that burns nothing','Hiçbir şey yakmayan bir santral kur'),ok:()=>S.n.some(n=>'wind solar hydro heat'.split(' ').includes(n.k)),p:80},
+  {n:t('Light in five towns','Beş kasabada ışık'),ok:()=>joined()>=5,p:200},{n:t('Give two towns a second way in','İki kasabaya ikinci bir yol ver'),ok:()=>S.n.filter(n=>n.k==='town'&&S.l.filter(l=>l.a===n.id||l.b===n.id).length>1).length>=2,p:180},
+  {n:t('Carry 90 MW at once','Aynı anda 90 MW taşı'),ok:()=>S.served>=90,p:260},{n:t('Every town on the grid','Bütün kasabalar şebekede'),ok:()=>joined()===S.n.filter(n=>n.k==='town').length,p:350},
+  {n:t('A whole day without burning gas','Hiç gaz yakmadan tam bir gün'),ok:()=>S.clean>=24,p:500},{n:t('Carry 220 MW with trust above 80','Güven 80 üstündeyken 220 MW taşı'),ok:()=>S.served>=220&&S.trust>80,p:800}];
+const joined=()=>S.n.filter(n=>n.joined).length;
+function goals(){const g=TASKS[S.task];if(g&&g.ok()){S.coin+=g.p;S.task++;note(g.n+' ✓ +'+g.p,'good');snd('win');if(S.task===TASKS.length){S.free=1;won()}}}
+
+// ---------------------------------------------------------------- the picture
+const cv=$('c'),cx=cv.getContext('2d');function size(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;hold()}addEventListener('resize',size);
+function hold(){cam.z=clamp(cam.z,Math.max(vw/W,vh/H)*.86,2.6);const mx=Math.max(0,W/2-vw/2/cam.z+60),my=Math.max(0,H/2-vh/2/cam.z+110);cam.x=clamp(cam.x,W/2-mx,W/2+mx);cam.y=clamp(cam.y,W?H/2-my:0,H/2+my)}
+function draw(now,dt){cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#1a4a5c';cx.fillRect(0,0,vw,vh);if(!S)return;const nt=night();cx.translate(vw/2,vh/2);cx.scale(cam.z,cam.z);cx.translate(-cam.x,-cam.y);cx.drawImage(land,0,0,W,H);
+  // the dark is laid over the land, the lights over the dark
+  if(nt>0){cx.fillStyle='rgba(10,18,46,'+nt*.62+')';cx.fillRect(-900,-900,W+1800,H+1800)}
+  for(const l of S.l)line(l,now,nt);
+  if(from){const a=from;for(const n of S.n)if(n!==a&&!linked(a,n)&&Math.hypot(a.x-n.x,a.y-n.y)<REACH){const ok=S.coin>=priceLine(a,n);cx.strokeStyle=ok?'#f6c94588':'#ff6a5555';cx.lineWidth=2;cx.setLineDash([6,7]);cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(n.x,n.y);cx.stroke();cx.setLineDash([]);text(priceLine(a,n),(a.x+n.x)/2,(a.y+n.y)/2,ok?'#ffe58f':'#ff9c8c',12)}}
+  for(const n of S.n)if(n.k==='town')town(n,now,nt);for(const n of S.n)if(n.k!=='town')plant(n,now,nt);
+  for(const o of S.clouds){cx.globalAlpha=.3+S.rain*.2;for(let i=0;i<4;i++){const X=o.x+(i-1.5)*o.r*.36,Y=o.y+((i*o.s)%3-1)*o.r*.13,q=o.r*(.5+((i+o.s)%3)*.1),g=cx.createRadialGradient(X,Y,0,X,Y,q),c=S.rain>.4?'140,152,166':'255,255,255';g.addColorStop(0,'rgba('+c+',1)');g.addColorStop(.5,'rgba('+c+',.55)');g.addColorStop(1,'rgba('+c+',0)');cx.fillStyle=g;cx.fillRect(X-q,Y-q,q*2,q*2)}}cx.globalAlpha=1;
+  if(S.rain>.25){cx.strokeStyle='rgba(200,225,240,'+S.rain*.3+')';cx.lineWidth=1;cx.beginPath();for(let i=0;i<130;i++){const x=cam.x+((i*97+now*.12)%1000/1000-.5)*vw/cam.z,y=cam.y+((i*61+now*.7)%1000/1000-.5)*vh/cam.z;cx.moveTo(x,y);cx.lineTo(x-3,y+12)}cx.stroke()}
+  if(S.bolt){const b=S.bolt;b.t-=dt;if(b.t<=0)S.bolt=null;else{cx.fillStyle='rgba(255,255,255,'+b.t*.5+')';cx.fillRect(-900,-900,W+1800,H+1800);cx.strokeStyle='#fffbe0';cx.lineWidth=4;cx.beginPath();cx.moveTo(b.x+40,b.y-420);let x=b.x+40;for(let i=1;i<=9;i++){x=b.x+40*(1-i/9)+(i<9?(Math.sin(i*7+b.x)*26):0);cx.lineTo(x,b.y-420+i*46.7)}cx.stroke()}}
+  if(tool&&tool!=='line'){cx.fillStyle='#ffffff10';if(tool==='hydro'||tool==='heat')for(const s of S.spots)if(s.k===tool&&!s.used){cx.strokeStyle='#ffe58f';cx.lineWidth=3;cx.beginPath();cx.arc(s.x,s.y,20+Math.sin(now*.006)*4,0,TAU);cx.stroke()}
+    if(ghost){const ok=place(tool,ghost.x,ghost.y);cx.globalAlpha=.75;plant({k:tool,x:ghost.x,y:ghost.y,out:0,st:0},now,0);cx.globalAlpha=1;cx.strokeStyle=ok?'#79d49a':'#ff6a55';cx.lineWidth=2.5;cx.beginPath();cx.arc(ghost.x,ghost.y,25,0,TAU);cx.stroke();const m=ok&&mate(ok[0],ok[1]);if(m){cx.setLineDash([5,6]);cx.beginPath();cx.moveTo(ghost.x,ghost.y);cx.lineTo(m.x,m.y);cx.stroke();cx.setLineDash([])}
+      if(ok&&(tool==='wind')){text(Math.round(windAt({x:ghost.x,y:ghost.y})/Math.max(.05,S.wind)*78)+'%',ghost.x,ghost.y-32,'#fff',13)}}}
+  if(sel){cx.strokeStyle='#fff';cx.lineWidth=2;if(sel.lv==null){cx.beginPath();cx.arc(sel.x,sel.y,sel.k==='town'?26+sel.size*.4:24,0,TAU);cx.stroke()}}}
+function text(s,x,y,c,z=11){cx.font='700 '+z+'px "Segoe UI",Roboto,sans-serif';cx.textAlign='center';cx.lineWidth=3.5;cx.strokeStyle='#0c1a1ecc';cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y)}
+function line(l,now){const a=N(l.a),b=N(l.b),u=Math.abs(l.f)/LINES[l.lv].cap,c=l.cut?'#6d5a5a':u>1?'#ff5a45':u>.8?'#ffb03a':'#e9efe6';if(sel===l){cx.strokeStyle='#ffffff66';cx.lineWidth=12;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
+  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,w=l.lv+1;cx.strokeStyle='#00000038';cx.lineWidth=3+l.lv;cx.beginPath();cx.moveTo(a.x+3,a.y+5);cx.lineTo(b.x+3,b.y+5);cx.stroke();
+  cx.strokeStyle=c;cx.lineWidth=1.7;if(l.cut)cx.setLineDash([7,9]);for(let i=0;i<w;i++){const o=(i-(w-1)/2)*3.4;cx.beginPath();cx.moveTo(a.x+nx*o,a.y+ny*o);cx.quadraticCurveTo((a.x+b.x)/2+nx*o,(a.y+b.y)/2+ny*o+l.heat*13,b.x+nx*o,b.y+ny*o);cx.stroke()}cx.setLineDash([]);
+  for(let d=34;d<L-20;d+=44){const x=a.x+dx*d/L,y=a.y+dy*d/L;cx.strokeStyle='#39434a';cx.lineWidth=1.6;cx.beginPath();cx.moveTo(x-3.5,y+4);cx.lineTo(x,y-7);cx.lineTo(x+3.5,y+4);cx.moveTo(x-5,y-4);cx.lineTo(x+5,y-4);cx.stroke()}
+  // sparks run the way the power goes, thicker with more of it
+  if(!l.cut&&Math.abs(l.f)>.3){const s=l.f>0?1:-1,n=Math.max(1,Math.round(L/70)),r=1.5+Math.min(3,Math.abs(l.f)*.05);cx.fillStyle=u>1?'#ffd0c4':'#ffe77a';for(let i=0;i<n;i++){let k=((now*.00045*(70/L)*2+i/n)%1);if(s<0)k=1-k;cx.beginPath();cx.arc(a.x+dx*k,a.y+dy*k,r,0,TAU);cx.fill()}}
+  if(l.cut){const x=(a.x+b.x)/2,y=(a.y+b.y)/2;cx.fillStyle='#ff6a55';cx.beginPath();cx.arc(x,y,9,0,TAU);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2.4;cx.beginPath();cx.moveTo(x-3.5,y-3.5);cx.lineTo(x+3.5,y+3.5);cx.moveTo(x+3.5,y-3.5);cx.lineTo(x-3.5,y+3.5);cx.stroke()}}
+function town(n,now,nt){const cnt=Math.round(5+n.size*.95);let s=n.s;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};s=s||7;const lit=n.alive?n.on:0;
+  if(nt>.1&&lit>.05){const g=cx.createRadialGradient(n.x,n.y,4,n.x,n.y,34+n.size*1.6);g.addColorStop(0,'rgba(255,205,110,'+nt*.5*lit+')');g.addColorStop(1,'rgba(255,205,110,0)');cx.fillStyle=g;cx.beginPath();cx.arc(n.x,n.y,34+n.size*1.6,0,TAU);cx.fill()}
+  for(let i=0;i<cnt;i++){const a=i*2.39996+r()*.4,d=Math.sqrt(i)*6.1,x=n.x+Math.cos(a)*d,y=n.y+Math.sin(a)*d*.82,tall=i<n.size*.28-2?1:0,w=tall?8:7,h=tall?12+r()*9:5,c=['#c96f4d','#b85c46','#d0895a','#a9654e'][Math.floor(r()*4)],on=(i*.618%1)<lit;
+    cx.fillStyle='#00000030';cx.fillRect(x-w/2+2,y-2,w,5);cx.fillStyle=tall?'#9fb0b8':'#eadcc4';cx.fillRect(x-w/2,y-h+2,w,h);if(!tall){cx.fillStyle=c;cx.beginPath();cx.moveTo(x-w/2-1.5,y-h+3);cx.lineTo(x,y-h-3);cx.lineTo(x+w/2+1.5,y-h+3);cx.fill()}
+    if(nt>.15){cx.fillStyle='rgba(12,18,44,'+nt*.55+')';cx.fillRect(x-w/2-1,y-h-3,w+2,h+5);if(on){cx.fillStyle='#ffdf86';if(tall)for(let j=0;j<h/4-1;j++){cx.fillRect(x-2.6,y-h+4+j*4,1.8,2);cx.fillRect(x+.9,y-h+4+j*4,1.8,2)}else cx.fillRect(x-1.4,y-2,2.8,2.8)}}}
+  text(n.name,n.x,n.y+24+Math.sqrt(cnt)*4,n.joined&&lit<.97?'#ff9c8c':'#fff',11.5);if(!n.joined){text('?',n.x,n.y-22,'#ffe58f',17)}else if(lit<.97){cx.fillStyle='#ff6a55';cx.beginPath();const y=n.y-30+Math.sin(now*.006)*3;cx.moveTo(n.x+3,y-9);cx.lineTo(n.x-5,y+2);cx.lineTo(n.x,y+2);cx.lineTo(n.x-3,y+11);cx.lineTo(n.x+6,y-2);cx.lineTo(n.x+1,y-2);cx.fill()}}
+function plant(n,now,nt){const x=n.x,y=n.y,on=n.out>.2&&!n.off;cx.fillStyle='#00000030';cx.beginPath();cx.ellipse(x+2,y+8,18,7,0,0,TAU);cx.fill();
+  if(n.k==='wind'){const v=now*.002*(S.wind+.1);for(const[i,dx,dy]of[[0,-12,2],[1,11,-3],[2,0,8]]){cx.strokeStyle='#f4f7f7';cx.lineWidth=2;cx.beginPath();cx.moveTo(x+dx,y+dy);cx.lineTo(x+dx,y+dy-23);cx.stroke();cx.lineWidth=1.9;cx.beginPath();for(let k=0;k<3;k++){const a=(n.off?0:v)+i+k*TAU/3;cx.moveTo(x+dx,y+dy-23);cx.lineTo(x+dx+Math.cos(a)*11,y+dy-23+Math.sin(a)*11)}cx.stroke()}}
+  else if(n.k==='solar'){for(let r=0;r<3;r++)for(let c=0;c<3;c++){const X=x-17+c*12,Y=y-9+r*8;cx.fillStyle='#294a86';cx.beginPath();cx.moveTo(X+2,Y);cx.lineTo(X+11,Y);cx.lineTo(X+9,Y+6);cx.lineTo(X,Y+6);cx.fill();cx.fillStyle='rgba(190,220,255,'+(.15+sun(hour())*.5)+')';cx.fillRect(X+3,Y+1,3,2)}}
+  else if(n.k==='gas'){cx.fillStyle='#8b949a';cx.fillRect(x-15,y-8,22,15);cx.fillStyle='#6b747a';cx.fillRect(x-15,y-8,22,3);cx.fillStyle='#a9b2b7';cx.fillRect(x+8,y-22,6,29);cx.fillStyle='#d05b45';cx.fillRect(x+8,y-19,6,4);if(on)for(let i=0;i<4;i++){const k=(now*.0005+i/4)%1;cx.fillStyle='rgba(60,60,66,'+(.35*(1-k))+')';cx.beginPath();cx.arc(x+11+k*26,y-24-k*22,3+k*9,0,TAU);cx.fill()}}
+  else if(n.k==='hydro'){const f=(n.st||0)/KIND.hydro.store;cx.fillStyle='#3f8b99';cx.beginPath();cx.ellipse(x-3,y-11,9+f*17,5+f*9,0,0,TAU);cx.fill();cx.fillStyle='#c9ccc6';cx.beginPath();cx.moveTo(x-20,y-5);cx.quadraticCurveTo(x,y+7,x+20,y-5);cx.lineTo(x+20,y+4);cx.quadraticCurveTo(x,y+17,x-20,y+4);cx.fill();if(on){cx.fillStyle='#e9fbff';for(let i=0;i<3;i++)cx.fillRect(x-9+i*7,y+4+((now*.02+i*3)%4),3,8)}}
+  else if(n.k==='heat'){cx.fillStyle='#a08c7c';cx.fillRect(x-14,y-5,28,12);cx.fillStyle='#c96f4d';cx.fillRect(x-14,y-5,28,3);for(const d of[-7,6]){cx.fillStyle='#d9d6cc';cx.beginPath();cx.moveTo(x+d-6,y-4);cx.lineTo(x+d-3.5,y-18);cx.lineTo(x+d+3.5,y-18);cx.lineTo(x+d+6,y-4);cx.fill();for(let i=0;i<3;i++){const k=(now*.0004+i/3+d)%1;cx.fillStyle='rgba(255,255,255,'+Math.abs(.45*(1-k))+')';cx.beginPath();cx.arc(x+d+k*8,y-19-Math.abs(k)*20,3+Math.abs(k)*7,0,TAU);cx.fill()}}}
+  else if(n.k==='store'){for(let i=0;i<3;i++){cx.fillStyle='#dfe5e2';cx.fillRect(x-17+i*12,y-13,10,20);cx.fillStyle='#31403f';cx.fillRect(x-15+i*12,y-10,6,14);const f=clamp((n.st||0)/KIND.store.store,0,1);cx.fillStyle=n.out<-.1?'#7fd0ff':'#79d49a';cx.fillRect(x-15+i*12,y+4-14*f,6,14*f)}}
+  else{cx.fillStyle='#7d888c';cx.fillRect(x-10,y-4,20,10);cx.strokeStyle='#dfe5e2';cx.lineWidth=2;cx.beginPath();for(const d of[-6,0,6]){cx.moveTo(x+d,y-4);cx.lineTo(x+d,y-13)}cx.stroke()}
+  if(n.off){cx.strokeStyle='#ff6a55';cx.lineWidth=3;cx.beginPath();cx.arc(x,y-4,13,0,TAU);cx.moveTo(x-9,y+5);cx.lineTo(x+9,y-13);cx.stroke()}}
+function graph(){const c=$('g').getContext('2d'),w=420,h=92;c.clearRect(0,0,w,h);const a=S.hist,mx=Math.max(20,...a.map(v=>Math.max(v[0],v[1])),S.demand)*1.12,X=i=>i/72*w,Y=v=>h-4-v/mx*(h-14);const fill=(k,col)=>{if(!a.length)return;c.beginPath();c.moveTo(0,h);a.forEach((v,i)=>c.lineTo(X(i+48-a.length),Y(k(v))));c.lineTo(X(47),h);c.lineTo(X(48-a.length),h);c.fillStyle=col;c.fill()};fill(v=>v[0],'#79d49a');fill(v=>v[2],'#8a8f96');
+  c.strokeStyle='#ff8f7c';c.lineWidth=3;c.beginPath();a.forEach((v,i)=>c.lineTo(X(i+48-a.length),Y(v[1])));c.stroke();
+  // what the next twelve hours will ask for
+  c.setLineDash([5,6]);c.strokeStyle='#ffffff88';c.beginPath();const u=use(hour());for(let i=0;i<=24;i++)c.lineTo(X(48+i),Y(S.demand*use((S.h+i/2)%24)/u));c.stroke();c.setLineDash([]);c.fillStyle='#ffffff50';c.fillRect(X(48),0,2,h)}
+
+// ---------------------------------------------------------------- hands on the map
+let ghost=null;const ptr=new Map();let moved=0,pinch=0;const at=e=>({x:(e.clientX-vw/2)/cam.z+cam.x,y:(e.clientY-vh/2)/cam.z+cam.y});
+/** Where a thing of kind [k] would stand if put at x, y: springs and rivers draw their own kind to them. */
+function place(k,x,y){if(k==='hydro'||k==='heat'){const s=S.spots.find(s=>s.k===k&&!s.used&&Math.hypot(s.x-x,s.y-y)<46);return s?[s.x,s.y,s]:null}return fits(x,y)?[x,y]:null}
+function mate(x,y){let b=null,s=REACH;for(const n of S.n){const d=Math.hypot(n.x-x,n.y-y);if(d<s){s=d;b=n}}return b}
+function build(k,x,y){const p=place(k,x,y);if(!p){snd('no');note(k==='hydro'?t('A dam needs a marked bend of a river','Baraj, ırmakta işaretli bir yer ister'):k==='heat'?t('That needs a hot spring','Bunun için kaplıca gerek'):t('No room here','Burada yer yok'),'bad');return}
+  const m=mate(p[0],p[1]),c=KIND[k].cost+(m?priceLine({x:p[0],y:p[1]},m):0);if(S.coin<c){snd('no');note(t('It costs ','Tutarı ')+c+t(' with its line',' (hattıyla)'),'bad');return}
+  S.coin-=c;const n={id:uid++,k,x:p[0],y:p[1],out:0,st:k==='hydro'?120:k==='store'?15:0};S.n.push(n);if(p[2])p[2].used=1;if(m)wire(n,m,0);snd('build');tool=null;ghost=null;sel=n;flow(0);save();ui()}
+function join(a,b){const c=priceLine(a,b);if(a===b||linked(a,b)){from=null;return}if(Math.hypot(a.x-b.x,a.y-b.y)>REACH){note(t('Too far for one line','Tek hat için çok uzak'),'bad');snd('no');return}if(S.coin<c){snd('no');note(t('It costs ','Tutarı ')+c,'bad');return}S.coin-=c;sel=wire(a,b,0);from=null;tool=null;snd('build');flow(0);save();ui()}
+function nodeAt(p){let b=null,s=30/Math.min(1.2,cam.z)+4;for(const n of S.n){const d=Math.hypot(n.x-p.x,n.y-p.y)-(n.k==='town'?n.size*.4:0);if(d<s){s=d;b=n}}return b}
+function lineAt(p){let b=null,s=15/Math.min(1.2,cam.z);for(const l of S.l){const a=N(l.a),c=N(l.b),dx=c.x-a.x,dy=c.y-a.y,k=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy),0,1),d=Math.hypot(a.x+dx*k-p.x,a.y+dy*k-p.y);if(d<s){s=d;b=l}}return b}
+function tap(p){const n=nodeAt(p);if(tool==='line'||from){if(n){if(from)join(from,n);else{from=n;snd('tick')}}else{from=null;tool=null}ui();return}if(tool){build(tool,p.x,p.y);return}sel=n||lineAt(p);if(sel)snd('tick');ui()}
+cv.addEventListener('pointerdown',e=>{wake();if(!S)return;cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;pinch=0;if(tool&&tool!=='line')ghost=at(e)});
+cv.addEventListener('pointermove',e=>{if(!S)return;const q=ptr.get(e.pointerId);if(tool&&tool!=='line'&&ptr.size<2)ghost=at(e);if(!q)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved>9&&!(tool&&tool!=='line'&&e.pointerType==='touch')){cam.x-=dx/cam.z;cam.y-=dy/cam.z;hold()}}q[0]=e.clientX;q[1]=e.clientY;if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){cam.z*=d/pinch;hold()}pinch=d;moved=99;ghost=null}});
+const up=e=>{if(!ptr.delete(e.pointerId)||ptr.size||!S)return;const drop=tool&&tool!=='line'&&e.pointerType==='touch';if(e.type==='pointerup'&&(moved<10||drop&&ghost))tap(at(e));pinch=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(!S)return;const a=at(e);cam.z*=e.deltaY<0?1.13:.885;hold();const b=at(e);cam.x+=a.x-b.x;cam.y+=a.y-b.y;hold()},{passive:false});
+addEventListener('keydown',e=>{if(!S||!$('veil').hidden)return;if(e.code==='Space'){e.preventDefault();speed=speed?0:1;ui()}const d={Digit1:1,Digit2:3,Digit3:8}[e.code];if(d){speed=d;ui()}if(e.code==='Escape'){tool=from=sel=ghost=null;ui()}if(e.code==='KeyL'){tool='line';from=sel&&sel.k?sel:null;ui()}});
+
+// ---------------------------------------------------------------- the panels
+const IC={wind:'<path d="M12 22V11M12 11L5 5M12 11l9-2M12 11l-2 9"/>',solar:'<path d="M5 6h14l2 11H3zM12 6v11M4 11h16M12 17v4"/>',gas:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-3 2-6 2 1 2 3 3 3 1-2 0-4 0-7z"/>',hydro:'<path d="M3 5c6 5 12 5 18 0v8c-6 5-12 5-18 0zM7 18v3M12 19v3M17 18v3"/>',heat:'<path d="M4 20h16M8 16c-3-4 3-5 0-10M13 16c-3-4 3-5 0-10M18 16c-3-4 3-5 0-10"/>',store:'<path d="M3 7h16v10H3zM19 10h2v4h-2M9 9l-2 3h4l-2 3"/>',hub:'<path d="M4 20h16v-6H4zM8 14V6M12 14V4M16 14V6"/>',line:'<path d="M5 21l4-15 4 15M3 10h12M15 8c3 2 5 2 7 1M5 21h8"/>'};
+const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+IC[k]+'</svg>';
+let lastTools='';function ui(){if(!S)return;const s=[tool,!!from,...Object.keys(KIND).map(k=>S.coin>=KIND[k].cost)].join();if(s!==lastTools){lastTools=s;const T=$('tools');T.innerHTML='';const b=(k,n,c,ok)=>{const e=document.createElement('button');e.innerHTML=svg(k)+n+'<small>'+c+'</small>';e.className=(tool===k?'on ':'')+(ok?'':'no');e.onclick=()=>{wake();snd('tick');ghost=null;if(tool===k){tool=from=null}else{tool=k;from=k==='line'&&sel&&sel.k?sel:null;sel=null}ui()};T.appendChild(e)};b('line',t('Line','Hat'),t('by length','boyuna göre'),true);for(const k in KIND)b(k,KIND[k].n,KIND[k].cost,S.coin>=KIND[k].cost)}
+  $('speed').innerHTML='';[[0,'<path d="M8 5v14M16 5v14"/>'],[1,'<path d="M8 5l10 7-10 7z"/>'],[3,'<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>'],[8,'<path d="M2 7l6 5-6 5zM9 7l6 5-6 5zM16 7l6 5-6 5z"/>']].forEach(([v,p])=>{const e=document.createElement('button');e.className=speed===v?'on':'';e.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">'+p+'</svg>';e.setAttribute('aria-label',v?v+'x':'Pause');e.onclick=()=>{speed=v;ui()};$('speed').appendChild(e)});card()}
+let cardKey='';function card(){const C=$('card');if(tool||from){const k=tool&&tool!=='line'?KIND[tool]:null;C.hidden=false;const key='t'+tool+(from?from.id:'');if(key===cardKey)return;cardKey=key;C.innerHTML='<h3>'+(k?k.n+(k.mw?' · '+k.mw+' MW':''):from?t('To where?','Nereye?'):t('From where?','Nereden?'))+'</h3><p>'+(k?k.d:t('Costs by its length','Tutarı uzunluğuna göre'))+'</p>';return}
+  if(!sel){C.hidden=true;cardKey='';return}C.hidden=false;let h='',p='',m=0,acts=[];
+  if(sel.lv!=null){const L=LINES[sel.lv],u=Math.abs(sel.f)/L.cap,nx=LINES[sel.lv+1],c=nx?Math.round(sel.len*nx.cost):0;h=L.n;p=sel.cut?(sel.hit?t('Broken, crew on the way','Kopuk, ekip yolda'):t('Tripped, cooling','Attı, soğuyor')):Math.abs(sel.f).toFixed(1)+' / '+L.cap+' MW';m=u;if(sel.cut)acts.push([t('Send a crew now','Ekibi şimdi yolla')+' · 25',S.coin>=25,()=>{S.coin-=25;sel.cut=.001}]);if(nx)acts.push([nx.n+' · '+c,S.coin>=c,()=>{S.coin-=c;sel.lv++;sel.heat=0;snd('build')},1]);acts.push([t('Take down','Sök'),true,()=>{S.coin+=sel.len*.1;S.l=S.l.filter(l=>l!==sel);sel=null}])}
+  else if(sel.k==='town'){h=sel.name;p=sel.joined?t('Uses ','Kullanıyor ')+sel.got.toFixed(1)+' / '+sel.need.toFixed(1)+' MW':t('Not on the grid. Wants ','Şebekede değil. İstediği ')+(sel.size).toFixed(0)+' MW';m=sel.joined?sel.sat:0;acts.push([t('Line from here','Buradan hat'),true,()=>{from=sel;tool='line';sel=null},1])}
+  else{const k=KIND[sel.k];h=k.n;p=sel.k==='hub'?k.d:(sel.out||0).toFixed(1)+' / '+(sel.max||0).toFixed(1)+' MW'+(k.store?' · '+Math.round(sel.st)+' / '+k.store+' MWh':'');m=k.store?sel.st/k.store:(sel.out||0)/k.mw;acts.push([t('Line from here','Buradan hat'),true,()=>{from=sel;tool='line';sel=null},1]);if(k.mw)acts.push([sel.off?t('Start','Çalıştır'):t('Stop','Durdur'),true,()=>{sel.off=sel.off?0:1}]);acts.push([t('Sell','Sat')+' · '+Math.round(k.cost*.4),true,()=>{S.coin+=k.cost*.4;const n=sel;S.l=S.l.filter(l=>l.a!==n.id&&l.b!==n.id);S.n=S.n.filter(x=>x!==n);const s=S.spots.find(s=>s.x===n.x&&s.y===n.y);if(s)s.used=0;sel=null}])}
+  const key='s'+(sel.id||S.l.indexOf(sel))+acts.map(a=>a[0]+a[1]).join();if(key!==cardKey){cardKey=key;C.innerHTML='<h3></h3><p></p><div class="meter"><i></i></div><div class="r"></div>';acts.forEach(a=>{const b=document.createElement('button');b.textContent=a[0];b.className=(a[1]?'':'no ')+(a[3]?'hot':'');b.onclick=()=>{if(a[1]){wake();a[2]();cardKey='';flow(0);save();ui()}else snd('no')};C.lastChild.appendChild(b)})}
+  C.children[0].textContent=h;C.children[1].textContent=p;const i=C.querySelector('i');i.style.width=clamp(m,0,1)*100+'%';i.style.background=sel.lv!=null&&m>.8?(m>1?'#ff6a55':'#ffb03a'):sel.k==='town'&&m<.9?'#ff6a55':'#79d49a'}
+function head(){$('mo').textContent=Math.round(S.coin);const inc=(S.served*TARIFF-S.burnt*KIND.gas.fuel)*24-S.n.reduce((a,n)=>a+(n.k==='town'?0:KIND[n.k].keep),0);$('moT').textContent=(inc<0?'':'+')+Math.round(inc)+t(' a day',' / gün');const h=hour();$('cl').textContent=String(h|0).padStart(2,'0')+':'+(h%1<.5?'00':'30');$('clT').textContent=t('Day ','Gün ')+day()+' · '+t('wind ','rüzgâr ')+Math.round(S.wind*100)+'%';
+  $('tr').textContent=Math.round(S.trust)+'%';$('tr').style.color=S.trust<35?'var(--bad)':'';$('trT').textContent=t('trust','güven')+' · '+S.served.toFixed(0)+' / '+S.demand.toFixed(0)+' MW';const g=TASKS[S.task];$('task').textContent=g?g.n+' · +'+g.p:'';graph()}
+function note(s,c=''){const e=document.createElement('div');e.textContent=s;e.className=c;$('log').appendChild(e);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>e.remove(),5200)}
+
+// ---------------------------------------------------------------- pages, keeping, sound
+function page(h){$('veil').innerHTML='<div class="card">'+h+'</div>';$('veil').hidden=false}
+function go(){$('veil').hidden=true;$('top').hidden=$('tools').hidden=false;cam.z=Math.min(vw,vh)<500?.95:1.1;hold();speed=1;lastTools=cardKey='';$('log').innerHTML='';ui()}
+function title(){let old=null;try{old=localStorage.getItem('gridkeeper')}catch(e){}$('top').hidden=$('tools').hidden=$('card').hidden=true;page('<h1>Gridkeeper</h1><p>'+t('Two towns have light. The rest of the island is waiting, and the evening always asks for more than the afternoon.','İki kasabada ışık var. Adanın kalanı bekliyor, akşam da hep öğleden sonradan fazlasını istiyor.')+'</p>'+(old?'<button class="big" id="m">'+t('Go on','Devam et')+'</button>':'')+'<button class="big '+(old?'alt':'')+'" id="n">'+t('New island','Yeni ada')+'</button><button class="big alt" id="s">'+(sound?t('Sound on','Ses açık'):t('Sound off','Ses kapalı'))+'</button>');$('n').onclick=()=>{wake();sel=tool=from=null;make(1+(Date.now()%1e6));go()};$('s').onclick=()=>{sound=!sound;title()};if(old)$('m').onclick=()=>{wake();if(load(old))go();else title()}}
+function end(){speed=0;try{localStorage.removeItem('gridkeeper')}catch(e){}snd('low');page('<h1>'+t('Lights out','Işıklar söndü')+'</h1><p>'+(S.trust<=0?t('The island no longer trusts the grid.','Ada artık şebekeye güvenmiyor.'):t('The money ran out.','Para bitti.'))+' '+t('Day ','Gün ')+day()+' · '+joined()+' '+t('towns','kasaba')+'</p><button class="big" id="n">'+t('Again','Yeniden')+'</button>');$('n').onclick=()=>{S=null;title()}}
+function won(){const s=speed;speed=0;page('<h1>'+t('The island hums','Ada tıkır tıkır')+'</h1><p>'+t('Every goal is met on day ','Bütün hedefler tamam, gün ')+day()+'.</p><button class="big" id="n">'+t('Keep it running','Çalıştırmaya devam')+'</button>');$('n').onclick=()=>{$('veil').hidden=true;speed=s||1;ui()}}
+function save(){if(S&&!S.over)try{localStorage.setItem('gridkeeper',JSON.stringify({S,uid}))}catch(e){}}
+function load(s){try{const o=JSON.parse(s);S=o.S;uid=o.uid;terrain(S.seed);paint();const p=S.n.find(n=>n.k==='gas')||S.n[0];cam.x=p.x;cam.y=p.y;sel=tool=from=null;flow(0);return true}catch(e){S=null;return false}}
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+let ac=null,sound=true,hum=null;function wake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f,l,ty,v,to,w=0){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+w;o.type=ty;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+l);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0008,n+l);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+l+.02)}
+function hiss(l,f,v){const b=ac.createBuffer(1,ac.sampleRate*l|0,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;q.type='lowpass';q.frequency.value=f;g.gain.value=v;s.connect(q).connect(g).connect(ac.destination);s.start()}
+function snd(k){if(!sound||!ac)return;try{({tick:()=>tone(700,.05,'triangle',.05),no:()=>tone(170,.14,'square',.04,120),build:()=>{hiss(.1,900,.3);tone(330,.1,'triangle',.1,0,.08);tone(495,.16,'triangle',.1,0,.17)},good:()=>[523,784].forEach((f,i)=>tone(f,.22,'triangle',.1,0,i*.09)),win:()=>[392,523,659,784].forEach((f,i)=>tone(f,.28,'triangle',.1,0,i*.09)),trip:()=>{hiss(.25,3000,.4);tone(100,.4,'sawtooth',.1,45)},bolt:()=>{hiss(1.2,500,.7)},low:()=>tone(160,.8,'triangle',.14,60),day:()=>tone(880,.2,'sine',.04)})[k]()}catch(e){}}
+let last=0,uiT=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(S&&speed&&$('veil').hidden)for(let i=0;i<speed&&!S.over&&speed;i++)tick(dt);draw(now,dt);uiT+=dt;if(S&&uiT>.2&&!$('top').hidden){uiT=0;head();card();const s=[tool,!!from,...Object.keys(KIND).map(k=>S.coin>=KIND[k].cost)].join();if(s!==lastTools)ui()}requestAnimationFrame(loop)}
+size();title();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
