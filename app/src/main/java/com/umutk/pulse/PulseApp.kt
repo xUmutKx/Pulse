@@ -52,6 +52,11 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         runCatching { Opt.loadLang(this) }
         // the password service is asked for an answer within three seconds: its process starts with nothing else in it
         if (runCatching { procName().endsWith(":pass") }.getOrDefault(false)) return
+        // a web page of the phone has a process of its own: the whole memory of a process is the page's. Android lets one process at a time use a WebView folder, so it has its own too
+        if (runCatching { procName().endsWith(":html") }.getOrDefault(false)) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { android.webkit.WebView.setDataDirectorySuffix("html") }
+            return
+        }
         // an extra app left with two home-screen icons goes back to one; a standalone app gets "App icon" on a long press of its icon
         Thread {
             runCatching { com.umutk.pulse.extras.store.LauncherGlass.fixTwins(this) }

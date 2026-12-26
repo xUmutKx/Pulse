@@ -2742,7 +2742,7 @@
         </receiver>
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" android:exported="false" />
         <activity android:name="com.umutk.pulse.extras.gamehub.MegaGameActivity" android:exported="false" android:hardwareAccelerated="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
-        <activity android:name="com.umutk.pulse.features.HtmlViewActivity" android:exported="true" android:label="Pulse HTML" android:hardwareAccelerated="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar">
+        <activity android:name="com.umutk.pulse.features.HtmlViewActivity" android:process=":html" android:exported="true" android:label="Pulse HTML" android:hardwareAccelerated="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|layoutDirection" android:theme="@android:style/Theme.Black.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

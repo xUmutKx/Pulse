@@ -33,12 +33,13 @@ object HtmlServe {
     private fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not found", mapOf("Access-Control-Allow-Origin" to "*"), java.io.ByteArrayInputStream(ByteArray(0)))
 
     /** The page's own file for [u], or null when [u] is not on the made-up address. */
-    fun serve(dir: File, u: Uri): WebResourceResponse? {
+    fun serve(dir: File, u: Uri, page: File? = null): WebResourceResponse? {
         if (u.host != HOST) return null
         val rel = Uri.decode(u.encodedPath ?: "/").trimStart('/')
         val f = File(dir, rel)
         if (!f.canonicalPath.startsWith(dir.canonicalPath + File.separator) || !f.isFile) return notFound()
-        val m = mime(f)
+        // the page itself may have no extension, or one of another kind (Files opens those as HTML too)
+        val m = mime(f).let { if (f == page && it != "image/svg+xml" && it != "application/xhtml+xml") "text/html" else it }
         val text = m.startsWith("text/") || m.contains("json") || m.contains("xml")
         return WebResourceResponse(m, if (text) "utf-8" else null, 200, "OK", mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-cache"), f.inputStream())
     }
@@ -46,20 +47,38 @@ object HtmlServe {
     fun url(dir: File, f: File): String = "https://$HOST/" + f.relativeTo(dir).path.split('/').joinToString("/") { Uri.encode(it) }
 
     /** A WebView set up for pages: scripts, storage, WebGL, zoom, sound without a tap, its own files from [dir]. */
-    fun setup(w: WebView, dir: File) {
+    fun setup(w: WebView, dir: File, page: File, gone: () -> Unit) {
+        val archive = page.extension.lowercase() in setOf("mht", "mhtml")
         w.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; databaseEnabled = true
-            allowFileAccess = false; allowContentAccess = false
-            useWideViewPort = true; loadWithOverviewMode = true
+            allowFileAccess = archive; allowContentAccess = false
+            // only a page made for a computer is shrunk to fit: a page made for phones was shrunk too when one thing in it was too wide, which left its bottom empty
+            useWideViewPort = true; loadWithOverviewMode = !forPhones(page)
             setSupportZoom(true); builtInZoomControls = true; displayZoomControls = false
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             mediaPlaybackRequiresUserGesture = false
         }
-        w.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+        // the page's own process is among the last ones Android stops while the page is on the screen
+        if (android.os.Build.VERSION.SDK_INT >= 26) w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
         w.webChromeClient = WebChromeClient()
         w.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = runCatching { serve(dir, request.url) }.getOrNull()
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = runCatching { serve(dir, request.url, page) }.getOrNull()
+            // the page ran out of memory: without this Android closes the whole app
+            @androidx.annotation.RequiresApi(26) override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { gone(); return true }
         }
+    }
+
+    /** The page says how wide it wants to be on a phone (a viewport tag near its top). */
+    private fun forPhones(f: File): Boolean = runCatching {
+        f.inputStream().use { i -> val b = ByteArray(65536); var n = 0; while (n < b.size) { val r = i.read(b, n, b.size - n); if (r < 0) break; n += r }; VIEWPORT.containsMatchIn(String(b, 0, n, Charsets.ISO_8859_1)) }
+    }.getOrDefault(false)
+    private val VIEWPORT = Regex("<meta[^>]+name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
+
+    fun address(dir: File, f: File): String = if (f.extension.lowercase() in setOf("mht", "mhtml")) Uri.fromFile(f).toString() else url(dir, f)
+
+    /** Opens [f] on the page screen. */
+    fun open(c: Context, f: File) {
+        runCatching { c.startActivity(android.content.Intent(c, HtmlViewActivity::class.java).putExtra("path", f.absolutePath).apply { if (c !is Activity) addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
 
     /**
@@ -93,20 +112,14 @@ class HtmlViewActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent?.data ?: run { finish(); return }
         // from Pulse's Files: the real path, so the files beside the page (scripts, models, textures) are served too
-        val own = intent.getStringExtra("path")?.let { java.io.File(it) }?.takeIf { it.canRead() && it.parentFile != null }
-        val (dir, f) = own?.let { it.absoluteFile.parentFile!! to it } ?: HtmlServe.resolve(this, uri) ?: run {
+        val own = intent?.getStringExtra("path")?.let { java.io.File(it) }?.takeIf { it.canRead() && it.parentFile != null }
+        val (dir, f) = own?.let { it.absoluteFile.parentFile!! to it } ?: intent?.data?.let { HtmlServe.resolve(this, it) } ?: run {
             android.widget.Toast.makeText(this, com.umutk.pulse.tr("The page could not be opened", "Sayfa açılamadı"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return
         }
         title = f.name
-        val w = WebView(this)
-        web = w
-        w.setBackgroundColor(android.graphics.Color.WHITE)
-        HtmlServe.setup(w, dir)
         // full screen: the page takes the whole screen (bars hidden, a swipe shows them for a moment); only a small round back button floats top left
         val root = android.widget.FrameLayout(this)
-        root.addView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val d = resources.displayMetrics.density
         val back = BackDot(this).apply { setOnClickListener { finish() }; contentDescription = com.umutk.pulse.tr("Back", "Geri") }
         root.addView(back, android.widget.FrameLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply { leftMargin = (12 * d).toInt(); topMargin = (12 * d).toInt() })
@@ -118,7 +131,31 @@ class HtmlViewActivity : Activity() {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
-        if (savedInstanceState == null || w.restoreState(savedInstanceState) == null) w.loadUrl(HtmlServe.url(dir, f))
+        if (android.os.Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false
+        page(root, dir, f, savedInstanceState)
+    }
+
+    private var lost = 0L
+    /** Puts a fresh page under the back button. One that ran out of memory is opened again; a second time within a minute it is left. */
+    private fun page(root: android.widget.FrameLayout, dir: File, f: File, saved: Bundle?) {
+        val w = runCatching { WebView(this) }.getOrNull() ?: run { finish(); return }
+        web = w
+        w.setBackgroundColor(android.graphics.Color.WHITE)
+        HtmlServe.setup(w, dir, f) {
+            root.removeView(w); w.destroy(); if (web === w) web = null
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (isFinishing || isDestroyed) return@setup
+            if (lost != 0L && now - lost < 60_000) {
+                android.widget.Toast.makeText(this, com.umutk.pulse.tr("Not enough memory for this page", "Bu sayfaya bellek yetmedi"), android.widget.Toast.LENGTH_LONG).show(); finish()
+            } else { lost = now; page(root, dir, f, null) }
+        }
+        root.addView(w, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (saved == null || w.restoreState(saved) == null) w.loadUrl(HtmlServe.address(dir, f))
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
     }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web?.saveState(outState) }

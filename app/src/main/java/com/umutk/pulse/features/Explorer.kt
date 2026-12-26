@@ -605,7 +605,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var arcMenu by remember { mutableStateOf<String?>(null) }
     var arcInfo by remember { mutableStateOf<String?>(null) }
     // an HTML page shown in the app
-    var htmlView by remember { mutableStateOf<File?>(null) }
     var vcfView by remember { mutableStateOf<File?>(null) }
     var binView by remember { mutableStateOf<File?>(null) }
     var imgView by remember { mutableStateOf<File?>(null) }
@@ -963,7 +962,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // a video plays in Pulse's own player straight away; "Open as" holds the gallery and the other apps
         if (!FilesPrefs.openAsk && f.extension.lowercase() in EX_VIDEO) { recents = exAddRecent(ctx, f); if (exOpenInPulseVideo(ctx, f)) return }
         // web pages open as a page straight away (before "Open as"; the code view stays in its menu) (a file with no extension that holds a page too; SVG and MHTML pages too)
-        if (f.extension.lowercase() in setOf("html", "htm", "xhtml", "svg", "mht", "mhtml") || (f.extension.isEmpty() && exLooksHtml(f))) { recents = exAddRecent(ctx, f); htmlView = f; return }
+        if (f.extension.lowercase() in setOf("html", "htm", "xhtml", "svg", "mht", "mhtml") || (f.extension.isEmpty() && exLooksHtml(f))) { recents = exAddRecent(ctx, f); HtmlServe.open(ctx, f); return }
         // a contacts file: the people in it, with a button that adds the missing ones
         if (f.extension.lowercase() == "vcf" && f.length() <= 8_000_000L) { recents = exAddRecent(ctx, f); vcfView = f; return }
         if (FilesPrefs.openAsk) { recents = exAddRecent(ctx, f); if (exHandOver(ctx, f, false)) return }
@@ -2154,7 +2153,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         ExMiniPlayer()
         if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
         vcfView?.let { v -> VcfView(v) { vcfView = null } }
-        htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
         binView?.let { b -> ExBinViewer(b) { binView = null } }
         imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
         codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
@@ -2397,7 +2395,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(f.name, fontSize = 12.sp, color = T.sub, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
                     item(tr("Archive", "Arşiv"), "zip") { openAsAsk = null; ArcForce.paths += f.path; arcFile = f; arcCwd = ""; sel = emptySet() }
-                    item("HTML", "globe") { openAsAsk = null; recents = exAddRecent(ctx, f); htmlView = f }
+                    item("HTML", "globe") { openAsAsk = null; recents = exAddRecent(ctx, f); HtmlServe.open(ctx, f) }
                     item(tr("Code editor", "Kod düzenleyici"), "code") { openAsAsk = null; recents = exAddRecent(ctx, f); codeView = f }
                     item(tr("Text", "Metin"), "document") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f) }
                     item("JSON / XML", "list") { openAsAsk = null; recents = exAddRecent(ctx, f)
@@ -3603,42 +3601,6 @@ private fun exLooksText(f: File): Boolean = runCatching {
 private fun exLooksHtml(f: File): Boolean = runCatching {
     f.inputStream().use { i -> val b = ByteArray(600); val n = i.read(b); n > 0 && String(b, 0, n, Charsets.UTF_8).trimStart().lowercase().let { it.startsWith("<!doctype html") || it.startsWith("<html") || it.contains("<head") || it.contains("<body") } }
 }.getOrDefault(false)
-
-/** A web page of the phone drawn inside the app, scripts and WebGL included. */
-@Composable
-private fun ExHtmlViewer(f: File, onClose: () -> Unit, @Suppress("UNUSED_PARAMETER") onSource: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // full screen: bars hidden (a swipe shows them for a moment), the page under everything, only a round back button floating top left
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.DisposableEffect(Unit) {
-            val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-            val ctl = w?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-            ctl?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            ctl?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            onDispose { ctl?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
-        }
-        Box(Modifier.fillMaxSize().background(Color.White)) {
-            androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-                android.webkit.WebView(c).apply {
-                    setBackgroundColor(android.graphics.Color.WHITE)
-                    // the page is served from its folder on a made-up https address: ES modules, import maps, fetch() and WebGL textures
-                    // beside it work (three.js and the like), which a file:// page is refused; MHTML still opens as the file itself
-                    val dir = f.absoluteFile.parentFile
-                    if (f.extension.lowercase() in setOf("mht", "mhtml") || dir == null) {
-                        settings.javaScriptEnabled = true; settings.allowFileAccess = true; settings.domStorageEnabled = true
-                        settings.useWideViewPort = true; settings.loadWithOverviewMode = true
-                        settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
-                        webChromeClient = android.webkit.WebChromeClient(); webViewClient = android.webkit.WebViewClient()
-                        loadUrl("file://" + f.absolutePath)
-                    } else { HtmlServe.setup(this, dir); loadUrl(HtmlServe.url(dir, f)) }
-                }
-            })
-            Box(Modifier.padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
-                FilesIc("back", Color.White, 22.dp)
-            }
-        }
-    }
-}
 
 internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", "ts", "flv", "wmv", "mpg", "mpeg", "m2ts", "ogv") + ExMore.VIDEO_MORE
 
