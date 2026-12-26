@@ -11,7 +11,8 @@ internal object StreetJobs {
     const val HUNTER = 25; const val WOODCUTTER = 26; const val PICKER = 27; const val HIKER = 28; const val ANGLER = 29
     const val AXE = 30; const val DRUMS = 31; const val KEYS = 32; const val SINGER = 33; const val VIOLIN = 34; const val SAX = 35; const val GUIDE = 36; const val CHEER = 37; const val DANCER = 38; const val LISTEN = 39
     /** Whose shade is told by who placed them. */ fun set(job: Int) = job in AXE..GUIDE
-    const val COUNT = 40; /** How many shades each thing comes in. */ const val SHADES = 4
+    /** Sits on the grass; plays with a ball; goes by bicycle. */ const val LAWN = 40; const val PLAYER = 41; const val RIDER = 42
+    const val COUNT = 43; /** How many shades each thing comes in. */ const val SHADES = 4
     private val WALKING = intArrayOf(BAGS, BAGS, TOTE, TOTE, CASE, TROLLEY, PRAM, COFFEE, COFFEE, CALL, CALL, PACK, PACK, COURIER, PORTER, HANDCART)
 
     /** What someone walking by has with them; about half have nothing. */

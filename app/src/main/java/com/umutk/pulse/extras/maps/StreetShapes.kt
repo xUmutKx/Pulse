@@ -79,12 +79,20 @@ internal class SMesh(size: Int = 1 shl 12) {
     }
     /** A round post or limb: [ax]..[bx] are its half widths below and above; its middle may lean. */
     fun limb(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, ax: Float, ay: Float, bx: Float, by: Float, sides: Int, c: Int, k: Float = 0f, lid: Boolean = true) {
-        val st = 2 * PI.toFloat() / sides
+        val st = 2 * PI.toFloat() / sides; val hx = x1 - x0; val hy = y1 - y0; val lie = kotlin.math.sqrt(hx * hx + hy * hy)
+        // one that lies has its round side across its own way: wheels, handles, rails
+        if (lie > .004f && kotlin.math.abs(z1 - z0) < lie * .35f) { rod(x0, y0, z0, hx / lie, hy / lie, lie, z1 - z0, ax, ay, bx, by, sides, c, k, lid); return }
         for (i in 0 until sides) { val p = i * st; val q = p + st; val cp = cos(p); val sp = sin(p); val cq = cos(q); val sq = sin(q); val h = z1 - z0; val u0 = i.toFloat() / sides; val u1 = u0 + 1f / sides
             v(x0 + cp * ax, y0 + sp * ay, z0, cp, sp, 0f, c, u0, 0f, k); v(x0 + cq * ax, y0 + sq * ay, z0, cq, sq, 0f, c, u1, 0f, k); v(x1 + cq * bx, y1 + sq * by, z1, cq, sq, 0f, c, u1, h, k)
             v(x0 + cp * ax, y0 + sp * ay, z0, cp, sp, 0f, c, u0, 0f, k); v(x1 + cq * bx, y1 + sq * by, z1, cq, sq, 0f, c, u1, h, k); v(x1 + cp * bx, y1 + sp * by, z1, cp, sp, 0f, c, u0, h, k)
             if (lid) { v(x1, y1, z1, 0f, 0f, 1f, c, 0f, 0f, k); v(x1 + cp * bx, y1 + sp * by, z1, 0f, 0f, 1f, c, 0f, 0f, k); v(x1 + cq * bx, y1 + sq * by, z1, 0f, 0f, 1f, c, 0f, 0f, k) } }
     }
+    private fun rod(x: Float, y: Float, z: Float, ux: Float, uy: Float, l: Float, rise: Float, ax: Float, ay: Float, bx: Float, by: Float, sides: Int, c: Int, k: Float, lid: Boolean) { val q = kotlin.math.sqrt(l * l + rise * rise); val th = l / q; val tv = rise / q; val fx = kotlin.math.abs(ux); val fy = kotlin.math.abs(uy); val st = 2 * PI.toFloat() / sides
+        val s0 = fx * ay + fy * ax; val u0 = fx * ax + fy * ay; val s1 = fx * by + fy * bx; val u1 = fx * bx + fy * by; val sx = -uy; val sy = ux; val px = -ux * tv; val py = -uy * tv
+        fun at(e: Int, a: Float, face: Int, u: Float) { val cp = cos(a); val sp = sin(a); val rs = (if (e == 0) s0 else s1) * cp; val ru = (if (e == 0) u0 else u1) * sp; val vx = x + ux * l * e + sx * rs + px * ru; val vy = y + uy * l * e + sy * rs + py * ru; val vz = z + rise * e + th * ru
+            if (face == 0) v(vx, vy, vz, sx * cp + px * sp, sy * cp + py * sp, th * sp, c, u, e * q, k) else v(vx, vy, vz, ux * th * face, uy * th * face, tv * face, c, 0f, 0f, k) }
+        for (i in 0 until sides) { val a = i * st; val b = a + st; val g = i.toFloat() / sides; val h = g + 1f / sides; at(0, a, 0, g); at(0, b, 0, h); at(1, b, 0, h); at(0, a, 0, g); at(1, b, 0, h); at(1, a, 0, g)
+            if (lid) { v(x + ux * l, y + uy * l, z + rise, ux * th, uy * th, tv, c, 0f, 0f, k); at(1, a, 1, 0f); at(1, b, 1, 0f); v(x, y, z, -ux * th, -uy * th, -tv, c, 0f, 0f, k); at(0, b, -1, 0f); at(0, a, -1, 0f) } } }
     fun post(x: Float, y: Float, r: Float, z0: Float, z1: Float, c: Int, k: Float = 0f, sides: Int = 6) = limb(x, y, z0, x, y, z1, r, r, r, r, sides, c, k)
     /** A ball; [from] 0 whole, .5 the upper half. */
     fun ball(x: Float, y: Float, z: Float, rx: Float, ry: Float, rz: Float, c: Int, k: Float = 0f, sides: Int = 8, rings: Int = 5, from: Float = 0f) {
