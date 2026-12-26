@@ -1514,7 +1514,7 @@ private fun MapsHubBody(back: () -> Unit) {
                             if (r != null) Box(Modifier.size(40.dp).clickable {
                                 val part = 1f - (when (tall) { 0 -> .47f; 1 -> .58f; else -> .92f }); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList(); val tint = T.accent.toArgb()
                                 val link = "https://www.google.com/maps/dir/?api=1&destination=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
-                                fun go(b: android.graphics.Bitmap?) { scope.launch { val pic = withContext(Dispatchers.Default) { runCatching { MapShare.picture(b, if (tall == 2) .42f else part, r, start, on, p, tint) }.getOrNull() }; if (pic != null) withContext(Dispatchers.IO) { MapShare.send(ctx, pic, p.name + "\n" + link) } } }
+                                fun go(b: android.graphics.Bitmap?) { scope.launch { val pic = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { MapShare.picture(b, if (tall == 2) .42f else part, r, start, on, p, tint) }.getOrNull() }; if (pic != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapShare.send(ctx, pic, p.name + "\n" + link) } } }
                                 val m = map; if (m == null) go(null) else runCatching { m.snapshot { shot -> go(shot) } }.onFailure { go(null) }
                             }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
                             // when it leaves, what is kept off

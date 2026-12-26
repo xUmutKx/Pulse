@@ -96,7 +96,7 @@ internal object StreetWorld {
             a == "restaurant" || a == "fast_food" || a == "food_court" -> "restaurant"
             a == "cafe" || a == "bar" || a == "pub" || a == "ice_cream" || sh == "bakery" || sh == "pastry" || sh == "coffee" || sh == "confectionery" -> "cafe"
             a == "pharmacy" || sh == "chemist" -> "pharmacy"
-            a == "theatre" || a == "cinema" || a == "arts_centre" -> "shop"
+            a == "theatre" || a == "cinema" || a == "arts_centre" || a == "dentist" || a == "studio" || h == "gallery" || h == "museum" && t["historic"] == null -> "shop"
             h == "hotel" || h == "hostel" || h == "guest_house" || h == "apartment" || h == "motel" || b == "hotel" -> "hotel"
             a == "hospital" || a == "clinic" || a == "doctors" || a == "dentist" || b == "hospital" -> "hospital"
             a == "school" || a == "university" || a == "college" || a == "kindergarten" || a == "library" || b == "school" || b == "university" -> "school"
@@ -118,6 +118,9 @@ internal object StreetWorld {
         val up = IntArray(l.size) { it }; val many = IntArray(l.size) { 1 }; fun root(i: Int): Int { var r = i; while (up[r] != r) { up[r] = up[up[r]]; r = up[r] }; return r }
         fun wall(a: SBuilding, b: SBuilding): Boolean { val hit = ArrayList<Float>(8); for ((p, q) in listOf(a to b, b to a)) for (i in 0 until p.p.size / 2) { val x = p.p[i * 2]; val y = p.p[i * 2 + 1]; if (x > q.x0 - .5f && x < q.x1 + .5f && y > q.y0 - .5f && y < q.y1 + .5f && StreetShapes.edge(q.p, x, y) < .45f) { hit += x; hit += y } }
             for (i in 0 until hit.size / 2) for (j in 0 until i) if (hypot(hit[i * 2] - hit[j * 2], hit[i * 2 + 1] - hit[j * 2 + 1]) > 2.5f) return true; return false }
+        // blocks of one size standing together were put up by one builder: an ordinary estate, all of a kind
+        l.filter { it.kind == "home" && it.modern != null && it.area > 90f }.groupBy { (it.area / 9f + .5f).toInt() * 100000 + it.levels * 1000 }.values.forEach { g -> if (g.size < 3) return@forEach; val left = g.toMutableList()
+            while (left.size > 2) { val a = left.removeAt(0); val by = left.filter { hypot(it.mx - a.mx, it.my - a.my) < 130f }; if (by.size < 2) continue; left.removeAll(by.toSet()); val d = StreetModern.plain(a) ?: continue; a.modern = d; for (b in by) { b.modern = d; b.skin = a.skin } } }
         for (c in cells.values) for (i in c.indices) for (j in 0 until i) { val a = l[c[i]]; val b = l[c[j]]; if (a.x0 > b.x1 + .5f || b.x0 > a.x1 + .5f || a.y0 > b.y1 + .5f || b.y0 > a.y1 + .5f || max(a.height, b.height) > min(a.height, b.height) * 2.2f + 3f || (a.kind == "school" || a.kind == "hospital") != (b.kind == "school" || b.kind == "hospital")) continue
             val ra = root(c[i]); val rb = root(c[j]); if (ra == rb || many[ra] + many[rb] > 6 || !wall(a, b)) continue; up[rb] = ra; many[ra] += many[rb] }
         l.indices.groupBy { root(it) }.values.forEach { g -> if (g.size < 2) return@forEach; val first = l[g.maxByOrNull { l[it].area }!!]; if (first.front < 0 && first.modern == null) return@forEach; val n = mix(first.skin, 29) % 10; if (n >= (if (first.front >= 0) 6 else 9)) return@forEach

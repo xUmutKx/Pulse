@@ -68,6 +68,38 @@ high|Residence of boxes|E7E7E4,DADBD8|3E464C|2|0|1|g|5|3|5|2.9
 high|Finance grid|DADDDD,C9CDCF|515A60|3|0|1|n|0|3|2|3.0
 high|Copper corners|EDEAE4,E2DED6|A8643A|2|0|3|g|3|5|1|2.9
 high|Slate residence|5B646B,667078|C9CED0|2|0|1|g|2|4|2|2.8
+low|Balcony flowers|F3E9D6,EADFCB,F0E2D0|9C4A3C|1|0|0|b|1|1|3|2.7
+low|Lilac flats|DCD3E0,CFC6D6|7A6A8E|1|0|0|w|2|2|3|2.9
+low|Mustard band|E6CF9A,DCC288|7A5A32|1|0|0|b|5|2|0|2.8
+low|Bosphorus blue|C6D8E2,B8CCD8|F2F0E8|1|0|0|g|3|1|3|2.8
+low|Olive corner|C9CBA8,BABD98|5E6440|1|0|0|p|6|3|0|2.9
+low|Brick skirt|EFE7DA,E4DACA|A2553C|1|1|0|g|2|6|1|2.8
+low|Penthouse steps|EFEDE8,E3E0D9|5A5048|2|0|2|g|5|3|1|2.9
+low|Wide panes|E2E0DB,D4D2CC|3A4046|2|0|1|g|1|5|2|3.1
+low|Shutter cream|F2E7CE,EADDC2|5A7A5E|0|0|0|b|1|0|3|2.6
+low|Peach terraces|F2D3BA,EAC6AA|C77A54|1|0|0|w|5|1|4|2.9
+low|Dark ribs|4E5358,5C6167|C8A46A|2|0|2|g|3|4|1|2.7
+low|Sea salt|E8EEEC,DCE6E4|2F7F86|2|0|1|g|6|2|4|2.8
+low|Rose render|E2B9B0,D8AAA0|F1E8DC|1|0|0|b|3|3|3|2.7
+low|Walnut frames|EDE8DF,E2DBCF|5E3E28|2|0|2|g|5|5|1|2.9
+mid|Estate blue stripes|EEF1F3,E2E8EC|3F78B0|1|0|0|g|3|1|5|3.0
+mid|Estate plum|EEE8E6,E4DCDA|7A3F56|1|0|3|p|5|6|2|3.0
+mid|Estate honey|F0E2C0,E8D7B0|A86F2C|1|0|0|w|2|2|0|3.0
+mid|City terraces|E6E4DF,DAD8D2|6B7A5A|2|0|2|g|6|1|4|2.9
+mid|Clay and glass|C98E6C,BE8160|3A4046|2|0|1|g|2|5|2|2.9
+mid|Silver ribs|D4D8DA,C8CDD0|7E8A92|2|0|3|g|3|4|5|2.8
+mid|Night blue block|3C4A5E,46566C|D9B98A|2|0|1|g|5|3|1|2.8
+mid|Twin colours|F1EFEA,E7E4DD|D08A3C|1|0|0|p|4|6|5|3.0
+high|Champagne tower|C9B898,BEAC8A|EFE7D6|3|0|0|n|0|4|5|3.0
+high|Smoke tower|4E575E,59636B|B9C4CA|3|0|0|n|0|3|2|2.9
+high|Garden residence|EAE8E2,DEDBD4|5F7A52|2|0|2|g|5|1|4|2.9
+high|Teal tower|5F8E94,6B9AA0|E4ECEC|3|0|0|n|0|2|6|3.0
+high|Stone residence|D8CDB8,CCC0AA|6E5E4A|2|0|1|g|2|3|6|2.9
+high|White fins|F4F5F4,EAECEB|A9B8C0|3|0|0|n|0|4|1|2.7
+public|School yellow|F0D898,E8CD88|4A6A8E|1|0|0|n|0|3|3|3.0
+public|Clinic green|E6EEE6,DAE6DC|5E9A78|1|0|0|n|0|6|5|3.0
+public|Courthouse|DCD2BE,D0C6B0|6A5A48|1|0|0|n|0|4|1|3.0
+public|Culture house|C9785A,BC6C50|F1E7D8|2|0|0|n|0|5|2|3.1
 uslow|Red walk-up|8E4A38,A0604A|D9CDB8|1|1|0|n|0|2|0|2.6
 uslow|Tan brick|C2A27C,B08E68|7A5A44|1|1|0|n|0|2|0|2.7
 uslow|White stucco|EFEBE0,E2DCCD|5A6470|1|0|0|b|3|0|0|2.8
@@ -147,6 +179,8 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.skin, 41)
         if (theirs == null && b.height <= 21f && q % 7 > 3) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
         return l[q / 7 % l.size] }
+    /** What a builder of flats puts up by the row: nothing an architect signed (null where the houses of another land stand). */
+    fun plain(b: SBuilding): Design? { if (StreetCulture.land != StreetCulture.Land.TURKEY) return b.modern; val d = b.modern; val l = SETS.getValue(if (b.height > 45f) "high" else if (b.height > 21f) "mid" else "low"); return if (d != null && d in l) d else l[StreetShapes.mix(b.skin, 43) % l.size] }
     /** The design of [b] standing there: the same on the map as in the street. */
     fun at(b: SBuilding, la: Double, lo: Double) = pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
     /** A wall of such a house for the 3D map, [w] wide, in few pieces, the front at the low y (see StreetFronts.blocks): [fine] 2 with rails and frames, 0 only its windows and bands. */
