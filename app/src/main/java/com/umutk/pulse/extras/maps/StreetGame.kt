@@ -130,6 +130,7 @@ object StreetGame {
         }
         // a phone that grows warm is spared: less in the street, then half as many pictures
         DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> g.heat = (s - 1).coerceIn(0, 3) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
+        val airs = remember(g) { StreetAir(app).also { g.airs = it } }; DisposableEffect(airs) { onDispose { g.airs = null; airs.close() } }
         DisposableEffect(g) { onDispose { g.close(); StreetHorn.release(); StreetTools.release() } }
         // the weather there now, and the real buses of the lines that stop near by
         LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n); g.warmth = n.warmth }; delay(600_000) } }
@@ -149,7 +150,7 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
-        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null }; DisposableEffect(Unit) { onDispose { covered = false } }
+        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
@@ -190,6 +191,7 @@ object StreetGame {
             (g.caught.ifEmpty { g.egg?.let { e -> tr(e.en, e.tr) } ?: "" }).takeIf { it.isNotEmpty() }?.let { n -> Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 13.dp, vertical = 7.dp)) }
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (shop && g.indoors) with(StreetBuy) { Counter(g) { shop = false } } else if (shop) shop = false
+            if (g.playing.isNotEmpty()) StreetArcadeUi.Shelf(g.playing == "cards") { g.playing = "" }
             g.opened?.let { p -> if (!g.loading) key(p) { with(StreetUseUi) { Inside(g, p) } } }
             if (phone && !g.loading) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
         }
@@ -235,6 +237,9 @@ object StreetGame {
                 }
             }
         }
+        // ---- the channel or the station that was switched to, for a moment
+        (g.airs as? StreetAir)?.let { airs -> var on by remember { mutableStateOf(false) }; LaunchedEffect(airs.turns) { if (airs.turns > 0) { on = true; delay(2_600); on = false } }
+            if (on) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { PIcon(if (airs.tv) "video" else "music", Color.White, 18.dp); Text(airs.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         // ---- what can be done here
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             var pick by remember(g.floorNow) { mutableStateOf(false) }
@@ -248,6 +253,7 @@ object StreetGame {
                 Box { if (moves) Column(Modifier.offset(x = (-112).dp).clip(RoundedCornerShape(24.dp)).background(glass).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (k in r * 2..r * 2 + 1) Box(Modifier.size(46.dp).clip(CircleShape).background(if (now == k) Color.White else Color.Transparent).clickable { val on = now != k; now = if (on) k else -1; g.ask { g.dance(if (on) k else -1) } }, contentAlignment = Alignment.Center) { MapGlyph("dance$k", if (now == k) Color(0xFF15181B) else Color.White, 28.dp) } } }
                     Round(54, { if (now >= 0) { now = -1; moves = false; g.ask { g.dance(-1) } } else moves = !moves }) { if (now >= 0) PIcon("stop", Color(0xFFFFD27A), 25.dp) else MapGlyph("dance", Color.White, 28.dp) } } }
             if (g.riding && g.kind != "bus" && g.kind != "ferry" && !g.indoors) Round(54, { g.ask { g.hatch() } }) { PIcon("up", Color.White, 25.dp) }
+            if (g.driving) Round(54, { g.ask { g.station() } }) { PIcon("music", if (g.airs?.radio == true) Color(0xFFFFD27A) else Color.White, 25.dp) }
             if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
             else if (set.bus && !g.indoors && g.act2 != "hail") {
                 // the tour: the lines that run here are offered, so that one knows which bus one gets on and where it goes
@@ -261,7 +267,7 @@ object StreetGame {
             }
             Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
-            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
+            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "play" -> PIcon("games", Color.White, 26.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out", "inside" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "ride" -> MapGlyph("kick", ink, 30.dp); "crane" -> MapGlyph("crane", ink, 30.dp); "lower" -> PIcon("down", ink, 28.dp); "hoist" -> PIcon("up", ink, 28.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "sleep" -> MapGlyph("hotel", ink, 31.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }

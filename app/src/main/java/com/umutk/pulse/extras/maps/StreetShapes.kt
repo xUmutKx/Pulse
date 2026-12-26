@@ -30,6 +30,10 @@ internal object K {
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
 internal class SMesh(size: Int = 1 shl 12) {
     var a = IntArray(size); var n = 0
+    /** The pictures of the televisions among its things: the lower left corner, the lower right one, from which height to which. */
+    var screens: ArrayList<FloatArray>? = null
+    /** Where one stands or sits at a machine with games on it. */
+    var games: ArrayList<FloatArray>? = null
     /** Set for the largest of all: its corners lie in pieces of [PIECE] numbers, so that no memory is needed for all of it in one, nor twice. */
     var pieces: ArrayList<IntArray?>? = null
     /** Takes over the corners of [o] into the pieces. */

@@ -55,6 +55,9 @@ import java.net.URLEncoder
 class Station(val id: String, val name: String, val url: String, val country: String, val tags: String, val bitrate: Int)
 
 object RadioDirectory {
+    /** The stations kept as favourites. */
+    fun favourites(c: Context): List<Station> = loadFavs(c)
+
     private val servers = listOf("https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info")
 
     /** Searches by name, or the most listened stations of a country (two letters) when [name] is blank. Throws with the reason when no server answers. */
