@@ -658,7 +658,7 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
                     } else if (dlg == "filter") {
                         val q = filterArea(); val c = st.filtCol; val all = remember(st.ver, c) { if (q == null) emptyList() else (q[0] + 1..q[2]).map { shown(it, c) }.distinct().sortedWith(compareBy({ it.toDoubleOrNull() ?: Double.MAX_VALUE }, { it.lowercase() })) }
                         var pick by remember(c, all) { mutableStateOf(sh.filtBy[c] ?: all.toSet()) }
-                        @Composable fun tick(label: String, on: Boolean, tap: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = tap).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) { com.umutk.pulse.PCheck(on) { tap() }; Text(label, color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
+                        @Composable fun tick(label: String, on: Boolean, tap: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = tap).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) { com.umutk.pulse.PCheck(on, { tap() }); Text(label, color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
                         tick(tr("Select all", "Tümünü seç"), pick.size == all.size) { pick = if (pick.size == all.size) emptySet() else all.toSet() }
                         androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 260.dp)) { items(all.size) { i -> val v = all[i]; tick(v.ifEmpty { tr("(Blank)", "(Boş)") }, v in pick) { pick = if (v in pick) pick - v else pick + v } } }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
