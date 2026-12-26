@@ -105,6 +105,14 @@ class PSel(val page: Int, val a: Int, val b: Int)
 private fun wordAt(words: List<PWord>, fx: Float, fy: Float): Int =
     words.indexOfFirst { fx >= it.x - .004f && fx <= it.x + it.w + .004f && fy >= it.y - .004f && fy <= it.y + it.h + .004f }
 
+/** The word nearest to a point (the end of a selection follows the finger between the lines too), or -1 on a page without text. */
+private fun wordNear(words: List<PWord>, fx: Float, fy: Float): Int {
+    val at = wordAt(words, fx, fy); if (at >= 0) return at
+    var best = -1; var d0 = Float.MAX_VALUE
+    words.forEachIndexed { k, w -> val dy = maxOf(w.y - fy, fy - w.y - w.h, 0f); val dx = maxOf(w.x - fx, fx - w.x - w.w, 0f); val d = dy * 6f + dx; if (d < d0) { d0 = d; best = k } }
+    return best
+}
+
 /** A search hit: the words [a]..[b] of page [page]. */
 class PHit(val page: Int, val a: Int, val b: Int)
 
@@ -312,129 +320,10 @@ class OfPdf(private val file: File) {
     }
 }
 
-/** The new lightness of a pixel of lightness l in the dark copy: ink turns light; paper and light greys go to black (a steep curve, so #E0 is nearly #000). */
-private val PAPER_LUT = IntArray(256) { l ->
-    if (l < 128) 242 - l * 38 / 128
-    else (255.0 * Math.pow((255 - l) / 127.0, 2.4)).toInt().coerceIn(0, 255)
-}
-
-/**
- * Smart invert in place: document blocks (16px) get a per-pixel lightness inversion (white paper -> black, any text darker than 128 -> >= #CC, pure black text -> >= #E6, hue kept);
- * photos stay as they are, with a 2px feathered edge. A block is a photo only inside a LARGE connected region (>= 6 blocks, >= 3 wide/tall, >= 4% of the page) of colourful
- * (> 25% saturated pixels) or mid-tone-heavy blocks; blocks with > 40% near-white pixels are text/paper and never count as mid-tone.
- * shortcut: block grid regions (4-connected), so a photo's bounding blocks are approximate; upgrade to pixel masks if needed.
- */
+/** The dark copy of a page, in place (see [OfficeDark]). */
 fun smartInvert(b: Bitmap) {
     val w = b.width; val h = b.height; val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
-    for (i in px.indices) { val c = px[i]; val a = c ushr 24; if (a < 255) { // transparent PDF background counts as white paper
-        val r = ((c shr 16 and 255) * a + 255 * (255 - a)) / 255; val g = ((c shr 8 and 255) * a + 255 * (255 - a)) / 255; val bl = ((c and 255) * a + 255 * (255 - a)) / 255
-        px[i] = (255 shl 24) or (r shl 16) or (g shl 8) or bl } }
-    val bs = 16; val bw = (w + bs - 1) / bs; val bh = (h + bs - 1) / bs
-    val cand = BooleanArray(bw * bh)
-    for (by in 0 until bh) for (bx in 0 until bw) {
-        var mid = 0; var sat = 0; var white = 0; var n = 0; var bins = 0
-        for (y in by * bs until minOf(h, by * bs + bs) step 2) for (x in bx * bs until minOf(w, bx * bs + bs) step 2) {
-            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
-            val l = (r * 77 + g * 151 + bl * 28) shr 8
-            if (l in 50..205) mid++
-            if (l > 200) white++
-            bins = bins or (1 shl (l shr 3))
-            if (maxOf(r, g, bl) - minOf(r, g, bl) > 60) sat++
-            n++
-        }
-        // a high-contrast black and white photo has few mid-tones per block but a wide spread of lightness levels, which text (ink, paper, a few anti-aliased greys) does not
-        cand[by * bw + bx] = n > 0 && ((white * 10 <= n * 4 && (sat * 4 > n || mid * 2 > n)) || Integer.bitCount(bins) >= 15)
-    }
-    val img = BooleanArray(bw * bh); val seen = BooleanArray(bw * bh); val stack = IntArray(bw * bh)
-    for (s0 in 0 until bw * bh) if (cand[s0] && !seen[s0]) {
-        var sp = 0; stack[sp++] = s0; seen[s0] = true
-        var cnt = 0; var x0 = bw; var x1 = 0; var y0 = bh; var y1 = 0; val start = sp
-        val members = ArrayList<Int>()
-        while (sp > 0) {
-            val k = stack[--sp]; members.add(k); cnt++
-            val x = k % bw; val y = k / bw
-            x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
-            if (x > 0 && cand[k - 1] && !seen[k - 1]) { seen[k - 1] = true; stack[sp++] = k - 1 }
-            if (x < bw - 1 && cand[k + 1] && !seen[k + 1]) { seen[k + 1] = true; stack[sp++] = k + 1 }
-            if (y > 0 && cand[k - bw] && !seen[k - bw]) { seen[k - bw] = true; stack[sp++] = k - bw }
-            if (y < bh - 1 && cand[k + bw] && !seen[k + bw]) { seen[k + bw] = true; stack[sp++] = k + bw }
-        }
-        if (cnt >= 6 && minOf(x1 - x0 + 1, y1 - y0 + 1) >= 3 && cnt * 25 >= bw * bh) {
-            // pictures are rectangles: a region that fills most of its box is taken whole, so light parts of a photo are not turned dark in squares
-            if (cnt * 100 >= (x1 - x0 + 1) * (y1 - y0 + 1) * 45) { for (yy in y0..y1) for (xx in x0..x1) img[yy * bw + xx] = true }
-            else for (k in members) img[k] = true
-        }
-    }
-    // blocks that are dark already (a dark box, a dark band of the page): their ground goes to black and their light text stays as it is, not turned light
-    val darkBlk = BooleanArray(bw * bh)
-    for (by in 0 until bh) for (bx in 0 until bw) {
-        var dk = 0; var n = 0
-        for (y in by * bs until minOf(h, by * bs + bs) step 2) for (x in bx * bs until minOf(w, bx * bs + bs) step 2) {
-            val c = px[y * w + x]; val l = ((c shr 16 and 255) * 77 + (c shr 8 and 255) * 151 + (c and 255) * 28) shr 8
-            if (l < 90) dk++; n++
-        }
-        darkBlk[by * bw + bx] = n > 0 && dk * 10 >= n * 7
-    }
-    // only a dark area, not the thick stroke of a big letter: the block and the blocks round it are all dark
-    val darkArea = BooleanArray(bw * bh) { k -> val x = k % bw; val y = k / bw
-        darkBlk[k] && (x == 0 || darkBlk[k - 1]) && (x == bw - 1 || darkBlk[k + 1]) && (y == 0 || darkBlk[k - bw]) && (y == bh - 1 || darkBlk[k + bw]) }
-    // how much of each block is plain paper (near white, no colour): a round shape taken as a rectangle (a circle, an ellipse of a diagram) keeps the paper
-    // in its corners, which stayed white as squares round the shape on a dark page; such paper is turned dark like the rest of the page
-    val paperBlk = BooleanArray(bw * bh)
-    for (by in 0 until bh) for (bx in 0 until bw) {
-        var pw = 0; var n = 0
-        for (y in by * bs until minOf(h, by * bs + bs) step 2) for (x in bx * bs until minOf(w, bx * bs + bs) step 2) {
-            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
-            if (minOf(r, g, bl) > 225 && maxOf(r, g, bl) - minOf(r, g, bl) < 22) pw++; n++
-        }
-        paperBlk[by * bw + bx] = n > 0 && pw * 10 >= n * 2
-    }
-    // only the paper that runs in from outside the picture is such a corner: the white parts inside a photo, a card or a book cover belong to it
-    val corner = BooleanArray(bw * bh); var cp = 0
-    fun reach(k: Int) { if (img[k] && paperBlk[k] && !corner[k]) { corner[k] = true; stack[cp++] = k } }
-    for (k in 0 until bw * bh) if (img[k] && paperBlk[k]) { val x = k % bw; val y = k / bw
-        if (x > 0 && !img[k - 1] && paperBlk[k - 1] || x < bw - 1 && !img[k + 1] && paperBlk[k + 1] || y > 0 && !img[k - bw] && paperBlk[k - bw] || y < bh - 1 && !img[k + bw] && paperBlk[k + bw]) reach(k) }
-    while (cp > 0) { val k = stack[--cp]; val x = k % bw; if (x > 0) reach(k - 1); if (x < bw - 1) reach(k + 1); if (k >= bw) reach(k - bw); if (k + bw < bw * bh) reach(k + bw) }
-    // a page that is one picture (a book cover, a scanned card that fills it) stays as it is
-    var pic = 0; var paper = 0; for (k in img.indices) { if (img[k]) pic++ else if (paperBlk[k]) paper++ }
-    if (pic * 100 >= bw * bh * 70 && paper * 100 <= bw * bh * 12) return
-    val src = img.copyOf() // close one-block holes inside photos
-    for (by in 1 until bh - 1) for (bx in 1 until bw - 1) if (!src[by * bw + bx]) {
-        val k = by * bw + bx
-        if ((if (src[k - 1]) 1 else 0) + (if (src[k + 1]) 1 else 0) + (if (src[k - bw]) 1 else 0) + (if (src[k + bw]) 1 else 0) >= 3) img[k] = true
-    }
-    for (y in 0 until h) { val by = y / bs; val ly = y % bs
-        for (x in 0 until w) {
-            val bx = x / bs
-            val c0 = px[y * w + x]
-            // paper inside a picture's box (the corners round a circle): not a part of the picture
-            val paperHere = img[by * bw + bx] && corner[by * bw + bx] && run { val r = c0 shr 16 and 255; val g = c0 shr 8 and 255; val b2 = c0 and 255; minOf(r, g, b2) > 215 && maxOf(r, g, b2) - minOf(r, g, b2) < 26 }
-            if (paperHere) { px[y * w + x] = (c0 and 0xFF000000.toInt()); continue }
-            val isImg = img[by * bw + bx]
-            var keep = 0 // 0..3: how much of the original shows (photo edge feather)
-            if (isImg) {
-                val lx = x % bs
-                var dist = 99
-                if (bx > 0 && !img[by * bw + bx - 1]) dist = minOf(dist, lx)
-                if (bx < bw - 1 && !img[by * bw + bx + 1]) dist = minOf(dist, bs - 1 - lx)
-                if (by > 0 && !img[(by - 1) * bw + bx]) dist = minOf(dist, ly)
-                if (by < bh - 1 && !img[(by + 1) * bw + bx]) dist = minOf(dist, bs - 1 - ly)
-                if (dist >= 2) continue
-                keep = dist + 1 // 1 or 2 of 3
-            }
-            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
-            val l = (r * 77 + g * 151 + bl * 28) shr 8
-            if (!isImg && darkArea[by * bw + bx]) { if (l < 90) px[y * w + x] = (c and 0xFF000000.toInt()); continue }
-            val l2 = PAPER_LUT[l.coerceIn(0, 255)] // dark ink -> light, paper (and every light grey) -> black
-            // a ground that comes out dark is pure black (no tint of its old colour left), as an AMOLED page
-            if (!isImg && l2 < 48) { px[y * w + x] = (c and 0xFF000000.toInt()); continue }
-            val d = l2 - l
-            var nr = (r + d).coerceIn(0, 255); var ng = (g + d).coerceIn(0, 255); var nb = (bl + d).coerceIn(0, 255)
-            if (keep > 0) { nr = (nr * (3 - keep) + r * keep) / 3; ng = (ng * (3 - keep) + g * keep) / 3; nb = (nb * (3 - keep) + bl * keep) / 3 }
-            px[y * w + x] = (c and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
-        }
-    }
-    b.setPixels(px, 0, w, 0, 0, w, h)
+    OfficeDark.turn(px, w, h); b.setPixels(px, 0, w, 0, 0, w, h)
 }
 
 /** The paper colour around a box (taken just outside its left edge) and the ink colour inside it (the pixel farthest from the paper): for text taken from the page. */
@@ -471,11 +360,7 @@ internal fun annBounds(a: PAnn, w: Float, h: Float, pt: android.graphics.Paint):
 }
 
 /** A colour as the dark copy of the page shows it (same lightness curve as the smart invert). */
-private fun darkOf(c: Int): Int {
-    val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
-    val l = (r * 77 + g * 151 + b * 28) shr 8; val d = PAPER_LUT[l.coerceIn(0, 255)] - l
-    return (0xFF shl 24) or ((r + d).coerceIn(0, 255) shl 16) or ((g + d).coerceIn(0, 255) shl 8) or (b + d).coerceIn(0, 255)
-}
+private fun darkOf(c: Int): Int = OfficeDark.of(c)
 
 /** [dark] is screen-only: black patch and light text for black-ink marks; the saved PDF always uses dark = false. */
 private fun drawAnn(cv: android.graphics.Canvas, a: PAnn, w: Float, h: Float, pt: android.graphics.Paint, dark: Boolean = false) {
@@ -594,12 +479,11 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
             kotlinx.coroutines.yield()
         }
     }
+    fun selText(): String { val s = sel ?: return ""; val ws = p.words(s.page, ctx); val lo = minOf(s.a, s.b); val hi = maxOf(s.a, s.b).coerceAtMost(ws.lastIndex); if (lo > hi) return ""
+        // the lines of the page stay lines
+        val sb = StringBuilder(); for (k in lo..hi) { if (k > lo) sb.append(if (ws[k].y > ws[k - 1].y + ws[k - 1].h * .6f) '\n' else ' '); sb.append(ws[k].text) }; return sb.toString() }
     fun copySel() {
-        val s = sel ?: return
-        val ws = p.words(s.page, ctx)
-        val lo = minOf(s.a, s.b); val hi = maxOf(s.a, s.b).coerceAtMost(ws.lastIndex)
-        if (lo > hi) return
-        val txt = (lo..hi).joinToString(" ") { ws[it].text }
+        val txt = selText(); if (txt.isEmpty()) return
         (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("", txt))
         Toast.makeText(ctx, tr("Copied", "Kopyalandı"), Toast.LENGTH_SHORT).show()
     }
@@ -795,7 +679,18 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                         sel?.takeIf { it.page == i }, { s -> sel = s },
                         if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList(),
                         onErase = { a -> anns.remove(a); doc.dirty = true }, onPenMenu = { at -> wheelAt = at - paneOrigin },
-                        onPlaced = if (inlineEdit && textAt?.first == i) { o, sz -> inlineBox = o to sz } else null)
+                        onPlaced = if (inlineEdit && textAt?.first == i) { o, sz -> inlineBox = o to sz } else null,
+                        onSelAct = { act -> when (act) {
+                            "copy" -> { copySel(); sel = null }
+                            "share" -> { val t = selText(); sel = null; if (t.isNotEmpty()) runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), null)) } }
+                            "search" -> { query = selText().replace('\n', ' ').take(80); sel = null; findOn = true }
+                            "hl" -> { val s = sel; val ws = p.words(i, ctx); if (s != null) { // one stroke of the highlighter for each line
+                                var k = minOf(s.a, s.b); val end = maxOf(s.a, s.b).coerceAtMost(ws.lastIndex)
+                                while (k <= end) { var e = k; while (e < end && Math.abs(ws[e + 1].y - ws[k].y) < ws[k].h * .6f) e++
+                                    val y = ws[k].y + ws[k].h / 2; val ink = if (cols[ci] == 0xFF000000.toInt() || cols[ci] == 0xFFFFFFFF.toInt()) 0xFFFFEB3B.toInt() else cols[ci]
+                                    anns.add(PAnn(i, 1, listOf(Offset(ws[k].x, y), Offset(ws[e].x + ws[e].w, y)), ink, size = PdfPen.size)); k = e + 1 }
+                                doc.dirty = true }; sel = null }
+                            else -> { val n = p.words(i, ctx).size; if (n > 0) sel = PSel(i, 0, n - 1) } } })
                         // every page says which it is, at its lower right: page / pages
                         // half the old size and see-through, so it does not cover the page
                         Text("${i + 1} / ${p.count}", color = Color.White.copy(alpha = .75f), fontSize = 5.5.sp, lineHeight = 7.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).alpha(.7f)
@@ -848,7 +743,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
 
 @Composable
 private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, color: Int, onAdd: (PAnn) -> Unit, onText: (Float, Float, PAnn?) -> Unit, sel: PSel?, onSel: (PSel?) -> Unit, found: List<Pair<PHit, Boolean>> = emptyList(),
-                    onErase: (PAnn) -> Unit = {}, onPenMenu: (Offset) -> Unit = {}, onPlaced: ((Offset, androidx.compose.ui.unit.IntSize) -> Unit)? = null) {
+                    onErase: (PAnn) -> Unit = {}, onPenMenu: (Offset) -> Unit = {}, onPlaced: ((Offset, androidx.compose.ui.unit.IntSize) -> Unit)? = null, onSelAct: (String) -> Unit = {}) {
     val pdfScope = androidx.compose.runtime.rememberCoroutineScope()
     val dark = OfficePrefs.darkPdf
     // a page drawn before shows at once (from memory); a new width keeps the old picture until the sharper one is ready
@@ -866,6 +761,7 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
     val appCtx = LocalContext.current.applicationContext
     val words by produceState<List<PWord>>(emptyList(), i) { value = withContext(Dispatchers.IO) { p.words(i, appCtx) } }
     var selStart by remember(i) { mutableStateOf(-1) }
+    val selNow by rememberUpdatedState(onSel); val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     // the S Pen: read before the page's tools, so a finger keeps scrolling while the pen writes, rubs out or opens the round menu
     val annsNow by rememberUpdatedState(anns); val addNow by rememberUpdatedState(onAdd); val eraseNow by rememberUpdatedState(onErase); val menuNow by rememberUpdatedState(onPenMenu)
     var origin by remember { mutableStateOf(Offset.Zero) }; var pageSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -877,10 +773,16 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
     }
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot(); pageSize = it.size; onPlaced?.invoke(origin, it.size) }
         .ofStylus(i, { toolNow }, { pts, kind -> cur = pts?.let { PAnn(i, kind, it, colNow, size = PdfPen.size) } },
-            { pts, kind -> addNow(PAnn(i, kind, pts, colNow, size = PdfPen.size)) }, { o -> eraseAt(o) }, { o -> menuNow(origin + o) })) {
+            { pts, kind -> addNow(PAnn(i, kind, pts, colNow, size = PdfPen.size)) }, { o -> eraseAt(o) }, { o -> menuNow(origin + o) })
+        // held on a word: it is selected, and the finger (still down) takes more; a tap lets the selection go
+        .pointerInput(tool, words) { if (tool != 0 || words.isEmpty()) return@pointerInput
+            androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                onDragStart = { o -> selStart = wordNear(words, o.x / size.width, o.y / size.height); if (selStart >= 0) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); selNow(PSel(i, selStart, selStart)) } },
+                onDrag = { ch, _ -> ch.consume(); val k = wordNear(words, ch.position.x / size.width, ch.position.y / size.height); if (k >= 0 && selStart >= 0) selNow(PSel(i, selStart, k)) }) }
+        .pointerInput(sel != null, tool) { if (sel != null && tool == 0) detectTapGestures { selNow(null) } }) {
         if (b != null) Image(b, null, Modifier.fillMaxWidth().background(bg), contentScale = ContentScale.FillWidth)
         else Box(Modifier.fillMaxWidth().aspectRatio(.707f).background(bg), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.Gray) }
-        if (anns.isNotEmpty() || tool != 0 || cur != null || found.isNotEmpty() || sel != null) Canvas(Modifier.matchParentSize()
+        if (anns.isNotEmpty() || tool != 0 || cur != null || found.isNotEmpty() || sel != null) Canvas((if (tool == 0) Modifier.matchParentSize() else Modifier.matchParentSize()
             .pointerInput(tool, anns, words, OfPen.penOnly) {
                 if (tool == 3) detectTapGestures { o ->
                     val hit = anns.lastOrNull { it.kind >= 2 && annBounds(it, size.width.toFloat(), size.height.toFloat(), paint).contains(o.x, o.y) }
@@ -925,7 +827,7 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
                     onDragStart = { o -> cur = PAnn(i, toolNow - 1, listOf(Offset(o.x / size.width, o.y / size.height)), colNow, size = PdfPen.size) },
                     onDragEnd = { cur?.let(onAdd); cur = null }, onDragCancel = { cur = null },
                     onDrag = { ch, _ -> cur?.let { c -> cur = PAnn(c.page, c.kind, c.pts + Offset(ch.position.x / size.width, ch.position.y / size.height), c.color, size = c.size) } })
-            }) {
+            })) {
             drawIntoCanvas { cv -> (anns + listOfNotNull(cur)).forEach { drawAnn(cv.nativeCanvas, it, size.width, size.height, paint, dark) } }
             // the words found by the search: yellow, the one in view orange
             for ((h, now) in found) for (k in h.a..h.b) if (k in words.indices) {
@@ -936,8 +838,32 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
             sel?.takeIf { it.page == i }?.let { s ->
                 for (k in minOf(s.a, s.b)..maxOf(s.a, s.b)) if (k in words.indices) {
                     val w = words[k]
-                    drawRect(Color(0x663D8BFD), Offset(w.x * size.width, w.y * size.height), Size(w.w * size.width, w.h * size.height))
+                    // the space to the next word of the line is shaded too: one band for a line
+                    val nx = words.getOrNull(k + 1)?.takeIf { k < maxOf(s.a, s.b) && Math.abs(it.y - w.y) < w.h * .6f && it.x > w.x }
+                    drawRect(Color(0x663D8BFD), Offset(w.x * size.width, w.y * size.height), Size(((nx?.x ?: (w.x + w.w)) - w.x).coerceAtLeast(w.w) * size.width, w.h * size.height))
                 }
+            }
+        }
+        val s = sel?.takeIf { it.page == i && words.isNotEmpty() && pageSize.width > 0 }
+        if (s != null) {
+            val lo = minOf(s.a, s.b).coerceIn(words.indices); val hi = maxOf(s.a, s.b).coerceIn(words.indices); val d = LocalDensity.current
+            val W = pageSize.width.toFloat(); val H = pageSize.height.toFloat(); val grip = with(d) { 36.dp.toPx() }; val loNow by rememberUpdatedState(lo); val hiNow by rememberUpdatedState(hi)
+            // the two ends, each with its drop to pull
+            for (end in 0..1) { val w = words[if (end == 0) lo else hi]; val hx = (if (end == 0) w.x else w.x + w.w) * W; val hy = (w.y + w.h) * H
+                Canvas(Modifier.offset { androidx.compose.ui.unit.IntOffset((hx - grip / 2).toInt(), hy.toInt()) }.size(36.dp).pointerInput(end, i, words) {
+                    var at = Offset.Zero; var held = 0
+                    detectDragGestures(onDragStart = { val g = words[if (end == 0) loNow else hiNow]; at = Offset((if (end == 0) g.x else g.x + g.w) * W, (g.y + g.h / 2) * H); held = if (end == 0) hiNow else loNow }) { ch, by -> ch.consume(); at += by
+                        val k = wordNear(words, at.x / W, at.y / H); if (k >= 0) selNow(PSel(i, held, k)) }
+                }) { val c = Color(0xFF3D8BFD); val q = size.width / 2; val rr = size.width * .2f
+                    drawCircle(c, rr, Offset(q + (if (end == 0) -rr else rr), rr)); drawRect(c, Offset(if (end == 0) q - rr else q, 0f), Size(rr, rr)) }
+            }
+            // what can be done with it, over the first line (under the last one when there is no room above)
+            val barH = with(d) { 44.dp.toPx() }; val barW = with(d) { 210.dp.toPx() }; val top = words[lo].y * H; val under = (words[hi].y + words[hi].h) * H + grip
+            val bx = ((words[lo].x + words[lo].w / 2) * W - barW / 2).coerceIn(0f, (W - barW).coerceAtLeast(0f)); val by = if (top - barH - 12f >= 0f) top - barH - 12f else under.coerceAtMost((H - barH).coerceAtLeast(0f))
+            val paper = if (dark) Color(0xFF1C1C1E) else Color.White; val ink = if (dark) Color.White else Color(0xFF1A1A1A); val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+            Row(Modifier.offset { androidx.compose.ui.unit.IntOffset(bx.toInt(), by.toInt()) }.width(210.dp).height(44.dp).clip(shape).background(paper).border(1.dp, ink.copy(alpha = .16f), shape)) {
+                for ((id, icon) in listOf("copy" to "copy", "all" to "selectAll", "hl" to "edit", "search" to "search", "share" to "share"))
+                    Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelAct(id) }, contentAlignment = Alignment.Center) { PIcon(icon, ink, 20.dp) }
             }
         }
     }
