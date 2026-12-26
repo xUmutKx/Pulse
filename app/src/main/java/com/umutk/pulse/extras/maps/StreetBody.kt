@@ -52,6 +52,7 @@ internal object StreetBody {
     // the middle of arm, leg and trunk by height
     private val ARMX = floatArrayOf(.70f, .245f, .75f, .250f, .80f, .258f, .90f, .255f, 1.0f, .238f, 1.1f, .218f, 1.2f, .185f, 1.28f, .165f); private val ARMY = floatArrayOf(.70f, .15f, .75f, .139f, .80f, .132f, .90f, .093f, 1.0f, .034f, 1.1f, .001f, 1.2f, .008f, 1.28f, .015f)
     private val LEGX = floatArrayOf(.1f, .117f, .2f, .121f, .3f, .126f, .4f, .122f, .5f, .109f, .6f, .100f, .8f, .092f); private val LEGY = floatArrayOf(.1f, .033f, .2f, .024f, .3f, .019f, .4f, .029f, .5f, .062f, .7f, .059f, .8f, .043f)
+    private val LEGS_SHE = floatArrayOf(.12f, -.031f, .22f, -.032f, .32f, -.031f, .42f, -.025f, .52f, -.014f, .64f, -.006f, .80f, 0f); private val LEGS_HE = floatArrayOf(.12f, -.014f, .22f, -.016f, .32f, -.017f, .42f, -.013f, .52f, -.007f, .64f, -.003f, .80f, 0f)
     private val MIDY = floatArrayOf(.80f, .043f, .90f, .018f, 1.0f, .042f, 1.1f, .058f, 1.2f, .060f, 1.3f, .028f, 1.4f, .005f)
     private val ARMFROM = floatArrayOf(.86f, .196f, .95f, .190f, 1.03f, .172f, 1.11f, .160f, 1.18f, .143f, 1.24f, .137f)
     /** How far each side of the trunk goes out at a full [Knob] kilo: to the side, forward, back; then thigh and arm. */
@@ -82,6 +83,8 @@ internal object StreetBody {
                 if (kas > 0f) dy += .014f * kas * bell(ax, .07f, .07f) * bell(z, 1.25f, .06f) * front * t - .010f * kas * (1 - front) * bell(z, 1.25f, .10f) * t
                 if (seat != 0f) dy -= (if (seat > 0) .024f else .015f) * seat * bell(ax, .078f, .068f) * bell(z, .868f, .080f) * soft(.02f, -.05f, y) * t
                 // the legs, round their own middle; little towards each other
+                // as modelled the legs bow outwards below the knee: they are set straight under the hips, a woman's closer than a man's
+                if (z < .82f) dx += s * line(z, if (man) LEGS_HE else LEGS_SHE) * t
                 if (z < .92f) { val cx = line(z, LEGX); val cy = line(z, LEGY); val k = fat * line(z, THIGH) - thin * (.75f * line(z, THIGH)) + thigh * .20f * bell(z, .66f, .17f) * (if (thigh < 0) .75f else 1f) + calf * .22f * bell(z, .29f, .11f) + kas * (.10f * bell(z, .62f, .13f) + .12f * bell(z, .30f, .08f)); if (k != 0f) { val q = ax - cx; dx += s * (if (q < 0f && k > 0f) q * .30f else q) * k * t + (if (k > 0f) s * .010f * k * bell(z, .70f, .12f) else 0f); dy += (y - cy) * k * t } } }
             if (a > 0f) { // the arms: round their own middle, then away from the trunk
                 val cx = line(z, ARMX); val cy = line(z, ARMY); val up = soft(.93f, 1.03f, z); val k = (fat * .24f - thin * .18f + arm * .22f + kas * (.18f + .10f * bell(z, 1.14f, .06f))) * up * (1f - .55f * soft(1.22f, 1.33f, z)) + (fat * .11f - thin * .10f + fore * .20f + kas * .14f) * (1f - up) * soft(.84f, .91f, z); var px = (ax - cx) * k; var py = (y - cy) * k; var pz = 0f

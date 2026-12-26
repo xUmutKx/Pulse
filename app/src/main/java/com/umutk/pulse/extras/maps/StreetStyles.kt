@@ -238,6 +238,10 @@ b|12|31|11|1|gmbn|kdh|9,8|0,5|n|4,7|0|1,3|14|0|0||
         return when { season == 0 && lady -> if (skirt) o(14, 11, 12, 6, 14, 13, 0, 18) else o(6, 14, 7, 0, 15, 11, 8, 18); season == 0 -> if (legs == 3) o(15, 14, 6, 7, 0) else o(6, 0, 7, 9, 8, 14); lady -> if (skirt) o(12, 11, 9, 6, 13, 16, 8) else o(6, 8, 7, 9, 0, 11, 16, 18); season == 2 -> o(17, 16, 8, 7, 10, 6); else -> o(0, 6, 7, 8, 9, 10, 17) } }
     /** Which way of dressing the outfit [k] is of. */
     fun kind(k: Int): Int { val l = bySeason[k % 3]; return l[(k / 3) % l.size] }
+    /** The one of number [k] at home, a man for the even ones: a jumper, a T-shirt or pyjamas of one cloth, soft trousers, slippers, no hat, no bag, no jewels. */
+    fun home(k: Int): Pair<Int, SWear> { val lady = k % 2 == 1; var i = k * 30 + 11; var o = put(i); while ((o.first in intArrayOf(3, 4, 5, 6, 9, 11)) != lady || o.second.paint == 2) { i += 7; o = put(i) }; fun of(j: Int, vararg v: Int): Int { return v[StreetShapes.mix(k * 13 + 5, j) % v.size] }
+        val soft = intArrayOf(0x8A8D90, 0xB9C4CC, 0x5A6E8C, 0xD8C7B0, 0xA3B79A, 0xE0D8C8, 0x6B6276, 0xC9A9A0, 0x3E4450, 0xBFD0D8, 0xE8DCC4, 0x9A6A6A); val pyjama = k % 4 >= 2; val top = soft[of(1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)]; val low = if (pyjama) top else intArrayOf(0x3E4450, 0x8A8D90, 0x5C6470, 0x2E323A, 0xB5AFA4, 0x4A5A72)[of(2, 0, 1, 2, 3, 4, 5)]
+        return o.first to o.second.copy(top = top, low = low, print = if (pyjama) of(3, 1, 3, 1) else 0, weave = if (pyjama) of(3, 1, 0, 1) else 0, cut = if (pyjama) of(4, 0, 1) else if (lady) of(5, 6, 22, 0, 2, 26) else of(5, 0, 6, 2, 22), legs = if (!pyjama && of(6, 0, 1, 2, 3) == 0) 3 else if (pyjama) 0 else 11, boots = of(7, 15, 18, 15), shoe = intArrayOf(0xD8CFC0, 0x6A5A4C, 0x4A5A6A, 0xC9A0A4, 0x8A8D90)[of(8, 0, 1, 2, 3, 4)], hat = 0, bag = 0, gem = 0, neck = 0, paint = 0, trim = 0) }
     /** The outfit number [k]: every third for the same season. */
     fun put(k: Int): Pair<Int, SWear> { val t = k % 3; val l = bySeason[t]; val s = all[l[(k / 3) % l.size]]; val turn = k / 3 / l.size
         fun h(j: Int): Int { return StreetShapes.mix(k * 31 + 5, j * 7 + 3) }

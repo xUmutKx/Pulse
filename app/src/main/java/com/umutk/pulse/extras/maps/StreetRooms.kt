@@ -19,6 +19,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
     /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
     /** Whether a play is on, see StreetStage. */ var play = false
+    /** Somebody's own rooms, where they go about in what one wears at home. */ var homely = false
     /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
     /** Stairs to the other storey of the same home: x0, x1, where they begin (y0) and end (y1), how high the storey is, 1 when they go up from here and -1 when they come up to here. */ var stair: FloatArray? = null
     /** Doors within: the hinge's x and y, 1 when the wall runs along x, how far they stand open now. */ var doors: List<FloatArray> = emptyList(); var leaf: SMesh? = null; var slides = false
@@ -57,10 +58,10 @@ internal object StreetRooms {
         if (door.kind == "church") return StreetNave.room(door, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         if (door.kind == "school" && door.b.area > 90f) return StreetCampus.make(door, floor, night, luck)
-        if (door.kind == "home" && StreetHomes.flight(door, floor) != 0) return StreetHomes.make(door, floor, night, luck)
+        if (door.kind == "home" && StreetHomes.flight(door, floor) != 0) return StreetHomes.make(door, floor, night, luck).also { it.homely = it.event != PARTY }
         // over the shops and in the houses of a town people do not only live: here and there a workshop, a practice, a studio or an office has a storey
         if (floor > 0 && door.b.levels > 2 && (food || door.kind == "home" && door.b.area > 130f || door.kind == "office")) { val h = mix(door.b.seed, floor * 53 + 11); if (h % (if (door.kind == "office") 2 else if (food) 3 else 7) == 0) { val o = SDoor(door.b, "shop", "", door.wall, door.at, door.w, door.x, door.y, door.nx, door.ny); val l = if (door.kind == "office") DESKS else ABOVE; o.trade = l[mix(h, 5) % l.size]; return StreetShops.room(o, floor, night) } }
-        if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck)
+        if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck).also { it.homely = it.event != PARTY }
         if (food) return StreetShops.room(door, floor, night)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"
         val side = kotlin.math.sqrt(b.area.coerceAtLeast(20f)); val s = mix(door.seed, floor * 31 + 7); fun r(n: Int, of: Int) = mix(s, n) % of
@@ -151,6 +152,6 @@ internal object StreetRooms {
     fun flipped(r: SRoom): SRoom { val m = r.mesh; val w = r.w; m.wares = m.wares?.mapTo(ArrayList()) { a -> SWare(w - a.x, a.y, a.z, a.hw, a.hh, a.item, a.id, a.n, a.from).also { it.to = a.to } }; var i = 0; while (i < m.n) { m.a[i] = (w - Float.fromBits(m.a[i])).toRawBits(); val n = m.a[i + 3]; val nx = -(n shl 24 shr 24); m.a[i + 3] = (n and 0xFF.inv()) or (nx and 255); i += SMesh.STRIDE }
         val p = r.panes.copyOf(); for (j in 0 until p.size / 6) if (p[j * 6] > .5f) { val a = p[j * 6 + 2]; p[j * 6 + 2] = w - p[j * 6 + 3]; p[j * 6 + 3] = w - a } else p[j * 6 + 1] = w - p[j * 6 + 1]
         val q = SWalls().also { o -> for (j in 0 until r.walls.n / 4) o.add(w - r.walls.a[j * 4], r.walls.a[j * 4 + 1], w - r.walls.a[j * 4 + 2], r.walls.a[j * 4 + 3]); o.tall = r.walls.tall }
-        return SRoom(m, q, r.actors.map { a -> SActor(a.who, a.tint, a.tint2, a.spots.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }, a.size).also { it.wait = a.wait } }, w, r.d, r.floor, r.floors, r.event, p, w - r.lx, r.high).also { o -> o.solid = r.solid; o.lessons = r.lessons.map { SLesson(it.title, it.board, it.says, w - it.x1, w - it.x0, it.y0, null) }; o.seats = r.seats.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }; o.beds = r.beds.map { floatArrayOf(w - it[0], it[1]) }; o.out = r.out; o.leaf = r.leaf; o.slides = r.slides; o.stair = r.stair?.let { floatArrayOf(w - it[1], w - it[0], it[2], it[3], it[4], it[5]) }; o.doors = r.doors.map { floatArrayOf(if (it[2] > .5f) w - it[0] - it[4] else w - it[0], it[1], it[2], 0f, it[4]) } }
+        return SRoom(m, q, r.actors.map { a -> SActor(a.who, a.tint, a.tint2, a.spots.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }, a.size).also { it.wait = a.wait } }, w, r.d, r.floor, r.floors, r.event, p, w - r.lx, r.high).also { o -> o.solid = r.solid; o.homely = r.homely; o.lessons = r.lessons.map { SLesson(it.title, it.board, it.says, w - it.x1, w - it.x0, it.y0, null) }; o.seats = r.seats.map { SSpot(w - it.x, it.y, -it.head, it.pose, it.z) }; o.beds = r.beds.map { floatArrayOf(w - it[0], it[1]) }; o.out = r.out; o.leaf = r.leaf; o.slides = r.slides; o.stair = r.stair?.let { floatArrayOf(w - it[1], w - it[0], it[2], it[3], it[4], it[5]) }; o.doors = r.doors.map { floatArrayOf(if (it[2] > .5f) w - it[0] - it[4] else w - it[0], it[1], it[2], 0f, it[4]) } }
     }
 }

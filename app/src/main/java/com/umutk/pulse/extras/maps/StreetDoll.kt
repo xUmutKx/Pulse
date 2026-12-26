@@ -77,7 +77,7 @@ internal object StreetDoll {
         // how every point of the bare body has moved for the build and the face asked for
         val n3 = t.base.size; var moved: FloatArray? = null; fun add(k: String, v: Float) { val q = t.morph[k] ?: return; if (abs(v) < .004f) return; val o = moved ?: FloatArray(n3).also { moved = it }; for (i in 0 until n3) o[i] += q[i] * v * U }
         if (d.man) { add("erkek", .92f); add("omuz-", .55f) }; for ((i, q) in StreetBody.KNOBS.withIndex()) { val v = d.form.getOrElse(i) { 0f } * q.old; if (v == 0f || level > 1 && i > 6) continue; when (val k = q.key) { "kilo" -> add(if (v > 0) "kilo" else "zayif", abs(v)); "kas" -> add("kas", max(0f, v)); "gogus" -> if (!d.man && v < 0) add("gogus-", -v * 1.6f); else -> add(if (v > 0) "$k+" else "$k-", abs(v)) } }
-        if (d.man || d.form.any { it != 0f }) StreetBody.shape(t.base, U, d.form, d.man, level < 2, moved ?: FloatArray(n3).also { moved = it })
+        StreetBody.shape(t.base, U, d.form, d.man, level < 2, moved ?: FloatArray(n3).also { moved = it })
         val mv = moved; val footz = if (mv != null) mv[t.foot * 3 + 2] else 0f; val lift = -footz + floatArrayOf(0f, .066f, .037f, .027f, .013f)[d.shoe.k.coerceIn(0, 4)] + .003f
         // the joints go with the points round them
         fun joint(z0: Float, x0: Float, part: Int): Float { if (mv == null) return 0f; var s = 0f; var n = 0; for (i in 0 until n3 / 3 step 3) { val z = t.base[i * 3 + 2] * U; if (abs(z - z0) < .02f && abs(abs(t.base[i * 3] * U) - x0) < .06f) { s += mv[i * 3 + part]; n++ } }; return if (n == 0) 0f else s / n }
@@ -211,6 +211,10 @@ internal object StreetDoll {
         if (d.man && low.k == 5 && shoe.k < 3) low = SCloth(6, of(JEANC), 6)
         var acc = d.acc; repeat(2) { val b = 1 shl intArrayOf(3, 4, 5, 7, 9, 2, 4, 5)[r(8)]; acc = acc xor b }; if (season == 2 && r(3) == 0) acc = acc or 256 and 64.inv(); if (d.man) acc = acc and (1 or 2 or 4 or 512).inv()
         return d.copy(top = dye(top, c), low = dye(low, if (dark) DARKC else LOWC), over = over, sock = sock, shoe = shoe, acc = acc, accC = of(if (dark) DARKC else TOPC)) }
+
+    /** The same sort of person at home: T-shirt, hoodie or jumper, soft trousers, socks or bare feet, nothing round the neck. */
+    fun home(n: Int, woman: Boolean): SDoll { val d = chance(n * 3 + 1, woman, 1); fun of(j: Int, vararg v: Int): Int { return v[StreetShapes.mix(n * 17 + 3, j) % v.size] }; val soft = intArrayOf(0x8A8D90, 0xB9C4CC, 0x5A6E8C, 0xD8C7B0, 0xA3B79A, 0xE0D8C8, 0x6B6276, 0xC9A9A0, 0xBFD0D8, 0x9A6A6A)
+        return d.copy(top = SCloth(of(1, 3, 4, 7, 9, 3, 4), soft[of(2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9)], of(3, 0, 0, 0, 1), 0xF1EDE4), over = SCloth(), low = SCloth(if (woman) of(4, 8, 9, 8, 5) else of(4, 8, 8, 8), intArrayOf(0x3E4450, 0x8A8D90, 0x5C6470, 0xB5AFA4, 0x4A5A72)[of(5, 0, 1, 2, 3, 4)], of(6, 0, 0, 2)), sock = SCloth(), shoe = SCloth(if (woman) 4 else 3, soft[of(7, 0, 3, 5, 6)]), acc = d.acc and 128, lipA = d.lipA * .4f, shadA = 0f, liner = d.liner * .4f) }
 
     /** Somebody of the street: always the same for the same [n], dressed for the [season] (0 summer, 1 between, 2 winter). */
     fun chance(n: Int, woman: Boolean, season: Int): SDoll { var s = n * 7919 + 13; fun r(k: Int): Int { s = s * 1103515245 + 12345; return ((s ushr 16) and 0x7fff) % k }; fun f(a: Float, b: Float): Float { return a + (b - a) * r(1000) / 1000f }; fun of(a: IntArray): Int { return a[r(a.size)] }

@@ -75,11 +75,12 @@ internal object StreetPeople {
     val SHOWN = COUNT + STYLES.size
     /** How many outfits are put together by chance, a third for each season (nine hundred of them for women); with them the number of all looks. */
     private const val MADE = 3240; val ALL = SHOWN + MADE
-    private val made = arrayOfNulls<Pair<Int, SWear>>(MADE)
-    internal fun spec(n: Int): Pair<Int, SWear>? = if (n < COUNT) null else if (n < SHOWN) STYLES[n - COUNT] else if (n < ALL) made[n - SHOWN] ?: put(n - SHOWN).also { made[n - SHOWN] = it } else null
+    /** After them those who are at home: in what one wears on the sofa, men and women by turns. */ const val HOMES = 48
+    private val made = arrayOfNulls<Pair<Int, SWear>>(MADE + HOMES)
+    internal fun spec(n: Int): Pair<Int, SWear>? = if (n < COUNT) null else if (n < SHOWN) STYLES[n - COUNT] else if (n < ALL + HOMES) made[n - SHOWN] ?: put(n - SHOWN).also { made[n - SHOWN] = it } else null
     /** 0 for summer, 1 for between, 2 for winter, -1 for any of the first two. */
     fun season(n: Int) = if (n < SHOWN) -1 else (n - SHOWN) % 3
-    private fun put(k: Int): Pair<Int, SWear> = StreetStyles.put(k)
+    private fun put(k: Int): Pair<Int, SWear> = if (k < MADE) StreetStyles.put(k) else StreetStyles.home(k - MADE)
     fun base(n: Int) = if (n < COUNT) n.coerceAtLeast(0) else spec(n)?.first ?: 0
     /** The own colours of the shirt and the trousers of [n], below 0 where they are anyone's. */
     fun topOf(n: Int) = spec(n)?.second?.top ?: -1
