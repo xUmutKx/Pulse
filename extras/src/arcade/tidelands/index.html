@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .score{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 12px;align-items:center;margin:12px 0}
 .score i{width:14px;height:14px;border-radius:4px}
 @media (max-width:560px){.chip small{display:none}.chip{padding:6px 9px}#end{min-width:78px}.lore{grid-template-columns:1fr}}
-.op{background:#e6d6ae;color:#3b2c1a;font-family:"Hoefler Text",Garamond,"Palatino Linotype",Georgia,"Noto Serif",serif}
+.op:not([hidden]){background:#e6d6ae;color:#3b2c1a;font-family:"Hoefler Text",Garamond,"Palatino Linotype",Georgia,"Noto Serif",serif}
 .op .card{max-width:620px;text-align:center;position:relative;z-index:1}.op .cart{display:inline-block;padding:10px 34px 12px;border:2px solid #5a4224;outline:1px solid #5a4224;outline-offset:4px;background:#efe2bf;margin:6px}
 .op h1{font-size:clamp(34px,8vw,60px);font-variant:small-caps;letter-spacing:3px;font-weight:600}.op p{color:#4d3a22;font-style:italic;max-width:420px;margin:12px auto;font-size:16px;text-shadow:0 0 6px #e6d6ae,0 0 6px #e6d6ae}
 .op .leg{display:inline-grid;background:#efe2bfe8;border:1px solid #5a4224;padding:4px 16px}.op .row{margin:0;flex-wrap:nowrap;align-items:center;gap:2px}.op .row+.row{border-top:1px dotted #5a422488}.op .row i{width:66px;text-align:left;font-size:14px;opacity:.8}.op .row button{background:none;border-radius:0;padding:9px 11px;min-width:58px;min-height:44px;font-size:16px}.op .row button.on{background:none;color:#a02c1c;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
