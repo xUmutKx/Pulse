@@ -146,7 +146,7 @@ internal fun palOf(theme: String, c: Context): Pal = when (theme) {
     "win8" -> Pal(Color(0xFF000000), Color(0xFF1F1F1F), Color.White, Color(0xFFB0B0B0), Color(0xFF1BA1E2), 0.dp, true)
     "win10" -> Pal(Color(0xFFF0F0F0), Color(0xFFFFFFFF), Color(0xFF1A1A1A), Color(0xFF5A5A5A), Color(0xFF0078D4), 4.dp, true)
     "win11" -> Pal(Color(0xFFF3F3F3), Color(0xCCFFFFFF), Color(0xFF1A1A1A), Color(0xFF5A5A5A), Color(0xFF0067C0), 8.dp, true)
-    else -> Pal(Color.Black, Color(0xFF111111), Color.White, Color(0xFF9A9A9A), Color(0xFF00E676))
+    else -> Pal(Color.Black, Color(0xFF111111), Color.White, Color(0xFF9A9A9A), Color.White)
 }
 
 internal class GameRow(val pkg: String, val name: String)
@@ -244,7 +244,13 @@ private fun reconcileHidden(c: Context) {
 
 /** Whether the app is on the phone at all (hidden with pm hide still counts; a removed one does not). */
 private fun onPhone(c: Context, pkg: String): Boolean =
-    runCatching { c.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
+    runCatching { c.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).let { !leftOver(it) } }.getOrDefault(false)
+
+/** Removed, with only its data (or another profile's copy) left behind: the system still names such an app, but it is not installed; a hidden one is. */
+private fun leftOver(ai: ApplicationInfo) = (ai.flags and ApplicationInfo.FLAG_INSTALLED) == 0
+private fun gone(c: Context, pkg: String) = runCatching { leftOver(c.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)) }.getOrDefault(false)
+/** Asked to be deleted, and there is nothing (left) to delete: it only leaves the shelf. */
+internal fun notThere(c: Context, pkg: String) = !visibleTo(c, pkg) && !onPhone(c, pkg)
 
 /** Apps Game Hub never hides, even when one is added to a list by hand. */
 internal val NEVER_HIDE = setOf("com.termux", "com.termux.api", "com.termux.x11", "com.termux.styling", "com.termux.widget", "com.termux.boot", "moe.shizuku.privileged.api")
@@ -258,6 +264,7 @@ internal fun loadGames(c: Context): List<GameRow> {
     // a game removed from the phone leaves Game Hub's lists too (it stayed in the hidden and the added lists after it was uninstalled)
     // only a game the system really lost leaves the lists: a hidden game can look "not found" to the app, so with root or Shizuku the shell is asked (pm list packages -u keeps
     // the hidden ones), and without them nothing is forgotten (hidden games vanished from the lists when the app could not see them)
+    (hiddenSet(c) + customSet(c)).filter { gone(c, it) }.forEach { forgetGame(c, it) }
     val known = (hiddenSet(c) + customSet(c)).filter { !onPhone(c, it) }
     if (known.isNotEmpty() && Privilege.mode.let { it == Privilege.Mode.Root || it == Privilege.Mode.Shizuku }) {
         val all = Privilege.run("pm list packages -u").text
@@ -274,7 +281,7 @@ internal fun loadGames(c: Context): List<GameRow> {
     // games hidden outside Pulse (pm hide from a shell): the system lists them only with MATCH_UNINSTALLED_PACKAGES; they join the hidden games so they show in the lists and can be shown again
     val outside = runCatching {
         pm.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)
-            .filter { ai -> ai.packageName != c.packageName && ai.packageName !in seen && ai.packageName !in hiddenSet(c) &&
+            .filter { ai -> ai.packageName != c.packageName && ai.packageName !in seen && ai.packageName !in hiddenSet(c) && !leftOver(ai) &&
                 (ai.packageName in ALWAYS_GAMES || (Build.VERSION.SDK_INT >= 26 && ai.category == ApplicationInfo.CATEGORY_GAME)) &&
                 !visibleTo(c, ai.packageName) }
             .map { it.packageName }

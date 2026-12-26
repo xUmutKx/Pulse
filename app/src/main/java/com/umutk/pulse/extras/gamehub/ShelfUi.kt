@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -440,7 +441,8 @@ internal fun uninstallGame(c: Context, pkg: String) {
         var mode = com.umutk.pulse.extras.blackout.Privilege.mode
         if (mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) mode = com.umutk.pulse.extras.blackout.Privilege.detect()
         val ok = mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None && com.umutk.pulse.extras.blackout.Privilege.run("pm uninstall $pkg").text.contains("Success", true)
-        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok) { forgetGame(app, pkg); ShelfSync.bump() } else systemUninstall(app, pkg) }
+        // a game that is no longer on the phone could not be removed again, so its case stayed on the shelf for good
+        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok || notThere(app, pkg)) { forgetGame(app, pkg); ShelfSync.bump() } else systemUninstall(app, pkg) }
     }.start()
 }
 
@@ -491,11 +493,11 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                                 Text(tr("Hidden on the phone", "Telefonda gizli"), color = pal.sub, fontSize = 12.sp)
                             }
                         }
-                        // Play sits by the name, as on Steam: green, with its triangle
-                        Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF75B022), Color(0xFF588A1B)))).clickable(onClick = onPlay)
+                        // Play sits by the name, in the look's accent (white on black), with its triangle
+                        Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).background(pal.accent).clickable(onClick = onPlay)
                             .padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FluentIcon("play", Color.White, 18.dp); Spacer(Modifier.width(8.dp))
-                            Text(tr("PLAY", "OYNA"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            val on = if (pal.accent.luminance() > .5f) Color.Black else Color.White; FluentIcon("play", on, 18.dp); Spacer(Modifier.width(8.dp))
+                            Text(tr("PLAY", "OYNA"), color = on, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         }
                         if (total > 0) Text(tr("Played", "Oynandı") + " " + hm(total), color = pal.sub, fontSize = 12.sp)
                     }
