@@ -359,38 +359,36 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Street view: a skateboard and a scooter, with tricks.", "Sokak görünümü: kaykay ve scooter, hareketleriyle."),
-        tr("Street view: up on the roof of a tram or metro while it runs.", "Sokak görünümü: giden tramvayın, metronun üstüne çıkılıyor."),
-        tr("Street view: picnics, ball games and cyclists in the parks.", "Sokak görünümü: parklarda piknik, top oynayanlar, bisikletliler."),
-        tr("Street view: every house can be entered; shop windows show the shop's own goods.", "Sokak görünümü: her eve giriliyor, vitrinlerde dükkânın kendi malları var."),
-        tr("Street view: 65 more pieces of furniture; walls, floors and curtains to choose.", "Sokak görünümü: 65 yeni eşya; duvar, zemin ve perde seçiliyor."),
-        tr("Street view: new Paris houses, a new figure, outfits and animals.", "Sokak görünümü: yeni Paris evleri, yeni karakter, kombinler ve hayvanlar."),
-        tr("Street view: less memory, and less heat.", "Sokak görünümü: daha az bellek, daha az ısınma."),
-        tr("The 3D map draws the same houses as the street view.", "3D harita, sokak görünümüyle aynı evleri çiziyor."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Root folders open again, with every app's data folder.", "Root klasörleri yine açılıyor, her uygulamanın veri klasörü görünüyor."),
+        tr("A warning before system files are deleted.", "Sistem dosyası silinmeden önce uyarı çıkıyor."),
+        tr("HTML pages stay open when the phone is turned, no empty bottom.", "HTML sayfaları telefon dönünce kapanmıyor, altta boşluk kalmıyor."),
+        tr("Every file of a torrent comes and is seen.", "Torrentin bütün dosyaları iniyor ve görünüyor."),
     )),
-    Triple("table", tr("Office", "Office"), listOf(
-        tr("Excel: format painter, conditional formatting, tables, cell styles, filters, replace.", "Excel: biçim boyacısı, koşullu biçimlendirme, tablolar, hücre stilleri, filtreler, değiştirme."),
+    Triple("laptop", tr("Launcher", "Launcher"), listOf(
+        tr("Linux Mix: fifteen working features for each distribution.", "Linux Mix: her dağıtıma çalışan on beş özellik."),
+        tr("Low, Medium and High graphics, a 3D tab, a space cursor.", "Düşük, Orta ve Yüksek grafik, 3B sekmesi, uzay imleci."),
+        tr("Ring taskbar, floating menu, a walking 3D Tux.", "Halka görev çubuğu, yüzen menü, yürüyen 3B Tux."),
+        tr("White Sheru Bhai with his golden phone and money rain.", "Altın telefonu ve para yağmuruyla White Sheru Bhai."),
+        tr("Glass windows in depth and a floating glass computer.", "Derinlikte cam pencereler ve yüzen cam bilgisayar."),
+        tr("Weather and space in 3D, without a box.", "Hava ve uzay 3B, kutusuz."),
+    )),
+    Triple("code", "Linux", listOf(
+        tr("pacman, dnf, zypper, yay and nix-env work in the terminal.", "Uçbirimde pacman, dnf, zypper, yay ve nix-env çalışıyor."),
+        tr("Linux can be removed.", "Linux kaldırılabiliyor."),
+    )),
+    Triple("games", "Game Hub", listOf(
+        tr("3D shelf: a white and black console the disc slides into.", "3B raf: diskin içine girdiği siyah beyaz konsol."),
     )),
     Triple("play", "YTXTube", listOf(
-        tr("Quality and chapters are black sheets from the bottom.", "Kalite ve bölümler alttan açılan siyah panel oldu."),
-        tr("The vibration is hardly felt.", "Titreşim çok hafifledi."),
+        tr("Chapters: a black panel at the right when the screen lies on its side.", "Bölümler: ekran yatayken sağda siyah panel."),
     )),
     Triple("music", tr("Music", "Müzik"), listOf(
-        tr("The queue is pulled up with the finger, its songs are dragged.", "Sıra parmakla yukarı çekiliyor, şarkılar sürükleniyor."),
-        tr("The lyrics notification opens the lyrics.", "Söz bildirimi doğrudan sözleri açıyor."),
+        tr("The card follows the song that is on.", "Kart, çalan şarkıyı izliyor."),
     )),
-    Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("Export and WhatsApp photos are at hand.", "Dışa aktarma ve WhatsApp fotoğrafları el altında."),
-    )),
-    Triple("weather", tr("Weather", "Hava durumu"), listOf(
-        tr("The place by its name, looked up again at every refresh.", "Yer adıyla yazıyor, her yenilemede yeniden bulunuyor."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("File picker: the tiles over the files are gone.", "Dosya seçici: dosyaların üstündeki kutular kalktı."),
-    )),
-    Triple("apps", "Pulse", listOf(
-        tr("A smaller download.", "İndirme boyutu küçüldü."),
+    Triple("storage", "Pulse", listOf(
+        tr("Large parts are fetched when first used.", "Büyük parçalar ilk kullanımda iniyor."),
+        tr("One button cleans what can be made again.", "Yeniden oluşabilen dosyalar tek düğmeyle temizleniyor."),
     )),
 )
 
