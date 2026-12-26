@@ -216,6 +216,7 @@ private fun MapsHubBody(back: () -> Unit) {
     val hold = remember { NavHold() }
     var place by hold::place
     var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
+    val stopHold = remember { StopHold(sp) }   // the stop that was tapped, and whether the stops are on the map
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
     var askFor by remember { mutableStateOf<Place?>(null) }         // the place whose sheet shows how to go there (Route pressed, or a town's name on the map)
@@ -465,12 +466,19 @@ private fun MapsHubBody(back: () -> Unit) {
                     // a shop, a café, a stop... under the finger: it opens as the chosen place (its route, keeping it)
                     // a rail station: it opens as a place with the lines that stop there (three, then how many more)
                     val st = if (rail && m.cameraPosition.zoom >= 11) runCatching { IstRail.stationAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
+                    // any stop: its card with what is coming and the lines (a station right under the finger keeps the tap from a bus stop beside it)
+                    val pole = if (stopHold.on && !navigating && !measuring && picking == null) runCatching { MapStops.at(m, p, tap.x, tap.y, 20 * dens) }.getOrNull() else null
+                    if (pole != null && (st == null || pole.first.kind != "bus" || proj.toScreenLocation(LatLng(st.lat, st.lon)).let { hypot((it.x - tap.x).toDouble(), (it.y - tap.y).toDouble()) } > pole.second)) {
+                        railLine = null; place = null; route = null; follow = false; stopHold.at = pole.first; return@addOnMapClickListener true }
                     val hitPlace = if (st != null) Place(st.name, st.lines.take(3).joinToString(" · ") { IstRail.lineText(it.kind, it.ref) } +
                         (if (st.lines.size > 3) " +${st.lines.size - 3}" else ""), st.lat, st.lon)
                         else (if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null) ?: MapLayers.areaAt(m, tap.x, tap.y, 10 * dens)
                     val line = if (hitPlace == null && rail && m.cameraPosition.zoom >= 9) runCatching { IstRail.lineAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
                     railLine = line
-                    if (line != null && !navigating) { place = null; route = null; follow = false; true }
+                    // the map's own sign of a stop
+                    if (hitPlace != null && st == null && !navigating && picking == null && hitPlace.detail in setOf("bus stop", "bus station", "tram stop")) {
+                        place = null; route = null; follow = false; stopHold.at = MapStops.near(hitPlace.name, hitPlace.lat, hitPlace.lon, if (hitPlace.detail == "tram stop") "tram" else "bus"); return@addOnMapClickListener true }
+                    if (line != null && !navigating) { place = null; route = null; follow = false; stopHold.at = null; true }
                     // a neighbourhood's, a district's or a town's name: straight to how to go there
                     else if (hitPlace != null) { place = hitPlace; route = null; follow = false; if (!navigating && picking == null && MapLayers.isArea(hitPlace)) askFor = hitPlace; true }
                     // under way a building without a name tells its address
@@ -688,11 +696,11 @@ private fun MapsHubBody(back: () -> Unit) {
     // the place card and the route sheet give way to the transit sheet (they sat on top of each other)
     LaunchedEffect(keysVer) { if (keysVer > 0) { delay(1500); keysApplied = keysVer } }
     // one sheet at a time over the map: the bus sheet closes the place card, a place (or a route) closes the bus sheet
-    LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
-    LaunchedEffect(place) { if (place != null) { showBus = false; panel = null } }
+    LaunchedEffect(showBus) { if (showBus) { place = null; route = null; stopHold.at = null } }
+    LaunchedEffect(place) { if (place != null) { showBus = false; panel = null; stopHold.at = null } }
     LaunchedEffect(place) { listsOpen = false }
     // bus lines and their stops: the area in view, read when the map stops moving close up
-    LaunchedEffect(style, busLines, idleTick) {
+    LaunchedEffect(style, busLines, idleTick, stopHold.on) {
         val st = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         val dark = night || black || sourceId == "dark" || sourceId == "mb_dark"
         if (!busLines) { MapBusLines.show(st, false, null, dark); return@LaunchedEffect }
@@ -700,7 +708,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect
         if (c.zoom < 13.5) return@LaunchedEffect
         val d = MapBusLines.load(t.latitude, t.longitude) ?: return@LaunchedEffect
-        runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, d, dark) }
+        runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, if (stopHold.on) d.first to EMPTY else d, dark) }
     }
     // bike lanes, lifts and step-free entrances, assembly areas, road works: the area in view, when the map stops moving
     LaunchedEffect(style, ovOn.toMap(), idleTick, reportTick) {
@@ -1620,7 +1628,7 @@ private fun MapsHubBody(back: () -> Unit) {
                                 PIcon(if (all) "up" else "down", small, 16.dp)
                             }
                             if (all) inf.stops.take(3).forEach { st ->
-                                Row(Modifier.fillMaxWidth().clickable { place = Place(st.name, st.lines, st.lat, st.lon); route = null }, verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clickable { if (navigating) place = Place(st.name, st.lines, st.lat, st.lon) else { place = null; route = null; stopHold.at = MapStops.near(st.name, st.lat, st.lon, if (st.kind == "train") "rail" else st.kind) } }, verticalAlignment = Alignment.CenterVertically) {
                                     Text((when (st.kind) { "tram" -> "🚋 "; "train" -> "🚆 "; else -> "🚌 " }) + st.name + if (st.lines.isNotBlank()) "  ·  " + st.lines else "",
                                         color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     Text(MapNav.distText(st.meters), color = small, fontSize = 12.sp)
@@ -1756,6 +1764,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
                     { m -> MapTile("ferry", tr("Ships", "Gemiler"), ships, T.accent, T.text, T.sub, m) { ships = true } },
                     { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
+                    { m -> MapTile("stop", tr("Stops", "Duraklar"), stopHold.on, T.accent, T.text, T.sub, m) { stopHold.on = !stopHold.on } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
                     { m -> MapTile("air", tr("Air, pollen", "Hava, polen"), airOn, T.accent, T.text, T.sub, m) { airOn = !airOn; sp.edit().putBoolean("air", airOn).apply() } },
@@ -1901,6 +1910,12 @@ private fun MapsHubBody(back: () -> Unit) {
             kotlinx.coroutines.delay(900)
             scope.launch { if (runCatching { IstRail.loadWorld(c.latitude, c.longitude) }.getOrDefault(false)) runCatching { IstRail.show(s, true) } }
         }
+        // every stop on the map, and the card of the one that was tapped
+        Split {
+            MapStops.Effects(map, style, stopHold.on, night || black || sourceId == "dark" || sourceId == "mb_dark", idleTick, dens)
+            stopHold.at?.let { s -> if (place == null && route == null && !navigating && !showBus) StopCard(s, map, style, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                go = { place = it; askFor = it }, open = { stopHold.at = it }, close = { stopHold.at = null }) }
+        }
         LaunchedEffect(railLine, style) { runCatching { IstRail.light(style, railLine) } }
         railLine?.let { l ->
             if (place == null && route == null) RailLineCard(l, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), me?.let { it.latitude to it.longitude },
@@ -1966,7 +1981,7 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         if (cardsOpen) TransitCards.Sheet(glass, ink, T.accent, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp)) { cardsOpen = false }
         if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
-            visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
+            visible = place == null && route == null && !showBus && stopHold.at == null, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
         MapStreet.Carried(map)

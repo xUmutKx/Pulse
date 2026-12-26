@@ -131,11 +131,22 @@ object Iett {
     }
 
     private val planMem = java.util.concurrent.ConcurrentHashMap<String, JSONArray>()
+    private fun plan(l: ILine): JSONArray? = planMem[l.code] ?: cached("p_${safe(l.code)}.json", 3 * DAY) {
+        jsonOf(soap("UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", mapOf("HatKodu" to l.code)), "GetPlanlananSeferSaati_json")?.toString()
+    }?.let { runCatching { JSONArray(it) }.getOrNull() }?.also { planMem[l.code] = it }
+
+    /** The planned departures from the line's first stop in direction [dir] on the day of [on], in minutes after midnight. */
+    suspend fun departures(l: ILine, dir: Int, on: Calendar): List<Int> = withContext(Dispatchers.IO) {
+        val a = plan(l) ?: return@withContext emptyList(); val yon = if (dir == 0) "G" else "D"
+        val type = when (on.get(Calendar.DAY_OF_WEEK)) { Calendar.SATURDAY -> "C"; Calendar.SUNDAY -> "P"; else -> "I" }
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("SYON").startsWith(yon) && it.optString("SGUNTIPI") == type }
+            .mapNotNull { r -> val p = r.optString("DT").split(':'); val h = p.getOrNull(0)?.trim()?.toIntOrNull(); val m = p.getOrNull(1)?.trim()?.take(2)?.toIntOrNull(); if (h == null || m == null) null else h * 60 + m }
+            .distinct().sorted()
+    }
+
     /** The next planned departures from the line's first stop in direction [dir] (0 = G, 1 = D), as "HH:MM", rolling to tomorrow. */
     suspend fun nextTimes(l: ILine, dir: Int, n: Int = 5): List<String> = withContext(Dispatchers.IO) {
-        val a = planMem[l.code] ?: cached("p_${safe(l.code)}.json", 3 * DAY) {
-            jsonOf(soap("UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", mapOf("HatKodu" to l.code)), "GetPlanlananSeferSaati_json")?.toString()
-        }?.let { runCatching { JSONArray(it) }.getOrNull() }?.also { planMem[l.code] = it } ?: return@withContext emptyList()
+        val a = plan(l) ?: return@withContext emptyList()
         val yon = if (dir == 0) "G" else "D"
         val out = ArrayList<String>(); val now = Calendar.getInstance(TZ)
         for (ahead in 0..2) {

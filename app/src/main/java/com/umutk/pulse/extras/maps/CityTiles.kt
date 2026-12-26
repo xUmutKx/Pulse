@@ -97,16 +97,27 @@ internal object CityTiles {
     private fun key(x: Int, y: Int) = (x.toLong() shl 32) or y.toLong()
     private fun tile(dir: File, x: Int, y: Int): Map<String, List<Shape>>? {
         synchronized(memory) { memory[key(x, y)]?.let { return it } }
+        val flat = plain(bytes(dir, x, y) ?: return null)
+        val d = runCatching { read(flat, x, y) }.getOrElse { File(dir, "${x}_$y.pbf").delete(); return null }
+        keep(key(x, y), d, flat.size)
+        return d
+    }
+
+    /** Only the places of one square (its stops are among them): none of the buildings and streets are read for it. Null when it cannot be had. Blocking. */
+    fun places(dir: File, x: Int, y: Int): List<Shape>? {
+        synchronized(memory) { memory[key(x, y)]?.let { return it["poi"].orEmpty() } }
+        val b = bytes(dir, x, y) ?: return null
+        return runCatching { read(b, x, y, setOf("poi"))["poi"].orEmpty() }.getOrNull()
+    }
+
+    /** A tile as it came: from the phone while it is young, else from the net; the old one when the net has none. */
+    private fun bytes(dir: File, x: Int, y: Int): ByteArray? {
         val f = File(dir, "${x}_$y.pbf"); val old = f.exists()
-        val bytes = if (old && System.currentTimeMillis() - f.lastModified() < 14 * DAY) f.readBytes() else runCatching {
+        return if (old && System.currentTimeMillis() - f.lastModified() < 14 * DAY) f.readBytes() else runCatching {
             fun ask(again: Boolean) = get(address(dir, again).replace("{z}", "14").replace("{x}", "$x").replace("{y}", "$y"))
             val b = try { ask(false) } catch (_: java.io.FileNotFoundException) { ask(true) } catch (e: java.io.IOException) { if (e.message.orEmpty().startsWith("HTTP 4")) ask(true) else throw e }
             dir.mkdirs(); val t = File(dir, f.name + "." + Thread.currentThread().id); t.writeBytes(b); if (!t.renameTo(f)) t.delete(); b
-        }.getOrElse { if (old) f.readBytes() else return null }
-        val flat = plain(bytes)
-        val d = runCatching { read(flat, x, y) }.getOrElse { f.delete(); return null }
-        keep(key(x, y), d, flat.size)
-        return d
+        }.getOrElse { if (old) f.readBytes() else null }
     }
 
     /** The place and [reach] metres round it, or null when the tile under it is neither on the phone nor to be had. Blocking. */
@@ -138,7 +149,7 @@ internal object CityTiles {
         fun fix(n: Int): Long { var r = 0L; for (i in 0 until n) r = r or ((b[p + i].toLong() and 255) shl (8 * i)); p += n; return r }
     }
 
-    fun read(raw: ByteArray, tx: Int, ty: Int): Map<String, List<Shape>> {
+    fun read(raw: ByteArray, tx: Int, ty: Int, wanted: Set<String> = WANTED): Map<String, List<Shape>> {
         val same = HashMap<Map<String, Any>, Map<String, Any>>()   // thousands of streets with the same few tags share them
         val out = HashMap<String, List<Shape>>(); val b = plain(raw); val t = Pb(b, 0, b.size)
         while (t.more()) { val k = t.num().toInt(); if (k shr 3 != 3) { t.skip(k and 7); continue }
@@ -148,7 +159,7 @@ internal object CityTiles {
                 1 -> name = a.str(); 3 -> keys += a.str(); 5 -> extent = a.num().toDouble()
                 4 -> { val v = a.sub(); var r: Any = ""; while (v.more()) { val q = v.num().toInt(); r = when (q shr 3) { 1 -> v.str(); 2 -> java.lang.Float.intBitsToFloat(v.fix(4).toInt()); 3 -> java.lang.Double.longBitsToDouble(v.fix(8)); 4, 5 -> v.num(); 6 -> v.num().let { (it ushr 1) xor -(it and 1) }; 7 -> v.num() != 0L; else -> { v.skip(q and 7); r } } }; vals += r }
                 else -> a.skip(f and 7) } }
-            if (name !in WANTED) continue
+            if (name !in wanted) continue
             val list = ArrayList<Shape>(); val l = Pb(b, at.p, at.end)
             while (l.more()) { val f = l.num().toInt(); if (f shr 3 != 2) { l.skip(f and 7); continue }
                 val s = l.sub(); val tags = HashMap<String, Any>(); var kind = 0; var geo: Pb? = null
