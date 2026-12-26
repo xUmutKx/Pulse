@@ -179,7 +179,8 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     private fun ask() { val o = offer; val h = house; val j = job; replies = when { o != null -> o.who to listOf(yes(), no()); h != null -> agent to listOf(take(), no()); j != null -> j.who to listOf(drop()); else -> null } }
 
     // ---------------------------------------------------------------- as time goes by
-    private fun pay(j: Job, text: String) { money += j.pay; job = null; next = 60f + rnd.nextFloat() * 120f; note(j.who, text + "  +₺${j.pay}"); ask() }
+    /** So many pieces of work were finished since this was last asked. */ var finished = 0
+    private fun pay(j: Job, text: String) { finished++; money += j.pay; job = null; next = 60f + rnd.nextFloat() * 120f; note(j.who, text + "  +₺${j.pay}"); ask() }
 
     /** A tenth of a second or so on. [door] is the door of the house one is in, [bus] whether one drives a bus of a line. */
     fun step(g: StreetPlay, dt: Float, door: SDoor?, bus: Boolean) { val w = g.world ?: return

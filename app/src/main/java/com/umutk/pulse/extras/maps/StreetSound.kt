@@ -16,7 +16,7 @@ internal class SHeard {
     /** The nearest engines: how loud, side, how fast (m/s), kind (0 car, 1 bus or lorry, 2 motorbike, 3 tram or train, 4 ship). */ val near = Array(5) { FloatArray(4) }
     @Volatile var own = -1f; @Volatile var ownKind = 0; @Volatile var town = 0f; @Volatile var wind = .3f; @Volatile var sea = 0f; @Volatile var rain = 0f; @Volatile var crowd = 0f; @Volatile var birds = 0f; @Volatile var gulls = 0f; @Volatile var night = 0f; @Volatile var under = false
     /** Music of the street: 0 none, 1 a band, 2 a guitar player, 3 dancers' loop, 4 a shop's quiet music. */ @Volatile var music = 0; @Volatile var musicLoud = 0f; @Volatile var musicSide = 0f; @Volatile var fans = 0f; @Volatile var till = false
-    @Volatile var dog = 0f; @Volatile var cat = 0f
+    /** A patrol car's siren. */ @Volatile var siren = 0f; @Volatile var dog = 0f; @Volatile var cat = 0f
 }
 
 /** Every sound of the street, made while it plays: no recording lies in the app. One thread of its own mixes them and ends by itself when the game stops telling it anything. */
@@ -24,7 +24,7 @@ internal object StreetSound {
     private const val RATE = 22050; private const val N = 735; private const val TAU = 2 * PI
     val heard = SHeard(); /** From the settings, 0 to 1. */ @Volatile var volume = .6f
     @Volatile private var fed = 0L; @Volatile private var going: Thread? = null
-    /** Single sounds waiting to be made: 0 step on stone, 1 on grass, 2 on wood, 3 in water, 4 shop bell, 5 thunder, 6 bus doors, 7 horn, 8 tram bell, 9 coins. */
+    /** Single sounds waiting to be made: 0 step on stone, 1 on grass, 2 on wood, 3 in water, 4 shop bell, 5 thunder, 6 bus doors, 7 horn, 8 tram bell, 9 coins, 10 a star, 11 through a gate, 12 a second counted, 13 won, 14 a crash, 15 lost, 16 landing on one's feet. */
     private val asked = java.util.concurrent.ConcurrentLinkedQueue<FloatArray>()
     fun hit(what: Int, loud: Float = 1f, side: Float = 0f) { if (volume > .01f && going != null && asked.size < 12) asked += floatArrayOf(what.toFloat(), loud, side) }
     fun feed() { fed = System.nanoTime(); if (volume > .01f && going == null) synchronized(this) { if (going == null) going = Thread({ run() }, "street-sound").also { it.isDaemon = true; it.priority = Thread.MAX_PRIORITY; it.start() } } }
@@ -73,7 +73,7 @@ internal object StreetSound {
             if (crowd > .01f) murmur(crowd, l, r); if (fans > .01f) for (i in 0 until N) { val x = noise(); if (abs(x) > 1 - .05f * fans) { l[i] += x * .16f * fans; r[i] += noise() * .16f * fans } }
             for (q in birds) call(q, h.birds, l, r); for (q in gulls) call(q, h.gulls, l, r)
             beast -= N; if (beast < 0) { beast = RATE * (9 + (Math.random() * 14).toInt()); if (h.dog > .05f && Math.random() < .5) ones += One(20, h.dog * .7f, 0f) else if (h.cat > .05f) ones += One(21, h.cat * .5f, 0f) else if (h.till) ones += One(9, .25f, .3f) }
-            band.play(h.music, h.musicLoud, h.musicSide, l, r)
+            wail(ease(7, h.siren), l, r); band.play(h.music, h.musicLoud, h.musicSide, l, r)
             var z = 0; while (z < ones.size) { if (single(ones[z], l, r)) z++ else ones.removeAt(z) }
             time += N * dt }
 
@@ -110,11 +110,21 @@ internal object StreetSound {
                 7 -> { if (t > .42f) return false; val k = min(1f, min(t, .42f - t) * 60f); (sq(t * 415f) + sq(t * 523f)) * .055f * k }
                 8 -> { if (t > 1.1f) return false; val q = t % .36f; (sin(q * 8200f) + .5f * sin(q * 12800f)) * exp(-q * 9f) * .09f }
                 9 -> { if (t > .7f) return false; if (t < .06f) sin(t * 12600f) * .06f else if (t > .1f) (sin(t * 21000f) + sin(t * 26500f)) * exp(-(t - .1f) * 9f) * .045f else 0f }
+                10 -> { if (t > .5f) return false; val f = if (t < .07f) 1318f else 1976f; (sin(t * f * TAU.toFloat()) + .35f * sin(t * f * 2 * TAU.toFloat())) * exp(-(if (t < .07f) t else t - .07f) * 9f) * .10f }
+                11 -> { if (t > .42f) return false; (sin(t * 784f * TAU.toFloat()) + sin(t * 1175f * TAU.toFloat())) * exp(-t * 9f) * min(1f, t * 200f) * .09f }
+                12 -> { if (t > .16f) return false; sin(t * 660f * TAU.toFloat()) * min(1f, min(t, .16f - t) * 90f) * .12f }
+                13 -> { if (t > 1.25f) return false; val i = min(3, (t / .13f).toInt()); val u = t - i * .13f; val f = floatArrayOf(523f, 659f, 784f, 1047f)[i]; (sin(u * f * TAU.toFloat()) + .5f * sin(u * f * 2 * TAU.toFloat()) + (if (i == 3) .6f * sin(u * 784f * TAU.toFloat()) else 0f)) * exp(-u * (if (i == 3) 3.4f else 7f)) * min(1f, u * 160f) * .11f }
+                14 -> { o.a += (n - o.a) * .32f; if (t > .7f) return false; o.a * exp(-t * 11f) * .95f + (n - o.a) * exp(-t * 6f) * (if (n > .55f) .16f else .03f) + sin(t * 62f * TAU.toFloat()) * exp(-t * 18f) * .4f }
+                15 -> { if (t > .8f) return false; val f = if (t < .25f) 330f else 233f; sq(t * f) * .05f * exp(-(if (t < .25f) t else t - .25f) * 5f) }
+                16 -> { o.a += (n - o.a) * .12f; if (t > .22f) return false; o.a * exp(-t * 30f) * .9f + sin(t * 85f * TAU.toFloat()) * exp(-t * 34f) * .3f }
                 20 -> { if (t > .62f) return false; val q = if (t > .34f) t - .34f else t; o.p += (420f - 900f * q).coerceAtLeast(150f) * o.pitch / RATE; o.a += (((o.p % 1) * 2 - 1).toFloat() + n * .5f - o.a) * .3f; o.a * exp(-q * 17f) * min(1f, q * 120f) * .5f }
                 21 -> { if (t > .75f) return false; val u = t / .75f; o.p += (560f + 330f * sin(u * PI.toFloat())) * o.pitch / RATE; val x = o.p * TAU; (sin(x) * .5 + sin(x * 2) * .3 + sin(x * 3) * .2 * (1 - u)).toFloat() * sin(u * PI.toFloat()) * .17f }
                 else -> return false }
                 l[i] += s * o.l; r[i] += s * o.r }
             return true }
+        private var sw = 0.0; private var ss = 0f
+        /** Up and down, as they do. */
+        private fun wail(g: Float, l: FloatArray, r: FloatArray) { if (g < .004f) return; for (i in 0 until N) { val t = time + i.toDouble() / RATE; val u = (t * .62) % 1.0; val f = 640 + 520 * (if (u < .5) u * 2 else 2 - u * 2); sw += f / RATE; if (sw >= 1) sw -= 1.0; ss += ((if (sw < .5) 1f else -1f) - ss) * .28f; val s = ss * .075f * g * g; l[i] += s; r[i] += s } }
         private fun sq(p: Float) = if (p % 1f < .5f) 1f else -1f }
 }
 
