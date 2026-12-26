@@ -75,8 +75,8 @@ internal fun FastFeedCard(video: VideoItem, open: (VideoItem) -> Unit, preview: 
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                onLongClick = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); menu(video) },
-                onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); StreamCache.prefetch(video.id); open(video) },
+                onLongClick = { view.softTick(); menu(video) },
+                onClick = { view.softTick(); StreamCache.prefetch(video.id); open(video) },
             )
             .padding(bottom = 16.dp),
     ) {

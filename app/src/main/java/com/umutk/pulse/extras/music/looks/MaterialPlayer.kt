@@ -16,6 +16,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -175,6 +176,37 @@ private class Lists(val ctx: android.content.Context) {
     fun delete(name: String) = sp.edit().remove(name).apply()
 }
 
+/** The songs to come: a song is taken by its lines at the right and put anywhere else, the list running on under it at the edges. */
+@Composable
+private fun QueuePanel(queue: List<Track>, current: Int, accent: Color, modifier: Modifier, play: (Int) -> Unit, move: (Int, Int) -> Unit, remove: (Int) -> Unit) {
+    var rows by remember(queue) { mutableStateOf(queue.mapIndexed { i, t -> i to t }) }
+    val ls = rememberLazyListState((current - 2).coerceAtLeast(0))
+    var held by remember { mutableIntStateOf(-1) }; var from by remember { mutableIntStateOf(-1) }; var off by remember { mutableFloatStateOf(0f) }
+    val put by androidx.compose.runtime.rememberUpdatedState(move)
+    Box(modifier) {
+        LazyColumn(Modifier.fillMaxSize(), ls) {
+            itemsIndexed(rows, key = { _, r -> "${r.first}${r.second.path}" }) { i, (n, t) ->
+                val up = i == held
+                Row(Modifier.fillMaxWidth().then(if (up) Modifier.zIndex(1f).graphicsLayer { translationY = off }.clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .22f)) else Modifier).songClick(t) { play(n) }.padding(start = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.shown(), color = if (n == current) accent else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.Close, null, tint = SUB, modifier = Modifier.clickable { remove(n) }.padding(6.dp))
+                    Icon(Icons.Rounded.DragHandle, null, tint = SUB, modifier = Modifier.padding(6.dp))
+                }
+            }
+        }
+        // the strip over the lines: the finger that takes a song stays the same one while the rows change places under it
+        fun drop() { val a = from; val b = held; held = -1; from = -1; off = 0f; if (a >= 0 && b >= 0 && a != b) put(a, b) }
+        Box(Modifier.align(Alignment.CenterEnd).width(42.dp).fillMaxHeight().pointerInput(queue) {
+            detectVerticalDragGestures(onDragStart = { p -> held = ls.layoutInfo.visibleItemsInfo.firstOrNull { p.y.toInt() in it.offset..(it.offset + it.size) }?.index ?: -1; from = held; off = 0f }, onDragEnd = { drop() }, onDragCancel = { drop() }) { c, d ->
+                c.consume(); val h = ls.layoutInfo.visibleItemsInfo.firstOrNull { it.index == held }?.size ?: return@detectVerticalDragGestures
+                off += d; if (c.position.y < h && d <= 0f) off += ls.dispatchRawDelta(-h * .25f) else if (c.position.y > size.height - h && d >= 0f) off += ls.dispatchRawDelta(h * .25f)
+                while (off > h / 2 && held < rows.lastIndex) { rows = rows.toMutableList().apply { add(held + 1, removeAt(held)) }; held++; off -= h }
+                while (off < -h / 2 && held > 0) { rows = rows.toMutableList().apply { add(held - 1, removeAt(held)) }; held--; off += h }
+            }
+        })
+    }
+}
+
 /** A round top-bar button; [label] shows beside it (minutes left on the sleep timer). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -280,9 +312,10 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     var showLyrics by remember { mutableStateOf(false) }
     var askForget by remember { mutableStateOf(false) }
     if (askForget && cur != null) com.umutk.pulse.extras.lyrics.ForgetLyricsDialog(cur.path.takeIf { !it.contains("://") }, cur.name(), cur.artistName()) { askForget = false }
-    androidx.compose.runtime.LaunchedEffect(openLyricsNow, cur?.path) { if (openLyricsNow && cur != null) { showLyrics = true; openLyricsNow = false } }
     if (artOpen && cur != null) com.umutk.pulse.extras.music.poweramp.CoverArtDialog(cur, com.umutk.pulse.extras.music.poweramp.PowerampStyle(), onSaved = { com.umutk.pulse.extras.music.dropArt(cur.path); artRev++ }, onClose = { artOpen = false })
     LaunchedEffect(cur?.path) { showLyrics = false }
+    // (after the line above, which closes the lyrics when the song changes: a tap on the lyrics notification showed the cover, as the song arrives in the same moment)
+    LaunchedEffect(openLyricsNow, cur?.path) { if (openLyricsNow && cur != null) { showQueue = false; showLyrics = true; openLyricsNow = false } }
     // a drag down moves the whole player and closes it past a fifth of the screen; a drag up opens the lyrics instead (the player stays put)
     var upAcc by remember { mutableFloatStateOf(0f) }
     var lyricsPull by remember { mutableFloatStateOf(0f) }
@@ -458,7 +491,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                 // the keyboard (or anything else) can shrink this sheet's own height without changing its width; the cover's side follows
                 // the smaller of the two, so title, slider and the transport row always keep their own room below it instead of being
                 // pushed under a cover that stayed full width
-                val coverSide = minOf(maxWidth - 48.dp, (maxHeight - 300.dp).coerceAtLeast(120.dp))
+                val coverSide = minOf(maxWidth - 48.dp, (maxHeight - 345.dp).coerceAtLeast(120.dp))
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TXT, modifier = Modifier.size(36.dp).clickable { showQueue = false; showNow = false })
@@ -466,21 +499,11 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         TopAction(Icons.Rounded.Image, artOpen, dyn) { artOpen = true }
                         TopAction(Icons.Rounded.Subject, showLyrics, dyn, null, onLong = { askForget = true }) { showQueue = false; showLyrics = !showLyrics }
                         TopAction(Icons.Rounded.Bedtime, sleepLeft > 0, dyn, if (sleepLeft > 0) "$sleepLeft" else null) { sleepLeft = when (sleepLeft) { 0 -> 15; 15 -> 30; 30 -> 60; else -> 0 } }
-                        TopAction(Icons.Rounded.QueueMusic, showQueue, dyn) { showLyrics = false; showQueue = !showQueue }
+                        val favCtx = androidx.compose.ui.platform.LocalContext.current; var fav by remember(cur.path) { mutableStateOf(com.umutk.pulse.extras.music.stats.MusicStats.isFavourite(favCtx, cur.path)) }
+                        TopAction(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, fav, dyn) { com.umutk.pulse.extras.music.stats.MusicStats.toggleFavourite(favCtx, cur.path); fav = !fav }
                     }
                     if (showQueue) {
-                        val qs = st.queue
-                        val ls = rememberLazyListState()
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls) {
-                            itemsIndexed(qs, key = { i, t -> "$i${t.path}" }) { i, t ->
-                                Row(Modifier.fillMaxWidth().songClick(t) { engine.playAt(i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(t.shown(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    if (i > 0) Icon(Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i - 1) }.padding(6.dp))
-                                    if (i < qs.lastIndex) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i + 1) }.padding(6.dp))
-                                    Icon(Icons.Rounded.Close, null, tint = SUB, modifier = Modifier.clickable { engine.removeFromQueue(i) }.padding(6.dp))
-                                }
-                            }
-                        }
+                        QueuePanel(st.queue, st.index, dyn, Modifier.weight(1f).fillMaxWidth(), { engine.playAt(it) }, { from, to -> engine.moveInQueue(from, to) }, { engine.removeFromQueue(it) })
                     } else {
                         Spacer(Modifier.weight(1f))
                         // a tenth bigger than its own square: the cover reaches out evenly on both sides, into the page margin
@@ -559,6 +582,15 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         }
                         Icon(Icons.Rounded.SkipNext, null, tint = TXT, modifier = Modifier.size(48.dp).clickable { engine.next() }.padding(8.dp))
                         RepeatButton(engine, repeat, dyn, SUB, 44.dp, 10.dp) { repeat = it }
+                    }
+                    // the queue: pulled up by its foot, pushed down again
+                    var pull by remember { mutableFloatStateOf(0f) }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TXT.copy(alpha = .06f)).clickable { showLyrics = false; showQueue = !showQueue }
+                        .pointerInput(Unit) { detectVerticalDragGestures(onDragStart = { pull = 0f }, onVerticalDrag = { c, d -> c.consume(); pull += d; if (pull < -40f) { showLyrics = false; showQueue = true } else if (pull > 40f) showQueue = false }) }
+                        .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.QueueMusic, null, tint = if (showQueue) dyn else SUB, modifier = Modifier.size(20.dp))
+                        Text(st.queue.getOrNull(nextIdx)?.shown().orEmpty(), color = SUB, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                        Icon(if (showQueue) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.size(20.dp))
                     }
                 }
             }

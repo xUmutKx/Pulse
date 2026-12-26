@@ -285,7 +285,7 @@ private fun SpeedPanelContent(state: PlayerState) {
 
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             RememberCheck(PlaybackSpeed.remember, Modifier.weight(1f)) {
-                view.performHapticFeedback(if (PlaybackSpeed.remember) HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.CONFIRM)
+                view.softTick()
                 state.toggleRememberSpeed()
             }
             Spacer(Modifier.width(10.dp))
@@ -400,25 +400,14 @@ class SpeedHaptics(private val view: View) {
         else v.vibrate(effect)
     }
 
-    private fun fallback(kind: Kind) {
-        val constant = when {
-            Build.VERSION.SDK_INT >= 34 -> when (kind) {
-                Kind.Step -> HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
-                Kind.Quarter, Kind.One -> HapticFeedbackConstants.SEGMENT_TICK
-                Kind.End -> HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
-            }
-            kind == Kind.End -> HapticFeedbackConstants.CONTEXT_CLICK
-            else -> HapticFeedbackConstants.CLOCK_TICK
-        }
-        view.performHapticFeedback(constant)
-    }
+    private fun fallback(kind: Kind) { if (kind != Kind.Step) view.softTick() }
 
     private companion object {
 
-        const val STEP_SCALE = 0.45f
-        const val QUARTER_SCALE = 0.55f
-        const val ONE_SCALE = 0.6f
-        const val END_SCALE = 0.9f
+        const val STEP_SCALE = 0.03f
+        const val QUARTER_SCALE = 0.03f
+        const val ONE_SCALE = 0.04f
+        const val END_SCALE = 0.05f
         const val MIN_GAP_MS = 22L
     }
 }

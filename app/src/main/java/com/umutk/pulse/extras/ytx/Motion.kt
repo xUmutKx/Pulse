@@ -103,8 +103,8 @@ fun Modifier.pressable(
         .combinedClickable(
             interactionSource = null,
             indication = null,
-            onLongClick = onLongClick?.let { long -> { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); long() } },
-            onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() },
+            onLongClick = onLongClick?.let { long -> { view.softTick(); long() } },
+            onClick = { view.softTick(); onClick() },
         )
 }
 
@@ -135,7 +135,7 @@ private fun Modifier.springPressable(
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
-            onLongClick = onLongClick?.let { long -> { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); long() } },
-            onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() },
+            onLongClick = onLongClick?.let { long -> { view.softTick(); long() } },
+            onClick = { view.softTick(); onClick() },
         )
 }

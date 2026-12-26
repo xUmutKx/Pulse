@@ -1,5 +1,16 @@
 package com.umutk.pulse.extras.ytx
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -53,14 +64,14 @@ private fun current(list: List<Chapter>, positionMs: Long) = list.indexOfLast { 
 
 @Composable
 private fun ChapterRows(state: PlayerState, list: List<Chapter>, onPicked: () -> Unit) {
-    val c = MaterialTheme.colorScheme
     val now by remember(list) { derivedStateOf { current(list, state.positionMs) } }
-    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-        list.forEachIndexed { i, chapter ->
-            Row(Modifier.fillMaxWidth().clickable { state.seekTo(chapter.startMs); onPicked() }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(formatDuration(chapter.startMs), color = c.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(chapter.title, color = if (i == now) c.primary else c.onSurface, fontSize = 13.5.sp, fontWeight = if (i == now) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
+    val rows = rememberLazyListState((current(list, state.positionMs) - 1).coerceAtLeast(0))
+    LazyColumn(Modifier.fillMaxWidth(), rows) {
+        itemsIndexed(list) { i, chapter -> val on = i == now
+            Row(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0xFF2A2A2D) else Color.Transparent).clickable { state.seekTo(chapter.startMs); onPicked() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(chapter.title, color = Color.White, fontSize = 14.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(formatDuration(chapter.startMs), color = Color(0xFF9A9A9E), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp))
+                if (on) PIcon("check", Color.White, 17.dp, Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -78,16 +89,23 @@ internal fun ChapterLabel(state: PlayerState, modifier: Modifier = Modifier, col
     }
 }
 
+/** The chapters, from the bottom of the screen, pure black like the sheet of the qualities. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChaptersDialog(state: PlayerState, onDismiss: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Chapters", "Bölümler"), fontWeight = FontWeight.Bold, fontSize = 18.sp) },
-        text = { ChapterRows(state, state.details?.chapters.orEmpty(), onDismiss) },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Close", "Kapat"), color = c.primary) } },
-        containerColor = c.surfaceContainerHighest,
-    )
+    val list = state.details?.chapters.orEmpty()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.Black, contentColor = Color.White, sheetMaxWidth = 520.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), scrimColor = Color.Black.copy(alpha = .35f),
+        dragHandle = { Box(Modifier.padding(vertical = 8.dp).size(36.dp, 4.dp).clip(CircleShape).background(Color(0xFF4A4A4E))) }) {
+        Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .56f).dp).padding(start = 16.dp, end = 12.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Chapters", "Bölümler"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                Text("${list.size}", color = Color(0xFF9A9A9E), fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1E)).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) }
+            }
+            ChapterRows(state, list, onDismiss)
+        }
+    }
 }
 
 @Composable

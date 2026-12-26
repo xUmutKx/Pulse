@@ -82,17 +82,14 @@ import kotlin.math.sign
 
 
 
+/** All of YTX's ticks: hardly felt, a twentieth of what they were. */
+internal fun View.softTick() = navHaptic(8L, 120)
+
 private fun View.navHaptic(durationMs: Long = 12L, amplitude: Int = 120) {
-    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    val done = vibrator?.hasVibrator() == true && runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 255)))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(durationMs)
-        }
-    }.isSuccess
-    if (!done) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+    // a motor that knows only on and off would shake at full strength: it stays still
+    runCatching { if (vibrator.hasAmplitudeControl()) vibrator.vibrate(VibrationEffect.createOneShot(durationMs, (amplitude / 20).coerceIn(1, 255))) }
 }
 
 internal val LocalLiquidBottomTabScale =

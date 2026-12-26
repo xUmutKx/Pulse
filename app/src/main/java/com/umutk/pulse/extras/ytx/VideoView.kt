@@ -485,7 +485,7 @@ fun VideoContent(
                     if (elapsed >= holdSpeedMs - 80L) {
                         seekWindow?.cancel()
                         if (!state.scrubDragging && state.beginHoldSpeed()) {
-                            currentView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            currentView.softTick()
                             controlsVisible = false
                             burstActive = false
                             waitForUpOrCancellation()?.consume()
@@ -1281,8 +1281,8 @@ fun QualitySheet(state: PlayerState, backdrop: Backdrop, onDismiss: () -> Unit) 
     val details = state.details ?: return
     val chosen = QualityPreference.height
     val chosenHdr = QualityPreference.hdr
-    PlayerBottomGlassSheet("Quality", state.playingFormat, backdrop, onDismiss) {
-        QualityRow("Auto", "Adapts to your internet speed", chosen == null) {
+    PlayerBottomGlassSheet(com.umutk.pulse.tr("Quality", "Kalite"), state.playingFormat, backdrop, onDismiss) {
+        QualityRow(com.umutk.pulse.tr("Auto", "Otomatik"), com.umutk.pulse.tr("Adapts to your internet speed", "İnternet hızına uyar"), chosen == null) {
             state.setQuality(null)
             onDismiss()
         }
@@ -1311,28 +1311,27 @@ private fun qualityTag(height: Int): String? = when {
     height >= 1440 -> "QHD"
     height >= 1080 -> "Full HD"
     height >= 720 -> "HD"
-    height <= 240 -> "Data saver"
+    height <= 240 -> com.umutk.pulse.tr("Data saver", "Veri tasarrufu")
     else -> null
 }
 
 @Composable
 private fun QualityRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressable(pressedScale = 0.98f, onClick = onClick)
             .padding(vertical = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) c.primaryContainer else Color.Transparent)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .background(if (selected) Color(0xFF2A2A2D) else Color.Transparent)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             fontSize = 14.5.sp,
-            color = if (selected) c.onPrimaryContainer else c.onSurface,
+            color = Color.White,
             modifier = Modifier.weight(1f)
         )
         if (subtitle != null) {
@@ -1340,12 +1339,12 @@ private fun QualityRow(title: String, subtitle: String?, selected: Boolean, onCl
                 subtitle,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (selected) c.onPrimaryContainer.copy(alpha = 0.8f) else c.onSurfaceVariant
+                color = Color(0xFF9A9A9E)
             )
         }
         if (selected) {
             Spacer(Modifier.width(8.dp))
-            Icon(Icons.Rounded.Check, "Selected", tint = c.onPrimaryContainer, modifier = Modifier.size(17.dp))
+            Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(17.dp))
         }
     }
 }

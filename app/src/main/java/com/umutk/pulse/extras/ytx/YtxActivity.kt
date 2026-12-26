@@ -1435,7 +1435,7 @@ private fun NavPill(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier =
                         .weight(1f)
                         .fillMaxHeight()
                         .clickable(interactionSource = interaction, indication = null) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            view.softTick()
                             onSelect(t)
                         },
                     shape = RoundedCornerShape(24.dp),

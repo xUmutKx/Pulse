@@ -1307,6 +1307,12 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 CtSwitch("flash", ctr("Fade", "Solma"), CtPrefs.fade) { CtPrefs.fade = it; save() }
                 CtGo("globe", ctr("Language", "Dil"), if (CtPrefs.lang == "tr") "Türkçe" else "English") { dlg = "lang" }
             }
+            CtSetGroup(ctr("Backup and photos", "Yedek ve fotoğraflar"), "save", true) {
+                if (ctWaInstalled(ctx)) CtGo("chat", ctr("WhatsApp photos", "WhatsApp fotoğrafları"), "Root") { if (!waBusy) dlg = "wa" }
+                CtGo("download", ctr("Import .vcf", "İçe aktar .vcf"), null) { onImport() }
+                CtGo("upload", ctr("Export .vcf", "Dışa aktar .vcf"), null) { onExport() }
+                onDrive?.let { d -> CtGo("cloud", ctr("Save to Google Drive", "Google Drive'a kaydet"), null) { d() } }
+            }
             CtSetGroup(ctr("Contacts", "Kişiler"), "person", false) {
                 CtGo("person", ctr("Name order", "Ad sırası"), nameOpts.first { it.first == CtPrefs.firstFirst }.second) { dlg = "order" }
                 CtGo("sortName", ctr("Sort by", "Sırala"), sortOpts.first { it.first == CtPrefs.sortBy }.second) { dlg = "sort" }
@@ -1315,7 +1321,6 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 val pre = ctr("Prefix", "Ön ek"); val mid = ctr("Middle name", "İkinci ad"); val suf = ctr("Suffix", "Son ek"); val nick = ctr("Nickname", "Takma ad")
                 CtGo("edit", ctr("Extra fields when editing", "Düzenlerken ek alanlar"), on(CtPrefs.showPrefix to pre, CtPrefs.showMiddle to mid, CtPrefs.showSuffix to suf, CtPrefs.showNick to nick)) { dlg = "nmEdit" }
                 CtGo("eyeOn", ctr("Shown in names", "Adlarda gösterilen"), on(CtPrefs.dispPrefix to pre, CtPrefs.dispMiddle to mid, CtPrefs.dispSuffix to suf)) { dlg = "nmShow" }
-                if (ctWaInstalled(ctx)) CtGo("chat", ctr("WhatsApp photos", "WhatsApp fotoğrafları"), "Root") { if (!waBusy) dlg = "wa" }
             }
             if (Build.VERSION.SDK_INT >= 23) CtPhoneRows { dlg = it }
             CtSetGroup(ctr("Call backgrounds", "Arama arka planları"), "image", false) {
@@ -1336,11 +1341,6 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
             if (!CtPhone.isDefault(ctx)) Text(ctr("Shown in Pulse Contacts only. The phone app draws the real call screen.", "Yalnızca Pulse Kişiler'de görünür. Gerçek arama ekranını telefon uygulaması çizer."), color = T.sub, fontSize = 12.sp)
             editBg?.let { k -> com.umutk.pulse.WinAlert({ editBg = null; bgRev++ }, containerColor = T.panel, text = { CtBgRow(k) { bgRev++ } },
                 confirmButton = { IconButton({ editBg = null; bgRev++ }) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } }) }
-            }
-            CtSetGroup(ctr("Backup", "Yedek"), "save", false) {
-                CtGo("download", ctr("Import .vcf", "İçe aktar .vcf"), null) { onImport() }
-                CtGo("upload", ctr("Export .vcf", "Dışa aktar .vcf"), null) { onExport() }
-                onDrive?.let { d -> CtGo("cloud", ctr("Save to Google Drive", "Google Drive'a kaydet"), null) { d() } }
             }
         }
     }
