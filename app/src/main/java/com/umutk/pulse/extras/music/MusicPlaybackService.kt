@@ -106,12 +106,38 @@ class MusicPlaybackService : MediaLibraryService() {
             // nothing was started: no card (a service started in the foreground by the system still gets its notification so it does not fail)
             if (!startInForegroundRequired) return
         }
-        super.onUpdateNotification(session, startInForegroundRequired)
+        // Android throws updates away when an app sends more than five a second, and a change of song sends a burst: the last one, with the new song, was lost and the
+        // old song stayed on the card. They are gathered here; the last one always goes out.
+        val now = android.os.SystemClock.elapsedRealtime()
+        idleHandler.removeCallbacks(cardLater)
+        if (startInForegroundRequired || now - cardAt >= CARD_GAP) { cardAt = now; super.onUpdateNotification(session, startInForegroundRequired) }
+        else idleHandler.postDelayed(cardLater, CARD_GAP - (now - cardAt))
+    }
+    private var cardAt = 0L
+    private val cardLater = Runnable { session?.let { postCard(it) } }
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun postCard(s: MediaSession) { cardAt = android.os.SystemClock.elapsedRealtime(); super.onUpdateNotification(s, false) }
+
+    /** A little after a song began the card is looked at: one that still names another song is taken away and put up anew. */
+    private val cardCheck = Runnable {
+        val s = session ?: return@Runnable
+        if (!everPlayed || s.player.mediaItemCount == 0) return@Runnable
+        val want = s.player.mediaMetadata.title?.toString().orEmpty()
+        runCatching {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            val id = androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+            val card = nm.activeNotifications.firstOrNull { it.id == id && it.tag == null }
+            val has = card?.notification?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            if (card != null && want.isNotEmpty() && has != want) nm.cancel(id)
+        }
+        if (!isSessionAdded(s)) addSession(s)
+        postCard(s)
     }
 
     private val listener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) everPlayed = true }
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) { idleHandler.removeCallbacks(cardCheck); idleHandler.postDelayed(cardCheck, 1800L) }
             if (events.containsAny(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
                     Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) refresh()
         }
@@ -253,7 +279,7 @@ class MusicPlaybackService : MediaLibraryService() {
         lyricsTicker?.stop(); lyricsTicker = null
         runCatching { engine.player.removeListener(listener) }
         runCatching { engine.player.removeListener(idleWatch) }
-        idleHandler.removeCallbacks(idleStop)
+        idleHandler.removeCallbacks(idleStop); idleHandler.removeCallbacks(cardLater); idleHandler.removeCallbacks(cardCheck)
         session?.release()
         session = null
         super.onDestroy()
@@ -261,6 +287,7 @@ class MusicPlaybackService : MediaLibraryService() {
 
     companion object {
         const val EXTRA_OPEN = "notif_open"
+        private const val CARD_GAP = 320L
         private var live: MusicPlaybackService? = null
         /** Rebuilds the notification buttons after the settings changed. */
         fun relayout() { live?.refresh() }

@@ -31,7 +31,11 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
         if (path == null) return base.loadBitmapFromMetadata(metadata)
         // the cover: the remembered one of a stream (YouTube Music, Spotify), the picked or embedded one, then one found online (by name and artist);
         // a song with none anywhere gets one drawn from its name, never the stock radio picture or a grey/black square
+        // the card asks again at every update: the cover of the song that is on is kept, so it does not load (and post the card) twice each time
+        val key = "$path|${metadata.title}|${metadata.artist}"
+        synchronized(this) { val h = held; if (h != null && h.first == key && android.os.SystemClock.elapsedRealtime() - heldAt < 20_000L) return h.second }
         val f = SettableFuture.create<Bitmap>()
+        synchronized(this) { held = key to f; heldAt = android.os.SystemClock.elapsedRealtime() }
         Thread {
             val t = Track(path, metadata.extras?.getString(KEY_TITLE) ?: metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString())
             val own = runCatching { trackArt(ctx, t)?.asAndroidBitmap() }.getOrNull()
@@ -40,6 +44,9 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
         }.start()
         return f
     }
+
+    private var held: Pair<String, SettableFuture<Bitmap>>? = null
+    private var heldAt = 0L
 
     companion object { const val KEY_PATH = "pulse_path"; const val KEY_TITLE = "pulse_title" }
 }

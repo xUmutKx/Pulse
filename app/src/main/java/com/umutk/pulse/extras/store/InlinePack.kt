@@ -183,7 +183,7 @@ object HdWalls {
 @Composable
 fun HdWallpaperRow(lookId: String) {
     val (id, title) = HdWalls.packFor(lookId) ?: return
-    InlinePackRow(id, title, auto = true, ask = false)
+    InlinePackRow(id, title)
 }
 
 /**
@@ -213,13 +213,10 @@ object PackAuto {
         }
     }
 
-    /** First start: the older-look icons and full-size Windows wallpapers download without a question; if offline, the next start tries again. */
+    /** At the start nothing is fetched: a pack comes when what it is for is opened. Only those already on the phone follow their updates. */
     fun firstRun(c: Context) {
         PackConsent.set(c, SmallPack.ID, true)
-        // follows its updates too: Bevel95's pictures came into the Windows 95 and XP icons in pack 1.1.0
-        ensure(c, "icons-xp", update = true)
-        // the wallpapers in full size (Windows 11 4K, 10, 7, the phone ones and the openings, about 15 MB) come on the first start too, then follow their updates
-        HdWalls.PACKS.forEach { ensure(c, it, update = true) }
+        (listOf("icons-xp") + HdWalls.PACKS).forEach { if (installed(c, it)) ensure(c, it, update = true) }
     }
 }
 
