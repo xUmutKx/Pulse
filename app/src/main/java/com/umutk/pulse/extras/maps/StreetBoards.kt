@@ -138,6 +138,8 @@ check 1 plate C;check 3 plate n;dots 7 plate n;dots 6 plate n;waves 0 plate n;wa
     private val styles: List<Style> by lazy { STYLES.split(';', '\n').map { l -> val q = l.trim().split(' '); Style(q[0], q[1].toInt(), q[2], q[3]) } }
     val ways: Int get() = styles.size
     private val plain by lazy { listOf(Style("panel", 0, "none", "n"), Style("light", 0, "none", "n"), Style("letters", 0, "none", "n")) }
+    /** Those that suit a street of a hundred years ago. */
+    private val olden by lazy { listOf(Style("leaf", 2, "line", "C"), Style("leaf", 8, "double", "i"), Style("leaf", 6, "none", "n"), Style("brass", 2, "line", "C"), Style("brass", 8, "double", "i"), Style("marble", 2, "none", "C"), Style("marble", 8, "none", "i"), Style("enamel", 2, "oval", "n"), Style("enamel", 8, "double", "i"), Style("enamel", 1, "double", "C"), Style("iron", 2, "rivets", "C"), Style("faded", 8, "under", "i"), Style("copper", 2, "double", "n"), Style("grain", 2, "burnt", "C"), Style("leaf", 4, "line", "w"), Style("paint", 8, "under", "i")) }
     private val faces by lazy { listOf(Typeface.create("sans-serif-medium", BOLD), Typeface.create("sans-serif-condensed", BOLD), Typeface.create("serif", BOLD), Typeface.create("sans-serif-black", Typeface.NORMAL), Typeface.create("sans-serif-light", Typeface.NORMAL), Typeface.create("monospace", BOLD), Typeface.create("cursive", BOLD), Typeface.create("casual", BOLD), Typeface.create("serif", Typeface.BOLD_ITALIC)) }
     /** Letters from the app's own fonts, by name; none where a build has them not. */
     @Volatile var letters: (String) -> Typeface? = { null }
@@ -151,7 +153,7 @@ check 1 plate C;check 3 plate n;dots 7 plate n;dots 6 plate n;waves 0 plate n;wa
     private fun letter(s: SSign, st: Style, h: Int): Typeface { val own = faces[st.face]; if (s.known && s.icon.isNotBlank() || h / 7 % 9 == 0) return own; val l = if (s.known) PLAIN + FINE else suits(st.make); val t = s.text + s.text.uppercase(java.util.Locale("tr"))
         for (i in 0..2) { val f = font(l[(h / 11 + i * 5) % l.size]) ?: continue; if (android.os.Build.VERSION.SDK_INT < 23) { if (s.text.all { it.code < 128 }) return f; continue }; val whole = synchronized(probe) { probe.typeface = f; t.all { it == ' ' || probe.hasGlyph(it.toString()) } }; if (whole) return f }; return own }
     private fun hash(s: SSign) = StreetShapes.mix(s.text.hashCode() and 0xffffff, 17)
-    private fun styleOf(s: SSign): Style { val h = hash(s); return if (s.known) plain[h % plain.size] else if (s.icon.isBlank()) plain[0] else styles[h % styles.size] }
+    private fun styleOf(s: SSign): Style { val h = hash(s); return if (s.old) olden[h % olden.size] else if (s.known) plain[h % plain.size] else if (s.icon.isBlank()) plain[0] else styles[h % styles.size] }
     /** What a board is made of, for whoever hangs it on a wall. */
     fun make(s: SSign): String = styleOf(s).make
 

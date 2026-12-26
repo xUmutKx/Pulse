@@ -8,7 +8,7 @@ import kotlin.math.sin
  * ivy that climbs, a flag hung out, and across a narrow street a line of pennants or a sign hung from house to house.
  */
 internal object StreetDecor {
-    private val PAINTS = intArrayOf(0xE5484D, 0x2F80ED, 0xF2B705, 0x27AE60, 0x9B51E0, 0xFF7A1A, 0x12B5B0, 0xF45DA8)
+    private val PAINTS = intArrayOf(0x9E3B32, 0xC9973A, 0x2F5D62, 0xE4D4B0, 0x6E7449, 0xB97A73, 0x3A4A66, 0x6E2233, 0xA86A3A)
     private val LEAVES = intArrayOf(0x3E6B2A, 0x4F7F31, 0x2F5424, 0x5C8A38)
     private val PLAIN = setOf("mosque", "church", "mall", "glass", "roof")
 

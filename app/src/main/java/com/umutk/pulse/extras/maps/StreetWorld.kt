@@ -55,7 +55,7 @@ internal class SBuilding(val p: FloatArray, val kind: String, val name: String, 
 internal class SDoor(val b: SBuilding, val kind: String, val name: String, val wall: Int, val at: Float, val w: Float, val x: Float, val y: Float, val nx: Float, val ny: Float) { var sign = -1; /** What is sold there, when the map says it. */ var trade = ""; val seed get() = StreetShapes.mix(b.seed, (at * 10).toInt() + wall * 97) }
 internal class SRoad(val p: FloatArray, val w: Float, val cars: Boolean, val walk: Boolean, val oneway: Boolean, val stone: Boolean, val rank: Int, val name: String, val id: Int = 0)
 internal class SParked(val type: Int, val tint: Int, val x: Float, val y: Float, val head: Float)
-internal class SSign(val text: String, val bg: Int, val fg: Int, /** The sign of its trade. */ val icon: String = "", /** A name people know, drawn in its own plain colours. */ val known: Boolean = false) { /** How much of its 8:1 cell the text needs. */ val part: Float get() = ((text.length * 25f + 40f + (if (icon.isBlank()) 0f else 56f)) / 512f).coerceIn(.3f, 1f) }
+internal class SSign(val text: String, val bg: Int, val fg: Int, /** The sign of its trade. */ val icon: String = "", /** A name people know, drawn in its own plain colours. */ val known: Boolean = false, /** Lettered as on the old streets: gilt, brass, marble, enamel. */ val old: Boolean = false) { /** How much of its 8:1 cell the text needs. */ val part: Float get() = ((text.length * 25f + 40f + (if (icon.isBlank()) 0f else 56f)) / 512f).coerceIn(.3f, 1f) }
 internal class SStop(val x: Float, val y: Float, val name: String, val nx: Float, val ny: Float)
 /** A square of the street that is drawn or left out as one; [tier] 0 stands however far, 1 things, 2 small things, 3 the crowns of far trees, 4 what is stuck on the houses; the first [base] corners of a ground square cover it whole. */
 internal class SChunk(val x: Float, val y: Float, val first: Int, val count: Int, val tier: Int = 0, val base: Int = 0, /** Where its other corners begin: those of squares side by side lie side by side too, and go to the chip in one go. */ val more: Int = first + base) {
@@ -96,6 +96,7 @@ internal object StreetWorld {
             a == "restaurant" || a == "fast_food" || a == "food_court" -> "restaurant"
             a == "cafe" || a == "bar" || a == "pub" || a == "ice_cream" || sh == "bakery" || sh == "pastry" || sh == "coffee" || sh == "confectionery" -> "cafe"
             a == "pharmacy" || sh == "chemist" -> "pharmacy"
+            a == "theatre" || a == "cinema" || a == "arts_centre" -> "shop"
             h == "hotel" || h == "hostel" || h == "guest_house" || h == "apartment" || h == "motel" || b == "hotel" -> "hotel"
             a == "hospital" || a == "clinic" || a == "doctors" || a == "dentist" || b == "hospital" -> "hospital"
             a == "school" || a == "university" || a == "college" || a == "kindergarten" || a == "library" || b == "school" || b == "university" -> "school"
@@ -423,7 +424,8 @@ internal object StreetWorld {
                 var a = 1f; while (a < l - 1f) { val b = min(a + 3f, l); line(a, b, 0f, 0xE4E2DA); a += 7f }
                 a = 0f; while (a < l) { val b = min(a + 4f, l); for (e in floatArrayOf(-1f, 1f)) line(a, b, e * (r.w / 2 - .3f), if (yellow) 0xD9A93A else 0xE4E2DA); a += 4f } } }
         // ---- buildings and what stands in them
-        val spots = things.filter { it.node && kindOf(it.t) != "home" && (it.s("name").isNotBlank() || kindOf(it.t) != "shop") && it.s("amenity") !in setOf("fuel") }; val used = HashSet<Int>()
+        val stageAt = floatArrayOf(((28.97906 - lon0) * mkx).toFloat(), ((41.03433 - lat0) * 110540).toFloat())
+        val spots = things.filter { !(StreetGrand.here(lat0, lon0) && "ortaoyuncular" in it.s("name").lowercase()) }.let { l -> if (hypot(stageAt[0] - cx, stageAt[1] - cy) < 900f) l + Thing(mapOf("amenity" to "theatre", "name" to "Ses Tiyatrosu 1885"), stageAt, true, 18850101L) else l }.filter { it.node && kindOf(it.t) != "home" && (it.s("name").isNotBlank() || kindOf(it.t) != "shop") && it.s("amenity") !in setOf("fuel") }; val used = HashSet<Int>()
         // an old quarter: many small houses close together
         val quarters = HashMap<Long, FloatArray>(); StreetCulture.at(lat0, lon0); val turkish = lat0 in 35.8..42.5 && lon0 in 25.5..45.0
         fun quarter(x: Float, y: Float): Long { val a = floor(x / 64).toLong(); val b = floor(y / 64).toLong(); return (a shl 32) xor (b and 0xffffffffL) }
@@ -495,9 +497,10 @@ internal object StreetWorld {
         // the ground floors of the students' streets are shops from end to end, also where the map has no name for them
         for (b in buildings) if (b.kind == "home" && b.area in 90f..1500f && StreetPlace.busy(b.mx, b.my, lat0, lon0)) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 16f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); val n = (l / 6.2f).toInt().coerceIn(1, 4); for (k in 0 until n) { val (kd, nm) = StreetPlace.shop(mix(b.seed, k)); put(b, i, l * (k + .5f) / n, min(5.8f, l / n - .3f), kd, nm) } }
         if (lat0 in 35.8..42.2 && lon0 in 25.6..45.0) for (b in buildings) if (b.kind == "home" && b.area in 70f..1500f && mix(b.seed, 9) % 2 == 0 && close(b.mx, b.my, 215f) && doors.none { it.b === b && it.kind != "home" }) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 14f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); if (l < 4f) continue; val (kd, nm) = StreetPlace.shop(mix(b.seed, 5)); put(b, i, l / 2, min(5.2f, l - .6f), kd, nm) }
+        val plays = spots.filter { it.s("amenity") == "theatre" }.map { it.s("name") }.toSet(); if (plays.isNotEmpty()) for (d in doors) if (d.name.isNotBlank() && d.name in plays) d.trade = "stage"
         // the boards, the nearest first; what is left over names the streets
         val icons = HashMap<String, String>(); for (q in spots) { val n = q.s("name"); if (n.isNotBlank()) StreetBoards.iconOf(q.t).let { if (it.isNotBlank()) icons[n] = it } }
-        doors.filter { it.name.isNotBlank() || it.kind != "home" }.sortedBy { hypot(it.x - cx, it.y - cy) }.take(106).forEach { it.sign = signs.size; signs += if (it.b.kind == "mall" && it.name == it.b.name) SSign(it.name, 0x8F959B, 0xC8201E) else board(StreetCampus.title(it), it.kind, it.seed, icons[it.name] ?: "") }
+        doors.filter { it.name.isNotBlank() || it.kind != "home" }.sortedBy { hypot(it.x - cx, it.y - cy) }.take(106).forEach { it.sign = signs.size; signs += if (it.b.kind == "mall" && it.name == it.b.name) SSign(it.name, 0x8F959B, 0xC8201E) else board(StreetCampus.title(it), it.kind, it.seed, icons[it.name] ?: "").let { s -> if (!s.known && (it.b.grand || it.b.front >= 0 && StreetGrand.pera(lat0 + it.y / 110540.0, lon0 + it.x / mkx))) StreetGrand.sign(s, it.seed) else s } }
         // the gate of a university: two tall slabs and a beam with its name, wherever a road runs into its grounds
         for (u in grounds.filter { it.kind == "university" && it.area > 9000f }) { val at = ArrayList<FloatArray>(); val n = u.p.size / 2
             for (r in roads) if (r.cars && r.rank >= 1) for (i in 0 until r.p.size / 2 - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < 4f || StreetShapes.dist(cx, cy, x0, y0, x0 + dx, y0 + dy) > near + 20f) continue

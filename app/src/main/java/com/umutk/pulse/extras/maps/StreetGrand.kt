@@ -41,7 +41,10 @@ internal object StreetGrand {
 
     interface Site { fun near(x: Float, y: Float): Boolean; fun free(x: Float, y: Float): Boolean; fun high(x: Float, y: Float): SMesh; fun hang(m: SMesh, from: Int, x0: Float, y0: Float, x1: Float, y1: Float) }
 
-    private val CLOTHS = arrayOf(intArrayOf(0xB3161E, 0xF3E6C6), intArrayOf(0x1B2230, 0xE9E4D6), intArrayOf(0xB3161E, 0xF3E6C6), intArrayOf(0x5A2A6A, 0xF0D9A0), intArrayOf(0x0F4A5A, 0xF1ECDD))
+    private val CLOTHS = arrayOf(intArrayOf(0x7E2028, 0xEAD9B0), intArrayOf(0x2C4F52, 0xE6D8B4), intArrayOf(0xB98A34, 0x4A2A1A), intArrayOf(0x5A5E38, 0xEADDB8), intArrayOf(0x2E3850, 0xD8BE84))
+    private val BOARDS = arrayOf(intArrayOf(0x17181A, 0xD9B45A), intArrayOf(0x5E1820, 0xF0DDB0), intArrayOf(0x1E3A2C, 0xE2C274), intArrayOf(0x1F2C46, 0xF0E6CC), intArrayOf(0xE9DCC0, 0x5A2A1A), intArrayOf(0x4A2C1A, 0xE8CC8C), intArrayOf(0xEFE6D2, 0x1F3A5A), intArrayOf(0x2F4A4E, 0xF0DDB0), intArrayOf(0x7A4A1E, 0xF6E6C0))
+    /** A shop's board as it hung there long ago. */
+    fun sign(s: SSign, seed: Int): SSign { val c = BOARDS[StreetShapes.mix(seed, 71) % BOARDS.size]; return SSign(s.text, c[0], c[1], s.icon, false, true) }
     fun dress(lat0: Double, lon0: Double, o: Site) { if (!here(lat0, lon0)) return; val p = line(lat0, lon0)
         /** How far the wall is on one side. */
         fun wall(x: Float, y: Float, nx: Float, ny: Float): Float { var d = 3.4f; while (d < 13f) { if (!o.free(x + nx * d, y + ny * d)) return d; d += .2f }; return -1f }

@@ -107,6 +107,7 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "door" -> { line(6f, 21f, 6f, 3.5f); line(6f, 3.5f, 18f, 3.5f); line(18f, 3.5f, 18f, 21f); line(3f, 21f, 21f, 21f); circle(14.5f, 12.5f, 1f) }
             // someone in the air: arms up, knees drawn in, the ground below
             "fish" -> { line(3.2f, 20.8f, 13.6f, 3.4f); line(13.6f, 3.4f, 18.6f, 7.2f, 18.6f, 13.2f); circle(18.6f, 15.4f, 1.9f, true); line(14.2f, 20.4f, 16f, 19.4f, 17.8f, 20.4f, 19.6f, 19.4f, 21.4f, 20.4f) }
+            "ticket" -> { line(3.4f, 7f, 20.6f, 7f, 20.6f, 10f, 19f, 12f, 20.6f, 14f, 20.6f, 17f, 3.4f, 17f, 3.4f, 14f, 5f, 12f, 3.4f, 10f, 3.4f, 7f); line(14.6f, 8.6f, 14.6f, 10f); line(14.6f, 11.3f, 14.6f, 12.7f); line(14.6f, 14f, 14.6f, 15.4f) }
             "dance" -> { circle(13.4f, 3.7f, 1.9f, true); line(4.6f, 7.6f, 8.2f, 10.2f, 12.6f, 8.6f, 16.6f, 9.6f, 19.4f, 5.4f); line(12.6f, 8.6f, 12f, 13.4f); line(7.4f, 20.6f, 9.6f, 17f, 12f, 13.4f, 15.8f, 15.6f, 14.8f, 20.6f) }
             "dance0" -> { circle(12f, 3.7f, 1.9f, true); line(7.4f, 13f, 8.6f, 9.4f, 12f, 8.4f, 15.4f, 9.4f, 17.6f, 11.6f); line(12f, 8.4f, 12f, 13.4f); line(7.6f, 20.6f, 9.4f, 16.8f, 12f, 13.4f, 14.6f, 17f, 14.6f, 20.6f) }
             "dance1" -> { circle(12f, 6.2f, 1.9f, true); line(7f, 2.6f, 9f, 7.6f, 12f, 10.4f, 15f, 7.6f, 17f, 2.6f); line(12f, 10.4f, 12f, 14.6f); line(8.6f, 21f, 9.6f, 17.6f, 12f, 14.6f, 14.4f, 17.6f, 15.4f, 21f) }
