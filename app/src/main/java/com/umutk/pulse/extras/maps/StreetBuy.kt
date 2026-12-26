@@ -49,10 +49,17 @@ internal object StreetBuy {
     fun lira(p: String): Int = p.substringBefore(',').filter { it.isDigit() }.toIntOrNull() ?: 0
 
     /** [w] with this on: a colour of its own from the picture. */
-    fun worn(w: SWear, sort: String, i: StreetMarket.Item): SWear? { val c = i.c and 0xFFFFFF; return when (sort) {
+    fun worn(w: SWear, sort: String, i: StreetMarket.Item): SWear? { val c = i.c and 0xFFFFFF; w.doll?.let { d -> clothed(d, sort, c)?.let { return w.copy(doll = it) } }; return when (sort) {
         "shirt" -> w.copy(cut = 1, top = c); "fold" -> w.copy(cut = 0, top = c); "suit" -> w.copy(cut = 3, top = c, low = c); "coat" -> w.copy(cut = 20, top = c); "dress" -> w.copy(cut = 10, legs = 1, top = c, low = c); "gown", "gown2" -> w.copy(cut = 16, top = c, low = c)
         "jean", "foldb" -> w.copy(low = c, legs = 0); "belt" -> null; "hat" -> w.copy(hat = 5); "collar" -> null; "scarf" -> w.copy(gem = 11); "glasses" -> w.copy(glass = 2); "handbag" -> w.copy(bag = 11); "purse" -> w.copy(bag = 12); "schoolbag", "pack" -> w.copy(bag = 7)
         "shoe", "sneak" -> w.copy(shoe = c, boots = 0); "heel" -> w.copy(shoe = c, boots = 0); "boot" -> w.copy(shoe = c, boots = 1); "watch" -> w.copy(gem = 3); "headset" -> w.copy(hat = 3); else -> null } }
+
+    /** The same for a modelled body: the nearest of its own clothes, in this colour; null for what only the old bodies can carry (bags, a watch). */
+    private fun clothed(d: SDoll, sort: String, c: Int): SDoll? { fun bit(n: String): Int { return 1 shl StreetDoll.ACC.indexOf(n) }; fun top(n: String): SCloth { return SCloth(StreetDoll.TOPS.indexOf(n) + 1, c) }; fun low(n: String): SCloth { return SCloth(StreetDoll.LOWS.indexOf(n) + 1, c) }; fun with(n: String, off: Int = 0): SDoll { return d.copy(acc = (d.acc or bit(n)) and off.inv()) }
+        val bare = d.acc and bit("corset").inv()
+        return when (sort) { "shirt" -> d.copy(top = top("u_shirt"), over = SCloth(), acc = bare); "fold" -> d.copy(top = top("u_tee"), over = SCloth(), acc = bare); "suit" -> d.copy(top = top("u_shirt").copy(c = 0xF1EFEA), over = SCloth(2, c), low = low("a_wide"), acc = bare); "coat" -> d.copy(over = SCloth(1, c))
+            "dress" -> if (d.man) null else d.copy(top = top("u_bodice"), over = SCloth(), low = low("a_flare"), acc = bare); "gown", "gown2" -> if (d.man) null else d.copy(top = top("u_bodice"), over = SCloth(), low = low("a_gown"), acc = bare); "jean", "foldb" -> d.copy(low = low("a_jeans").copy(pat = if (sort == "jean") 6 else 0))
+            "belt" -> with("belt"); "hat" -> with("beanie", bit("phone")); "glasses" -> with("glass"); "headset" -> with("phone"); "shoe", "heel" -> d.copy(shoe = SCloth(4, c)); "sneak" -> d.copy(shoe = SCloth(3, c)); "boot" -> d.copy(shoe = SCloth(if (d.man) 2 else 1, c)); else -> null } }
 
     @Composable fun BoxScope.Counter(g: StreetPlay, web: Boolean = false, close: () -> Unit) { val e = g.set.errands; val sheet = StreetMarket.sheet
         val all = remember(StreetMarket.stamp) { val s = StreetMarket.here; StreetMarket.stock.filterKeys { !it.startsWith("*") && (if (web) worn(SWear(), it, PLAIN) != null else s.isEmpty() || it in s) }.flatMap { (k, l) -> l.map { k to it } } }
