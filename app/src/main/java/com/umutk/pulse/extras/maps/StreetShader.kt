@@ -16,7 +16,7 @@ vec3 air(vec3 d){ float z=clamp(d.z,0.0,1.0); vec3 c=mix(uLow,uHigh,sqrt(z)*(1.0
     const val TURF = """
 vec3 turf(vec4 a,vec4 b){ vec3 c=mix(vec3(0.090,0.180,0.045),vec3(0.180,0.270,0.080),0.60*a.r+0.40*b.g); c=mix(c,vec3(0.300,0.275,0.125),0.62*smoothstep(0.52,0.92,0.62*a.g+0.38*b.r)); c=mix(c,vec3(0.085,0.185,0.060),0.55*smoothstep(0.78,0.94,b.b)); return mix(c,vec3(dot(c,vec3(0.36,0.55,0.09))),0.16)*vec3(1.32,1.36,1.56); }"""
     const val VS = """
-uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec2 uFade; uniform vec3 uEye; uniform vec4 uLean; uniform float uSeed; uniform vec2 uBuild;
+uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec2 uFade; uniform vec3 uEye; uniform vec4 uLean; uniform float uSeed; uniform vec2 uBuild; uniform vec4 uJoint; uniform vec3 uJointY;
 attribute vec3 aP; attribute vec4 aN; attribute vec4 aC; attribute vec3 aT;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;
 // the height of the land at one crossing of its net
@@ -27,7 +27,7 @@ void main(){
 #ifndef TOWN
   float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<7.0&&abs(pf-0.25)<0.01&&part<4.5; float go=clamp(length(uMove.xy),0.0,1.3); bool skate=man&&uMove.y>19.0; bool legs=man&&!skate&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
   // no two of a kind alike: the jaw, the cheeks, the nose, the mouth, the eyes and how stout one is follow from the seed (the player, 3.7, is as chosen)
-  bool me=abs(uSeed-3.7)<0.001; if(man){ float W=uMove.w; vec3 b=p/W; vec4 f=fract(uSeed*vec4(7.137,3.713,5.391,9.177)+vec4(0.13,0.57,0.31,0.79))-0.5; vec4 g=fract(uSeed*vec4(2.913,6.271,8.553,4.419)+vec4(0.91,0.23,0.67,0.41))-0.5; float stout=max(0.0,g.w)*2.0; stout=stout*stout*0.50-0.26; float mus=max(0.0,f.w)*1.3; if(me){ f=vec4(0.0); g=vec4(0.0); stout=uBuild.x; mus=uBuild.y; }
+  bool me=abs(uSeed-3.7)<0.001; bool doll=uJointY.z>0.5; if(man&&!doll){ float W=uMove.w; vec3 b=p/W; vec4 f=fract(uSeed*vec4(7.137,3.713,5.391,9.177)+vec4(0.13,0.57,0.31,0.79))-0.5; vec4 g=fract(uSeed*vec4(2.913,6.271,8.553,4.419)+vec4(0.91,0.23,0.67,0.41))-0.5; float stout=max(0.0,g.w)*2.0; stout=stout*stout*0.50-0.26; float mus=max(0.0,f.w)*1.3; if(me){ f=vec4(0.0); g=vec4(0.0); stout=uBuild.x; mus=uBuild.y; }
     if(part<0.5&&b.z>1.44){ float in0=smoothstep(1.464,1.499,b.z); float hi=smoothstep(1.524,1.574,b.z); b.x*=1.0+in0*(mix(f.x*0.14-0.02+max(0.0,stout)*0.16,f.y*0.10+max(0.0,stout)*0.07,hi)); float fr=smoothstep(0.055,0.085,b.y); float ax=abs(b.x);
       float no=fr*exp(-ax*ax/0.00042); float nz0=(b.z-1.574)/0.020; float ns=no*exp(-nz0*nz0); b.y+=ns*f.z*0.013; b.x*=1.0+ns*f.w*0.55; b.z+=ns*g.x*0.010; b.y+=no*exp(-pow((b.z-1.596)/0.010,2.0))*g.y*0.006;
       float mo=fr*exp(-pow((b.z-1.539)/0.012,2.0)); b.z+=(b.z-1.539)*mo*g.y*0.7; b.x*=1.0+mo*g.x*0.22; float ez=fr*exp(-pow((b.z-1.608)/0.022,2.0)); b.z+=ez*(ax-0.031)*g.z*0.22; b.x*=1.0+ez*f.w*0.09; b.z+=ez*(b.z-1.606)*f.y*0.34;
@@ -39,10 +39,12 @@ void main(){
     if(!me){ float sw=1.0+f.y*0.11; float hw=1.0+g.y*0.13; float at=part>2.5?1.0:smoothstep(1.02,1.30,b.z); float nk=part>2.5?0.0:smoothstep(1.40,1.47,b.z); float wide=mix(mix(mix(1.0,hw,smoothstep(0.45,0.90,b.z)),sw,at),1.0,nk); if(part>2.5){ float a0=part>3.5?0.186:-0.186; b.x+=a0*(sw-1.0); } else if(part>0.5){ float a0=part<1.5?-0.086:0.086; b.x=a0*mix(1.0,hw,0.7)+(b.x-a0)*wide; } else b.x*=wide;
       float lk=f.z*0.075; b.z+=lk*(b.z<0.90?b.z:0.90*(1.0-smoothstep(0.90,1.36,b.z))); }
     p=b*W; }
+  // a modelled body: how far a corner goes with its limb is told by how little its kind falls short of a whole number
+  vec3 p0=p; vec3 n0=n; float kind=aT.z; float wt=1.0; if(doll){ kind=floor(aT.z+0.5); wt=1.0-(kind-aT.z)/0.45; if(kind>134.5&&kind<135.5){ bool sit=uMove.z>0.5&&uMove.z<1.5||uMove.z>3.5&&uMove.z<4.5; wt=sit?min(1.0,wt*2.6):wt*0.80*smoothstep(0.0,0.07,abs(aP.x)); } }
   if(part>0.5&&part<14.5&&uMove.w>0.0){
     if(part<4.5){
       float side=(part<1.5||part>3.5)?1.0:-1.0; bool leg=part<2.5;
-      float top=(leg?0.9:1.37)*uMove.w; float len=(leg?0.44:0.27)*uMove.w; float t=max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
+      float top=(leg?uJoint.x:uJoint.z)*uMove.w; float len=(leg?uJoint.y:uJoint.w)*uMove.w; float jy=(leg?uJointY.x:uJointY.y)*uMove.w; p.y-=jy; float t=doll?top-p.z:max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
       float ss=(part<1.5||part>2.5&&part<3.5)?-1.0:1.0;
       // on a board: the knees bent, the feet apart along it, one leg pushing; the arms out or on the bars
       if(skate&&(leg||uMove.z<1.0)){ float sk=floor((uMove.y-20.0)*0.5); float lw=0.22+(uMove.y-20.0-sk*2.0)*0.62; float sa=sk*0.129; if(leg){ float ps=ss>0.0?uMove.x:0.0; r1=lw+ps*0.75; r2=-lw+ps*0.75-max(0.0,ps)*0.5; float k=min(1.0,t/len*0.5); if(uMove.z<1.0){ p.x+=ss*(0.135*sin(sa)-0.055*(1.0-sin(sa)))*k*uMove.w; p.y-=ss*0.135*cos(sa)*k*uMove.w; } else p.y+=ss*0.13*k*uMove.w; } else { r1=0.10+0.25*lw; r2=0.45; p.x+=ss*(t*0.62+0.02); } }
@@ -51,7 +53,8 @@ void main(){
       else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; if(uMove.y>6.0){ float lw=fract(uSeed*4.71+side*0.17); r1=lw>0.45?2.10:1.56; r2=lw>0.45?0.62:1.54; } } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { bool still=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5; float sw=still?0.0:side*uMove.x; float cw=still?0.0:side*uMove.y; float up=max(0.0,cw*0.92-sw*0.38); r1=sw*(0.40+0.14*run)+0.04*go+0.16*up+0.16*run*max(0.0,sw); r2=r1-up*(0.95+0.45*run)-0.10*max(0.0,-cw)*go-0.03;
         if(man&&!still){ float w=sin(uTime*0.31+uSeed*5.0); r1+=idle*0.05*max(0.0,side*w); r2-=idle*0.13*max(0.0,side*w); } } }
       else { r1=-side*uMove.x*(0.40+0.22*run)+0.02; r2=r1+0.16+0.26*max(0.0,-side*uMove.x)+run*1.05; if(man){ r1+=idle*0.022*sin(uTime*0.9+uSeed*3.0+side); float el=fract(uSeed*3.37+(side>0.0?0.0:0.41)); if(!me) r2+=idle*(0.10+0.80*smoothstep(0.62,0.80,el)*step(0.0,side*(fract(uSeed*5.71)-0.5))); } if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
-      if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); if(legs&&leg&&b>0.0){ p.y=y0*cos(r2)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(mix(r2,max(r2,-0.35),0.5)); } if(man&&!leg&&b>0.0){ float rb=mix(r1,r2,smoothstep(0.0,0.05*uMove.w,b)); p.y=y0*cos(rb)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(rb); } }
+      if(t>0.0||doll){ float y0=p.y; float rn=b>0.0?mix(r1,r2,smoothstep(0.0,0.06*uMove.w,b)):r1; n.yz=vec2(n.y*cos(rn)-n.z*sin(rn),n.z*cos(rn)+n.y*sin(rn)); p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); if(legs&&leg&&b>0.0){ p.y=y0*cos(r2)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(mix(r2,max(r2,-0.35),0.5)); } if(man&&!leg&&b>0.0){ float rb=mix(r1,r2,smoothstep(0.0,0.05*uMove.w,b)); p.y=y0*cos(rb)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(rb); } }
+      p.y+=jy; if(doll){ p=mix(p0,p,wt); n=mix(n0,n,wt); }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
     else if(part>9.5){ // a vehicle's own moving parts: 10 rolls, 11 rolls and steers, 12 the steering wheel, 13 a needle, 14 a door's leaf
       float dir=aC.a/255.0; vec3 o=vec3((aC.a-128.0)/60.0,aT.xy); vec3 r=p-o;
@@ -69,8 +72,8 @@ void main(){
     float nod=neck*(0.05+0.09*idle)*sin(t*0.29+2.0); p.y+=nod*(p.z-1.50*W); p.z-=nod*p.y;
     if(!limb&&h>1.0&&h<1.42) p.y*=1.0+0.030*(0.5+0.5*sin(t*1.5))*smoothstep(1.0,1.2,h)*step(0.0,p.y);
     // hair and skirts follow a moment later, and the wind is in them
-    float hk=aT.z; if(hk>119.5&&hk<120.5&&!limb){ float ln=smoothstep(1.62,1.30,h); float k=ln*ln; float wv=t*2.3+p.z*9.0; p.x+=W*(k*(0.030*uMove.x*go+0.012*sin(wv)+0.006*sin(wv*2.3+aT.x*4.0))+0.0016*sin(t*5.1+aT.x*11.0)*(0.5+go)); p.y+=W*k*(-0.045*go-0.075*run+0.020*abs(uMove.y)*go+0.010*sin(wv*0.8+1.0)); p.z+=W*k*0.020*run; }
-    if(!limb&&h<0.93&&h>0.45){ float k=(0.93-h)*2.2; float a=atan(p.y,p.x); p.x+=W*k*(0.035*uMove.x*go*sin(a*1.0)+0.006*sin(t*2.1+a*2.0)); p.y+=W*k*(0.05*uMove.x*go*cos(a)+0.006*sin(t*1.7+a*3.0)); }
+    float hk=aT.z; if((hk>119.5&&hk<120.5||kind>131.5&&kind<132.5)&&!limb){ float ln=smoothstep(1.62,1.30,h); float k=ln*ln; float wv=t*2.3+p.z*9.0; p.x+=W*(k*(0.030*uMove.x*go+0.012*sin(wv)+0.006*sin(wv*2.3+aT.x*4.0))+0.0016*sin(t*5.1+aT.x*11.0)*(0.5+go)); p.y+=W*k*(-0.045*go-0.075*run+0.020*abs(uMove.y)*go+0.010*sin(wv*0.8+1.0)); p.z+=W*k*0.020*run; }
+    if((!limb&&h<0.93&&h>0.45)&&!doll){ float k=(0.93-h)*2.2; float a=atan(p.y,p.x); p.x+=W*k*(0.035*uMove.x*go*sin(a*1.0)+0.006*sin(t*2.1+a*2.0)); p.y+=W*k*(0.05*uMove.x*go*cos(a)+0.006*sin(t*1.7+a*3.0)); }
     float lean=(0.03*go+0.17*run)*max(0.0,min(h,1.6)-0.86); if(!(limb&&part<2.5)) p.y+=lean*W;
     // the hips go over the foot that carries, and sink a little with every step
     float bob=0.0; float over=0.0; if(legs){ bob=-0.88*(1.0-cos(uMove.x*(0.40+0.14*run)))*(1.0-0.5*run)+0.05*run*abs(uMove.y); over=-0.022*uMove.y+0.026*idle*sin(uTime*0.31+uSeed*5.0); } p.z+=bob*W; p.x+=over*W*smoothstep(0.0,0.9,h); }
@@ -86,7 +89,7 @@ void main(){
   // small things sink away with the distance (or, with the two turned round, rise with it), and all of it stands on the land
   if(uFade.x!=uFade.y){ float q=clamp((uFade.y-distance(p.xy,uEye.xy))/(uFade.y-uFade.x),0.0,1.0); p.z=p.z*q-(1.0-q)*0.5; }
   vG=uZ; if(uGrid.w>0.5){ vec2 gp=uGrid.w>1.5?mix(uAt.xy,p.xy,1.0-smoothstep(0.03,0.80*max(uMove.w,0.1),p.z)):p.xy; vec2 f=clamp((gp-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; if(uZ>20.0) vG+=uZ; if(uGrid.w<1.5) vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
-  vC=vec4(aC.rgb/255.0,aC.a); vT=aT; vP=p; vL=uLight*vec4(p+vN*0.05,1.0); gl_Position=uM*vec4(p,1.0);
+  vC=vec4(aC.rgb/255.0,aC.a); vT=aT; if(aT.z>129.4) vT.z=floor(aT.z+0.5); vP=p; vL=uLight*vec4(p+vN*0.05,1.0); gl_Position=uM*vec4(p,1.0);
 }"""
 
     // held apart (and joined when the app runs): one text of the compiled app may not be longer than 64 KB
@@ -162,6 +165,19 @@ vec3 sky(vec3 d){ vec3 c=skyc(d); return uIn>0.5?c:c*c; } // as light
 float seam(float x,float w,float e){ return (1.0-smoothstep(w,w+e,x))*min(1.0,w*1.6/e); }
 // one leaf of a net of them: x over 0 outside it, y and z its own chance, w how far from its middle rib
 vec4 leafAt(vec2 q,float s){ vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+s); f+=0.22*vec2(r-0.5,h1(i+s+5.0)-0.5); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); return vec4(abs(f.y)*1.15+f.x*f.x*0.95-0.24-0.07*r,h1(i+3.0+s),h1(i+11.0+s),f.y); }
+// ---- the modelled people: their skin, what is painted on it, cloth with its own relief, hair in strands, lace over skin, metal, eyes
+uniform float uRoof; uniform vec4 uPeek; uniform sampler2D uDoll; uniform vec4 uMk[9];
+vec3 lin(vec3 c){ return c*c*(0.18+0.82*c)+0.005*c; }
+vec3 dtex(vec2 o,vec2 q){ vec2 f=(o+fract(q)*256.0)/2048.0;
+#if defined(GL_EXT_shader_texture_lod) && defined(GL_OES_standard_derivatives)
+  return texture2DGradEXT(uDoll,f,dFdx(q)*0.125,dFdy(q)*0.125).rgb;
+#else
+  return texture2D(uDoll,f,-2.0).rgb;
+#endif
+}
+vec3 dskin(vec3 tx,vec3 tone){ vec3 rt=tx*tx*(0.25+0.75*tx)/vec3(0.40,0.170,0.090); float lu=dot(rt,vec3(0.4,0.4,0.2)); rt=clamp(mix(vec3(lu),rt,1.05),0.0,2.0); return lin(tone)*rt*0.60; }
+float dfab(float f,vec2 p){ if(f<0.5||f>7.5&&f<8.5){ vec2 q=p*(f<0.5?vec2(16.0,12.0):vec2(32.0,24.0)); return abs(sin((q.x+0.25*abs(sin(q.y*3.1416)))*3.1416))*0.22; } if(f<1.5) return 0.10*sin((p.x+p.y)*125.0); if(f<2.5){ float n=abs(fract(p.x*4.0)-0.5); float r=fract(p.y*7.0+n*1.1); float e=abs(n*2.0-0.55)*1.6; e*=e; e*=e; return (1.0-min(e,1.0))*(0.55+0.45*sin(r*3.1416))*0.95; }
+  if(f<3.5) return pow(abs(sin(p.x*50.265)),0.7)*0.62; if(f<4.5) return 0.12*sin((p.x+2.0*p.y)*125.0)+0.10*dt(p*1.7).r; if(f<6.5){ vec4 a=dt(p*0.55); return (0.62*a.b+0.38*dt(p*1.6+0.3).b)*(f<5.5?0.75:0.30); } return 0.0; }
 float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)); }
 // what the years do to a painted wall: clouds in the paint, streaks the rain drew, damp at the foot; p in metres along and up, hz over the ground
 vec3 aged(vec3 c,vec2 p,float hz){ vec4 m=nz(p*0.047); c*=0.80+0.38*m.r; if(uFine>0.5){ c=mix(c,c*vec3(0.82,0.77,0.69),0.30*smoothstep(0.50,0.78,nz(vec2(p.x*0.21,p.y*0.021)).g)); c*=0.93+0.14*dt(p*0.55).r; } return mix(c,c*vec3(0.64,0.61,0.56),0.55*smoothstep(0.45+1.1*m.g,0.0,hz)); }
@@ -235,10 +251,39 @@ vec3 mall(vec3 P,vec3 N,float day,float st){ float lz=mod(P.z+0.004,uStorey); fl
 vec3 tartan(vec3 c,vec2 g){ vec2 f=fract(g); vec2 b=smoothstep(0.0,0.03,f)*(1.0-smoothstep(0.42,0.45,f)); vec2 l=smoothstep(0.70,0.715,f)*(1.0-smoothstep(0.745,0.76,f)); vec2 t=smoothstep(0.18,0.19,f)*(1.0-smoothstep(0.25,0.26,f)); c*=1.0-0.42*b.x; c*=1.0-0.42*b.y; float br=dot(c,vec3(0.33)); vec3 li=br>0.35?vec3(0.10,0.12,0.20):vec3(0.86,0.70,0.36); c=mix(c,li,0.55*max(l.x,l.y)); return c*(1.0+0.35*(t.x+t.y)); }
 void main(){
   float k=floor(vT.z+0.5); if(k==127.0) k=122.0; vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
+  // looked at from above: a room without its lid and the walls before one; in the street what stands between the eye and the player opens round them
+  if(uRoof>0.0&&(vP.z>uRoof||abs(vN.z)<0.3&&vP.z>0.12&&dot(vN,uEye-vP)<0.0&&k<129.5)) discard;
+  if(uPeek.w>0.0&&d<uPeek.w&&distance(gl_FragCoord.xy,uPeek.xy)<uPeek.z*(0.86+0.14*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))))) discard;
   float glow=0.0; float rec=1.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy; vec3 rfl=vec3(0.0); float rfa=0.0; float dull=0.0; float px=d*0.0011/max(abs(V.z),0.06); vec3 bumpN=N; float bumped=0.0; vec3 pc; vec3 pn;
 #ifdef GL_OES_standard_derivatives
   gPx=dFdx(vP); gPy=dFdy(vP);
 #endif
+  float dgl=0.0; float dex=30.0; float dfz=0.0; float dmt=0.0; float dsk=0.0;
+  if(k>129.5){ float close=clamp(1.0-d/7.0,0.0,1.0); float nv=max(0.0,dot(N,V));
+    if(k==130.0||k==136.0){ vec3 s=dskin(texture2D(uDoll,vT.xy,-0.6).rgb,uMk[0].rgb); dsk=1.0; dgl=0.16; dex=22.0; vec2 uv=k==136.0?vec2(vT.x+0.12695,1.0-(vT.y+0.17090)):vec2(vT.x*2.0,1.0-vT.y*2.0);
+      if(k==136.0){ vec2 q=(uv-vec2(0.690115,0.34793))/vec2(0.3034,0.270475); if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0){ vec2 o=(vec2(q.x*512.0,1030.0+(1.0-q.y)*700.0))/2048.0; vec3 a=texture2D(uDoll,o,-0.8).rgb; vec3 b=texture2D(uDoll,o+vec2(0.251953,0.0),-0.8).rgb;
+          if(uMk[6].a>0.0){ vec2 f=floor(uv*620.0); float fk=step(0.965,h1(f+0.5))*smoothstep(0.5,0.1,length(fract(uv*620.0)-0.5))*smoothstep(0.25,0.7,b.b+0.12*step(0.1,b.b)); s*=1.0-fk*uMk[6].a*vec3(0.25,0.42,0.5); }
+          s=mix(s,lin(uMk[3].rgb)*(0.4+0.6*s),b.b*uMk[3].a); s=mix(s,lin(uMk[2].rgb),smoothstep(0.03,1.0,a.b)*uMk[2].a); float lu=dot(s,vec3(0.4,0.4,0.2))/max(dot(lin(uMk[0].rgb),vec3(0.4,0.4,0.2)),0.02); float li9=smoothstep(0.10,0.9,a.r); s=mix(s,lin(uMk[1].rgb)*(0.55+0.45*min(lu,1.6)),li9*uMk[1].a); s=mix(s,lin(uMk[4].rgb),smoothstep(0.08,0.62,b.r)*uMk[4].a); s=mix(s,vec3(0.006,0.004,0.006),clamp(a.g*1.15-0.05,0.0,1.0)*uMk[0].a); if(mod(uMk[5].a,2.0)>0.5) s=mix(s,vec3(0.006),smoothstep(0.15,0.8,b.g)); dgl=mix(0.16,0.16+uMk[8].a*0.9,li9*step(0.01,uMk[1].a)); dex=mix(22.0,60.0,li9); }
+      } else if(uMk[5].a>1.5){ vec2 q=(uv-vec2(0.575287,0.759923))/vec2(0.07364,0.092304); if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0) s=mix(s,vec3(0.03,0.03,0.04),texture2D(uDoll,vec2(1792.0+q.x*256.0,(1.0-q.y)*256.0)/2048.0).r*0.85); }
+      s*=0.95+0.10*nz(uv*9.0).r; s*=mix(vec3(1.0,0.86,0.80),vec3(1.0),vC.r)*vC.r; c=pow(max(s,vec3(0.0)),vec3(0.4545)); }
+    else if(k==132.0){ float g=0.62; if(vC.a<0.5){ g=texture2D(uDoll,vT.xy,-1.2).r; if(g<0.17+0.10*h1(gl_FragCoord.xy+0.5)) discard; g=clamp(g*1.1,0.42,1.0); } else g=0.52+0.30*dt(vec2(vP.x*9.0+vP.y*9.0,vP.z*0.6)).r; float lk=nz(vec2(vP.x*3.1+vP.y*2.3,vP.z*0.35)).r; c*=(0.44+0.50*g*g)*(0.80+0.36*lk); c=mix(c,c*vec3(1.0,0.90,0.78),0.55*(1.0-g)); vec3 t=normalize(vec3(0.0,0.0,-1.0)+N*N.z+vec3(0.02)); vec3 hh=normalize(uSun+V); float th=dot(t,hh)+(g-0.6)*0.25; float a1=pow(max(0.0,1.0-th*th),70.0); float th2=dot(t,normalize(V+vec3(0.0,0.0,0.9)))+(g-0.6)*0.3; dmt=pow(max(0.0,1.0-th2*th2),34.0)*0.16+a1*0.22; dfz=0.10; }
+    else if(k==134.0){ dgl=1.0; dex=70.0; }
+    else if(k==137.0){ float r=length(vT.xy); float an=atan(vT.y,vT.x); vec3 ir=uMk[5].rgb; vec3 w=mix(vec3(0.90,0.875,0.87),vec3(0.78,0.52,0.50),smoothstep(0.62,1.0,r)); float fb=0.72+0.55*vn(vec2(an*17.0,r*6.0)); vec3 i9=ir*fb*mix(0.62,1.18,smoothstep(0.18,0.46,r)); i9*=1.0-0.72*smoothstep(0.44,0.53,r); c=mix(i9,w,smoothstep(0.50,0.55,r)); c=mix(vec3(0.015),c,smoothstep(0.17,0.20,r)); c*=mix(1.0,0.55,smoothstep(0.05,0.55,vT.y))*mix(1.0,0.68,smoothstep(0.55,0.95,abs(vT.x))); vec2 hl=vT.xy-vec2(-0.16,0.22); c=mix(c,vec3(1.0),smoothstep(0.012,0.004,dot(hl,hl))*0.85); dgl=1.4; dex=160.0; }
+    else if(k==133.0){ // lace, net or a thin stocking, and the skin under it
+      vec3 s=pow(lin(uMk[0].rgb)*0.60,vec3(0.4545)); float a; if(vC.a<0.5) a=smoothstep(0.10,0.55,dtex(vec2(1792.0,270.0),vT.xy*vec2(0.26,0.23)).r); else if(vC.a<1.5){ vec2 q=vT.xy*vec2(2.0,4.0)*1.25; vec2 e=abs(fract(vec2(q.x+q.y,q.x-q.y))-0.5); float ln=0.5-max(e.x,e.y); a=mix(smoothstep(0.11,0.05,ln),0.34,1.0-close); } else a=0.58+0.40*(1.0-nv); c=mix(s,c,clamp(a,0.0,1.0)); dsk=0.5*(1.0-a); dgl=0.06; }
+    else { float sl=floor(vC.a/70.0+0.001); float r=vC.a-sl*70.0; float pt=floor(r/10.0+0.001); float f=floor(r-pt*10.0+0.5); vec2 p=vT.xy; vec3 c2=sl<0.5?uMk[6].rgb:sl<1.5?uMk[7].rgb:uMk[8].rgb;
+      if(pt>0.5){ if(pt<1.5) c=fract(p.y*2.2)<0.5?c:c2; else if(pt<2.5){ vec2 q=fract(p*vec2(0.25,0.42)*1.6); vec2 b=smoothstep(0.30,0.32,q)*(1.0-smoothstep(0.66,0.68,q)); c=mix(c,c2,0.45*b.x); c=mix(c,c2,0.45*b.y); vec2 l=step(abs(q-0.13),vec2(0.018))+step(abs(q-0.84),vec2(0.018)); c=mix(c,vec3(0.95),0.30*l.x); c=mix(c,vec3(0.95),0.30*l.y); vec2 y9=step(abs(q-0.94),vec2(0.012)); c=mix(c,vec3(0.91,0.75,0.29),0.6*max(y9.x,y9.y)); }
+        else if(pt<3.5){ vec3 w=dtex(vec2(1792.0,810.0),p*vec2(0.16,0.27)); float yl=min(w.r,w.b); c=mix(c,vec3(0.36,0.50,0.32),w.g); c=mix(c,c2,max(0.0,w.r-yl)); c=mix(c,vec3(1.0),max(0.0,w.b-yl)); c=mix(c,vec3(0.94,0.76,0.29),yl); }
+        else if(pt<4.5) c=mix(c,c2,dtex(vec2(1792.0,540.0),p*vec2(0.5,0.9)).r); else if(pt<5.5){ vec3 w=dtex(vec2(1792.0,1080.0),p*vec2(0.125,0.25)); c=mix(c,c2,w.r); c=mix(c,vec3(0.114),w.g); c=mix(c,vec3(0.55,0.54,0.50),w.b); } else c*=0.86+0.30*nz(vec2(p.x*2.1,p.y*0.35)).r; }
+      float h=0.0; 
+#ifdef GL_OES_standard_derivatives
+      if(close>0.0){ vec2 fw=max(abs(dFdx(p)),abs(dFdy(p))); h=dfab(f,p); close*=1.0-smoothstep(0.004,f<1.5||f>3.5&&f<4.5||f>7.5?0.016:0.07,fw.x+fw.y); }
+#endif
+
+#ifdef GL_OES_standard_derivatives
+      if(h!=0.0){ float hs=h*0.0016*close; vec3 r1=cross(gPy,N); vec3 r2=cross(N,gPx); float dd=dot(gPx,r1); N=normalize(abs(dd)*N-sign(dd)*(dFdx(hs)*r1+dFdy(hs)*r2)); if(dot(N,V)<0.0) N=normalize(N-V*dot(N,V)*1.02); }
+#endif
+      c*=0.90+0.20*min(h*1.3,0.8)*close+0.10*(1.0-close); if(f<0.5){ dfz=0.45; dgl=0.02; } else if(f<1.5){ dfz=0.45; dgl=0.05; } else if(f<2.5){ dfz=0.5; } else if(f<3.5){ dfz=0.3; dgl=0.02; } else if(f<4.5){ dfz=0.1; dgl=0.05; } else if(f<5.5){ dgl=0.42; dex=26.0; } else if(f<6.5){ dgl=1.1; dex=80.0; dmt=-1.0; } else if(f<7.5){ dfz=0.6; dgl=0.13; dex=9.0; } else if(f<8.5){ dfz=0.15; dgl=0.14; dex=14.0; } else { dgl=0.30; dex=40.0; } } }
   if(k==85.0){ float w=1.0-abs(vT.y-0.5)*2.0; float n=nz(vec2(vT.x*1.7,vT.y*0.12)+vC.a).r; float a=w*smoothstep(0.0,0.06,vT.x)*smoothstep(1.0,0.35,vT.x); a*=mix(1.0,smoothstep(0.15,0.75,n+0.35*w),vT.x); gl_FragColor=vec4(film(mix(uLow*0.96+uSunC*0.16,vec3(0.05,0.06,0.09),uNight*0.9)),a*uTint.r); return; }
   if(k==113.0){ float a=vT.y*vT.y*(0.30+0.70*pow(abs(dot(normalize(vN),normalize(uEye-vP))),1.6)); float du=0.75+0.5*nz(vP.xz*0.35+vec2(uTime*0.012,uTime*0.02)).r; gl_FragColor=vec4(c*a*vC.a*du*smoothstep(0.6,3.5,d),0.0); return; }
   if(k==7.0||k==21.0){ float a=clamp(1.0-distance(vT.xy,vec2(0.5))*2.0,0.0,1.0); if(k==21.0) gl_FragColor=vec4(0.0,0.0,0.0,a*0.55*(1.0-uNight*0.6)); else gl_FragColor=vec4(c,a*a*0.55*uNight*clamp(1.0-d/140.0,0.0,1.0)); return; }
@@ -474,7 +519,8 @@ void main(){
       vec3 rf=reflect(-V,N); float fr=0.05+0.75*pow(1.0-max(0.0,dot(V,N)),4.0); vec2 q=vP.xy+rf.xy/max(rf.z,0.05)*4.5; vec3 t; float dd; float sh=shopAt(q,st,t,dd); vec2 w=abs(vec2(min(abs(q.x-11.5),abs(q.x-32.5)),(fract((q.y-5.0)/3.2+0.5)-0.5)*3.2)); float lamp=smoothstep(0.55,0.12,max(w.x,w.y))*step(9.0,q.x)*step(q.x,35.0); vec2 q2=vP.xy+rf.xy/max(length(rf.xy),0.05)*min(14.0,1.6/max(rf.z,0.05)); vec3 t2; float d2; float s2=shopAt(q2,st,t2,d2); vec3 rl=vec3(1.0,0.92,0.78)*lamp*1.6+(d2>0.0&&q2.y>9.0?t2*s2*0.55:vec3(0.10)); lit+=rl*fr*(0.75+0.25*nz(vP.xy*0.6).r); }
     c=mix(lit,c*(k==4.0?1.25:1.35),glow); if(k==6.0&&vC.b<0.5) c*=1.0; gl_FragColor=vec4(tone(c),0.0); return; }
 $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from the side, corners darker
-    float l=0.84+0.17*N.z+0.16*N.x+0.10*N.y; if(N.z<-0.5) l=0.90; float lz=uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z; if(abs(N.z)<0.3) l*=0.90+0.13*smoothstep(3.0,1.2,lz); l*=0.80+0.20*clamp((uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z)/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*0.85; lit+=c*uSunC*0.05; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } if(N.z>0.9&&lz<0.03&&k!=16.0){ float fr=pow(1.0-max(0.0,dot(V,N)),3.0); lit=lit*(1.0-0.25*fr)+mix(vec3(0.42,0.38,0.33),uLow,0.3)*fr*0.55; } if(k==121.0||k==116.0) lit*=1.06; c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
+    float l=0.84+0.17*N.z+0.16*N.x+0.10*N.y; if(N.z<-0.5) l=0.90; float lz=uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z; if(abs(N.z)<0.3) l*=0.90+0.13*smoothstep(3.0,1.2,lz); l*=0.80+0.20*clamp((uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z)/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*0.85; lit+=c*uSunC*0.05; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } if(N.z>0.9&&lz<0.03&&k!=16.0){ float fr=pow(1.0-max(0.0,dot(V,N)),3.0); lit=lit*(1.0-0.25*fr)+mix(vec3(0.42,0.38,0.33),uLow,0.3)*fr*0.55; } if(k==121.0||k==116.0) lit*=1.06; if(k>129.5){ float nv=max(0.0,dot(N,V)); float fr=pow(1.0-nv,3.0); vec3 lc=mix(vec3(1.0),vec3(1.12,0.98,0.80),uWet); float a1=pow(max(0.0,dot(N,normalize(V+vec3(0.35,0.20,1.0)))),dex); float a2=pow(max(0.0,dot(N,normalize(V+vec3(-0.6,-0.3,0.55)))),dex); lit*=1.0+0.10*N.z; lit+=lc*(a1*0.85+a2*0.35)*dgl*0.62; lit+=(c*0.5+0.10)*fr*dfz*0.75; if(dsk>0.0) lit+=c*vec3(0.55,0.20,0.14)*fr*0.40*dsk; if(k==132.0) lit+=(c*0.9+0.12)*max(dmt,0.0)*lc*1.4; if(k==134.0||dmt<-0.5){ vec3 rf=reflect(-V,N); float e=smoothstep(-0.25,0.85,rf.z)*0.85+0.18*step(0.35,fract(atan(rf.y,rf.x)*1.6)); lit=k==134.0?c*lc*(0.04+0.62*e*e):lit+lc*e*(0.05+0.35*fr); } }
+    c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
 #endif
   // the scanned surfaces on streets, pavements and walls
   if(k==10.0||k==84.0){ float pw=surf(0.0,3.0,N,pc,pn); if(pw>0.0){ c*=mix(1.0,clamp(pc.g/0.265,0.35,2.2),pw*0.9); bumpN=pn; bumped=1.0; } }
@@ -485,11 +531,11 @@ $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from t
   else if(k==91.0||k==92.0){ float pw=surf(6.0,1.6,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pc/0.697,pw*0.9); bumpN=pn; bumped=1.0; } }
   else if(k==111.0){ float pw=surf(4.0,2.5,N,pc,pn); if(pw>0.0){ c*=mix(vec3(1.0),pc/0.517,pw*0.8); bumpN=pn; bumped=1.0; } }
   if(bumped>0.5&&glow<=0.0) N=bumpN;
-  if(uSnow>0.0&&(k<69.5||k>79.5)&&k!=4.0&&k!=6.0&&k!=20.0&&k!=86.0&&k!=8.0&&k!=9.0&&k!=0.0||uSnow>0.0&&k==0.0&&N.z>0.8) c=mix(c,vec3(0.84,0.87,0.92),uSnow*flat1*(0.80+0.20*nz(g*0.4).g)*(k==10.0||k==84.0?0.62:1.0)*smoothstep(0.0,0.35,uSnow*1.25-0.5+0.6*nz(g*0.05).r));
+  if(uSnow>0.0&&(k<69.5||k>79.5&&k<129.5)&&k!=4.0&&k!=6.0&&k!=20.0&&k!=86.0&&k!=8.0&&k!=9.0&&k!=0.0||uSnow>0.0&&k==0.0&&N.z>0.8) c=mix(c,vec3(0.84,0.87,0.92),uSnow*flat1*(0.80+0.20*nz(g*0.4).g)*(k==10.0||k==84.0?0.62:1.0)*smoothstep(0.0,0.35,uSnow*1.25-0.5+0.6*nz(g*0.05).r));
   if(uSnow>0.0&&(k==29.0||k==15.0)) c=mix(c,vec3(0.84,0.87,0.92),uSnow*(k==29.0?1.15:0.72*smoothstep(0.0,0.7,N.z)));
   if(uWet>0.0&&flat1>0.5&&vP.z-vG<0.6){ bool hard=k==10.0||k==84.0||k==11.0||k==12.0; float pud=smoothstep(hard?0.60:0.80,hard?0.72:0.90,0.75*nz(g*0.043).r+0.25*nz(rot(g)*0.31).g)*(k==13.0?0.35:1.0); c*=1.0-(hard?0.45:0.26)*uWet; c=mix(c,c*0.72,pud*uWet); vec2 rp=vec2(0.0); if(fine>0.05){ vec2 q=g*2.6; vec2 ic=floor(q); float r=h1(ic); float ph=fract(uTime*(0.9+0.5*r)+r*9.0); vec2 f=fract(q)-0.5-0.4*vec2(fract(r*71.0)-0.5,fract(r*37.0)-0.5); float l=length(f); rp=f/max(l,0.02)*sin((l-ph*0.45)*52.0)*smoothstep(0.07,0.0,abs(l-ph*0.45))*(1.0-ph)*0.22*fine; }
     vec3 wn=normalize(vec3(N.xy*(1.0-pud)*0.6+rp*pud+0.012*vec2(sin(g.x*9.0+uTime*5.0),sin(g.y*8.0+uTime*4.0))*pud,1.0)); vec3 rf=reflect(-V,wn); float fr=pow(1.0-max(0.0,dot(V,wn)),4.0); rfl=sky(rf); rfa=uWet*mix(hard?0.05+0.42*fr:0.10*fr,0.12+0.80*fr,pud); gloss=max(gloss,uWet*(hard?0.5:0.1)); }
-  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); bool sk1=k==121.0||k==116.0; if(sk1) s=pow(max(0.0,nl*0.80+0.20),1.25); if(s>0.0&&uSunC.r+uSunC.b>0.02) s*=sun(d)*rec; if(k==75.0) s*=0.38;
+  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); bool sk1=k==121.0||k==116.0||dsk>0.6; if(sk1) s=pow(max(0.0,nl*0.80+0.20),1.25); if(s>0.0&&uSunC.r+uSunC.b>0.02) s*=sun(d)*rec; if(k==75.0) s*=0.38;
   // the open sky over this place (told by the plan of the lamps), what the lit ground throws back, and more light from the sun's side of the sky
   float hz=max(0.0,vP.z-vG); float op=1.0-(1.0-texture2D(uGlow,(vP.xy+N.xy*1.2-uGlowAt.xy)*uGlowAt.z+0.5).a)*exp(-hz*0.075); if(k>105.5&&k<110.5) op=1.0;
   vec3 amb=uAmb*(0.30+0.70*op)*(0.66+0.34*N.z)*(1.0+0.30*dot(N.xy,uSun.xy)); amb*=0.72+0.28*clamp(hz*0.9,0.0,1.0)+0.28*flat1*step(hz,0.3);
@@ -502,6 +548,7 @@ $METRO_LIT  if(uIn>0.5){ // indoors: lamps from above, the window's light from t
   bool raw=k>9.5&&k<13.5||k==15.0||k==22.0||k>27.5&&k<29.5||k>59.5&&k<63.5||k>79.5&&k<84.5||k==88.0; vec3 al=raw?c*(0.27+0.56*c):c*(0.08+0.86*c);
   if(sk1) li+=uSunC*vec3(0.17,0.040,0.012)*exp(-pow(nl*3.2-0.2,2.0))*(0.35+0.65*min(1.0,s*4.0)); // light that went in under the skin comes out red where the shade begins
   vec3 o=al*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
+  if(k>129.5){ float nv=max(0.0,dot(N,V)); float fr=pow(1.0-nv,3.0); vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dex)*dgl*min(1.0,s*3.0)*0.75; o+=(al*0.5+0.02)*li*fr*dfz; o+=amb*pow(max(0.0,dot(N,normalize(V+vec3(0.0,0.0,1.0)))),dex*0.6)*dgl*0.35; if(dsk>0.0) o+=al*li*vec3(0.55,0.20,0.14)*fr*0.40*dsk; if(k==132.0) o+=(al*1.6+0.02)*max(dmt,0.0)*(uSunC*s*2.2+amb*1.3); if(k==134.0||dmt<-0.5){ vec3 rf=reflect(-V,N); vec3 e=rf.z>0.0?sky(rf):mix(sky(vec3(rf.xy,0.02)),amb*0.35,min(1.0,-rf.z*4.0)); e=mix(e,amb*1.2,0.25); o=k==134.0?c*c*e*1.25+o*0.25:o+e*(0.04+0.34*fr); } }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*c*mix(1.0,1.7,uNight),max(glow,shine*0.72*(1.0-uNight)));
   float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.12*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
   if(uFoot.y>0.0){ float y=d/uFoot.y; float t=max(clamp(1.0-exp(-3.2*y*y*y-0.22*y),0.0,1.0),smoothstep(0.80,0.98,y)); fog=max(fog,t*mix(1.0,0.55,smoothstep(4.0,90.0,vP.z-uFoot.x))); }
@@ -581,10 +628,7 @@ void main(){ vec3 d=normalize(vD); float az=atan(d.x,d.y); float a=0.0; for(int 
     /** The finished picture: smoothed edges, the sun's rays coming past the trees and roofs, a little more colour. */
     const val POST_FS = """
 precision mediump float; uniform float uLite; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
-float b2(vec2 a){ a=floor(a); return fract(a.x*0.5+a.y*a.y*0.75); }
 void main(){
-  // the look of an old game: big dots, few colours with a woven step between them, and a faded, empty-afternoon tone; it leaves out all that follows, so it costs less
-  if(uOld>0.5){ highp vec2 z=uPx*max(1.0,min(1.0/uPx.x,1.0/uPx.y)/264.0); highp vec2 q=floor(vU/z); vec3 o=texture2D(uTex,(q+0.5)*z).rgb; vec2 w=vec2(mod(q.x,4.0),mod(q.y,4.0)); float by=b2(w*0.5)*0.25+b2(w); o=mix(vec3(dot(o,vec3(0.299,0.587,0.114))),o,0.80); o=mix(o,vec3(0.60,0.585,0.47),0.13)*vec3(1.02,1.01,0.95); o=floor(o*20.0+by)/20.0; vec2 e=vU-0.5; gl_FragColor=vec4(o*(1.0-dot(e,e)*0.42)*uFade,1.0); return; }
   vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
@@ -596,7 +640,10 @@ void main(){
   m=clamp(m+vec3((e-(a+b+c+d)*0.25)*0.5*(1.0-smoothstep(0.10,0.30,hi-lo))),0.0,1.0);
   // what is bright glows a little into what is beside it
   if(uLite<0.5){ vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105); }
-  float g=dot(m,l); m=clamp(mix(vec3(g),m,1.18),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
+  float g=dot(m,l); m=clamp(mix(vec3(g),m,1.18),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*(uOld>0.5&&uOld<1.5?0.62:0.34);
+  // the picture's own style: like a film, warm and faded, vivid, or drawn
+  if(uOld>0.5){ float y=dot(m,l); if(uOld<1.5){ m=mix(m,m*m*(3.0-2.0*m),0.45); m=mix(m*vec3(0.90,1.02,1.12),m*vec3(1.10,1.0,0.86),smoothstep(0.18,0.72,y)); } else if(uOld<2.5){ m=mix(vec3(y),m,0.86)*vec3(1.06,1.0,0.88)*0.94+vec3(0.045,0.035,0.03); } else if(uOld<3.5){ m=mix(vec3(y),m,1.38); m=mix(m,m*m*(3.0-2.0*m),0.30); } else { float q=floor(y*6.0+0.5)/6.0; m=mix(vec3(y),m,1.30)*mix(1.0,(q+0.04)/max(y+0.04,0.05),0.55); m*=1.0-0.62*smoothstep(0.13,0.34,hi-lo); } m=clamp(m,0.0,1.0); }
+  gl_FragColor=vec4(m*uFade,1.0); }"""
 }
 
 /** Where the sun stands and what light it gives, from the sun's own time of day, the day of the year and the weather. [sun] is where the light comes from (the moon's at night), [sol] the sun itself; [cov]: low cloud, high cloud, how closed, how dark. */

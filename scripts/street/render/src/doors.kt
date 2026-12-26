@@ -1,0 +1,2 @@
+package com.umutk.pulse.extras.maps
+object Doors { internal fun say(w: SWorld) { val l = w.buildings.filter { it.kind != "roof" && Math.hypot((it.mx - w.cx).toDouble(), (it.my - w.cy).toDouble()) < 170 }; val none = l.filter { b -> w.doors.none { it.b === b } }; println("at DOORS houses ${l.size} without ${none.size} doors ${w.doors.size}: " + none.take(12).joinToString { "${it.kind} h${it.height.toInt()} a${it.area.toInt()}" }) } }

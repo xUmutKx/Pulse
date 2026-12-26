@@ -96,7 +96,7 @@ object StreetGame {
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
         val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> PackAssets.open(app, PackAssets.STREET, name).use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
-        remember(at) { StreetHeads.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "heads.bin").use { it.readBytes() } }.getOrNull() }; StreetScans.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
+        remember(at) { StreetHeads.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "heads.bin").use { it.readBytes() } }.getOrNull() }; StreetDoll.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "dolls.bin").use { it.readBytes() } }.getOrNull() }; StreetScans.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var shop by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, gl) {
@@ -192,7 +192,6 @@ object StreetGame {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { 
             if (g.indoors && wares) Round(44, shop) { MapGlyph("work", Color.White, 21.dp) }
             if (g.mine) Round(44, { g.ask { g.furnish(true) } }) { MapGlyph("sofa", Color.White, 23.dp) }
-            if (!g.indoors && !g.driving && !g.riding) Round(44, { g.ask { g.roll() } }) { MapGlyph(if (g.wheels == 1) "kick" else "skate", if (g.wheels == 2) dim else Color.White, 24.dp) }
             if (g.dresser) Round(44, { g.dressUp(true) }) { MapGlyph("hanger", Color.White, 22.dp) } }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
@@ -307,7 +306,10 @@ object StreetGame {
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("image", Color.White, 20.dp); Text(tr("Old game look", "Eski oyun görünümü"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.old, { on -> set.old = on; set.keep(); touch() }) }
+            val tones = listOf(tr("Natural", "Doğal"), tr("Film", "Film"), tr("Warm", "Sıcak"), tr("Vivid", "Canlı"), tr("Drawn", "Çizgi")); head({ PIcon("image", Color.White, 20.dp) }, tr("Style", "Tarz"), tones[set.tone])
+            pick(tones.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 12.sp, maxLines = 1) } }, set.tone) { set.tone = it }
+            val views = listOf(tr("Behind", "Arkadan"), tr("Own eyes", "Gözünden"), tr("From above", "İzometrik")); val seen = if (set.iso) 2 else if (set.first) 1 else 0; head({ PIcon("camera", Color.White, 20.dp) }, tr("View", "Görünüm"), views[seen])
+            pick(views.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 12.5.sp, maxLines = 1) } }, seen) { set.view(it) }
         }
     }
     private val EVES = listOf(Color(0xFF6F8FC9) to Color(0xFFF7C66B), Color(0xFF6A74B0) to Color(0xFFFF9A3D), Color(0xFF6A4E8E) to Color(0xFFFF5A3A), Color(0xFF8E86D6) to Color(0xFFFF9FB0), Color(0xFF4A469A) to Color(0xFFE08AC0))

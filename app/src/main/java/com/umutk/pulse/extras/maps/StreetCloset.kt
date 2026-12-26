@@ -60,22 +60,27 @@ internal object StreetCloset {
     private val folk: IntArray by lazy { val seen = HashSet<Int>(); val dark = (StreetPeople.SHOWN until StreetPeople.ALL).filter { StreetPeople.woman(it) && StreetPeople.pale(it) && seen.add(StreetPeople.kind(it)) }.take(48); val own = (0 until StreetPeople.SHOWN).toList(); (own.filter { StreetPeople.pale(it) } + dark.take(24) + own.filter { StreetPeople.woman(it) && !StreetPeople.pale(it) } + dark.drop(24) + own.filter { !StreetPeople.woman(it) }).toIntArray() }
     /** Whole outfits, one of each way of dressing, for women and for men. */
     private val sets: Array<IntArray> by lazy { Array(2) { k -> val seen = HashSet<Int>(); (StreetPeople.SHOWN until StreetPeople.ALL).filter { StreetPeople.woman(it) == (k == 1) && seen.add(StreetPeople.kind(it)) }.sortedBy { if (StreetPeople.pale(it)) 0 else 1 }.toIntArray() } }
+    /** The modelled ones: those put together with care, then a crowd of others; numbered from [CAST]. */
+    private const val CAST = 1_000_000; private val cast: List<SDoll> by lazy { StreetDoll.SETS.map { it.second } + StreetDoll.MEN.map { it.second } + List(60) { StreetDoll.chance(3000 + it * 7, it % 3 != 2, it % 5 % 3) } }
+    @Composable private fun Label(i: Int) = Text(StreetDollUi.name(i), color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.width(72.dp))
     /** [i] as they come, the build one has kept. */
-    private fun as0(i: Int, w: SWear) = SWear(StreetPeople.topOf(i).takeIf { it >= 0 } ?: 0x2F5D9E, StreetPeople.lowOf(i).takeIf { it >= 0 } ?: 0x2A2E38, 0, w.skin, 0f, tall = w.tall, weight = w.weight, muscle = w.muscle, real = w.real)
+    private fun as0(i: Int, w: SWear) = if (i >= CAST) SWear(doll = cast[i - CAST], tall = w.tall) else SWear(StreetPeople.topOf(i).takeIf { it >= 0 } ?: 0x2F5D9E, StreetPeople.lowOf(i).takeIf { it >= 0 } ?: 0x2A2E38, 0, w.skin, 0f, tall = w.tall, weight = w.weight, muscle = w.muscle, real = w.real)
     /** The clothes of [i] on whoever wears [w]. */
     private fun dressed(i: Int, w: SWear): SWear { val o = StreetPeople.spec(i)?.second ?: return w; fun z(v: Int) = v.coerceAtLeast(0)
-        return w.copy(top = o.top.takeIf { it >= 0 } ?: w.top, low = o.low.takeIf { it >= 0 } ?: w.low, print = o.print, weave = o.weave, trim = z(o.trim), cut = z(o.cut), legs = z(o.legs), boots = z(o.boots), shoe = o.shoe, neck = z(o.neck), hat = z(o.hat), bag = z(o.bag), gem = z(o.gem), glass = z(o.glass)) }
+        return w.copy(doll = null, top = o.top.takeIf { it >= 0 } ?: w.top, low = o.low.takeIf { it >= 0 } ?: w.low, print = o.print, weave = o.weave, trim = z(o.trim), cut = z(o.cut), legs = z(o.legs), boots = z(o.boots), shoe = o.shoe, neck = z(o.neck), hat = z(o.hat), bag = z(o.bag), gem = z(o.gem), glass = z(o.glass)) }
     /** Somebody new altogether: a person with an outfit of their own, now and then an animal. */
     fun chance(set: StreetSet) { val r = java.util.Random(); if (r.nextInt(6) == 0) { set.beast = StreetBeasts.all[r.nextInt(StreetBeasts.all.size)].id; set.keep(); return }
+        if (r.nextInt(5) > 0) { set.beast = -1; set.who = StreetSet.FIRST; set.wear = SWear(doll = StreetDoll.chance(r.nextInt(100000), r.nextInt(3) > 0, r.nextInt(3)), tall = .95f + r.nextFloat() * .1f); set.keep(); return }
         val i = StreetPeople.SHOWN + r.nextInt(StreetPeople.ALL - StreetPeople.SHOWN); set.beast = -1; set.who = i; set.wear = as0(i, SWear()).copy(skin = SWear.SKINS[r.nextInt(SWear.SKINS.size)], eyes = SWear.EYES[1 + r.nextInt(SWear.EYES.size - 1)], tall = .94f + r.nextFloat() * .12f, weight = r.nextFloat() * r.nextFloat() - .15f, muscle = r.nextFloat() * r.nextFloat()); set.keep() }
 
     @Composable fun BoxScope.Mirror(g: StreetPlay, set: StreetSet) {
         var w by remember { mutableStateOf(set.wear) }; var who by remember { mutableIntStateOf(set.who) }; var beast by remember { mutableIntStateOf(set.beast) }; var tab by remember { mutableIntStateOf(0) }; var web by remember { mutableStateOf(false) }
         fun put(n: SWear) { w = n; set.wear = n }
-        fun be(i: Int) { who = i; set.who = i; put(as0(i, w)) }
+        fun be(i: Int) { who = if (i >= CAST) StreetSet.FIRST else i; set.who = who; put(as0(i, w)) }
+        val doll = w.doll; fun re(d: SDoll) { put(w.copy(doll = d)) }
         fun kind(b: Int) { beast = b; set.beast = b; if (b >= 0) tab = 0 }
         fun fresh() { w = set.wear; who = set.who; beast = set.beast }
-        LaunchedEffect(tab, w.gem, beast) { g.closet = if (beast < 0 && tab in 2..4 && !(tab == 4 && w.gem in 6..8)) 2 else 1 }; DisposableEffect(Unit) { onDispose { set.keep() } }
+        LaunchedEffect(tab, w.gem, beast) { g.closet = if (beast < 0 && tab in 2..4 && !(tab == 4 && (w.doll != null || w.gem in 6..8))) 2 else 1 }; DisposableEffect(Unit) { onDispose { set.keep() } }
         // whatever is chosen is kept by itself, a moment after
         LaunchedEffect(w, who, beast) { kotlinx.coroutines.delay(300); set.keep() }
         androidx.activity.compose.BackHandler { g.dressUp(false) }
@@ -93,10 +98,15 @@ internal object StreetCloset {
             LazyVerticalGrid(GridCells.Adaptive(if (tab < 2) 66.dp else 74.dp), Modifier.weight(1f).fillMaxWidth(), state, horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 when (tab) {
                     0 -> { full("kinds") { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) { val b = StreetBeasts.of(beast)
-                            for ((k, at) in listOf(-1, 0, 20, 40).withIndex()) { val now = when (k) { 0 -> beast < 0; else -> beast in at until at + 20 }; Box(Modifier.weight(1f).aspectRatio(1.25f)) { Shot(g, if (k == 0) SPose(who, face, 1) else SPose(0, SWear(), 0, if (now && b != null) b.id else at), now, Modifier.fillMaxSize()) { if (!now) kind(at) } } } } }
-                        if (beast < 0) { shots("p", g, folk.size, folk.indexOf(who), .66f, { be(folk[it]) }) { SPose(folk[it], as0(folk[it], SWear(skin = w.skin)), 0) }
+                            for ((k, at) in listOf(-1, 0, 20, 40).withIndex()) { val now = when (k) { 0 -> beast < 0 && doll == null; else -> beast in at until at + 20 }; Box(Modifier.weight(1f).aspectRatio(1.25f)) { Shot(g, if (k == 0) SPose(if (doll == null) who else 0, if (doll == null) face else SWear(), 1) else SPose(0, SWear(), 0, if (now && b != null) b.id else at), now, Modifier.fillMaxSize()) { if (!now) { if (k == 0) { kind(-1); be(0) } else kind(at) } } } }
+                            for (man in listOf(false, true)) { val now = beast < 0 && doll != null && doll.man == man; Box(Modifier.weight(1f).aspectRatio(1.25f)) { Shot(g, SPose(StreetSet.FIRST, SWear(doll = if (now) doll else if (man) StreetDoll.MEN[0].second else StreetDoll.SETS[0].second), 1), now, Modifier.fillMaxSize()) { if (!now) { kind(-1); be(CAST + if (man) StreetDoll.SETS.size else 0) } } } } } }
+                        if (beast < 0 && doll != null) { val l = cast.indices.filter { cast[it].man == doll.man }; shots("q", g, l.size, l.indexOfFirst { cast[it] == doll }, .66f, { be(CAST + l[it]) }) { SPose(StreetSet.FIRST, SWear(doll = cast[l[it]]), 0) }
+                            full("tall") { Slide({ PIcon("scale", Color.White, 20.dp) }, w.tall, .86f..1.12f, set) { put(w.copy(tall = it)) } }; full("wide") { Slide({ MapGlyph("weight", Color.White, 20.dp) }, doll.form[0], -1f..1f, set) { re(doll.form(0, it)) } }; full("strong") { Slide({ MapGlyph("muscle", Color.White, 20.dp) }, doll.form[1], 0f..1f, set) { re(doll.form(1, it)) } }
+                            for (i in 2..6) if (i != 3 || !doll.man) full("b$i") { Slide({ Label(i) }, doll.form[i], -1f..1f, set) { re(doll.form(i, it)) } } }
+                        else if (beast < 0) { shots("p", g, folk.size, folk.indexOf(who), .66f, { be(folk[it]) }) { SPose(folk[it], as0(folk[it], SWear(skin = w.skin)), 0) }
                             full("tall") { Slide({ PIcon("scale", Color.White, 20.dp) }, w.tall, .86f..1.12f, set) { put(w.copy(tall = it)) } }; full("wide") { Slide({ MapGlyph("weight", Color.White, 20.dp) }, w.weight, -.6f..1f, set) { put(w.copy(weight = it)) } }; full("strong") { Slide({ MapGlyph("muscle", Color.White, 20.dp) }, w.muscle, 0f..1f, set) { put(w.copy(muscle = it)) } } }
                         else { val l = StreetBeasts.all.filter { it.id / 20 == beast / 20 }; shots("b${beast / 20}", g, l.size, l.indexOfFirst { it.id == beast }, 1f, { kind(l[it].id) }) { SPose(0, SWear(), 0, l[it].id) } } }
+                    in 1..6 -> if (doll != null) with(StreetDollUi) { page(tab, doll, { d -> SPose(StreetSet.FIRST, SWear(doll = d), if (tab == 1) 0 else if (tab in 2..3) 1 else if (tab == 5) 2 else 3) }, { a, n, now, shape, pick, of -> shots(a, g, n, now, shape, pick, of) }, { k, c -> full(k, c) }, { n, now, pick, of -> Dots(n, now, pick, of) }, { i, v, to -> Slide({ Label(i) }, v, -1f..1f, set, to) }, { d -> re(d) }) } else when (tab) {
                     1 -> { val l = sets[if (lady) 1 else 0]; shots("s", g, l.size, -1, .66f, { put(dressed(l[it], w)) }) { SPose(who, dressed(l[it], near), 0) } }
                     2 -> { shots("real", g, 2, w.real, 1f, { put(w.copy(real = it)) }) { SPose(who, face.copy(real = it, hat = 0, glass = 0), 1) }
                         shots("f", g, StreetShapes.PEOPLE, if (w.face >= 0) w.face else who, 1f, { put(w.copy(face = it)) }) { SPose(who, face.copy(face = it, hat = 0, glass = 0), 1) }
@@ -119,7 +129,7 @@ internal object StreetCloset {
                         shots("w", g, SWear.WEAVES, w.weave.coerceAtLeast(0), .8f, { put(w.copy(weave = it)) }) { SPose(who, low.copy(weave = it), 3) }
                         shots("o", g, SWear.BOOTS, w.boots.coerceAtLeast(0), 1f, { put(w.copy(boots = it)) }) { SPose(who, low.copy(boots = it, print = 0, top = 0), 4) }
                         full("shoe") { Dots(SWear.SHOES.size, SWear.SHOES.indexOf(w.shoe), { put(w.copy(shoe = SWear.SHOES[it])) }) { SWear.SHOES[it] } }
-                        shots("k", g, SWear.BAGS, own(3, w.bag), .8f, { put(w.copy(bag = it)) }) { SPose(who, near.copy(bag = it), 5) } } } }
+                        shots("k", g, SWear.BAGS, own(3, w.bag), .8f, { put(w.copy(bag = it)) }) { SPose(who, near.copy(bag = it), 5) } } } } }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(on).clickable { set.keep(); g.dressUp(false) }.padding(vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) { PIcon("check", Color.White, 19.dp); Text(tr("Save", "Kaydet"), color = Color.White, fontSize = 15.sp) } }
         // the clothes shops of the web, paid with the game's money and put on
         if (web) with(StreetBuy) { DisposableEffect(Unit) { StreetStock.web(true); onDispose { StreetStock.web(false) } }; Counter(g, true) { web = false; fresh() } }
@@ -132,8 +142,8 @@ internal object StreetCloset {
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(on).clickable(onClick = open).padding(vertical = 11.dp), contentAlignment = Alignment.Center) { MapGlyph("hanger", Color.White, 21.dp) } }
             LazyVerticalGrid(GridCells.Adaptive(66.dp), Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 fun beasts(k: Int) { val l = StreetBeasts.all.filter { it.id / 20 == k }; shots("b$k", g, l.size, l.indexOfFirst { it.id == beast }, 1f, { set.beast = l[it].id; set.keep(); fresh() }) { SPose(0, SWear(), 0, l[it].id) } }
-                fun people(k: String, l: List<Int>) = shots(k, g, l.size, if (beast < 0) l.indexOf(who) else -1, .66f, { set.beast = -1; set.who = l[it]; set.wear = as0(l[it], set.wear); set.keep(); fresh() }) { SPose(l[it], as0(l[it], SWear()), 0) }
-                people("p", folk.take(12)); beasts(0); beasts(1); beasts(2); people("q", folk.drop(12)) } } }
+                fun people(k: String, l: List<Int>) = shots(k, g, l.size, if (beast < 0 && set.wear.doll == null) l.indexOf(who) else -1, .66f, { set.beast = -1; set.who = l[it]; set.wear = as0(l[it], set.wear); set.keep(); fresh() }) { SPose(l[it], as0(l[it], SWear()), 0) }
+                shots("n", g, cast.size, if (beast < 0) cast.indexOf(set.wear.doll) else -1, .66f, { set.beast = -1; set.who = StreetSet.FIRST; set.wear = as0(CAST + it, set.wear); set.keep(); fresh() }) { SPose(StreetSet.FIRST, SWear(doll = cast[it]), 0) }; people("p", folk.take(12)); beasts(0); beasts(1); beasts(2); people("q", folk.drop(12)) } } }
 
     private fun LazyGridScope.full(key: String, c: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { c() }
     private fun LazyGridScope.shots(key: String, g: StreetPlay, n: Int, now: Int, shape: Float, pick: (Int) -> Unit, of: (Int) -> SPose) = items(n, { "$key$it" }, contentType = { 1 }) { i -> Shot(g, of(i), i == now, Modifier.fillMaxWidth().aspectRatio(shape)) { pick(i) } }

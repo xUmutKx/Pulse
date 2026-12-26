@@ -1,0 +1,1 @@
+cd /home/user/Pulse; git add -A app .github docs scripts extras native 2>/dev/null; git -c user.name=xUmutKx -c user.email=xUmutKx@users.noreply.github.com commit -q -m "$1"; git push -q origin HEAD:ccr-08391553-4zk6u9; git log --oneline -1

@@ -1,0 +1,2 @@
+S=/tmp/claude-0/-home-user-Pulse/2ae7cffc-bdb0-54fb-91e9-a8e13a0bb9ce/scratchpad; K=$S/kc; cd $S/rp; n=$3; W=960; H=540; for q in "$@"; do case $q in w=*) W=${q#w=};; h=*) H=${q#h=};; esac; done
+timeout 200 java $JO -Xmx3g -cp "out:jout:$K/json-20240303.jar:$K/kotlin-stdlib-2.0.21.jar:$K/kotlinx-coroutines-core-jvm-1.6.4.jar" com.umutk.pulse.extras.maps.MainKt "$@" 2>&1 | grep -v "^Picked" | head -40; NODE_PATH=$(npm root -g) timeout 200 node shot.js $n $W $H; rm -f $n.bin $n.json

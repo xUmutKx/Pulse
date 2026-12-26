@@ -1,0 +1,1 @@
+package android.media; public class AudioFormat { public static final int ENCODING_PCM_16BIT=1, CHANNEL_OUT_MONO=1, CHANNEL_OUT_STEREO=1; public static class Builder { public Builder setSampleRate(int a){return this;} public Builder setEncoding(int a){return this;} public Builder setChannelMask(int a){return this;} public AudioFormat build(){return new AudioFormat();} } }

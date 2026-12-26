@@ -1,0 +1,1 @@
+package android.util; public class Log { public static int w(String a,String b,Throwable t){ System.out.println(a+" "+b); t.printStackTrace(System.out); return 0; } public static int w(String a,String b){ System.out.println(b); return 0; } }

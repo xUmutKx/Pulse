@@ -36,10 +36,12 @@ internal class SMesh(size: Int = 1 shl 12) {
     fun pile(o: SMesh) { val l = pieces ?: ArrayList<IntArray?>().also { pieces = it }; var i = 0; while (i < o.n) { val at = n % PIECE; if (at == 0) l += IntArray(PIECE); val k = min(PIECE - at, o.n - i); System.arraycopy(o.a, i, l.last()!!, at, k); n += k; i += k } }
     val corners: Int get() = n / STRIDE
     /** The same corners again, for whoever lets go of theirs once they are on the graphics chip. */
-    fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n }
+    fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n; it.doll = doll }
     /** The part (limb, wing) and the style byte of what is added next. */
     /** Set for a shop one is in: what stands on its shelves, for the price of what one looks at. */
     var wares: ArrayList<SWare>? = null
+    /** Set for a modelled body: hip and what is to the knee, shoulder and what is to the elbow, how far before the middle both are; then the paint for the shader, four numbers a colour. */
+    var doll: FloatArray? = null
     var part = 0; var style = 255
 
     fun v(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Int, u: Float, w: Float, k: Float) {
