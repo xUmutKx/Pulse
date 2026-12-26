@@ -101,15 +101,14 @@ internal fun RouteWaysRow(trip: Trip?, now: String, shown: Route?, busy: Boolean
     }
 }
 
-/** The trip's details, folded away behind the clock: where it starts and its stops, when transit leaves, what a car keeps off, step-free, bike lanes. */
+/** What a way keeps off: tolls, ferries, motorways; step-free, bike lanes. */
 @Composable
 internal fun RouteOptions(
-    now: String, start: Place?, stops: List<Place>, ink: Color, noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean,
+    now: String, ink: Color, noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean,
     tolls: (Boolean) -> Unit, ferries: (Boolean) -> Unit, motorways: (Boolean) -> Unit,
-    pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit, again: () -> Unit,
+    again: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RouteEnds(start, stops, ink, pickStart, addStop, resetStart, removeStop)
         if (now == "car") {
             Keep(tr("No toll roads", "Paralı yol yok"), noTolls, ink, tolls)
             Keep(tr("No ferries", "Feribot yok"), noFerries, ink, ferries)
