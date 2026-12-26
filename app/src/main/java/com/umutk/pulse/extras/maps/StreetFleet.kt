@@ -15,6 +15,8 @@ internal class SCraft(val run: SRun) {
     val way = run.way; val kind = way.kind; val sea = way.sea; val form = StreetHulls.form(kind); val deck = if (sea) StreetHulls.boat(kind).deck else StreetHulls.train(kind)
     val half = deck.half; val hw = deck.hw; val cars = if (sea) 1 else form.cars
     var x = 0f; var y = 0f; var head = 0f; /** Each car: x, y, the way it looks. */ val at = FloatArray(cars * 3); /** All of it is under the ground. */ var sunk = false; var berth: SBerth? = null; var hidden = false; var live = 0
+    /** The height under it where the player's own net of heights does not reach, and when it was last asked. */
+    @Volatile var low = Float.NaN; var lowAt = -9f
     /** What is left of a jump (another track, a berth just found), let go of little by little. */
     var ox = 0f; var oy = 0f; var fresh = true; /** It has turned round since the last step: front is back now. */ var turned = false; var v = 0f
     /** Its doors or gangway are open, 0 to 1. */

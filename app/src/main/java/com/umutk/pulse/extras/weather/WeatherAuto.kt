@@ -19,12 +19,15 @@ class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) :
         com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Weather")
         // a widget asking only for the transparent clock-weather widget's places (its minute alarm) skips the main forecast
         val clearOnly = inputData.getBoolean(CLEAR_ONLY, false)
-        val place = WeatherStore.savedPlace(app)?.let { if (it.device && (it.lat != 0.0 || it.lon != 0.0)) it.copy(name = WeatherStore.nameDevice(app, it.lat, it.lon) ?: it.name) else it }
+        // "my location" is wherever the phone is now, not where it was when the page was last open
+        val saved = WeatherStore.savedPlace(app)?.let { q -> if (q.device && !clearOnly) runCatching { deviceLocation(app, allowGps = false) }.getOrNull()?.let { l -> q.copy(lat = l.latitude, lon = l.longitude) } ?: q else q }
+        val place = saved?.let { if (it.device && (it.lat != 0.0 || it.lon != 0.0)) it.copy(name = WeatherStore.nameDevice(app, it.lat, it.lon) ?: it.name) else it }
         if (!clearOnly && place != null) runCatching {
             val raw = WeatherApi.forecast(place.lat, place.lon)
             val aqi = WeatherApi.airQuality(place.lat, place.lon)
             val extras = WeatherApi.extras(place.lat, place.lon, WeatherStore.source(app) == "mgm", WeatherStore.combine(app))
             WeatherStore.saveCache(app, place.name, raw, aqi, extras)
+            if (place.device) { WeatherStore.setPlace(app, place); WeatherStore.setLastDevice(app, place.lat, place.lon) }
             WeatherStore.saveFor(app, place.lat, place.lon, place.name, raw, aqi, extras)
             // every saved city is read again with the same pass
             WeatherStore.cities(app).forEach { c0 -> if (!(c0.lat == place.lat && c0.lon == place.lon)) runCatching { WeatherStore.saveFor(app, c0.lat, c0.lon, c0.name, WeatherApi.forecast(c0.lat, c0.lon), WeatherApi.airQuality(c0.lat, c0.lon), WeatherApi.extras(c0.lat, c0.lon, WeatherStore.source(app) == "mgm", WeatherStore.combine(app))) } }

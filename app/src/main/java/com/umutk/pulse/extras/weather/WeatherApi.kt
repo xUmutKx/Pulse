@@ -685,14 +685,25 @@ object WeatherStore {
     fun lastDevice(c: Context): Pair<Double, Double>? = p(c).takeIf { it.contains("dev_lat") }?.let { it.getFloat("dev_lat", 0f).toDouble() to it.getFloat("dev_lon", 0f).toDouble() }
     /** The name of the place the phone is at, as the page and the widgets write it (null until it was once found). */
     fun deviceName(c: Context): String? = p(c).getString("dev_name", null)?.takeIf { it.isNotBlank() }
-    /** Asks the phone's own geocoder for the name of where it is (district or town, else the province); not for the main thread. */
+    /** Metres between two places. */
+    fun apart(la: Double, lo: Double, lb: Double, lc: Double): Float { val r = FloatArray(1); Location.distanceBetween(la, lo, lb, lc, r); return r[0] }
+    /** Finds the name of where the phone is (district or town, else the province): its own geocoder, and where a phone has none, OpenStreetMap. A name found
+     *  before is kept only while the phone is still about there. Not for the main thread. */
     fun nameDevice(c: Context, lat: Double, lon: Double): String? {
-        runCatching {
+        val s = p(c); val old = deviceName(c); val away = if (s.contains("dev_nlat")) apart(lat, lon, s.getFloat("dev_nlat", 0f).toDouble(), s.getFloat("dev_nlon", 0f).toDouble()) else 1e9f
+        if (old != null && away < 700f) return old
+        val name = runCatching {
             @Suppress("DEPRECATION")
             val a = android.location.Geocoder(c, java.util.Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
-            (a?.locality ?: a?.subAdminArea ?: a?.adminArea)?.takeIf { it.isNotBlank() }?.let { p(c).edit().putString("dev_name", it).apply() }
-        }
-        return deviceName(c)
+            (a?.locality ?: a?.subAdminArea ?: a?.adminArea)?.takeIf { it.isNotBlank() }
+        }.getOrNull() ?: runCatching {
+            // two digits are about a kilometre: enough for the name of a district
+            val u = java.net.URL(String.format(java.util.Locale.ROOT, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&accept-language=%s&lat=%.2f&lon=%.2f", java.util.Locale.getDefault().language, lat, lon)).openConnection() as java.net.HttpURLConnection
+            try { u.connectTimeout = 5000; u.readTimeout = 6000; u.setRequestProperty("User-Agent", "WeatherApp/1.0"); val o = JSONObject(u.inputStream.use { String(it.readBytes()) }).optJSONObject("address")
+                listOf("town", "city_district", "county", "district", "city", "municipality", "village", "province", "state").firstNotNullOfOrNull { k -> o?.optString(k)?.takeIf { it.isNotBlank() } } } finally { u.disconnect() }
+        }.getOrNull()
+        if (name != null) { s.edit().putString("dev_name", name).putFloat("dev_nlat", lat.toFloat()).putFloat("dev_nlon", lon.toFloat()).apply(); return name }
+        return old?.takeIf { away < 15_000f }
     }
     fun setLastDevice(c: Context, lat: Double, lon: Double) = p(c).edit().putFloat("dev_lat", lat.toFloat()).putFloat("dev_lon", lon.toFloat()).apply()
 
@@ -734,14 +745,23 @@ suspend fun deviceLocation(c: Context, allowGps: Boolean = true): Location? {
         LocationManager.NETWORK_PROVIDER.takeIf { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) },
         LocationManager.GPS_PROVIDER.takeIf { allowGps && fine && runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) },
     )
-    val fresh = if (android.os.Build.VERSION.SDK_INT < 30) null else providers.firstNotNullOfOrNull { provider ->
-        withTimeoutOrNull(15_000) {
-            suspendCancellableCoroutine<Location?> { k ->
-                runCatching { lm.getCurrentLocation(provider, null, c.mainExecutor) { k.resume(it) } }.onFailure { if (k.isActive) k.resume(null) }
-            }
+    val fresh = if (android.os.Build.VERSION.SDK_INT < 30) null else withTimeoutOrNull(15_000) {
+        // both are asked at once and the first that answers is taken
+        suspendCancellableCoroutine<Location?> { k ->
+            var left = providers.size; val stop = android.os.CancellationSignal(); k.invokeOnCancellation { runCatching { stop.cancel() } }
+            if (left == 0) k.resume(null)
+            for (q in providers) { runCatching { lm.getCurrentLocation(q, stop, c.mainExecutor) { left--; if (k.isActive && (it != null || left == 0)) k.resume(it) } }.onFailure { left--; if (k.isActive && left == 0) k.resume(null) } }
         }
     }
-    return fresh ?: (providers + LocationManager.PASSIVE_PROVIDER)
+    return fresh ?: lastFix(c)
+}
+
+/** The newest place any provider remembers. */
+@SuppressLint("MissingPermission")
+fun lastFix(c: Context): Location? {
+    if (!hasLocation(c)) return null
+    val lm = c.getSystemService(LocationManager::class.java) ?: return null
+    return listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
         .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
         .maxByOrNull { it.time }
 }

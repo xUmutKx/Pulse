@@ -137,8 +137,8 @@ internal object StreetEggs {
     fun town(w: SWorld, ox: Double, oy: Double, day: Int): List<SHidden> { val out = ArrayList<SHidden>(); val gx = floor((w.cx + ox) / CELL).toInt(); val gy = floor((w.cy + oy) / CELL).toInt()
         for (ix in gx - 1..gx + 1) for (iy in gy - 1..gy + 1) { val h = StreetShapes.mix(ix * 7 + day, iy * 13 + day * 3); fun r(i: Int): Float { return StreetShapes.rnd(h and 0xffff, i) }; val x0 = ((ix + .1f + r(1) * .8f) * CELL - ox).toFloat(); val y0 = ((iy + .1f + r(2) * .8f) * CELL - oy).toFloat()
             fun one(c: Char) = of(c).let { it[(h / 7) % it.size] }
-            // now and then something in the sky as well
-            if (h % 4 == 0) out += SHidden(one('k'), x0, y0, 38f + r(3) * 45f, r(4) * 360f)
+            // once in a long while something in the sky as well
+            if (h / 3 % 45 == 0) out += SHidden(one('k'), x0, y0, 38f + r(3) * 45f, r(4) * 360f)
             if (w.wet(x0, y0)) { if ((0 until 8).all { w.wet(x0 + cos(it * TAU / 8) * 4f, y0 + sin(it * TAU / 8) * 4f) }) out += SHidden(one('w'), x0, y0, 0f, r(4) * 360f); continue }
             // beside the way nearest to the chosen place, clear of the roadway and of walls
             var bd = 46f; var bx = 0f; var by = 0f; var bh = 0f; val hold = FloatArray(2)

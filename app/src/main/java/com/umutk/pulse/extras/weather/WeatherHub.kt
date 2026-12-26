@@ -70,7 +70,7 @@ import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
-private fun hasLocation(c: Context) =
+internal fun hasLocation(c: Context) =
     ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 /**
@@ -122,13 +122,15 @@ fun WeatherHub(onBack: () -> Unit) {
             val quick = if (p.device) WeatherStore.lastDevice(ctx)?.let { Place(WeatherStore.deviceName(ctx) ?: p.name, it.first, it.second, true) } else p
             var fresh = false
             quick?.let { q -> WeatherStore.cachedFor(ctx, q.lat, q.lon)?.let { (f, at) -> fc = f; place = q; WeatherStore.setPlace(ctx, q); WeatherStore.makeLast(ctx, q.lat, q.lon); WeatherWidgets.refreshAllAsync(ctx); fresh = System.currentTimeMillis() - at < 60_000L } }
-            if (fresh) return@launch
+            // the phone's own place is looked up again even when the numbers are fresh: one may have moved on
+            if (fresh && !p.device) return@launch
             busy = true
             // the phone's place is waited for 5 s at most; then the last place it gave, else the first saved city, stands in (a real fix replaces it next time)
-            var spot = if (p.device) (kotlinx.coroutines.withTimeoutOrNull(5000) { deviceLocation(ctx) }?.let { Place(p.name, it.latitude, it.longitude, true) }
+            var spot = if (p.device) ((kotlinx.coroutines.withTimeoutOrNull(5000) { deviceLocation(ctx) } ?: lastFix(ctx))?.let { Place(p.name, it.latitude, it.longitude, true) }
                 ?: WeatherStore.lastDevice(ctx)?.let { Place(p.name, it.first, it.second, true) } ?: cities.firstOrNull { !it.device }) else p
             // the phone's place is written by its own name
             spot?.takeIf { it.device }?.let { d -> withContext(Dispatchers.IO) { WeatherStore.nameDevice(ctx, d.lat, d.lon) }?.let { spot = d.copy(name = it) } }
+            if (fresh) { val s = spot; val q = quick; if (s == null || q == null || WeatherStore.apart(s.lat, s.lon, q.lat, q.lon) < 1500f) { if (s != null && q != null && s.name != q.name) { val named = q.copy(name = s.name); place = named; WeatherStore.setPlace(ctx, named); WeatherWidgets.refreshAllAsync(ctx) }; busy = false; return@launch } }
             val here = spot
             if (here == null) {
                 if (fc == null) error = tr("No location fix yet. Search a city.", "Konum henüz alınamadı. Bir şehir arayın.")
