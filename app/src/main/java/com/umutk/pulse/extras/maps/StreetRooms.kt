@@ -24,6 +24,7 @@ internal object StreetRooms {
     /** How many corners a shop may have before it is built plainer; less on weak phones. */
     @Volatile var budget = 110_000
     const val HIGH = 2.75f
+    private val ABOVE = listOf("tailor", "dance", "photo", "beauty", "hair", "tattoo", "nails", "vet", "driving", "print", "netcafe", "games", "bookcafe", "bowl", "gym", "hear", "optic", "fabric", "bridal", "antique", "music", "insur", "estate"); private val DESKS = listOf("insur", "travel", "estate", "print", "hear", "driving", "bank", "computer")
     private val mix = StreetShapes::mix
     val TOPS = intArrayOf(0x4A617E, 0x9A5650, 0x5F7D66, 0xE0D8C8, 0x2E3440, 0xB8895A, 0x77658C, 0x9CB2C2, 0xD3A9AC, 0x66715A, 0xF0F0EC, 0x55807E, 0x26304A, 0x6B3440, 0xB8A58A, 0x7E8184, 0x23262A, 0xC4B7C8, 0x65755F, 0x8E6248, 0xCDBB88, 0x566B80, 0xA8B3A0, 0x7E4A60, 0xECE2D0, 0x3E5A52, 0x5E4A3C, 0xB9C4CC, 0x17181B, 0xD8C7B0, 0xC98F9C, 0xA9BBD2, 0x4A3A34, 0xE6CFC4, 0x8C2F3A, 0xCFC6DC)
     val LOWS = intArrayOf(0x2A2E38, 0x35507A, 0x4A4038, 0x6A6A68, 0x1E2024, 0x8A7A60, 0x4A6288, 0x16181C, 0xB6A584, 0x5A5F50, 0x7E8A96, 0x3A2E28, 0xD6D0C4, 0x2B3A55)
@@ -36,6 +37,8 @@ internal object StreetRooms {
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         if (door.kind == "school" && door.b.area > 90f) return StreetCampus.make(door, floor, night, luck)
+        // over the shops and in the houses of a town people do not only live: here and there a workshop, a practice, a studio or an office has a storey
+        if (floor > 0 && door.b.levels > 2 && (food || door.kind == "home" && door.b.area > 130f || door.kind == "office")) { val h = mix(door.b.seed, floor * 53 + 11); if (h % (if (door.kind == "office") 2 else if (food) 3 else 7) == 0) { val o = SDoor(door.b, "shop", "", door.wall, door.at, door.w, door.x, door.y, door.nx, door.ny); val l = if (door.kind == "office") DESKS else ABOVE; o.trade = l[mix(h, 5) % l.size]; return StreetShops.room(o, floor, night) } }
         if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck)
         if (food) return StreetShops.room(door, floor, night)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"
