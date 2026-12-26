@@ -55,7 +55,8 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** How loud the street is. */ @Volatile var sound = sp.getFloat("sg_sound", .6f)
     /** How far the picture had to be thinned out for this phone last time: hundredths of its dots, and a thousand for each step of less in the street. */
     var paced: Int get() = sp.getInt("sg_paced$quality", 0); set(v) { sp.edit().putInt("sg_paced$quality", v).apply() }
-    fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putInt("sg_tone", tone).putInt("sg_folk", folk).putBoolean("sg_iso", iso).putFloat("sg_isofar", isoFar).putString("sg_wear", wear.text()).apply()
+    /** How many pictures a second: 0 as the phone bears it, else at most so many. */ @Volatile var rate = sp.getInt("sg_rate", 0)
+    fun keep() = sp.edit().putInt("sg_rate", rate).putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putInt("sg_tone", tone).putInt("sg_folk", folk).putBoolean("sg_iso", iso).putFloat("sg_isofar", isoFar).putString("sg_wear", wear.text()).apply()
     companion object { /** Who one is before one has chosen: long pale hair, a buckled corset, a tiered skirt and platform boots, all in black. */ const val FIRST = 44; val START = SWear(0x1B1A20, 0x18171C); /** The first of the new ones. */ val NEW = SWear(0x1B1A20, 0x18171C, doll = SDoll()) }
 }
 
@@ -962,10 +963,12 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     @Volatile var heat = 0
     private var still9 = 0f
     /** Half as many pictures: when hot, and when nobody has moved or looked about for a while. */
-    private val halved get() = heat >= 2 || still9 > 14f
+    private val halved get() = set.rate == 30 || veiled || (heat >= 2 || still9 > 14f) && set.rate != 60
+    /** Something lies over the picture (the phone, a shop, the shelf of games). */
+    @Volatile var veiled = false
     override fun onDrawFrame(g: GL10?) { val from = System.nanoTime(); val t0 = android.os.Debug.threadCpuTimeNanos(); frame(); work += android.os.Debug.threadCpuTimeNanos() - t0
         still9 = if (stickX != 0f || stickY != 0f || idle < .5f || life.drive != null || life.ride != null || crew != null || hall != null || fade < 1f || goal != null || rolls() && hypot(vx, vy) > .3f || roof != null || stage.isNotEmpty() || set.quality == 2) 0f else still9 + .017f * (if (halved) 2f else 1f)
-        if (halved) { val left = 29L - (System.nanoTime() - from) / 1_000_000L; if (left > 1L) runCatching { Thread.sleep(left) } } }
+        if (halved) { val left = (if (veiled) 62L else 29L) - (System.nanoTime() - from) / 1_000_000L; if (left > 1L) runCatching { Thread.sleep(left) } } }
     private fun frame() { val now = System.nanoTime(); val raw = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val dt = raw.coerceIn(.001f, .05f); take()
         // a wheel never turns for ever: after a good minute it gives way to the button that tries again, and what still comes later is taken all the same
         if (loading && !failed) { waited += dt; if (waited > 75f) { waited = 0f; loading = false; if (world == null) failed = true } } else waited = 0f

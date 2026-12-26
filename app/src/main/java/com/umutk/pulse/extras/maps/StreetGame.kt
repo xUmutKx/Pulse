@@ -129,7 +129,10 @@ object StreetGame {
             owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
         }
         // a phone that grows warm is spared: less in the street, then half as many pictures
-        DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> g.heat = (s - 1).coerceIn(0, 3) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
+        val warm = remember(g) { intArrayOf(0, 0) }
+        // not every phone says how warm it is; its battery does
+        LaunchedEffect(g) { while (true) { val t = runCatching { app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) }.getOrNull() ?: 0; warm[1] = if (t >= 450) 3 else if (t >= 425) 2 else if (t >= 395) 1 else 0; g.heat = maxOf(warm[0], warm[1]); delay(20_000) } }
+        DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> warm[0] = s.coerceIn(0, 3); g.heat = maxOf(warm[0], warm[1]) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
         val airs = remember(g) { StreetAir(app).also { g.airs = it } }; DisposableEffect(airs) { onDispose { g.airs = null; airs.close() } }
         DisposableEffect(g) { onDispose { g.close(); StreetHorn.release(); StreetTools.release() } }
         // the weather there now, and the real buses of the lines that stop near by
@@ -150,7 +153,7 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
-        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
+        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
@@ -357,6 +360,8 @@ object StreetGame {
             pick(folk.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 13.sp, maxLines = 1) } }, set.folk) { set.people(it) }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
+            head({ PIcon("speed", Color.White, 20.dp) }, tr("Frame rate", "Kare hızı"), if (set.rate == 0) tr("Automatic", "Otomatik") else "${set.rate} fps")
+            pick(listOf(0, 30, 60).map { n -> n to { c -> Text(if (n == 0) tr("Auto", "Oto") else "$n", color = c, fontSize = 13.sp) } }, set.rate) { set.rate = it }
             val tones = listOf(tr("Natural", "Doğal"), tr("Film", "Film"), tr("Warm", "Sıcak"), tr("Vivid", "Canlı"), tr("Drawn", "Çizgi")); head({ PIcon("image", Color.White, 20.dp) }, tr("Style", "Tarz"), tones[set.tone])
             pick(tones.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 12.sp, maxLines = 1) } }, set.tone) { set.tone = it }
             val views = listOf(tr("Behind", "Arkadan"), tr("Own eyes", "Gözünden"), tr("From above", "İzometrik")); val seen = if (set.iso) 2 else if (set.first) 1 else 0; head({ PIcon("camera", Color.White, 20.dp) }, tr("View", "Görünüm"), views[seen])
