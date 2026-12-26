@@ -138,6 +138,8 @@ fun PowerampApp(
     // the song as just edited: the album art search uses its new tags at once (the library catches up after the media scan)
     var edited by remember { mutableStateOf<Track?>(null) }
     if (tagEdit && track != null) com.umutk.pulse.extras.music.TagEditDialog(edited?.takeIf { it.path == track.path } ?: track, onDone = { t -> edited = t; scope.launch { kotlinx.coroutines.delay(1500); com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }, onClose = { tagEdit = false }, panel = skinStyle.panel, ink = skinStyle.onBackdrop, accent = skinStyle.accent)
+    // a tap on the lyrics notification: the player with its own lyrics on the cover, not the full lyrics page
+    androidx.compose.runtime.LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.request) { if (com.umutk.pulse.extras.music.MusicNav.request == "lyrics") { tab = null; lyricsOpen = true; com.umutk.pulse.extras.music.MusicNav.request = null } }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = tab != null && !lyricsOpen) { tab = null }
     DisposableEffect(engine) {

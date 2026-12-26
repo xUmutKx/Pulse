@@ -95,6 +95,8 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
     fun openPlayer() { scope.launch { sheet.animateTo(0f, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, 0f, 1f))); libOpen = false } }
     fun dragBy(d: Float) { libOpen = true; scope.launch { sheet.snapTo((sheet.value + d).coerceIn(0f, sheetH)) } }
     fun release(v: Float) { if (sheet.value > sheetH * .22f || v > 1800f) openLib() else openPlayer() }
+    // a tap on the lyrics notification: the player with its own lyrics on the cover, not the full lyrics page
+    androidx.compose.runtime.LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.request) { if (com.umutk.pulse.extras.music.MusicNav.request == "lyrics") { page = 1; openPlayer(); com.umutk.pulse.extras.music.MusicNav.request = null } }
     androidx.activity.compose.BackHandler(enabled = page != 0) { page = 0 }
     androidx.activity.compose.BackHandler(enabled = page == 0 && libOpen && sheet.value >= sheetH - 1f) { openPlayer() }
     // pulled down: the library; pulled up on the open player: the lyrics (as before)

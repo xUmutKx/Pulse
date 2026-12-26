@@ -34,7 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
@@ -46,6 +47,7 @@ import androidx.compose.ui.zIndex
 import com.umutk.pulse.extras.cts.CtsTranslate
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -267,7 +269,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
     var pick by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(1f) }; var zx by remember { mutableStateOf(0f) }; var zy by remember { mutableStateOf(0f) }
-    var barX by remember { mutableStateOf(0f) }; var barY by remember { mutableStateOf(0f) }
+    val barY = remember { androidx.compose.animation.core.Animatable(0f) }; var barH by remember { mutableStateOf(0) }; var allH by remember { mutableStateOf(0) }; val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.activity.compose.BackHandler { if (pick) pick = false else onClose() }
     LaunchedEffect(bmp) {
         val l = withContext(Dispatchers.Default) { CtsLive.lines(ctx, bmp) }
@@ -281,7 +283,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         val r = withContext(Dispatchers.IO) { CtsLive.translateBlocks(l, to) }
         if (r == null) failed = true else { done = r.first; src = r.second }
     }
-    Box(Modifier.fillMaxSize().zIndex(4500f).pointerInput(Unit) { }) {
+    Box(Modifier.fillMaxSize().zIndex(4500f).onSizeChanged { allH = it.height }.pointerInput(Unit) { }) {
         // the picture itself, with each line painted over by its translation
         Canvas(Modifier.fillMaxSize()
             .pointerInput(Unit) {
@@ -326,7 +328,14 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         // a thin line of light runs while it reads and translates
         if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color.White, trackColor = Color.Transparent)
         // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
-        Column(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(barX.toInt(), barY.toInt()) }.pointerInput(Unit) { detectDragGestures { ch, d -> ch.consume(); barX += d.x; barY += d.y } }.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(0, barY.value.toInt()) }.onSizeChanged { barH = it.height }.pointerInput(Unit) {
+            // up and down only (sideways it went out of the screen), and let go it runs on and slows down, inside the screen
+            val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            detectVerticalDragGestures(onDragStart = { speed.resetTracking(); scope.launch { barY.stop() } }, onDragEnd = {
+                val v = speed.calculateVelocity().y; barY.updateBounds(-(allH - barH).coerceAtLeast(0).toFloat(), 0f)
+                scope.launch { barY.animateDecay(v, androidx.compose.animation.core.exponentialDecay(frictionMultiplier = 1.3f)) }
+            }) { ch, dy -> ch.consume(); speed.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, barY.value + dy)); scope.launch { barY.snapTo((barY.value + dy).coerceIn(-(allH - barH).coerceAtLeast(0).toFloat(), 0f)) } }
+        }.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
             if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {

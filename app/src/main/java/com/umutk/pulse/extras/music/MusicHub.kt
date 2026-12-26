@@ -177,9 +177,11 @@ private fun MusicHubBody(onBack: () -> Unit) {
             "eq" -> settingsOpen = true
         }
     }
-    // a tap on the lyrics notification: the lyrics of the other looks open here, the Material player takes its own request
+    // a tap on the lyrics notification: the players with lyrics of their own (Material, Poweramp, Spotify, BitChord) take the request themselves; the others get the page
+    val ownLyrics = look == MusicLook.MATERIAL || look == MusicLook.POWERAMP || look == MusicLook.SPOTIFY || look == MusicLook.BITCHORD
     androidx.compose.runtime.LaunchedEffect(MusicNav.request) {
-        if (MusicNav.request == "lyrics" && look != MusicLook.MATERIAL) { lyrics = true; MusicNav.request = null }
+        if (MusicNav.request == "lyrics" && ownLyrics) lyrics = false
+        else if (MusicNav.request == "lyrics") { lyrics = true; MusicNav.request = null }
         else if (MusicNav.request == "player" && look != MusicLook.MATERIAL) MusicNav.request = null
     }
     var granted by remember { mutableStateOf(MusicLibrary.hasPermission(ctx)) }

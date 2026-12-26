@@ -43,26 +43,28 @@ import kotlin.math.sin
 /**
  * Sing mode in Pulse's own player, as Apple Music's Sing (and the Sing for Android module) does it, on the sound while it plays:
  * a two-way slider, 0–50 % turns the voice down for singing along, 50–100 % turns the music down so the voice stays (a cappella).
- * The voice is taken from the middle of the stereo picture in the voice's band (about 140 Hz – 7 kHz): the bass, the cymbals and
+ * The voice is taken from the middle of the stereo picture, frequency by frequency ([VoiceCut]): the bass, the cymbals and
  * everything panned to the sides stay. Mono songs have no sides to keep, so there it only lowers the voice band. The key moves in
  * semitones (−6 … +6) through the player's pitch, the tempo stays.
  */
 object Karaoke {
     var on by mutableStateOf(false); private set
     /** 0 = no voice, .5 = as recorded, 1 = voice only. */
-    var mix by mutableFloatStateOf(.15f); private set
+    var mix by mutableFloatStateOf(0f); private set
     var semis by mutableIntStateOf(0); private set
     @Volatile private var version = 0
 
     fun load(c: android.content.Context) {
         val p = c.getSharedPreferences("karaoke", 0)
-        mix = p.getFloat("mix", .15f); mixA = mix; semis = p.getInt("semis", 0)
+        // the voice is off by default (it was only turned down, so it was still heard); a place chosen on the slider since then stays
+        if (!p.getBoolean("full", false)) p.edit().putBoolean("full", true).putFloat("mix", 0f).apply()
+        mix = p.getFloat("mix", 0f); mixA = mix; semis = p.getInt("semis", 0)
     }
     private fun save(c: android.content.Context) = c.getSharedPreferences("karaoke", 0).edit().putFloat("mix", mix).putInt("semis", semis).apply()
 
     // plain copies for the audio thread: reading Compose state there on every buffer cost time on the sound's own thread
     @Volatile private var onA = false
-    @Volatile private var mixA = .15f
+    @Volatile private var mixA = 0f
 
     fun setOn(c: android.content.Context, v: Boolean) { on = v; onA = v; applyPitch(c); version++ }
     fun setMix(c: android.content.Context, v: Float) { mix = v.coerceIn(0f, 1f); mixA = mix; save(c); version++ }
@@ -82,8 +84,7 @@ object Karaoke {
         // two biquads on the middle: a low-pass (the bass stays) and a high-pass (the air stays); the voice is what lies between
         private val lp = DoubleArray(5); private val hp = DoubleArray(5)
         private val lpS = DoubleArray(4); private val hpS = DoubleArray(4)
-        // the same split on the sides: a voice panned to one side (or its stereo echo) lives there too and was left behind, loud in one channel only
-        private val lpT = DoubleArray(4); private val hpT = DoubleArray(4)
+        private var cut: VoiceCut? = null; private var cutRate = 0; private var was = false
         private var seen = -1
         // the voice level follows the slider smoothly, so a drag never clicks
         private var gV = 1.0; private var gM = 1.0
@@ -112,12 +113,13 @@ object Karaoke {
             val out = replaceOutputBuffer(size)
             val saved = inputBuffer.order()
             inputBuffer.order(ByteOrder.nativeOrder())
-            if (!onA || ch < 1) { out.put(inputBuffer); inputBuffer.order(saved); out.flip(); return }
+            if (!onA || ch < 1) { was = false; out.put(inputBuffer); inputBuffer.order(saved); out.flip(); return }
             if (seen != version) { biquad(lp, 140.0, false); biquad(hp, 7000.0, true); seen = version }
+            if (ch >= 2 && (cut == null || cutRate != rate)) { cut = VoiceCut(rate); cutRate = rate; was = true } else if (!was) { was = true; cut?.clear() }
             val m = mixA.toDouble()
             // voice gain and music gain from the two-way slider
             // the end of the slider is a full stop: no voice at all
-            val tV = if (m < .04) 0.0 else if (m <= .5) (m * 2).pow(1.5) else 1.0
+            val tV = if (m < .06) 0.0 else if (m <= .5) ((m - .06) / .44).pow(1.5) else 1.0
             val tM = if (m >= .5) ((1 - m) * 2).pow(1.5) else 1.0
             val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
             val step = if (float) 4 else 2
@@ -125,16 +127,10 @@ object Karaoke {
             while (inputBuffer.remaining() >= frame) {
                 gV += (tV - gV) * .002; gM += (tM - gM) * .002
                 if (ch >= 2) {
-                    val l = if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0
-                    val r = if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0
-                    val mid = (l + r) * .5; val side = (l - r) * .5
-                    val low = run(lp, lpS, mid); val high = run(hp, hpS, mid)
-                    val voice = mid - low - high
-                    val mid2 = (low + high) * gM + voice * gV
-                    // the sides lose their voice band too, as far as the voice is turned down; the bass and the air at the sides stay
-                    val sLow = run(lp, lpT, side); val sHigh = run(hp, hpT, side)
-                    val side2 = (sLow + sHigh) * gM + (side - sLow - sHigh) * gM * gV
-                    put(out, mid2 + side2, float); put(out, mid2 - side2, float)
+                    // stereo: the voice is found by its frequencies in the middle of the picture (VoiceCut), so the music at the sides, the bass and the air stay whole
+                    val l = if (float) inputBuffer.getFloat() else inputBuffer.getShort() / 32768f
+                    val r = if (float) inputBuffer.getFloat() else inputBuffer.getShort() / 32768f
+                    val q = cut!!; q.push(l, r, gV.toFloat(), gM.toFloat()); put(out, q.l.toDouble(), float); put(out, q.r.toDouble(), float)
                     // channels past the first two pass as they are (read and written one by one: an array made for every sample, even an empty one
                     // for stereo, was 44 100 allocations a second and the garbage collector made the sound stutter)
                     var k = 2
@@ -155,7 +151,8 @@ object Karaoke {
             if (float) out.putFloat(c.toFloat()) else out.putShort((c * 32767).toInt().toShort())
         }
 
-        override fun onReset() { lpS.fill(0.0); hpS.fill(0.0); lpT.fill(0.0); hpT.fill(0.0); gV = 1.0; gM = 1.0 }
+        override fun onReset() { lpS.fill(0.0); hpS.fill(0.0); cut = null; was = false; gV = 1.0; gM = 1.0 }
+        override fun onFlush() { cut?.clear() }
     }
 }
 

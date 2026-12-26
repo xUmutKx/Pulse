@@ -2792,22 +2792,29 @@ fun CircleToSearchScreen(
             }
             // a double tap held and dragged up or down scrolls the app behind (the screen closes, scrolls and opens again on the new view);
             // a still photo has nothing behind it, so there it is left to the zoom
+            // (only a real double tap: the first a short tap that did not move, the second on the same spot, held a moment before it moves. Two quick strokes,
+            // a circle drawn again, set it off before: everything closed and came back)
             var lastTapUp by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+            var lastTapAt by remember { mutableStateOf(Offset.Zero) }
             val scrollBehind = if (uploadedImage == null && !ctsLand) Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    val second = down.uptimeMillis - lastTapUp < 320L
-                    var dy = 0f; var moving = false
+                    val second = down.uptimeMillis - lastTapUp < 260L && (down.position - lastTapAt).getDistance() < 28.dp.toPx()
+                    var dy = 0f; var moving = false; var far = 0f; var early = false; var upAt = down.uptimeMillis
                     do {
                         val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                        if (second && ev.changes.size == 1) {
+                        far = maxOf(far, (ch.position - down.position).getDistance()); upAt = ch.uptimeMillis
+                        if (ev.changes.size > 1) early = true
+                        // moved before it was held: a stroke, not this
+                        if (ch.uptimeMillis - down.uptimeMillis < 180L && far > 10.dp.toPx()) early = true
+                        if (second && !early && ev.changes.size == 1) {
                             dy += ch.position.y - ch.previousPosition.y
-                            if (!moving && kotlin.math.abs(dy) > 28.dp.toPx()) moving = true
+                            if (!moving && kotlin.math.abs(dy) > 44.dp.toPx() && kotlin.math.abs(dy) > 2f * kotlin.math.abs(ch.position.x - down.position.x)) moving = true
                             if (moving) ev.changes.forEach { it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
-                    lastTapUp = if (moving) 0L else android.os.SystemClock.uptimeMillis()
+                    lastTapUp = if (moving || far > 10.dp.toPx() || upAt - down.uptimeMillis > 220L) 0L else upAt; lastTapAt = down.position
                     if (moving) {
                         val svc = com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance
                         if (svc != null) { onClose(); svc.scrollBehindAndReopen(dy * 1.6f) }

@@ -100,6 +100,8 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     var dur by remember { mutableIntStateOf(0) }
     com.umutk.pulse.LaunchedVisible(cur, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 200L else 1000L) } }
     var page by remember { mutableIntStateOf(0) } // 0 player, 1 lyrics, 2 queue, 3 library
+    // a tap on the lyrics notification: the player with its own lyrics on the cover, not the full lyrics page
+    androidx.compose.runtime.LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.request) { if (com.umutk.pulse.extras.music.MusicNav.request == "lyrics") { page = 1; com.umutk.pulse.extras.music.MusicNav.request = null } }
     androidx.activity.compose.BackHandler(enabled = page != 0) { page = 0 }
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val white = Color.White
