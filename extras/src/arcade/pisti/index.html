@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pişti</title>
+<meta name="description" content="Pişti: the Turkish coffee house card game round a 3D table. Take the pile with its own rank or a jack, catch a lone card for a pişti, two or four players to 101.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script>
+<script id="rules">
+/* Pişti. Cards 0..51 are suit*13+rank: suits spade, heart, diamond, club; ranks ace, 2..10, jack, queen, king.
+   Everything here is plain data and plain functions, so that a game can be kept, taken up again, and played by a machine in all seats. */
+const Rules=(()=>{const JACK=10,rk=c=>c%13,worth=c=>c===35?3:c===40?2:rk(c)===0||rk(c)===JACK?1:0,sum=l=>l.reduce((a,c)=>a+worth(c),0);
+  const mix2=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;const q=a[i];a[i]=a[j];a[j]=q}return a};
+  const make=(n,goal)=>({n,goal,total:[0,0],rounds:[],dealer:n-1,hands:Array.from({length:n},()=>[]),deck:[],pile:[],dark:[],open:[],won:[[],[]],cross:[],over:true});
+  const side=(S,j)=>S.n===2?j:j&1;
+  /** A new round: four to the middle, the last of them face up and never a jack, then four to each. */
+  function deal(S,r=Math.random){S.dealer=(S.dealer+1)%S.n;S.deck=mix2(Array.from({length:52},(_,i)=>i),r);S.pile=S.deck.splice(0,4);while(rk(S.pile[3])===JACK){S.deck.splice(4+r()*(S.deck.length-4)|0,0,S.pile.pop());S.pile.push(S.deck.shift())}
+    S.dark=S.pile.slice(0,3);S.open=[S.pile[3]];S.cross=[];S.known=Array.from({length:S.n},()=>[]);S.won=[[],[]];S.bonus=[0,0];S.last=-1;S.turn=(S.dealer+1)%S.n;S.over=false;hand(S)}
+  function hand(S){S.hands=Array.from({length:S.n},()=>[]);for(let k=0;k<4;k++)for(let i=1;i<=S.n;i++)S.hands[(S.dealer+i)%S.n].push(S.deck.shift());S.deals=(S.deals||0)+1}
+  /** What [c] does to a pile: 0 nothing, 1 takes it, 10 or 20 a pişti. */
+  const does=(pile,c)=>{if(!pile.length)return 0;const top=pile[pile.length-1],same=rk(top)===rk(c);if(pile.length===1&&same)return rk(c)===JACK?20:10;return same||rk(c)===JACK?1:0};
+  function play(S,j,c){if(S.over||S.turn!==j)throw Error('turn');const h=S.hands[j],k=h.indexOf(c);if(k<0)throw Error('card');h.splice(k,1);const d=does(S.pile,c),e={j,c,take:d>0,pisti:d>1?d:0,cards:null,dealt:false,end:false};S.pile.push(c);S.open.push(c);
+    if(d){const s=side(S,j);e.cards=S.pile;S.won[s].push(...S.pile);if(d>1){S.bonus[s]+=d;S.cross.push(c)}S.last=j;if(S.dark.length){S.known[j]=S.dark;S.dark=[]}S.pile=[]}
+    S.turn=(j+1)%S.n;if(S.hands.every(h=>!h.length)){if(S.deck.length){hand(S);e.dealt=true}else{if(S.pile.length&&S.last>=0){e.rest=S.pile;S.won[side(S,S.last)].push(...S.pile);S.pile=[]}e.end=true;S.over=true;S.score=score(S);S.total=S.total.map((v,i)=>v+S.score[i].all);S.rounds.push(S.score.map(v=>v.all))}}return e}
+  function score(S){const n=S.won.map(w=>w.length);return S.won.map((w,i)=>{const most=n[i]>n[1-i]?3:0,pts=sum(w);return{cards:n[i],most,pts,bonus:S.bonus[i],all:most+pts+S.bonus[i]}})}
+  const done=S=>S.over&&S.total[0]!==S.total[1]&&Math.max(...S.total)>=S.goal;
+  /** What player [j] may know: the own hand, what lay open, how many the others hold. */
+  const view=(S,j)=>({n:S.n,me:j,hand:S.hands[j].slice(),count:S.hands.map(h=>h.length),open:S.open.slice(),known:S.known[j].slice(),dark:S.dark.length,pile:S.pile.map((c,i)=>i<S.dark.length?-1:c),deck:S.deck.length,won:S.won.map(w=>w.length)});
+
+  // ---------------------------------------------------------------- the machine: deals the unseen cards out many times and plays each hand to its end
+  const val=l=>{let v=0;for(const c of l)v+=worth(c)+.11;return v};
+  /** A quick and sensible card: a match, a jack for a pile worth it, else the rank that has mostly gone. */
+  function quick(h,pile,gone,r){let best=-1,bv=-1e9;const worthy=pile.length?val(pile):0;for(const c of h){const d=does(pile,c);let v;if(d>1)v=50+d;else if(d)v=rk(c)===JACK?(worthy>.5?6+worthy:-3):10+worthy;else v=gone[rk(c)]*1.2-worth(c)*2-(rk(c)===JACK?9:0)+(pile.length?-worthy*.2:0);v+=r()*.6;if(v>bv){bv=v;best=c}}return best}
+  function think(V,r=Math.random,N=70){const{n,me,hand}=V;if(hand.length===1)return hand[0];const seen=new Set([...hand,...V.open,...V.known]),un=[];for(let c=0;c<52;c++)if(!seen.has(c))un.push(c);const gone0=new Array(13).fill(0);for(const c of seen)gone0[rk(c)]++;const sd=j=>n===2?j:j&1,mine=sd(me),tot=new Map(hand.map(c=>[c,0])),same=new Map();
+    for(const c of hand){const k=rk(c);if(worth(c)<=(rk(c)===JACK?1:0)){if(same.has(k)){tot.delete(c)}else same.set(k,c)}}if(tot.size===1)return[...tot.keys()][0];
+    for(let t=0;t<N;t++){mix2(un,r);let q=0;const hs=V.count.map((m,j)=>j===me?hand:un.slice(q,q+=m)),dark=un.slice(q,q+V.dark),pile0=V.pile.map((c,i)=>c<0?dark[i]:c);
+      for(const c0 of tot.keys()){const h=hs.map(x=>x.slice()),gone=gone0.slice(),pile=pile0.slice();let v=0,last=-1,j=me,c=c0;for(;;){const d=does(pile,c),s=sd(j)===mine?1:-1;h[j].splice(h[j].indexOf(c),1);pile.push(c);if(j!==me)gone[rk(c)]++;if(d){v+=s*(val(pile)+(d>1?d:0));pile.length=0;last=j}j=(j+1)%n;if(!h[j].length)break;c=quick(h[j],pile,gone,r)}
+        if(!V.deck){if(last>=0)v+=(sd(last)===mine?1:-1)*val(pile)}else if(pile.length===1)v-=(4-gone[rk(pile[0])])*.35*(sd(j)===mine?-1:1);tot.set(c0,tot.get(c0)+v)}}
+    let b=null,bv=-1e9;for(const[c,v]of tot)if(v>bv){bv=v;b=c}return b}
+  return{make,deal,play,view,think,does,side,done,worth,score,rk,quick}})();
+</script>
+<script>
+'use strict';
+let S=null,IT={},ask=null,M4=[[2,101],[4,101],[2,151],[4,151]],who=[1,3,2];
+const chair=j=>S.n===2?[0,2][j]:j,name=j=>j===0?t('You','Sen'):FOLK[T.people[chair(j)].who2].name,team=s=>S.n===2?name(s):s?name(1)+' + '+name(3):t('You','Sen')+' + '+name(2);
+const mid=()=>T.tall?{x:.6,z:-1.8}:{x:0,z:-1.6},stock=()=>T.tall?{x:-5,z:-3.4}:{x:-6.2,z:-2.6},wonAt=s=>s?(T.tall?{x:5.2,z:-6.2}:{x:6.4,z:-4.6}):(T.tall?{x:5.4,z:1.7}:{x:8.2,z:.6});
+const pileAt=(c,i,dark)=>{const m=mid(),a=((c*37)%19-9)*.035;return dark?{x:m.x-1.15+i*.28,y:.05+i*.034,z:m.z-.2+i*.1,ry:a*.5,rx:0,rz:PI,s:1}:{x:m.x+((c*13)%7-3)*.09,y:.05+i*.034,z:m.z+((c*29)%7-3)*.07,ry:a,rx:0,rz:0,s:1}};
+/** Everything where the state of the game says it lies. */
+function lay(d=.36,o={}){const k=stock();S.deck.forEach((c,i)=>T.to(IT[c],{x:k.x,y:.05+(S.deck.length-1-i)*.033,z:k.z,ry:.12,rx:0,rz:PI,s:1},d));S.pile.forEach((c,i)=>T.to(IT[c],pileAt(c,i,i<S.dark.length),d));
+  S.won.forEach((l,s)=>{const w=wonAt(s);let n=0,x=0;for(const c of l){if(S.cross.includes(c))T.to(IT[c],{x:w.x+(x%4)*.5-.9,y:.05+x*.034,z:w.z-1.5-(x>>2)*.4,ry:PI/2+((c*7)%5-2)*.03,rx:0,rz:0,s:.82},d,0,1.2),x++;else T.to(IT[c],{x:w.x+((c*13)%5-2)*.05,y:.06+x*.034+n*.031,z:w.z,ry:((c*17)%9-4)*.03,rx:0,rz:PI,s:.82},d,(n%12)*.012,.9),n++}});
+  S.hands.forEach((h,j)=>{const l=h.map(c=>IT[c]);if(j===0)T.reach=fan(l,{low:16,w:T.tall?Math.min(96,innerWidth*.235):Math.min(84,innerHeight*.215),gap:.92,d,...o});else held(l,chair(j),{d,...o})})}
+function words(){for(let j=0;j<S.n;j++)if(j)T.name(chair(j),'<b>'+name(j)+'</b>',!S.over&&S.turn===j);const n=S.pile.length;if(n){const m=mid();T.tag('pile',''+n,m.x+(T.tall?2.4:2.6),.2,m.z-1.6)}else T.tag('pile',null);S.won.forEach((w,s)=>{const p=wonAt(s);if(w.length)T.tag('w'+s,ico('M7 4h10v16H7zM4 7v11',14)+' '+w.length,p.x,.4,p.z+1.9);else T.tag('w'+s,null)});
+  Kit.hud([[S.total[0],team(0)],[S.total[1],team(1)],[S.goal,t('to win','hedef')]])}
+function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{...stock(),y:.05,rz:PI})}
+const save=()=>{Kit.keep.g=S;Kit.save()};
+async function play(j,c){const n=S.pile.length,e=Rules.play(S,j,c),i=IT[c],tp=pileAt(c,n,false);save();i.hot=0;T.to(i,tp,.3,0,j?1.4:.5);T.tick();words();await T.wait(.36);
+  if(e.take){if(e.pisti){Kit.say(e.pisti===20?t('Double pişti  +20','Çift pişti  +20'):'Pişti  +10');Kit.tune(e.pisti===20?[523,659,784,1047,1319]:[523,659,784,1047],.08,.12);const m=mid();Bits.burst(e.pisti===20?60:34,m.x,.6,m.z,{c:0xffd060,f:1,v:7,s:.12,l:1.1,g:14});await T.wait(.75)}else await T.wait(.3);Kit.hiss(.16,1500,.12,500,'bandpass')}
+  if(e.take||e.rest)lay(.45);else if(!e.dealt)lay(.3);if(e.dealt){await T.wait(.35);deal()}words();if(e.dealt)await T.wait(.9);if(e.rest)await T.wait(.6)}
+function deal(){lay(.34,{wait:.07});for(let i=0;i<4;i++)setTimeout(()=>T.tick(),i*90)}
+async function run(){for(;;){if(!S.over){words();const j=S.turn;if(j===0&&!T.robot){lit(S.hands[0].map(c=>IT[c]),()=>true);const c=await new Promise(ok=>ask=ok);ask=null;lit(S.hands[0].map(c=>IT[c]));await play(0,c)}else{const a=performance.now(),c=Rules.think(Rules.view(S,j),Math.random,T.speed>4?16:130);await T.wait(Math.max(.05,.62+Math.random()*.3-(performance.now()-a)/1000));await play(j,c)}continue}
+    if(S.rounds.length&&!S.shown){await T.wait(.8);S.shown=1;save();const end=Rules.done(S),s=S.score,w=S.total[0]>S.total[1];if(end){const q=(Kit.keep.st=Kit.keep.st||{}),k=q[S.mode]||[0,0];q[S.mode]=[k[0]+(w?1:0),k[1]+1];Kit.keep.g=null;Kit.save();Kit.tune(w?[523,659,784,1047,1319]:[440,392,330],.12)}
+      const go=await T.sheet(end?(w?t('You win','Kazandın'):t('You lose','Kaybettin')):t('Round ','El ')+S.rounds.length,[team(0),team(1)],[{n:t('Cards','Kâğıt'),v:s.map(v=>v.cards+(v.most?' <b class="w">+3</b>':''))},{n:'A J '+suitIcon(3,13)+'2 '+suitIcon(2,13)+'10',v:s.map(v=>'+'+v.pts)},{n:'Pişti',v:s.map(v=>'+'+v.bonus)},{n:'<b>'+t('Round','El')+'</b>',v:s.map(v=>'<b>'+v.all+'</b>')}],S.total,{last:end});
+      if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
+    S.shown=0;Rules.deal(S);save();T.clear();table();lay(.01);S.hands.forEach(h=>h.forEach(c=>Object.assign(IT[c],{...stock(),y:1.5,ry:.1,rx:0,rz:PI,s:1,go:null,end:null})));for(const c of S.pile)Object.assign(IT[c],{...stock(),y:1.6,go:null,end:null});await T.wait(.25);lay(.4,{wait:.08});for(let i=0;i<5;i++)setTimeout(()=>T.tick(),i*110);words();await T.wait(1)}}
+function seats(n){T.people=n===2?[null,null,{who:1,who2:1}]:[null,{who:0,who2:0},{who:1,who2:1},{who:2,who2:2}]}
+function fresh(m){S=Rules.make(...M4[m]);S.mode=m;go()}
+function go(){seats(S.n);table();T.laid=()=>{lay(.01);words()};if(!S.over){lay(.01);words()}else words();run()}
+const touch=holder({cards:()=>ask&&S.hands[0].map(c=>IT[c]),may:()=>!!ask,play:i=>ask(i.face),back:()=>lay(.2)});
+T.kit({id:'pisti',name:'Pişti',about:t('Take the pile. Catch the lone card.','Yeri topla. Tek kâğıdı yakala.'),accent:'#ffc14d',dark:'#2a1405',back:'#140d08',
+  table:()=>({...Deck.sheet(),id:5,people:FOLK.slice(0,3),felt:0x1c6a44,rim:0x6a3a20,backA:'#8a2230',backB:'#4a0f1e',tea:[[10.2,4.6,6.2,5.2,0],[-9.6,-4.4,-6.3,-6.4,1]]}),
+  show(){seats(4);const l=[36,10,35,40,0,13];[[-1.6,-1,.3],[-.2,-.6,-.2],[1.3,-.9,.15]].forEach((p,i)=>T.add([23,10,49][i],{x:p[0],y:.05+i*.034,z:p[1],ry:p[2],rz:0}));for(let i=0;i<22;i++)T.add(0,{x:-5,y:.05+i*.033,z:-2.4,ry:.2});for(let j=1;j<4;j++)held([0,1,2,3].map(()=>T.add(0)),j,{d:.01});l.slice(0,4).forEach((c,i)=>T.add(c,{x:-1.4+i*1.35+(T.tall?0:1),y:.06+i*.036,z:(T.tall?5.6:4.4)+Math.abs(i-1.5)*.2,ry:-.22*(i-1.5),rz:0}))},
+  modes:()=>{const s=Kit.keep.st||{},l=M4.map(([n,g],i)=>[n+' '+t('players','kişi')+' · '+g,s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:(n===4?t('in pairs','eşli'):''),Kit.keep.g?1:i===0?2:1]);if(Kit.keep.g)l.unshift([t('Go on','Devam'),Kit.keep.g.total.join(' – '),2]);return l},
+  start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;T.over()},touch:(k,e)=>touch(k,e)});
+</script>
+</body>
+</html>
