@@ -72,13 +72,15 @@ internal object StreetCloset {
         fun kind(b: Int) { beast = b; set.beast = b; if (b >= 0) tab = 0 }
         fun fresh() { w = set.wear; who = set.who; beast = set.beast }
         LaunchedEffect(tab, w.gem, beast) { g.closet = if (beast < 0 && tab in 2..4 && !(tab == 4 && w.gem in 6..8)) 2 else 1 }; DisposableEffect(Unit) { onDispose { set.keep() } }
+        // whatever is chosen is kept by itself, a moment after
+        LaunchedEffect(w, who, beast) { kotlinx.coroutines.delay(300); set.keep() }
         androidx.activity.compose.BackHandler { g.dressUp(false) }
         val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         Column((if (wide) Modifier.align(Alignment.CenterEnd).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(10.dp).width(340.dp) else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp).widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight(.46f))
             .clip(RoundedCornerShape(26.dp)).background(Color(0xF2101214)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (t in 0..6) if (beast < 0 || t == 0) Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (tab == t) Color.White else line).clickable { tab = t }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { val c = if (tab == t) Color.Black else Color.White; when (t) { 0 -> PIcon("person", c, 20.dp); else -> MapGlyph(arrayOf("", "hanger", "facelook", "hairdo", "hatlook", "shirt", "trousers")[t], c, 20.dp) } }
-                Round(line, "shuffle") { chance(set); fresh() }; if (beast < 0) Box(Modifier.size(36.dp).clip(CircleShape).background(line).clickable { web = true }, contentAlignment = Alignment.Center) { MapGlyph("market", Color.White, 20.dp) }; Round(on, "check") { g.dressUp(false) } }
+                Round(line, "shuffle") { chance(set); fresh() }; if (beast < 0) Box(Modifier.size(36.dp).clip(CircleShape).background(line).clickable { web = true }, contentAlignment = Alignment.Center) { MapGlyph("market", Color.White, 20.dp) } }
             val lady = StreetPeople.woman(who); fun own(k: Int, v: Int) = if (v >= 0) v else StreetPeople.own(k, who)
             val hd = if (w.hairdo >= 0) w.hairdo else StreetPeople.hairdoOf(who); val near = w.copy(tall = 1f, weight = 0f, muscle = 0f)
             // what cannot be seen in a picture is left out of its name, so that it is not drawn again for nothing
@@ -112,7 +114,8 @@ internal object StreetCloset {
                         shots("w", g, SWear.WEAVES, w.weave.coerceAtLeast(0), .8f, { put(w.copy(weave = it)) }) { SPose(who, low.copy(weave = it), 3) }
                         shots("o", g, SWear.BOOTS, w.boots.coerceAtLeast(0), 1f, { put(w.copy(boots = it)) }) { SPose(who, low.copy(boots = it, print = 0, top = 0), 4) }
                         full("shoe") { Dots(SWear.SHOES.size, SWear.SHOES.indexOf(w.shoe), { put(w.copy(shoe = SWear.SHOES[it])) }) { SWear.SHOES[it] } }
-                        shots("k", g, SWear.BAGS, own(3, w.bag), .8f, { put(w.copy(bag = it)) }) { SPose(who, near.copy(bag = it), 5) } } } } }
+                        shots("k", g, SWear.BAGS, own(3, w.bag), .8f, { put(w.copy(bag = it)) }) { SPose(who, near.copy(bag = it), 5) } } } }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(on).clickable { set.keep(); g.dressUp(false) }.padding(vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) { PIcon("check", Color.White, 19.dp); Text(tr("Save", "Kaydet"), color = Color.White, fontSize = 15.sp) } }
         // the clothes shops of the web, paid with the game's money and put on
         if (web) with(StreetBuy) { DisposableEffect(Unit) { StreetStock.web(true); onDispose { StreetStock.web(false) } }; Counter(g, true) { web = false; fresh() } }
     }

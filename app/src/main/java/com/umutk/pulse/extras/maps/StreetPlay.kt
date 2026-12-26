@@ -32,13 +32,13 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** The hour, -1 for the clock's, -2 for an evening whose colours [mood] names (-1: another one each time); the sky (0 clear, 1 cloud, 2 rain, 3 snow, 4 fog, 5 storm), -1 for the weather there now, or -3 for one that keeps changing. */
     @Volatile var hour = sp.getFloat("sg_time", -2f); @Volatile var mood = sp.getInt("sg_mood", -1); @Volatile var sky = sp.getInt("sg_sky", -1); /** -1 by the weather, 0 summer, 1 between, 2 winter: what people have on. */ @Volatile var season = sp.getInt("sg_season", -1); @Volatile var first = sp.getBoolean("sg_first", false); @Volatile var crowd = sp.getFloat("sg_crowd", 1f)
     /** 0 by itself, 1 light, 2 full. */
-    @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", GOTH)
+    @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", FIRST)
     /** The animal the player is ([StreetBeasts]), -1 for a person. */ @Volatile var beast = sp.getInt("sg_beast", -1)
     /** The picture of an old game. */ @Volatile var old = sp.getBoolean("sg_old", false)
     /** Which of the hidden things were found. */ val found: MutableSet<Int> = java.util.Collections.synchronizedSet((sp.getString("sg_eggs", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.toMutableSet())
     /** What the player wears. */ @Volatile var wear = sp.getString("sg_wear", null)?.let { SWear.read(it) } ?: START
     init { // whoever never chose anybody gets the new first one
-        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0)) { who = GOTH; wear = START } }
+        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0)) { who = FIRST; wear = START } }
     val body get() = StreetBeasts.of(beast)
     /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp)
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }
@@ -49,7 +49,7 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** How far the picture had to be thinned out for this phone last time: hundredths of its dots, and a thousand for each step of less in the street. */
     var paced: Int get() = sp.getInt("sg_paced$quality", 0); set(v) { sp.edit().putInt("sg_paced$quality", v).apply() }
     fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putBoolean("sg_old", old).putString("sg_wear", wear.text()).apply()
-    companion object { /** Who one is before one has chosen: a goth girl, dressed for it. */ const val GOTH = StreetPeople.COUNT + 19; val START = SWear(0x141217, 0x141217) }
+    companion object { /** Who one is before one has chosen: a man in a brown jacket and jeans. */ const val FIRST = 48; val START = SWear(0x7C4C2A, 0x2F4870, weave = 2) }
 }
 
 /** Stands for the player's own clothes where a colour is asked for. */ private const val ME = 1 shl 28
