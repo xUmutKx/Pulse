@@ -5,8 +5,8 @@ import com.umutk.pulse.tr
 /** What can be done with a thing one looks at: bought off a shelf or out of a shop's window, eaten or drunk, cooked with, or worn. */
 internal object StreetTake {
     private fun set(s: String) = s.split(' ').toHashSet()
-    private val EAT = set("cereal choc candy chips loaf bagu bun simit pide borek baklava slice cake bigcake cookie lokum nuts snack croiss pome kiwi avocado olives apple orange tomato banana grape melon cheese feta ham sausage chicken egg icecream jar honey pickle fridge")
-    private val DRINK = set("milk juice bottle water soda cup glass"); private val BREW = set("kettle teaset tea coffeej"); private val COOK = set("pot pan pasta beans meat fish prawn"); private val SWEEP = set("hoover broom")
+    private val EAT = set("maron corn cotton mussel cereal choc candy chips loaf bagu bun simit pide borek baklava slice cake bigcake cookie lokum nuts snack croiss pome kiwi avocado olives apple orange tomato banana grape melon cheese feta ham sausage chicken egg icecream jar honey pickle fridge")
+    private val DRINK = set("salep milk juice bottle water soda cup glass"); private val BREW = set("kettle teaset tea coffeej"); private val COOK = set("pot pan pasta beans meat fish prawn"); private val SWEEP = set("hoover broom")
 
     /** What a thing is: its own name in the list of goods, or the shelf its picture belongs to. */
     fun sort(w: SWare): String = if (w.item == null) w.id else StreetMarket.stock.entries.firstOrNull { e -> !e.key.startsWith("*") && w.item in e.value }?.key ?: ""
