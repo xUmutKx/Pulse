@@ -359,7 +359,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("map", tr("Maps", "Haritalar"), listOf(
+    Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("Street view: a skateboard and a scooter, with tricks.", "Sokak görünümü: kaykay ve scooter, hareketleriyle."),
         tr("Street view: up on the roof of a tram or metro while it runs.", "Sokak görünümü: giden tramvayın, metronun üstüne çıkılıyor."),
         tr("Street view: picnics, ball games and cyclists in the parks.", "Sokak görünümü: parklarda piknik, top oynayanlar, bisikletliler."),
@@ -369,7 +369,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Street view: less memory, and less heat.", "Sokak görünümü: daha az bellek, daha az ısınma."),
         tr("The 3D map draws the same houses as the street view.", "3D harita, sokak görünümüyle aynı evleri çiziyor."),
     )),
-    Triple("grid", tr("Office", "Office"), listOf(
+    Triple("table", tr("Office", "Office"), listOf(
         tr("Excel: format painter, conditional formatting, tables, cell styles, filters, replace.", "Excel: biçim boyacısı, koşullu biçimlendirme, tablolar, hücre stilleri, filtreler, değiştirme."),
     )),
     Triple("play", "YTXTube", listOf(
@@ -380,7 +380,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The queue is pulled up with the finger, its songs are dragged.", "Sıra parmakla yukarı çekiliyor, şarkılar sürükleniyor."),
         tr("The lyrics notification opens the lyrics.", "Söz bildirimi doğrudan sözleri açıyor."),
     )),
-    Triple("contacts", tr("Contacts", "Kişiler"), listOf(
+    Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("Export and WhatsApp photos are at hand.", "Dışa aktarma ve WhatsApp fotoğrafları el altında."),
     )),
     Triple("weather", tr("Weather", "Hava durumu"), listOf(
