@@ -21,7 +21,7 @@ private val CHANNEL = Regex("""(?i)^https?://(?:www\.|m\.)?youtube\.com/(?:@|cha
 private val START = Regex("""[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?""")
 
 /** The place an address asks for ("t=90", "t=1m30s"), in milliseconds; 0 when it asks for none. */
-internal fun linkStart(url: String): Long { val m = START.find(url) ?: return 0L; fun n(i: Int) = m.groupValues[i].toLongOrNull() ?: 0L; return (n(1) * 3600 + n(2) * 60 + n(3)) * 1000 }
+internal fun linkStart(url: String): Long { val m = START.find(url) ?: return 0L; fun n(i: Int): Long { return m.groupValues[i].toLongOrNull() ?: 0L }; return (n(1) * 3600 + n(2) * 60 + n(3)) * 1000 }
 
 /**
  * A text whose web addresses are marked (underlined, in [linkColor]) and open when tapped: a YouTube address opens in YTXTube itself, any other in the browser.
