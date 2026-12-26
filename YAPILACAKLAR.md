@@ -2744,4 +2744,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: dokunulabilen duraklar, kalkış saatine göre toplu taşıma, rota resmi, tarihi semtler 3B
 - Game Hub: 101 Okey, Pişti, Batak, Yirmi Bir, Son Kaşık, Tepsi; Klavye düzeltmesi %60; Office PDF yazı seçme; karaoke
 - 🟡 Telefonda denenmedi: hepsi
-- Açık: thearcadeshelf oyunları (izin yok, sahibinin kararı), Voxel köylerinde gizli bodrum
+- Açık: thearcadeshelf oyunları (izin yok, sahibinin kararı)

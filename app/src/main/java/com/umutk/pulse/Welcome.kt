@@ -359,7 +359,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("map", tr("Maps", "Haritalar"), listOf(
+    Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("Street game: people move again, with a calmer walk and run.", "Sokak oyunu: insanlar yeniden hareket ediyor, yürüyüş ve koşu daha sakin."),
         tr("The further the stick, the faster: a stroll, a walk, a run.", "Joystick ne kadar itilirse o kadar hızlı: gezinti, yürüyüş, koşu."),
         tr("Smoother on phones that fall behind.", "Zorlanan telefonlarda daha akıcı."),
@@ -402,7 +402,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("Misspelt words are mended again.", "Yanlış yazılan kelimeler yeniden düzeltiliyor."),
     )),
-    Triple("file", "Office", listOf(
+    Triple("document", "Office", listOf(
         tr("PDF: select, highlight and share text; dark pages.", "PDF: yazı seçme, işaretleme ve paylaşma; koyu sayfalar."),
     )),
 )
