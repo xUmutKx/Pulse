@@ -472,7 +472,7 @@ internal object CoverArt {
 
     /** Kind of game and a mark for it, read from its name and description (for the web games you add, which say nothing else about themselves). */
     private val GUESS: List<Pair<List<String>, Pair<String, String>>> = listOf(
-        listOf("card", "poker", "solitaire", "blackjack", "kart", "iskambil") to ("CARDS" to "🃏"),
+        listOf("card", "poker", "solitaire", "blackjack", "kart", "iskambil", "okey") to ("CARDS" to "🃏"),
         listOf("chess", "satranç", "satranc") to ("STRATEGY" to "♟️"),
         listOf("race", "racing", "car", "drift", "kart", "road", "highway", "araba", "yarış", "yaris", "otoban") to ("RACING" to "🏎️"),
         listOf("space", "galaxy", "asteroid", "alien", "planet", "rocket", "nebula", "uzay", "gezegen", "roket") to ("3D" to "🚀"),
