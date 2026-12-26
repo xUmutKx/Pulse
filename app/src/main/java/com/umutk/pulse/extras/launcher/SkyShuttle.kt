@@ -227,6 +227,7 @@ internal fun SkyPanel(look: String, accent: Color) {
                         }
                         own.forEach { e -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).clickable { SkyFleet.panel = 100 + e.id }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(if (e.on) SkyFleet.COLOURS[e.colour % SkyFleet.COLOURS.size] else Color(0xFF46546A))); Text(e.name, color = if (e.on) ink else dim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).weight(1f)); PIcon("forward", dim, 12.dp) } }
+                        SpaceControls(ink, dim, accent)
                         Text(tr("New satellite", "Yeni uydu"), color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
                         var name by remember { mutableStateOf("") }; var col by remember { mutableIntStateOf(5) }
                         Name(name, tr("Name", "Ad")) { name = it }; Swatches(col) { col = it }

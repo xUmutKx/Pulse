@@ -248,7 +248,10 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     }
     // the weather outside, and the computer everything opens in
     Toggle(tr("Live weather", "Canlı hava"), "sky.wx")
-    if (DeskWeather.on()) Toggle(tr("Weather panel", "Hava paneli"), "sky.wxPanel", true)
+    if (DeskWeather.on()) {
+        Toggle(tr("Temperature in the sky", "Gökyüzünde sıcaklık"), "sky.wxPanel", true)
+        Choice(tr("Sky", "Gökyüzü"), "sky.wxShow", "live", listOf("live" to tr("Live", "Canlı"), "clear" to tr("Clear", "Açık"), "cloud" to tr("Clouds", "Bulutlu"), "rain" to tr("Rain", "Yağmur"), "storm" to tr("Storm", "Fırtına"), "snow" to tr("Snow", "Kar"), "fog" to tr("Fog", "Sis"), "bow" to tr("Rainbow", "Gökkuşağı")))
+    }
     Toggle(tr("Apps open in the floating computer", "Uygulamalar yüzen bilgisayarda açılsın"), "pc.all")
     Toggle(tr("Computer always in front", "Bilgisayar hep önde"), "pc.front", true)
     // space: the live wallpaper and the taskbar
@@ -258,6 +261,7 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
         Text(tr("Space wallpaper", "Uzay duvar kâğıdı"), color = ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).clickable { SpaceWallService.choose(ctx) }.padding(horizontal = 10.dp, vertical = 7.dp)) { com.umutk.pulse.PIcon("phone", ink, 16.dp) }
     }
+    if (SpaceKit.wall() || DeskSky.sat()) SpaceControls(ink, dim, d.accent)
     Toggle(tr("Space taskbar", "Uzay görev çubuğu"), "sky.bar")
     if (LauncherPrefs.lxOn("sky.bar", false)) {
         Box(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(6.dp)).spaceGlass(false))

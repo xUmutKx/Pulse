@@ -158,6 +158,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
     // the station: where it is and how near
     val shipAt = remember { floatArrayOf(w * .5f, h * .2f, 1f) }
     var clock by remember { mutableStateOf(0f) }
+    val stage = remember(lite) { BodyStage(!lite, if (lite) .6f else 1f) }
     var liftT by remember { mutableStateOf(-1f) }
     var holo by remember { mutableStateOf<Pair<Offset, Float>?>(null) }   // where it comes from, how far open (0..1)
     var holoTerm by remember { mutableStateOf(false) }
@@ -180,10 +181,10 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
         sats.forEach { val p = orbitPoint(it); it.x = p.x; it.y = p.y }
         var last = withFrameNanos { it }; var t = 0f; var launch: SatSys.Launch? = null; var phase = 0; var phaseT = 0f
         var target = Offset.Zero; var from = Offset.Zero
-        val gap = if (saving) 90_000_000L else if (lite) 60_000_000L else if (ultra) 15_000_000L else 30_000_000L
+        val gap = if (saving) 48_000_000L else if (lite) 30_000_000L else 14_000_000L
         while (true) {
             val now = withFrameNanos { it }
-            if (now - last < gap || (SpaceKit.idle() && SatSys.pending == null && SkyFleet.going == null && now - last < 120_000_000L)) continue
+            if (now - last < gap || (SpaceKit.idle() && SatSys.pending == null && SkyFleet.going == null && now - last < 30_000_000L)) continue
             val dt = ((now - last) / 1e9f).coerceAtMost(.1f); last = now; t += dt; clock = t
             // the station goes round over the desktop, nearer in front and farther behind
             if (ship) { val ph = t * .085f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .31f; shipAt[1] = h * .2f + sin(ph) * h * .075f; shipAt[2] = .86f + .26f * (sin(ph) + 1) / 2 }
@@ -238,6 +239,13 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                     }
                 }
             }
+            // the bodies, for the chip to draw
+            val dim = SatSys.bright() * night(); val gloss = if (LauncherPrefs.lxOn("sp.gloss", true)) 1f else 0f; val cam = SkyStage.Dials.f("sp.angle", 0f) * PI.toFloat() / 180f
+            stage.list = buildList {
+                if (ship) addAll(GlBodies.station(SkyBody.turn(.42f + sin(t * .05f) * .6f, .98f + sin(t * .037f) * .16f + cam, -.17f + sin(t * .031f) * .12f), shipAt[0], shipAt[1], u * 1.3f * shipAt[2] * SkyStage.Dials.f("sp.size", 1f), if (LauncherPrefs.lxOn("sp.panels", true)) sin(t * .03f) * .9f else 0f, dim, (t * 1.4f).toInt() % 2 == 0, gloss))
+                for (s in sats) add(GlBodies.Piece("sat${s.role % 5}", SkyBody.turn(.45f + sin(t * .11f + s.role) * .7f, .35f + sin(t * .08f + s.role * 2) * .22f + cam, s.roll * .0175f), s.x, s.y, u, lamp = s.role == 4 || (t * 1.5f + s.role).toInt() % 3 == 0, shade = dim, gloss = gloss,
+                    tint = if (kali) Color(0xFF5AA8FF) else if (s.extra >= 0) own.firstOrNull { it.id == s.extra }?.let { SkyFleet.COLOURS[it.colour % SkyFleet.COLOURS.size] } ?: accent else SatSys.colour() ?: SkyFleet.COLOURS[s.role % SkyFleet.COLOURS.size]))
+            }
             frame++
         }
     }
@@ -258,8 +266,6 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 val at = Offset(shipAt[0], shipAt[1])
                 for (s in sats) with(SkyFleet) { link(at, Offset(s.x, s.y), tintOf(s).copy(alpha = dim), clock + s.role * .37f, ultra) }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .16f * dim), Color.Transparent), at, 110 * u), 110 * u, at)
-                val z = u * 1.3f * shipAt[2]
-                translate(at.x, at.y) { scale(z, z, Offset.Zero) { with(SpaceArt) { station(24f + sin(clock * .05f) * 34f, 58f + sin(clock * .037f) * 9f, -10f + sin(clock * .031f) * 7f, (clock * 1.4f).toInt() % 2 == 0, level, 15f + sin(clock * .03f) * 25f, dim) } } }
             }
             if (liftT >= 0f) SkyFleet.going?.let { g -> with(SkyFleet) { launch(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f), u * 1.2f, SkyFleet.COLOURS[g.colour % SkyFleet.COLOURS.size], heavy) }
                 if (liftT > 4.2f) { val p = SkyFleet.place(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f)); val k = (liftT - 4.2f) / (SkyFleet.LAUNCH - 4.2f); translate(p.x, p.y - 30 * u) { scale(u * k, u, Offset.Zero) { with(DeskSky) { satellite(accent, 0f, k, true, 0f, kali) } } } } }
@@ -272,16 +278,14 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                     beam(at + Offset(0f, 14 * u), to, tint, dim, heavy, (s.since * 8f) % 1f)
                 }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .22f * dim), Color.Transparent), at, 46 * u), 46 * u, at)
-                val lampOn = if (s.role == 4 && s.extra < 0) true else (clock * 1.5f + s.role).toInt() % 3 == 0; val shine = (clock * .3f + s.role * .17f) % 1f
-                translate(s.x, s.y) { scale(u, u, Offset.Zero) { if (s.extra < 0) with(SpaceArt) { sat(s.role, tint, s.roll, shine, lampOn, clock, level, kali) } else with(DeskSky) { satellite(tint, s.roll, shine, lampOn, 0f, kali) } } }
                 drawCircle(tint.copy(alpha = dim), 3f * u, at + Offset(0f, -26 * u))
                 // the security one keeps its light on all the time
                 if (s.role == 4 && s.extra < 0) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .75f), Color.Transparent), at + Offset(0f, -26 * u), 13 * u), 13 * u, at + Offset(0f, -26 * u))
-                if (dim < 1f) drawCircle(Color.Black.copy(alpha = (1f - dim) * .45f), 40 * u, at)
                 if (s.note.isNotEmpty()) label(s.note, at + Offset(0f, 34 * u), u, tint)
             }
             holo?.let { (start, k) -> hologram(start, k, if (holoTerm && kali) Color(0xFF37FF8B) else Color(0xFF52C8FF), holoTerm && kali) }
         }
+        GlView(stage, Modifier.fillMaxSize(), false)
         // what each does when it is tapped
         for (s in sats) Box(Modifier.offset { frame; IntOffset((s.x - 36 * u).toInt(), (s.y - 26 * u).toInt()) }.size(with(dens) { (72 * u).toDp() }, with(dens) { (52 * u).toDp() }).pointerInput(s) {
             detectTapGestures(

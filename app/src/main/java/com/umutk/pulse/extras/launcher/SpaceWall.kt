@@ -76,7 +76,7 @@ internal object SpaceKit {
     @Volatile var touched = android.os.SystemClock.uptimeMillis()
     fun idle() = android.os.SystemClock.uptimeMillis() - touched > 45_000
     /** Milliseconds between two pictures. */
-    fun gap(c: Context, level: Int): Long = if (idle() || SatSys.saving(c)) 160L else when (level) { 0 -> 90L; 1 -> 33L; else -> 16L }
+    fun gap(c: Context, level: Int): Long = if (SatSys.saving(c)) 50L else if (idle()) 33L else if (level == 0) 33L else 16L
 }
 
 /** One screen of space: the sky as a picture, the Earth that turns on it, the station and the satellites going round. */
@@ -142,30 +142,16 @@ internal class SpaceScene(private val ctx: Context, val w: Int, val h: Int, val 
     }
 }
 
-/** The space wallpaper of a Linux desktop. It rests while something covers the desktop. */
+/** The space wallpaper of a Linux desktop, with the weather in it. It rests while something covers the desktop. */
 @Composable
 internal fun SpaceBackground(look: String) {
-    val ctx = LocalContext.current
-    val level = SpaceKit.level(ctx); val glow = SpaceKit.theme().glow
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02040A))) {
-        val w = constraints.maxWidth; val h = constraints.maxHeight
-        if (w <= 0 || h <= 0) return@BoxWithConstraints
-        var scene by remember(w, h, level, glow) { mutableStateOf<SpaceScene?>(null) }
-        var t by remember { mutableFloatStateOf((System.currentTimeMillis() % 3_600_000L) / 1000f) }
-        LaunchedEffect(w, h, level, glow) { scene = withContext(Dispatchers.Default) { runCatching { SpaceScene(ctx, w, h, level, glow) }.getOrNull() } }
-        val covered = LauncherSession.startOpen || DesktopWindows.list.any { it.max && !it.min && LinuxDesk.shows(it, look) }
-        val s = scene
-        LaunchedVisible(s, covered) {
-            if (s == null || covered) return@LaunchedVisible
-            var last = withFrameNanos { it }
-            while (true) {
-                delay((SpaceKit.gap(ctx, level) - 6).coerceAtLeast(1)); val now = withFrameNanos { it }
-                t += ((now - last) / 1e9f).coerceAtMost(.25f); last = now
-                withContext(Dispatchers.Default) { s.spin(t) }
-            }
-        }
-        val flying = DeskSky.on(look) && DeskSky.sat(); val own = SatSys.colour()
-        if (s != null) Canvas(Modifier.fillMaxSize()) { with(s) { scene(t, !(flying && SkyFleet.station()), !flying) { own ?: SkyFleet.COLOURS[it] } } }
+    val ctx = LocalContext.current; val level = SpaceKit.level(ctx); val glow = SpaceKit.theme().glow; var bad by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Color(0xFF02040A))) {
+        if (bad) { SpacePicture(); return@Box }
+        val stage = remember(level, glow) { SkyStage(ctx.applicationContext, true, level, glow) }; val wx = rememberWx()
+        val flying = DeskSky.on(look) && DeskSky.sat(); val own = SatSys.colour(); val station = SkyFleet.station()
+        androidx.compose.runtime.SideEffect { stage.wx = wx; stage.station = station && !flying; stage.crew = !flying; stage.tint = own }
+        GlView(stage, Modifier.fillMaxSize(), true, deskCovered(look)) { bad = true }
     }
 }
 
@@ -173,23 +159,13 @@ internal fun SpaceBackground(look: String) {
 class SpaceWallService : WallpaperService() {
     override fun onCreateEngine(): Engine = E()
     private inner class E : Engine() {
-        private var thread: HandlerThread? = null; private var h: Handler? = null
-        private var scene: SpaceScene? = null; private var seen = false
-        private val born = android.os.SystemClock.uptimeMillis() - System.currentTimeMillis() % 3_600_000L
-        private val tick = object : Runnable { override fun run() { if (!seen) return; frame(); h?.postDelayed(this, if (SatSys.saving(this@SpaceWallService)) 160L else when (scene?.level) { 0 -> 80L; 2 -> 12L; else -> 28L }) } }
-        override fun onCreate(holder: SurfaceHolder) { super.onCreate(holder); LauncherPrefs.load(this@SpaceWallService); thread = HandlerThread("space").also { it.start(); h = Handler(it.looper) } }
+        private var loop: GlLoop? = null; private var seen = false
+        override fun onCreate(holder: SurfaceHolder) { super.onCreate(holder); LauncherPrefs.load(this@SpaceWallService); holder.setFormat(android.graphics.PixelFormat.RGBA_8888) }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { super.onSurfaceChanged(holder, format, width, height)
-            h?.post { scene = runCatching { SpaceScene(this@SpaceWallService, width, height, SpaceKit.level(this@SpaceWallService), SpaceKit.theme().glow) }.getOrNull(); frame() } }
-        override fun onVisibilityChanged(v: Boolean) { seen = v; h?.removeCallbacks(tick); if (v) h?.post(tick) }
-        override fun onSurfaceDestroyed(holder: SurfaceHolder) { seen = false; h?.removeCallbacks(tick); super.onSurfaceDestroyed(holder) }
-        override fun onDestroy() { seen = false; thread?.quitSafely(); super.onDestroy() }
-        private fun frame() {
-            val s = scene ?: return; val t = (android.os.SystemClock.uptimeMillis() - born) / 1000f
-            s.spin(t)
-            val c = runCatching { if (android.os.Build.VERSION.SDK_INT >= 26) surfaceHolder.lockHardwareCanvas() else surfaceHolder.lockCanvas() }.getOrNull() ?: return
-            try { CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(c.width.toFloat(), c.height.toFloat())) { with(s) { scene(t, true, true) { SkyFleet.COLOURS[it] } } } }
-            finally { runCatching { surfaceHolder.unlockCanvasAndPost(c) } }
-        }
+            loop?.end(true); loop = GlLoop(holder, SkyStage(applicationContext, true, SpaceKit.level(this@SpaceWallService), SpaceKit.theme().glow), width, height).also { it.wake(seen) } }
+        override fun onVisibilityChanged(v: Boolean) { seen = v; loop?.wake(v) }
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) { seen = false; loop?.end(true); loop = null; super.onSurfaceDestroyed(holder) }
+        override fun onDestroy() { loop?.end(false); loop = null; super.onDestroy() }
     }
     companion object {
         /** The system's own screen to look at it and set it. */
@@ -219,7 +195,7 @@ internal fun Modifier.spaceGlass(top: Boolean, round: Dp = 0.dp): Modifier {
     var t by remember { mutableFloatStateOf(3f) }
     val open = remember { Animatable(0f) }
     LaunchedEffect(Unit) { open.animateTo(1f, tween(if (level == 0) 250 else 800)) }
-    if (level > 0) LaunchedVisible(level) { while (true) { delay(if (SpaceKit.idle() || SatSys.saving(ctx)) 400L else if (level == 2) 33L else 66L); t += if (level == 2) .033f else .066f } }
+    if (level > 0) LaunchedVisible(level) { while (true) { val gap = if (SatSys.saving(ctx)) 200L else if (SpaceKit.idle()) 66L else if (level == 2) 16L else 33L; delay(gap); t += gap / 1000f } }
     return this.drawWithCache {
         val rr = androidx.compose.ui.geometry.CornerRadius(round.toPx())
         val dots = List(if (level == 0) 26 else 60) { i -> val r = kotlin.random.Random(i * 31 + 7); Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) }
@@ -251,7 +227,7 @@ internal fun Modifier.spaceGlass(top: Boolean, round: Dp = 0.dp): Modifier {
 internal fun Modifier.spacePad(active: Boolean): Modifier {
     val c = SpaceKit.theme().glow; val level = SpaceKit.level(LocalContext.current)
     var a by remember { mutableFloatStateOf(0f) }
-    if (active && level > 0) LaunchedVisible(Unit) { while (true) { delay(if (SpaceKit.idle()) 400L else 50L); a = (a + 5f) % 360f } }
+    if (active && level > 0) LaunchedVisible(Unit) { while (true) { val gap = if (SpaceKit.idle()) 66L else 16L; delay(gap); a = (a + gap * .1f) % 360f } }
     return drawBehind {
         val r = size.minDimension * .47f; val o = Offset(size.width / 2, size.height / 2)
         drawCircle(Brush.radialGradient(listOf(c.copy(alpha = if (active) .5f else .2f), Color.Transparent), o, r * 1.15f), r * 1.15f, o)
