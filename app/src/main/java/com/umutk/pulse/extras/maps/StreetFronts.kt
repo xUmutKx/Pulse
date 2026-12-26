@@ -106,11 +106,37 @@ SoHo cast iron|E4DFD2,C9CBC6,D8CFBC|F2EEE2|5|0|4|0|2|3|2|0|2.3
 New York limestone|CFC6B2,C2B8A2|E8E0CC|6|0|3|0|3|1|2|2|2.2
 New York loft|9A5A44,7E4A3A|C9BFA8|3|0|3|0|1|4|2|1|2.9
 San Francisco gable|BFD4D0,E8C9B0,C9B8D8,E9E2B8|FAF8F2|5|2|2|0|4|1|2|0|2.1
-San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
+San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2
+Boulevard cream|E3D9C1,DACFB5|F2ECDF|6|0|7|3|6|4|2|0|2.1
+Boulevard pearl|D9D5CA,CDC9BE|EDEAE2|6|0|2|3|6|2|2|0|2.2
+Boulevard corner|E6DDC9,D6CBB4|F3EEE2|1|6|4|3|6|3|2|0|2.3
+Rivoli arches|DCCFB3,D3C5A7|EDE4D0|1|0|1|3|6|4|0|0|2.0
+Marais townhouse|CBBC9E,D5C9AF|E8DFCB|1|0|5|0|6|1|2|2|2.4
+Marais plaster|EFE7D4,E2D6BC,DCCDB0|F5F0E3|5|0|0|0|6|0|2|0|2.1
+Marais brick and stone|A65F48,97543F|EADFC8|1|0|3|0|6|1|2|1|2.5
+Montmartre white|F0EBDF,E9E1CF|D8CCB4|5|0|5|0|0|0|2|0|2.2
+Montmartre rose|E3B8A4,DDAE9A|F3E8DA|5|0|5|0|6|0|2|0|2.1
+Montmartre green|B9C7B0,A9BAA4|F0EBDD|5|0|1|1|6|4|2|0|2.0
+Latin quarter|D8C8A6,CBBA97|EFE6D2|1|0|1|1|6|0|2|0|1.9
+Saint-Germain|E9E1CE,DED4BD|F6F1E6|2|0|7|1|6|4|2|0|2.2
+Butte brick|B4694C,A65D43|E9DCC2|4|2|6|0|6|4|2|1|2.4
+Bastille|C9B08A,BFA57F|EADFC6|5|0|0|0|6|0|2|0|2.3
+Guimard|D3CDB4,BFC3A6|8E9A7C|1|6|4|2|6|2|2|2|2.3
+Lavirotte|C8A98A,B99A7C|7C9A92|1|2|3|2|6|2|2|1|2.4
+Passy|E8E0CF,D6CEBC|FAF6EC|2|2|2|3|6|3|2|0|2.4
+Étoile|DFD6C6,D3C9B7|F4EFE4|6|3|7|3|6|3|2|0|2.3
+Thirties terrace|E7E3D8,D9D3C5|B9B2A2|3|3|0|5|5|4|1|0|2.8
+Red estate|A85A40,9A4F38|DCCDB2|3|1|6|2|4|4|1|1|2.6
+Studio glass|DDD7C9,CFC8B8|5F6468|3|0|8|0|5|3|1|0|3.0
+Passage|D1C2A4,C5B595|4E5F58|1|0|4|0|6|1|2|0|2.2
+Canal|BFB39A,CFC4AD|E9E1D0|4|0|6|0|0|0|2|2|2.4
+Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
     val ALL: List<Design> by lazy { SOURCE.lines().map { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }; Design(p[0], p[1].split(',').map { it.toInt(16) }.toIntArray(), p[2].toInt(16), n(3), n(4), n(5), n(6), n(7), n(8), n(9), n(10), p[11].toFloat()) } }
 
     /** How many of them are Istanbul's; the others belong to old towns elsewhere. */
     const val HOME = 50
+    /** Where those of Paris begin: twenty-four of them. */
+    const val PARIS = 84
     /** Where fronts like these stand from corner to corner: 2 tall apartment houses, 1 lower and older ones, 0 elsewhere. */
     fun quarter(lat: Double, lon: Double): Int = when {
         lat in 41.0215..41.0630 && lon in 28.9660..29.0130 -> 2
@@ -122,7 +148,7 @@ San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
         else -> if (town(lat, lon) != null) 2 else 0 }
     /** An old town elsewhere: its middle, how far it goes (km) and the designs, from and to, its houses have. */
     private class Town(val lat: Double, val lon: Double, val km: Double, val from: Int, val to: Int)
-    private val TOWNS = listOf(Town(51.5125, -.128, 6.5, 50, 59), Town(48.8600, 2.342, 6.0, 60, 65), Town(48.2085, 16.371, 4.0, 66, 69), Town(50.0850, 14.424, 3.5, 66, 69), Town(47.4985, 19.060, 3.5, 66, 69), Town(52.5250, 13.410, 4.5, 66, 69), Town(48.1380, 11.575, 2.5, 66, 69), Town(50.0610, 19.938, 2.0, 66, 69),
+    private val TOWNS = listOf(Town(51.5125, -.128, 6.5, 50, 59), Town(48.8600, 2.342, 6.8, 84, 107), Town(48.2085, 16.371, 4.0, 66, 69), Town(50.0850, 14.424, 3.5, 66, 69), Town(47.4985, 19.060, 3.5, 66, 69), Town(52.5250, 13.410, 4.5, 66, 69), Town(48.1380, 11.575, 2.5, 66, 69), Town(50.0610, 19.938, 2.0, 66, 69),
         Town(52.3715, 4.893, 3.0, 70, 71), Town(50.8470, 4.353, 2.5, 60, 65), Town(41.8980, 12.480, 3.5, 72, 73), Town(43.7700, 11.255, 2.0, 72, 73), Town(45.4650, 9.190, 3.0, 72, 75), Town(38.7140, -9.139, 2.5, 74, 75), Town(41.3900, 2.166, 3.5, 74, 75), Town(40.4170, -3.703, 3.0, 72, 75),
         Town(55.9500, -3.195, 2.5, 55, 58), Town(53.3440, -6.262, 2.5, 50, 55), Town(53.4800, -2.243, 1.8, 50, 58), Town(45.7600, 4.835, 2.0, 60, 65), Town(43.2960, 5.375, 2.0, 60, 65), Town(55.6800, 12.575, 2.5, 66, 71), Town(59.3260, 18.070, 2.5, 66, 69), Town(37.9750, 23.728, 1.5, 72, 74),
         Town(40.7330, -73.990, 4.2, 76, 81), Town(40.7860, -73.968, 3.6, 76, 81), Town(40.6820, -73.975, 3.6, 76, 80), Town(42.3530, -71.072, 2.5, 76, 80), Town(39.9500, -75.160, 2.5, 76, 80), Town(41.8900, -87.632, 3.0, 78, 81), Town(38.9080, -77.035, 3.0, 76, 80), Town(37.7830, -122.425, 5.0, 82, 83),
@@ -130,7 +156,7 @@ San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
     private fun town(lat: Double, lon: Double): Town? = TOWNS.firstOrNull { val y = (lat - it.lat) * 110.5; val x = (lon - it.lon) * 111.3 * kotlin.math.cos(Math.toRadians(lat)); x * x + y * y < it.km * it.km }
     fun abroad(lat: Double, lon: Double) = town(lat, lon) != null
     /** The design of a house at [x], [y] of an old town elsewhere, where terraces of one kind are common, or as in Istanbul. */
-    fun pick(x: Float, y: Float, s: Int, lat: Double, lon: Double): Int { val t = town(lat, lon) ?: return pick(x, y, s); val n = t.to - t.from + 1; val q = StreetShapes.mix(floor(x / 55f).toInt() * 7 + 5, floor(y / 55f).toInt()); return t.from + (if (q % 5 < 2) q / 5 % n else StreetShapes.mix(s, 77) % n) }
+    fun pick(x: Float, y: Float, s: Int, lat: Double, lon: Double): Int { val t = town(lat, lon) ?: return pick(x, y, s); val n = t.to - t.from + 1; val q = StreetShapes.mix(floor(x / 55f).toInt() * 7 + 5, floor(y / 55f).toInt()); if (t.from == PARIS) { if (q % 11 == 0) return PARIS + q / 11 % n; val a = floor(x / 9f).toInt(); val b = floor(y / 9f).toInt(); return PARIS + Math.floorMod(a * 5 + b * 7 + StreetShapes.mix(s, 77) % 3 * 8, n) }; return t.from + (if (q % 5 < 2) q / 5 % n else StreetShapes.mix(s, 77) % n) }
     /** The design of a house at [x], [y]: a whole block is one terrace now and then, else each has its own. */
     fun pick(x: Float, y: Float, s: Int): Int { val q = StreetShapes.mix(floor(x / 70f).toInt() * 7 + 3, floor(y / 70f).toInt()); return if (q % 5 == 0) q / 5 % HOME else StreetShapes.mix(s, 77) % HOME }
 
@@ -141,7 +167,7 @@ San Francisco bays|E6E0D2,D4DCE0,EFD9C0|FAF8F2|5|2|1|0|2|0|2|0|2.2"""
     val PALACE by lazy { ALL.indexOfFirst { it.name == "Teşvikiye palace" } }
     fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.seed % d.walls.size] }
     fun style(b: SBuilding) = style(ALL[b.front])
-    private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84)
+    private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84, 108)
     /** The design [n] further on among those of the same town, so a street keeps to its own country. */
     private fun beside(front: Int, n: Int): Design { val i = KINDS.indexOfLast { it <= front }; val a = KINDS[i]; return ALL[a + (front - a + n) % (KINDS[i + 1] - a)] }
     /** The houses side by side in a wall of length [l]. */

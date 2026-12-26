@@ -368,7 +368,7 @@ internal object StreetMarks {
     /** The doors of a great building standing at [mx], [my]: its halls are as large as its body. */
     fun gates(m: SFamed, mx: Float, my: Float): List<SDoor> { val g = GATES[m.name] ?: return emptyList(); val q = m.solid.filter { it.size == 4 }.maxByOrNull { it[2] * it[3] } ?: return emptyList(); val p = FloatArray(8); for (i in 0..3) { val x = q[0] + (if (i == 1 || i == 2) q[2] else -q[2]); val y = q[1] + (if (i > 1) q[3] else -q[3]); p[i * 2] = mx + m.ex(x, y); p[i * 2 + 1] = my + m.ey(x, y) }
         val holy = "Cami" in m.name || m.name == "Ayasofya"; val b = SBuilding(p, if (holy) "mosque" else "home", m.name, 18f, 3, m.name.hashCode() and 0xffffff, if (holy) emptyMap() else mapOf("historic" to "palace")); return (0 until g.size / 4).map { i -> SDoor(b, b.kind, m.name, 0, i.toFloat(), 2f, mx + m.ex(g[i * 4], g[i * 4 + 1]), my + m.ey(g[i * 4], g[i * 4 + 1]), m.ex(g[i * 4 + 2], g[i * 4 + 3]), m.ey(g[i * 4 + 2], g[i * 4 + 3])) } }
-    val all: List<SFamed> by lazy { made + StreetBridges.all + StreetYali.all + StreetHaydar.all }
+    val all: List<SFamed> by lazy { made + StreetParis.all + StreetBridges.all + StreetYali.all + StreetHaydar.all }
 
     /** The castle of 1452 on the slope: three great towers, the walls between them down to the shore, each part at the height of its own ground. */
     private val hisar: SFamed by lazy { val w = floatArrayOf(-99f, -98f, -81f, -54f, -85f, -15f, -76f, 72f, -82f, 100f, -56f, 106f, -40f, 89f, -34f, 96f, -28f, 93f, -35f, 31f, -24f, 13f, -4f, -2f, -4f, -116f, -64f, -102f, -87f, -108f, -99f, -98f)

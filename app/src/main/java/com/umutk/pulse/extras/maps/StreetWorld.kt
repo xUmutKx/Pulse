@@ -123,9 +123,11 @@ internal object StreetWorld {
             when (e.optString("type")) { "node" -> out += Thing(t, floatArrayOf(((e.getDouble("lon") - lon0) * kx).toFloat(), ((e.getDouble("lat") - lat0) * ky).toFloat()), true, id * 4)
                 "way" -> line(e.optJSONArray("geometry")).let { if (it.size >= 4) out += Thing(t, it, false, id * 4 + 1) }
                 // a wood or a park in several pieces: its outer lines joined end to end
-                else -> { val l = e.optJSONArray("members") ?: continue; val left = ArrayList<FloatArray>(); for (j in 0 until l.length()) { val m = l.getJSONObject(j); if (m.optString("role") != "inner") line(m.optJSONArray("geometry")).let { if (it.size >= 4) left += it } }; var k = 0
+                else -> { val l = e.optJSONArray("members") ?: continue; var k = 0; val water = t["natural"] == "water" || t["waterway"] == "riverbank"
+                    // (and what lies dry within the water: the islands of a river)
+                    for (hole in if (water) 0..1 else 0..0) { val left = ArrayList<FloatArray>(); for (j in 0 until l.length()) { val m = l.getJSONObject(j); if ((m.optString("role") == "inner") == (hole == 1)) line(m.optJSONArray("geometry")).let { if (it.size >= 4) left += it } }
                     while (left.isNotEmpty()) { var p = left.removeAt(left.size - 1); var more = true; while (more && hypot(p[0] - p[p.size - 2], p[1] - p[p.size - 1]) > .1f) { more = false; val x = p[p.size - 2]; val y = p[p.size - 1]; for (q in left) { val n = q.size; if (hypot(q[0] - x, q[1] - y) < .1f) p = p + q.copyOfRange(2, n) else if (hypot(q[n - 2] - x, q[n - 1] - y) < .1f) p = p + FloatArray(n - 2) { h -> q[n - 4 - h / 2 * 2 + h % 2] } else continue; left.remove(q); more = true; break } }
-                        if (p.size >= 6 && hypot(p[0] - p[p.size - 2], p[1] - p[p.size - 1]) < .1f) out += Thing(t, p, false, id * 4 + 2 + (k++).toLong() * (1L shl 50)) } } } }
+                        if (p.size >= 6 && hypot(p[0] - p[p.size - 2], p[1] - p[p.size - 1]) < .1f) out += Thing(if (hole == 1) mapOf("natural" to "island") else t, p, false, id * 4 + 2 + (k++).toLong() * (1L shl 50)) } } } } }
         return out }
 
     /** The full map of a place came after the town had to be built without it. */
@@ -265,11 +267,13 @@ internal object StreetWorld {
         for (g in land) if (g.k == "water" && g.t.s("class") in setOf("ocean", "lake", "river")) { val r = g.r; val n = r.size / 2
             for (i in 0 until n) { val j = (i + 1) % n; val dx = r[j * 2] - r[i * 2]; val dy = r[j * 2 + 1] - r[i * 2 + 1]; val l = hypot(dx, dy); if (l < .3f || StreetShapes.dist(cx, cy, r[i * 2], r[i * 2 + 1], r[j * 2], r[j * 2 + 1]) > 700f || max(abs(r[i * 2] - cx), abs(r[i * 2 + 1] - cy)) > 898 && max(abs(r[j * 2] - cx), abs(r[j * 2 + 1] - cy)) > 898) continue
                 val ux = dx / l; val uy = dy / l; val o = 5.5f; val x0 = r[i * 2] - ux; val y0 = r[i * 2 + 1] - uy; val x1 = r[j * 2] + ux; val y1 = r[j * 2 + 1] + uy; val q = floatArrayOf(x0, y0, x0 + uy * o, y0 - ux * o, x1 + uy * o, y1 - ux * o, x1, y1); put4(ground, q, 0xCDBFA8, K.SLAB); soil.fill(q, G.NONE) } }
-        fun rank(g: Land) = when (g.k) { "water" -> 2; "island" -> 3; "pitch", "parking", "fuel", "playground", "swimming_pool" -> 4; "yard", "work" -> 0; else -> 1 }
-        for (g in land.sortedWith(compareBy<Land> { rank(it) }.thenByDescending { it.a.area })) { val r = g.r; fun lie(c: Int, k: Float, grows: Int, z: Int) { ground.fill(r, 0f, c, k); soil.fill(r, grows); use.fill(r, z) }
+        val dry = land.filter { it.k == "island" }
+        fun rank(g: Land) = when (g.k) { "water" -> 2; "island" -> 3; "pitch", "parking", "fuel", "playground", "swimming_pool" -> 4; "yard", "work" -> if (dry.any { it.a.has(g.r[0], g.r[1]) }) 4 else 0; else -> if (dry.any { it.a.has(g.r[0], g.r[1]) }) 4 else 1 }
+        val ranks = java.util.IdentityHashMap<Land, Int>(); for (g in land) ranks[g] = rank(g)
+        for (g in land.sortedWith(compareBy<Land> { ranks[it] ?: 1 }.thenByDescending { it.a.area })) { val r = g.r; fun lie(c: Int, k: Float, grows: Int, z: Int) { ground.fill(r, 0f, c, k); soil.fill(r, grows); use.fill(r, z) }
             when (g.k) { "water" -> { lie(0x2F6E8E, K.SEA, G.NONE, Z.WATER)
                     // a shore this broken can leave a gap in the cut-up surface: whole squares of water close it
-                    if (g.a.area > 20_000) { val q = 24f; var wx = max(floor(g.a.x0 / q) * q, hills.ox); while (wx < min(g.a.x1, hills.x1) - q) { var wy = max(floor(g.a.y0 / q) * q, hills.oy); var from = Float.NaN; while (wy < min(g.a.y1, hills.y1)) { val on = wy < min(g.a.y1, hills.y1) - q && (0..2).all { i -> (0..2).all { j -> g.a.has(wx + q * i / 2, wy + q * j / 2) } }; if (on && from.isNaN()) from = wy; if (!on && !from.isNaN()) { ground.flat(wx, from, wx + q, wy, 0f, 0x2F6E8E, K.SEA); from = Float.NaN }; wy += q }; wx += q } }
+                    if (g.a.area > 20_000) { val q = 24f; var wx = max(floor(g.a.x0 / q) * q, hills.ox); while (wx < min(g.a.x1, hills.x1) - q) { var wy = max(floor(g.a.y0 / q) * q, hills.oy); var from = Float.NaN; while (wy < min(g.a.y1, hills.y1)) { val on = wy < min(g.a.y1, hills.y1) - q && (0..2).all { i -> (0..2).all { j -> val x = wx + q * i / 2; val y = wy + q * j / 2; g.a.has(x, y) && dry.none { it.a.has(x, y) } } }; if (on && from.isNaN()) from = wy; if (!on && !from.isNaN()) { ground.flat(wx, from, wx + q, wy, 0f, 0x2F6E8E, K.SEA); from = Float.NaN }; wy += q }; wx += q } }
                      full.fill(r, 1); if (g.t.s("class") == "ocean") sea = true; shores += r; waters += g.a }
                 "island" -> { lie(0xA39F93, K.EARTH, G.WEEDS, Z.TOWN); full.fill(r, 0); isles += g.a }; "beach" -> { lie(0xD9C79C, K.SAND, G.NONE, Z.BEACH); beaches += g.a }
                 "parking" -> { lie(0x6A6C70, K.ASPHALT, G.NONE, Z.CARS); full.fill(r, 1) }; "fuel" -> { lie(0x8A8C8E, K.ASPHALT, G.NONE, Z.CARS); full.fill(r, 1) }; "wood" -> { lie(0x5E7A42, K.GRASS, G.WOOD, Z.WOOD); lay.fill(r, 2); woods += g.a }
@@ -758,7 +762,7 @@ internal object StreetWorld {
 
     /** What a house wears on top: 0 flat, 1 sloping on every side, 2 a ridge between two gables. The map's own word comes first; else a quarter mostly keeps to one sort and some houses do as they like. */
     private fun roofSort(b: SBuilding): Int { if (b.kind == "mall" || b.kind == "mosque" || b.kind == "church" || b.area > 900 || b.area < 24 || b.height > 34) return 0; val l = longest(b); val box = b.area / (l[4] * l[5]).coerceAtLeast(1f) > .84f; val ok = box || b.p.size <= 24 && b.has(b.mx, b.my); if (!ok) return 0
-        if (b.front >= 0 && StreetFronts.flat(b)) return 0; b.modern?.let { if (b.tags["roof:shape"] == null || it.top == 1 || it.top == 2) return if (it.top == 3) (if (box && b.seed % 4 == 0) 2 else 1) else 0 }; when (b.tags["roof:shape"]) { "flat" -> return 0; "gabled", "gambrel", "saltbox" -> return if (box) 2 else 1; "hipped", "half-hipped", "pyramidal", "mansard" -> return 1 }
+        if (StreetMansard.on(b)) return 0; if (b.front >= 0 && StreetFronts.flat(b)) return 0; b.modern?.let { if (b.tags["roof:shape"] == null || it.top == 1 || it.top == 2) return if (it.top == 3) (if (box && b.seed % 4 == 0) 2 else 1) else 0 }; when (b.tags["roof:shape"]) { "flat" -> return 0; "gabled", "gambrel", "saltbox" -> return if (box) 2 else 1; "hipped", "half-hipped", "pyramidal", "mansard" -> return 1 }
         val two = if (box && b.seed / 3 % 5 > 2) 2 else 1; if (b.old) return if (b.seed / 29 % 9 == 0) 0 else two
         val quarter = mix(floor(b.mx / 90f).toInt() + zone, floor(b.my / 90f).toInt() - zone); val flat = if (b.levels > 5) 85 else intArrayOf(72, 48, 34, 60)[quarter % 4]; return if (b.seed / 7 % 100 < flat) 0 else two }
     private val TERRACED = setOf("shop", "restaurant", "cafe", "hotel", "market", "pharmacy", "office")
@@ -796,7 +800,7 @@ internal object StreetWorld {
     private var fumes = ArrayList<FloatArray>(); private var peoples = ArrayList<FloatArray>()
     private var zone = 0; const val SIGNS = 128; private val LOW = setOf("shed", "garage", "garages", "barn", "stable", "greenhouse", "industrial", "warehouse", "service", "hut", "kiosk", "house", "detached", "bungalow", "farm", "cabin")
     /** The box round a house along its longest wall: middle, direction, length, width. */
-    private fun longest(b: SBuilding): FloatArray { var ux = 1f; var uy = 0f; var best = 0f; val n = b.p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; val dx = b.p[j * 2] - b.p[i * 2]; val dy = b.p[j * 2 + 1] - b.p[i * 2 + 1]; val l = hypot(dx, dy); if (l > best) { best = l; ux = dx / l; uy = dy / l } }
+    internal fun longest(b: SBuilding): FloatArray { var ux = 1f; var uy = 0f; var best = 0f; val n = b.p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; val dx = b.p[j * 2] - b.p[i * 2]; val dy = b.p[j * 2 + 1] - b.p[i * 2 + 1]; val l = hypot(dx, dy); if (l > best) { best = l; ux = dx / l; uy = dy / l } }
         var a0 = 1e9f; var a1 = -1e9f; var b0 = 1e9f; var b1 = -1e9f; for (i in 0 until n) { val a = b.p[i * 2] * ux + b.p[i * 2 + 1] * uy; val c = -b.p[i * 2] * uy + b.p[i * 2 + 1] * ux; a0 = min(a0, a); a1 = max(a1, a); b0 = min(b0, c); b1 = max(b1, c) }; val a = (a0 + a1) / 2; val c = (b0 + b1) / 2; return floatArrayOf(a * ux - c * uy, a * uy + c * ux, ux, uy, a1 - a0, b1 - b0) }
     private val BODY = intArrayOf(0xE9E6DF, 0xF0EEE9, 0xE4D9C4, 0xE9E6DF, 0xD8B79A, 0xDCDAD5, 0xE6CFA9, 0xC9826A, 0xCFD6D6, 0xF0EEE9, 0xE8C9A0, 0xB9A58C, 0xDDB9A8, 0xD2D7DC)
     private fun body(s: Int, k: String) = when (k) { "mosque", "church" -> 0xDDD6C4; "hospital" -> 0xE9EEF0; "school" -> intArrayOf(0xE8D9B8, 0xDDE3E6, 0xE5C3A0)[s % 3]; "mall" -> 0x8F959B; "office" -> intArrayOf(0xC9CED2, 0xE4E2DC, 0x9FA8B0)[s % 3]; else -> BODY[s % BODY.size] }
@@ -812,7 +816,7 @@ internal object StreetWorld {
     private fun raise(b: SBuilding, m: SMesh, doors: List<SDoor>, walls: SWalls, free: (Float, Float) -> Boolean, near: Boolean, sea: Boolean, extra: SMesh, fine: Boolean = near) {
         val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; val accent = if (b.old) (if (sortOf(s) < 2 && s / 5 % 3 == 0) 0x4E3B2E else 0xE6E1D6) else b.modern?.accent ?: ACCENT[style(b, false) shr 4 and 3]
         if (b.kind == "roof") { m.fill(b.p, h, 0xD9DCDD, K.PANEL); for (i in 0 until n) { val j = (i + 1) % n; m.wall(b.p[i * 2], b.p[i * 2 + 1], b.p[j * 2], b.p[j * 2 + 1], h - .5f, h, 0xC23A2A); m.post(b.p[i * 2], b.p[i * 2 + 1], .12f, 0f, h, 0xC9CDD0); walls.box(b.p[i * 2], b.p[i * 2 + 1], .3f, .3f) }; return }
-        val shops = doors.any { it.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") }; val gf = min(h, if (b.kind == "mall") 4.6f else if (shops) 3.55f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church"; var on = m; val sort = roofSort(b)
+        val shops = doors.any { it.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") }; val gf = min(h, if (b.kind == "mall") 4.6f else if (shops) 3.55f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church"; var on = m; val sort = roofSort(b); val steep = sort == 0 && StreetMansard.fits(b)
         for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; walls.add(x0, y0, x1, y1)
             val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; val nx = uy; val ny = -ux
             fun px(a: Float, o: Float) = x0 + ux * a + nx * o
@@ -828,7 +832,7 @@ internal object StreetWorld {
                 if (d.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") || d.w > 3f) front(d, a, e, gf, ::px, ::py, ux, uy, nx, ny, m, walls, free, near, ::face, ::slab) else entrance(d, a, e, gf, c, accent, m, ux, uy, ::px, ::py, ::face, ::slab) }
             ground(cur, l)
             // the floors above
-            if (parts != null) { var room = 0f; while (room < 3.2f && free(px(l / 2, room + .4f), py(l / 2, room + .4f))) room += .4f; for (p in parts) StreetFronts.raise(p, m, extra, gf, h, fl, ::px, ::py, room, looks && near, fine, sort == 0) }
+            if (parts != null) { var room = 0f; while (room < 3.2f && free(px(l / 2, room + .4f), py(l / 2, room + .4f))) room += .4f; for (p in parts) StreetFronts.raise(p, m, extra, gf, h, fl, ::px, ::py, room, looks && near, fine, sort == 0 && !steep) }
             else if (h > gf + .3f) { m.style = st; face(0f, l, 0f, gf, h, c, if (low || (!out && l < 8)) K.PLASTER else K.FACADE, u0, u0 + cells, 1f, 1f + fl + .1f); m.style = 255; on = extra
                 if (near && out && !plain) slab(0f, l, 0f, .06f, gf - .08f, gf + .06f, if (b.kind == "mall") 0x3C4046 else accent, K.PLASTER)
                 val fh = (h - gf) / (fl + .1f)
@@ -860,6 +864,7 @@ internal object StreetWorld {
         // the roof
         val long = longest(b)
         if (sort > 0) roof(b, sort, m, if (near) extra else null)
+        else if (steep) StreetMansard.lay(b, m, if (near) extra else null)
         else if (!plain) { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, K.ROOF); m.style = 255; b.modern?.let { StreetModern.top(it, b, long, m, near) }; if (b.modern == null || b.modern!!.top == 0) clutter(b, long, extra.takeIf { near } ?: return)
             if (near && b.kind == "home" && b.area > 70 && b.has(b.mx, b.my)) when (s % 4) { 0 -> { m.box(b.mx, b.my, 2.6f, 2.6f, h, h + 2.3f, c, K.PLASTER) }   // the stairs come out
                 1 -> { val x = b.mx; val y = b.my; m.quad(x - 1f, y - .7f, h + .3f, x + 1f, y - .7f, h + .3f, x + 1f, y + .7f, h + 1.2f, x - 1f, y + .7f, h + 1.2f, 0x1C2A40, K.GLASS); m.limb(x - 1.1f, y + .85f, h + 1.35f, x + 1.1f, y + .85f, h + 1.36f, .28f, .28f, .28f, .28f, 8, 0xD9DCDD, K.PANEL); for (e in floatArrayOf(-.9f, .9f)) { m.post(x + e, y + .85f, .03f, h, h + 1.12f, 0x6E7276, K.FLAT, 4); m.post(x + e, y - .68f, .03f, h, h + .32f, 0x6E7276, K.FLAT, 4) } } }   // a sun heater
@@ -876,10 +881,11 @@ internal object StreetWorld {
 
     /** A house seen from afar: the same walls, windows and colours as [raise] gives it, and a plain roof. */
     private fun shape(b: SBuilding, m: SMesh) { val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; if (b.kind == "roof") { m.fill(b.p, h, 0xD9DCDD, K.PANEL); return }; val gf = min(h, if (b.kind == "mall") 4.6f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church" || b.kind == "glass"
+        val steep = StreetMansard.fits(b)
         for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; val cells = max(1, (l / (b.modern?.cell ?: 2.95f)).toInt()); val u0 = (mix(s, i) % 90) * 12f; val low = l < 2.3f || h < 2.7f || plain; m.style = style(b, !b.old && b.modern == null && (b.kind == "home" || b.kind == "hotel") && l > 5.5f && h > 6f && s / 5 % 3 != 0)
-            if (b.front >= 0 && h > gf + .3f && !low) { for (p in StreetFronts.parts(b, i, l)) { val ax = x0 + (x1 - x0) * p.a / l; val ay = y0 + (y1 - y0) * p.a / l; val bx = x0 + (x1 - x0) * p.e / l; val by = y0 + (y1 - y0) * p.e / l; m.wall(ax, ay, bx, by, 0f, gf, if (p.d.stone > 0) p.d.trim else p.color, K.PLASTER); m.style = p.style; m.wall(ax, ay, bx, by, gf, h + .5f, p.color, K.FACADE, p.u, p.u + p.cells, 1f, 1f + fl + .1f); m.style = 255 } }
+            if (b.front >= 0 && h > gf + .3f && !low) { for (p in StreetFronts.parts(b, i, l)) { val ax = x0 + (x1 - x0) * p.a / l; val ay = y0 + (y1 - y0) * p.a / l; val bx = x0 + (x1 - x0) * p.e / l; val by = y0 + (y1 - y0) * p.e / l; m.wall(ax, ay, bx, by, 0f, gf, if (p.d.stone > 0) p.d.trim else p.color, K.PLASTER); m.style = p.style; m.wall(ax, ay, bx, by, gf, if (steep) h else h + .5f, p.color, K.FACADE, p.u, p.u + p.cells, 1f, 1f + fl + .1f); m.style = 255 } }
             else if (h > gf + .3f && !low) { m.wall(x0, y0, x1, y1, 0f, gf, c, K.PLASTER); m.wall(x0, y0, x1, y1, gf, h + (if (h > 5f) .5f else 0f), c, K.FACADE, u0, u0 + cells, 1f, 1f + fl + .1f) } else m.wall(x0, y0, x1, y1, 0f, h, c, if (low) K.PLASTER else K.FACADE, u0, u0 + cells, 0f, 1f); m.style = 255 }
-        val sort = roofSort(b); if (sort > 0) roof(b, sort, m, null)
+        val sort = roofSort(b); if (sort > 0) roof(b, sort, m, null) else if (StreetMansard.fits(b)) StreetMansard.lay(b, m, null)
         else { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, if (plain) K.PLASTER else K.ROOF); m.style = 255; b.modern?.let { if (it.top in 1..2 || it.top == 5) StreetModern.top(it, b, longest(b), m, false) } }
         if (b.kind == "mosque" && b.area > 60f) { val q = min(sqrt(b.area) * .36f, 12f); m.ball(b.mx, b.my, h + q * .2f, q, q, q, 0x6F8088, K.PANEL, 10, 4, .5f); val x = b.p[0] + (b.p[0] - b.mx) * .05f; val y = b.p[1] + (b.p[1] - b.my) * .05f; m.limb(x, y, 0f, x, y, h + 17, 1f, 1f, .8f, .8f, 7, 0xE4DECD, K.PLASTER, false); m.limb(x, y, h + 17, x, y, h + 21.5f, .95f, .95f, .02f, .02f, 7, 0x5C6E78, K.PANEL, false) } }
 
