@@ -192,6 +192,7 @@ object DesktopWindows {
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
     val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId), KaliConf.theme(), LinuxMix.of(lookId), LinuxMix.accentOf(lookId)) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
+        val dw = maxWidth.value; val dh = maxHeight.value; androidx.compose.runtime.SideEffect { DistroKit.areaW = dw; DistroKit.areaH = dh }
         if (Plasma.on(lookId)) PlasmaOverview(lookId)
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
         // cancelled that touch, so a tap on a window behind did not always bring it up

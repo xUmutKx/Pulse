@@ -127,6 +127,23 @@ internal object LinuxEnv {
             |    eval "${'$'}_t() { su -c \"${'$'}_t \${'$'}{*:+\${'$'}(printf '%q ' \"\${'$'}@\")}\"; }"
             |  done
             |fi
+            |# the package managers of the other distributions, for hands used to them; an installed one of the same name wins
+            |_pk() { local v="${'$'}1"; shift; case "${'$'}v" in
+            |  install|in|add|localinstall) pkg install "${'$'}@" ;;
+            |  remove|rm|erase|del|autoremove|uninstall) pkg uninstall "${'$'}@" ;;
+            |  search|se) pkg search "${'$'}@" ;;
+            |  update|upgrade|up|dup|dist-upgrade|refresh|check-update) pkg upgrade "${'$'}@" ;;
+            |  list|installed) pkg list-installed ;;
+            |  info|show|if) pkg show "${'$'}@" ;;
+            |  *) pkg help ;; esac; }
+            |_pac() { local v="${'$'}1"; shift; case "${'$'}v" in
+            |  -Ss*) _pk search "${'$'}@" ;; -Si*|-Qi*) _pk info "${'$'}@" ;; -Sc*) pkg clean ;;
+            |  -S*u*) _pk upgrade ;; -S*) _pk install "${'$'}@" ;; -R*) _pk remove "${'$'}@" ;; -Q*) _pk list ;; *) pkg help ;; esac; }
+            |_nix() { case "${'$'}1" in -iA|-i) shift; _pk install "${'$'}{@##*.}" ;; -e) shift; _pk remove "${'$'}@" ;; -u) _pk upgrade ;; -q*) _pk list ;; *) pkg help ;; esac; }
+            |_parrot() { _pk upgrade; }
+            |for _t in dnf:_pk yum:_pk zypper:_pk apk:_pk nala:_pk pamac:_pk eopkg:_pk pacman:_pac yay:_pac paru:_pac nix-env:_nix parrot-upgrade:_parrot; do
+            |  command -v "${'$'}{_t%%:*}" >/dev/null 2>&1 || alias "${'$'}{_t%%:*}=${'$'}{_t##*:}"
+            |done
             |unset _t
             |""".trimMargin()
         if (!rc.isFile || rc.readText() != body) rc.writeText(body)

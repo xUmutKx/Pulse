@@ -204,6 +204,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "win:pc") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.VirtualPcScreen()
         (id == "linux:deck") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.CommandDeck()
         (id == "linux:mix") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxMixCenter()
+        (id == "linux:distro") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DistroCenter()
         (id == "linux:edit") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxTextEditor()
         (id == "linux:disk") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxDiskUsage()
         (id == "linux:shot") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxScreenshot()

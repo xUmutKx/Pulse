@@ -197,7 +197,7 @@ fun LinuxMixCenter(start: Int = 0) {
     val k = lxKit(); val ctx = LocalContext.current; var tab by remember { mutableIntStateOf(start) }
     fun open(route: String, title: String) { if (LauncherPrefs.windowedApps && LauncherPrefs.look in LINUX_LOOKS) DesktopWindows.open(route, title) else openDesktopItem(ctx, "pulse:x:$route", LauncherPrefs.look) }
     LxBody(k) {
-        LxTabs(k, listOf(tr("Desktops", "Masaüstleri"), tr("Dress", "Giysi"), tr("Tools", "Araçlar"), tr("Library", "Kitaplık")), tab) { tab = it }
+        LxTabs(k, listOf(tr("Desktops", "Masaüstleri"), tr("Dress", "Giysi"), tr("3D", "3B"), tr("Tools", "Araçlar"), tr("Library", "Kitaplık")), tab) { tab = it }
         when (tab) {
             0 -> { val now = LinuxMix.now()
                 BoxWithConstraints(Modifier.fillMaxSize()) { val n = (maxWidth / 170.dp).toInt().coerceIn(2, 5)
@@ -208,7 +208,8 @@ fun LinuxMixCenter(start: Int = 0) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(m.name, color = k.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(when (m.desk) { "kde" -> "KDE Plasma"; "gnome" -> "GNOME"; "cinnamon" -> if (m.id == "lubuntu") "LXQt" else if (m.id == "zorin") "Zorin" else "Cinnamon"; else -> "Xfce" }, color = k.sub, fontSize = 11.sp) }; if (on) PIcon("check", k.accent, 18.dp) }
                             } }; repeat(n - row.size) { Spacer(Modifier.weight(1f)) } } } } } }
             1 -> MixDress(k, ::open)
-            2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
+            2 -> Mix3D(k, ::open)
+            3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
                 LinuxMix.HUB.forEach { s -> Text(tr(s.en, s.trName), color = k.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                     s.tools.chunked(4).forEach { r -> Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { r.forEach { t ->
                         Column(Modifier.weight(1f).clip(k.shape).background(k.panel).clickable { open(t.route, tr(t.en, t.trName)) }.padding(vertical = 11.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { PIcon(t.icon, k.accent, 26.dp); Text(tr(t.en, t.trName), color = k.text, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
@@ -226,7 +227,6 @@ private fun MixDress(k: LxKit, open: (String, String) -> Unit) { val ctx = Local
     @Composable fun Go(icon: String, name: String, route: String) = Row(Modifier.fillMaxWidth().clip(k.shape).clickable { open(route, name) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { PIcon(icon, k.accent, 20.dp); Text(name, color = k.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).weight(1f)); PIcon("chevron", k.sub, 13.dp) }
     val lite = LauncherPrefs.lxOn("lite", false)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
-        Head(tr("Graphics", "Grafik")); Pick(listOf("full" to "Full", "lite" to "Lite"), if (lite) "lite" else "full") { v -> LauncherPrefs.setLx(ctx, "lite", v == "lite"); if (v == "lite") { LauncherPrefs.linuxGlass = false; LauncherPrefs.save(ctx) }; LinuxWalls.rev++ }
         Head(tr("Desktop environment", "Masaüstü ortamı")); Pick(lxDesks(distro(look)), lxDesk(distro(look))) { setLxDesk(ctx, distro(look), it) }
         if (m != null) { Head(tr("Colour", "Renk")); val sel = LinuxMix.accent(m)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) { (listOf(m.accent) + LinuxMix.ACCENTS.map { Color(it) }.filter { it != m.accent }).forEach { c -> Box(Modifier.size(32.dp).clip(CircleShape).background(c).border(if (c == sel) 3.dp else 0.dp, if (c == sel) Color.White else Color.Transparent, CircleShape).clickable { LauncherPrefs.setLx(ctx, "mix.accent.$look", if (c == m.accent) "" else (c.toArgb().toLong() and 0xFFFFFFFFL).toString()) }) } }
@@ -237,7 +237,7 @@ private fun MixDress(k: LxKit, open: (String, String) -> Unit) { val ctx = Local
         Flip(tr("Window animations", "Pencere animasyonları"), LauncherPrefs.lxOn("kde.anim", true) && !lite) { LauncherPrefs.setLx(ctx, "kde.anim", it) }
         Flip(tr("Space taskbar", "Uzay görev çubuğu"), LauncherPrefs.lxOn("sky.bar", false)) { LauncherPrefs.setLx(ctx, "sky.bar", it) }
         Flip(tr("Matrix rain", "Matrix yağmuru"), LauncherPrefs.lxOn("matrix", false)) { LauncherPrefs.setLx(ctx, "matrix", it) }
-        Head(tr("More", "Dahası")); Go("laptop", "Panel", "linux:settings:panel"); Go("pointer", tr("Cursor", "İmleç"), "page:pointer"); Go("image", tr("Wallpaper", "Duvar kâğıdı"), "linux:settings:desk"); Go("terminal", tr("Terminal colours", "Uçbirim renkleri"), "linux:settings:term"); Spacer(Modifier.padding(8.dp))
+        Head(tr("More", "Dahası")); Go("sparkle", tr("Features of the distribution", "Dağıtımın özellikleri"), "linux:distro"); Go("laptop", "Panel", "linux:settings:panel"); Go("pointer", tr("Cursor", "İmleç"), "page:pointer"); Go("image", tr("Wallpaper", "Duvar kâğıdı"), "linux:settings:desk"); Go("terminal", tr("Terminal colours", "Uçbirim renkleri"), "linux:settings:term"); Spacer(Modifier.padding(8.dp))
     } }
 
 /** Every program the desktops offer in one list: what opens at once, what is installed and what can be put in. */

@@ -73,6 +73,7 @@ internal object DeskPointer {
     fun theme(look: String): String {
         val t = LauncherPrefs.lxStr("cur.theme", "auto")
         if (t != "auto") return t
+        if (look in LINUX_LOOKS && LinuxMix.of(look)?.id == "mix") return "space"
         return when { look == "kali" && !kaliXfce() -> "breeze"; look in LINUX_LOOKS -> "adwaita"; else -> "aero" }
     }
     fun size() = LauncherPrefs.lxInt("cur.size", 24)
@@ -110,7 +111,7 @@ internal object DeskPointer {
         if (on) { shape = "resize"; tick++ } else if (shape == "resize") { shape = "arrow"; tick++ }
     }
 
-    val THEMES = listOf("auto", "aero", "win10", "win11", "classic", "aero-black", "adwaita", "breeze", "dmz-white", "kali", "custom")
+    val THEMES = listOf("auto", "aero", "win10", "win11", "classic", "aero-black", "adwaita", "breeze", "dmz-white", "kali", "space", "custom")
 
     /** The picture the person imported as the cursor (PNG with see-through edges; its top-left corner is the tip). */
     var custom: android.graphics.Bitmap? = null
@@ -128,7 +129,7 @@ internal object DeskPointer {
     fun themeName(t: String) = when (t) {
         "auto" -> tr("The desktop's own", "Masaüstünün kendi"); "aero" -> "Windows 7 (Aero)"; "aero-black" -> tr("Windows Black", "Windows Siyah")
         "adwaita" -> "Adwaita"; "breeze" -> "Breeze"; "dmz-white" -> "DMZ-White"; "win10" -> "Windows 10"; "win11" -> "Windows 11"
-        "classic" -> tr("Classic (Windows 95)", "Klasik (Windows 95)"); "custom" -> tr("My own picture", "Kendi resmim"); else -> tr("Kali blue", "Kali mavisi")
+        "space" -> tr("Space", "Uzay"); "classic" -> tr("Classic (Windows 95)", "Klasik (Windows 95)"); "custom" -> tr("My own picture", "Kendi resmim"); else -> tr("Kali blue", "Kali mavisi")
     }
 
     /** Where the cursor is, in the window's own coordinates. */
@@ -277,6 +278,8 @@ internal object DeskPointer {
             "win10" -> { moveTo(0f, 0f); lineTo(0f, 18f); lineTo(4.4f, 14f); lineTo(7.4f, 20.6f); lineTo(10f, 19.4f); lineTo(7.1f, 12.9f); lineTo(12.6f, 12.9f); close() }
             // Windows 11: the same arrow with softened corners
             "win11" -> { moveTo(.6f, .2f); quadraticBezierTo(0f, 0f, 0f, .8f); lineTo(0f, 16.6f); quadraticBezierTo(0f, 17.6f, .8f, 16.8f); lineTo(4.4f, 13.4f); lineTo(7.2f, 19.4f); quadraticBezierTo(7.5f, 20f, 8.2f, 19.7f); lineTo(9.6f, 19f); quadraticBezierTo(10.3f, 18.7f, 10f, 18f); lineTo(7.2f, 12.2f); lineTo(11.6f, 12.2f); quadraticBezierTo(12.6f, 12.2f, 11.9f, 11.5f); lineTo(.9f, .3f); close() }
+            // a ship seen from above: a slim nose, two wings and the cut of its engines
+            "space" -> { moveTo(0f, 0f); lineTo(3.4f, 17.2f); lineTo(6.9f, 13.4f); lineTo(9.6f, 18.4f); lineTo(12.4f, 12.4f); lineTo(18.4f, 9.6f); lineTo(13.4f, 6.9f); lineTo(17.2f, 3.4f); close() }
             "breeze" -> { moveTo(0f, 0f); lineTo(0f, 17.5f); lineTo(4.6f, 13.3f); lineTo(7.6f, 19.8f); lineTo(10.2f, 18.6f); lineTo(7.3f, 12.4f); lineTo(12.8f, 12.4f); close() }
             "adwaita", "dmz-white", "kali" -> { moveTo(0f, 0f); lineTo(0f, 16f); lineTo(3.8f, 12.6f); lineTo(6.5f, 18.6f); lineTo(8.9f, 17.6f); lineTo(6.3f, 11.7f); lineTo(11.3f, 11.7f); close() }
             else -> { moveTo(0f, 0f); lineTo(0f, 17f); lineTo(4.2f, 13.2f); lineTo(7.2f, 20f); lineTo(9.8f, 18.9f); lineTo(6.9f, 12.3f); lineTo(12f, 12.3f); close() }
@@ -290,6 +293,7 @@ internal object DeskPointer {
             "aero", "win10", "win11", "classic" -> Color.White to Color.Black
             "dmz-white" -> Color.White to Color(0xFF4A4A4A)
             "kali" -> Color(0xFF0B0F14) to Color(0xFF2E9BD6)
+            "space" -> Color(0xFF0C1838) to Color(0xFF6FE0FF)
             else -> Color.Black to Color.White
         }
     }
@@ -335,6 +339,11 @@ internal object DeskPointer {
                 val path = arrow(kind)
                 drawPath(path, fill.copy(alpha = a))
                 drawPath(path, line.copy(alpha = a), style = Stroke(width = 1.2f, join = StrokeJoin.Round))
+                if (kind == "space") {
+                    // the lit spine and the flame behind it
+                    drawLine(line.copy(alpha = a * .75f), Offset(2.6f, 2.6f), Offset(9.6f, 9.6f), .9f, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(Color(0xFFFFB04A).copy(alpha = a * .9f), Offset(12.6f, 12.6f), Offset(16.2f, 16.2f), 2.4f, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
                 if (form == "busy") {
                     // the working ring beside the arrow, turning, as the desktops show while a program starts
                     val c = Offset(15f, 17f)

@@ -139,6 +139,7 @@ class LauncherActivity : ComponentActivity() {
                 if (look.id == "kali") DeskBirdLayer(look.id)
                 if (look.id in LINUX_LOOKS) DeskWeatherPanel(look.id)
                 }
+                if (look.id in LINUX_LOOKS) DistroLayer(look.id)
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
                 // machine, Windows Phone with its own start
