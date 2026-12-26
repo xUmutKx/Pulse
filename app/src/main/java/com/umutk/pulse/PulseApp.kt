@@ -45,6 +45,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
     override fun onCreate() {
         super.onCreate()
         OfM3.app = this
+        // Shizuku hands its connection to the main process alone: it passes it on to the others (the launcher asks for it, Shell.linkShizuku)
+        if (BuildConfig.ROOT_ALLOWED) runCatching { rikka.shizuku.ShizukuProvider.enableMultiProcessSupport(procName() == packageName) }
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this

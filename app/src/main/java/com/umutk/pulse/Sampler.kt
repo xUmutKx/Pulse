@@ -153,6 +153,15 @@ object Shell {
         Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
+    private var linked = false
+
+    /** A process other than the main one (the launcher's) asks the main one for Shizuku's connection; without it Shizuku looked "not running" there for good. Not on the main thread. */
+    fun linkShizuku(ctx: Context) {
+        if (!BuildConfig.ROOT_ALLOWED || runCatching { Shizuku.pingBinder() }.getOrDefault(false)) return
+        synchronized(this) { if (linked) return; linked = true }
+        runCatching { rikka.shizuku.ShizukuProvider.requestBinderForNonProviderProcess(ctx.applicationContext) }
+    }
+
     /** Re-reads the binder and permission; called by the listeners and on resume. */
     fun refreshShizuku() {
         shizuku = runCatching { if (!Shizuku.pingBinder()) 0 else if (shizukuOk()) 2 else 1 }.getOrElse { shizukuErr = it.toString(); 0 }

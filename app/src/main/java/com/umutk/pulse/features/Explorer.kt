@@ -2856,7 +2856,7 @@ private fun SelSquare(tint: Color, onClick: () -> Unit, content: @Composable () 
 }
 
 /** The converter is part of Pulse and of the Files app; the other single apps are built without its page. */
-private fun canConvert(ctx: Context): Boolean = runCatching { ctx.packageManager.getActivityInfo(android.content.ComponentName(ctx, com.umutk.pulse.extras.convert.ConvertActivity::class.java), 0) }.isSuccess
+internal fun canConvert(ctx: Context): Boolean = runCatching { ctx.packageManager.getActivityInfo(android.content.ComponentName(ctx, com.umutk.pulse.extras.convert.ConvertActivity::class.java), 0) }.isSuccess
 
 /** Selection bar button: a little smaller than [SelSquare] and with no gap between neighbours. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

@@ -118,6 +118,7 @@ val MENU_ACTS = listOf(
     MenuAct("cut", "Cut", "Kes", "cut"),
     MenuAct("copy", "Copy", "Kopyala", "copy"),
     MenuAct("paste", "Paste", "Yapıştır", "paste"),
+    MenuAct("convert", "Convert", "Dönüştür", "convert"),
     MenuAct("uninstall", "Uninstall", "Kaldır", "trash", danger = true),
     MenuAct("info", "App info", "Uygulama bilgisi", "info"),
     MenuAct("desk", "Pin to desktop", "Masaüstüne sabitle", "pin"),
@@ -192,6 +193,7 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
         "cut" -> { FileClip.files = listOf(java.io.File(pkg.removePrefix("file:"))); FileClip.cut = true }
         "copy" -> { FileClip.files = listOf(java.io.File(pkg.removePrefix("file:"))); FileClip.cut = false }
         "paste" -> { val d = java.io.File(pkg.removePrefix("file:")); pasteInto(d); android.widget.Toast.makeText(ctx, d.name, android.widget.Toast.LENGTH_SHORT).show() }
+        "convert" -> com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, listOf(java.io.File(pkg.removePrefix("file:"))))
         "actions" -> ExtraActs.editing = pkg
         "extract" -> Thread { val r = com.umutk.pulse.features.extractApp(ctx, pkg); android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(ctx, r, android.widget.Toast.LENGTH_LONG).show() } }.start()
     }
@@ -223,6 +225,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
             "desk" -> real
             "iconreset" -> AppIcons.has(ctx, app.pkg)
             "cut", "copy" -> app.pkg.startsWith("file:")
+            "convert" -> app.pkg.startsWith("file:") && java.io.File(app.pkg.removePrefix("file:")).isFile && com.umutk.pulse.features.canConvert(ctx)
             "paste" -> app.pkg.startsWith("file:") && FileClip.files.isNotEmpty() && java.io.File(app.pkg.removePrefix("file:")).isDirectory
             else -> true
         }

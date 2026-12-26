@@ -113,10 +113,9 @@ object AppWindows {
         main.removeCallbacks(stopper)
         look = lookId
         if (!AppWinPrefs.on || !canRun()) { stop(); return }
-        if (proc != null && state != "failed" && state != "no-power") return
+        if (scope != null && (state == "on" || state == "starting")) return
         app = c
-        state = "starting"
-        pool.execute { launchServer(c) }
+        boot(c)
         if (scope == null) {
             val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             scope = s
@@ -124,6 +123,32 @@ object AppWindows {
             s.launch { snapshotFlow { frameKey() }.collect { AppWindowFrames.sync(c) } }
             s.launch { snapshotFlow { menusOpen() }.collect { push() } }
         }
+    }
+
+    /** Counts the starts: a watcher that comes up after a stop (or after a newer one) ends at once. */
+    @Volatile private var turn = 0
+    private var triedAt = 0L
+    private var tries = 0
+    private var listening = false
+
+    /** The watcher is read on a thread of its own: it once sat on [pool], which sends the commands, so no window was ever moved, sent behind or closed. */
+    private fun boot(c: Context) {
+        val n = ++turn
+        state = "starting"; triedAt = android.os.SystemClock.uptimeMillis()
+        if (!listening) {
+            listening = true
+            // Shizuku started (or Pulse allowed in it) after the launcher: the windows come on then
+            runCatching { rikka.shizuku.Shizuku.addBinderReceivedListener { main.post { retry(0) } } }
+            runCatching { rikka.shizuku.Shizuku.addRequestPermissionResultListener { _, _ -> main.post { retry(0) } } }
+        }
+        Thread({ launchServer(c, n) }, "appwin").apply { isDaemon = true }.start()
+    }
+
+    /** Tries again after "no root, no Shizuku" or a watcher that ended, when the last try is at least [after] ms old. */
+    fun retry(after: Long) {
+        val c = app ?: return
+        if (scope == null || !AppWinPrefs.on || (state != "failed" && state != "no-power")) return
+        if (android.os.SystemClock.uptimeMillis() - triedAt >= after) boot(c)
     }
 
     private val stopper = Runnable { stop() }
@@ -144,26 +169,30 @@ object AppWindows {
     /** Stops the watcher, takes the frames away and forgets the windows (the apps stay open, in Android's own windows). */
     fun stop() {
         val p = proc; proc = null
+        turn++
         if (p != null) pool.execute { runCatching { p.outputStream.apply { write("Q\n".toByteArray()); flush() } }; runCatching { p.destroy() } }
         scope?.cancel(); scope = null
         app?.let { AppWindowFrames.clear(it) }
         winOf.values.forEach { DesktopWindows.list.remove(it) }
         winOf.clear(); tasks = emptyList(); above.clear()
-        if (state != "no-power") state = "off"
+        state = "off"; tries = 0
     }
 
-    private fun launchServer(c: Context) {
+    private fun launchServer(c: Context, n: Int) {
+        // what the watcher says counts only while it is the current one
+        fun tell(f: () -> Unit) { main.post { if (n == turn) f() } }
         val wantRoot = AppWinPrefs.engine != "shizuku"
         val wantShizuku = AppWinPrefs.engine != "root"
-        val root = wantRoot && (Shell.root == true || runCatching { Shell.detectRoot() }.getOrDefault(false))
+        val root = wantRoot && runCatching { Shell.needRoot() }.getOrDefault(false)
+        if (!root && wantShizuku) Shell.linkShizuku(c)
         val shizuku = !root && wantShizuku && Shell.shizukuOk()
-        if (!root && !shizuku) { main.post { state = "no-power"; note = tr("Needs root or Shizuku", "Root ya da Shizuku gerek") }; return }
+        if (!root && !shizuku) { tell { state = "no-power"; note = tr("Needs root or Shizuku", "Root ya da Shizuku gerek") }; return }
         val apk = c.applicationInfo.sourceDir
         val p = runCatching {
             if (root) ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
             else rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
         }.getOrNull()
-        if (p == null) { main.post { state = "failed"; note = tr("Could not start the window watcher", "Pencere izleyici başlatılamadı") }; return }
+        if (p == null) { tell { state = "failed"; note = tr("Could not start the window watcher", "Pencere izleyici başlatılamadı") }; return }
         if (!root) Thread { runCatching { val b = ByteArray(512); val i = p.errorStream; while (i.read(b) >= 0) { } } }.apply { isDaemon = true }.start()
         val pkg = c.packageName
         // Android's freeform windows on (every app may be a window), and the right to draw the frames over the apps
@@ -171,19 +200,25 @@ object AppWindows {
             "settings put global enable_non_resizable_multi_window 1; appops set $pkg SYSTEM_ALERT_WINDOW allow; " +
             "CLASSPATH='$apk' exec app_process /system/bin com.umutk.pulse.extras.launcher.AppWinServer\n"
         runCatching { p.outputStream.apply { write(setup.toByteArray()); flush() } }
-        proc = p
-        main.post { state = "on"; note = if (root) "root" else "Shizuku" }
+        synchronized(this) { if (n == turn) proc = p }
+        if (proc !== p) { runCatching { p.destroy() }; return }
+        val began = System.currentTimeMillis()
         val r = p.inputStream.bufferedReader()
         val buf = ArrayList<Task>()
         while (true) {
             val line = runCatching { r.readLine() }.getOrNull() ?: break
             when {
                 line.startsWith("T ") -> parse(line)?.let { buf += it }
-                line == "E" -> { val snap = buf.toList(); buf.clear(); main.post { apply(snap) } }
-                line.startsWith("L ") -> { val n = line.substring(2); main.post { note = n } }
+                line == "E" -> { val snap = buf.toList(); buf.clear(); tell { if (state != "on") { state = "on"; note = if (root) "root" else "Shizuku" }; apply(snap) } }
+                line.startsWith("L ") -> { val t = line.substring(2); tell { note = t } }
             }
         }
-        main.post { if (proc === p) { proc = null; state = "failed"; note = tr("The window watcher stopped", "Pencere izleyici durdu") } }
+        tell {
+            proc = null; state = "failed"; note = tr("The window watcher stopped", "Pencere izleyici durdu")
+            // ended by the phone or by Shizuku: started again a few times, each a little later
+            if (System.currentTimeMillis() - began > 60_000) tries = 0
+            if (tries < 5) { tries++; main.postDelayed({ retry(0) }, 2000L * tries) }
+        }
     }
 
     private fun parse(line: String): Task? {
@@ -423,7 +458,7 @@ fun AppWindowsHost(lookId: String) {
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             when (e) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> AppWindows.launcherShown = true
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { AppWindows.launcherShown = true; AppWindows.retry(30_000) }
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> AppWindows.launcherShown = false
                 else -> {}
             }

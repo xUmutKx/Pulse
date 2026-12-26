@@ -110,7 +110,8 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
     var ask by remember { mutableStateOf<File?>(null) }
     var props by remember { mutableStateOf<File?>(null) }
     var text by remember { mutableStateOf("") }
-    if (target != null) ContextPopup(220.dp, 370.dp, onClose) {
+    val convert = target?.isFile == true && remember { com.umutk.pulse.features.canConvert(ctx) }
+    if (target != null) ContextPopup(220.dp, if (convert) 410.dp else 370.dp, onClose) {
         val ink = LocalMenuSkin.current?.text ?: Color(0xFF1E1E1E)
         ActionRow("open", tr("Open", "Aç"), ink) { onClose(); open(target) }
         ActionRow("copy", tr("Copy", "Kopyala"), ink) { FileClip.files = listOf(target); FileClip.cut = false; onClose() }
@@ -123,6 +124,7 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
             if (l !in LauncherPrefs.links) { LauncherPrefs.links = LauncherPrefs.links + l; LauncherPrefs.save(ctx) }
             onClose()
         }
+        if (convert) ActionRow("convert", tr("Convert", "Dönüştür"), ink) { onClose(); com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, listOf(target)) }
         ActionRow("edit", tr("Rename", "Yeniden adlandır"), ink) { text = target.name; rename = target; onClose() }
         ActionRow("delete", tr("Delete", "Sil"), ink) { ask = target; onClose() }
         ActionRow("info", tr("Properties", "Özellikler"), ink) {
