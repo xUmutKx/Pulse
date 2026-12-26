@@ -1,6 +1,5 @@
 package com.umutk.pulse.files.recent
 
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,13 +39,13 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Full-page Recent view: files opened in Files, then the newest files on the device. No selection here. */
+/** Full-page Recent view: the files that came to the phone, the newest first and day by day; the bar at the foot parts them by kind, its last place are the files opened in Files. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> Unit = {}) {
     val ctx = LocalContext.current
     FilesPrefs.load(ctx)
-    val recent = remember { RecentStore.list(ctx).map { File(it) }.filter { it.isFile } }
-    val recentPaths = remember(recent) { recent.map { RecentStore.pathKey(it.path) }.toSet() }
+    val opened = remember { RecentStore.list(ctx).map { File(it) }.filter { it.isFile } }
     // the new files come in pages as the list is scrolled: no limit, and no wait for the whole phone to be read
     var arrivals by remember { mutableStateOf<List<RecentStore.Arrival>?>(null) }
     var offset by remember { mutableStateOf(0) }
@@ -55,57 +54,69 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
     suspend fun more() {
         if (loading || ended) return
         loading = true
-        val (page, rows) = withContext(Dispatchers.IO) { RecentStore.arrivalsPage(ctx, offset, 60) }
-        offset += rows
-        if (rows == 0) ended = true
-        arrivals = ((arrivals ?: emptyList()) + page)
-            .distinctBy { RecentStore.pathKey(it.path) }
-            .filterNot { RecentStore.pathKey(it.path) in recentPaths }
-        loading = false
+        try {
+            val (page, rows) = withContext(Dispatchers.IO) { RecentStore.arrivalsPage(ctx, offset, 90) }
+            offset += rows
+            if (rows == 0) ended = true
+            arrivals = ((arrivals ?: emptyList()) + page).distinctBy { it.path }
+        } finally { loading = false }
     }
     LaunchedEffect(Unit) { more() }
-    // when a file picker waits for one kind of file, the others are shown dim and cannot be chosen
+    // when a file picker waits for one kind of file, the others are not listed
     val pickMime = com.umutk.pulse.features.LocalPickMime.current
-    // the filter by kind, as in the folder list
-    var filt by remember { mutableStateOf("all") }
-    var filterMenu by remember { mutableStateOf(false) }
-    val kindOk: (File) -> Boolean = { f -> filt == "all" || com.umutk.pulse.features.exFilterOk(f, filt, false) }
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("all") }
+    val states = remember { HashMap<String, androidx.compose.foundation.lazy.LazyListState>() }
+    val fits: (File) -> Boolean = { f -> (pickMime == null || com.umutk.pulse.features.pickMatches(pickMime, f)) && (kind == "all" || kind == "opened" || com.umutk.pulse.features.exFilterOk(f, kind, false)) }
+    // pictures and videos lie side by side, the rest in rows
+    val tiles = kind == "images" || kind == "videos"
 
     Column(Modifier.fillMaxSize().background(T.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("back", T.text, 24.dp) }
             Text(tr("Recent", "Son"), Modifier.padding(start = 4.dp).weight(1f), color = T.text, fontSize = 18.sp)
-            Box {
-                Box(Modifier.size(40.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("filter", if (filt != "all") com.umutk.pulse.Look.accent else T.text, 22.dp) }
-                com.umutk.pulse.ThemedMenu(filterMenu, { filterMenu = false }) {
-                    RECENT_KINDS.forEach { (id, label, ic) -> com.umutk.pulse.ThemedMenuItem(label, { filt = id; filterMenu = false }, leading = { com.umutk.pulse.features.FilesIc(ic, com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) }, checked = filt == id) }
-                }
-            }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            item { Head(tr("Recently opened", "Son açılanlar")) }
-            if (recent.isEmpty()) item { Empty(tr("Nothing yet", "Henüz yok")) }
-            items((if (pickMime == null) recent else recent.filter { com.umutk.pulse.features.pickMatches(pickMime, it) }).filter(kindOk)) { f -> Entry(f, f.parentFile?.name.orEmpty(), exDate(f.lastModified(), FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, f)) }
-
-            item { Head(tr("New files", "Yeni gelenler")) }
-            val list = arrivals
-            when {
-                list == null -> Unit
-                list.isEmpty() && !RecentStore.canListAll(ctx) -> item { Empty(tr("No access", "Erişim yok")) }
-                list.isEmpty() -> item { Empty(tr("Nothing yet", "Henüz yok")) }
-                else -> {
-                    items((if (pickMime == null) list else list.filter { com.umutk.pulse.features.pickMatches(pickMime, File(it.path)) }).filter { kindOk(File(it.path)) }, key = { it.path }) { a -> Entry(File(a.path), File(a.path).parentFile?.name.orEmpty(), exDate(a.addedMs, FilesPrefs.dateFmt), { onOpen(File(a.path)) }, { onLong(File(a.path)) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, File(a.path))) }
-                    // the end of what is loaded: reaching it reads the next page
-                    if (!ended) item { LaunchedEffect(list.size) { more() }; Box(Modifier.fillMaxWidth().height(40.dp)) }
+        val shown = remember(arrivals, kind, pickMime) { if (kind == "opened") opened.filter(fits).map { RecentStore.Arrival(it.path, it.name, 0L) } else arrivals?.filter { fits(File(it.path)) } }
+        val days = remember(shown) { shown?.groupBy { if (it.addedMs == 0L) "" else day(it.addedMs) }.orEmpty() }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = states.getOrPut(kind) { androidx.compose.foundation.lazy.LazyListState() }) {
+            if (shown != null && shown.isEmpty() && (ended || kind == "opened")) item { Empty(if (kind != "opened" && !RecentStore.canListAll(ctx)) tr("No access", "Erişim yok") else tr("Nothing yet", "Henüz yok")) }
+            days.forEach { (d, l) ->
+                if (d.isNotEmpty()) item(key = "day $d") { Head(d) }
+                if (tiles) items(l.chunked(4), key = { it[0].path }) { r ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                        r.forEach { a -> val f = File(a.path)
+                            Box(Modifier.weight(1f).height(88.dp).clip(RoundedCornerShape(6.dp)).background(T.sub.copy(alpha = .14f)).combinedClickable(onClick = { onOpen(f) }, onLongClick = { onLong(f) }), contentAlignment = Alignment.Center) {
+                                val th = com.umutk.pulse.features.exThumb(f)
+                                if (th != null) androidx.compose.foundation.Image(th, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) else com.umutk.pulse.features.FileTypeBadge(f, size = 34.dp)
+                            } }
+                        repeat(4 - r.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                else items(l, key = { it.path }) { a -> val f = File(a.path); Entry(f, f.parentFile?.name.orEmpty(), exDate(if (a.addedMs == 0L) f.lastModified() else a.addedMs, FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }) }
+            }
+            // the end of what is loaded: reaching it reads the next page
+            if (!ended && kind != "opened") item(key = "more") { LaunchedEffect(offset, loading) { if (!loading) more() }; Box(Modifier.fillMaxWidth().height(40.dp)) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(T.sub.copy(alpha = .22f)))
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            RECENT_KINDS.forEach { (id, label, ic) -> val on = kind == id; val c = if (on) com.umutk.pulse.Look.accent else T.sub
+                Column(Modifier.weight(1f).clickable { kind = id }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.umutk.pulse.features.FilesIc(ic, c, 22.dp); Text(label, color = c, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }
     }
 }
 
+/** Today, yesterday, or the date itself. */
+private fun day(ms: Long): String = when {
+    android.text.format.DateUtils.isToday(ms) -> tr("Today", "Bugün")
+    android.text.format.DateUtils.isToday(ms + android.text.format.DateUtils.DAY_IN_MILLIS) -> tr("Yesterday", "Dün")
+    else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(ms))
+}
+
 private val RECENT_KINDS get() = listOf(
-    Triple("all", tr("All", "Hepsi"), "filter"), Triple("images", tr("Pictures", "Resimler"), "image"), Triple("videos", tr("Videos", "Videolar"), "video"),
-    Triple("audio", tr("Audio", "Ses"), "music"), Triple("docs", tr("Documents", "Belgeler"), "document"), Triple("archives", tr("Archives", "Arşivler"), "zip"), Triple("apks", "APK", "apps"))
+    Triple("all", tr("All", "Hepsi"), "filter"), Triple("images", tr("Pictures", "Resim"), "image"), Triple("videos", tr("Videos", "Video"), "video"), Triple("audio", tr("Audio", "Ses"), "music"),
+    Triple("docs", tr("Docs", "Belge"), "document"), Triple("archives", tr("Archives", "Arşiv"), "zip"), Triple("apks", "APK", "apps"), Triple("opened", tr("Opened", "Açılan"), "history"))
 
 @Composable
 private fun Head(t: String) = Text(t, Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), color = T.sub, fontSize = 12.sp)
@@ -115,9 +126,9 @@ private fun Empty(t: String) = Text(t, Modifier.padding(start = 16.dp, top = 6.d
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Entry(file: File, folder: String, date: String, onClick: () -> Unit, onLong: () -> Unit = {}, dimmed: Boolean = false) {
+private fun Entry(file: File, folder: String, date: String, onClick: () -> Unit, onLong: () -> Unit = {}) {
     val name = file.name
-    Row(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
             val th = com.umutk.pulse.features.exThumb(file)
             if (th != null) {

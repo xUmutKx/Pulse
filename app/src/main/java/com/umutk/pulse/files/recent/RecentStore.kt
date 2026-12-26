@@ -71,15 +71,18 @@ object RecentStore {
         return runCatching {
             val out = ArrayList<Arrival>()
             var rows = 0
-            val q = android.os.Bundle().apply {
+            val cols = arrayOf(MediaStore.Files.FileColumns.DATA, MediaStore.Files.FileColumns.DATE_ADDED)
+            // folders and hidden files are not listed
+            val where = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} != 0 OR ${MediaStore.Files.FileColumns.SIZE} > 0) AND ${MediaStore.Files.FileColumns.DATA} NOT LIKE '%/.%'"
+            val uri = MediaStore.Files.getContentUri("external")
+            val found = if (Build.VERSION.SDK_INT >= 26) c.contentResolver.query(uri, cols, android.os.Bundle().apply {
                 putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Files.FileColumns.DATE_ADDED))
                 putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
                 putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, size)
                 putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
-                // folders and hidden files are not listed
-                putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.Files.FileColumns.MEDIA_TYPE} != 0 OR ${MediaStore.Files.FileColumns.SIZE} > 0")
-            }
-            c.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.Files.FileColumns.DATA, MediaStore.Files.FileColumns.DATE_ADDED), q, null)?.use { cur ->
+                putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, where)
+            }, null) else c.contentResolver.query(uri, cols, where, null, "${MediaStore.Files.FileColumns.DATE_ADDED} DESC LIMIT $size OFFSET $offset")
+            found?.use { cur ->
                 val dataCol = cur.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATA)
                 val addCol = cur.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED)
                 while (cur.moveToNext()) {

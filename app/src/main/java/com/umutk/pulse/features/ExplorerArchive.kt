@@ -1402,17 +1402,17 @@ object FilesPrefs {
     var barMarks by mutableStateOf(false)    // the bookmarked folders as chips above the list (off by default)
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
-    // two rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,verify,shortcut,bookmark,secure,newTab:w"
+    // three rows of six icons, the rest as words under them
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,convert,code,hide,moveLocked,private,lock,verify,shortcut,bookmark,secure,newTab:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
-    val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
+    val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "convert", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private",
         "newTab", "verify", "chmod", "never")
     val MENU_DEFAULT_V3 = setOf("cut", "copy", "rename", "delete", "archive", "info", "code", "share", "openWith", "saveAs", "hide", "lock", "moveLocked", "shortcut", "bookmark", "secure")
     fun menuName(k: String): String = when (k) {
         "cut" -> tr("Cut", "Kes"); "copy" -> tr("Copy", "Kopyala"); "rename" -> tr("Rename", "Yeniden adlandır"); "delete" -> tr("Delete", "Sil")
         "archive" -> tr("Archive", "Arşiv"); "info" -> tr("Properties", "Özellikler"); "shortcut" -> tr("Create shortcut", "Kısayol oluştur"); "bookmark" -> tr("Bookmark", "Yer imi")
-        "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
+        "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "convert" -> tr("Convert", "Dönüştür"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
         "code" -> tr("Code editor", "Kod düzenleyici"); "copyPath" -> tr("Copy path", "Yolu kopyala"); "copyName" -> tr("Copy name", "Adı kopyala"); "duplicate" -> tr("Duplicate", "Çoğalt")
         "hide" -> tr("Hide", "Gizle"); "lock" -> tr("Lock folder", "Klasörü kilitle"); "moveLocked" -> tr("Move to locked folder", "Kilitli klasöre taşı"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
         "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); "private" -> tr("Private folder", "Özel klasör")
@@ -1495,6 +1495,13 @@ object FilesPrefs {
             // once: "Save as" leaves the menu (the user adds it back in Settings > File menu)
             if (p.getBoolean("ex_menu_v5", false)) m else m.split(',').filter { it.isNotBlank() && it.substringBefore(':') != "saveAs" }.joinToString(",")
                 .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v5", true).apply() }
+        }.let { m ->
+            // once: Convert joins the second row, after "Open with"
+            if (p.getBoolean("ex_menu_v6", false)) m else {
+                val l = m.split(',').filter { it.isNotBlank() }.toMutableList()
+                if (l.none { it.substringBefore(':') == "convert" }) l.add((l.indexOfFirst { it.substringBefore(':') == "openWith" } + 1).takeIf { it > 0 } ?: l.size.coerceAtMost(8), "convert")
+                l.joinToString(",").also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v6", true).apply() }
+            }
         }.let { m ->
             // once: no words by default, every action is an icon (holding one shows its name); the words stay a choice in Settings > File menu
             if (p.getBoolean("ex_menu_v6", false)) m else m.split(',').filter { it.isNotBlank() }.joinToString(",") { it.removeSuffix(":w") }

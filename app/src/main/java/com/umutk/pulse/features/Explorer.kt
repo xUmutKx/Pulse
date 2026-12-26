@@ -1347,6 +1347,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // always in its place (dimmed when only folders are picked), so Rename and Properties never slide along the row
                 if (FilesPrefs.selIcons) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 else if (picked.isNotEmpty()) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
+                if (picked.any { it.isFile } && canConvert(ctx)) DenseSelSquare(T.text, { com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, picked.filter { it.isFile }); sel = emptySet() }) { ExIcon("convert", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
@@ -1608,6 +1609,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         buildList<Triple<String, String, () -> Unit>> {
                             add(Triple("Share", "share", { shareSheet = listOf(f) }))
                             if (!f.isDirectory) add(Triple("Save as", "copy", { saveAsFile = f }))
+                            if (!f.isDirectory && canConvert(ctx)) add(Triple("Convert", "convert", { com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, listOf(f)) }))
                             // Samsung's Secure Folder (the user 150): the file goes to the same folder there, as Samsung's own Files does (root or Shizuku)
                             if (FilesPrefs.secure && f.path.startsWith("/storage/emulated/0/")) add(Triple("Move to Secure Folder", "lock", {
                                 val rel = f.path.removePrefix("/storage/emulated/0/")
@@ -1648,7 +1650,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         byLabel["Rename"]?.let { put("rename", it.third) }; byLabel["Delete"]?.let { put("delete", it.third) }; byLabel["Archive"]?.let { put("archive", it.third) }
                         byLabel["Properties"]?.let { put("info", it.third) }; byLabel["Create shortcut"]?.let { put("shortcut", it.third) }
                         (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { put("bookmark", it.third) }
-                        byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }
+                        byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }; byLabel["Convert"]?.let { put("convert", it.third) }
                         byLabel["Move to Secure Folder"]?.let { put("secure", it.third) }; byLabel["Code editor"]?.let { put("code", it.third) }
                         put("copyPath") { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }
                         put("copyName") { exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }
@@ -1730,6 +1732,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                             if (k == "copy") copyAsk = true
                                             // Delete held: lock this one against deletion (or unlock it)
                                             else if (k == "delete") { menuOf = null; askKeep(listOf(f)) }
+                                            // the shield held: the converter opens with this file
+                                            else if (k == "private" && acts["convert"] != null) { menuOf = null; acts.getValue("convert")() }
                                             else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
@@ -2850,6 +2854,9 @@ private fun ArcSelBar(
 private fun SelSquare(tint: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.padding(horizontal = 2.dp).size(40.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
+
+/** The converter is part of Pulse and of the Files app; the other single apps are built without its page. */
+private fun canConvert(ctx: Context): Boolean = runCatching { ctx.packageManager.getActivityInfo(android.content.ComponentName(ctx, com.umutk.pulse.extras.convert.ConvertActivity::class.java), 0) }.isSuccess
 
 /** Selection bar button: a little smaller than [SelSquare] and with no gap between neighbours. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

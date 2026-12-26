@@ -143,16 +143,9 @@ private fun newestOf(ctx: Context, kind: String): File? = runCatching {
     }
 }.getOrNull()
 
-/** The newest files on the phone, when the app may read them: the recent list is filled up with these. */
+/** The files that came to the phone last, when the app may read them. */
 private fun newestFiles(ctx: Context): List<File> {
-    val fromStore = runCatching {
-        val out = ArrayList<File>()
-        ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.Files.FileColumns.DATA),
-            "${MediaStore.Files.FileColumns.DATA} NOT LIKE '%/.%'", null, "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC LIMIT 30")?.use { c ->
-            while (c.moveToNext()) c.getString(0)?.let { out += File(it) }
-        }
-        out.filter { it.isFile && it.length() >= 0 }
-    }.getOrDefault(emptyList())
+    val fromStore = RecentStore.arrivalsPage(ctx, 0, 40).first.map { File(it.path) }
     if (fromStore.isNotEmpty()) return fromStore
     // without the media index (no access): the newest files of the download and camera folders
     val root = Environment.getExternalStorageDirectory()
@@ -305,10 +298,8 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             }
         }
     }
-    // the newest files on the phone first (a download shows at once), then the app's own recent list
-    val recentFiles by produceState(remember { (RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).take(12) }, tick) {
-        value = withContext(Dispatchers.IO) { (newestFiles(ctx) + RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).distinctBy { it.path }.take(12) }
-    }
+    // what came to the phone last (a download shows at once), not what was opened
+    val recentFiles by produceState(emptyList<File>(), tick) { value = withContext(Dispatchers.IO) { newestFiles(ctx).distinctBy { it.path }.take(12) } }
     var dirs by remember { mutableStateOf(RecentDirs.list(ctx).filter { File(it).isDirectory }) }
     androidx.compose.runtime.LaunchedEffect(tick) { if (tick > 0) dirs = RecentDirs.list(ctx).filter { File(it).isDirectory } }
     // the recent rows start at their first item and move only under the finger: their positions are not saved (a reopened Files starts at the beginning),
@@ -329,9 +320,9 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     fun box(m: Modifier): Modifier = if (mat) m.clip(RoundedCornerShape(14.dp)).background(tile) else m.background(tile).frame(T)
 
     @Composable fun Caption(text: String, action: String? = null, onAction: () -> Unit = {}) {
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().then(if (action == "") Modifier.clickable { onAction() } else Modifier).padding(top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text.uppercase(), color = sub, fontSize = 12.sp, fontFamily = mono, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
-            if (action != null) Text(action, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable { onAction() })
+            if (action == "") com.umutk.pulse.features.FilesIc("chevronRight", fg, 18.dp) else if (action != null) Text(action, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable { onAction() })
         }
     }
 
@@ -455,7 +446,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             }
         }
         if (recentFiles.isNotEmpty()) {
-            item { Caption(tr("Recent", "Son"), tr("See all", "Tümü")) { FilesHomeNav.openRecent = true; onTab("files") } }
+            item { Caption(tr("Recent", "Son"), "") { FilesHomeNav.openRecent = true; onTab("files") } }
             item {
                 LazyRow(state = recentRow, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recentFiles, key = { it.path }) { f ->

@@ -1,124 +1,281 @@
 package com.umutk.pulse.extras.convert
 
-import android.os.Environment
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
-import com.umutk.pulse.PChip
 import com.umutk.pulse.PIcon
+import com.umutk.pulse.PLoader
+import com.umutk.pulse.PSwitch
+import com.umutk.pulse.PulsePick
 import com.umutk.pulse.T
+import com.umutk.pulse.ThemedMenu
+import com.umutk.pulse.ThemedMenuItem
+import com.umutk.pulse.features.exShareMany
+import com.umutk.pulse.features.exSize
 import com.umutk.pulse.tr
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** The converter: a file picked from the phone's own folders (this app's list, not the system's picker), then the format it becomes. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A file waiting in the converter: one of the phone's own ([file]) or one that another app handed over ([uri]). */
+class ConvItem(val name: String, val size: Long, val file: File?, val uri: Uri?) {
+    val type = Converter.typeOf(name)
+    /** "" waiting, "busy", "ok" or "bad" */
+    var state by mutableStateOf("")
+    var made by mutableStateOf<List<File>>(emptyList())
+}
+
+/** The picture of a PNG, a video, a page …, else null (the row shows the sign of its kind then). */
+private suspend fun thumbOf(c: Context, it: ConvItem): ImageBitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        it.file?.let { f -> return@runCatching com.umutk.pulse.features.Thumbs.load(c, f) }
+        val u = it.uri ?: return@runCatching null
+        when {
+            Converter.isPicture(it.type) -> {
+                val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                c.contentResolver.openInputStream(u)?.use { s -> android.graphics.BitmapFactory.decodeStream(s, null, o) }
+                var step = 1
+                while (minOf(o.outWidth, o.outHeight) / (step * 2) >= 160) step *= 2
+                c.contentResolver.openInputStream(u)?.use { s -> android.graphics.BitmapFactory.decodeStream(s, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = step }) }?.asImageBitmap()
+            }
+            Converter.isVideo(it.type) -> android.media.MediaMetadataRetriever().let { r -> try { r.setDataSource(c, u); r.getFrameAtTime(1_000_000)?.asImageBitmap() } finally { r.release() } }
+            else -> null
+        }
+    }.getOrNull()
+}
+
+private fun signOf(type: String): String = when {
+    Converter.isPicture(type) -> "image"
+    Converter.isVideo(type) -> "video"
+    Converter.isSound(type) -> "music"
+    Converter.isArchive(type) -> "zip"
+    type in setOf("apk", "apks", "xapk", "apkm") -> "apps"
+    else -> "document"
+}
+
+private fun wordOf(type: String) = when (type) { "tgz" -> "TAR.GZ"; "tbz2" -> "TAR.BZ2"; "txz" -> "TAR.XZ"; "" -> tr("FILE", "DOSYA"); else -> type.uppercase(java.util.Locale.ROOT) }
+
+/**
+ * The converter: the files stand in groups by kind, each under a box that says what the group becomes ("PNG → JPG"); the box opens the other choices.
+ * Files of every kind can be here together. A result is written beside its file, or into Download/Pulse when the file came from another app.
+ */
 @Composable
-fun ConverterPage() {
+fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var picked by remember { mutableStateOf<File?>(null) }
-    var target by remember { mutableStateOf("") }
+    val all = remember { mutableStateListOf<ConvItem>().apply { addAll(first) } }
+    val target = remember { mutableStateMapOf<String, String>() }
+    var onePdf by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Convert a file", "Dosya dönüştür"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        val file = picked
-        if (file == null) {
-            Text(tr("Pick a file. Only the types that can be converted are shown in colour.", "Bir dosya seç. Dönüştürülebilen türler renkli görünür."), color = T.sub, fontSize = 13.sp)
-            FileBrowser { f ->
-                picked = f
-                target = Converter.targetsFor(f).firstOrNull().orEmpty()
-                note = ""
-            }
-        } else {
-            Text(file.name, color = T.text, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(tr("Convert to", "Şuna dönüştür"), color = T.sub, fontSize = 13.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Converter.targetsFor(file).forEach { t ->
-                    PChip(target == t, t.uppercase()) { target = t; note = "" }
-                }
-            }
-            PButton(if (busy) tr("Converting…", "Dönüştürülüyor…") else tr("Convert", "Dönüştür"), Modifier.fillMaxWidth()) {
-                if (!busy && target.isNotEmpty()) {
-                    busy = true
-                    note = ""
-                    scope.launch {
-                        val result = runCatching { Converter.convertAny(ctx, file, target) }
-                        busy = false
-                        note = result.fold(
-                            { out -> tr("Saved next to the file: ${out.name}", "Dosyanın yanına kaydedildi: ${out.name}") },
-                            { tr("This file could not be converted", "Bu dosya dönüştürülemedi") }
-                        )
+    val add = rememberLauncherForActivityResult(PulsePick.OpenMultipleDocuments()) { l -> scope.launch { all.addAll(withContext(Dispatchers.IO) { l.map { convItem(ctx, it) } }) } }
+    fun goalOf(type: String) = target[type] ?: Converter.targetsOf(type).first()
+    fun merges(type: String, n: Int) = onePdf && n > 1 && Converter.isPicture(type) && goalOf(type) == "pdf"
+    val groups = all.groupBy { it.type }
+    val left = all.any { it.state == "" || it.state == "bad" }
+
+    fun start() {
+        busy = true
+        scope.launch {
+            try {
+                for ((type, list) in all.groupBy { it.type }) {
+                    val to = goalOf(type)
+                    val todo = list.filter { it.state != "ok" }
+                    if (merges(type, list.size)) {
+                        list.forEach { it.state = "busy" }
+                        val r = runCatching { convertMerged(ctx, list) }
+                        list.forEachIndexed { i, it -> it.made = if (i == 0) r.getOrDefault(emptyList()) else emptyList(); it.state = if (r.isSuccess) "ok" else "bad" }
+                    } else for (it in todo) {
+                        it.state = "busy"
+                        val r = runCatching { convertItem(ctx, it, to) }
+                        it.made = r.getOrDefault(emptyList())
+                        it.state = if (r.isSuccess) "ok" else "bad"
                     }
                 }
+            } finally { busy = false }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text(tr("Converter", "Dönüştürücü"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Box(Modifier.size(48.dp).clickable(enabled = !busy) { add.launch(arrayOf("*/*")) }, contentAlignment = Alignment.Center) { PIcon("add", T.text, 22.dp) }
+        }
+        if (all.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("convert", T.sub, 64.dp) }
+        else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(groups.keys.toList(), key = { it }) { type ->
+                val list = groups[type].orEmpty()
+                Column(Modifier.fillMaxWidth()) {
+                    GroupHead(type, goalOf(type), !busy) { t -> target[type] = t; list.forEach { it.state = ""; it.made = emptyList() } }
+                    if (Converter.isPicture(type) && goalOf(type) == "pdf" && list.size > 1)
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { onePdf = !onePdf; list.forEach { it.state = "" } }.padding(start = 14.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("document", T.sub, 20.dp)
+                            Text(tr("One PDF", "Tek PDF"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                            PSwitch(onePdf, { onePdf = it; list.forEach { i -> i.state = "" } }, enabled = !busy)
+                        }
+                    list.forEach { ItemRow(it, busy) { all.remove(it) } }
+                }
             }
-            if (note.isNotEmpty()) Text(note, color = T.text, fontSize = 14.sp)
-            PButton(tr("Pick another file", "Başka dosya seç"), Modifier.fillMaxWidth()) { picked = null; note = "" }
+        }
+        val made = all.flatMap { it.made }
+        if (all.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (made.isNotEmpty() && !busy) Box(Modifier.size(48.dp).clip(RoundedCornerShape(headRadius())).background(T.panel).border(1.dp, T.line, RoundedCornerShape(headRadius())).clickable { exShareMany(ctx, made) },
+                contentAlignment = Alignment.Center) { PIcon("share", T.text, 22.dp) }
+            when {
+                busy -> Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) { PLoader() }
+                left -> PButton(tr("Convert", "Dönüştür"), Modifier.weight(1f)) { start() }
+                else -> PButton(tr("Done", "Tamam"), Modifier.weight(1f)) { onBack() }
+            }
         }
     }
 }
 
-/** The phone's folders, from the storage root: folders open on a tap, files that can be converted are picked. */
 @Composable
-private fun FileBrowser(onPick: (File) -> Unit) {
-    val root = remember { Environment.getExternalStorageDirectory() }
-    var dir by remember { mutableStateOf(root) }
-    val entries = remember(dir) {
-        (dir.listFiles()?.toList() ?: emptyList())
-            .filter { !it.name.startsWith(".") }
-            .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+private fun headRadius() = if (T.material) 16.dp else T.radius
+
+/** The box over a group: its kind, an arrow and the kind it becomes. */
+@Composable
+private fun GroupHead(type: String, goal: String, enabled: Boolean, onGoal: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(headRadius())
+    Box {
+        Row(Modifier.fillMaxWidth().clip(shape).background(T.panel).border(1.dp, T.line, shape).clickable(enabled = enabled) { open = true }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon(signOf(type), T.text, 22.dp)
+            Text(wordOf(type), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+            PIcon("forward", T.sub, 18.dp, Modifier.padding(horizontal = 10.dp))
+            Text(wordOf(goal), color = Look.accent.copy(alpha = 1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+            PIcon("chevron", T.sub, 18.dp)
+        }
+        ThemedMenu(open, { open = false }) {
+            Converter.targetsOf(type).forEach { t -> ThemedMenuItem(wordOf(t), { open = false; if (t != goal) onGoal(t) }, iconKey = signOf(t), checked = t == goal) }
+        }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (dir != root) {
-                Row(Modifier.clickable { dir.parentFile?.let { dir = it } }.padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("back", T.text, 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(tr("Up", "Üst klasör"), color = T.text, fontSize = 14.sp)
-                }
-            }
-            Text(dir.absolutePath, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f))
+}
+
+@Composable
+private fun ItemRow(item: ConvItem, busy: Boolean, onRemove: () -> Unit) {
+    val ctx = LocalContext.current
+    val pic by produceState<ImageBitmap?>(null, item) { value = thumbOf(ctx, item) }
+    val one = item.made.firstOrNull()
+    Row(Modifier.fillMaxWidth().clickable(enabled = one != null) { one?.let { com.umutk.pulse.features.exHandOver(ctx, it, false) } }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (T.material) 10.dp else T.radius)).background(T.panel), contentAlignment = Alignment.Center) {
+            val p = pic
+            if (p != null) Image(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon(signOf(item.type), T.sub, 22.dp)
         }
-        if (entries.isEmpty()) Text(tr("Nothing here", "Burada bir şey yok"), color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(entries) { f ->
-                val ok = f.isDirectory || Converter.targetsFor(f).isNotEmpty()
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = ok) { if (f.isDirectory) dir = f else onPick(f) }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PIcon(if (f.isDirectory) "folder" else "filetypes", if (ok) T.text else T.sub, 22.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(f.name, color = if (ok) T.text else T.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (one != null) one.name else item.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = when {
+                item.state == "bad" -> tr("Could not be converted", "Dönüştürülemedi")
+                one != null -> (if (item.made.size > 1) tr("${item.made.size} files", "${item.made.size} dosya") + " · " else "") + exSize(item.made.sumOf { it.length() })
+                item.size > 0 -> exSize(item.size)
+                else -> ""
+            }
+            if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp, maxLines = 1)
+        }
+        Box(Modifier.size(44.dp).then(if (busy || item.state == "ok") Modifier else Modifier.clickable { onRemove() }), contentAlignment = Alignment.Center) {
+            when (item.state) {
+                "busy" -> PLoader(Modifier.size(20.dp))
+                "ok" -> PIcon("check", Look.accent.copy(alpha = 1f), 20.dp)
+                else -> if (!busy) PIcon("close", T.sub, 18.dp)
             }
         }
+    }
+}
+
+/** Reads the name and the size of a file another app handed over. */
+internal fun convItem(c: Context, u: Uri): ConvItem {
+    val own = if (u.scheme == "file") u.path?.let(::File) else null
+    var name = own?.name ?: com.umutk.pulse.extras.mediatools.nameOf(c, u)
+    // some apps hand over a file without its ending ("image:1234"): the kind it says it is gives the ending
+    if ('.' !in name) runCatching { c.contentResolver.getType(u) }.getOrNull()?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }?.let { name = "$name.$it" }
+    return ConvItem(name, own?.length() ?: com.umutk.pulse.extras.mediatools.sizeOf(c, u), own, if (own == null) u else null)
+}
+
+/** The file itself, or a copy of it in the cache when it came from another app. Its name is another app's word: only the last part is used, never a path. */
+private fun local(c: Context, item: ConvItem, box: File): File {
+    item.file?.let { return it }
+    val n = item.name.substringAfterLast('/').replace(Regex("[\\\\:*?\"<>|\\p{Cntrl}]"), "_").takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "file"
+    val f = File(box, n)
+    (c.contentResolver.openInputStream(item.uri!!) ?: throw java.io.IOException("unreadable")).use { i -> f.outputStream().use { i.copyTo(it) } }
+    return f
+}
+
+/** Where the results of a file go: beside it when the folder can be written to; null: Download/Pulse. */
+private fun besideOf(item: ConvItem): File? = item.file?.parentFile?.takeIf { it.canWrite() }
+
+/** Files made in the cache are put into Download/Pulse; the copies stay in the cache so they can be shared and opened from the page. */
+private suspend fun publish(c: Context, made: List<File>) = made.forEach { f ->
+    val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase(java.util.Locale.ROOT)) ?: "application/octet-stream"
+    com.umutk.pulse.docScanSave(c, f.name, mime) { o -> f.inputStream().use { it.copyTo(o) } }
+}
+
+private fun boxIn(c: Context) = File(c.cacheDir, "convert/${System.nanoTime()}").apply { mkdirs() }
+
+private suspend fun <R> withBox(c: Context, work: suspend (File) -> R): R {
+    val box = withContext(Dispatchers.IO) { boxIn(c) }
+    return try { work(box) } finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { box.deleteRecursively() } }
+}
+
+private suspend fun convertItem(c: Context, item: ConvItem, to: String): List<File> = withBox(c) { box ->
+    val src = withContext(Dispatchers.IO) { local(c, item, box) }
+    val beside = besideOf(item)
+    val made = Converter.run(c, src, to, beside ?: withContext(Dispatchers.IO) { boxIn(c) })
+    if (beside == null) publish(c, made) else android.media.MediaScannerConnection.scanFile(c, made.map { it.path }.toTypedArray(), null, null)
+    made
+}
+
+/** All the pictures of a group as the pages of one PDF. */
+private suspend fun convertMerged(c: Context, list: List<ConvItem>): List<File> = withBox(c) { box ->
+    withContext(Dispatchers.IO) {
+        val files = list.mapIndexed { i, it -> local(c, it, File(box, "$i").apply { mkdirs() }) }
+        val beside = besideOf(list.first())
+        val out = Converter.free(beside ?: boxIn(c), files.first().nameWithoutExtension, "pdf")
+        try { Converter.picturesToPdf(files, out) } catch (e: Throwable) { out.delete(); throw e }
+        if (beside == null) publish(c, listOf(out)) else android.media.MediaScannerConnection.scanFile(c, arrayOf(out.path), null, null)
+        listOf(out)
     }
 }

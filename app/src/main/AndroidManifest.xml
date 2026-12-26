@@ -1776,6 +1776,15 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Converter: any file, or many of different kinds, from the Share list of every app and from Files -->
+        <activity android:name="com.umutk.pulse.extras.convert.ConvertActivity" android:exported="true" android:label="Converter" android:icon="@drawable/ic_qs_convert" android:theme="@style/Theme.Pulse" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop" />
         <!-- asks for the microphone for the keyboard's voice typing -->
         <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />

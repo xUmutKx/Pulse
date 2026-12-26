@@ -26,93 +26,185 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * File conversion on the phone, with no network. Each source format lists the formats it can become ([targets]); [convert]
- * writes the result next to the source file. Pictures use the phone's own codecs, text documents are built from their paragraphs,
- * CSV and JSON are read as tables.
+ * File conversion on the phone, with no network. [targetsOf] lists what each kind of file can become; [run] writes the result into a folder.
+ * Pictures use the phone's own codecs, documents are read as paragraphs (Word, Open Document and rich text keep their tables and styles on the way to
+ * DOCX), slides are drawn page by page, sheets go through the Office reader, archives are taken out and packed again. Any other file can become a ZIP.
  */
 object Converter {
-    /** What each source extension can become. */
-    val targets: Map<String, List<String>> = mapOf(
-        "png" to listOf("jpg", "webp", "bmp"),
-        "jpg" to listOf("png", "webp", "bmp"),
-        "jpeg" to listOf("png", "webp", "bmp"),
-        "webp" to listOf("png", "jpg", "bmp"),
-        "bmp" to listOf("png", "jpg", "webp"),
-        "txt" to listOf("pdf", "epub", "docx"),
-        "docx" to listOf("txt", "epub"),
-        "epub" to listOf("txt"),
-        "pdf" to listOf("txt"),
-        "csv" to listOf("json"),
-        "json" to listOf("csv"),
-        // video and music: the phone's own encoder (Media3), MP4 for video, AAC in an M4A for sound
-        "mp4" to listOf("m4a"),
-        "mkv" to listOf("mp4", "m4a"),
-        "webm" to listOf("mp4", "m4a"),
-        "mov" to listOf("mp4", "m4a"),
-        "3gp" to listOf("mp4", "m4a"),
-        "avi" to listOf("mp4", "m4a"),
-        "mp3" to listOf("m4a"),
-        "wav" to listOf("m4a"),
-        "ogg" to listOf("m4a"),
-        "flac" to listOf("m4a"),
-        "opus" to listOf("m4a"),
-        "aac" to listOf("m4a"),
-    )
+    private val pics = setOf("png", "jpg", "webp", "bmp", "gif", "heic", "heif", "avif")
+    private val videos = setOf("mp4", "mkv", "webm", "mov", "3gp", "avi", "m4v")
+    private val sounds = setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus", "amr")
+    private val archives = setOf("7z", "rar", "tar", "tgz", "tbz2", "txz", "gz", "bz2", "xz")
+    /** Documents that are read as paragraphs. */
+    private val texts = setOf("txt", "md", "log", "html", "rtf", "doc", "docx", "odt", "epub", "pdf")
 
-    /** The file types the converter can read. */
-    val sources: Set<String> get() = targets.keys
-
-    fun targetsFor(file: File): List<String> = targets[file.extension.lowercase()].orEmpty()
-
-    private val videoExts = setOf("mp4", "mkv", "webm", "mov", "3gp", "avi")
-    private val mediaExts = videoExts + setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
-
-    /** Converts any file: pictures and text on a background thread, video and sound through the phone's media encoder. */
-    suspend fun convertAny(c: Context, src: File, target: String): File {
-        val from = src.extension.lowercase()
-        if (from !in mediaExts) return withContext(Dispatchers.IO) { convert(c, src, target) }
-        if (target !in targets[from].orEmpty()) throw IllegalArgumentException("unsupported")
-        val out = freeName(src, target)
-        // a video to M4A keeps only its sound; a sound file has no picture to drop
-        val err = transform(c, android.net.Uri.fromFile(src), out, 0, 3_000_000, 0, audioOnly = target == "m4a" && from in videoExts)
-        if (err != null || !out.exists() || out.length() == 0L) { out.delete(); throw IllegalStateException(err ?: "empty") }
-        return out
+    /** The kind of a file by its name, one word for the spellings of the same kind ("jpeg" is "jpg", ".tar.gz" is "tgz"). */
+    fun typeOf(name: String): String {
+        val n = name.lowercase(java.util.Locale.ROOT)
+        return when {
+            n.endsWith(".tar.gz") -> "tgz"
+            n.endsWith(".tar.bz2") || n.endsWith(".tbz") -> "tbz2"
+            n.endsWith(".tar.xz") -> "txz"
+            else -> when (val e = n.substringAfterLast('.', "")) { "jpeg", "jfif" -> "jpg"; "htm", "xhtml" -> "html"; "markdown" -> "md"; else -> e }
+        }
     }
 
-    /** Converts [src] into [target] next to it, and returns the new file. Throws with a short message when it cannot. */
-    fun convert(c: Context, src: File, target: String): File {
-        val from = src.extension.lowercase()
-        if (target !in targets[from].orEmpty()) throw IllegalArgumentException("unsupported")
-        val out = freeName(src, target)
-        when (from) {
-            "png", "jpg", "jpeg", "webp", "bmp" -> picture(src, out, target)
-            "txt" -> {
-                val paras = paragraphs(src.readText())
+    fun isPicture(type: String) = type in pics
+    fun isVideo(type: String) = type in videos
+    fun isSound(type: String) = type in sounds
+    fun isArchive(type: String) = type in archives || type == "zip"
+
+    /** What a kind of file can become, the likeliest first. Never empty: every file can at least go into a ZIP. */
+    fun targetsOf(type: String): List<String> = when (type) {
+        in pics -> listOf("jpg", "png", "webp", "pdf", "bmp")
+        "pdf" -> listOf("docx", "jpg", "png", "txt", "epub", "html")
+        "doc", "odt", "rtf" -> listOf("docx", "pdf", "txt", "epub", "html")
+        in texts -> listOf("pdf", "docx", "txt", "epub", "html")
+        "ppt" -> listOf("pdf", "pptx", "jpg", "png")
+        "pptx" -> listOf("pdf", "jpg", "png")
+        "xls" -> listOf("xlsx", "csv", "json")
+        "xlsx" -> listOf("csv", "json")
+        "csv", "tsv" -> listOf("xlsx", "json")
+        "json" -> listOf("csv", "xlsx")
+        in videos -> listOf("mp4", "m4a", "wav")
+        in sounds -> listOf("m4a", "wav")
+        in archives -> listOf("zip")
+        "zip" -> listOf("tgz", "tar")
+        else -> emptyList()
+    }.filter { it != type }.let { if (isArchive(type)) it else it + "zip" }
+
+    /** Converts [src] into [target] in [dir] and returns what was written: one file, or one for every page or sheet. Throws when it cannot. */
+    suspend fun run(c: Context, src: File, target: String, dir: File): List<File> {
+        val from = typeOf(src.name)
+        require(target in targetsOf(from)) { "unsupported" }
+        dir.mkdirs()
+        if ((from in videos || from in sounds) && target != "zip") {
+            val out = free(dir, base(src), target)
+            if (target == "wav") withContext(Dispatchers.IO) { cleaned(out) { Sound.toWav(src, out) } }
+            else {
+                // a video to M4A keeps only its sound; a sound file has no picture to drop
+                val err = transform(c, android.net.Uri.fromFile(src), out, 0, 6_000_000, 0, audioOnly = target == "m4a" && from in videos)
+                if (err != null || out.length() == 0L) { out.delete(); throw IllegalStateException(err ?: "empty") }
+            }
+            return listOf(out)
+        }
+        return withContext(Dispatchers.IO) { convert(c, src, from, target, dir) }
+    }
+
+    private fun convert(c: Context, src: File, from: String, target: String, dir: File): List<File> {
+        val name = base(src)
+        fun one(write: (File) -> Unit): List<File> { val out = free(dir, name, target); cleaned(out) { write(out) }; return listOf(out) }
+        return when {
+            from in archives || from == "zip" -> one { repack(c, src, it, target) }
+            target == "zip" -> one { out -> ZipOutputStream(out.outputStream().buffered()).use { z -> z.putNextEntry(ZipEntry(src.name)); src.inputStream().use { it.copyTo(z) }; z.closeEntry() } }
+            from in pics -> one { if (target == "pdf") picturesToPdf(listOf(src), it) else picture(src, it, target) }
+            from == "pdf" && (target == "jpg" || target == "png") -> pages(src, name, target, dir)
+            from == "ppt" || from == "pptx" -> {
+                val pptx = if (from == "ppt") com.umutk.pulse.OfPptBin.toPptx(src) else src
                 when (target) {
-                    "pdf" -> textToPdf(paras, out)
-                    "epub" -> writeEpub(src.nameWithoutExtension, paras, out)
-                    "docx" -> writeDocx(paras, out)
+                    "pptx" -> one { pptx.copyTo(it, true) }
+                    "pdf" -> one { out -> out.outputStream().use { com.umutk.pulse.PptPdf.write(pptx, it) } }
+                    else -> {
+                        val mid = File(c.cacheDir, "convert/slides_${System.nanoTime()}.pdf").apply { parentFile?.mkdirs() }
+                        try { mid.outputStream().use { com.umutk.pulse.PptPdf.write(pptx, it) }; pages(mid, name, target, dir) } finally { mid.delete() }
+                    }
                 }
             }
-            "docx" -> {
-                val paras = docxParagraphs(src)
-                if (target == "txt") out.writeText(paras.joinToString("\n\n")) else writeEpub(src.nameWithoutExtension, paras, out)
+            from == "xls" && target == "xlsx" -> one { com.umutk.pulse.OfXls.toXlsx(src).copyTo(it, true) }
+            from == "xls" || from == "xlsx" -> {
+                val book = com.umutk.pulse.xLoad(src, src.name)
+                // every sheet that holds something is a file of its own
+                val full = book.sheets.filter { it.cells.isNotEmpty() }.ifEmpty { book.sheets.take(1) }
+                full.map { sh ->
+                    val text = com.umutk.pulse.xCsvText(book, sh)
+                    val out = free(dir, if (full.size == 1) name else name + " - " + sh.name.replace(Regex("[\\\\/:*?\"<>|]"), "_"), target)
+                    cleaned(out) { out.writeText(if (target == "csv") text else JSONArray(csvRows(text)).toString(2)) }
+                    out
+                }
             }
-            "epub" -> out.writeText(epubText(src).joinToString("\n\n"))
-            "pdf" -> out.writeText(pdfText(c, src).joinToString("\n\n"))
-            "csv" -> out.writeText(JSONArray(csvRows(src.readText())).toString(2))
-            "json" -> out.writeText(jsonToCsv(src.readText()))
+            from == "csv" || from == "tsv" -> {
+                val text = src.readText().removePrefix("\uFEFF")
+                val mark = if (from == "tsv") '\t' else marker(text)
+                one { if (target == "json") it.writeText(JSONArray(csvRows(text, mark)).toString(2)) else writeXlsx(parseCsv(text, mark), it) }
+            }
+            from == "json" -> { val csv = jsonToCsv(src.readText()); one { if (target == "csv") it.writeText(csv) else writeXlsx(parseCsv(csv), it) } }
+            // Word's older format, Open Document and rich text go to DOCX through the Office reader: tables, headings and bold stay
+            target == "docx" && from in setOf("doc", "odt", "rtf") -> one { com.umutk.pulse.WDoc.open(src).writer()(it) }
+            else -> {
+                val paras = paragraphsOf(c, src, from)
+                if (paras.isEmpty()) throw IllegalStateException("no text")
+                one { out -> when (target) {
+                    "txt" -> out.writeText(paras.joinToString("\n\n"))
+                    "pdf" -> textToPdf(paras, out)
+                    "epub" -> writeEpub(name, paras, out)
+                    "docx" -> writeDocx(paras, out)
+                    else -> writeHtml(name, paras, from == "md", out)
+                } }
+            }
         }
-        if (!out.exists() || out.length() == 0L) throw IllegalStateException("empty")
-        return out
     }
 
-    private fun freeName(src: File, target: String): File {
-        val base = src.nameWithoutExtension
-        var f = File(src.parentFile, "$base.$target")
+    private fun paragraphsOf(c: Context, src: File, from: String): List<String> = when (from) {
+        "docx" -> docxParagraphs(src)
+        "epub" -> epubText(src)
+        "pdf" -> pdfText(c, src)
+        "html" -> htmlParagraphs(src.readText())
+        "doc", "odt", "rtf" -> com.umutk.pulse.WDoc.open(src).plain().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // a log is one line to an entry: joining them would make one long paragraph
+        "log" -> src.readLines().filter { it.isNotBlank() }
+        else -> paragraphs(src.readText().replace("\r\n", "\n"))
+    }
+
+    private fun base(f: File): String {
+        val l = f.name.lowercase(java.util.Locale.ROOT)
+        val b = if (l.endsWith(".tar.gz") || l.endsWith(".tar.xz")) f.name.dropLast(7) else if (l.endsWith(".tar.bz2")) f.name.dropLast(8) else f.nameWithoutExtension
+        return b.ifBlank { "file" }
+    }
+
+    /** A half written file never stays behind, and an empty one counts as a failure. */
+    private inline fun cleaned(out: File, write: () -> Unit) {
+        try { write() } catch (e: Throwable) { out.delete(); throw e }
+        if (!out.isFile || out.length() == 0L) { out.delete(); throw IllegalStateException("empty") }
+    }
+
+    fun free(dir: File, base: String, target: String): File {
+        val ext = if (target == "tgz") "tar.gz" else target
+        var f = File(dir, "$base.$ext")
         var n = 1
-        while (f.exists()) { f = File(src.parentFile, "${base}_$n.$target"); n++ }
+        while (f.exists()) { f = File(dir, "${base}_$n.$ext"); n++ }
         return f
+    }
+
+    // ---- archives ----
+
+    /** Takes an archive out into the cache and packs what was in it again as [target]. */
+    private fun repack(c: Context, src: File, out: File, target: String) {
+        val dir = File(c.cacheDir, "convert/arc_${System.nanoTime()}")
+        try {
+            val got = com.umutk.pulse.features.archiveExtractOutcome(src, dir)
+            if (!got.succeeded) throw IllegalStateException(got.message)
+            val all = dir.walkTopDown().filter { it != dir }.toList()
+            // a file the archive holds but that could not be read would be missing from the new one without a word
+            val held = com.umutk.pulse.features.archiveEntries(src).filter { !it.dir }.map { it.path }.distinct().size
+            if (all.isEmpty() || all.count { it.isFile } < held) throw IllegalStateException("incomplete")
+            fun path(f: File) = f.relativeTo(dir).path.replace(File.separatorChar, '/') + if (f.isDirectory) "/" else ""
+            if (target == "zip") ZipOutputStream(out.outputStream().buffered()).use { z ->
+                for (f in all) { z.putNextEntry(ZipEntry(path(f)).apply { time = f.lastModified() }); if (f.isFile) f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+            } else {
+                val raw = out.outputStream().buffered()
+                val packed = if (target == "tgz") java.util.zip.GZIPOutputStream(raw) else raw
+                org.apache.commons.compress.archivers.tar.TarArchiveOutputStream(packed, "UTF-8").use { t ->
+                    t.setLongFileMode(org.apache.commons.compress.archivers.tar.TarArchiveOutputStream.LONGFILE_POSIX)
+                    t.setBigNumberMode(org.apache.commons.compress.archivers.tar.TarArchiveOutputStream.BIGNUMBER_POSIX)
+                    for (f in all) {
+                        val e = org.apache.commons.compress.archivers.tar.TarArchiveEntry(path(f))
+                        e.size = if (f.isFile) f.length() else 0L
+                        e.setModTime(f.lastModified())
+                        t.putArchiveEntry(e); if (f.isFile) f.inputStream().use { it.copyTo(t) }; t.closeArchiveEntry()
+                    }
+                }
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     // ---- pictures ----
@@ -143,7 +235,58 @@ object Converter {
         if (o.outWidth <= 0 || o.outHeight <= 0) return null
         var s = 1
         while (max(o.outWidth, o.outHeight) / s > 4096) s *= 2
-        return BitmapFactory.decodeFile(src.path, BitmapFactory.Options().apply { inSampleSize = s })
+        val raw = BitmapFactory.decodeFile(src.path, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        // a phone photo lies on its side with a mark that says how to turn it: the mark is lost in the new file, so the picture is turned here (HEIC is turned by its decoder)
+        val turn = if (typeOf(src.name) != "jpg") 0f else when (runCatching { android.media.ExifInterface(src.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+        if (turn == 0f) return raw
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(turn) }, true).also { if (it !== raw) raw.recycle() }
+    }
+
+    /** One page for each picture: as wide as an A4 and as tall as the picture needs. */
+    fun picturesToPdf(files: List<File>, out: File) {
+        val doc = PdfDocument()
+        try {
+            files.forEachIndexed { i, f ->
+                val b = decode(f) ?: throw IllegalStateException(f.name)
+                // 2000 pixels across a page are more than a printer uses, and the page keeps a pixel copy of the picture
+                val k = minOf(1f, 2000f / max(b.width, b.height))
+                val fit = if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) else b
+                val h = (595f * b.height / b.width).toInt().coerceAtLeast(1)
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(595, h, i + 1).create())
+                page.canvas.drawColor(Color.WHITE)
+                page.canvas.drawBitmap(fit, null, android.graphics.Rect(0, 0, 595, h), Paint(Paint.FILTER_BITMAP_FLAG))
+                doc.finishPage(page)
+                if (fit !== b) fit.recycle()
+                b.recycle()
+            }
+            out.outputStream().use { doc.writeTo(it) }
+        } finally { doc.close() }
+    }
+
+    /** Every page of a PDF as a picture of its own. */
+    private fun pages(src: File, name: String, target: String, dir: File): List<File> {
+        val made = ArrayList<File>()
+        try {
+            android.os.ParcelFileDescriptor.open(src, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                val r = android.graphics.pdf.PdfRenderer(fd)
+                try {
+                    for (i in 0 until r.pageCount) {
+                        val p = r.openPage(i)
+                        val k = minOf(2.5f, 3000f / max(p.width, p.height))
+                        val b = Bitmap.createBitmap((p.width * k).toInt().coerceAtLeast(1), (p.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                        b.eraseColor(Color.WHITE)
+                        p.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        p.close()
+                        val out = free(dir, if (r.pageCount == 1) name else name + "_" + (i + 1).toString().padStart(r.pageCount.toString().length, '0'), target)
+                        made += out
+                        out.outputStream().use { b.compress(if (target == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (target == "png") 100 else 92, it) }
+                        b.recycle()
+                    }
+                } finally { r.close() }
+            }
+        } catch (e: Throwable) { made.forEach { it.delete() }; throw e }
+        if (made.isEmpty()) throw IllegalStateException("empty")
+        return made
     }
 
     private fun onWhite(bmp: Bitmap): Bitmap {
@@ -214,7 +357,7 @@ object Converter {
         }
     }
 
-    private fun esc(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    private fun esc(s: String): String = com.umutk.pulse.ofXmlEsc(s)
 
     /** An EPUB 2: the stored mimetype first, the container, the package, a table of contents and the chapters (about 60 paragraphs each). */
     private fun writeEpub(title: String, paras: List<String>, out: File) {
@@ -248,6 +391,46 @@ $spine</spine>
 $nav
 </navMap></ncx>""")
         }
+    }
+
+    private fun writeHtml(title: String, paras: List<String>, md: Boolean, out: File) {
+        val body = paras.joinToString("\n") { p ->
+            val h = if (md) p.takeWhile { it == '#' }.length else 0
+            if (h in 1..6 && p.getOrNull(h) == ' ') "<h$h>${esc(p.drop(h + 1))}</h$h>" else "<p>${esc(p).replace("\n", "<br>")}</p>"
+        }
+        out.writeText("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>${esc(title)}</title></head>\n<body>\n$body\n</body></html>\n")
+    }
+
+    /** A workbook of one sheet: numbers as numbers, everything else as text (a phone number or a code that starts with 0 keeps its 0). */
+    private fun writeXlsx(rows: List<List<String>>, out: File) {
+        val number = Regex("-?(0|[1-9]\\d{0,14})(\\.\\d+)?")
+        val sb = StringBuilder("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>")
+        rows.forEachIndexed { r, row ->
+            sb.append("<row r=\"").append(r + 1).append("\">")
+            row.forEachIndexed { i, v ->
+                if (v.isNotEmpty()) {
+                    val ref = com.umutk.pulse.xRef(r, i)
+                    if (number.matches(v)) sb.append("<c r=\"$ref\"><v>$v</v></c>")
+                    else sb.append("<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">").append(com.umutk.pulse.ofXmlEsc(v)).append("</t></is></c>")
+                }
+            }
+            sb.append("</row>")
+        }
+        sb.append("</sheetData></worksheet>")
+        // a fresh blank workbook gives the styles and the links between the parts; only its sheet is replaced
+        val blank = File(out.parentFile, ".blank_${System.nanoTime()}.xlsx")
+        try {
+            com.umutk.pulse.ofNewXlsx(blank)
+            ZipFile(blank).use { z ->
+                ZipOutputStream(out.outputStream().buffered()).use { o ->
+                    for (e in z.entries()) {
+                        o.putNextEntry(ZipEntry(e.name))
+                        if (e.name == "xl/worksheets/sheet1.xml") o.write(sb.toString().toByteArray(Charsets.UTF_8)) else z.getInputStream(e).use { it.copyTo(o) }
+                        o.closeEntry()
+                    }
+                }
+            }
+        } finally { blank.delete() }
     }
 
     private fun stored(z: ZipOutputStream, name: String, text: String) {
@@ -339,6 +522,7 @@ $nav
         val body = html.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), "")
             .replace(Regex("(?i)<br\\s*/?>"), "\n")
             .replace(Regex("(?i)</(p|div|h[1-6]|li|tr)>"), "\n\n")
+            .replace(Regex("(?is)<title[^>]*>.*?</title>"), "")
             .replace(Regex("<[^>]+>"), "")
         return decodeEntities(body).split(Regex("\\n\\s*\\n")).map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
     }
@@ -361,8 +545,8 @@ $nav
     // ---- tables ----
 
     /** CSV rows as objects, the first line gives the names. Quoted fields may hold commas and line breaks. */
-    private fun csvRows(text: String): List<JSONObject> {
-        val rows = parseCsv(text)
+    private fun csvRows(text: String, mark: Char = ','): List<JSONObject> {
+        val rows = parseCsv(text, mark)
         if (rows.isEmpty()) return emptyList()
         val head = rows.first()
         return rows.drop(1).filter { it.any { cell -> cell.isNotEmpty() } }.map { cells ->
@@ -370,7 +554,10 @@ $nav
         }
     }
 
-    private fun parseCsv(text: String): List<List<String>> {
+    /** What stands between the cells: Turkish Excel writes ";" because "," is its decimal sign. */
+    private fun marker(text: String): Char = text.lineSequence().firstOrNull().orEmpty().let { l -> listOf(',', ';', '\t').maxByOrNull { m -> l.count { it == m } } ?: ',' }
+
+    private fun parseCsv(text: String, mark: Char = ','): List<List<String>> {
         val rows = ArrayList<List<String>>()
         var row = ArrayList<String>()
         val cell = StringBuilder()
@@ -381,7 +568,7 @@ $nav
             when {
                 quoted && ch == '"' && i + 1 < text.length && text[i + 1] == '"' -> { cell.append('"'); i++ }
                 ch == '"' -> quoted = !quoted
-                !quoted && ch == ',' -> { row += cell.toString(); cell.setLength(0) }
+                !quoted && ch == mark -> { row += cell.toString(); cell.setLength(0) }
                 !quoted && (ch == '\n' || ch == '\r') -> {
                     if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
                     row += cell.toString(); cell.setLength(0)
@@ -397,7 +584,9 @@ $nav
 
     /** A JSON array of objects as CSV: the names of all the objects, in the order they first appear. */
     private fun jsonToCsv(text: String): String {
-        val arr = JSONArray(text.trim())
+        // one object alone is a table of one row
+        val t = text.trim().removePrefix("\uFEFF")
+        val arr = if (t.startsWith("{")) JSONArray().put(JSONObject(t)) else JSONArray(t)
         val names = LinkedHashSet<String>()
         for (i in 0 until arr.length()) arr.optJSONObject(i)?.keys()?.forEach { names += it }
         fun cell(s: String): String = if (s.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s

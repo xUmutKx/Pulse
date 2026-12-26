@@ -81,6 +81,7 @@
         <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FramedToolActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.SaveToActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.convert.ConvertActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.colorpick.ColorPickActivity" tools:node="remove" />

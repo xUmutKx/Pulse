@@ -254,7 +254,7 @@ private fun RowIcon(f: File, box: androidx.compose.ui.unit.Dp = 44.dp, px: Int =
     }
 }
 
-/** A row's small picture as a button of its own: a tap opens the file to look at, holding it shows it large until the finger is lifted. A folder's belongs to its row. */
+/** A file's picture as a button of its own: a tap does [onOpen] (in a list the file opens to look at, a large tile picks it), holding it shows it large until the finger is lifted. A folder's belongs to its row. */
 @Composable
 private fun PickThumb(f: File, top: File, onOpen: (File) -> Unit, box: androidx.compose.ui.unit.Dp = 44.dp, px: Int = 128, modifier: Modifier = Modifier) {
     val dir = remember(f.path) { f.isDirectory }
@@ -715,7 +715,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
-                                PickThumb(f, storage, view, box = 82.dp, px = 256)
+                                PickThumb(f, storage, { tap(it, on) }, box = 82.dp, px = 256)
                                 if (on) Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 14.dp) }
                             }
                             Text(f.name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -741,7 +741,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                            PickThumb(f, storage, view, box = 112.dp, px = 256, modifier = Modifier.fillMaxSize())
+                            PickThumb(f, storage, { tap(it, on) }, box = 112.dp, px = 256, modifier = Modifier.fillMaxSize())
                             if (on) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 14.dp) }
                         }
                         Text(f.name, color = T.text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
