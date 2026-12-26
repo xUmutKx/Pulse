@@ -155,6 +155,8 @@ class DlTask(url: String, file: File) {
     val speed = MutableStateFlow(0L)
     @Volatile var lastDone = 0L
     @Volatile var cancelled = false
+    /** The other files of this torrent were put in the list. */
+    @Volatile var rest = false
     /** true while the file on disk is one sequential copy that a retry can continue from */
     @Volatile var resumable = false
     /** set after a failure: the next try uses one connection */
@@ -775,6 +777,8 @@ object Downloads {
 
     /** Opens a folder in the phone's file app. */
     fun openFolder(ctx: Context, dir: File) {
+        // Pulse's own file manager shows it on every phone; the system's one refuses the link on many of them
+        if (com.umutk.pulse.BuildConfig.APP_FILES && runCatching { ctx.startActivity(Intent(ctx, com.umutk.pulse.FilesActivity::class.java).putExtra("open_dir", dir.path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
         val rel = dir.path.removePrefix(Environment.getExternalStorageDirectory().path).trim('/')
         val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary:" + Uri.encode(rel))
         try {
@@ -928,6 +932,11 @@ private suspend fun DlTask.transferTorrent(torrent: ByteArray?): Boolean {
                 }
             }
         },
+        // a torrent opened as a whole (no file of it named, nothing it stands in for): every file of it comes, not only the biggest one
+        { hash, picked, all -> if (!quiet && !keepName && !rest && alts.isEmpty() && all.size > 1 && magnetParam(url, "pulse_idx") == null) {
+            rest = true; val pack = magnetParam(url, "dn")?.let { "&dn=" + Uri.encode(it) }.orEmpty(); val from = url.takeIf { it.startsWith("magnet:", true) } ?: "magnet:?xt=urn:btih:$hash$pack"
+            url = "$from&pulse_idx=$picked"
+            all.filter { it.first != picked && it.second > 0 }.sortedByDescending { it.second }.take(300).forEach { (i, _) -> Downloads.add(c, "$from&pulse_idx=$i") } } },
     ) } finally { if (held) Downloads.releaseCell(c) }
     if (got == null && cellRestart && !cancelled && !paused) {
         Downloads.wifiTorrentBad = true
@@ -1115,6 +1124,8 @@ private suspend fun DlTask.fetch() {
             }
             state.value = DlState.DONE
             Downloads.persist()
+            // the gallery, the players and the file apps learn of it at once
+            if (!quiet) Downloads.appContext()?.let { c -> runCatching { android.media.MediaScannerConnection.scanFile(c, arrayOf(file.path), null, null) } }
             return
         } catch (e: Exception) {
             if (cancelled || paused) return

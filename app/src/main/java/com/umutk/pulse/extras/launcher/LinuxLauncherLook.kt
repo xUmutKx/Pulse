@@ -537,7 +537,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         val hover by src.collectIsHoveredAsState()
         Column(modifier.then(if (kde) Modifier.hoverable(src).plasmaPick(hover) else Modifier).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             LaunchAppPicture(app, iconDp.dp, d.accent, Color.White)
-            if (LauncherPrefs.labels) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            if (LauncherPrefs.labels && LauncherPrefs.lxOn("desk.names", true)) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))
         }
     }

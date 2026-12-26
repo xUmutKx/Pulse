@@ -593,7 +593,7 @@ internal fun UbuntuDock(state: LauncherState, topBar: Dp, modifier: Modifier) {
 internal fun UbuntuIconCell(app: LaunchApp, iconDp: Int, modifier: Modifier) {
     Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         UbuntuAppPicture(app, iconDp.dp)
-        if (LauncherPrefs.labels) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        if (LauncherPrefs.labels && LauncherPrefs.lxOn("desk.names", true)) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 5f)), modifier = Modifier.padding(top = 4.dp))
     }
 }

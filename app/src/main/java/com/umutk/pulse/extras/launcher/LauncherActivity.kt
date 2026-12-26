@@ -132,9 +132,10 @@ class LauncherActivity : ComponentActivity() {
                 // the desktop assistant (off until it is turned on) lives over the Windows and Linux desktops, under the pointer
                 // what flies and walks there keeps behind the floating computer
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(if (look.id in LINUX_LOOKS) androidx.compose.ui.Modifier.behindComputer() else androidx.compose.ui.Modifier)) {
-                if (DeskPointer.on(look.id)) DeskBuddyLayer(look.id)
+                if (DeskPointer.on(look.id) && !FloatMenu.open) DeskBuddyLayer(look.id)
                 // Kali's bird (off until it is turned on): a decoration on the panel, the dock and the icons
-                if (look.id in LINUX_LOOKS) DeskSkyLayer(look.id)
+                if (look.id in LINUX_LOOKS && !FloatMenu.open) DeskSkyLayer(look.id)
+                if (!FloatMenu.open) TuxPetLayer(look.id)
                 if (look.id == "kali") DeskBirdLayer(look.id)
                 if (look.id in LINUX_LOOKS) DeskWeatherPanel(look.id)
                 }
@@ -916,6 +917,9 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         }
         // Kali Xfce's bottom dock stays over the windows, as an Xfce panel does
         if (linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
+        // the ring taskbar lies over the panel at the foot, the floating menu over the windows
+        if (RingBar.on(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
+        FloatMenuLayer(state, look.id)
         if (look.id in LINUX_LOOKS) LinuxDeskOverlays(look.id)
         // the Office Assistant keeps the old Windows desktops company, at the bottom right above the taskbar
         if (desktop && LauncherPrefs.clippy && look.id in setOf("win95", "xp")) {

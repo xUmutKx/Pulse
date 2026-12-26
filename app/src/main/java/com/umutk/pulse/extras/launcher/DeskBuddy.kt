@@ -98,9 +98,9 @@ import kotlin.math.sin
  *  - a long press: hide it, its settings.
  */
 object DeskBuddy {
-    val KINDS = listOf("aria", "kai", "sheru", "dog", "dragon", "cat", "robot", "owl", "rover")
-    fun kindName(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "sheru" -> "Sheru Bhai"; "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
-    private fun short(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "sheru" -> "Sheru"; "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
+    val KINDS = listOf("boss", "aria", "kai", "sheru", "dog", "dragon", "cat", "robot", "owl", "rover")
+    fun kindName(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "boss" -> tr("White Sheru Bhai", "Beyaz Sheru Bhai"); "sheru" -> "Sheru Bhai"; "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
+    private fun short(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "sheru", "boss" -> "Sheru"; "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
 
     fun on() = LauncherPrefs.lxOn("buddy.on", false)
     // Kali's own character is the dragon; the other desktops start with the dog
@@ -112,7 +112,7 @@ object DeskBuddy {
     fun name() = short(kind())
     fun human(k: String = kind()) = k == "aria" || k == "kai"
     /** How big it is on the desktop. */
-    fun sizeDp() = when (LauncherPrefs.lxStr("buddy.size", "m")) { "s" -> 60; "l" -> 104; "xl" -> 140; else -> 76 } + if (human()) 14 else 0
+    fun sizeDp() = when (LauncherPrefs.lxStr("buddy.size", "m")) { "s" -> 60; "l" -> 104; "xl" -> 140; else -> 76 } + if (human()) 14 else if (kind() == SheruBoss.KIND) 40 else 0
     /** Voice activation: it listens while the desktop is in sight and answers when its name is said first. */
     fun wakes() = LauncherPrefs.lxOn("buddy.wake", false)
     /** When the last win was: paper falls for a moment. */
@@ -273,7 +273,7 @@ object DeskBuddy {
         val tag = if (text.any { it in '\u0900'..'\u097F' }) "hi-IN" else BuddyMind.tag()
         val loc = java.util.Locale.forLanguageTag(tag)
         runCatching { t.language = loc }
-        val want = LauncherPrefs.lxStr("buddy.voice", "auto").let { if (it != "auto" && voiceOf == kind()) it else if (voiceOf == "kai" || voiceOf == "sheru") "m" else if (voiceOf == "aria") "f" else "" }
+        val want = LauncherPrefs.lxStr("buddy.voice", "auto").let { if (it != "auto" && voiceOf == kind()) it else if (voiceOf == "kai" || voiceOf == "sheru" || voiceOf == SheruBoss.KIND) "m" else if (voiceOf == "aria") "f" else "" }
         val hit = if (want.isEmpty()) null else runCatching {
             t.voices.orEmpty().filter { it.locale.language == loc.language && !it.isNetworkConnectionRequired }.firstOrNull { v ->
                 val n = v.name.lowercase()
@@ -282,7 +282,7 @@ object DeskBuddy {
             }
         }.getOrNull()
         if (hit != null) runCatching { t.voice = hit }
-        t.setPitch(when { voiceOf == "sheru" -> if (hit != null) .82f else .66f; hit != null -> 1f; want == "m" -> .78f; want == "f" -> 1.12f; else -> 1.2f })
+        t.setPitch(when { voiceOf == "sheru" || voiceOf == SheruBoss.KIND -> if (hit != null) .82f else .66f; hit != null -> 1f; want == "m" -> .78f; want == "f" -> 1.12f; else -> 1.2f })
         t.setSpeechRate(when (BuddyMind.mood()) { "calm" -> .9f; "cheer" -> 1.08f; else -> 1f })
         t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "buddy")
     }
@@ -348,6 +348,7 @@ object DeskBuddy {
      */
     internal fun DrawScope.drawBuddy(kind: String, look: String, pose: String, ph: Float, blink: Boolean, right: Boolean, talking: Boolean) {
         if (human(kind)) { with(BuddyMind) { person(kind, if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2F7FE0), pose, ph, blink, right, talking && !thinking, thinking && kind == kind(), listening && kind == kind()) }; return }
+        if (kind == SheruBoss.KIND) { with(SheruBoss) { boss(pose, blink, right, talking, listening && kind == kind(), kind == kind()) }; return }
         if (kind == "sheru") { with(BuddyDuo) { sheru(if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2F7FE0), pose, ph, blink, right, talking, if (thinking && kind == kind()) "surprised" else mood) }; return }
         val p = pal(kind, look)
         val u = size.minDimension / 100f
@@ -618,12 +619,15 @@ fun DeskBuddyLayer(look: String) {
                 detectTapGestures(onTap = { DeskBuddy.poke(); menu = false; DeskBuddy.chat = !DeskBuddy.chat
                     if (DeskBuddy.chat && DeskBuddy.lines.isEmpty()) DeskBuddy.lines += false to tr("Hi, I'm ${DeskBuddy.name()}! Ask me something or tap a button. Say \"help\" for what I can do.",
                         "Merhaba, ben ${DeskBuddy.name()}! Bir şey sorun ya da bir düğmeye dokunun. Neler yapabildiğim için \"yardım\" deyin.") },
-                    onLongPress = { DeskBuddy.poke(); menu = true }, onDoubleTap = { DeskBuddy.poke(); DeskBuddy.pose = if (DeskBuddy.pose == "sit") "idle" else "sit" })
+                    onLongPress = { DeskBuddy.poke(); menu = true }, onDoubleTap = { DeskBuddy.poke(); if (DeskBuddy.kind() == SheruBoss.KIND) scope.launch { SheruBoss.speakUp(ctx) } else DeskBuddy.pose = if (DeskBuddy.pose == "sit") "idle" else "sit" })
             }) {
             Canvas(Modifier.fillMaxSize()) { if (BuddyDuo.act1 == "jet" || (kind == "sheru" && DeskBuddy.pose == "fly")) with(BuddyDuo) { jets(ph) }; with(DeskBuddy) { drawBuddy(kind, look, DeskBuddy.pose, ph, blink, right, talking || BuddyDuo.first.isNotEmpty() || DeskBuddy.voicing || DeskBuddy.thinking) } }
             if (party.value < 1f) Canvas(Modifier.fillMaxSize()) { with(BuddyMind) { confetti(party.value) } }
         }
         BuddyDuoLayer(look)
+        if (kind == SheruBoss.KIND || (BuddyDuo.on() && BuddyDuo.kind() == SheruBoss.KIND)) SheruMoney({ x.value + szPx / 2 }, { y.value + szPx / 2 }, szPx)
+        if (kind == SheruBoss.KIND) { if (!DeskBuddy.chat) BuddyBubble(SheruBoss.bubble, look, x.value + szPx / 2, y.value, wPx)
+            com.umutk.pulse.LaunchedVisible(SheruBoss.chatty()) { if (!SheruBoss.chatty()) return@LaunchedVisible; delay(5000); while (true) { if (!DeskBuddy.chat && !LauncherSession.startOpen && DeskBuddy.pose != "sleep") SheruBoss.speakUp(ctx); delay(45_000L + (Math.random() * 60_000).toLong()) } } }
         // the long-press menu
         if (menu) {
             val mx = with(dens) { (x.value - 40.dp.toPx()).coerceIn(0f, wPx - 170.dp.toPx()) }; val my = with(dens) { (y.value - 110.dp.toPx()).coerceAtLeast(0f) }
@@ -719,6 +723,7 @@ private fun BuddyChat(look: String, modifier: Modifier, onTalk: (Boolean) -> Uni
         }
         // quick actions: the desktop's tools
         val acts = buildList {
+            if (DeskBuddy.kind() == SheruBoss.KIND) SheruBoss.QUICK.forEach { add(tr(it.first, it.second) to it.third) }
             add(tr("Joke", "Fıkra") to "joke")
             add(tr("Story", "Hikâye") to "story")
             add(tr("Guess", "Tahmin") to "guess")
@@ -819,6 +824,7 @@ fun DeskBuddySettingsPage() {
         Toggle(tr("Walks around", "Etrafta dolaşsın"), tr("Now and then it walks, sits and naps when left alone", "Ara sıra yürür, oturur, yalnız kalınca uyuklar"), "buddy.walk", true)
         Toggle(tr("Answer with Pulse AI", "Pulse AI ile yanıtlasın"), tr("Questions that aren't commands go to the model chosen in Pulse AI", "Komut olmayan sorular Pulse AI'da seçili modele gider"), "buddy.ai", true)
         Toggle(tr("Remembers the conversation", "Konuşmayı hatırlasın"), null, "buddy.memory", false)
+        if (DeskBuddy.kind() == SheruBoss.KIND) { Toggle(tr("Speaks up by himself", "Kendiliğinden konuşsun"), null, "sheru.talk", true); Toggle(tr("Money floats round him", "Çevresinde para uçuşsun"), null, "sheru.float", true) }
         Toggle(tr("Second assistant", "İkinci asistan"), null, "duo.on", false)
         if (LauncherPrefs.lxOn("duo.on", false)) {
             Pick(tr("Who", "Kim"), "duo.kind", "sheru", DeskBuddy.KINDS.filter { it != DeskBuddy.kind() }.map { it to DeskBuddy.kindName(it) })

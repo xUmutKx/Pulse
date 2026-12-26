@@ -189,6 +189,7 @@ internal object BuddyMind {
     fun reply(ctx: Context, look: String, text: String): String? {
         val s = text.lowercase(java.util.Locale.ROOT).trim()
         if (game.isNotEmpty()) play(s)?.let { return it }
+        if (DeskBuddy.kind() == SheruBoss.KIND) SheruBoss.reply(s)?.let { return it }
         return when {
             any(s, "joke", "make me laugh", "fıkra", "şaka", "güldür", "चुटकुला", "chutkula") -> one(JOKES)
             any(s, "story", "hikaye", "hikâye", "masal", "कहानी", "kahani") -> one(STORIES)
@@ -218,7 +219,7 @@ internal object BuddyMind {
     }
 
     /** How the chosen personality talks, for the model. */
-    fun manner(): String = when (mood()) { "funny" -> "You are playful and like light jokes."; "calm" -> "You are calm, gentle and brief."; "cheer" -> "You are upbeat and encouraging."; else -> "You are warm and friendly." } +
+    fun manner(): String = if (DeskBuddy.kind() == SheruBoss.KIND) SheruBoss.manner() else when (mood()) { "funny" -> "You are playful and like light jokes."; "calm" -> "You are calm, gentle and brief."; "cheer" -> "You are upbeat and encouraging."; else -> "You are warm and friendly." } +
         (if (lang() == "hi") " Answer in Hindi." else "")
 
     // ---------------------------------------------------------------- the two people

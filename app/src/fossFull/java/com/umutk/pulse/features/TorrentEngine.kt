@@ -213,7 +213,7 @@ object TorrentEngine {
      * null when [stop] said so first (the partial data stays for a later go). [onName] gets the file's name once the file list is known;
      * [onProgress] the bytes of the wanted file so far, its size, and the peers.
      */
-    suspend fun download(ctx: Context, magnet: String, torrent: ByteArray?, base: File, stop: () -> Boolean, onName: (String) -> Unit, onProgress: (done: Long, total: Long, peers: Int) -> Unit): File? = withContext(Dispatchers.IO) {
+    suspend fun download(ctx: Context, magnet: String, torrent: ByteArray?, base: File, stop: () -> Boolean, onName: (String) -> Unit, onProgress: (done: Long, total: Long, peers: Int) -> Unit, onFiles: (hash: String, picked: Int, all: List<Pair<Int, Long>>) -> Unit = { _, _, _ -> }): File? = withContext(Dispatchers.IO) {
         if (!ready(ctx)) throw IOException(NEEDS_ENGINE)
         System.setProperty("libtorrent4j.jni.path", libFile(ctx).absolutePath)
         refreshTrackers(ctx)
@@ -276,6 +276,8 @@ object TorrentEngine {
             val want = fs.fileSize(pick)
             // a pack of several files gives the path inside the torrent (its own folder first), a single file only its name
             onName(if ((0 until n).count { !fs.padFileAt(it) } > 1) fs.filePath(pick) else File(fs.filePath(pick)).name)
+            // the other files of a pack that was asked for as a whole
+            onFiles(hash, pick, (0 until n).filter { !fs.padFileAt(it) }.map { it to fs.fileSize(it) })
             synchronized(lock) { use.wanted.add(pick); use.apply(n) }
             h.resume()
             // a torrent that had nothing left to fetch (another file of it just finished) let its peers go: ask the trackers and the DHT again

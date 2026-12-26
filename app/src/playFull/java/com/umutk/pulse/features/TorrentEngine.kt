@@ -16,7 +16,7 @@ object TorrentEngine {
     @Suppress("UNUSED_PARAMETER")
     suspend fun fetch(ctx: Context): Boolean = false
     @Suppress("UNUSED_PARAMETER")
-    suspend fun download(ctx: Context, magnet: String, torrent: ByteArray?, base: File, stop: () -> Boolean, onName: (String) -> Unit, onProgress: (done: Long, total: Long, peers: Int) -> Unit): File? =
+    suspend fun download(ctx: Context, magnet: String, torrent: ByteArray?, base: File, stop: () -> Boolean, onName: (String) -> Unit, onProgress: (done: Long, total: Long, peers: Int) -> Unit, onFiles: (hash: String, picked: Int, all: List<Pair<Int, Long>>) -> Unit = { _, _, _ -> }): File? =
         throw IOException("this build has no torrent engine (it is in the free-software full build)")
     @Suppress("UNUSED_PARAMETER")
     fun done(file: File) {}

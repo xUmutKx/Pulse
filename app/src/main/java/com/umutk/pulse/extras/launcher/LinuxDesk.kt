@@ -91,10 +91,10 @@ internal fun lxXfce(lookId: String) = lookId in LINUX_LOOKS && lxXfce(distro(loo
 internal fun kaliXfce() = lxXfce(Distro.KALI)
 
 /** The Xfce bottom dock (Show Desktop, the terminal, the files, the browser, the app finder, the home folder): on unless turned off. */
-internal fun linuxDockOn(lookId: String) = lxXfce(lookId) && LauncherPrefs.lxOn("dock", true) && LauncherPrefs.dockShown
+internal fun linuxDockOn(lookId: String) = !RingBar.on(lookId) && lxXfce(lookId) && LauncherPrefs.lxOn("dock", true) && LauncherPrefs.dockShown
 
 /** The room the bottom dock takes. */
-internal fun linuxDockH(lookId: String): Dp = if (linuxDockOn(lookId)) 54.dp else 0.dp
+internal fun linuxDockH(lookId: String): Dp = if (RingBar.on(lookId)) RingBar.height else if (linuxDockOn(lookId)) 54.dp else 0.dp
 
 /** The workspaces of the Linux desktops: each window lives on one, the panels show the one in view, and the desktop menu or Ctrl+Alt+arrows go to another. */
 object LinuxDesk {
