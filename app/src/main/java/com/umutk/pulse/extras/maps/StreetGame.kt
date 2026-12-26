@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,23 +90,28 @@ object StreetGame {
         val app = LocalContext.current.applicationContext; var go by remember { mutableStateOf(PackAssets.ready(app, PackAssets.STREET)) }
         if (go) return Street(from)
         val done by StoreInstaller.progress.collectAsState(); LaunchedEffect(Unit) { PackAssets.fetch(app, PackAssets.STREET); var n = 0; while (!PackAssets.ready(app, PackAssets.STREET) && n < 240 && StoreInstaller.errors.value[PackAssets.STREET] == null) { delay(500); if (StoreInstaller.progress.value[PackAssets.STREET] == null) n += 4 else n++ }; go = true }
-        val p = done[PackAssets.STREET] ?: 0f; Opening(p)
+        val p = done[PackAssets.STREET] ?: 0f; Opening(p, strait(from))
     }
     /** The opening: the sky of this hour and a town passing before it, from the first moment until the street itself stands there. */
+    private fun strait(p: Pair<Double, Double>) = p.first in 40.75..41.35 && p.second in 28.4..29.6
+    /** The picture while the town is built (see [StreetOpening]); only the wheel at the foot says how far it is. */
     @Composable
-    private fun Opening(p: Float) {
-        val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }; val night = hour < 6 || hour >= 20; val low = hour in 6..7 || hour in 17..19
-        val sky = if (night) listOf(Color(0xFF0B1230), Color(0xFF27325E), Color(0xFF5A4E78)) else if (low) listOf(Color(0xFF4F6FA8), Color(0xFFE09A7A), Color(0xFFFFD29A)) else listOf(Color(0xFF4F93D6), Color(0xFF9EC9EC), Color(0xFFE6F1F6))
-        val run = androidx.compose.animation.core.rememberInfiniteTransition(label = "opening"); val t by run.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24_000, easing = androidx.compose.animation.core.LinearEasing)), label = "opening")
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(sky)), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) { val w = size.width; val h = size.height
-                drawCircle(if (night) Color(0xFFEFEBDD) else Color(0xFFFFF3CF), h * .035f, Offset(w * .74f, h * .24f)); drawCircle(Color.White.copy(alpha = .10f), h * .075f, Offset(w * .74f, h * .24f))
-                // three rows of houses, the near ones dark and quick, the far ones pale and slow; each row is made of the same houses twice, so it runs on without a seam
-                for (row in 0..2) { val c = androidx.compose.ui.graphics.lerp(sky[2], Color(0xFF141A2A), .28f + row * .30f); val many = 16 - row * 3; val step = w * 1.5f / many; val total = step * many; val off = t * total * (row + 1)
-                    for (i in 0 until many) { val r = StreetShapes.mix(i + row * 40, 7) and 0xffff; val ww = step * (.80f + r % 23 / 100f); val hh = h * (.13f + r / 23 % 17 / 100f) * (1.25f - row * .16f); var x = i * step - off % total; if (x < -step * 1.2f) x += total; if (x > w) continue; val y = h * (.80f + row * .075f) - hh
-                        drawRect(c, Offset(x, y), androidx.compose.ui.geometry.Size(ww, h - y)); if (r % 3 == 0) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x - ww * .05f, y); lineTo(x + ww / 2, y - ww * .32f); lineTo(x + ww * 1.05f, y); close() }, c) else if (r % 3 == 1) drawRect(c, Offset(x + ww * .62f, y - h * .018f), androidx.compose.ui.geometry.Size(ww * .16f, h * .02f))
-                        val cell = ww / 5; val lit = Color(0xFFFFD98A).copy(alpha = if (night) .9f else if (low) .55f else .16f); for (a in 0..1) for (b in 0 until (hh / (cell * 1.7f)).toInt()) if (StreetShapes.mix(r + a * 7 + b * 13, 3) and 3 != 0) drawRect(lit, Offset(x + cell * (1 + a * 2), y + cell * (.7f + b * 1.7f)), androidx.compose.ui.geometry.Size(cell, cell)) } } }
-            if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, color = Color.White) else CircularProgressIndicator(color = Color.White) }
+    private fun Opening(p: Float, bosphorus: Boolean = true) {
+        val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }; var t by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(Unit) { val first = androidx.compose.runtime.withFrameNanos { it }; while (true) { androidx.compose.runtime.withFrameNanos { }; kotlinx.coroutines.delay(24); androidx.compose.runtime.withFrameNanos { t = (it - first) / 1e9f } } }
+        val path = remember { androidx.compose.ui.graphics.Path() }
+        Box(Modifier.fillMaxSize().background(Color(0xFF17224A))) {
+            Canvas(Modifier.fillMaxSize()) { val d = this
+                StreetOpening.draw(object : StreetOpening.Ink {
+                    private fun lay(q: FloatArray, shut: Boolean) { path.rewind(); path.moveTo(q[0], q[1]); for (i in 1 until q.size / 2) path.lineTo(q[i * 2], q[i * 2 + 1]); if (shut) path.close() }
+                    override fun fade(x0: Float, y0: Float, x1: Float, y1: Float, top: Int, bottom: Int) = d.drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(top), Color(bottom)), y0, y1), Offset(x0, y0), androidx.compose.ui.geometry.Size(x1 - x0, y1 - y0))
+                    override fun poly(p: FloatArray, c: Int) { if (p.size == 8 && p[1] == p[3] && p[5] == p[7] && p[0] == p[6] && p[2] == p[4]) { if (p[4] > 0f && p[0] < d.size.width) d.drawRect(Color(c), Offset(p[0], p[1]), androidx.compose.ui.geometry.Size(p[4] - p[0], p[5] - p[1])) } else { lay(p, true); d.drawPath(path, Color(c)) } }
+                    override fun disc(x: Float, y: Float, r: Float, c: Int) = d.drawCircle(Color(c), r, Offset(x, y))
+                    override fun glow(x: Float, y: Float, r: Float, c: Int) { if (r > .5f && x + r > 0f && x - r < d.size.width) d.drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(c), Color(c and 0xffffff)), Offset(x, y), r), r, Offset(x, y)) }
+                    override fun line(p: FloatArray, w: Float, c: Int) { if (p.size == 4) d.drawLine(Color(c), Offset(p[0], p[1]), Offset(p[2], p[3]), w, androidx.compose.ui.graphics.StrokeCap.Round) else { lay(p, false); d.drawPath(path, Color(c), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)) } }
+                }, size.width, size.height, t, hour, bosphorus) }
+            val m = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).size(26.dp)
+            if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, m, color = Color.White, strokeWidth = 2.5.dp) else CircularProgressIndicator(m, color = Color.White, strokeWidth = 2.5.dp) }
     }
     @Composable
     private fun Street(from: Pair<Double, Double>) {
@@ -175,7 +181,7 @@ object StreetGame {
                     origin = null; knob = Offset.Zero; g.stickX = 0f; g.stickY = 0f } }) {
                 val o = origin ?: return@Canvas; val r = 58.dp.toPx()
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
-            androidx.compose.animation.AnimatedVisibility(g.loading && !g.failed, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(900), targetScale = 1.25f)) { Opening(0f) }
+            androidx.compose.animation.AnimatedVisibility(g.loading && !g.failed, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(900), targetScale = 1.25f)) { Opening(0f, strait(at)) }
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
             if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
             g.sight?.let { s -> Sight(s) }; g.price?.let { s -> Price(s, g::grab) }
@@ -237,6 +243,10 @@ object StreetGame {
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
             if (g.driving) Box { Box(Modifier.offset(x = (-70).dp)) { StreetThrillUi.Boost(g) }; Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) } }
             else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
+            // dancing: the eight ways as little figures, the one that goes on is white; the button itself ends it
+            if (!g.driving && !g.riding && g.lift == 0) { var moves by remember { mutableStateOf(false) }; var now by remember { mutableIntStateOf(-1) }; LaunchedEffect(moves) { while (true) { now = g.groove; kotlinx.coroutines.delay(300) } }
+                Box { if (moves) Column(Modifier.offset(x = (-112).dp).clip(RoundedCornerShape(24.dp)).background(glass).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (k in r * 2..r * 2 + 1) Box(Modifier.size(46.dp).clip(CircleShape).background(if (now == k) Color.White else Color.Transparent).clickable { val on = now != k; now = if (on) k else -1; g.ask { g.dance(if (on) k else -1) } }, contentAlignment = Alignment.Center) { MapGlyph("dance$k", if (now == k) Color(0xFF15181B) else Color.White, 28.dp) } } }
+                    Round(54, { if (now >= 0) { now = -1; moves = false; g.ask { g.dance(-1) } } else moves = !moves }) { if (now >= 0) PIcon("stop", Color(0xFFFFD27A), 25.dp) else MapGlyph("dance", Color.White, 28.dp) } } }
             if (g.riding && g.kind != "bus" && g.kind != "ferry" && !g.indoors) Round(54, { g.ask { g.hatch() } }) { PIcon("up", Color.White, 25.dp) }
             if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
             else if (set.bus && !g.indoors && g.act2 != "hail") {

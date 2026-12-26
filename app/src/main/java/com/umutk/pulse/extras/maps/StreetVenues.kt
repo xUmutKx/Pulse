@@ -18,6 +18,7 @@ import kotlin.math.sqrt
 internal object StreetVenues {
     private val HALLS = mapOf("club" to "club", "lounge" to "lounge", "pub" to "pub", "tavern" to "tavern", "cafe" to "coffee", "burger" to "grill", "chicken" to "grill", "hookah" to "divan")
     /** What kind of hall lies behind this door, or null for an ordinary room. */
+    /** Whether they dance behind this door. */ fun dances(d: SDoor) = kind(d, 0) == "club"
     fun kind(d: SDoor, floor: Int): String? = if (floor != 0 || d.b.kind == "mall" || d.b.area < 60f) null else if (d.kind == "hotel") "hotel" else HALLS[StreetTrades.door(d).id]
     fun room(d: SDoor, kind: String, night: Float): SRoom {
         StreetStock.enter(StreetTrades.door(d)); var r = Venue(d, kind, night, 1f).make(); for (f in floatArrayOf(.7f, .5f, .36f)) { if (r.mesh.corners < StreetRooms.budget) break; r = Venue(d, kind, night, f).make() }; return r }
@@ -189,7 +190,7 @@ private class Venue(val door: SDoor, val kind: String, val night: Float, val fin
             for (i in 0 until 6) { val a = fx - 4.6f + i * 1.84f; m.box(a, y, .22f, .2f, high - 1.14f, high - .86f, 0x101014, K.PANEL); val c = intArrayOf(0xFF3A8A, 0x3AB8FF, 0x9A5AFF, 0x4AFFB0, 0xFFB03A, 0x5A6AFF)[(i + way * 2) % 6]; m.ball(a, y, high - 1.16f, .09f, .09f, .05f, c, K.GLOW, 9, 5); shaft(a, y, high - 1.14f, a + (i - 2.5f) * .35f, y + (if (y < fy) .9f else -.9f), .04f, .09f, .78f, c, 255, i * .9f + y) } }
         // a mirrored ball over the middle
         m.limb(fx, fy, high - 1.35f, fx, fy, high, .012f, .012f, .012f, .012f, 4, steel, K.PANEL, false); m.ball(fx, fy, high - 1.65f, .42f, .42f, .42f, 0xDDE4EA, K.DISCO, 22, 14)
-        for (i in 0 until 15) { val a = -fw / 2 + .8f + r(300 + i, 540) / 100f; val e = -fd / 2 + .8f + r(330 + i, 580) / 100f; if (who.none { hypot(it.x - q.x(a, e), it.y - q.y(a, e)) < .75f }) man(SSpot(q.x(a, e), q.y(a, e), r(360 + i, 360).toFloat(), if (i % 3 == 0) 0 else 6)).also { it.beat = true; it.phase = i * 1.3f } }
+        for (i in 0 until 60) { if (who.count { it.beat } > 27) break; val a = -fw / 2 + .5f + r(300 + i, (fw * 100).toInt() - 100) / 100f; val e = -fd / 2 + .5f + r(400 + i, (fd * 100).toInt() - 100) / 100f; if (who.none { hypot(it.x - q.x(a, e), it.y - q.y(a, e)) < .78f }) man(SSpot(q.x(a, e), q.y(a, e), r(360 + i, 360).toFloat(), if (i % 3 == 0) 0 else 6)).also { it.beat = true; it.phase = i * 1.3f } }
         bar(2.45f, d * .5f, 1, min(9f, d * .4f), false, 3.1f, skin.ink, 0x26262C); for (i in 0..3) nest(w - 1.75f, 3.6f + i * 3.6f, 3, 1.4f, 2); nest(1.9f, 3.4f, 1, 1.4f, 2); for (y in floatArrayOf(4.2f, 5.9f)) for (x in floatArrayOf(w * .36f, w * .52f, w * .66f)) hightop(x, y)
         gallery(k.at(w, d * .42f, 3), d * .6f, 1.5f, 3.3f); gallery(k.at(0f, d * .42f, 1), d * .6f, 1.5f, 3.3f); for (i in 0..2) neon(k.at(.05f + 0f, 2.2f + i * 1.2f, 1), i, 1.9f, .5f, intArrayOf(0xFF4FA0, 0x5AD8FF, 0xFFC04A)[i]) }
 

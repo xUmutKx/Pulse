@@ -15,6 +15,8 @@ internal object StreetModern {
      * [top]: 0 a parapet, 1 a set-back floor under a slab, 2 a crown of frames, 3 a tiled roof, 4 a pergola, 5 a lift house with the name's bar of light.
      */
     class Design(val name: String, val walls: IntArray, val accent: Int, val window: Int, val skin: Int, val panel: Int, val rail: Float, val balcony: Int, val pattern: Int, val top: Int, val cell: Float)
+    /** A balcony nearly everybody has closed in: a low wall and white-framed panes over it, as on most flats here. */
+    private const val CLOSED = -2f
     private const val SOURCE = """low|Tekirdağ cream|F0E6CF,E9DDC2,F2EAD8|B4654A|1|0|0|b|2|2|3|2.9
 low|Tekirdağ striped|F1EEE6,E6E9E8,F3E9D8|6E8FA6|0|0|0|g|3|1|3|2.9
 low|Değirmenaltı student block|F2EFE8,E3DDD0|C8703C|1|0|1|g|1|6|3|3.0
@@ -33,6 +35,23 @@ low|White terrace|F6F5F2,F1EFEA|A57C55|2|0|2|g|1|0|4|2.6
 low|Clinker block|F0EDE6,E6E0D6|7E4434|1|1|0|b|3|6|1|2.9
 low|Timber screens|E9E6DF,DAD6CC|8E6844|2|0|2|g|2|7|4|2.8
 low|Corner bows|EFE4D2,E7D8C6|B77B5B|1|0|0|b|6|2|3|2.9
+low|Glazed balconies|EDE4D0,E3D6BC,F0EBDE|9A6A4A|0|0|0|w|4|2|3|2.9
+low|Painted band|E9D9B8,D8C6A8,E6CDBE|A24E3A|0|0|0|b|2|2|3|2.9
+low|Pistachio flats|D6DEC4,C8D4BA|7A8A62|1|0|0|p|5|2|0|2.9
+low|Salmon flats|E8C2AC,DDB09A|F4EEE2|0|0|0|w|2|1|3|2.9
+low|Insulated front|E6E2D8,D8D2C6,EADFC6|7C5A44|1|0|3|w|3|6|3|3.0
+low|Small mosaic|C9CFC8,D6CFC0,BFC9CE|6A6E70|0|2|0|p|2|2|0|2.9
+low|Stone clad corner|E9E0CC,DCD0B8|8C6E52|1|0|0|g|3|6|3|3.0
+public|School cream|EFE2C4,E6D6B4,EDE6D4|A65A3C|1|0|0|n|0|2|3|3.0
+public|School pink brick|E4C2AC,D8B8A0|8E4A38|1|0|0|n|0|1|3|3.0
+public|Faculty white|EDECE6,E2E2DC|3F6A84|1|0|0|n|0|2|0|3.1
+public|Faculty sand|DCCBA8,E4D6B8|7E5A40|1|0|3|n|0|3|0|3.1
+public|Hospital white|F0F2F0,E4EAEA|4A8A92|1|0|0|n|0|6|5|3.0
+public|Ministry stone|D6CCB8,CCC2AE|8A7A60|1|0|0|n|0|4|0|3.0
+public|Dormitory|E8DCC6,DCE2E4,E6CDB8|6A7A8A|1|0|0|b|3|2|0|3.0
+mid|Ten-storey cream|EDE2C8,E4D8BE,EFE9DA|A85E42|0|0|0|w|2|2|0|2.9
+mid|Ten-storey grey|D9DBDA,E4E2DC|5C6A72|1|0|0|w|4|1|0|2.9
+mid|Cooperative block|E6D3B4,D8E0DC,E9D4C8|8A6A52|0|0|0|b|1|2|0|3.0
 mid|Estate white|F1F0EC,E8E8E4|5F7F8C|1|0|1|g|2|1|5|3.0
 mid|Estate sand|E9DCC3,DFCFB2|8C5B3E|1|0|3|g|5|6|2|3.0
 mid|Estate terracotta|EFE9DF,E8E1D5|B8573C|1|0|3|p|2|1|2|3.0
@@ -116,17 +135,17 @@ eahigh|White tower|EDEDE8,DEDEDA|6F8E9A|1|2|0|g|3|3|2|2.7
 eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
     private val SETS: Map<String, List<Design>> by lazy { SOURCE.lines().groupBy({ it.substringBefore('|') }) { read(it) } }
     fun read(l: String): Design { val p = l.split('|'); val n = { i: Int -> p[i].toInt() }
-        return Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) }
+        return Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; "w" -> CLOSED; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) }
 
     /** Which one a house is; the blocks of an estate, being as high as each other, are alike. [south]: the hot plain of Çukurova; [west]: Thrace. */
     fun pick(b: SBuilding, x: Float, y: Float, south: Boolean, west: Boolean): Design {
-        if (b.kind == "school" || b.kind == "hospital") return StreetOrders.campus(b); StreetOrders.of(b, StreetShapes.mix(b.skin, 53))?.let { return it }
+        if (b.kind == "school" || b.kind == "hospital") return (if (StreetCulture.land == StreetCulture.Land.TURKEY && StreetShapes.mix(b.skin, 97) % 10 < 8) SETS.getValue("public").let { it[StreetShapes.mix(b.skin, 95) % it.size] } else StreetOrders.campus(b)); StreetOrders.of(b, StreetShapes.mix(b.skin, 53))?.let { return it }
         // every land builds in its own way: brick, limestone and stepped towers in America, tiled slabs in Japan and China, sandstone in Arabia, bright walls in Latin America
         val size = if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low"
         val own = when (StreetCulture.land) { StreetCulture.Land.AMERICA -> "us"; StreetCulture.Land.JAPAN -> "jp"; StreetCulture.Land.ARAB, StreetCulture.Land.AFRICA -> "ar"; StreetCulture.Land.LATIN -> "la"; StreetCulture.Land.INDIA -> "in"; StreetCulture.Land.EASTASIA -> "ea"; StreetCulture.Land.TURKEY -> ""; else -> "eu" }
         val theirs = if (own.isEmpty()) null else SETS[own + size] ?: SETS[if (size == "high") "ushigh" else own + "low"]; val l = theirs ?: SETS.getValue(size)
         val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.skin, 41)
-        if (theirs == null && b.height <= 21f && q % 3 != 0) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
+        if (theirs == null && b.height <= 21f && q % 7 > 3) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
         return l[q / 7 % l.size] }
     /** The design of [b] standing there: the same on the map as in the street. */
     fun at(b: SBuilding, la: Double, lo: Double) = pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
@@ -170,10 +189,13 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         /** One balcony from [a] to [e] on floor [f]. */
         fun one(a: Float, e: Float, f: Int, sides: Boolean) { val z = gf + f * fh; if (z + fh > h + .4f) return; val r = StreetShapes.mix(s, f * 31 + (a * 4).toInt())
             slab(m, a, e, 0f, dp, z - .12f, z + .1f, if (d.pattern == 2) acc else 0xE8E6E1); val c = when (d.rail) { K.GLASS -> 0x6B8B96; K.RAIL -> 0x2B2F33; else -> if (d.pattern == 6 || d.pattern == 1) acc else dark(wall, .97f) }
+            if (d.rail == CLOSED && r % 6 != 0) { val c1 = if (d.pattern == 2) dark(wall, .97f) else if (d.pattern in 1..6) acc else dark(wall, .95f); val o = dp - .04f; val z0 = z + .1f; val z1 = z + .98f; val z2 = z + fh - .12f; x.wall(px(a, o), py(a, o), px(e, o), py(e, o), z0, z1, c1, K.PLASTER); side(a, o, z0, z1, c1, K.PLASTER); side(e, o, z0, z1, c1, K.PLASTER); x.wall(px(a, o), py(a, o), px(e, o), py(e, o), z1, z2, 0x51626A, K.GLASS); side(a, o, z1, z2, 0x51626A, K.GLASS); side(e, o, z1, z2, 0x51626A, K.GLASS)
+                val fr = if (r % 5 == 0) 0x6A4A36 else 0xF0F0EC; if (fine) { val n = max(2, ((e - a) / .85f).toInt()); for (i in 0..n) { val g = a + (e - a) * i / n; slab(x, max(a, g - .035f), min(e, g + .035f), o - .02f, o + .03f, z1, z2, fr, K.PANEL) }; slab(x, a, e, o - .03f, o + .05f, z1 - .04f, z1 + .04f, fr, K.PANEL); slab(x, a, e, o - .02f, o + .03f, z2 - .10f, z2, fr, K.PANEL); if (r % 4 == 0) slab(x, a + .1f, e - .1f, o - .10f, o - .06f, z1 + .75f, z2 - .1f, intArrayOf(0xE9DCC4, 0xD8C0B0, 0xC9D4DA)[r / 4 % 3], K.FLAT) }; return }
+            val rk = if (d.rail == CLOSED) K.PLASTER else d.rail
             // closed in with glass by those who live there, now and then
             if (r % 9 == 0 && e - a < 5f) { x.wall(px(a, dp - .04f), py(a, dp - .04f), px(e, dp - .04f), py(e, dp - .04f), z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); side(a, dp - .04f, z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); side(e, dp - .04f, z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); return }
-            x.wall(px(a, dp - .04f), py(a, dp - .04f), px(e, dp - .04f), py(e, dp - .04f), z + .1f, z + 1.05f, c, d.rail, 0f, e - a, 0f, 1f); if (!sides) { side(a, dp - .04f, z + .1f, z + 1.05f, c, d.rail); side(e, dp - .04f, z + .1f, z + 1.05f, c, d.rail) }
-            slab(x, a, e, dp - .08f, dp, z + 1.04f, z + 1.1f, if (d.rail == K.PLASTER) 0xD6D3CB else 0x8A9095, K.PANEL); if (!fine) return
+            x.wall(px(a, dp - .04f), py(a, dp - .04f), px(e, dp - .04f), py(e, dp - .04f), z + .1f, z + 1.05f, c, rk, 0f, e - a, 0f, 1f); if (!sides) { side(a, dp - .04f, z + .1f, z + 1.05f, c, rk); side(e, dp - .04f, z + .1f, z + 1.05f, c, rk) }
+            slab(x, a, e, dp - .08f, dp, z + 1.04f, z + 1.1f, if (rk == K.PLASTER) 0xD6D3CB else 0x8A9095, K.PANEL); if (!fine) return
             when (r / 9 % 8) {
                 0, 1 -> { var g = a + .3f; var i = 0; while (g + .4f < e && i < 6) { x.wall(px(g, dp + .02f), py(g, dp + .02f), px(g + .36f, dp + .02f), py(g + .36f, dp + .02f), z + .5f, z + 1.02f, intArrayOf(0xEDE9E0, 0x4F7AC9, 0xC94F4F, 0xE6C35A, 0x6FA38A, 0x2E3440)[(r + i) % 6], K.FLAT); g += .46f; i++ } }
                 2 -> StreetShapes.bush(x, px(a + .32f, dp - .3f), py(a + .32f, dp - .3f), z + .32f, .24f, r); 3 -> { slab(x, e - 1f, e - .5f, .4f, .9f, z + .55f, z + .6f, 0xF2F2EE); slab(x, e - .8f, e - .7f, .6f, .7f, z + .1f, z + .55f, 0xF2F2EE) }

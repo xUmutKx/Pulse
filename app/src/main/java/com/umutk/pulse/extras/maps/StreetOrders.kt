@@ -71,7 +71,7 @@ land|Lattice and stone|CDBE9E,C2B28F|3E5C50|1|0|0|n|0|90|0|2.6"""
     val ALL: List<StreetModern.Design> by lazy { SETS.values.flatten() }
     private val ORDER = listOf("raw", "deco", "bau", "raw", "post", "tech", "temple", "flow", "pod", "land", "raw")
     /** What a house of number [q] is, if it is one of these at all. */
-    fun of(b: SBuilding, q: Int): StreetModern.Design? { if (b.area < 95f || b.height < 6f || q % 100 >= 46) return null; var l = SETS.getValue(ORDER[q / 100 % ORDER.size]); if (b.height > 38f && l === SETS["land"]) l = SETS.getValue("tech"); return l[q / 1100 % l.size] }
+    fun of(b: SBuilding, q: Int): StreetModern.Design? { if (b.area < 95f || b.height < 6f || q % 100 >= (if (StreetCulture.land != StreetCulture.Land.TURKEY) 46 else if (b.kind == "office" || b.area > 900f) 40 else 7)) return null; var l = SETS.getValue(ORDER[q / 100 % ORDER.size]); if (b.height > 38f && l === SETS["land"]) l = SETS.getValue("tech"); return l[q / 1100 % l.size] }
     /** A faculty, a school or a hospital: raw concrete first of all, then white and steel, the older ones with columns. */
     fun campus(b: SBuilding): StreetModern.Design { val q = StreetShapes.mix(b.skin, 91); val n = q / 10 % 97; return when (q % 10) { 0, 1, 2, 3 -> SETS.getValue("raw"); 4, 5 -> SETS.getValue("bau"); 6 -> SETS.getValue("tech"); 7 -> SETS.getValue("temple"); 8 -> SETS.getValue("flow"); else -> SETS.getValue("deco") }.let { it[n % it.size] } }
     private fun raw(d: StreetModern.Design) = d.name.startsWith("Raw")

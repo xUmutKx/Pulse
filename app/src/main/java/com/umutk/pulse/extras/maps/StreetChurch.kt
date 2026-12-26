@@ -1,0 +1,89 @@
+package com.umutk.pulse.extras.maps
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Churches from the outside: warm brick with pale stone in it, a tall gable towards the street with a rose window, three pointed doorways one within the other, buttresses,
+ * pointed windows of coloured glass and one or two towers, as the neo-Gothic ones of Beyoğlu have it; or, by the seed, pale stone with round arches and a dome, as the Greek ones.
+ * [f]: along the front (0 in its middle) and into the church, on the box round the footprint.
+ */
+internal object StreetChurch {
+    private val BRICK = intArrayOf(0xB5633E, 0xA9583A, 0xBE7048)
+    private const val STONE = 0xE2D6BE
+    fun fits(b: SBuilding) = b.kind == "church" && b.area > 90f
+
+    fun raise(b: SBuilding, m: SMesh, x: SMesh, door: SDoor?, walls: SWalls?) { val q = StreetWorld.longest(b); val gothic = b.seed % 5 != 0
+        // the church lies along its longer side; its front is the end nearest to the door
+        var ux = q[2]; var uy = q[3]; var long = q[4]; var wide = q[5]; if (door != null) { val a = (door.x - q[0]) * ux + (door.y - q[1]) * uy; val c = -(door.x - q[0]) * uy + (door.y - q[1]) * ux
+            if (abs(a) / long < abs(c) / wide && long < wide * 1.6f) { val t = ux; ux = -uy; uy = t; val w = long; long = wide; wide = w; if (c < 0) { ux = -ux; uy = -uy } } else if (a < 0) { ux = -ux; uy = -uy } }
+        // an L-shaped or ragged footprint fills its box only partly: the church is then made narrower, not laid over its neighbours
+        val full = (b.area / max(1f, long * wide)).coerceIn(.45f, 1f); if (full < .9f) wide *= max(.6f, full + .05f); Made(q[0], q[1], ux, uy, long - .9f, wide - .9f, b, m, x, gothic).all() }
+
+    /** [ux],[uy] points out of the front. */
+    private class Made(val cx: Float, val cy: Float, val ux: Float, val uy: Float, long: Float, val wide: Float, val b: SBuilding, val m: SMesh, val x: SMesh, val gothic: Boolean) {
+        val l = long; val s = b.seed; val hw = wide / 2; val wall = if (gothic) BRICK[s % 3] else intArrayOf(0xDCCDB0, 0xD8C2A0, 0xE0D6C6)[s % 3]; val wk = if (gothic) K.BRICK else K.PLASTER; val eave = min(16f, max(7.5f, wide * .62f)); val peak = eave + hw * (if (gothic) 1.15f else .62f); val dark = 0x3A2A24
+        fun px(a: Float, e: Float) = cx + ux * (l / 2 - e) + uy * a
+        fun py(a: Float, e: Float) = cy + uy * (l / 2 - e) - ux * a
+        fun box(a: Float, e: Float, sa: Float, se: Float, z0: Float, z1: Float, c: Int, k: Float = K.PLASTER, o: SMesh = m) = o.block(px(a, e), py(a, e), uy, -ux, sa, se, z0, z1, c, k)
+        fun quad(a0: Float, e0: Float, z0: Float, a1: Float, e1: Float, z1: Float, a2: Float, e2: Float, z2: Float, a3: Float, e3: Float, z3: Float, c: Int, k: Float = K.PLASTER, u: Float = 1f, v: Float = 1f, o: SMesh = m) = o.quad(px(a0, e0), py(a0, e0), z0, px(a1, e1), py(a1, e1), z1, px(a2, e2), py(a2, e2), z2, px(a3, e3), py(a3, e3), z3, c, k, 0f, 0f, u, v)
+        /** The half-width of a pointed (or round) arch [w] wide at height [t] (0..1) of its [rise]. */
+        fun arch(w: Float, t: Float): Float = if (gothic) { val r = w * 1.0f; val y = t * r * .866f; max(0f, kotlin.math.sqrt(max(0f, r * r - y * y)) - r / 2) } else w / 2 * kotlin.math.sqrt(max(0f, 1 - t * t))
+        fun rise(w: Float) = if (gothic) w * .866f else w / 2
+        /** A filled arched opening on the plane given by [at] (along, up) -> along, into; [off] away from the wall. */
+        fun hole(at: (Float) -> FloatArray, a: Float, w: Float, z0: Float, spring: Float, c: Int, k: Float, off: Float, o: SMesh = m) { val n = 7; val r = rise(w); fun p(d: Float, z: Float) = at(a + d).let { floatArrayOf(it[0] + it[2] * off, it[1] + it[3] * off, z) }
+            fun q(d0: Float, za: Float, d1: Float, zb: Float) { val p0 = p(-d0, za); val p1 = p(d0, za); val p2 = p(d1, zb); val p3 = p(-d1, zb); o.quad(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2] + .001f, c, k, 0f, 0f, 1f, 1f) }; q(w / 2, z0, w / 2, spring); for (i in 0 until n) q(arch(w, i / n.toFloat()), spring + r * i / n, arch(w, (i + 1f) / n), spring + r * (i + 1) / n) }
+        /** The stone frame round such an opening, standing out by [deep]. */
+        fun frame(at: (Float) -> FloatArray, a: Float, w: Float, z0: Float, spring: Float, t: Float, deep: Float, c: Int, o: SMesh = x) { val n = 8; val r = rise(w); val r2 = rise(w + t * 2); val inn = ArrayList<FloatArray>(); val out = ArrayList<FloatArray>(); for (e in intArrayOf(-1, 1)) { val ii = (0..n).map { floatArrayOf(e * arch(w, it / n.toFloat()), spring + r * it / n) }; val oo = (0..n).map { floatArrayOf(e * arch(w + t * 2, it / n.toFloat()), spring + r2 * it / n) }; val i1 = listOf(floatArrayOf(e * w / 2, z0)) + ii; val o1 = listOf(floatArrayOf(e * (w / 2 + t), z0)) + oo; if (e < 0) { inn += i1; out += o1 } else { inn += i1.reversed(); out += o1.reversed() } }
+            fun p(d: Float, z: Float, f: Float) = at(a + d).let { floatArrayOf(it[0] + it[2] * f, it[1] + it[3] * f, z) }
+            for (i in 0 until inn.size - 1) { val a0 = out[i]; val a1 = out[i + 1]; val b0 = inn[i]; val b1 = inn[i + 1]; val p0 = p(a0[0], a0[1], deep); val p1 = p(b0[0], b0[1], deep); val p2 = p(b1[0], b1[1], deep); val p3 = p(a1[0], a1[1], deep); o.quad(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], c, K.PLASTER, 0f, 0f, 1f, 1f)
+                val g0 = p(b0[0], b0[1], 0f); val g1 = p(b1[0], b1[1], 0f); o.quad(p1[0], p1[1], p1[2], g0[0], g0[1], g0[2], g1[0], g1[1], g1[2], p2[0], p2[1], p2[2], StreetWorld.shade(c, .8f), K.PLASTER, 0f, 0f, 1f, 1f); val h0 = p(a0[0], a0[1], 0f); val h1 = p(a1[0], a1[1], 0f); o.quad(h0[0], h0[1], h0[2], p0[0], p0[1], p0[2], p3[0], p3[1], p3[2], h1[0], h1[1], h1[2], StreetWorld.shade(c, .9f), K.PLASTER, 0f, 0f, 1f, 1f) } }
+        /** A window: dark coloured glass, its frame, a mullion and two little lights. */
+        fun window(at: (Float) -> FloatArray, a: Float, w: Float, z0: Float, spring: Float) { hole(at, a, w, z0, spring, 0x2A3A4E, K.GLASS, .03f); val c = intArrayOf(0x7A2A2A, 0x2A4A7A, 0x8A6A22, 0x2A5E46); for (i in 0..3) for (e in 0..1) { val h = (spring - z0) / 4; val d0 = if (e == 0) -w * .42f else w * .06f; val p0 = at(a + d0); val p1 = at(a + d0 + w * .36f); val z = z0 + i * h + h * .12f; x.quad(p0[0] + p0[2] * .045f, p0[1] + p0[3] * .045f, z, p1[0] + p1[2] * .045f, p1[1] + p1[3] * .045f, z, p1[0] + p1[2] * .045f, p1[1] + p1[3] * .045f, z + h * .76f, p0[0] + p0[2] * .045f, p0[1] + p0[3] * .045f, z + h * .76f, c[(i + e + s) % 4], K.GLASS, 0f, 0f, 1f, 1f) }
+            frame(at, a, w, z0, spring, .22f, .12f, STONE); val p = at(a); x.limb(p[0] + p[2] * .06f, p[1] + p[3] * .06f, z0, p[0] + p[2] * .06f, p[1] + p[3] * .06f, spring + rise(w) * .5f, .05f, .05f, .05f, .05f, 5, STONE, K.PLASTER, false); val s0 = at(a - w / 2 - .3f); val s1 = at(a + w / 2 + .3f); x.quad(s0[0] + s0[2] * .22f, s0[1] + s0[3] * .22f, z0, s1[0] + s1[2] * .22f, s1[1] + s1[3] * .22f, z0, s1[0], s1[1], z0 + .16f, s0[0], s0[1], z0 + .16f, STONE, K.PLASTER, 0f, 0f, 1f, 1f) }
+        /** The plane of the front at [e] into the church; out of it is up the street. */
+        fun front(e: Float) = { a: Float -> floatArrayOf(px(a, e), py(a, e), ux, uy) }
+        fun side(o: Float) = { e: Float -> floatArrayOf(px(o * hw, e), py(o * hw, e), uy * o, -ux * o) }
+
+        fun rose(z: Float, r: Float) { val n = 24; fun ring(r0: Float, r1: Float, d0: Float, d1: Float, c: Int, k: Float, o: SMesh, part: (Int) -> Int = { c }) { for (i in 0 until n) { val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n; fun p(g: Float, rr: Float, d: Float): FloatArray { return floatArrayOf(px(cos(g) * rr, -d), py(cos(g) * rr, -d), z + sin(g) * rr) }; val p0 = p(a0, r1, d1); val p1 = p(a0, r0, d0); val p2 = p(a1, r0, d0); val p3 = p(a1, r1, d1); o.quad(p0[0], p0[1], p0[2], p3[0], p3[1], p3[2], p2[0], p2[1], p2[2] + .001f, p1[0], p1[1], p1[2], part(i), k, 0f, 0f, 1f, 1f) } }
+            ring(0f, r, .04f, .04f, 0x26344A, K.GLASS, m); ring(r * .38f, r * .86f, .06f, .06f, 0, K.GLASS, x) { intArrayOf(0x8A2A2E, 0x2A4E8A, 0x9A7422, 0x2E6A4E)[it / 2 % 4] }; ring(r, r + .28f, .16f, .16f, STONE, K.PLASTER, x); ring(r + .28f, r + .3f, .16f, 0f, StreetWorld.shade(STONE, .85f), K.PLASTER, x); ring(r * .30f, r * .38f, .12f, .12f, STONE, K.PLASTER, x)
+            for (i in 0 until 12) { val a = i * PI.toFloat() / 6; x.limb(px(cos(a) * r * .34f, -.09f), py(cos(a) * r * .34f, -.09f), z + sin(a) * r * .34f, px(cos(a) * r, -.09f), py(cos(a) * r, -.09f), z + sin(a) * r, .055f, .055f, .055f, .055f, 4, STONE, K.PLASTER, false) } }
+
+        fun tower(a: Float, e: Float, w: Float, top: Float) { box(a, e, w, w, 0f, top, wall, wk); for (i in 1..3) box(a, e, w + .22f, w + .22f, top * i / 3 - .22f, top * i / 3, STONE); for (g in floatArrayOf(-1f, 1f)) for (h in floatArrayOf(-1f, 1f)) { box(a + g * w / 2, e + h * w / 2, .55f, .55f, 0f, top * .93f, wall, wk); box(a + g * w / 2, e + h * w / 2, .66f, .66f, top * .93f, top * .955f, STONE); val x0 = px(a + g * w / 2, e + h * w / 2); val y0 = py(a + g * w / 2, e + h * w / 2); m.limb(x0, y0, top * .955f, x0, y0, top * .955f + 2.2f, .36f, .36f, .01f, .01f, 4, STONE, K.PLASTER, false) }
+            // the belfry's openings on all four sides
+            val zz = top - w * 1.15f; for (d in 0..3) { val at: (Float) -> FloatArray = when (d) { 0 -> { t -> floatArrayOf(px(a + t, e - w / 2), py(a + t, e - w / 2), ux, uy) }; 1 -> { t -> floatArrayOf(px(a + t, e + w / 2), py(a + t, e + w / 2), -ux, -uy) }; 2 -> { t -> floatArrayOf(px(a + w / 2, e + t), py(a + w / 2, e + t), uy, -ux) }; else -> { t -> floatArrayOf(px(a - w / 2, e + t), py(a - w / 2, e + t), -uy, ux) } }
+                hole(at, 0f, w * .36f, zz, zz + w * .5f, 0x1C1814, K.PLASTER, .03f); frame(at, 0f, w * .36f, zz, zz + w * .5f, .18f, .12f, STONE); for (i in 0..5) { val p0 = at(-w * .18f); val p1 = at(w * .18f); val z = zz + .1f + i * w * .1f; x.quad(p0[0] + p0[2] * .12f, p0[1] + p0[3] * .12f, z, p1[0] + p1[2] * .12f, p1[1] + p1[3] * .12f, z, p1[0] + p1[2] * .02f, p1[1] + p1[3] * .02f, z + w * .07f, p0[0] + p0[2] * .02f, p0[1] + p0[3] * .02f, z + w * .07f, 0x5A4A3E, K.WOOD, 0f, 0f, 1f, 1f) }
+                if (d == 0 || d > 1) { hole(at, 0f, w * .2f, top * .42f, top * .42f + 1.6f, 0x26344A, K.GLASS, .03f); frame(at, 0f, w * .2f, top * .42f, top * .42f + 1.6f, .14f, .1f, STONE) } }
+            val x0 = px(a, e); val y0 = py(a, e); if (gothic) { m.limb(x0, y0, top, x0, y0, top + w * 1.9f, w * .60f, w * .60f, .04f, .04f, 8, 0x5A6A66, K.TILE, false); cross(a, e, top + w * 1.9f, 1.5f) } else { m.limb(x0, y0, top, x0, y0, top + .9f, w * .46f, w * .46f, w * .46f, w * .46f, 12, wall, K.PLASTER, false); m.ball(x0, y0, top + .9f, w * .5f, w * .5f, w * .52f, 0x6F8088, K.LEAD, 14, 7, .5f); cross(a, e, top + .9f + w * .5f, 1.3f) } }
+        fun cross(a: Float, e: Float, z: Float, h: Float) { box(a, e, .1f, .1f, z, z + h, 0xD9B45A, K.PANEL); box(a, e, h * .52f, .1f, z + h * .62f, z + h * .62f + .1f, 0xD9B45A, K.PANEL) }
+
+        fun all() { // the walls: base, bands of stone, a little frieze of arches under the eaves
+            val low = if (wide > 13f && l > 16f) wide * .20f else 0f; val nave = hw - low; val aisle = eave * .58f
+            for (o in floatArrayOf(-1f, 1f)) { if (low > 0f) { box(o * (hw - low / 2), l / 2, low, l, 0f, aisle, wall, wk); quad(o * hw + o * .35f, -.1f, aisle - .1f, o * hw + o * .35f, l + .1f, aisle - .1f, o * nave, l + .1f, aisle + low * .75f, o * nave, -.1f, aisle + low * .75f, 0x6A4A3C, K.TILE, l * .5f, 2f)
+                    if (o < 0) quad(o * nave, -.1f, aisle + low * .75f, o * nave, l + .1f, aisle + low * .75f, o * hw + o * .35f, l + .1f, aisle - .1f, o * hw + o * .35f, -.1f, aisle - .1f, 0x6A4A3C, K.TILE, l * .5f, 2f); for (e in floatArrayOf(0f, l)) quad(o * hw, e, aisle, o * nave, e, aisle, o * nave, e, aisle + low * .74f, o * nave, e, aisle + low * .741f, wall, wk, low, low * .74f) } }
+            box(0f, l / 2, nave * 2, l, 0f, eave, wall, wk); box(0f, l / 2, wide + .3f, l + .3f, 0f, .7f, 0x9A9288, K.PLASTER); box(0f, l / 2, nave * 2 + .2f, l + .2f, eave - .3f, eave, STONE); if (low > 0f) box(0f, l / 2, wide + .16f, l + .16f, aisle - .32f, aisle - .1f, STONE)
+            // the roof, and the gables at both ends with their stone edge
+            for (o in floatArrayOf(-1f, 1f)) { quad(o * (nave + .45f), if (o > 0) .2f else l - .2f, eave - .15f, o * (nave + .45f), if (o > 0) l - .2f else .2f, eave - .15f, 0f, if (o > 0) l - .2f else .2f, peak, 0f, if (o > 0) .2f else l - .2f, peak, 0x7A4A38, K.TILE, l * .5f, nave)
+                quad(o * (nave + .45f), if (o < 0) .2f else l - .2f, eave - .17f, o * (nave + .45f), if (o < 0) l - .2f else .2f, eave - .17f, 0f, if (o < 0) l - .2f else .2f, peak - .02f, 0f, if (o < 0) .2f else l - .2f, peak - .02f, 0x4A342A, K.TILE, l * .5f, nave) }
+            for (e in floatArrayOf(0f, l)) { val g = if (e == 0f) 1f else -1f; quad(-nave * g, e, eave - .1f, nave * g, e, eave - .1f, 0f, e, peak + .3f, 0f, e, peak + .301f, wall, wk, nave * 2, peak - eave); quad(nave * g, e, eave - .1f, -nave * g, e, eave - .1f, 0f, e, peak + .3f, 0f, e, peak + .301f, wall, wk, nave * 2, peak - eave)
+                for (o in floatArrayOf(-1f, 1f)) m.limb(px(o * (nave + .2f), e), py(o * (nave + .2f), e), eave + .1f, px(0f, e), py(0f, e), peak + .5f, .22f, .3f, .22f, .3f, 4, STONE, K.PLASTER, false) }; cross(0f, 0f, peak + .4f, 1.7f)
+            // the sides: buttresses and windows in turn
+            val bays = max(2, (l / 4.6f).toInt()); val step = l / bays; for (o in floatArrayOf(-1f, 1f)) for (i in 0..bays) { val e = i * step; val top = (if (low > 0f) aisle else eave) * .86f; if (i in 1 until bays) { box(o * (hw + .35f), e, .8f, .7f, 0f, top * .62f, wall, wk); box(o * (hw + .2f), e, .5f, .6f, top * .62f, top, wall, wk); box(o * (hw + .37f), e, .9f, .82f, top * .62f, top * .62f + .14f, STONE); box(o * (hw + .22f), e, .6f, .72f, top, top + .14f, STONE) }
+                if (i < bays) { val w = min(1.7f, step * .36f); val z = if (low > 0f) 1.7f else 2.2f; val sp = (if (low > 0f) aisle else eave) * .60f; if (sp > z + .8f) window(side(o), e + step / 2, w, z, sp); if (low > 0f) { val z2 = aisle + low * .75f + .4f; if (eave - z2 > 1.9f) { val at = { t: Float -> floatArrayOf(px(o * nave, t), py(o * nave, t), uy * o, -ux * o) }; window(at, e + step / 2, w * .8f, z2, z2 + (eave - z2) * .42f) } } } }
+            // the front: the doorway with arch in arch, the rose over it, a blind arcade, niches at the sides
+            val dw = min(3.2f, nave * .52f); val dh = min(4.2f, eave * .36f); val at = front(0f); for (i in 3 downTo 1) { val w = dw + i * .55f; frame(at, 0f, w, 0f, dh, .28f, .16f + i * .18f, if (i % 2 == 0) STONE else StreetWorld.shade(wall, 1.05f), m) }; hole(at, 0f, dw + .3f, 0f, dh, dark, K.WOOD, .05f); for (g in floatArrayOf(-1f, 1f)) { box(g * dw * .25f, -.06f, dw * .46f, .1f, .1f, dh - .15f, 0x5E3A26, K.WOOD, x); for (z in 0..2) box(g * dw * .25f, -.12f, dw * .42f, .03f, dh * (.18f + z * .3f), dh * (.18f + z * .3f) + .08f, 0x2A2522, K.PANEL, x) }
+            hole(at, 0f, dw * .86f, dh, dh + .02f, 0x31507A, K.GLASS, .09f); for (i in 0..2) box(0f, -.35f - i * .32f, dw + 3.2f + i * .7f, .7f, 0f, .36f - i * .12f, 0xC9C2B2, K.PLASTER)
+            val rr = min(nave * .36f, 2.6f); val rz = max(dh + rise(dw + 2f) + rr + 1.1f, eave * .80f); if (rz + rr < eave + (peak - eave) * .55f) rose(rz, rr) else { window(at, 0f, nave * .34f, dh + rise(dw + 2f) + .7f, eave * .92f) }
+            for (g in floatArrayOf(-1f, 1f)) { val a = g * (dw / 2 + (nave - dw / 2) * .62f); if (nave - dw / 2 > 2.4f) window(at, a, min(1.3f, nave * .18f), 2.2f, eave * .52f); box(g * nave, -.2f, .8f, .9f, 0f, eave * .98f, wall, wk); box(g * nave, -.2f, .95f, 1.05f, eave * .98f, eave * .98f + .2f, STONE); val x0 = px(g * nave, -.2f); val y0 = py(g * nave, -.2f); m.limb(x0, y0, eave * .98f + .2f, x0, y0, eave + 2.6f, .5f, .5f, .01f, .01f, 4, STONE, K.PLASTER, false) }
+            val nb = (nave * 2 / .8f).toInt(); for (i in 0 until nb) { val a = -nave + (i + .5f) * nave * 2 / nb; val z = eave - 1.05f; if (abs(z - rz) > rr + .5f || abs(a) > rr + .4f) { hole(at, a, .42f, z, z + .28f, StreetWorld.shade(wall, .55f), wk, .02f, x); frame(at, a, .42f, z, z + .28f, .09f, .08f, STONE) } }
+            // the towers: a pair at the front of a wide one, else one beside it
+            val tw = min(4.6f, wide * .24f); if (wide > 15f && s % 3 != 1) for (g in floatArrayOf(-1f, 1f)) tower(g * (hw - tw / 2 + .2f), tw / 2 - .3f, tw, peak * 1.12f) else tower((if (s / 3 % 2 == 0) 1f else -1f) * (hw - tw / 2 + .15f), if (gothic) tw / 2 - .2f else l * .12f + tw / 2, tw, peak * 1.28f)
+            if (!gothic && l > 14f) { val r = min(nave * .66f, 5f); val x0 = px(0f, l * .58f); val y0 = py(0f, l * .58f); m.limb(x0, y0, eave + (peak - eave) * .3f, x0, y0, peak + 1.4f, r, r, r, r, 16, wall, K.PLASTER, false); m.ball(x0, y0, peak + 1.4f, r * 1.05f, r * 1.05f, r * .95f, 0x6F8088, K.LEAD, 18, 8, .5f); cross(0f, l * .58f, peak + 1.4f + r * .95f, 1.6f); for (i in 0 until 8) { val a = i * PI.toFloat() / 4; val g = { t: Float -> floatArrayOf(x0 + cos(a) * r - sin(a) * t, y0 + sin(a) * r + cos(a) * t, cos(a), sin(a)) }; hole(g, 0f, .7f, peak - .2f, peak + .7f, 0x26344A, K.GLASS, .06f, x) } }
+            // the far end: a round apse with its own roof
+            val ar = min(nave * .72f, 5.5f); val ax = px(0f, l); val ay = py(0f, l); if (l > 14f) { m.limb(ax, ay, 0f, ax, ay, eave * .74f, ar, ar, ar, ar, 12, wall, wk, false); m.limb(ax, ay, eave * .74f - .2f, ax, ay, eave * .74f, ar + .15f, ar + .15f, ar + .15f, ar + .15f, 12, STONE, K.PLASTER, false); m.limb(ax, ay, eave * .74f, ax, ay, eave * .74f + ar * .8f, ar + .2f, ar + .2f, .05f, .05f, 12, 0x7A4A38, K.TILE, false) } }
+    }
+}
