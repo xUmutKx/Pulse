@@ -137,9 +137,13 @@ object StreetGame {
                 val reach = 58.dp.toPx(); val slop = 9.dp.toPx(); val turn = 118f / minOf(size.width, size.height)
                 awaitEachGesture {
                     // each finger has its own work: one that lands on the left is the stick, any other one turns the camera; a short touch that stays put is a tap
-                    val first = awaitFirstDown(); val base = HashMap<PointerId, Offset>(); val since = HashMap<PointerId, Long>(); val moved = HashSet<PointerId>(); var stick: PointerId? = null
+                    val first = awaitFirstDown(); val base = HashMap<PointerId, Offset>(); val since = HashMap<PointerId, Long>(); val moved = HashSet<PointerId>(); var stick: PointerId? = null; var apart = 0f
                     base[first.id] = first.position; since[first.id] = first.uptimeMillis; if (g.closet == 0 && first.position.x < size.width * .45f) stick = first.id; first.consume()
                     while (true) { val e = awaitPointerEvent()
+                        // from above, two fingers put down together bring the street nearer or push it away
+                        val two = if (g.pinches && g.closet == 0) e.changes.filter { it.pressed } else emptyList()
+                        if (apart > 0f || two.size == 2 && kotlin.math.abs((since[two[0].id] ?: two[0].uptimeMillis) - (since[two[1].id] ?: two[1].uptimeMillis)) < 220 && g.stickX == 0f && g.stickY == 0f) { if (two.size == 2) { val d = (two[0].position - two[1].position).getDistance().coerceAtLeast(1f); if (apart > 0f) { g.pinch(d / apart); g.turnX += ((two[0].position.x - two[0].previousPosition.x) + (two[1].position.x - two[1].previousPosition.x)) / 2 * turn }; apart = d; stick = null; origin = null; knob = Offset.Zero }
+                            e.changes.forEach { it.consume() }; if (two.isEmpty()) { set.keep(); break }; continue }
                         for (c in e.changes) {
                             if (c.pressed && !c.previousPressed) { base[c.id] = c.position; since[c.id] = c.uptimeMillis; if (g.closet == 0 && stick == null && c.position.x < size.width * .45f) stick = c.id }
                             val b = base[c.id] ?: continue; if ((c.position - b).getDistance() > slop) moved += c.id
@@ -303,6 +307,7 @@ object StreetGame {
             slide({ PIcon("touch", Color.White, 20.dp) }, tr("Camera speed", "Kamera hızı"), "%.1f×".format(set.look), set.look, .3f..2.5f) { set.look = it }
             slide({ PIcon("scale", Color.White, 20.dp) }, tr("Eye height", "Göz yüksekliği"), "%.2f m".format(set.eye), set.eye, 1.1f..2.2f) { set.eye = it }
             slide({ PIcon("zoomIn", Color.White, 20.dp) }, tr("Field of view", "Görüş açısı"), "${set.fov.toInt()}°", set.fov, 45f..85f) { set.fov = it }
+            if (set.iso) slide({ PIcon("layers", Color.White, 20.dp) }, tr("Distance from above", "İzometrik uzaklık"), "%.1f×".format(set.isoFar), set.isoFar, .5f..2.8f) { set.isoFar = it }
             slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..3000f) { set.far = Math.round(it / 25f) * 25f }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
             slide({ PIcon("volume", Color.White, 20.dp) }, tr("Sound", "Ses"), "${(set.sound * 100).toInt()}%", set.sound, 0f..1f) { set.sound = it }

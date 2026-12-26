@@ -200,7 +200,7 @@ float seam(float x,float w,float e){ return (1.0-smoothstep(w,w+e,x))*min(1.0,w*
 // one leaf of a net of them: x over 0 outside it, y and z its own chance, w how far from its middle rib
 vec4 leafAt(vec2 q,float s){ vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+s); f+=0.22*vec2(r-0.5,h1(i+s+5.0)-0.5); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); return vec4(abs(f.y)*1.15+f.x*f.x*0.95-0.24-0.07*r,h1(i+3.0+s),h1(i+11.0+s),f.y); }
 // ---- the modelled people: their skin, what is painted on it, cloth with its own relief, hair in strands, lace over skin, metal, eyes
-uniform float uRoof; uniform vec4 uPeek; uniform sampler2D uDoll; uniform vec4 uMk[9];
+uniform float uRoof; uniform vec4 uPeek; uniform float uPeekZ; uniform sampler2D uDoll; uniform vec4 uMk[9];
 vec3 lin(vec3 c){ return c*c*(0.18+0.82*c)+0.005*c; }
 vec3 dtex(vec2 o,vec2 q){ vec2 f=(o+fract(q)*256.0)/2048.0;
 #if defined(GL_EXT_shader_texture_lod) && defined(GL_OES_standard_derivatives)
@@ -287,7 +287,7 @@ void main(){
   float k=floor(vT.z+0.5); if(k==127.0) k=122.0; vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
   // looked at from above: a room without its lid and the walls before one; in the street what stands between the eye and the player opens round them
   if(uRoof>0.0&&(vP.z>uRoof||abs(vN.z)<0.3&&vP.z>0.12&&dot(vN,uEye-vP)<0.0&&k<129.5)) discard;
-  if(uPeek.w>0.0&&d<uPeek.w&&distance(gl_FragCoord.xy,uPeek.xy)<uPeek.z*(0.86+0.14*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))))) discard;
+  if(uPeek.w>0.0&&d<uPeek.w&&vP.z>uPeekZ&&distance(gl_FragCoord.xy,uPeek.xy)<uPeek.z*(0.86+0.14*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))))) discard;
   float glow=0.0; float rec=1.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy; vec3 rfl=vec3(0.0); float rfa=0.0; float dull=0.0; float px=d*0.0011/max(abs(V.z),0.06); vec3 bumpN=N; float bumped=0.0; vec3 pc; vec3 pn;
 #ifdef GL_OES_standard_derivatives
   gPx=dFdx(vP); gPy=dFdy(vP);
