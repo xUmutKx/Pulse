@@ -10,24 +10,25 @@ import kotlin.math.sin
 
 /** The roofs of Paris: a steep slope of slate or zinc all round the house with windows in it, a flatter one of zinc above, and the long chimneys with their row of pots. */
 internal object StreetMansard {
-    private val SLATE = intArrayOf(0x555C66, 0x4C535D, 0x606771, 0x59626B, 0x687079); private val ZINC = intArrayOf(0x8D959C, 0x9AA1A6, 0x838C94, 0xA3A8AB)
+    val SLATE = intArrayOf(0x555C66, 0x4C535D, 0x606771, 0x59626B, 0x687079); val ZINC = intArrayOf(0x8D959C, 0x9AA1A6, 0x838C94, 0xA3A8AB)
     /** Whether a house is covered like that. */
-    fun on(b: SBuilding) = b.front >= 0 && StreetFronts.ALL[b.front].let { it.top == 6 && it.name != "Gümüşsuyu" || b.front >= StreetFronts.PARIS && it.top != 3 } && b.kind != "church" && b.area in 34f..3200f && b.height > 6f && b.p.size in 6..56
+    fun kind(front: Int) = front >= 0 && StreetFronts.ALL[front].let { it.top == 6 && it.name != "Gümüşsuyu" || front >= StreetFronts.PARIS && it.top != 3 }
+    fun on(b: SBuilding) = kind(b.front) && b.kind != "church" && b.area in 34f..6000f && b.height > 6f && b.p.size in 6..56
 
     /** The outline [p] drawn in by [d], or null where the house is too narrow for that. */
-    private fun inset(p: FloatArray, d: Float): FloatArray? { val n = p.size / 2; var a = 0f; for (i in 0 until n) { val j = (i + 1) % n; a += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1] }; val s = if (a > 0) 1f else -1f; val o = FloatArray(n * 2)
+    fun inset(p: FloatArray, d: Float): FloatArray? { val n = p.size / 2; var a = 0f; for (i in 0 until n) { val j = (i + 1) % n; a += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1] }; val s = if (a > 0) 1f else -1f; val o = FloatArray(n * 2)
         for (i in 0 until n) { val h = (i + n - 1) % n; val j = (i + 1) % n; val ax = p[i * 2] - p[h * 2]; val ay = p[i * 2 + 1] - p[h * 2 + 1]; val bx = p[j * 2] - p[i * 2]; val by = p[j * 2 + 1] - p[i * 2 + 1]; val la = hypot(ax, ay); val lb = hypot(bx, by); if (la < .05f || lb < .05f) return null
             val nx = (-ay / la - by / lb) * s; val ny = (ax / la + bx / lb) * s; val q = nx * nx + ny * ny; if (q < .35f) return null; val k = d * 2 / q; o[i * 2] = p[i * 2] + nx * k; o[i * 2 + 1] = p[i * 2 + 1] + ny * k }
         for (i in 0 until n) { val j = (i + 1) % n; if ((o[j * 2] - o[i * 2]) * (p[j * 2] - p[i * 2]) + (o[j * 2 + 1] - o[i * 2 + 1]) * (p[j * 2 + 1] - p[i * 2 + 1]) <= 0f) return null
             for (e in 0 until n) { val f = (e + 1) % n; if (StreetShapes.dist(o[i * 2], o[i * 2 + 1], p[e * 2], p[e * 2 + 1], p[f * 2], p[f * 2 + 1]) < d * .82f) return null } }
         return o }
     /** The outline without corners that hardly turn and walls too short to matter. */
-    private fun plain(p: FloatArray): FloatArray { val l = ArrayList<Float>(); val n = p.size / 2; for (i in 0 until n) { val h = (i + n - 1) % n; val j = (i + 1) % n; if (hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]) < .3f && n - l.size / 2 > 4) continue; val ax = p[i * 2] - p[h * 2]; val ay = p[i * 2 + 1] - p[h * 2 + 1]; val bx = p[j * 2] - p[i * 2]; val by = p[j * 2 + 1] - p[i * 2 + 1]; if (abs(ax * by - ay * bx) < .03f * hypot(ax, ay) * hypot(bx, by) && ax * bx + ay * by > 0) continue; l += p[i * 2]; l += p[i * 2 + 1] }; return if (l.size >= 6) l.toFloatArray() else p }
+    fun plain(p: FloatArray): FloatArray { val l = ArrayList<Float>(); val n = p.size / 2; for (i in 0 until n) { val h = (i + n - 1) % n; val j = (i + 1) % n; if (hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]) < .3f && n - l.size / 2 > 4) continue; val ax = p[i * 2] - p[h * 2]; val ay = p[i * 2 + 1] - p[h * 2 + 1]; val bx = p[j * 2] - p[i * 2]; val by = p[j * 2 + 1] - p[i * 2 + 1]; if (abs(ax * by - ay * bx) < .03f * hypot(ax, ay) * hypot(bx, by) && ax * bx + ay * by > 0) continue; l += p[i * 2]; l += p[i * 2 + 1] }; return if (l.size >= 6) l.toFloatArray() else p }
 
     /** Whether the outline of [b] will take such a roof. */
     fun fits(b: SBuilding): Boolean { if (!on(b)) return false; val p = plain(b.p); return inset(p, 1.05f) != null || inset(p, .55f) != null }
     /** Lays the roof; false when the outline will not take one, then the house stays flat. [near] is where the windows and chimneys go. */
-    fun lay(b: SBuilding, m: SMesh, near: SMesh?): Boolean { val p = plain(b.p); val n = p.size / 2; val s = b.seed; val h = b.height; var d = 1.05f; var a = inset(p, d); if (a == null) { d = .55f; a = inset(p, d) }; if (a == null) return false
+    fun lay(b: SBuilding, m: SMesh, near: SMesh?): Boolean { val p = plain(b.p); val n = p.size / 2; val s = b.skin; val h = b.height; var d = 1.05f; var a = inset(p, d); if (a == null) { d = .55f; a = inset(p, d) }; if (a == null) return false
         val z = h + 2.35f + s % 4 * .22f; val metal = s / 5 % 4 == 0; val c = if (metal) ZINC[s / 7 % 4] else SLATE[s / 7 % 5]; val zc = ZINC[s / 11 % 4]; val sl = z - h
         for (i in 0 until n) { val j = (i + 1) % n; m.quad(p[i * 2], p[i * 2 + 1], h + .02f, p[j * 2], p[j * 2 + 1], h + .02f, a[j * 2], a[j * 2 + 1], z, a[i * 2], a[i * 2 + 1], z, c, if (metal) K.SIDING else K.TILE, 0f, 0f, hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]), sl) }
         // the flatter part, as far in as the house allows

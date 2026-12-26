@@ -123,9 +123,26 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         val size = if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low"
         val own = when (StreetCulture.land) { StreetCulture.Land.AMERICA -> "us"; StreetCulture.Land.JAPAN -> "jp"; StreetCulture.Land.ARAB, StreetCulture.Land.AFRICA -> "ar"; StreetCulture.Land.LATIN -> "la"; StreetCulture.Land.INDIA -> "in"; StreetCulture.Land.EASTASIA -> "ea"; StreetCulture.Land.TURKEY -> ""; else -> "eu" }
         val theirs = if (own.isEmpty()) null else SETS[own + size] ?: SETS[if (size == "high") "ushigh" else own + "low"]; val l = theirs ?: SETS.getValue(size)
-        val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.seed, 41)
+        val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.skin, 41)
         if (theirs == null && b.height <= 21f && q % 3 != 0) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
         return l[q / 7 % l.size] }
+    /** The design of [b] standing there: the same on the map as in the street. */
+    fun at(b: SBuilding, la: Double, lo: Double) = pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
+    /** A wall of such a house for the 3D map, [w] wide, in few pieces, the front at the low y (see StreetFronts.blocks): [fine] 2 with rails and frames, 0 only its windows and bands. */
+    fun blocks(d: Design, w: Double, deep: Double, h: Double, s: Int, fine: Int): List<StreetFronts.Block> { val out = ArrayList<StreetFronts.Block>(); val y = -deep / 2; val c = color(d, s); val t = d.accent; val pane = 0x34445E
+        fun box(x0: Double, x1: Double, o0: Double, o1: Double, z0: Double, z1: Double, col: Int) { if (x1 - x0 > .02 && z1 - z0 > .02) out += StreetFronts.Block(listOf(x0 to y - o1, x1 to y - o1, x1 to y - o0, x0 to y - o0), z0, z1, col) }
+        val gf = min(h, 3.1); val fl = max(1, ((h - gf + .2) / 3.05).toInt()); val fh = (h - gf) / (fl + .1); val n = max(1, (w / d.cell).toInt()); val cw = w / n; val a = -w / 2
+        val ww = when (d.window) { 3 -> cw * .94; 2 -> cw * .74; 1 -> cw * .56; else -> cw * .42 }; val lo = if (d.window == 3) .06 else if (d.window == 2) .1 else .3
+        box(a + (cw - ww) / 2, w / 2 - (cw - ww) / 2, 0.0, .05, gf * .25, gf * .8, pane); for (q in 1 until n) box(a + q * cw - (cw - ww) / 2, a + q * cw + (cw - ww) / 2, 0.0, .08, .05, gf - .05, c)
+        for (f in 0 until fl) box(a + (cw - ww) / 2, w / 2 - (cw - ww) / 2, 0.0, .06, gf + (f + lo) * fh, gf + (f + .84) * fh, pane)
+        if (d.window < 3 || fine > 0) for (q in 1 until n) { val half = max(.04, (cw - ww) / 2); box(a + q * cw - half, a + q * cw + half, 0.0, .1, gf, h, if (d.pattern == 1 && q % 2 == 0) t else c) }
+        if (d.pattern == 6) box(a, a + min(cw * (n / 2), w * .5) * .12 + .2, 0.0, .12, gf, h, t); if (d.pattern == 2 || d.pattern == 3) for (f in 0..fl) box(a, w / 2, 0.0, .12, gf + f * fh - .12, gf + f * fh + .1, t)
+        if (d.pattern == 3 || d.pattern == 4) for (q in 0..n) { val x = a + q * cw; box(max(a, x - .09), min(w / 2, x + .09), 0.0, if (d.pattern == 4) .3 else .13, gf, h, t) }
+        if (d.pattern == 5) { box(a, a + .35, 0.0, .5, gf, h, t); box(w / 2 - .35, w / 2, 0.0, .5, gf, h, t); box(a, w / 2, 0.0, .5, h - .3, h + .1, t) }
+        if (d.balcony > 0 && fine >= 0) { val rail = when (d.rail) { K.GLASS -> 0xA9C2CC; K.RAIL -> 0x3A3E42; else -> c }
+            for (f in 0 until fl) { val z = gf + f * fh; fun one(x0: Double, x1: Double) { if (x1 - x0 < .9) return; box(x0, x1, 0.0, 1.05, z - .14, z + .04, t); if (fine > 0) { box(x0, x1, .99, 1.05, z + .04, z + .98, rail); if (fine > 1) { box(x0, x0 + .06, 0.0, 1.0, z + .04, z + .98, rail); box(x1 - .06, x1, 0.0, 1.0, z + .04, z + .98, rail) } } else box(x0, x1, .8, 1.05, z + .04, z + .9, rail) }
+                when (d.balcony) { 1 -> one(a + .1, w / 2 - .1); 3 -> { one(a + .1, a + min(cw, w / 2) - .1); if (n > 1) one(w / 2 - cw + .1, w / 2 - .1) }; 5 -> if (f % 2 == 0) one(a + .1, a + w * .52) else one(a + w * .48, w / 2 - .1); else -> { var q = if (n > 2) 1 else 0; while (q < n) { one(a + q * cw + .12, a + (q + 1) * cw - .12); q += 2 } } } } }
+        return out }
     fun color(d: Design, s: Int) = d.walls[s % d.walls.size]
     fun style(d: Design) = d.window or (d.panel shl 4) or (d.skin shl 6)
     private fun dark(c: Int, f: Float) = StreetWorld.shade(c, f)

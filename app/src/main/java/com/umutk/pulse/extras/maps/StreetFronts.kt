@@ -155,6 +155,15 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
         Town(-34.6030, -58.386, 4.0, 60, 65), Town(59.9340, 30.330, 4.5, 66, 69), Town(55.7540, 37.618, 2.5, 66, 69), Town(50.4500, 30.523, 2.5, 66, 69), Town(44.4380, 26.098, 2.0, 60, 65), Town(43.6050, 1.444, 1.8, 63, 65), Town(44.8400, -.576, 2.0, 60, 63), Town(48.5830, 7.748, 1.6, 66, 69), Town(41.1490, -8.611, 1.6, 74, 74), Town(40.8500, 14.255, 2.2, 72, 73), Town(45.4370, 12.336, 1.8, 72, 73), Town(51.2190, 4.402, 1.8, 70, 71))
     private fun town(lat: Double, lon: Double): Town? = TOWNS.firstOrNull { val y = (lat - it.lat) * 110.5; val x = (lon - it.lon) * 111.3 * kotlin.math.cos(Math.toRadians(lat)); x * x + y * y < it.km * it.km }
     fun abroad(lat: Double, lon: Double) = town(lat, lon) != null
+    /** A number for the house whose middle stands there: the same in the walk through the streets and on the map, so both build it alike. */
+    fun seed(lat: Double, lon: Double): Int = StreetShapes.mix(floor(lon * 13000).toInt(), floor(lat * 18400).toInt())
+    /** The design of the house standing there, see [seed]. */
+    fun at(lat: Double, lon: Double, s: Int): Int = pick((lon * 78000).rem(5e4).toFloat(), (lat * 110540).rem(5e4).toFloat(), s, lat, lon)
+    /** Whether a house of an old quarter has one of these fronts; the others are newer. */
+    fun old(s: Int, tall: Int, away: Boolean) = if (away) s / 13 % 20 < 19 else tall > 0 && s / 13 % 10 < 9
+    /** The design [n] further on, and how many houses a wall of length [l] is divided into. */
+    fun next(front: Int, s: Int) = beside(front, StreetShapes.mix(s, 5) % 17)
+    fun count(l: Float, area: Float, s: Int) = if (l > 15f && area > 260f) (l / (6.6f + s % 4 * .7f)).roundToInt().coerceIn(2, 12) else 1
     /** The design of a house at [x], [y] of an old town elsewhere, where terraces of one kind are common, or as in Istanbul. */
     fun pick(x: Float, y: Float, s: Int, lat: Double, lon: Double): Int { val t = town(lat, lon) ?: return pick(x, y, s); val n = t.to - t.from + 1; val q = StreetShapes.mix(floor(x / 55f).toInt() * 7 + 5, floor(y / 55f).toInt()); if (t.from == PARIS) { if (q % 11 == 0) return PARIS + q / 11 % n; val a = floor(x / 9f).toInt(); val b = floor(y / 9f).toInt(); return PARIS + Math.floorMod(a * 5 + b * 7 + StreetShapes.mix(s, 77) % 3 * 8, n) }; return t.from + (if (q % 5 < 2) q / 5 % n else StreetShapes.mix(s, 77) % n) }
     /** The design of a house at [x], [y]: a whole block is one terrace now and then, else each has its own. */
@@ -165,14 +174,14 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
     private fun style(d: Design) = d.window or (d.skin shl 6)
     /** The front of the houses in the grounds of a palace. */
     val PALACE by lazy { ALL.indexOfFirst { it.name == "Teşvikiye palace" } }
-    fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.seed % d.walls.size] }
+    fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.skin % d.walls.size] }
     fun style(b: SBuilding) = style(ALL[b.front])
     private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84, 108)
     /** The design [n] further on among those of the same town, so a street keeps to its own country. */
     private fun beside(front: Int, n: Int): Design { val i = KINDS.indexOfLast { it <= front }; val a = KINDS[i]; return ALL[a + (front - a + n) % (KINDS[i + 1] - a)] }
     /** The houses side by side in a wall of length [l]. */
-    fun parts(b: SBuilding, i: Int, l: Float): List<Part> { val n = if (l > 15f && b.area > 260f) (l / (6.6f + b.seed % 4 * .7f)).roundToInt().coerceIn(2, 12) else 1; val out = ArrayList<Part>(n); var a = 0f
-        for (k in 0 until n) { val s = if (n == 1) b.seed else StreetShapes.mix(b.seed + i * 31, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1 || b.wash >= 0) ALL[b.front] else beside(b.front, StreetShapes.mix(s, 5) % 17)
+    fun parts(b: SBuilding, i: Int, l: Float): List<Part> { val n = count(l, b.area, b.skin); val out = ArrayList<Part>(n); var a = 0f
+        for (k in 0 until n) { val s = if (n == 1) b.skin else StreetShapes.mix(b.skin, k); val e = if (k == n - 1) l else l * (k + 1) / n + (s % 9 - 4) * .1f; val d = if (n == 1 || b.wash >= 0) ALL[b.front] else next(b.front, s)
             out += Part(a, e, d, if (b.wash >= 0) b.wash else d.walls[s % d.walls.size], s, max(1, ((e - a) / d.cell).roundToInt()), style(d), (StreetShapes.mix(s, i) % 90) * 12f); a = e }
         return out }
     /** Whether the top of a house hides its roof. */
@@ -263,7 +272,7 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
     /** A piece of a house on the map: a box or outline round its middle (the front at the low y), from [b] up to [h]. */
     class Block(val pts: List<Pair<Double, Double>>, val b: Double, val h: Double, val color: Int)
     /** The same house for the 3D map, [w] wide, [deep] deep, [h] high, in few flat pieces: [fine] 2 with all its trimmings, 1 with windows and bay, 0 from far. */
-    fun blocks(d: Design, w: Double, deep: Double, h: Double, s: Int, fine: Int, back: Boolean = true): List<Block> { val out = ArrayList<Block>(); val y = -deep / 2; val c = d.walls[s % d.walls.size]; val t = d.trim; val pane = 0x34445E
+    fun blocks(d: Design, w: Double, deep: Double, h: Double, s: Int, fine: Int, back: Boolean = true, /** Without a roof of its own, for a wall of a larger house. */ roof: Boolean = true): List<Block> { val out = ArrayList<Block>(); val y = -deep / 2; val c = d.walls[s % d.walls.size]; val t = d.trim; val pane = 0x34445E
         fun box(x0: Double, x1: Double, y0: Double, y1: Double, z0: Double, z1: Double, col: Int) { if (x1 - x0 > .02 && z1 - z0 > .02) out += Block(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1), z0, z1, col) }
         val fl = max(1, ((h - .3) / 3.2).roundToInt() - 1); val gf = if (h < 5.0) h * .5 else min(3.7, h / (fl + 1) * 1.1); val fh = (h - gf) / fl; val n = max(1, (w / (d.cell * 1.12)).roundToInt()); val cw = w / n; val dp = .85
         val stone = when (d.stone) { 1 -> 0xB3A894; 2 -> 0xDCD8CE; 3 -> 0x6E6B6C; 4 -> 0xA15A42; 5, 6 -> t; else -> c }
@@ -294,7 +303,7 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
             if (d.edge == 4 || fine > 1) box(-w / 2, w / 2, y - .1, y, gf - .1, gf + .1, t); if (d.edge == 2 || d.edge == 1) for (g in intArrayOf(-1, 1)) box(if (g < 0) -w / 2 else w / 2 - .32, if (g < 0) -w / 2 + .32 else w / 2, y - .09, y, gf, h, t)
             if (d.edge == 3) for (q in 1 until n) if (!leans(q) && !leans(q - 1)) box(-w / 2 + q * cw - .14, -w / 2 + q * cw + .14, y - .09, y, gf, h, t) }
         // the top: a cornice, then a parapet with its attic, slate or tiles
-        val o = if (d.bay == 5) dp else 0.0; box(-w / 2, w / 2, y - o - .32, -y, h - .02, h + .16, t)
+        val o = if (d.bay == 5) dp else 0.0; box(-w / 2, w / 2, y - o - .32, -y, h - .02, h + .16, t); if (!roof) return out
         when { d.top == 6 -> for (k in 0..3) { val g = k * .38; out += Block(listOf(-w / 2 to y + g, w / 2 to y + g, w / 2 to -y - g, -w / 2 to -y - g), h + .16 + k * .55, h + .16 + (k + 1) * .55, 0x5A6470) }
             d.top < 3 && s / 11 % 3 == 0 && min(w, deep) > 5 -> { val r = min(min(w, deep) / 2, 6.0); val tile = intArrayOf(0xC0583C, 0xB5543A, 0x9E4A33, 0xB86B45)[s / 3 % 4]; val st = if (fine == 0) 3 else 5; for (k in 0 until st) { val g = r * k / st; box(-w / 2 + g, w / 2 - g, y + g, -y - g, h + .16 + r * .42 * k / st, h + .16 + r * .42 * (k + 1) / st, tile) } }
             else -> { val p = if (d.top == 3) .95 else .6; box(-w / 2, w / 2, y, y + .25, h + .16, h + p, if (d.top == 3) t else c); if (fine > 0) box(-w / 2, w / 2, -y - .25, -y, h + .16, h + p, c); box(-w / 2 + .02, w / 2 - .02, y + .25, -y - .25, h + .1, h + .2, intArrayOf(0xA9A498, 0x9A9B9F, 0xA45A3F, 0xB3ABA0)[s / 5 % 4])
