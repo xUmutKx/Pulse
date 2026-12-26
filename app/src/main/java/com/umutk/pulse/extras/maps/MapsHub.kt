@@ -1476,13 +1476,19 @@ private fun MapsHubBody(back: () -> Unit) {
                 val going = askFor === p || route != null
                 LaunchedEffect(going) { if (going && tall == 0) tall = 1 }
                 var options by remember(p) { mutableStateOf(false) }
-                Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> 0.86f }).dp).clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp).padding(bottom = 14.dp),
+                // the sheet follows the finger on its bar and rests at one of the three heights; a transit plan keeps exactly that height, whatever its lists hold
+                var pull by remember(p) { mutableStateOf(0f) }
+                val steady = going && r?.profile == "transit"
+                val sheetH = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> 0.86f }).dp - with(LocalDensity.current) { pull.toDp() }
+                val sheetNow by androidx.compose.animation.core.animateDpAsState(sheetH.coerceIn(120.dp, (screenH * .9f).dp), if (pull != 0f) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "sheet")
+                Column(Modifier.fillMaxWidth().then(if (steady) Modifier.height(sheetNow) else Modifier.heightIn(max = sheetNow)).clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {
                         var dy = 0f
-                        detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
+                        detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragCancel = { pull = 0f }, onDragEnd = {
+                            pull = 0f
                             if (dy < -30) tall = minOf(2, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { if (going) endRoute() else { place = null; route = null } } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
-                        }) { _, d -> dy += d }
+                        }) { c, d -> c.consume(); dy += d; pull = dy }
                     }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
@@ -1536,6 +1542,8 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     }
+                    // transit: every way there in a list of its own that scrolls alone, with the plan of the picked one under it
+                    if (steady && r != null && !options) TripChoices(MapNav.transitChoices, r, ink, (screenH * when (tall) { 0 -> .15f; 1 -> .21f; else -> .36f }).dp) { route = it }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (going && options) RouteOptions(profile, startPlace, stops, ink, avoidTolls, avoidFerry, avoidHwy,
                         tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); routeTo(p) },
@@ -1555,8 +1563,6 @@ private fun MapsHubBody(back: () -> Unit) {
                         if (r.via.isNotBlank()) Text(r.via, color = ink.copy(alpha = .5f), fontSize = 11.sp)
                     }
                     if (r != null && r.profile == "car") RouteAlts.Chips(r, ink) { route = it }
-                    // transit: the other lines that go there, each with its time; a tap shows that one
-                    if (r?.profile == "transit") TripChoices(MapNav.transitChoices, r, ink) { route = it }
                     // transit: the plan, step by step with its times (walk, take this line at this time, get off, walk)
                     if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) TripSteps(r, ink)
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }

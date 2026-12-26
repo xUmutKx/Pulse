@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,14 +97,12 @@ private fun Between(color: Color, dotted: Boolean, content: @Composable () -> Un
     }
 }
 
-/** The ways there by transit, one under the other: the lines ridden, when it leaves and arrives, how long it takes. Three are shown, the rest on a tap; a tap on one draws it. */
+/** The ways there by transit, one under the other: the lines ridden, when it leaves and arrives, how long it takes. The list is at most [max] tall and scrolls alone; a tap on one draws it. */
 @Composable
-internal fun TripChoices(all: List<Route>, now: Route, ink: Color, pick: (Route) -> Unit) {
+internal fun TripChoices(all: List<Route>, now: Route, ink: Color, max: Dp, pick: (Route) -> Unit) {
     if (all.size < 2) return
-    var open by remember(all) { mutableStateOf(false) }
-    val shown = if (open) all else all.take(3).let { l -> if (all.any { it === now } && l.none { it === now }) l.take(2) + now else l }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        shown.forEach { c ->
+    Column(Modifier.fillMaxWidth().heightIn(max = max).verticalScroll(androidx.compose.runtime.key(all) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        all.forEach { c ->
             val on = c === now; val rides = c.legs.filter { it.mode != "walk" }
             val dep = rides.firstOrNull()?.dep.orEmpty(); val arr = rides.lastOrNull()?.arr.orEmpty()
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).clickable { pick(c) }.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -116,7 +117,6 @@ internal fun TripChoices(all: List<Route>, now: Route, ink: Color, pick: (Route)
                 Spacer(Modifier.width(8.dp)); Text(MapNav.timeText(c.seconds), color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
-        if (all.size > 3) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(vertical = 4.dp), contentAlignment = Alignment.Center) { PIcon(if (open) "up" else "down", ink.copy(alpha = .6f), 16.dp) }
     }
 }
 

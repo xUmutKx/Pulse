@@ -134,8 +134,12 @@ object MapNav {
 
     /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
     private suspend fun google(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
-        val rs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
-        if (rs.isEmpty()) return null
+        val gs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
+        if (gs.isEmpty()) return null
+        // it gives three or four ways at most: in Istanbul the other metro, Marmaray and boat ways join them
+        val more = if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) emptyList() else runCatching { IstRail.load(); IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
+        val had = gs.mapTo(HashSet()) { IstRail.rideKey(it) }
+        val rs = IstRail.ranked(gs + more.filter { IstRail.rideKey(it) !in had }, at).take(12)
         transitChoices = rs
         return rs.first()
     }
@@ -346,8 +350,8 @@ object MapNav {
                 val perStop = if (l.kind in setOf("subway", "light_rail", "train", "monorail", "ferry", "funicular")) 70 else 120
                 cands += Cand(l, ia, ib, (wa + wb) * 3 + (ib - ia) * perStop)
             }
-            // up to three choices, one per line number (the two directions and variants of one line count once)
-            val picked = cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(3)
+            // one choice per line number (the two directions and variants of one line count once)
+            val picked = cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(6)
             val routes = picked.mapNotNull { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
             transitChoices = routes
             routes.firstOrNull()
@@ -362,7 +366,7 @@ object MapNav {
     private suspend fun abroad(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? = withContext(Dispatchers.IO) {
         fun turkey(a: Double, o: Double) = a in 35.8..42.2 && o in 25.6..44.9
         if ((turkey(fromLat, fromLon) && turkey(toLat, toLon)) || dist(fromLat, fromLon, toLat, toLon) < 700) return@withContext null
-        val rs = runCatching { Transitous.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
+        val rs = IstRail.ranked(runCatching { Transitous.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList()), at)
         if (rs.isEmpty()) return@withContext null
         transitChoices = rs
         rs.first()

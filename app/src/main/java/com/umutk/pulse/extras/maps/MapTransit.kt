@@ -380,7 +380,7 @@ object Tekulas {
             best?.let { plans += it }
         }
         // one change, where the two lines stop within 300 m of each other
-        if (plans.size < 3) for (s in starts) for (e in ends) {
+        if (plans.size < 6) for (s in starts) for (e in ends) {
             if (s.r === e.r) continue
             val A = s.r.dir(s.d); val B = e.r.dir(e.d)
             var best: Plan? = null
@@ -393,7 +393,7 @@ object Tekulas {
         }
         val direct = m(fromLat, fromLon, toLat, toLon)
         val picked = plans.filter { it.cost < walkS(direct * 1.25) }.sortedBy { it.cost }
-            .distinctBy { p -> p.rides.joinToString("+") { it.r.line.short } }.take(5)
+            .distinctBy { p -> p.rides.joinToString("+") { it.r.line.short } }.take(8)
         // the clock: each line is caught at its next time from the timetable (a line with no timetable: about every 15 minutes)
         // from the chosen time (or now); late at night the line is caught on the next day it runs, never "no route"
         val cal = (at?.clone() as? Calendar)?.apply { timeZone = TZ } ?: now(); val t0 = (cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)).toDouble()
@@ -402,8 +402,8 @@ object Tekulas {
             departures(detailMem[l.id], d, (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) })
         }
         class Timed(val p: Plan, val board: List<Double>, val known: List<Boolean>, val arrive: Double)
-        val timed = picked.mapNotNull { p ->
-            var t = t0 + walkS(p.wa); val boards = ArrayList<Double>(); val known = ArrayList<Boolean>()
+        suspend fun timing(p: Plan, from: Double): Timed? {
+            var t = from + walkS(p.wa); val boards = ArrayList<Double>(); val known = ArrayList<Boolean>()
             for ((n, rd) in p.rides.withIndex()) {
                 if (n > 0) t += walkS(p.change) + 60
                 val dir = rd.r.dir(rd.d)
@@ -411,12 +411,18 @@ object Tekulas {
                 detail(rd.r.line)
                 val any = (0..7).any { depsOn(rd.r.line, rd.d, it).isNotEmpty() }
                 val b = if (!any) t + 450 else (0..7).asSequence().flatMap { day -> depsOn(rd.r.line, rd.d, day).asSequence().map { day * 86400.0 + it * 60.0 + off } }
-                    .firstOrNull { it >= t } ?: return@mapNotNull null
+                    .firstOrNull { it >= t } ?: return null
                 boards += b; known += any
                 t = b + rideS(dir, rd.i, rd.j)
             }
-            Timed(p, boards, known, t + walkS(p.wb))
-        }.sortedBy { it.arrive }.take(3)
+            return Timed(p, boards, known, t + walkS(p.wb))
+        }
+        // each way at its next three departures (a line without a timetable has only the one guess)
+        val timed = picked.flatMap { p ->
+            val l = ArrayList<Timed>(); var from = t0
+            while (l.size < 3) { val tm = timing(p, from) ?: break; l += tm; if (!tm.known[0]) break; from = tm.board[0] + 60 - walkS(p.wa) }
+            l
+        }.sortedBy { it.arrive }.take(12)
         timed.map { tm -> build(tm.p, tm.board, tm.known, t0, tm.arrive, fromLat, fromLon, toLat, toLon, cal) }
     }
 
