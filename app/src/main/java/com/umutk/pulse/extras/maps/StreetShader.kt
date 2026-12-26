@@ -295,8 +295,8 @@ float glint(vec3 p,vec3 r){ float s=0.0; if(r.z<0.05) return 0.0; for(int i=0;i<
 // light on its way through a room's air: a warm cone under each lamp, and the sun in at the windows
 vec3 haze(vec3 rd,float d){ vec3 g=vec3(0.0); for(int i=0;i<8;i++){ if(float(i)>=uLamps) break; vec4 w=uLamp[i]; vec3 q=uEye-w.xyz; float b=dot(rd,q); float h=sqrt(max(dot(q,q)-b*b,0.03)); float a=(atan((d+b)/h)-atan(b/h))/h; float t=clamp(-b,0.0,d); vec3 o=q+rd*t; float cs=-o.z/max(length(o),0.05); g+=party(w)*w.w*a*(0.10+0.90*smoothstep(0.55,0.93,cs))*(o.z>0.25?0.3:1.0); }
   vec3 s=vec3(1.0,0.76,0.46)*g/(1.0+0.10*g)*mix(0.075,0.105,uWet); if(uSunC.r>0.05&&uRay.z>0.03){ float e=0.0; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float D=min(d,14.0); for(int i=0;i<5;i++) e+=beam(uEye+rd*D*(float(i)+j)/5.0); s+=uSunC*vec3(1.0,0.84,0.58)*e*0.2*(1.0-exp(-D*0.2))*0.62; } return s; }
-vec3 mall(vec3 P,vec3 N,float day,float st){ float lz=mod(P.z+0.004,uStorey); float h=4.62-lz; vec3 t; float d; float s=shopAt(P.xy,st,t,d); vec3 o=vec3(0.095,0.090,0.092);
-  bool in0=d>0.0&&P.y>9.0; float face=N.z>0.5?1.0:N.z<-0.5?0.30:0.52;
+vec3 mall(vec3 P,vec3 N,float day,float st){ float lz=mod(P.z+0.004,uStorey); float h=4.62-lz; vec3 t; float d; float s=shopAt(P.xy,st,t,d); vec3 o=vec3(0.350,0.335,0.318)*(N.z<-0.5?1.25:1.0);
+  bool in0=d>0.0&&P.y>9.0; float face=N.z>0.5?1.0:N.z<-0.5?0.62:0.58;
   if(in0){ float bars=0.72+0.28*cos((d-1.2)*3.307); o+=t*s*(0.98*face*mix(bars,1.0,clamp(1.0-h*0.3,0.0,1.0))+0.10)*(1.0-0.030*d); o*=0.55+0.45*smoothstep(0.0,0.7,lz); }
   else { float sp=spots(P.xy,max(h,0.05)); if(N.z>0.5) o+=vec3(1.0,0.87,0.68)*sp*1.15; else if(N.z>-0.5) o+=vec3(1.0,0.87,0.68)*(0.10+0.42*sp); o+=t*s*0.55*exp(-max(0.0,-d)*0.62)*(N.z>0.5?1.0:0.5)*step(8.0,P.y)*exp(-lz*0.22);
     float w=smoothstep(4.0,0.0,max(abs(P.x-22.0)-7.0,min(abs(P.y-21.5)-5.5,abs(P.y-37.0)-6.0))); o+=mix(vec3(0.05,0.06,0.09),vec3(0.42,0.46,0.52),day)*w*(N.z<-0.5?0.25:0.55+0.45*max(N.z,0.0)); o+=vec3(0.20,0.19,0.17)*smoothstep(9.0,0.0,P.y)*day; }
