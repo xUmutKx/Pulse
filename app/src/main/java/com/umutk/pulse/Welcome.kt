@@ -379,7 +379,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("video", "YTXTube", listOf(
         tr("Links and times in comments and descriptions work.", "Yorum ve açıklamalardaki bağlantılar ve dakikalar çalışıyor."),
     )),
-    Triple("desktop", "Launcher", listOf(
+    Triple("home", "Launcher", listOf(
         tr("Linux desktops: a smoked glass ring taskbar you can shape yourself.", "Linux masaüstleri: kendin ayarlayabildiğin füme cam halka görev çubuğu."),
         tr("A switch for each part of the live weather.", "Canlı havanın her parçasına ayrı anahtar."),
         tr("Two new desktop friends: Shandu and Gendu.", "İki yeni masaüstü arkadaşı: Shandu ve Gendu."),

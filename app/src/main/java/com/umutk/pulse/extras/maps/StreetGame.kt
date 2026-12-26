@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -207,9 +208,10 @@ object StreetGame {
         // what the shop sells comes a moment after one is in it
         val wares by androidx.compose.runtime.produceState(false, g.indoors) { while (g.indoors) { value = StreetMarket.stock.keys.any { it in StreetMarket.here }; kotlinx.coroutines.delay(600) }; value = false }
         // ---- the street's name, the hour, the settings
-        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) Radar(g)
+        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) { Radar(g); StreetThrillUi.Purse(g) }
             if (g.driving || g.riding || g.rolling) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
-        if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!g.indoors) with(StreetThrillUi) { Over(g) }
+        if (g.place.isNotEmpty() && (g.indoors || !StreetThrillUi.busy(g))) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { 
             if (g.indoors && wares) Round(44, shop) { MapGlyph("work", Color.White, 21.dp) }
@@ -232,7 +234,7 @@ object StreetGame {
             if (g.lift != 0 && g.floors > 2) { if (pick) Column(Modifier.heightIn(max = 260.dp).clip(RoundedCornerShape(22.dp)).background(glass).verticalScroll(rememberScrollState()).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) { for (n in g.floors - 1 downTo 0) Box(Modifier.size(42.dp).clip(CircleShape).background(if (n == g.floorNow) Color.White else Color.Transparent).clickable { pick = false; g.ask { g.rideTo(n) } }, contentAlignment = Alignment.Center) { Text(if (n == 0) tr("G", "Z") else "$n", color = if (n == g.floorNow) Color(0xFF15181B) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
                 Round(on = { pick = !pick }) { Text(if (g.floorNow == 0) tr("G", "Z") else "${g.floorNow}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) } }
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
-            if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
+            if (g.driving) Box { Box(Modifier.offset(x = (-70).dp)) { StreetThrillUi.Boost(g) }; Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) } }
             else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
             if (g.riding && g.kind != "bus" && g.kind != "ferry" && !g.indoors) Round(54, { g.ask { g.hatch() } }) { PIcon("up", Color.White, 25.dp) }
             if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
@@ -274,9 +276,14 @@ object StreetGame {
         Canvas(Modifier.size(if (big) 320.dp else 104.dp).clip(if (big) RoundedCornerShape(28.dp) else CircleShape).background(Color(0xE61B2024)).clickable { big = !big }) { g.tick; val w = g.world ?: return@Canvas; val s = size.width / if (big) 420f else 150f; val c = Offset(size.width / 2, size.height / 2)
             rotate(-g.yaw) { fun o(x: Float, y: Float) = Offset(c.x + (x - g.x) * s, c.y - (y - g.y) * s)
                 sheet?.let { q -> val at = o(q.x - q.half, q.y + q.half); withTransform({ translate(at.x, at.y); scale(s / q.s, s / q.s, Offset.Zero) }) { drawImage(q.image) } }
+                // the way of the race, the places that dare one, the others on the road
+                val th = g.set.thrill; if (th.on) { val run = th.now; run?.route?.let { r -> for (i in 0 until r.x.size - 1) if (r.s[i + 1] > run.s) drawLine(StreetThrillUi.colour(run.of.kind), o(r.x[i], r.y[i]), o(r.x[i + 1], r.y[i + 1]), 3.2.dp.toPx(), StrokeCap.Round) }
+                    if (run == null) for (d in th.dares) { val q = o(d.x, d.y); drawCircle(Color.White, 4.6.dp.toPx(), q); drawCircle(StreetThrillUi.colour(d.kind), 3.5.dp.toPx(), q) } else for (q in run.rivals) drawCircle(Color.White, 3.2.dp.toPx(), o(q.car.x, q.car.y))
+                    if (big && run == null) for (q in th.gold) drawCircle(Color(0xFFFFC83D), 2.2.dp.toPx(), o(q.x, q.y))
+                    if (th.stars > 0) for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "police") drawCircle(if (System.currentTimeMillis() / 260 % 2 == 0L) Color(0xFFFF4238) else Color(0xFF3F7DFF), 4.4.dp.toPx(), o(q.x, q.y)) }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); if (big) for (q in g.hire.left + w.hires) drawCircle(Color(0xFF35C98A), 3.2.dp.toPx(), o(q[0], q[1])); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
             // where one is wanted: on the edge when it is farther off than the little map shows
-            (g.hire.want ?: g.set.errands.target(g))?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
+            (g.hire.want ?: g.set.thrill.target() ?: g.set.errands.target(g))?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
             p.reset(); val r = 6.5.dp.toPx(); p.moveTo(c.x, c.y - r); p.lineTo(c.x + r * .72f, c.y + r * .8f); p.lineTo(c.x, c.y + r * .4f); p.lineTo(c.x - r * .72f, c.y + r * .8f); p.close(); drawPath(p, Color.White); if (!big) drawCircle(Color(0x66FFFFFF), size.width / 2 - 1.dp.toPx(), c, style = Stroke(1.5.dp.toPx())) } }
 
     /** What one line shows once it is opened. */

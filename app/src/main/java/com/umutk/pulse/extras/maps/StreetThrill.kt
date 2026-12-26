@@ -43,6 +43,7 @@ internal class StreetThrill(private val sp: android.content.SharedPreferences) {
 
     // ---------------------------------------------------------------- what the screen shows
     var offer by mutableStateOf<SDare?>(null); private set
+    /** What gold, silver and bronze take there. */ var asks by mutableStateOf(IntArray(0)); private set
     var board by mutableStateOf<SBoard?>(null); private set
     var prize by mutableStateOf<SPrize?>(null)
     var pops by mutableStateOf<List<SPop>>(emptyList()); private set
@@ -120,11 +121,16 @@ internal class StreetThrill(private val sp: android.content.SharedPreferences) {
         gold = s.filter { it.key !in got } }
 
     // ================================================================ a dare
-    /** Begins the one the player stands at, or the same once more. */
-    fun begin(g: StreetPlay, d: SDare) { if (now != null || g.indoors || g.life.ride != null) return; val w = g.world ?: return; val foot = d.kind == RUN; val v = if (foot) walks ?: SWays(w, true).also { walks = it } else ways ?: return
-        val a = v.near(d.nx, d.ny, 40f); if (a < 0) return; val route = if (d.kind == RACE || d.kind == TIME || foot) { var r: SRoute? = null; var least = 1e9f; for (k in 0..11) { val q = v.route(a, (if (foot) 260f else 760f) * (1f - k / 3 * .14f), (d.key.hashCode() + k) % 2 == 0, Random(d.key.hashCode() + k)) ?: continue; val n = shut(w, q, if (foot) .3f else 1.05f) + k * .4f; if (n < least) { least = n; r = q }; if (n < 1f) break }; r ?: return } else null
+    private class Plan(val key: String, val of: SWorld, val route: SRoute?, val at: Int, val aims: IntArray)
+    private var ready: Plan? = null
+    /** The way of a dare and what its medals ask for; the last one is kept, so that what was offered is what is driven. */
+    private fun plan(g: StreetPlay, d: SDare): Plan? { val w = g.world ?: return null; ready?.let { if (it.key == d.key + d.kind && it.of === w) return it }; val foot = d.kind == RUN; val v = if (foot) walks ?: SWays(w, true).also { walks = it } else ways ?: return null
+        val a = v.near(d.nx, d.ny, 40f); if (a < 0) return null; val route = if (d.kind == RACE || d.kind == TIME || foot) { var r: SRoute? = null; var least = 1e9f; for (k in 0..11) { val q = v.route(a, (if (foot) 260f else 760f) * (1f - k / 3 * .14f), (d.key.hashCode() + k) % 2 == 0, Random(d.key.hashCode() + k)) ?: continue; val n = shut(w, q, if (foot) .3f else 1.05f) + k * .4f; if (n < least) { least = n; r = q }; if (n < 1f) break }; r ?: return null } else null
         val pace = g.set.speed.coerceAtLeast(1f)
         val aims = when (d.kind) { RACE -> intArrayOf(1, 2, 3); TIME -> (route!!.end / 11.5f + 3f).let { intArrayOf(it.toInt(), (it * 1.2f).toInt(), (it * 1.5f).toInt()) }; RUN -> (route!!.end / (4.9f * pace) + 1.5f).let { intArrayOf(it.toInt(), (it * 1.2f).toInt(), (it * 1.55f).toInt()) }; DRIFT -> intArrayOf(1500, 900, 400); CHASE -> intArrayOf(35, 60, 95); else -> intArrayOf(112, 95, 75) }
+        return Plan(d.key + d.kind, w, route, a, aims).also { ready = it } }
+    /** Begins the one the player stands at, or the same once more. */
+    fun begin(g: StreetPlay, d: SDare) { if (now != null || g.indoors || g.life.ride != null) return; val p = plan(g, d) ?: return; val foot = d.kind == RUN; val route = p.route; val aims = p.aims; val a = p.at; val v = (if (foot) walks else ways) ?: return
         val run = SDared(d, route, route?.gates(foot) ?: emptyList(), aims); run.left = when (d.kind) { DRIFT -> 50f; SPEED -> 30f; else -> 0f }; prize = null; offer = null; cash(g); calm()
         g.through { if (now != null) return@through; if (foot) { if (g.life.drive != null) g.quit(); route!!.at(1f, o); g.stands(o[0], o[1], route.head(1f)) } else line(g, run, v, a); now = run; fuel = max(fuel, .6f) } }
     /** In how many places something stands in the way. */
@@ -229,7 +235,8 @@ internal class StreetThrill(private val sp: android.content.SharedPreferences) {
         tell -= dt; if (tell > 0f) return; tell = .1f
         val s = heat.toInt(); if (stars != s) { if (s > stars) StreetSound.hit(12, .6f); stars = s }; if (System.currentTimeMillis() - (pops.lastOrNull()?.at ?: Long.MAX_VALUE) > 2600) pops = emptyList(); if (counted >= 0 && s0++ % 20 == 0) counted++
         val r = now; board = r?.let { q -> SBoard(q.of.kind, if (q.count > 0f) q.count.toInt().coerceAtLeast(1) else 0, when (q.of.kind) { DRIFT, SPEED -> clock(max(0f, q.left)); else -> clock(q.time) }, when (q.of.kind) { RACE -> "${q.place}/${q.rivals.size + 1}   ${q.gate}/${q.gates.size}"; TIME, RUN -> "${q.gate}/${q.gates.size}"; DRIFT -> "%,d".format(q.score.toInt()); SPEED -> "${q.score.toInt()} km/h"; else -> "" }, when (q.of.kind) { RACE -> (4 - q.place).coerceIn(0, 3); DRIFT, SPEED -> medal(q.score, q.aims, false); else -> medal(q.time, q.aims, true) }, (q.of.kind == DRIFT || q.of.kind == SPEED) && q.left < 8f) }
-        offer = if (r != null || prize != null || g.indoors || g.life.ride != null || s > 0) null else { val reach = if (c != null) 9f else 3.4f; if (c != null && abs(c.v) > 7f) null else dares.minByOrNull { hypot(it.x - g.x, it.y - g.y) }?.takeIf { hypot(it.x - g.x, it.y - g.y) < reach } } }
+        val stood = if (r != null || prize != null || g.indoors || g.life.ride != null || s > 0) null else { val reach = if (c != null) 9f else 3.4f; if (c != null && abs(c.v) > 7f) null else dares.minByOrNull { hypot(it.x - g.x, it.y - g.y) }?.takeIf { hypot(it.x - g.x, it.y - g.y) < reach } }
+        if (stood !== offer) { if (stood != null) { val p = plan(g, stood); asks = p?.aims ?: IntArray(0); offer = if (p == null) null else stood } else offer = null } }
     private var tells = 0f; private var shutAge = 0f; private var shutIn: SWorld? = null; private var s0 = 0
     /** Where one has to go now, for the little map. */
     fun target(): FloatArray? = now?.let { r -> if (r.count > 0f) null else r.gates.getOrNull(r.gate) }
