@@ -120,6 +120,8 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "kite" -> { line(14f, 2.5f, 20.5f, 8f, 12f, 16f, 7f, 7f, 14f, 2.5f); line(14f, 2.5f, 12f, 16f); line(7f, 7f, 20.5f, 8f); line(12f, 16f, 9f, 17.5f, 9.5f, 20f, 5f, 21.5f) }
             "zoom" -> { circle(7f, 15.5f, 4f); circle(17f, 15.5f, 4f); line(4.2f, 12.5f, 6.5f, 5f, 9.5f, 5f, 10.5f, 13.5f); line(19.8f, 12.5f, 17.5f, 5f, 14.5f, 5f, 13.5f, 13.5f); line(10.5f, 9.5f, 13.5f, 9.5f) }
             "torch" -> { line(6f, 3f, 18f, 3f, 18f, 7f, 15f, 11f, 15f, 21f, 9f, 21f, 9f, 11f, 6f, 7f, 6f, 3f); line(6f, 7f, 18f, 7f); line(12f, 13f, 12f, 15.5f) }
+            "skate" -> { line(5.5f, 11.5f, 18.5f, 11.5f); line(5.5f, 11.5f, 2.8f, 9.2f); line(18.5f, 11.5f, 21.2f, 9.2f); circle(7.4f, 15f, 1.9f); circle(16.6f, 15f, 1.9f) }
+            "kick" -> { circle(5f, 18.4f, 2.1f); circle(18.6f, 18.4f, 2.1f); line(7.3f, 18f, 14.6f, 18f); line(14.6f, 18f, 17.6f, 13.6f); line(18.4f, 16.2f, 16.2f, 4.4f); line(13f, 4.4f, 18.6f, 4.4f) }
             "guitar" -> { circle(7.6f, 16.4f, 4.6f); circle(12.4f, 11.8f, 3f); line(14.5f, 9.6f, 19.5f, 4.5f); line(18f, 3f, 21f, 6f); circle(8.6f, 15.4f, 1.1f, true) }
             "detector" -> { line(17.5f, 3f, 20.5f, 4.5f); line(19f, 3.8f, 10.5f, 17f); drawOval(tint, Offset(3f * u, 15.5f * u), Size(13f * u, 5.5f * u), style = st); line(15f, 7.5f, 18f, 9.3f) }
             else -> circle(12f, 12f, 3f, true)

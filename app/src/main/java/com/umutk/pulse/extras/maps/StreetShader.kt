@@ -25,7 +25,7 @@ void main(){
   vec3 p=aP*uMove.w; if(aT.z>84.5&&aT.z<85.5) p.y=aP.y*uMove.x; vec3 n=aN.xyz/127.0; float part=aN.w<0.0?aN.w+256.0:aN.w;
   // a body: poses come with a quarter added, so that nothing else that moves is taken for one
 #ifndef TOWN
-  float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<7.0&&abs(pf-0.25)<0.01&&part<4.5; float go=clamp(length(uMove.xy),0.0,1.3); bool legs=man&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
+  float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<7.0&&abs(pf-0.25)<0.01&&part<4.5; float go=clamp(length(uMove.xy),0.0,1.3); bool skate=man&&uMove.y>19.0; bool legs=man&&!skate&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
   // no two of a kind alike: the jaw, the cheeks, the nose, the mouth, the eyes and how stout one is follow from the seed (the player, 3.7, is as chosen)
   bool me=abs(uSeed-3.7)<0.001; if(man){ float W=uMove.w; vec3 b=p/W; vec4 f=fract(uSeed*vec4(7.137,3.713,5.391,9.177)+vec4(0.13,0.57,0.31,0.79))-0.5; vec4 g=fract(uSeed*vec4(2.913,6.271,8.553,4.419)+vec4(0.91,0.23,0.67,0.41))-0.5; float stout=max(0.0,g.w)*2.0; stout=stout*stout*0.50-0.26; float mus=max(0.0,f.w)*1.3; if(me){ f=vec4(0.0); g=vec4(0.0); stout=uBuild.x; mus=uBuild.y; }
     if(part<0.5&&b.z>1.44){ float in0=smoothstep(1.464,1.499,b.z); float hi=smoothstep(1.524,1.574,b.z); b.x*=1.0+in0*(mix(f.x*0.14-0.02+max(0.0,stout)*0.16,f.y*0.10+max(0.0,stout)*0.07,hi)); float fr=smoothstep(0.055,0.085,b.y); float ax=abs(b.x);
@@ -43,7 +43,10 @@ void main(){
     if(part<4.5){
       float side=(part<1.5||part>3.5)?1.0:-1.0; bool leg=part<2.5;
       float top=(leg?0.9:1.37)*uMove.w; float len=(leg?0.44:0.27)*uMove.w; float t=max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
-      if(uMove.z>4.5&&uMove.z<6.5&&!leg){ float g=uMove.z<5.5?0.0:1.0; r1=0.62+g*(0.10+0.42*uMove.x*side*0.35+0.22*uMove.x); r2=1.18+g*0.30*uMove.x; }
+      float ss=(part<1.5||part>2.5&&part<3.5)?-1.0:1.0;
+      // on a board: the knees bent, the feet apart along it, one leg pushing; the arms out or on the bars
+      if(skate&&(leg||uMove.z<1.0)){ float sk=floor((uMove.y-20.0)*0.5); float lw=0.22+(uMove.y-20.0-sk*2.0)*0.62; float sa=sk*0.129; if(leg){ float ps=ss>0.0?uMove.x:0.0; r1=lw+ps*0.75; r2=-lw+ps*0.75-max(0.0,ps)*0.5; float k=min(1.0,t/len*0.5); if(uMove.z<1.0){ p.x+=ss*(0.135*sin(sa)-0.055*(1.0-sin(sa)))*k*uMove.w; p.y-=ss*0.135*cos(sa)*k*uMove.w; } else p.y+=ss*0.13*k*uMove.w; } else { r1=0.10+0.25*lw; r2=0.45; p.x+=ss*(t*0.62+0.02); } }
+      else if(uMove.z>4.5&&uMove.z<6.5&&!leg){ float g=uMove.z<5.5?0.0:1.0; r1=0.62+g*(0.10+0.42*uMove.x*side*0.35+0.22*uMove.x); r2=1.18+g*0.30*uMove.x; }
       else if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
       else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; if(uMove.y>6.0){ float lw=fract(uSeed*4.71+side*0.17); r1=lw>0.45?2.10:1.56; r2=lw>0.45?0.62:1.54; } } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { bool still=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5; float sw=still?0.0:side*uMove.x; float cw=still?0.0:side*uMove.y; float up=max(0.0,cw*0.92-sw*0.38); r1=sw*(0.40+0.14*run)+0.04*go+0.16*up+0.16*run*max(0.0,sw); r2=r1-up*(0.95+0.45*run)-0.10*max(0.0,-cw)*go-0.03;
         if(man&&!still){ float w=sin(uTime*0.31+uSeed*5.0); r1+=idle*0.05*max(0.0,side*w); r2-=idle*0.13*max(0.0,side*w); } } }
