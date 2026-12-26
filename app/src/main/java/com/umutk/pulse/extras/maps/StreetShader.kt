@@ -681,6 +681,28 @@ void main(){ vec3 p=at(vU); if(p.z>85.0){ gl_FragColor=vec4(1.0); return; }
   float an=6.2832*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float R=uLens.w*(1.0+p.z*0.045); vec2 s=min(vec2(R/p.z)/uLens.xy*0.5,vec2(0.16)); float o=0.0;
   for(int i=0;i<11;i++){ float k=(float(i)+0.6)/11.0; float a=an+float(i)*2.399; vec3 v=at(vU+vec2(cos(a),sin(a))*s*k)-p; float d2=dot(v,v); o+=max(0.0,dot(v,n)-0.012-0.0016*p.z)/(d2+0.012+0.0006*p.z)*max(0.0,1.0-d2/(R*R))*sqrt(d2+0.0004); }
   o=clamp(1.0-o/11.0*2.5,0.0,1.0); gl_FragColor=vec4(mix(o,1.0,smoothstep(50.0,85.0,p.z)),min(1.0,p.z/90.0),0.0,1.0); }"""
+    /** The pictures before this one laid under it, each point looked up where it was then: what is thinner than a dot (a wire, a leaf, a hair) is gathered over some pictures and stands still. What has moved or come into sight is told by its neighbours' colours. uRight, uUp, uAhead: the ray through each dot; uBefore: the last picture's look; uWent: how far the eye went since; uKeep: how much of the old stays. */
+    const val STEADY_FS = """
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vU; uniform sampler2D uTex; uniform sampler2D uOldTex; uniform sampler2D uDeep; uniform vec2 uPx; uniform vec3 uRight; uniform vec3 uUp; uniform vec3 uAhead; uniform mat4 uBefore; uniform vec3 uWent; uniform float uNear; uniform float uKeep; uniform float uSeed;
+vec3 yc(vec3 c){ return vec3(dot(c,vec3(0.25,0.5,0.25)),0.5*(c.r-c.b),dot(c,vec3(-0.25,0.5,-0.25))); }
+vec3 rg(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
+void main(){ vec4 m=texture2D(uTex,vU); if(uKeep<0.01){ gl_FragColor=m; return; }
+  vec3 c0=yc(m.rgb); vec3 a=c0; vec3 b=c0*c0; vec3 lo=c0; vec3 hi=c0; float dp=texture2D(uDeep,vU).r;
+  for(int i=0;i<8;i++){ float k=i<4?1.0:0.0; float j=float(i); vec2 o=i<4?vec2(mod(j,2.0)*2.0-1.0,floor(j*0.5)*2.0-1.0):i<6?vec2((j-4.0)*2.0-1.0,0.0):vec2(0.0,(j-6.0)*2.0-1.0); vec3 c=yc(texture2D(uTex,vU+o*uPx).rgb); a+=c; b+=c*c; lo=min(lo,c); hi=max(hi,c); if(k>0.5) dp=min(dp,texture2D(uDeep,vU+o*uPx).r); }
+  a/=9.0; vec3 dv=sqrt(max(vec3(0.0),b/9.0-a*a)); lo=max(lo,a-dv*1.35); hi=min(hi,a+dv*1.35);
+  vec2 e=vU*2.0-1.0; vec3 ray=uAhead+uRight*e.x+uUp*e.y; vec4 q=uBefore*vec4(ray+uWent*((1.0-dp)/uNear),0.0); vec2 u=q.xy/max(q.w,0.0001)*0.5+0.5;
+  if(q.w<=0.0||u.x<0.0||u.y<0.0||u.x>1.0||u.y>1.0){ gl_FragColor=m; return; }
+  // the old picture is read along a curve, not a straight line, or it would grow softer with every step
+  vec2 sz=1.0/uPx; vec2 s=u*sz; vec2 t=floor(s-0.5)+0.5; vec2 f=s-t; vec2 w0=f*(-0.5+f*(1.0-0.5*f)); vec2 w1=1.0+f*f*(-2.5+1.5*f); vec2 w2=f*(0.5+f*(2.0-1.5*f)); vec2 w3=f*f*(-0.5+0.5*f); vec2 w=w1+w2; vec2 p0=(t-1.0)*uPx; vec2 p3=(t+2.0)*uPx; vec2 p1=(t+w2/w)*uPx;
+  float g1=w.x*w0.y; float g2=w0.x*w.y; float g3=w.x*w.y; float g4=w3.x*w.y; float g5=w.x*w3.y; vec3 h=(texture2D(uOldTex,vec2(p1.x,p0.y)).rgb*g1+texture2D(uOldTex,vec2(p0.x,p1.y)).rgb*g2+texture2D(uOldTex,p1).rgb*g3+texture2D(uOldTex,vec2(p3.x,p1.y)).rgb*g4+texture2D(uOldTex,vec2(p1.x,p3.y)).rgb*g5)/(g1+g2+g3+g4+g5);
+  vec3 o=yc(h); vec3 n=clamp(o,lo,hi); float off=length((o-n)); float go=length((u-vU)*sz); float k=uKeep*(1.0-0.55*smoothstep(0.02,0.25,off))*(1.0-0.12*smoothstep(1.0,18.0,go));
+  // the two are weighed by how bright they are, so that a spark does not burn itself in
+  float ka=k/(1.0+n.x*1.5); float kb=(1.0-k)/(1.0+c0.x*1.5); vec3 r=rg((n*ka+c0*kb)/(ka+kb)); r+=(fract(52.98*fract(dot(gl_FragCoord.xy+uSeed,vec2(0.0671,0.00584))))-0.5)/255.0; gl_FragColor=vec4(clamp(r,0.0,1.0),m.a); }"""
     /** What shines in the picture, small; then drawn wide, first along, then across. */
     const val SHINE_FS = """
 precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform float uFrom;
@@ -691,14 +713,14 @@ precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform 
 void main(){ vec3 c=texture2D(uTex,vU).rgb*0.2; for(int i=1;i<5;i++){ float k=float(i)*2.0-0.5; float w=i==1?0.17:i==2?0.12:i==3?0.07:0.04; c+=(texture2D(uTex,vU+uPx*k).rgb+texture2D(uTex,vU-uPx*k).rgb)*w; } gl_FragColor=vec4(c,1.0); }"""
     /** The finished picture: smoothed edges, the sun's rays coming past the trees and roofs, a little more colour. */
     const val POST_FS = """
-precision mediump float; uniform float uLite; uniform float uFull; uniform float uGleam; uniform sampler2D uAo; uniform sampler2D uShine; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
+precision mediump float; uniform float uLite; uniform float uFull; uniform float uGleam; uniform float uStill; uniform sampler2D uAo; uniform sampler2D uShine; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
 void main(){
   vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
   vec3 a3=texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb; vec3 b3=texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb; vec3 c3=texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb; vec3 d3=texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb; float a=dot(a3,l); float b=dot(b3,l); float c=dot(c3,l); float d=dot(d3,l); float e=dot(m,l);
   // a dot unlike all that is round it is no thing but a wire, a seam or a leaf thinner than one dot: it is laid over its neighbours as thinly as it is
-  float od=max(min(min(a,b),min(c,d))-e,e-max(max(a,b),max(c,d))); if(od>0.03){ m=mix(m,(a3+b3+c3+d3)*0.25,0.62*smoothstep(0.03,0.14,od)); e=dot(m,l); }
+  float od=max(min(min(a,b),min(c,d))-e,e-max(max(a,b),max(c,d))); if(od>0.03&&uStill<0.5){ m=mix(m,(a3+b3+c3+d3)*0.25,0.62*smoothstep(0.03,0.14,od)); e=dot(m,l); }
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
-  if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
+  if(hi-lo>0.06&&uStill<0.5){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
   if(uFull>0.5){ vec4 q=texture2D(uAo,vU); float s=q.r; float n=1.0; for(int i=0;i<4;i++){ highp vec2 o=vec2(i<2?-1.0:1.0,i-(i/2)*2==0?-1.0:1.0); vec4 t=texture2D(uAo,vU+o*uPx*2.4); float w=1.0-smoothstep(0.006,0.022+0.05*q.g,abs(t.g-q.g)); s+=t.r*w; n+=w; } s/=n;
     // what shines by itself, and the plain sky, are not darkened; the shade keeps a little of the colour that stands beside it
     float br=max(m.r,max(m.g,m.b)); vec3 k=mix(vec3(s),vec3(1.0),0.16*m*(1.0-s)); m*=mix(vec3(1.0),k,1.0-0.75*smoothstep(0.80,1.0,br)); m+=texture2D(uShine,vU).rgb*vec3(1.0,0.90,0.76)*uGleam*(1.0-m*0.7); }
@@ -706,7 +728,7 @@ void main(){
     // the lower the sun, the warmer and the thicker its beams
     float warm=clamp(1.0-uSunC.b/max(uSunC.r,0.01),0.0,1.0); m+=uSunC*mix(vec3(0.95,0.82,0.58),vec3(1.0,0.70,0.36),warm)*min(s,3.4)*(0.026+0.040*warm)*uSunAt.z; }
   // the grain of stone and brick stands out: a little sharpening where no hard edge is
-  m=clamp(m+vec3((e-(a+b+c+d)*0.25)*0.34*(1.0-smoothstep(0.05,0.18,hi-lo))),0.0,1.0);
+  m=clamp(m+vec3((e-(a+b+c+d)*0.25)*mix(0.34,0.60,uStill)*(1.0-smoothstep(0.05,mix(0.18,0.34,uStill),hi-lo))),0.0,1.0);
   // what is bright glows a little into what is beside it
   if(uLite<0.5&&uFull<0.5){ vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105); }
   float g=dot(m,l); m=clamp(mix(vec3(g),m,1.18),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*(uOld>0.5&&uOld<1.5?0.62:0.34);
