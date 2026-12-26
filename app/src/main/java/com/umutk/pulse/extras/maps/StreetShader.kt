@@ -666,9 +666,32 @@ void main(){ vec3 d=normalize(vD); float az=atan(d.x,d.y); float a=0.0; for(int 
   a*=smoothstep(1.0,0.75,abs(d.z)); vec3 c=uMoon.x<0.5?vec3(0.78,0.84,0.90):vec3(1.0); gl_FragColor=vec4(c*(1.0-0.45*uNight),clamp(a,0.0,0.9)); }"""
 
     const val POST_VS = "attribute vec2 aQ; varying vec2 vU; void main(){ vU=aQ*0.5+0.5; gl_Position=vec4(aQ,0.0,1.0); }"
+    /** How shut in each place is by what stands round it (worked out from the picture's depth, in half its dots): the corner under a sill, a foot on the ground, the gap under a car. The second channel says how far it is, so the softening does not cross an edge. uLens: how wide a dot looks at one metre (x, y), the near plane, the radius in metres. */
+    const val AO_FS = """
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vU; uniform sampler2D uTex; uniform vec2 uPx; uniform vec4 uLens;
+float far(vec2 u){ return uLens.z/max(1.0-texture2D(uTex,u).r,0.000001); }
+vec3 at(vec2 u){ float z=far(u); return vec3((u*2.0-1.0)*uLens.xy,1.0)*z; }
+void main(){ vec3 p=at(vU); if(p.z>85.0){ gl_FragColor=vec4(1.0); return; }
+  vec3 r=at(vU+vec2(uPx.x,0.0))-p; vec3 l=p-at(vU-vec2(uPx.x,0.0)); vec3 t=at(vU+vec2(0.0,uPx.y))-p; vec3 b=p-at(vU-vec2(0.0,uPx.y)); vec3 dx=abs(r.z)<abs(l.z)?r:l; vec3 dy=abs(t.z)<abs(b.z)?t:b; vec3 n=normalize(cross(dy,dx)); 
+  float an=6.2832*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float R=uLens.w*(1.0+p.z*0.045); vec2 s=min(vec2(R/p.z)/uLens.xy*0.5,vec2(0.16)); float o=0.0;
+  for(int i=0;i<11;i++){ float k=(float(i)+0.6)/11.0; float a=an+float(i)*2.399; vec3 v=at(vU+vec2(cos(a),sin(a))*s*k)-p; float d2=dot(v,v); o+=max(0.0,dot(v,n)-0.012-0.0016*p.z)/(d2+0.012+0.0006*p.z)*max(0.0,1.0-d2/(R*R))*sqrt(d2+0.0004); }
+  o=clamp(1.0-o/11.0*2.5,0.0,1.0); gl_FragColor=vec4(mix(o,1.0,smoothstep(50.0,85.0,p.z)),min(1.0,p.z/90.0),0.0,1.0); }"""
+    /** What shines in the picture, small; then drawn wide, first along, then across. */
+    const val SHINE_FS = """
+precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform float uFrom;
+vec3 one(highp vec2 u){ vec3 c=texture2D(uTex,u).rgb; float m=max(c.r,max(c.g,c.b)); return c*smoothstep(uFrom,1.0,m); }
+void main(){ gl_FragColor=vec4((one(vU+uPx*vec2(-1.0,-1.0))+one(vU+uPx*vec2(1.0,-1.0))+one(vU+uPx*vec2(-1.0,1.0))+one(vU+uPx*vec2(1.0,1.0)))*0.25,1.0); }"""
+    const val WIDE_FS = """
+precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx;
+void main(){ vec3 c=texture2D(uTex,vU).rgb*0.2; for(int i=1;i<5;i++){ float k=float(i)*2.0-0.5; float w=i==1?0.17:i==2?0.12:i==3?0.07:0.04; c+=(texture2D(uTex,vU+uPx*k).rgb+texture2D(uTex,vU-uPx*k).rgb)*w; } gl_FragColor=vec4(c,1.0); }"""
     /** The finished picture: smoothed edges, the sun's rays coming past the trees and roofs, a little more colour. */
     const val POST_FS = """
-precision mediump float; uniform float uLite; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
+precision mediump float; uniform float uLite; uniform float uFull; uniform float uGleam; uniform sampler2D uAo; uniform sampler2D uShine; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
 void main(){
   vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
   vec3 a3=texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb; vec3 b3=texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb; vec3 c3=texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb; vec3 d3=texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb; float a=dot(a3,l); float b=dot(b3,l); float c=dot(c3,l); float d=dot(d3,l); float e=dot(m,l);
@@ -676,13 +699,16 @@ void main(){
   float od=max(min(min(a,b),min(c,d))-e,e-max(max(a,b),max(c,d))); if(od>0.03){ m=mix(m,(a3+b3+c3+d3)*0.25,0.62*smoothstep(0.03,0.14,od)); e=dot(m,l); }
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
+  if(uFull>0.5){ vec4 q=texture2D(uAo,vU); float s=q.r; float n=1.0; for(int i=0;i<4;i++){ highp vec2 o=vec2(i<2?-1.0:1.0,i-(i/2)*2==0?-1.0:1.0); vec4 t=texture2D(uAo,vU+o*uPx*2.4); float w=1.0-smoothstep(0.006,0.022+0.05*q.g,abs(t.g-q.g)); s+=t.r*w; n+=w; } s/=n;
+    // what shines by itself, and the plain sky, are not darkened; the shade keeps a little of the colour that stands beside it
+    float br=max(m.r,max(m.g,m.b)); vec3 k=mix(vec3(s),vec3(1.0),0.16*m*(1.0-s)); m*=mix(vec3(1.0),k,1.0-0.75*smoothstep(0.80,1.0,br)); m+=texture2D(uShine,vU).rgb*vec3(1.0,0.90,0.76)*uGleam*(1.0-m*0.7); }
   if(uSunAt.z>0.0){ float few=uLite>0.5?7.0:14.0; vec2 st=(uSunAt.xy-vU)/few; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*(0.25+0.5*n); float s=0.0; float w=1.0; float dim=uLite>0.5?0.865:0.93; for(int i=0;i<13;i++){ if(uLite>0.5&&i>5) break; vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=dim; p+=st; } if(uLite>0.5) s*=2.0;
     // the lower the sun, the warmer and the thicker its beams
     float warm=clamp(1.0-uSunC.b/max(uSunC.r,0.01),0.0,1.0); m+=uSunC*mix(vec3(0.95,0.82,0.58),vec3(1.0,0.70,0.36),warm)*min(s,3.4)*(0.026+0.040*warm)*uSunAt.z; }
   // the grain of stone and brick stands out: a little sharpening where no hard edge is
   m=clamp(m+vec3((e-(a+b+c+d)*0.25)*0.34*(1.0-smoothstep(0.05,0.18,hi-lo))),0.0,1.0);
   // what is bright glows a little into what is beside it
-  if(uLite<0.5){ vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105); }
+  if(uLite<0.5&&uFull<0.5){ vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105); }
   float g=dot(m,l); m=clamp(mix(vec3(g),m,1.18),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*(uOld>0.5&&uOld<1.5?0.62:0.34);
   // the picture's own style: like a film, warm and faded, vivid, or drawn
   if(uOld>0.5){ float y=dot(m,l); if(uOld<1.5){ m=mix(m,m*m*(3.0-2.0*m),0.45); m=mix(m*vec3(0.90,1.02,1.12),m*vec3(1.10,1.0,0.86),smoothstep(0.18,0.72,y)); } else if(uOld<2.5){ m=mix(vec3(y),m,0.86)*vec3(1.06,1.0,0.88)*0.94+vec3(0.045,0.035,0.03); } else if(uOld<3.5){ m=mix(vec3(y),m,1.38); m=mix(m,m*m*(3.0-2.0*m),0.30); } else { float q=floor(y*6.0+0.5)/6.0; m=mix(vec3(y),m,1.30)*mix(1.0,(q+0.04)/max(y+0.04,0.05),0.55); m*=1.0-0.62*smoothstep(0.13,0.34,hi-lo); } m=clamp(m,0.0,1.0); }
