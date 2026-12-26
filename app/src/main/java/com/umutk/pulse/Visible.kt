@@ -49,6 +49,13 @@ fun LaunchedVisible(key1: Any?, key2: Any?, block: suspend CoroutineScope.() -> 
     LaunchedEffect(key1, key2, visible) { if (visible) block() }
 }
 
+/** The same for any number of keys. */
+@Composable
+fun LaunchedVisible(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+    val visible = rememberVisible()
+    LaunchedEffect(*keys, visible) { if (visible) block() }
+}
+
 /** [produceState] that runs its producer only while the app is visible (the value stays as it was while it is away). */
 @Composable
 fun <T> produceStateVisible(initialValue: T, vararg keys: Any?, producer: suspend ProduceStateScope<T>.() -> Unit): State<T> {

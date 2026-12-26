@@ -311,6 +311,7 @@ private fun PcTasks(w: Dp, h: Dp, close: () -> Unit) { val ctx = LocalContext.cu
 
 private fun battery(c: Context): Pair<Int, Boolean> { val i = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); val l = i?.getIntExtra("level", 0) ?: 0; val s = i?.getIntExtra("scale", 100) ?: 100; return l * 100 / s.coerceAtLeast(1) to ((i?.getIntExtra("plugged", 0) ?: 0) != 0) }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PcBar(modifier: Modifier, w: Dp, pop: Pop, flip: (Pop) -> Unit, menu: (String) -> Unit, onApp: (String) -> Unit) {
     val ctx = LocalContext.current; val ac = PcLook.accent(); var now by remember { mutableLongStateOf(System.currentTimeMillis()) }; var bat by remember { mutableStateOf(100 to false) }; com.umutk.pulse.LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); bat = battery(ctx); delay(15_000) } }
@@ -451,6 +452,6 @@ private fun PcPersonal(w: Dp, h: Dp) = Rising { val ctx = LocalContext.current; 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PcLook.ACCENTS.forEachIndexed { i, c -> Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c)).border(2.dp, if (LauncherPrefs.lxInt("pc.accent", 0) == i) Color.White else Color.Transparent, CircleShape).clickable { LauncherPrefs.setLx(ctx, "pc.accent", i) }) } }
         @Composable fun S(name: String, k: String, d: Float) { var v by remember { mutableFloatStateOf(PcLook.f(k, d)) }; Row(verticalAlignment = Alignment.CenterVertically) { Label(name, 12.5f, modifier = Modifier.width(92.dp)); Box(Modifier.weight(1f)) { com.umutk.pulse.PSlider(v, { v = it; LauncherPrefs.setLx(ctx, k, "%.2f".format(java.util.Locale.US, it)) }, 0f..1f) {} } } }
         S(tr("Transparency", "Saydamlık"), "pc.clear", .12f); S(tr("Glow", "Parıltı"), "pc.glow", .5f)
-        val drops = LauncherPrefs.lxOn("pc.drops", true); Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, "pc.drops", !drops) }, verticalAlignment = Alignment.CenterVertically) { Label(tr("Raindrops on the glass", "Camda yağmur damlaları"), 12.5f, modifier = Modifier.weight(1f)); com.umutk.pulse.PSwitch(drops) { LauncherPrefs.setLx(ctx, "pc.drops", it) } }
+        val drops = LauncherPrefs.lxOn("pc.drops", true); Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, "pc.drops", !drops) }, verticalAlignment = Alignment.CenterVertically) { Label(tr("Raindrops on the glass", "Camda yağmur damlaları"), 12.5f, modifier = Modifier.weight(1f)); com.umutk.pulse.PSwitch(drops, { LauncherPrefs.setLx(ctx, "pc.drops", it) }) }
     }
 }
