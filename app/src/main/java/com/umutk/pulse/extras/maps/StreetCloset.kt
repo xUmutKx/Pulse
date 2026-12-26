@@ -60,7 +60,8 @@ internal object StreetCloset {
     /** [i] as they come, the build one has kept. */
     private fun as0(i: Int, w: SWear) = SWear(StreetPeople.topOf(i).takeIf { it >= 0 } ?: 0x2F5D9E, StreetPeople.lowOf(i).takeIf { it >= 0 } ?: 0x2A2E38, 0, w.skin, 0f, tall = w.tall, weight = w.weight, muscle = w.muscle, real = w.real)
     /** The clothes of [i] on whoever wears [w]. */
-    private fun dressed(i: Int, w: SWear): SWear { val o = StreetPeople.spec(i)?.second ?: return w; fun z(v: Int) = v.coerceAtLeast(0); return w.copy(top = o.top.takeIf { it >= 0 } ?: w.top, low = o.low.takeIf { it >= 0 } ?: w.low, print = o.print, weave = o.weave, trim = z(o.trim), cut = z(o.cut), legs = z(o.legs), boots = z(o.boots), shoe = o.shoe, neck = z(o.neck), hat = z(o.hat), bag = z(o.bag), gem = z(o.gem), glass = z(o.glass)) }
+    private fun dressed(i: Int, w: SWear): SWear { val o = StreetPeople.spec(i)?.second ?: return w; fun z(v: Int) = v.coerceAtLeast(0)
+        return w.copy(top = o.top.takeIf { it >= 0 } ?: w.top, low = o.low.takeIf { it >= 0 } ?: w.low, print = o.print, weave = o.weave, trim = z(o.trim), cut = z(o.cut), legs = z(o.legs), boots = z(o.boots), shoe = o.shoe, neck = z(o.neck), hat = z(o.hat), bag = z(o.bag), gem = z(o.gem), glass = z(o.glass)) }
     /** Somebody new altogether: a person with an outfit of their own, now and then an animal. */
     fun chance(set: StreetSet) { val r = java.util.Random(); if (r.nextInt(6) == 0) { set.beast = StreetBeasts.all[r.nextInt(StreetBeasts.all.size)].id; set.keep(); return }
         val i = StreetPeople.SHOWN + r.nextInt(StreetPeople.ALL - StreetPeople.SHOWN); set.beast = -1; set.who = i; set.wear = as0(i, SWear()).copy(skin = SWear.SKINS[r.nextInt(SWear.SKINS.size)], eyes = SWear.EYES[1 + r.nextInt(SWear.EYES.size - 1)], tall = .94f + r.nextFloat() * .12f, weight = r.nextFloat() * r.nextFloat() - .15f, muscle = r.nextFloat() * r.nextFloat()); set.keep() }

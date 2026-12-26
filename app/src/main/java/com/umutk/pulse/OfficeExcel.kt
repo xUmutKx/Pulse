@@ -75,10 +75,10 @@ fun ExcelChrome(theme: OfTheme, title: String, acts: List<OAct>, status: String,
 class XClip(val h: Int, val w: Int, val items: List<Triple<Int, Int, XCell>>)
 
 /** Undo snapshot of one sheet (cells, merges, column widths; pictures and tables are not part of it). */
-class XSnap(val cells: Map<Long, XCell>, val merges: List<IntArray>, val colW: Map<Int, Float>)
+class XSnap(val cells: Map<Long, XCell>, val merges: List<IntArray>, val colW: Map<Int, Float>, val rowHt: Map<Int, Float>, val hid: Set<Int>, val filt: IntArray?, val filtBy: Map<Int, Set<String>>, val conds: List<XCond>)
 class XHist { val undo = ArrayList<XSnap>(); val redo = ArrayList<XSnap>(); var cur: XSnap? = null }
 // shortcut: sheets over 20000 cells have no undo (a full copy per edit), when needed switch to per-edit deltas
-private fun xSnap(sh: XSheet): XSnap? = if (sh.cells.size > 20000) null else XSnap(sh.cells.mapValues { (_, x) -> XCell(x.s, x.kind, x.f, x.st) }, sh.merges.map { it.clone() }, HashMap(sh.colW))
+private fun xSnap(sh: XSheet): XSnap? = if (sh.cells.size > 20000) null else XSnap(sh.cells.mapValues { (_, x) -> XCell(x.s, x.kind, x.f, x.st) }, sh.merges.map { it.clone() }, HashMap(sh.colW), HashMap(sh.rowHt), HashSet(sh.hid), sh.filt?.clone(), HashMap(sh.filtBy), ArrayList(sh.conds))
 private val X_FONTS = listOf("Calibri", "Arial", "Times New Roman", "Courier New", "Verdana", "Georgia", "Tahoma", "Cambria", "Consolas", "Comic Sans MS")
 
 class XState {
@@ -96,6 +96,10 @@ class XState {
     var pv by mutableIntStateOf(0)                  // redraw tick while a picture is dragged
     var present by mutableStateOf(false)
     var clip: XClip? = null
+    /** the format taken up by the painter, put on what is picked next; below 0 for none */
+    var brush by mutableIntStateOf(-1)
+    /** the column whose filter was asked for */
+    var filtCol by mutableIntStateOf(0); var filtReq by mutableIntStateOf(0)
     var clipText = ""
     val r1 get() = minOf(r, r2); val rb get() = maxOf(r, r2)
     val c1 get() = minOf(c, c2); val cb get() = maxOf(c, c2)
@@ -130,6 +134,13 @@ fun OfExcelScreen(doc: OfDoc, theme: OfTheme) {
 
 private val X_PALETTE = listOf(0xFFFFFF00, 0xFFFFC000, 0xFFFF0000, 0xFF92D050, 0xFF00B0F0, 0xFF0070C0, 0xFF7030A0, 0xFFFFFFFF,
     0xFFFFE699, 0xFFF8CBAD, 0xFFC6E0B4, 0xFFBDD7EE, 0xFFD9D2E9, 0xFFD9D9D9, 0xFF404040, 0xFF000000).map { it.toInt() }
+/** Excel's named cell looks. */
+private class XLook(val en: String, val tr: String, fill: Long = 0, ink: Long = 0, val bold: Boolean = false, val size: String = "11", val edge: Int = 0, val fmt: String = "") { val fill = fill.toInt(); val ink = ink.toInt() }
+private val X_LOOKS = listOf(XLook("Normal", "Normal", fmt = "General"), XLook("Good", "İyi", 0xFFC6EFCE, 0xFF006100), XLook("Bad", "Kötü", 0xFFFFC7CE, 0xFF9C0006), XLook("Neutral", "Nötr", 0xFFFFEB9C, 0xFF9C5700), XLook("Input", "Giriş", 0xFFFFCC99, 0xFF3F3F76, edge = 15), XLook("Output", "Çıkış", 0xFFF2F2F2, 0xFF3F3F3F, true, edge = 15),
+    XLook("Calculation", "Hesaplama", 0xFFF2F2F2, 0xFFFA7D00, true, edge = 15), XLook("Note", "Not", 0xFFFFFFCC, edge = 15), XLook("Title", "Başlık", 0, 0xFF44546A, true, "18"), XLook("Heading 1", "Başlık 1", 0, 0xFF44546A, true, "15", 8), XLook("Total", "Toplam", bold = true, edge = 12), XLook("Accent", "Vurgu", 0xFF4472C4, 0xFFFFFFFF, true))
+private val X_MARKS = listOf(0xFFFFC7CE to 0xFF9C0006, 0xFFFFEB9C to 0xFF9C5700, 0xFFC6EFCE to 0xFF006100, 0xFFBDD7EE to 0xFF1F4E78).map { it.first.toInt() to it.second.toInt() }
+private val X_SCALES = listOf(listOf(0xFFF8696B, 0xFFFFEB84, 0xFF63BE7B), listOf(0xFF63BE7B, 0xFFFFEB84, 0xFFF8696B), listOf(0xFFFFFFFF, 0xFFF8696B), listOf(0xFFFFFFFF, 0xFF5A8AC6)).map { l -> l.map { it.toInt() } }
+private val X_BARS = listOf(0xFF638EC6, 0xFF63C384, 0xFFFF555A, 0xFFFFB628).map { it.toInt() }
 private val X_SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72)
 private val X_FORMATS = listOf("General" to "General", "Number" to "0.00", "Integer" to "0", "Thousands" to "#,##0", "Currency" to "\$#,##0.00",
     "Percent" to "0.00%", "Date" to "yyyy-mm-dd", "Time" to "h:mm:ss", "Text" to "@")
@@ -159,6 +170,7 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
     fun restore(a: XSnap) {
         sh.cells.clear(); a.cells.forEach { (k, x) -> sh.cells[k] = XCell(x.s, x.kind, x.f, x.st) }
         sh.merges.clear(); a.merges.forEach { sh.merges.add(it.clone()) }; sh.colW.clear(); sh.colW.putAll(a.colW)
+        sh.rowHt.clear(); sh.rowHt.putAll(a.rowHt); sh.hid.clear(); sh.hid.addAll(a.hid); if (sh.filt != null || a.filt != null) sh.filtDirty = true; sh.filt = a.filt?.clone(); sh.filtBy.clear(); sh.filtBy.putAll(a.filtBy); sh.conds.clear(); sh.conds.addAll(a.conds)
         sh.shifted = true; sh.dirty = true; hist.cur = a; st.ver++; doc.dirty = true
     }
     fun undo() { if (hist.undo.isEmpty()) return; val a = hist.undo.removeAt(hist.undo.size - 1); xSnap(sh)?.let { hist.redo.add(it) }; restore(a) }
@@ -230,13 +242,41 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
         return base.replaceRange(m.range, if (n == 0) "0" else "0." + "0".repeat(n))
     }
     fun thousands() { val on = aSt.fmt.contains("#,##0"); style { it.copy(fmt = if (on) it.fmt.replace("#,##0", "0") else if (it.fmt == "General") "#,##0" else if (it.fmt.startsWith("0")) "#,##" + it.fmt else it.fmt) } }
-    fun merge() {
+    fun merge(mid: Boolean = true) {
         if (st.r1 == st.rb && st.c1 == st.cb) return
         sh.merges.removeAll { it[0] <= st.rb && it[2] >= st.r1 && it[1] <= st.cb && it[3] >= st.c1 }
         sh.merges.add(intArrayOf(st.r1, st.c1, st.rb, st.cb))
         val x = sh.cells[xKey(st.r1, st.c1)] ?: XCell("", 's').also { sh.put(st.r1, st.c1, it) }
-        x.st = book.restyle(x.st) { it.copy(align = "center") }; sh.shifted = true; touch()
+        if (mid) x.st = book.restyle(x.st) { it.copy(align = "center") }; sh.shifted = true; touch()
     }
+    fun mergeRows() { if (st.c1 == st.cb) return; sh.merges.removeAll { it[0] <= st.rb && it[2] >= st.r1 && it[1] <= st.cb && it[3] >= st.c1 }; for (r in st.r1..minOf(st.rb, st.r1 + 2000)) sh.merges.add(intArrayOf(r, st.c1, r, st.cb)); sh.shifted = true; touch() }
+    /** The text turned; the rows grow so that it can be read. */
+    fun turn(k: Int) { val f = Paint(); forSelRC(true) { x, r, c -> x.st = book.restyle(x.st) { it.copy(rot = k) }
+        if (k != 0) { val s = book.style(x.st); val txt = xShow(book, ev, x, r, c).first; if (txt.isNotEmpty()) { val z = s.fsz.toFloatOrNull() ?: 11f; f.textSize = z; val w = f.measureText(txt); val h = if (k == 255) txt.length * z * 1.25f else w * (if (k == 45 || k == 135) .72f else 1f) + z; sh.rowHt[r] = maxOf(sh.rowHt[r] ?: 15f, h.coerceAtMost(300f)) } } } }
+    /** What is picked, or everything with something in it where only one cell is. */
+    fun reach() = if (st.r1 == st.rb && st.c1 == st.cb) { val kr = sh.cells.filter { it.value.s.isNotEmpty() || it.value.f != null }.keys; if (kr.isEmpty()) intArrayOf(st.r, st.c, st.r, st.c) else intArrayOf(kr.minOf { xRow(it) }, kr.minOf { xCol(it) }, kr.maxOf { xRow(it) }, kr.maxOf { xCol(it) }) } else intArrayOf(st.r1, st.c1, minOf(st.rb, maxOf(sh.maxR, st.r1)), minOf(st.cb, maxOf(sh.maxC, st.c1)))
+    fun area() = listOf(intArrayOf(st.r1, st.c1, st.rb, st.cb))
+    fun cond(q: XCond) { sh.conds.add(q); touch() }
+    fun shown(r: Int, c: Int) = sh.cells[xKey(r, c)]?.let { xShow(book, ev, it, r, c).first }.orEmpty()
+    fun filterArea(): IntArray? = sh.tables.firstOrNull { it.filter && st.filtCol in it.c1..it.c2 && st.r in it.r1..it.r2 }?.let { intArrayOf(it.r1, it.c1, it.r2, it.c2) } ?: sh.filt
+    /** Column [c] shows only [v]; null shows everything of it. */
+    fun filterBy(c: Int, v: Set<String>?) { val q = filterArea() ?: return; if (v == null) sh.filtBy.remove(c) else sh.filtBy[c] = v
+        for (r in q[0] + 1..q[2]) if (sh.filtBy.all { (k, w) -> k !in q[1]..q[3] || shown(r, k) in w }) sh.hid.remove(r) else sh.hid.add(r); if (q === sh.filt) sh.filtDirty = true; touch() }
+    fun filterOnOff() { val q = sh.filt; if (q != null) { for (r in q[0]..q[2]) sh.hid.remove(r); sh.filt = null; sh.filtBy.clear() } else { val a = reach(); if (a[0] == a[2]) return; sh.filt = a }; sh.filtDirty = true; touch() }
+    fun sortArea(q: IntArray, c: Int, up: Boolean) { val a = q.clone(); st.r = a[0] + 1; st.r2 = a[2]; st.c = c; st.c2 = c
+        val rows = (a[0] + 1..a[2]).map { r -> r to (a[1]..a[3]).map { k -> sh.cells[xKey(r, k)]?.let { XCell(it.s, it.kind, it.f, it.st) } } }
+        val kc = rows.sortedWith { x, y -> val v = ev.value(x.first, c); val w = ev.value(y.first, c); val ve = v == null || v == ""; val we = w == null || w == ""
+            if (ve || we) (if (ve && we) 0 else if (ve) 1 else -1) else { val o = if (v is Double && w is Double) v.compareTo(w) else if (v is Double) -1 else if (w is Double) 1 else v.toString().compareTo(w.toString(), true); if (up) o else -o } }
+        kc.forEachIndexed { i, (_, cs) -> cs.forEachIndexed { j, x -> val k = xKey(a[0] + 1 + i, a[1] + j); if (x == null) sh.cells.remove(k) else sh.cells[k] = x } }; for (r in a[0]..a[2]) sh.hid.remove(r); sh.filtBy.clear(); sh.filtDirty = sh.filt != null; touch() }
+    /** The cells in the colours of a table, their first row its head with the filter's arrows. */
+    fun asTable(l: XTLook) { val a = reach(); st.r = a[0]; st.c = a[1]; st.r2 = a[2]; st.c2 = a[3]
+        forSelRC(true) { x, r, _ -> val fill = if (r == a[0]) l.head else if ((r - a[0]) % 2 == 1) l.band else l.band2
+            x.st = book.restyle(x.st) { it.copy(fill = fill, fillId = if (fill == 0) 0 else -1, bold = r == a[0], color = if (r == a[0]) l.headInk else 0, fontId = -1, bm = if (l.grid) 15 else if (r == a[0] || r == a[2]) 12 else 0) } }
+        if (a[0] < a[2]) { sh.filt = a; sh.filtBy.clear(); sh.filtDirty = true; touch() } }
+    var condA by remember { mutableStateOf("") }; var condB by remember { mutableStateOf("") }; var condLook by remember { mutableIntStateOf(0) }
+    // the painter: what is picked next takes the format, once
+    LaunchedEffect(st.r, st.c, st.r2, st.c2) { val b = st.brush; if (b >= 0 && ed) { if (st.r1 == st.rb && st.c1 == st.cb || st.extend) kotlinx.coroutines.delay(if (st.extend) 700L else 250L) else kotlinx.coroutines.delay(500L); st.brush = -1; forSel(true) { it.st = b } } }
+    LaunchedEffect(st.filtReq) { if (st.filtReq > 0 && ed) dlg = "filter" }
     fun unmerge() { if (sh.merges.removeAll { it[0] <= st.rb && it[2] >= st.r1 && it[1] <= st.cb && it[3] >= st.c1 }) { sh.shifted = true; touch() } }
     fun colWidth(w: Float?) {
         for (c in st.c1..minOf(st.cb, st.c1 + 200)) {
@@ -371,8 +411,8 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
         add(OAct(tr("Remove picture", "Resmi sil"), "Insert", Icons.Outlined.BrokenImage, enabled = ed && st.pic != null) { delPic() })
         listOf("SUM" to Icons.Outlined.Functions, "AVERAGE" to Icons.Outlined.Calculate, "MIN" to Icons.Outlined.ArrowDownward, "MAX" to Icons.Outlined.ArrowUpward, "COUNT" to Icons.Outlined.Tag)
             .forEach { (n, ic) -> add(OAct(n.lowercase().replaceFirstChar { it.uppercase() }, "Formulas", ic, enabled = ed) { fn(n) }) }
-        add(OAct(tr("Zoom in", "Yakınlaştır"), "View", Icons.Outlined.ZoomIn) { st.zoom = (st.zoom * 1.2f).coerceAtMost(3f) })
-        add(OAct(tr("Zoom out", "Uzaklaştır"), "View", Icons.Outlined.ZoomOut) { st.zoom = (st.zoom / 1.2f).coerceAtLeast(.4f) })
+        add(OAct(tr("Zoom in", "Yakınlaştır"), "View", Icons.Outlined.ZoomIn) { st.zoom = (st.zoom * 1.2f).coerceAtMost(4f) })
+        add(OAct(tr("Zoom out", "Uzaklaştır"), "View", Icons.Outlined.ZoomOut) { st.zoom = (st.zoom / 1.2f).coerceAtLeast(.1f) })
         add(OAct(tr("Present", "Sunum"), "View", Icons.Outlined.Fullscreen) { st.menu = null; st.pic = null; st.present = true })
         add(OAct(tr("Gridlines", "Kılavuz"), "View", Icons.Outlined.GridOn, on = st.lines) { st.lines = !st.lines })
     }
@@ -421,7 +461,7 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
             Group(tr("Edit", "Düzenle"), sep = false) {
                 Row { Cell(Icons.Outlined.Undo, tr("Undo", "Geri al"), en = ed && hist.undo.isNotEmpty()) { undo() }; Cell(Icons.Outlined.Redo, tr("Redo", "Yinele"), en = ed && hist.redo.isNotEmpty()) { redo() }; Cell(Icons.Outlined.Search, tr("Find", "Bul"), en = true) { dlg = "find" } }
-                Row { Cell(Icons.Outlined.ContentCut, tr("Cut", "Kes")) { cutSel() }; Cell(Icons.Outlined.ContentCopy, tr("Copy", "Kopyala"), en = true) { copySel() }; Cell(Icons.Outlined.ContentPaste, tr("Paste", "Yapıştır")) { pasteSel() } }
+                Row { Cell(Icons.Outlined.ContentCut, tr("Cut", "Kes")) { cutSel() }; Cell(Icons.Outlined.ContentCopy, tr("Copy", "Kopyala"), en = true) { copySel() }; Cell(Icons.Outlined.ContentPaste, tr("Paste", "Yapıştır")) { pasteSel() }; Cell(Icons.Outlined.FormatPaint, tr("Format painter", "Biçim boyacısı"), st.brush >= 0) { st.brush = if (st.brush >= 0) -1 else anchor?.st ?: 0 } }
             }
             Group(tr("Font", "Yazı tipi")) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Chip(aSt.fname, 104.dp) { dlg = "font" }; Spacer(Modifier.width(3.dp)); Chip(aSt.fsz, 48.dp) { dlg = "size" }; Cell(Icons.Outlined.Add, tr("Larger", "Büyült")) { sizeBy(1) }; Cell(Icons.Outlined.Remove, tr("Smaller", "Küçült")) { sizeBy(-1) } }
@@ -448,17 +488,24 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
                     Cell(Icons.Outlined.FormatAlignLeft, tr("Align left", "Sola yasla"), aSt.align == "left") { style { it.copy(align = "left") } }
                     Cell(Icons.Outlined.FormatAlignCenter, tr("Center", "Ortala"), aSt.align == "center") { style { it.copy(align = "center") } }
                     Cell(Icons.Outlined.FormatAlignRight, tr("Align right", "Sağa yasla"), aSt.align == "right") { style { it.copy(align = "right") } }
-                    Cell(Icons.Outlined.MergeType, tr("Merge & center", "Birleştir ve ortala")) { merge() }
-                    Cell(Icons.Outlined.CallSplit, tr("Unmerge", "Birleştirmeyi kaldır")) { unmerge() }
+                    Cell(Icons.Outlined.TextRotationAngleup, tr("Orientation", "Yönlendirme"), aSt.rot != 0) { dlg = "rot" }
+                    Cell(Icons.Outlined.MergeType, tr("Merge & center", "Birleştir ve ortala"), sh.merges.any { it[0] == st.r && it[1] == st.c }) { merge() }
+                    Cell(Icons.Outlined.ArrowDropDown, tr("Merge", "Birleştir")) { dlg = "merge" }
                 }
             }
             Group(tr("Number", "Sayı")) {
                 Row { Chip(fmtName, 96.dp) { dlg = "fmt" } }
                 Row {
+                    Cell(Icons.Outlined.AttachMoney, tr("Currency", "Para birimi"), aSt.fmt.any { it in "$₺€£" }) { dlg = "money" }
+                    Cell(Icons.Outlined.Percent, tr("Percent", "Yüzde"), aSt.fmt.contains('%')) { val on = aSt.fmt.contains('%'); style { it.copy(fmt = if (on) "General" else "0%") } }
                     Cell(Icons.Outlined.Tag, tr("Thousands", "Binlik")) { thousands() }
                     Cell(Icons.Outlined.ExposurePlus1, tr("More decimals", "Ondalık artır")) { style { it.copy(fmt = decBy(it.fmt, 1)) } }
                     Cell(Icons.Outlined.ExposureNeg1, tr("Fewer decimals", "Ondalık azalt")) { style { it.copy(fmt = decBy(it.fmt, -1)) } }
                 }
+            }
+            Group(tr("Styles", "Stiller")) {
+                Row { Cell(Icons.Outlined.FormatColorFill, tr("Conditional formatting", "Koşullu biçimlendirme"), sh.conds.any { it.has(st.r, st.c) }, badge = Icons.Outlined.Rule) { dlg = "cond" }; Cell(Icons.Outlined.TableChart, tr("Format as table", "Tablo olarak biçimlendir")) { dlg = "table" } }
+                Row { Cell(Icons.Outlined.Style, tr("Cell styles", "Hücre stilleri")) { dlg = "styles" } }
             }
             Group(tr("Cells", "Hücreler")) {
                 Row {
@@ -474,6 +521,8 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
             Group(tr("Editing", "Düzenleme")) {
                 Row {
                     Cell(Icons.Outlined.Functions, tr("Sum", "Toplam")) { fn("SUM") }
+                    Cell(Icons.Outlined.ArrowDropDown, tr("Functions", "İşlevler")) { dlg = "sum" }
+                    Cell(Icons.Outlined.FilterAlt, tr("Filter", "Filtre"), sh.filt != null) { filterOnOff() }
                     Cell(Icons.Outlined.SortByAlpha, tr("Sort A-Z", "A-Z sırala")) { sortSel(true) }
                     Cell(Icons.Outlined.Sort, tr("Sort Z-A", "Z-A sırala")) { sortSel(false) }
                 }
@@ -508,14 +557,14 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
                         if (a != null && z != null) { st.r = a.first; st.c = a.second; st.r2 = z.first; st.c2 = z.second }
                     }))
                 Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp), pal.ink)
-                Text("fx", color = pal.ink, fontSize = 15.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+                if (ed) {
+                    Icon(Icons.Outlined.Close, null, Modifier.clickable { text = xRaw(sh.cells[xKey(st.r, st.c)]) }.padding(6.dp).size(20.dp), pal.ink)
+                    Icon(Icons.Outlined.Check, null, Modifier.clickable { commit(text) }.padding(6.dp).size(20.dp), pal.ink)
+                }
+                Text("fx", color = pal.ink, fontSize = 15.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(enabled = ed) { dlg = "sum" }.padding(horizontal = 8.dp))
                 BasicTextField(text, { text = it }, Modifier.weight(1f).then(box).padding(horizontal = 6.dp, vertical = 6.dp).focusRequester(fr), singleLine = true, readOnly = !ed,
                     textStyle = TextStyle(color = fieldInk, fontSize = 13.sp), cursorBrush = SolidColor(fieldInk),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { commit(text) }))
-                if (ed) {
-                    Icon(Icons.Outlined.Check, null, Modifier.clickable { commit(text) }.padding(6.dp).size(20.dp), pal.ink)
-                    Icon(Icons.Outlined.Close, null, Modifier.clickable { text = xRaw(sh.cells[xKey(st.r, st.c)]) }.padding(6.dp).size(20.dp), pal.ink)
-                }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 XGrid(st, book, sh, ev, t, onEdit = { touch() }, onPic = { sh.picsDirty = true; doc.dirty = true; st.ver++ })
@@ -575,6 +624,7 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
             val bg = if (OfficePrefs.bars == 3) Color.Black else if (t.dark) Color(0xFF2B2B2B) else Color.White; val ink = if (t.dark) Color.White else Color.Black
             com.umutk.pulse.WinAlert(onDismissRequest = { dlg = "" }, confirmButton = {}, containerColor = bg, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    @Composable fun line(label: String, go: () -> Unit) = Text(label, color = ink, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { dlg = ""; go() }.padding(vertical = 8.dp))
                     if (dlg == "size") X_SIZES.chunked(4).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { n ->
                             Text(n.toString(), color = ink, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.width(52.dp).clip(RoundedCornerShape(8.dp))
@@ -585,16 +635,49 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { (k, ic) ->
                             Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).clickable { dlg = ""; border(k) }, contentAlignment = Alignment.Center) { Icon(ic, null, Modifier.size(24.dp), ink) }
                         } }
+                    } else if (dlg == "sum") listOf("SUM" to tr("Sum", "Toplam"), "AVERAGE" to tr("Average", "Ortalama"), "COUNT" to tr("Count", "Sayı"), "MAX" to tr("Largest", "En büyük"), "MIN" to tr("Smallest", "En küçük")).forEach { (k, label) -> line(label) { fn(k) }
+                    } else if (dlg == "rot") listOf(45 to Icons.Outlined.TextRotationAngleup, 135 to Icons.Outlined.TextRotationAngledown, 255 to Icons.Outlined.TextRotateVertical, 90 to Icons.Outlined.TextRotateUp, 180 to Icons.Outlined.TextRotationDown, 0 to Icons.Outlined.TextRotationNone).chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { (k, ic) -> Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(if (aSt.rot == k) ink.copy(alpha = .15f) else Color.Transparent).clickable { dlg = ""; turn(k) }, contentAlignment = Alignment.Center) { Icon(ic, null, Modifier.size(24.dp), ink) } } }
+                    } else if (dlg == "merge") { line(tr("Merge & center", "Birleştir ve ortala")) { merge() }; line(tr("Merge across", "Satır satır birleştir")) { mergeRows() }; line(tr("Merge cells", "Hücreleri birleştir")) { merge(false) }; line(tr("Unmerge", "Birleştirmeyi kaldır")) { unmerge() }
+                    } else if (dlg == "money") listOf("\$" to "\$#,##0.00", "₺" to "₺#,##0.00", "€" to "€#,##0.00", "£" to "£#,##0.00").forEach { (label, code) -> line(label + "  1,234.50") { style { it.copy(fmt = code) } }
+                    } else if (dlg == "styles") X_LOOKS.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { l -> val back = if (l.fill == 0) (if (t.dark) Color(0xFF1E1E1E) else Color.White) else Color(l.fill)
+                            Text(tr(l.en, l.tr), color = if (l.ink == 0) (if (l.fill == 0 && t.dark) Color.White else Color.Black) else Color(l.ink), fontSize = if (l.size == "11") 14.sp else 16.sp, fontWeight = if (l.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = Modifier.weight(1f).background(back).border(1.dp, Color(0xFF888888)).clickable { dlg = ""
+                                style { it.copy(fill = l.fill, fillId = if (l.fill == 0) 0 else -1, color = l.ink, bold = l.bold, fsz = l.size, fontId = -1, bm = l.edge, fmt = l.fmt.ifEmpty { it.fmt }) } }.padding(horizontal = 10.dp, vertical = 9.dp)) } }
+                    } else if (dlg == "table") (listOf("Light1", "Light9", "Light10", "Light11") + (2..7).map { "Medium$it" } + listOf("Medium9", "Medium10", "Medium12", "Medium14", "Dark2", "Dark3")).map { xTableLook("TableStyle$it") }.chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { l -> Column(Modifier.width(56.dp).border(1.dp, Color(l.line)).clickable { dlg = ""; asTable(l) }) { for (i in 0..4) Box(Modifier.fillMaxWidth().height(9.dp).background(when { i == 0 && l.head != 0 -> Color(l.head); i % 2 == 1 && l.band != 0 -> Color(l.band); l.band2 != 0 -> Color(l.band2); else -> Color.White })) } } }
+                    } else if (dlg == "cond") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (k in 0..1) BasicTextField(if (k == 0) condA else condB, { if (k == 0) condA = it else condB = it }, Modifier.weight(1f).border(1.dp, Color(0xFF888888)).padding(8.dp), singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(ink)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { X_MARKS.forEachIndexed { i, (f, k) -> Text("Aa", color = Color(k), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp).background(Color(f)).border(if (i == condLook) 2.dp else 0.dp, if (i == condLook) ink else Color.Transparent).clickable { condLook = i }.padding(vertical = 7.dp)) } }
+                        fun rule(kind: String) { if (kind in listOf("gt", "lt", "eq") && condA.isBlank() || kind == "between" && (condA.isBlank() || condB.isBlank())) return
+                            dlg = ""; cond(XCond(area(), kind, if (kind == "top") condA.trim().toIntOrNull()?.toString() ?: "10" else condA.trim(), condB.trim(), X_MARKS[condLook].first, X_MARKS[condLook].second, own = true)) }
+                        listOf("gt" to tr("Greater than", "Büyüktür"), "lt" to tr("Less than", "Küçüktür"), "between" to tr("Between", "Arasında"), "eq" to tr("Equal to", "Eşittir"), "dup" to tr("Repeated values", "Yinelenen değerler"), "top" to tr("Top 10", "İlk 10")).chunked(2).forEach { row -> Row { row.forEach { (k, label) -> Text(label, color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f).clickable { rule(k) }.padding(vertical = 8.dp)) } } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { X_SCALES.forEach { q -> Box(Modifier.size(44.dp, 26.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(q.reversed().map { Color(it) })).border(1.dp, Color(0xFF888888)).clickable { dlg = ""; cond(XCond(area(), "scale", cols = q.toIntArray(), own = true)) }) } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { X_BARS.forEach { q -> Box(Modifier.size(44.dp, 26.dp).border(1.dp, Color(0xFF888888)).clickable { dlg = ""; cond(XCond(area(), "bar", cols = intArrayOf(q), own = true)) }.padding(3.dp)) { Box(Modifier.fillMaxHeight().fillMaxWidth(.65f).background(Color(q))) } } }
+                        if (sh.conds.isNotEmpty()) line(tr("Clear rules", "Kuralları temizle")) { sh.conds.clear(); sh.condWipe = true; touch() }
+                    } else if (dlg == "filter") {
+                        val q = filterArea(); val c = st.filtCol; val all = remember(st.ver, c) { if (q == null) emptyList() else (q[0] + 1..q[2]).map { shown(it, c) }.distinct().sortedWith(compareBy({ it.toDoubleOrNull() ?: Double.MAX_VALUE }, { it.lowercase() })) }
+                        var pick by remember(c, all) { mutableStateOf(sh.filtBy[c] ?: all.toSet()) }
+                        @Composable fun tick(label: String, on: Boolean, tap: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = tap).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) { com.umutk.pulse.PCheck(on) { tap() }; Text(label, color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
+                        tick(tr("Select all", "Tümünü seç"), pick.size == all.size) { pick = if (pick.size == all.size) emptySet() else all.toSet() }
+                        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 260.dp)) { items(all.size) { i -> val v = all[i]; tick(v.ifEmpty { tr("(Blank)", "(Boş)") }, v in pick) { pick = if (v in pick) pick - v else pick + v } } }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Icon(Icons.Outlined.SortByAlpha, null, Modifier.clickable { dlg = ""; q?.let { sortArea(it, c, true) } }.padding(10.dp).size(24.dp), ink); Icon(Icons.Outlined.Sort, null, Modifier.clickable { dlg = ""; q?.let { sortArea(it, c, false) } }.padding(10.dp).size(24.dp), ink)
+                            Icon(Icons.Outlined.FilterAltOff, null, Modifier.clickable { dlg = ""; filterBy(c, null) }.padding(10.dp).size(24.dp), ink); Icon(Icons.Outlined.Check, null, Modifier.clickable { dlg = ""; filterBy(c, pick.takeIf { it.size < all.size }) }.padding(10.dp).size(24.dp), ink) }
                     } else if (dlg == "font") X_FONTS.forEach { f ->
                         Text(f, color = ink, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { dlg = ""; style { it.copy(fname = f, fontId = -1) } }.padding(vertical = 8.dp))
                     } else if (dlg == "colw") listOf(null to tr("Autofit", "Otomatik sığdır"), 6f to "6", 8.43f to "8.43", 12f to "12", 16f to "16", 24f to "24", 40f to "40").forEach { (w, label) ->
                         Text(label, color = ink, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { dlg = ""; colWidth(w) }.padding(vertical = 8.dp))
                     } else if (dlg == "clear") listOf(tr("Clear contents", "İçeriği temizle") to 0, tr("Clear formats", "Biçimleri temizle") to 1, tr("Clear all", "Tümünü temizle") to 2).forEach { (label, k) ->
                         Text(label, color = ink, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { dlg = ""; if (k == 0) clearSel() else clearFmt(k == 2) }.padding(vertical = 8.dp))
-                    } else if (dlg == "find") Row(verticalAlignment = Alignment.CenterVertically) {
+                    } else if (dlg == "find") { Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicTextField(findQ, { findQ = it }, Modifier.weight(1f).border(1.dp, Color(0xFF888888)).padding(8.dp), singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(ink),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { findNext(findQ) }))
                         Icon(Icons.Outlined.Search, null, Modifier.clickable { findNext(findQ) }.padding(8.dp).size(24.dp), ink)
+                        }
+                        if (ed) Row(verticalAlignment = Alignment.CenterVertically) { var by by remember { mutableStateOf("") }
+                            BasicTextField(by, { by = it }, Modifier.weight(1f).border(1.dp, Color(0xFF888888)).padding(8.dp), singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(ink))
+                            Icon(Icons.Outlined.FindReplace, null, Modifier.clickable { if (findQ.isNotEmpty()) { var n = 0; for ((k, x) in sh.cells.toList()) if (x.f == null && x.s.contains(findQ, true)) { val v = xTyped(x.s.replace(findQ, by, true), x.st).first; v.st = x.st; sh.cells[k] = v; n++ }; if (n > 0) touch(); toast("$n") } }.padding(8.dp).size(24.dp), ink) }
                     } else if (dlg == "fmt") X_FORMATS.forEach { (label, code) ->
                         Text(label, color = ink, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { dlg = ""; style { it.copy(fmt = code) } }.padding(vertical = 8.dp))
                     } else {
@@ -655,6 +738,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
     val d = LocalDensity.current.density; val pal = t.pal; val z = st.zoom
     val nCols = (sh.maxC + 12).coerceIn(26, 16384); val nRows = (sh.maxR + 40).coerceIn(100, 1048576)
     val colX = remember(sh, st.ver, z, d, nCols) { FloatArray(nCols + 1).also { for (c in 0 until nCols) it[c + 1] = it[c] + ((sh.colW[c] ?: 8.43f) * 7f + 5f) * d * z } }
+    val looks = remember(sh, st.ver) { sh.conds.map { XCondLook(it, sh, ev) } }
     val covered = remember(sh, st.ver) { HashSet<Long>().also { s -> for (m in sh.merges) { if ((m[2] - m[0] + 1).toLong() * (m[3] - m[1] + 1) > 10000) continue; for (r in m[0]..m[2]) for (c in m[1]..m[3]) if (r != m[0] || c != m[1]) s.add(xKey(r, c)) } } }
     var vp by remember { mutableStateOf(IntSize.Zero) }
     // a flick keeps the sheet moving and slows down by itself (like the other viewers), in both directions
@@ -663,7 +747,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
     val vt = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     val rowH = 20f * d * z; val hdrW = if (ro) 0f else 34f * d; val hdrH = if (ro) 0f else 20f * d
     // where each row starts: a row takes the height the file gives it (points, the default 15 is the 20 units of this screen)
-    val rowY = remember(sh, st.ver, z, d, nRows) { FloatArray(nRows + 1).also { for (i in 0 until nRows) it[i + 1] = it[i] + (sh.rowHt[i]?.let { h -> h * 20f / 15f } ?: 20f) * d * z } }
+    val rowY = remember(sh, st.ver, z, d, nRows) { FloatArray(nRows + 1).also { for (i in 0 until nRows) it[i + 1] = it[i] + (if (i in sh.hid) 0f else sh.rowHt[i]?.let { h -> h * 20f / 15f } ?: 20f) * d * z } }
     fun ry(r: Int): Float = rowY[r.coerceIn(0, nRows)]
     fun rowAt(y: Float): Int { var lo = 0; var hi = nRows - 1; while (lo < hi) { val md = (lo + hi + 1) / 2; if (rowY[md] <= y) lo = md else hi = md - 1 }; return lo }
     val lim = remember { FloatArray(2) }
@@ -690,13 +774,16 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
 
     Canvas(Modifier.fillMaxSize().clipToBounds().onSizeChanged { vp = it }
         // the grid grows around the point between the fingers (it grew from the top left corner)
-        .ofPinchAt { f, c -> val n = (st.zoom * f).coerceIn(.4f, 3f); val k = n / st.zoom; st.zoom = n
+        .ofPinchAt { f, c -> val n = (st.zoom * f).coerceIn(.1f, 4f); val k = n / st.zoom; st.zoom = n
             val fx = (c.x - hdrW).coerceAtLeast(0f); val fy = (c.y - hdrH).coerceAtLeast(0f)
             st.gx = ((st.gx + fx) * k - fx).coerceIn(0f, lim[0] * k); st.gy = ((st.gy + fy) * k - fy).coerceIn(0f, lim[1] * k) }
         .then(if (ro) Modifier else Modifier.pointerInput(colX, rowY) {
             fun tap(o: Offset) {
                 if (o.x >= hdrW && o.y >= hdrH) { val hp = hitPic(o); st.pic = hp; if (hp != null) return } else st.pic = null
                 val (r, c) = cellOf(o)
+                // the arrow in a filter's head
+                val head = sh.filt?.let { r == it[0] && c in it[1]..it[3] } == true || sh.tables.any { it.filter && r == it.r1 && c in it.c1..it.c2 }
+                if (head && o.x > hdrW && o.y > hdrH && o.x - hdrW + st.gx > colX[c + 1] - maxOf(20f * d * z, 18f * d)) { st.pick(r, c); st.filtCol = c; st.filtReq++; return }
                 when {
                     o.x < hdrW && o.y < hdrH -> { st.r = 0; st.c = 0; st.r2 = nRows - 1; st.c2 = nCols - 1 }
                     o.y < hdrH -> { st.r = 0; st.c = c; st.r2 = nRows - 1; st.c2 = c }
@@ -795,7 +882,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
             if (st.lines) { fp.color = if (dk) 0xFF3A3A3A.toInt() else 0xFFD4D4D4.toInt(); fp.strokeWidth = 1f
                 for (c in c0..c1 + 1) { val x = ox + colX[c.coerceAtMost(nCols)]; n.drawLine(x, hdrH, x, H, fp) }
                 for (r in r0..r1 + 1) { val y = oy + ry(r); n.drawLine(hdrW, y, W, y, fp) } }
-            tp.textSize = (13f * d * z).coerceIn(6f * d, 40f * d)
+            tp.textSize = (13f * d * z).coerceIn(1.3f * d, 40f * d)
             val base = tp.textSize * .35f
             val ah = 14f * d * z
             for (tb in sh.tables) {
@@ -813,6 +900,10 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 val hd = tb != null && tb.header && r == tb.r1
                 if (hd && tb!!.filter) x1 -= ah + 2f * d
                 if (tb != null && (hd || (tb.firstCol && c == tb.c1)) && !s.bold) s = s.copy(bold = true)
+                // what the rules say about this cell
+                for (q in looks) if (q.q.has(r, c)) when (q.q.kind) { "scale" -> { val p = q.part(r, c); if (p >= 0f) s = s.copy(fill = q.colour(p)) }
+                    "bar" -> { val p = q.part(r, c); if (p >= 0f && q.q.cols.isNotEmpty()) { if (s.fill != 0) { fp.color = s.fill; n.drawRect(x0, y0, x1, y1, fp); s = s.copy(fill = 0) }; fp.color = q.q.cols[0]; fp.alpha = 150; n.drawRect(x0 + 2f * d, y0 + 2f * d, x0 + 2f * d + (x1 - x0 - 4f * d) * (.08f + .87f * p), y1 - 2f * d, fp); fp.alpha = 255 } }
+                    else -> if (q.fits(r, c)) s = s.copy(fill = if (q.q.fill != 0) q.q.fill else s.fill, color = if (q.q.ink != 0) q.q.ink else s.color) }
                 if (s.fill != 0) { fp.color = s.fill; n.drawRect(x0, y0, x1, y1, fp) }
                 if (s.bm > 0) {
                     fp.color = 0xFF000000.toInt(); fp.style = Paint.Style.STROKE; fp.strokeWidth = 1.2f * d
@@ -825,10 +916,16 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 if (txt.isEmpty()) return
                 tp.typeface = faces[(if (s.bold) 1 else 0) + (if (s.italic) 2 else 0)]; tp.color = if (s.color != 0) (if (dk && s.fill == 0 && Color(s.color).luminance() < .3f) OfficePrefs.pageFg else s.color) else if (hd && tb!!.look.head != 0) tb.look.headInk else if (dk && s.fill == 0) OfficePrefs.pageFg else Color.Black.toArgb()
                 tp.color = inkOn(tp.color, if (s.fill != 0) s.fill else if (OfficePrefs.darkPages) OfficePrefs.pageBgC.toArgb() else Color.White.toArgb())
-                tp.textSize = (13f * d * z * ((s.fsz.toFloatOrNull() ?: 11f) / 11f)).coerceIn(6f * d, 90f * d); tp.isUnderlineText = s.underline; tp.isStrikeThruText = s.strike
+                tp.textSize = (13f * d * z * ((s.fsz.toFloatOrNull() ?: 11f) / 11f)).coerceIn(1.3f * d, 90f * d); tp.isUnderlineText = s.underline; tp.isStrikeThruText = s.strike
                 val base = tp.textSize * .35f
                 val w = tp.measureText(txt); val pad = 3f * d
                 val al = s.align.ifEmpty { if (num) "right" else "left" }
+                if (s.rot != 0) {
+                    n.save(); n.clipRect(x0, y0, x1, y1); val mx = (x0 + x1) / 2; val my = (y0 + y1) / 2
+                    if (s.rot == 255) { val lh = tp.textSize * 1.12f; var y = my - lh * txt.length / 2 + tp.textSize * .9f; for (ch in txt) { val t1 = ch.toString(); n.drawText(t1, mx - tp.measureText(t1) / 2, y, tp); y += lh } }
+                    else { n.rotate(if (s.rot <= 90) -s.rot.toFloat() else (s.rot - 90).toFloat(), mx, my); n.drawText(txt, mx - w / 2, my + base, tp) }
+                    n.restore(); return
+                }
                 if (s.wrap && !num) {
                     val maxW = (x1 - x0 - 2 * pad).coerceAtLeast(10f); val lines = ArrayList<String>()
                     for (para in txt.split('\n')) { var cur = ""; for (wd in para.split(' ')) { val tt = if (cur.isEmpty()) wd else "$cur $wd"; if (cur.isNotEmpty() && tp.measureText(tt) > maxW) { lines.add(cur); cur = wd } else cur = tt }; lines.add(cur) }
@@ -849,15 +946,16 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 val k = xKey(r, c)
                 if (k in covered) continue
                 val x = sh.cells[k] ?: continue
+                if (r in sh.hid) continue
                 drawCell(x, ox + colX[c], oy + ry(r), ox + colX[c + 1], oy + ry(r + 1), r, c, -1)
             }
-            for (tb in sh.tables) {
-                if (!tb.filter || tb.r1 < r0 || tb.r1 > r1) continue
-                val y0 = oy + ry(tb.r1); val a = minOf(ah, rowH - 2f * d)
-                for (c in maxOf(tb.c1, c0)..minOf(tb.c2, c1)) {
+            for (tb in sh.tables.filter { it.filter }.map { intArrayOf(it.r1, it.c1, it.r2, it.c2) } + listOfNotNull(sh.filt)) {
+                if (tb[0] < r0 || tb[0] > r1) continue
+                val y0 = oy + ry(tb[0]); val a = minOf(ah, rowH - 2f * d); if (a < 3f * d) continue
+                for (c in maxOf(tb[1], c0)..minOf(tb[3], c1)) {
                     val bx = ox + colX[c + 1] - a - d; val by = y0 + (rowH - a) / 2
                     fp.color = 0xFFF2F2F2.toInt(); n.drawRect(bx, by, bx + a, by + a, fp)
-                    fp.color = 0xFF404040.toInt(); val path = android.graphics.Path(); path.moveTo(bx + a * .27f, by + a * .4f); path.lineTo(bx + a * .73f, by + a * .4f); path.lineTo(bx + a * .5f, by + a * .66f); path.close(); n.drawPath(path, fp)
+                    fp.color = if (c in sh.filtBy) 0xFF107C41.toInt() else 0xFF404040.toInt(); val path = android.graphics.Path(); path.moveTo(bx + a * .27f, by + a * .4f); path.lineTo(bx + a * .73f, by + a * .4f); path.lineTo(bx + a * .5f, by + a * .66f); path.close(); n.drawPath(path, fp)
                 }
             }
             for (m in sh.merges) {
@@ -895,14 +993,17 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 val x0 = ox + colX[c]; val x1 = ox + colX[c + 1]; val sel = c in st.c1..st.cb
                 if (sel) { fp.color = acc; fp.alpha = 70; n.drawRect(x0, 0f, x1, hdrH, fp); fp.alpha = 255 }
                 fp.color = line; n.drawLine(x1, 0f, x1, hdrH, fp)
+                if (x1 - x0 < 20f * d && (c + 1) % kotlin.math.ceil(26f * d / (x1 - x0)).toInt() != 0) continue
                 tp.color = ink; tp.isFakeBoldText = sel; n.drawText(xColName(c), (x0 + x1) / 2, hdrH / 2 + tp.textSize * .35f, tp)
             }
             n.restore()
             n.save(); n.clipRect(0f, hdrH, hdrW, H); fp.color = hb; n.drawRect(0f, hdrH, hdrW, H, fp)
             for (r in r0..r1) {
                 val y0 = oy + ry(r); val y1 = oy + ry(r + 1); val sel = r in st.r1..st.rb
+                if (y1 - y0 < 1f) continue
                 if (sel) { fp.color = acc; fp.alpha = 70; n.drawRect(0f, y0, hdrW, y1, fp); fp.alpha = 255 }
                 fp.color = line; n.drawLine(0f, y1, hdrW, y1, fp)
+                if (y1 - y0 < 11f * d && (r + 1) % kotlin.math.ceil(13f * d / (y1 - y0)).toInt() != 0) continue
                 tp.color = ink; tp.isFakeBoldText = sel; n.drawText((r + 1).toString(), hdrW / 2, (y0 + y1) / 2 + tp.textSize * .35f, tp)
             }
             n.restore()

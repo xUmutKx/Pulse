@@ -473,10 +473,9 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
     // a song is wanted: the picker opens the folder that holds the most songs, not the list of recent files
     val wantsAudio = mimes.any { it.startsWith("audio/") }
     var recents by remember { mutableStateOf(canRecent && !wantsAudio) }
-    // the other apps that have files of this kind, and the folder of the screenshots
+    // the other apps that have files of this kind
     val apps = rememberPickApps(mimes, canRecent)
     val openApp = rememberPickAppOpen(mimes, mode == "multi", direct, onPicked)
-    val shots by produceState<File?>(null) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { shotDirs().firstOrNull() } }
     val viewKey = if (recents) "recent" else cur.path
     var sortBy by remember(viewKey) { mutableIntStateOf(sp.getInt("sort:$viewKey", sp.getInt("sort", 1))) } // 0 name, 1 date, 2 size, 3 type
     var desc by remember(viewKey) { mutableStateOf(sp.getBoolean("desc:$viewKey", sp.getBoolean("desc", true))) }
@@ -693,7 +692,6 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 }
             }
             androidx.compose.material3.pulltorefresh.PullToRefreshBox(pulling, { pulling = true; tick++ }, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {
-            if (recents && search == null && ticked.isEmpty()) PickShortcuts(if (mimes.isEmpty() || mimes.any { PulsePick.fits("a.png", listOf(it)) }) shots else null) { go(it) }
             if (featured.isNotEmpty()) {
                 Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))
                 // the row starts at the newest file: a file added while it was open would leave it scrolled one along, the first card cut at the edge

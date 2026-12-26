@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,20 +92,7 @@ private fun copyIn(c: Context, u: Uri): File? = runCatching {
     if (ok) f else { f.delete(); null }
 }.getOrNull()
 
-/** Over the recent files: the folder of the screenshots. The other apps are in the side panel only. */
-@Composable
-internal fun PickShortcuts(shots: File?, onDir: (File) -> Unit) {
-    if (shots == null) return
-    @Composable fun one(name: String, tap: () -> Unit, pic: @Composable () -> Unit) = Column(Modifier.width(68.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = tap).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(T.panel), contentAlignment = Alignment.Center) { pic() }
-        Text(name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 3.dp, end = 3.dp))
-    }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
-        one(tr("Screenshots", "Ekran görüntüleri"), { onDir(shots) }) { PIcon("screenshot", T.accent, 24.dp) }
-    }
-}
-
-/** The same apps at the foot of the side panel. */
+/** The other apps, at the foot of the side panel. */
 @Composable
 internal fun PickAppRows(apps: List<PickApp>, onApp: (PickApp) -> Unit) {
     if (apps.isEmpty()) return

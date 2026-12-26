@@ -20,6 +20,7 @@ data class XStyle(
     val underline: Boolean = false, val wrap: Boolean = false,
     val strike: Boolean = false, val valign: String = "", val indent: Int = 0,
     val bm: Int = -1,   // own borders: bits 1 left, 2 right, 4 top, 8 bottom; -1 = the file's border [border]
+    val rot: Int = 0,   // the way the text runs, as the file says it: 1..90 up, 91..180 down (90 taken away), 255 letters under one another
 )
 
 class XCell(var s: String, var kind: Char = 's', var f: String? = null, var st: Int = 0)
@@ -34,6 +35,14 @@ class XSheet(var name: String, val path: String?) {
     /** the height of each row as the file gives it (points); rows without one keep the default height */
     val rowHt = HashMap<Int, Float>()
     val merges = ArrayList<IntArray>()   // r1, c1, r2, c2
+    /** rows not shown (a filter's or hidden by hand) */
+    val hid = HashSet<Int>()
+    /** the sheet's own filter: its cells, and for each of its columns the values that are shown */
+    var filt: IntArray? = null
+    val filtBy = HashMap<Int, Set<String>>()
+    var filtDirty = false
+    val conds = ArrayList<XCond>()
+    var condWipe = false                 // the rules the file came with are gone
     val tables = ArrayList<XTable>()
     val pics = ArrayList<XPic>()
     var drawingPath: String? = null      // existing xl/drawings part of this sheet
@@ -43,6 +52,29 @@ class XSheet(var name: String, val path: String?) {
     var dirty = false
     var shifted = false                  // rows / columns inserted: widths and merges are rewritten
     fun put(r: Int, c: Int, x: XCell) { cells[xKey(r, c)] = x; if (r > maxR) maxR = r; if (c > maxC) maxC = c }
+}
+
+/** One rule of conditional formatting: [kind] gt lt ge le eq ne between dup top scale bar; [a], [b] what it compares with; [fill], [ink] what a cell that fits gets; [cols] the colours of a scale or a bar. */
+class XCond(val rs: List<IntArray>, val kind: String, val a: String = "", val b: String = "", val fill: Int = 0, val ink: Int = 0, val cols: IntArray = IntArray(0), val own: Boolean = false) {
+    fun has(r: Int, c: Int) = rs.any { r in it[0]..it[2] && c in it[1]..it[3] }
+}
+
+/** A rule made ready for drawing: what it says about each cell. */
+class XCondLook(val q: XCond, val sh: XSheet, val ev: XEval) {
+    private val vals: List<Any> by lazy { val o = ArrayList<Any>(); for (k in sh.cells.keys.toList()) if (q.has(xRow(k), xCol(k))) ev.value(xRow(k), xCol(k))?.let { if (it != "") o.add(it) }; o }
+    private val nums: List<Double> by lazy { vals.filterIsInstance<Double>().sorted() }
+    private val twice: Set<Any> by lazy { vals.groupingBy { if (it is String) it.lowercase() else it }.eachCount().filter { it.value > 1 }.keys }
+    private fun side(t: String): Any? { val s = t.trim(); return s.toDoubleOrNull() ?: if (s.startsWith("\"")) s.trim('"') else xParseRef(s)?.let { ev.value(it.first, it.second) } ?: s }
+    private val x: Any? by lazy { side(q.a) }
+    private val y: Any? by lazy { side(q.b) }
+    private fun cmp(v: Any, w: Any?): Int? = if (v is Double && w is Double) v.compareTo(w) else if (v is String && w is String) v.compareTo(w, true) else null
+    fun fits(r: Int, c: Int): Boolean { val v = ev.value(r, c) ?: return false; if (v == "") return false
+        return when (q.kind) { "gt" -> (cmp(v, x) ?: 0) > 0; "lt" -> (cmp(v, x) ?: 0) < 0; "ge" -> (cmp(v, x) ?: -1) >= 0; "le" -> (cmp(v, x) ?: 1) <= 0; "eq" -> cmp(v, x) == 0; "ne" -> cmp(v, x) != 0
+            "between" -> (cmp(v, x) ?: -1) >= 0 && (cmp(v, y) ?: 1) <= 0; "dup" -> (if (v is String) v.lowercase() else v) in twice
+            "top" -> v is Double && nums.isNotEmpty() && v >= nums[(nums.size - (q.a.toIntOrNull() ?: 10)).coerceAtLeast(0)]; else -> false } }
+    /** Where the cell stands between the least and the most, 0 to 1; below 0 for a cell without a number. */
+    fun part(r: Int, c: Int): Float { val v = ev.value(r, c) as? Double ?: return -1f; val lo = nums.first(); val hi = nums.last(); return if (hi <= lo) .5f else ((v - lo) / (hi - lo)).toFloat() }
+    fun colour(p: Float): Int { val k = q.cols; if (k.size < 2) return 0; val u = p * (k.size - 1); val i = u.toInt().coerceAtMost(k.size - 2); return mixC(k[i], k[i + 1], u - i) }
 }
 
 /** A picture on a sheet: two-cell anchor (col, colOff, row, rowOff in EMU), [anchor] = index of its twoCellAnchor in the file's drawing (-1 = new, then [bytes] + [ext] are embedded). */
@@ -106,6 +138,7 @@ class XBook(val file: File, val csv: Boolean, val delim: Char = ',') {
     var fontCount = 1
     var fillCount = 2
     var borderCount = 1
+    val dxf = ArrayList<IntArray>()      // the file's looks for conditional formatting: fill, ink
     val fmts = HashMap<String, Int>()    // custom number formats already in the file: code -> id
     var shifted = false
 
@@ -185,7 +218,7 @@ fun xLoad(f: File, name: String): XBook {
         }
         // styles
         b.stylesPath = rels.values.firstOrNull { it.endsWith("styles.xml") } ?: "xl/styles.xml"
-        entry(b.stylesPath!!)?.let { e -> readStyles(b, z.getInputStream(e)) }
+        entry(b.stylesPath!!)?.let { e -> readStyles(b, z.getInputStream(e)); runCatching { readDxf(b, z.getInputStream(e)) } }
         if (b.styles.isEmpty()) b.styles.add(XStyle())
         b.origStyles = b.styles.size
         // sheets
@@ -197,6 +230,7 @@ fun xLoad(f: File, name: String): XBook {
             if (path != null && entry(path) != null) {
                 readSheet(sh, z.getInputStream(entry(path)), shared)
                 runCatching { readTables(z, path, sh) }
+                runCatching { readConds(b, sh, z.getInputStream(entry(path))) }
                 runCatching { readPics(z, path, sh) }
             }
             b.sheets.add(sh)
@@ -265,6 +299,34 @@ private fun readPics(z: ZipFile, path: String, sh: XSheet) {
     }
 }
 
+/** The looks that rules of conditional formatting give: fill and ink. */
+private fun readDxf(b: XBook, ins: InputStream) {
+    val p = parser(ins); var at0 = false; var font = false; var f = 0; var k = 0
+    while (p.next() != XmlPullParser.END_DOCUMENT) if (p.eventType == XmlPullParser.START_TAG) when (nm(p)) { "dxfs" -> at0 = true; "dxf" -> { f = 0; k = 0 }; "font" -> font = true; "fill", "border" -> font = false
+        "color" -> if (at0 && font) k = argb(at(p, "rgb"), at(p, "theme"), at(p, "tint")); "bgColor" -> if (at0) f = argb(at(p, "rgb"), at(p, "theme"), at(p, "tint")) }
+    else if (p.eventType == XmlPullParser.END_TAG && at0) when (nm(p)) { "dxf" -> b.dxf.add(intArrayOf(f, k)); "dxfs" -> return }
+}
+
+private fun readConds(b: XBook, sh: XSheet, ins: InputStream) {
+    val p = parser(ins); var rs: List<IntArray> = emptyList(); var kind = ""; var op = ""; var dx = -1; var rank = ""; val fs = ArrayList<String>(); val cols = ArrayList<Int>(); var inF = false; var sb = StringBuilder()
+    while (p.next() != XmlPullParser.END_DOCUMENT) when (p.eventType) {
+        XmlPullParser.START_TAG -> when (nm(p)) {
+            "autoFilter" -> if (sh.filt == null) { val q = (at(p, "ref") ?: "").split(':'); val a = xParseRef(q[0]); val z = xParseRef(q.getOrElse(1) { q[0] }); if (a != null && z != null) sh.filt = intArrayOf(a.first, a.second, z.first, z.second) }
+            "conditionalFormatting" -> rs = (at(p, "sqref") ?: "").split(' ').mapNotNull { s -> val q = s.split(':'); val a = xParseRef(q[0]); val z = xParseRef(q.getOrElse(1) { q[0] }); if (a != null && z != null) intArrayOf(a.first, a.second, z.first, z.second) else null }
+            "cfRule" -> { kind = at(p, "type") ?: ""; op = at(p, "operator") ?: ""; dx = at(p, "dxfId")?.toIntOrNull() ?: -1; rank = if (at(p, "bottom") == "1" || at(p, "percent") == "1") "" else at(p, "rank") ?: ""; fs.clear(); cols.clear() }
+            "formula" -> { inF = true; sb = StringBuilder() }
+            "color" -> cols.add(argb(at(p, "rgb"), at(p, "theme"), at(p, "tint")))
+        }
+        XmlPullParser.TEXT -> if (inF) sb.append(p.text)
+        XmlPullParser.END_TAG -> when (nm(p)) {
+            "formula" -> { inF = false; fs.add(sb.toString()) }
+            "cfRule" -> { val k = when (kind) { "cellIs" -> when (op) { "greaterThan" -> "gt"; "lessThan" -> "lt"; "greaterThanOrEqual" -> "ge"; "lessThanOrEqual" -> "le"; "equal" -> "eq"; "notEqual" -> "ne"; "between" -> "between"; else -> "" }
+                "duplicateValues" -> "dup"; "top10" -> if (rank.isEmpty()) "" else "top"; "colorScale" -> "scale"; "dataBar" -> "bar"; else -> "" }; val l = b.dxf.getOrNull(dx)
+                if (k.isNotEmpty() && rs.isNotEmpty() && (l != null || k == "scale" || k == "bar")) sh.conds.add(XCond(rs, k, if (k == "top") rank else fs.getOrElse(0) { "" }, fs.getOrElse(1) { "" }, l?.get(0) ?: 0, l?.get(1) ?: 0, cols.toIntArray())) }
+        }
+    }
+}
+
 private fun readStyles(b: XBook, ins: InputStream) {
     val p = parser(ins)
     class Fnt(var strike: Boolean = false, var u: Boolean = false, var bold: Boolean = false, var italic: Boolean = false, var color: Int = 0, var sz: String = "11", var name: String = "Calibri")
@@ -293,7 +355,7 @@ private fun readStyles(b: XBook, ins: InputStream) {
                 val ft = fonts.getOrNull(fid) ?: Fnt()
                 b.styles.add(XStyle(ft.bold, ft.italic, fills.getOrElse(fl) { 0 }, ft.color, custom[nf] ?: BUILTIN[nf] ?: "General", "", at(p, "borderId")?.toIntOrNull() ?: 0, fid, fl, ft.sz, ft.name, ft.u, strike = ft.strike))
             }
-            "alignment" -> if (sec == "cellXfs" && b.styles.isNotEmpty()) b.styles[b.styles.size - 1] = b.styles.last().copy(align = at(p, "horizontal") ?: "", wrap = at(p, "wrapText").let { it == "1" || it == "true" }, valign = at(p, "vertical") ?: "", indent = at(p, "indent")?.toIntOrNull() ?: 0)
+            "alignment" -> if (sec == "cellXfs" && b.styles.isNotEmpty()) b.styles[b.styles.size - 1] = b.styles.last().copy(align = at(p, "horizontal") ?: "", wrap = at(p, "wrapText").let { it == "1" || it == "true" }, valign = at(p, "vertical") ?: "", indent = at(p, "indent")?.toIntOrNull() ?: 0, rot = at(p, "textRotation")?.toIntOrNull() ?: 0)
         }
     }
     b.borderCount = nb.coerceAtLeast(1); b.fontCount = fonts.size.coerceAtLeast(1); b.fillCount = fills.size.coerceAtLeast(2)
@@ -305,7 +367,7 @@ private fun readSheet(sh: XSheet, ins: InputStream, shared: List<String>) {
     var v = StringBuilder(); var fs = StringBuilder(); var isT = StringBuilder(); var ph = 0; var fShared = false
     while (p.next() != XmlPullParser.END_DOCUMENT) when (p.eventType) {
         XmlPullParser.START_TAG -> when (nm(p)) {
-            "row" -> { r = (at(p, "r")?.toIntOrNull() ?: (r + 2)) - 1; c = -1; at(p, "ht")?.toFloatOrNull()?.let { h -> if (r >= 0) sh.rowHt[r] = h } }
+            "row" -> { r = (at(p, "r")?.toIntOrNull() ?: (r + 2)) - 1; c = -1; at(p, "ht")?.toFloatOrNull()?.let { h -> if (r >= 0) sh.rowHt[r] = h }; if (r >= 0 && at(p, "hidden").let { it == "1" || it == "true" }) sh.hid.add(r) }
             "col" -> { val a = (at(p, "min")?.toIntOrNull() ?: 1) - 1; val z = ((at(p, "max")?.toIntOrNull() ?: 1) - 1).coerceAtMost(a + 200); val w = at(p, "width")?.toFloatOrNull(); if (w != null) for (i in a..z) sh.colW[i] = w }
             "c" -> {
                 val ref = at(p, "r")?.let { xParseRef(it) }
@@ -544,8 +606,19 @@ fun xInsert(b: XBook, sh: XSheet, row: Boolean, at: Int) {
     for (t in sh.tables) { if (row) { if (t.r1 >= at) t.r1++; if (t.r2 >= at) t.r2++ } else { if (t.c1 >= at) t.c1++; if (t.c2 >= at) t.c2++ } }
     for (m in sh.merges) { if (row) { if (m[0] >= at) m[0]++; if (m[2] >= at) m[2]++ } else { if (m[1] >= at) m[1]++; if (m[3] >= at) m[3]++ } }
     if (!row) { val w = HashMap(sh.colW); sh.colW.clear(); for ((c, v) in w) sh.colW[if (c >= at) c + 1 else c] = v }
+    shiftRest(sh, row, at, 1)
     shiftPics(sh, row, at, 1)
     sh.shifted = true; sh.dirty = true
+}
+
+/** Heights, hidden rows, the filter and the rules follow [n] rows / columns put in (above 0) or taken out at [at]. */
+private fun shiftRest(sh: XSheet, row: Boolean, at: Int, n: Int) {
+    fun to(v: Int) = if (n > 0) (if (v >= at) v + n else v) else if (v >= at - n) v + n else v
+    fun gone(v: Int) = n < 0 && v in at until at - n
+    if (row) { val h = HashMap(sh.rowHt); sh.rowHt.clear(); for ((r, v) in h) if (!gone(r)) sh.rowHt[to(r)] = v; val d = sh.hid.toList(); sh.hid.clear(); for (r in d) if (!gone(r)) sh.hid.add(to(r)) }
+    val i0 = if (row) 0 else 1
+    sh.filt?.let { q -> if (gone(q[i0])) { sh.filt = null; sh.filtBy.clear() } else { q[i0] = to(q[i0]); q[i0 + 2] = if (gone(q[i0 + 2])) at - 1 else to(q[i0 + 2]) }; if (!row) { val f = HashMap(sh.filtBy); sh.filtBy.clear(); for ((c, v) in f) if (!gone(c)) sh.filtBy[to(c)] = v }; sh.filtDirty = true }
+    for (q in sh.conds) for (r in q.rs) { r[i0] = if (gone(r[i0])) at else to(r[i0]); r[i0 + 2] = if (gone(r[i0 + 2])) at - 1 else to(r[i0 + 2]) }
 }
 
 /** Pictures follow inserted (n > 0) or deleted (n < 0) rows / columns. */
@@ -577,6 +650,7 @@ fun xDelete(sh: XSheet, row: Boolean, at: Int, n: Int) {
     sh.tables.removeAll { (if (row) it.r1 else it.c1) <= at + n - 1 && (if (row) it.r2 else it.c2) >= at }
     for (t in sh.tables) { if (row) { t.r1 = sh1(t.r1); t.r2 = sh1(t.r2) } else { t.c1 = sh1(t.c1); t.c2 = sh1(t.c2) } }
     if (!row) { val w = HashMap(sh.colW); sh.colW.clear(); for ((c, v) in w) if (c !in at until at + n) sh.colW[sh1(c)] = v }
+    shiftRest(sh, row, at, -n)
     shiftPics(sh, row, at + n, -n)
     sh.shifted = true; sh.dirty = true
 }
@@ -602,8 +676,12 @@ fun xCsvText(b: XBook, sh: XSheet): String {
 private fun sheetData(sh: XSheet): String {
     val ev = XEval(sh); val sb = StringBuilder("<sheetData>")
     val byRow = sh.cells.entries.groupBy { xRow(it.key) }.toSortedMap()
+    // rows with a height of their own or hidden ones are written even where they are empty
+    for (r in sh.rowHt.keys + sh.hid) if (r !in byRow) byRow[r] = emptyList()
     for ((r, es) in byRow) {
-        sb.append("<row r=\"").append(r + 1).append("\">")
+        sb.append("<row r=\"").append(r + 1).append("\"")
+        sh.rowHt[r]?.let { sb.append(" ht=\"").append(it).append("\" customHeight=\"1\"") }; if (r in sh.hid) sb.append(" hidden=\"1\"")
+        sb.append(">")
         for (e in es.sortedBy { xCol(it.key) }) {
             val x = e.value; val ref = xRef(r, xCol(e.key)); val s = if (x.st != 0) " s=\"${x.st}\"" else ""
             if (x.f != null) {
@@ -637,6 +715,9 @@ private fun bump(xml: String, tag: String, add: Int, ins: String): String {
 
 private fun newStyles(b: XBook, xml: String): String {
     var x = xml
+    val looks = b.sheets.flatMap { s -> s.conds.filter { it.own && it.kind != "scale" && it.kind != "bar" } }
+    if (looks.isNotEmpty()) { val t = looks.joinToString("") { "<dxf><font><color rgb=\"%08X\"/></font><fill><patternFill><bgColor rgb=\"%08X\"/></patternFill></fill></dxf>".format(it.ink, it.fill) }
+        x = if (x.contains("</dxfs>")) bump(x, "dxfs", looks.size, t) else { x = x.replace(Regex("<dxfs\\b[^>]*/>"), ""); val i = Regex("<(tableStyles|colors|extLst)\\b").find(x)?.range?.first ?: x.lastIndexOf("</styleSheet>"); x.substring(0, i) + "<dxfs count=\"${looks.size}\">$t</dxfs>" + x.substring(i) } }
     if (b.styles.size <= b.origStyles) return x
     val borders = StringBuilder(); val bIds = HashMap<Int, Int>(); var nB = 0
     val fonts = StringBuilder(); val fills = StringBuilder(); val nf = StringBuilder(); val xfs = StringBuilder()
@@ -658,7 +739,7 @@ private fun newStyles(b: XBook, xml: String): String {
             borders.append("<border>" + side("left", (s.bm and 1) != 0) + side("right", (s.bm and 2) != 0) + side("top", (s.bm and 4) != 0) + side("bottom", (s.bm and 8) != 0) + "<diagonal/></border>"); b.borderCount + nB++
         }
         xfs.append("<xf numFmtId=\"$mid\" fontId=\"$fid\" fillId=\"$flid\" borderId=\"$bid\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\"")
-        val al = (if (s.align.isNotEmpty()) " horizontal=\"${s.align}\"" else "") + (if (s.valign.isNotEmpty()) " vertical=\"${s.valign}\"" else "") + (if (s.indent > 0) " indent=\"${s.indent}\"" else "") + (if (s.wrap) " wrapText=\"1\"" else "")
+        val al = (if (s.align.isNotEmpty()) " horizontal=\"${s.align}\"" else "") + (if (s.valign.isNotEmpty()) " vertical=\"${s.valign}\"" else "") + (if (s.indent > 0) " indent=\"${s.indent}\"" else "") + (if (s.wrap) " wrapText=\"1\"" else "") + (if (s.rot != 0) " textRotation=\"${s.rot}\"" else "")
         if (al.isNotEmpty()) xfs.append(" applyAlignment=\"1\"><alignment$al/></xf>") else xfs.append("/>")
     }
     if (nB > 0) x = bump(x, "borders", nB, borders.toString())
@@ -741,6 +822,24 @@ private fun picParts(z: ZipFile, sheets: List<XSheet>, repl: MutableMap<String, 
 }
 
 /** Adds <drawing r:id> to a worksheet xml (before the elements that must follow it). */
+/** Puts [part] into a sheet where the order of its parts wants it: before the first of [later] that comes after the cells. */
+private fun putBefore(x: String, later: String, part: String): String { val from = x.indexOf("</sheetData>").coerceAtLeast(0); val i = Regex("<($later)\\b").find(x, from)?.range?.first ?: x.lastIndexOf("</worksheet>"); return x.substring(0, i) + part + x.substring(i) }
+private const val AFTER_COND = "dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|drawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst"
+
+private fun condTags(b: XBook, sh: XSheet): String {
+    var id = b.dxf.size; for (s in b.sheets) { if (s === sh) break; id += s.conds.count { it.own && it.kind != "scale" && it.kind != "bar" } }
+    var pr = 1; return sh.conds.filter { it.own }.joinToString("") { q -> val ref = q.rs.joinToString(" ") { "${xRef(it[0], it[1])}:${xRef(it[2], it[3])}" }
+        fun f(s: String) = "<formula>${esc(if (s.toDoubleOrNull() != null || xParseRef(s) != null || s.startsWith("\"")) s else "\"$s\"")}</formula>"
+        fun hex(c: Int) = "<color rgb=\"%08X\"/>".format(c)
+        val rule = when (q.kind) {
+            "scale" -> { val m = if (q.cols.size > 2) "<cfvo type=\"percentile\" val=\"50\"/>" else ""; "<cfRule type=\"colorScale\" priority=\"${pr++}\"><colorScale><cfvo type=\"min\"/>$m<cfvo type=\"max\"/>${q.cols.joinToString("") { hex(it) }}</colorScale></cfRule>" }
+            "bar" -> "<cfRule type=\"dataBar\" priority=\"${pr++}\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/>${hex(q.cols[0])}</dataBar></cfRule>"
+            "dup" -> "<cfRule type=\"duplicateValues\" dxfId=\"${id++}\" priority=\"${pr++}\"/>"
+            "top" -> "<cfRule type=\"top10\" dxfId=\"${id++}\" priority=\"${pr++}\" rank=\"${q.a}\"/>"
+            else -> "<cfRule type=\"cellIs\" dxfId=\"${id++}\" priority=\"${pr++}\" operator=\"${when (q.kind) { "gt" -> "greaterThan"; "lt" -> "lessThan"; "between" -> "between"; else -> "equal" }}\">${f(q.a)}${if (q.kind == "between") f(q.b) else ""}</cfRule>" }
+        "<conditionalFormatting sqref=\"$ref\">$rule</conditionalFormatting>" }
+}
+
 private fun addDrawingTag(x: String, rid: String): String {
     var s = x
     val root = Regex("<worksheet\\b[^>]*>").find(s) ?: throw IllegalStateException("unsupported sheet xml")
@@ -774,6 +873,11 @@ fun xSave(b: XBook, out: File) {
                             val a = x.indexOf("<sheetData"); x = x.substring(0, a) + cols + x.substring(a)
                             val z2 = x.indexOf("</sheetData>"); x = x.substring(0, z2 + 12) + mc + x.substring(z2 + 12)
                         }
+                        if (sh.condWipe) x = x.replace(Regex("(?s)<conditionalFormatting\\b.*?</conditionalFormatting>"), "")
+                        if (sh.filtDirty) { x = x.replace(Regex("(?s)<autoFilter\\b[^>]*/>|<autoFilter\\b.*?</autoFilter>"), "")
+                            sh.filt?.let { q -> val by = sh.filtBy.entries.filter { it.key in q[1]..q[3] }.sortedBy { it.key }.joinToString("") { (c, v) -> "<filterColumn colId=\"${c - q[1]}\"><filters${if ("" in v) " blank=\"1\"" else ""}>${v.filter { it.isNotEmpty() }.joinToString("") { "<filter val=\"${attrEsc(it)}\"/>" }}</filters></filterColumn>" }
+                                x = putBefore(x, "sortState|dataConsolidate|customSheetViews|mergeCells|phoneticPr|conditionalFormatting|$AFTER_COND", "<autoFilter ref=\"${xRef(q[0], q[1])}:${xRef(q[2], q[3])}\">$by</autoFilter>") } }
+                        condTags(b, sh).let { if (it.isNotEmpty()) x = putBefore(x, AFTER_COND, it) }
                         }
                         drawTag[e.name]?.let { x = addDrawingTag(x, it) }
                         o.write(x.toByteArray())
