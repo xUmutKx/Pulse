@@ -8,7 +8,7 @@
   <a href="https://github.com/xUmutKx/Pulse/commits/main"><img src="https://img.shields.io/github/last-commit/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ffb020&label=updated" alt="Last commit"></a>
   <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://img.shields.io/github/stars/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=34d399&logo=github&logoColor=white" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff7a2f&label=licence" alt="Licence"></a>
-  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/badge/full%20APK-55%20MB-ff4d5e?style=for-the-badge&labelColor=000000&logo=android&logoColor=white" alt="Full APK size"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/badge/full%20APK-50%20MB-ff4d5e?style=for-the-badge&labelColor=000000&logo=android&logoColor=white" alt="Full APK size"></a>
 </p>
 
 <h1 align="center">Pulse</h1>
