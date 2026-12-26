@@ -174,7 +174,7 @@ internal object TermBridge {
         val line = "cd ${quote(cwd)} 2>/dev/null; $cmd"
         val p = when {
             !asRoot && com.umutk.pulse.Shell.shizukuOk() -> rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-c", line), null, null)
-            com.umutk.pulse.Shell.root == true -> ProcessBuilder("su", "-c", line).start()
+            com.umutk.pulse.Shell.root == true -> ProcessBuilder(com.umutk.pulse.Shell.su, "-c", line).start()
             else -> { out.err(TermTools.NEEDS); return 1 }
         }
         val t = Thread { pump(p.errorStream, out, true) }.apply { start() }
@@ -193,9 +193,9 @@ internal object TermBridge {
     /** The Shizuku shell user's own shell (what `adb shell` is), relayed: what is typed goes in, its output comes back, until it ends or the caller goes. */
     private fun shizukuShell(cwd: String, input: InputStream, out: Out, asRoot: Boolean = false): Int {
         val p = when {
-            asRoot -> ProcessBuilder("su").start()
+            asRoot -> ProcessBuilder(com.umutk.pulse.Shell.su).start()
             com.umutk.pulse.Shell.shizukuOk() -> rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-i"), null, null)
-            com.umutk.pulse.Shell.root == true -> ProcessBuilder("su").start().also { out.line("Shizuku is not running; this is the root shell.") }
+            com.umutk.pulse.Shell.root == true -> ProcessBuilder(com.umutk.pulse.Shell.su).start().also { out.line("Shizuku is not running; this is the root shell.") }
             else -> { out.err(TermTools.NEEDS); return 1 }
         }
         if (!asRoot) out.line("Shizuku shell (shell user): pm, am, settings, dumpsys, cmd work here. 'exit' comes back.")

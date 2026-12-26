@@ -53,6 +53,7 @@ object RootFs {
     }
 
     fun list(dir: File): Result {
+        if (needsRoot(dir.path)) Shell.needRoot()
         if (!available()) return Result.NoRoot
         val q = dir.path.replace("'", "'\\''")
         // the exit code is echoed last, so an su refusal or a missing folder is not mistaken for an empty one

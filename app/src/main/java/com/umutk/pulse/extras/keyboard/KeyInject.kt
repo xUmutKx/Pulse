@@ -20,7 +20,7 @@ object KeyInject {
         proc?.let { p -> if (runCatching { p.exitValue(); false }.getOrDefault(true)) return p }
         proc = runCatching {
             if (Shell.shizukuOk()) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
-            else ProcessBuilder("su").redirectErrorStream(true).start()
+            else ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
         }.getOrNull()
         // nothing reads its output; drain it so the pipe never fills
         proc?.let { p -> Thread { runCatching { val b = ByteArray(512); val i = p.inputStream; while (i.read(b) >= 0) { } } }.apply { isDaemon = true }.start() }
@@ -63,7 +63,7 @@ object KeyInject {
         if (srvFailed) return null
         val apk = apkPath ?: return null.also { srvFailed = true }
         srv = runCatching {
-            val p = if (Shell.shizukuOk()) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null) else ProcessBuilder("su").redirectErrorStream(true).start()
+            val p = if (Shell.shizukuOk()) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null) else ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
             p.outputStream.write("CLASSPATH='$apk' exec app_process /system/bin com.umutk.pulse.extras.keyboard.KeyServer\n".toByteArray()); p.outputStream.flush()
             Thread { runCatching { val b = ByteArray(512); val i = p.inputStream; while (i.read(b) >= 0) { } } }.apply { isDaemon = true }.start()
             p

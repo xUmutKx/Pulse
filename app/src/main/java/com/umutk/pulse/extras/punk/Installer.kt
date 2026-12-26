@@ -90,7 +90,7 @@ object Installer {
     // ---- ROOT ----
     /** su ile komut çalıştırır; başarısızsa fırlatır, çıktıyı döndürür. */
     fun su(vararg cmds: String): String {
-        val p = ProcessBuilder("su").redirectErrorStream(true).start()
+        val p = ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
         p.outputStream.bufferedWriter().use { w -> cmds.forEach { w.write(it + "\n") }; w.write("exit\n") }
         val out = p.inputStream.bufferedReader().readText()
         val code = p.waitFor()

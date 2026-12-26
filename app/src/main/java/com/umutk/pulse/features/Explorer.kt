@@ -710,9 +710,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val (total, free) = space
     // folders the app cannot read (/data, ...) are listed through su or Shizuku when either is there
     // a state, not a constant: the root check below may finish after the first frame, and the drawer's root rows must appear then
-    var canRoot by remember { mutableStateOf(Shell.root == true || Shell.shizuku == 2) }
+    // (read live: a grant that comes later, from any page, opens the folder at once)
+    val canRoot = Shell.root == true || Shell.shizuku == 2
     // the drawer's root entries (/, /data, /data/data) need the root state even when the Files app opens on a normal folder
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { RootFs.ensureChecked() }; canRoot = Shell.root == true || Shell.shizuku == 2 }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { RootFs.ensureChecked() } }
+    LaunchedEffect(here) { if (here.startsWith("/data") && Shell.root != true) withContext(Dispatchers.IO) { Shell.needRoot() } }
     // why a root listing came back empty (root cannot see the folder, su refused), shown where "No files here" would be
     var rootErr by remember { mutableStateOf("") }
     // which folder each background result below belongs to: a produced value stays until the new one comes, so for a moment after a move it still holds the folder just left
@@ -2208,7 +2210,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // Pulse's own shell home
                 val pshell = remember { File(ctx.filesDir, "home").takeIf { it.isDirectory }?.path }
                 if (pshell != null) ExDrawerRow("code", tr("Pulse shell home", "Pulse kabuk ana dizini"), here == pshell) { pick(pshell) }
-                else ExDrawerRow("folder", tr("Root: not available", "Kök: yok"), false, dim = true) { }
+                if (!canRoot && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) ExDrawerRow("refresh", tr("Root: check again", "Root: yeniden dene"), false, dim = true) { scope.launch(Dispatchers.IO) { Shell.detectRoot() } }
                 // the Library: the usual folders of internal storage; each one can be switched off in Files settings (Library)
                 val lib = FilesPrefs.libFolders.filter { it !in FilesPrefs.libHidden }.map { File(top, it).path }.filter { File(it).isDirectory }
                 if (FilesPrefs.stdFolders && lib.isNotEmpty()) { ExDrawerDivider(); ExDrawerHead(tr("Library", "Kütüphane")) }

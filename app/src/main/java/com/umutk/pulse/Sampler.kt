@@ -57,7 +57,7 @@ object Shell {
 
     fun run(cmd: String): String =
         if (shizukuOk()) exec { Shizuku.newProcess(arrayOf("sh", "-c", "exec 2>&1; $cmd"), null, null) }
-        else exec { ProcessBuilder(if (root == true) listOf("su", "-c", cmd) else listOf("sh", "-c", cmd)).redirectErrorStream(true).start() }
+        else exec { ProcessBuilder(if (root == true) rootArgs(cmd, 0) else listOf("sh", "-c", cmd)).redirectErrorStream(true).start() }
 
     private fun q(c: String) = "'" + c.replace("'", "'\\''") + "'"
 
@@ -70,16 +70,20 @@ object Shell {
     }
 
     /** The su command line for [cmd] in root view [mode] (see [runRoot]); for callers that read raw bytes from the process. */
-    fun rootArgs(cmd: String, mode: Int = 0): List<String> = when (mode) {
-        1 -> listOf("su", "--mount-master", "-c", cmd)
-        2 -> listOf("su", "-c", "nsenter -t 1 -m -- sh -c " + q(cmd))
-        3 -> listOf("su", "-M", "-c", cmd)                                  // Magisk short form of --mount-master
-        4 -> listOf("su", "-c", "nsenter --mount=/proc/1/ns/mnt -- sh -c " + q(cmd))
-        5 -> listOf("su", "0", "sh", "-c", cmd)                             // su <uid> <cmd> form (some KernelSU/old su builds)
-        else -> listOf("su", "-c", cmd)
+    fun rootArgs(cmd: String, mode: Int = 0): List<String> = if (mode == 0 && plainMode != 0) rootArgs(cmd, plainMode) else when (mode) {
+        1 -> listOf(su, "--mount-master", "-c", cmd)
+        2 -> listOf(su, "-c", "nsenter -t 1 -m -- sh -c " + q(cmd))
+        3 -> listOf(su, "-M", "-c", cmd)                                  // Magisk short form of --mount-master
+        4 -> listOf(su, "-c", "nsenter --mount=/proc/1/ns/mnt -- sh -c " + q(cmd))
+        5 -> listOf(su, "0", "sh", "-c", cmd)                             // su <uid> <cmd> form (some KernelSU/old su builds)
+        else -> listOf(su, "-c", cmd)
     }
 
     const val ROOT_MODES = 6
+    /** The su that answered the last check ("su", or its whole path where the app's PATH has none). */
+    @Volatile var su = "su"; private set
+    /** The form that stands in for the plain "su -c" where that one is not understood. */
+    @Volatile private var plainMode = 0
     private val modeNames = listOf("su -c", "su --mount-master", "nsenter -t 1", "su -M", "nsenter --mount", "su 0")
     /** The root mount view that worked last; tried first next time. */
     @Volatile var rootMode = 0
@@ -182,14 +186,17 @@ object Shell {
     }
 
     /** Tries every common su variant and path; result and raw outputs go to [rootLog]. Always re-runs, a refusal is never remembered. */
-    @Volatile private var detecting = false
+    private val rootLock = Any(); @Volatile private var checks = 0; @Volatile private var checkedAt = 0L
 
     fun detectRoot(): Boolean {
         if (!BuildConfig.ROOT_ALLOWED) { root = false; return false }
-        if (detecting) return root == true
-        detecting = true
-        try { return detectRootNow() } finally { detecting = false }
+        // a check that is already running is waited for and its answer taken: answering "no root" in the meantime left whole pages without root until the app was started again
+        val seen = checks
+        synchronized(rootLock) { if (checks != seen) return root == true; return try { detectRootNow() } finally { checks++; checkedAt = android.os.SystemClock.uptimeMillis() } }
     }
+
+    /** Root where it is needed now: a "no" is asked again (the grant may have come since), at most once in 15 seconds. */
+    fun needRoot(): Boolean = root == true || (if (root == false && android.os.SystemClock.uptimeMillis() - checkedAt < 15_000) false else detectRoot())
 
     private fun detectRootNow(): Boolean {
         val dirs = listOf("", "/system/bin/", "/system/xbin/", "/sbin/", "/debug_ramdisk/", "/data/adb/ksu/bin/", "/data/adb/ap/bin/", "/data/adb/magisk/", "/vendor/bin/")
@@ -200,7 +207,7 @@ object Shell {
             val r = suTry(c)
             if (r.startsWith("error") && r.contains("No such file")) continue
             log.append(c.joinToString(" ")).append(" -> ").append(r).append('\n')
-            if (r.contains("uid=0")) { ok = true; break }
+            if (r.contains("uid=0")) { ok = true; su = c[0]; plainMode = if (c[1] == "0") 5 else if (c[1] == "-c") 0 else 1; break }
         }
         if (log.isEmpty()) log.append("no su binary found")
         rootLog = log.toString().trim()

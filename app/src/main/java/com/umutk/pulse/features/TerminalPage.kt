@@ -80,7 +80,7 @@ internal object TermSession {
         cwd = h
         val line = "cd $h 2>/dev/null; exec /system/bin/env -i HOME=$h PREFIX=$pre PATH=$pre/bin:/system/bin TMPDIR=$pre/tmp LANG=en_US.UTF-8 TERM=xterm-256color COLORTERM=truecolor " +
             "ANDROID_DATA=/data ANDROID_ROOT=/system LD_PRELOAD=$pre/lib/libtermux-exec.so $pre/bin/bash -l"
-        val p = try { ProcessBuilder("su", uid.toString(), "-c", line).redirectErrorStream(true).start() } catch (e: Throwable) { text += "Cannot start Termux: ${e.message}\n"; asTermux = false; return false }
+        val p = try { ProcessBuilder(com.umutk.pulse.Shell.su, uid.toString(), "-c", line).redirectErrorStream(true).start() } catch (e: Throwable) { text += "Cannot start Termux: ${e.message}\n"; asTermux = false; return false }
         proc = p
         pid = runCatching { p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getLong(p) }.getOrDefault(-1L)
         Thread {
@@ -98,7 +98,7 @@ internal object TermSession {
         // shortcut: no pty, so full-screen programs (vim, top) and Ctrl-C of the shell itself are unsupported
         val p = try {
             if (shizuku) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), env.map { "${it.key}=${it.value}" }.toTypedArray(), null)
-            else ProcessBuilder(if (root && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf("su") else listOf("/system/bin/sh")).directory(java.io.File(home)).redirectErrorStream(true)
+            else ProcessBuilder(if (root && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf(com.umutk.pulse.Shell.su) else listOf("/system/bin/sh")).directory(java.io.File(home)).redirectErrorStream(true)
                 .apply { environment().putAll(env) }.start()
         } catch (e: Throwable) { text += "Cannot start shell: ${e.message}\n"; asShizuku = false; return }
         proc = p
@@ -168,7 +168,7 @@ internal object TermSession {
         // a Shizuku shell has no process id to signal: it is started again where it was
         if (asShizuku) { val d = cwd; text += "^C\n"; start(d, false, true); return }
         if (pid <= 0) return
-        Thread { runCatching { ProcessBuilder(if (asRoot || asTermux) listOf("su", "-c", "pkill -2 -P $pid; for c in $(pgrep -P $pid); do pkill -2 -P \$c; done") else listOf("sh", "-c", "pkill -2 -P $pid")).start().waitFor() } }.start()
+        Thread { runCatching { ProcessBuilder(if (asRoot || asTermux) listOf(com.umutk.pulse.Shell.su, "-c", "pkill -2 -P $pid; for c in $(pgrep -P $pid); do pkill -2 -P \$c; done") else listOf("sh", "-c", "pkill -2 -P $pid")).start().waitFor() } }.start()
         text += "^C\n"
     }
     fun stop() { proc?.destroy(); proc = null }

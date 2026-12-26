@@ -40,7 +40,7 @@ object AiScreens {
         close()
         if (!possible()) throw IllegalStateException(tr("The hidden screen needs root or Shizuku, and Android 11", "Gizli ekran için root ya da Shizuku ve Android 11 gerek"))
         val shizuku = Shell.shizukuOk()
-        val p = if (shizuku) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null) else ProcessBuilder("su").redirectErrorStream(true).start()
+        val p = if (shizuku) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null) else ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
         if (shizuku) Thread { runCatching { val b = ByteArray(512); val i = p.errorStream; while (i.read(b) >= 0) { } } }.apply { isDaemon = true }.start()
         val run = "CLASSPATH='${c.applicationInfo.sourceDir}' exec app_process /system/bin ${AiScreenServer::class.java.name}"
         // the display must belong to the shell user, also when root starts it

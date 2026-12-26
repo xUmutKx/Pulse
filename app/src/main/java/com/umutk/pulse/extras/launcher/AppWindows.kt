@@ -160,7 +160,7 @@ object AppWindows {
         if (!root && !shizuku) { main.post { state = "no-power"; note = tr("Needs root or Shizuku", "Root ya da Shizuku gerek") }; return }
         val apk = c.applicationInfo.sourceDir
         val p = runCatching {
-            if (root) ProcessBuilder("su").redirectErrorStream(true).start()
+            if (root) ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
             else rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
         }.getOrNull()
         if (p == null) { main.post { state = "failed"; note = tr("Could not start the window watcher", "Pencere izleyici başlatılamadı") }; return }

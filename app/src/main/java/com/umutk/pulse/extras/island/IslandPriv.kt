@@ -41,7 +41,7 @@ internal object IslandPriv {
         return try {
             if (su?.let { runCatching { it.exitValue(); true }.getOrDefault(false) } != false) {
                 closeSu()
-                val p = ProcessBuilder("su").redirectErrorStream(true).start()
+                val p = ProcessBuilder(com.umutk.pulse.Shell.su).redirectErrorStream(true).start()
                 su = p; suIn = p.outputStream.bufferedWriter(); suOut = p.inputStream.bufferedReader()
             }
             val mark = "__ISLAND_" + System.nanoTime()

@@ -32,7 +32,7 @@ internal object CtsSecureShot {
     fun viaRoot(): Bitmap? {
         if (!com.umutk.pulse.BuildConfig.ROOT_ALLOWED) return null
         return runCatching {
-            val p = ProcessBuilder("su", "-c", "screencap -p").redirectErrorStream(false).start()
+            val p = ProcessBuilder(com.umutk.pulse.Shell.su, "-c", "screencap -p").redirectErrorStream(false).start()
             val bytes = p.inputStream.use { it.readBytes() }
             val done = p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
             if (!done) { p.destroy(); return null }
