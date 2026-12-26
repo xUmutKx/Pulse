@@ -14,6 +14,8 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
     val panes = ArrayList<Float>()
     val stands = ArrayList<FloatArray>()
     val lift = floors > 1
+    /** Doorways of a common width: the hinge, 1 when the wall runs along x, how far open, how wide. */ val doors = ArrayList<FloatArray>()
+    /** Where the floor (or the ceiling) is left open for stairs: x0, x1, y0, y1. */ var pit: FloatArray? = null; var hatch: FloatArray? = null
     val lx = w - 1.1f
     val dark = 0x2B2E32
 
@@ -53,7 +55,7 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
         fun bit(p: Float, e: Float, z0: Float, z1: Float = high) { if (e - p < .02f || z1 - z0 < .02f) return; if (along) { side(p, f - .06f, e, f - .06f, z0, z1); side(e, f + .06f, p, f + .06f, z0, z1) } else { side(f + .06f, p, f + .06f, e, z0, z1); side(f - .06f, e, f - .06f, p, z0, z1) }; if (z0 == 0f) { if (along) q.box((p + e) / 2, f, e - p, .12f) else q.box(f, (p + e) / 2, .12f, e - p) } }
         if (gap < a) { bit(a, z, 0f); return }
         bit(a, gap - h, 0f); bit(gap - h, gap + h, top); bit(gap + h, z, 0f); fun trim(p: Float, l: Float, z0: Float, z1: Float) { if (along) m.box(p, f, l, .18f, z0, z1, skirt) else m.box(f, p, .18f, l, z0, z1, skirt) }
-        for (e in floatArrayOf(-h - .02f, h + .02f)) trim(gap + e, .07f, 0f, top); trim(gap, wide + .11f, top, top + .07f); val r = if (along) floatArrayOf(gap - h - .2f, gap + h + .2f, f - .75f, f + .75f) else floatArrayOf(f - .75f, f + .75f, gap - h - .2f, gap + h + .2f); keep += r
+        for (e in floatArrayOf(-h - .02f, h + .02f)) trim(gap + e, .07f, 0f, top); trim(gap, wide + .11f, top, top + .07f); if (wide in .85f..1f) doors += if (along) floatArrayOf(gap - h, f, 1f, 0f, wide) else floatArrayOf(f, gap - h, 0f, 0f, wide); val r = if (along) floatArrayOf(gap - h - .2f, gap + h + .2f, f - .75f, f + .75f) else floatArrayOf(f - .75f, f + .75f, gap - h - .2f, gap + h + .2f); keep += r
     }
     /** What has to stay free: doorways and the way in. */
     val keep = ArrayList<FloatArray>()
@@ -66,7 +68,8 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
     fun close(ceiling: Int = 0xF6F4EF, floorOf: ((Float, Float) -> Triple<Int, Float, Int>)? = null) {
         fun light(x: Float, y: Float): Float { var f = soft(min(min(x, w - x), min(y, d - y)) + .15f); for (r in stands) { val dx = max(0f, max(r[0] - x, x - r[1])); val dy = max(0f, max(r[2] - y, y - r[3])); val g = dx + dy; if (g < .38f) f = min(f, .58f + .42f * g / .38f) }; return f }
         val step = if (w * d > 260f) .6f else .4f
-        lay(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, w, d, step, floor.first, floor.second, 0f, 0f, ::light)
-        if (ceiling >= 0) lay(0f, d, high, 1f, 0f, 0f, 0f, -1f, 0f, w, d, 1f, ceiling, K.PLASTER, 0f, 0f) { a, b -> soft(min(min(a, w - a), min(b, d - b)) + .2f) }
+        fun parts(h: FloatArray?) = if (h == null) listOf(floatArrayOf(0f, w, 0f, d)) else listOf(floatArrayOf(0f, w, 0f, h[2]), floatArrayOf(0f, w, h[3], d), floatArrayOf(0f, h[0], h[2], h[3]), floatArrayOf(h[1], w, h[2], h[3])).filter { it[1] - it[0] > .01f && it[3] - it[2] > .01f }
+        for (q in parts(pit)) lay(q[0], q[2], 0f, 1f, 0f, 0f, 0f, 1f, 0f, q[1] - q[0], q[3] - q[2], step, floor.first, floor.second, q[0], q[2]) { a, b -> light(q[0] + a, q[2] + b) }
+        if (ceiling >= 0) for (q in parts(hatch)) lay(q[0], q[3], high, 1f, 0f, 0f, 0f, -1f, 0f, q[1] - q[0], q[3] - q[2], 1f, ceiling, K.PLASTER, q[0], d - q[3]) { a0, b0 -> val a = q[0] + a0; val b = d - q[3] + b0; soft(min(min(a, w - a), min(b, d - b)) + .2f) }
     }
 }

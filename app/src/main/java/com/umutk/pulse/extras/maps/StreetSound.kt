@@ -123,6 +123,8 @@ internal object StreetSound {
                 19 -> { o.a += (n - o.a) * .5f; if (t > .7f) return false; val q = t % .23f; (n - o.a) * exp(-q * 34f) * (if (n > .1f) 1f else .3f) * .22f }
                 20 -> { if (t > .62f) return false; val q = if (t > .34f) t - .34f else t; o.p += (420f - 900f * q).coerceAtLeast(150f) * o.pitch / RATE; o.a += (((o.p % 1) * 2 - 1).toFloat() + n * .5f - o.a) * .3f; o.a * exp(-q * 17f) * min(1f, q * 120f) * .5f }
                 21 -> { if (t > .75f) return false; val u = t / .75f; o.p += (560f + 330f * sin(u * PI.toFloat())) * o.pitch / RATE; val x = o.p * TAU; (sin(x) * .5 + sin(x * 2) * .3 + sin(x * 3) * .2 * (1 - u)).toFloat() * sin(u * PI.toFloat()) * .17f }
+                // the latch of a door, then its hinges
+                22 -> { if (t > .55f) return false; o.a += (n - o.a) * .35f; val q = if (t > .05f) t - .05f else 0f; o.p += (190f + 70f * sin(q * 31f)) / RATE; o.a * exp(-t * 90f) * .8f + (((o.p % 1) * 2 - 1).toFloat()) * exp(-(q - .2f) * (q - .2f) * 60f) * (if (t > .05f) .018f else 0f) }
                 else -> return false }
                 l[i] += s * o.l; r[i] += s * o.r }
             return true }
