@@ -325,6 +325,7 @@ object MapProviders {
             val body = JSONObject().put("origin", ll(fromLat, fromLon)).put("destination", ll(toLat, toLon))
                 .put("travelMode", "TRANSIT").put("computeAlternativeRoutes", true).put("languageCode", lang()).put("units", "METRIC")
             if (at != null) body.put("departureTime", rfc(at))
+            body.put("transitPreferences", JSONObject().put("routingPreference", "LESS_WALKING"))
             val o = JSONObject(http("https://routes.googleapis.com/directions/v2:computeRoutes", body.toString(), mapOf(
                 "X-Goog-Api-Key" to MapKeys.of("google"),
                 "X-Goog-FieldMask" to "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.travelMode," +
@@ -336,10 +337,8 @@ object MapProviders {
     }
 
     private fun rfc(c: Calendar): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(c.time)
-    private fun clock(s: String): String = runCatching {
-        val d = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s.take(19))!!
-        SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = TZ }.format(d)
-    }.getOrDefault("")
+    private fun moment(s: String): Long = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s.take(19))!!.time }.getOrDefault(0L)
+    private fun clock(s: String, z: TimeZone): String = moment(s).let { t -> if (t == 0L) "" else SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = z }.format(java.util.Date(t)) }
 
     /** Google's vehicle types as Pulse's kinds (a metrobüs in Istanbul is a bus numbered 34...). */
     fun kindOf(type: String, short: String, name: String): String = when (type) {
@@ -359,7 +358,7 @@ object MapProviders {
     }
 
     private fun googleTransit(r: JSONObject, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? {
-        val legs = ArrayList<Leg>(); val steps = ArrayList<RouteStep>()
+        val legs = ArrayList<Leg>(); val steps = ArrayList<RouteStep>(); val zone = TripZone.at(fromLat, fromLon); var first = 0L; var last = 0L; var before = 0.0
         var walkC = ArrayList<DoubleArray>(); var walkS = 0.0; var walkM = 0.0
         fun flushWalk(to: String) {
             if (walkC.size < 2) { walkC = ArrayList(); walkS = 0.0; walkM = 0.0; return }
@@ -379,7 +378,8 @@ object MapProviders {
             val tl = td.optJSONObject("transitLine") ?: JSONObject()
             val short = tl.optString("nameShort").ifBlank { tl.optString("name") }
             val kind = kindOf(tl.optJSONObject("vehicle")?.optString("type").orEmpty(), short, tl.optString("name"))
-            val depT = clock(sd.optString("departureTime")); val arrT = clock(sd.optString("arrivalTime"))
+            val depT = clock(sd.optString("departureTime"), zone); val arrT = clock(sd.optString("arrivalTime"), zone)
+            if (first == 0L) { first = moment(sd.optString("departureTime")); before = walkS }; last = moment(sd.optString("arrivalTime"))
             val depName = dep?.optString("name").orEmpty(); val arrName = arr?.optString("name").orEmpty()
             if (walkC.size >= 2) {
                 val wl = walkS
@@ -396,6 +396,7 @@ object MapProviders {
                 c.first()[1], c.first()[0], "turn", "", leg = legs.size - 1)
         }
         if (legs.none { it.mode != "walk" }) return null
+        val after = walkS
         if (walkC.size >= 2) { steps += RouteStep(tr("Walk ${MapNav.timeText(walkS)}", "${MapNav.timeText(walkS)} yürü"), walkC.first()[1], walkC.first()[0], "turn", "", leg = legs.size); flushWalk("") }
         val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)
         legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
@@ -403,6 +404,7 @@ object MapProviders {
             RouteStep(tr("You arrive", "Varış"), toLat, toLon, "arrive", "", maxOf(0, coords.size - 1))
         if (coords.size < 2) return null
         return Route(coords, r.optDouble("distanceMeters", 0.0), secs(r.optString("duration")), fixed, "transit", legs, via = "Google")
+            .let { if (first > 0L && last > first) it.timed(first - (before * 1000).toLong(), last + (after * 1000).toLong(), zone, false) else it }
     }
 
     /** An encoded polyline (precision 1e5 for Google, 1e6 for Mapbox's polyline6) as lon, lat points. */

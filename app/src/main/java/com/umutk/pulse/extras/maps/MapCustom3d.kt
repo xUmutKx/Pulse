@@ -64,11 +64,16 @@ object MapCustom3d {
     /** How far the city is drawn round the middle of the view, in metres. */
     private fun small(ctx: Context) = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).let { it.isLowRamDevice || it.memoryClass < 192 }
 
+    /** Whether the old houses get their stone fronts and the churches their brick (see [MapHeritage]), as chosen in the map's settings. */
+    internal fun detailed(ctx: Context) = ctx.getSharedPreferences("maps", Context.MODE_PRIVATE).getBoolean("old_houses", true)
+    internal fun detailed(ctx: Context, on: Boolean) { MapHeritage.on = on; ctx.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putBoolean("old_houses", on).apply() }
+
     /** One city at a time: a quick drag across a town started the next one while the last was still being built, and both stood in memory. */
     internal val turn = kotlinx.coroutines.sync.Mutex()
 
     /** The map's data round the view, the same at every zoom; null without a network where nothing is kept yet. */
     internal suspend fun city(ctx: Context, at: LatLng): CityTiles.City? = withContext(Dispatchers.IO) {
+        MapHeritage.on = detailed(ctx)
         runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, if (small(ctx)) 700.0 else 1500.0) }.getOrNull()
     }
 
@@ -87,8 +92,12 @@ object MapCustom3d {
         s.light?.apply { setAnchor(org.maplibre.android.style.layers.Property.ANCHOR_MAP); setPosition(org.maplibre.android.style.light.Position(1.4f, az, if (night) 35f else (90f - Math.toDegrees(kotlin.math.asin(v[2].coerceIn(-1f, 1f)).toDouble()).toFloat()).coerceIn(22f, 66f)))
             setColor(if (night) 0xFFC4D2FF.toInt() else android.graphics.Color.rgb(255, (250 - 34 * low).toInt(), (240 - 78 * low).toInt())); setIntensity(if (night) .38f else .62f) } }
 
+    private fun oldies(ctx: Context) = java.io.File(ctx.cacheDir, "old_houses")
+    /** Asks once for what is known of the old buildings round [at]; true when something came that the city does not show yet. */
+    internal suspend fun learn(ctx: Context, at: LatLng): Boolean = withContext(Dispatchers.IO) { runCatching { MapHeritageData.fetch(oldies(ctx), at.latitude, at.longitude) }.getOrDefault(false) }
+
     internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City, lit: Boolean = night, light: Boolean = false) {
-        val small = small(ctx)
+        val small = small(ctx); val heritage = MapHeritage.on; if (small) MapHeritage.room = 1_500_000
         val sfx = if (night) "_n" else ""
         val pictures = s.getImage("pv0_0$sfx") != null
         val holy = MapRoofs.sacred; val sun = sun(at, lit); val reach = if (small) 300.0 else 480.0
@@ -97,14 +106,18 @@ object MapCustom3d {
             val c = CityPlan(at.longitude, at.latitude, night, pictures, lit)
             val side = kotlin.math.hypot(sun.sol[0], sun.sol[1]).coerceAtLeast(1e-6f); if (sun.sol[2] > .02f) { c.sunX = (sun.sol[0] / side).toDouble(); c.sunY = (sun.sol[1] / side).toDouble() }
             val stand = MapMarks.middles(at).map { c.xOf(it[0]) to c.yOf(it[1]) }
-            c.read(city.buildings, if (small) 700.0 else if (light) 1000.0 else 1500.0, if (small) 1100 else if (light) 2200 else 4200, gone = { b -> MapMarks.covered(c.lonOf(b.cx), c.latOf(b.cy)) || stand.any { b.has(it.first, it.second) } }, holy = (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
+            c.read(city.buildings, if (small) 700.0 else if (light) 1000.0 else 1500.0, if (small) 1100 else if (light) 2200 else 4200, gone = { b -> MapMarks.covered(c.lonOf(b.cx), c.latOf(b.cy)) || stand.any { b.has(it.first, it.second) } }, holy = (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2], if (it.size > 3 && heritage) it[3] else 0.0) })
+            if (heritage) {
+                val walks = city.layer("transportation").filter { it.kind == 2 && it.text("subclass") == "pedestrian" }.flatMap { f -> f.parts.flatMap { q -> val l = q[0]; (0 until l.size / 2 - 1).map { i -> doubleArrayOf(c.xOf(l[i * 2]), c.yOf(l[i * 2 + 1]), c.xOf(l[i * 2 + 2]), c.yOf(l[i * 2 + 3])) } } }
+                c.mark(walks, runCatching { MapHeritageData.kept(oldies(ctx), at.latitude, at.longitude) }.getOrDefault(emptyList()))
+            }
             val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")
-            val budget = if (small) 3200 else if (light) 2600 else 8000
+            val budget = if (small) 3200 else if (light) 2600 else if (heritage && c.all.any { it.old && it.dist < 300 }) 15000 else 8000
             // parked cars are rare; street trees stand in most of the other places
             c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, if (Map3d.enabled["car"] != false) (Map3d.density["car"] ?: 45) * 6 / 100 else 0, if (small) 3 else 8, if (small) 2 else 6, if (small) 110 else 320)
-            c.bigRoofs(people, cars, budget / 3)
+            c.bigRoofs(people, cars, minOf(budget, 8000) / 3)
             c.place(Map3d.stock, { Map3d.of(it) }, { Map3d.density[it] ?: 85 }, roads, budget)
             c.plain(WALL_COLOURS, WALL_FRONTS)
             // the lower the sun, the longer the shadows, up to twice the height; none when it is down

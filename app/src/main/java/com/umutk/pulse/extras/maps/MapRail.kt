@@ -548,46 +548,30 @@ object IstRail {
     /** Trips from one point to another: Transitous first, Pulse's own network plan when it has none. */
     suspend fun plan(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?): List<Route> {
         if (Tekulas.m(fLat, fLon, tLat, tLon) < 500) return emptyList()
-        return coroutineScope {
-            val asked = async { runCatching { Transitous.plan(fLat, fLon, tLat, tLon, at) }.getOrDefault(emptyList()) }
+        // about ten minutes on foot to the first stop and from the last; further only when nothing else is there
+        val easy = found(fLat, fLon, tLat, tLon, at, TripRank.WALK, 700.0); val t0 = at?.timeInMillis ?: System.currentTimeMillis()
+        return if (easy.any { TripRank.near(it.facts(t0)) }) easy else (easy + found(fLat, fLon, tLat, tLon, at, 1500, 1300.0)).distinctBy { rideKey(it) + it.leaves }
+    }
+
+    private suspend fun found(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, walk: Int, reach: Double): List<Route> =
+        coroutineScope {
+            val asked = async { runCatching { Transitous.plan(fLat, fLon, tLat, tLon, at, walk) }.getOrDefault(emptyList()) }
             // its timetables hold the buses but no metro, few Marmaray trains and no boats: Pulse's own network (rails, boats, and the buses near both ends) is planned beside it.
             // the buses near the ends are asked from OpenStreetMap; when that is slow the rails alone are planned
             val own = async {
-                runCatching { kotlinx.coroutines.withTimeoutOrNull(12_000) { own(fLat, fLon, tLat, tLon, at) } }.getOrNull()
-                    ?: runCatching { own(fLat, fLon, tLat, tLon, at, false) }.getOrDefault(emptyList())
+                runCatching { kotlinx.coroutines.withTimeoutOrNull(12_000) { own(fLat, fLon, tLat, tLon, at, reach) } }.getOrNull()
+                    ?: runCatching { own(fLat, fLon, tLat, tLon, at, reach, false) }.getOrDefault(emptyList())
             }
             // the intercity trains that pass through the city (a five-digit number, a ticket of their own) are no way across it
             val t = asked.await().filter { r -> r.legs.none { it.mode == "train" && Regex("\\d{4,6}").matches(it.line) } }
             val had = t.mapTo(HashSet()) { rideKey(it) }
-            val all = ranked(t + own.await().filter { rideKey(it) !in had }, at)
-            val best = all.minOfOrNull { it.seconds } ?: return@coroutineScope emptyList()
-            // four buses in a row, or twice the time, is no choice anyone takes
-            all.filter { r -> r.seconds <= best * 1.8 + 600 && r.legs.count { it.mode != "walk" } <= 4 }.ifEmpty { all }.take(12)
+            t + own.await().filter { rideKey(it) !in had }
         }
-    }
 
     /** The lines of a trip in order: two trips with the same key are the same way at other times. */
     internal fun rideKey(r: Route) = r.legs.filter { it.mode != "walk" }.joinToString("+") { it.mode + it.line }
 
-    private val RAILS = setOf("subway", "marmaray", "tram", "light_rail", "monorail", "funicular", "train")
-
-    /**
-     * The order trips are offered in: who arrives first, counted from the time asked for; trains come before buses as long as they are not much slower
-     * (they do not wait in traffic), and every change counts a few minutes.
-     */
-    internal fun ranked(all: List<Route>, at: Calendar?): List<Route> {
-        val cal = (at?.clone() as? Calendar)?.apply { timeZone = TZ } ?: Calendar.getInstance(TZ)
-        val t0 = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        fun cost(r: Route): Double {
-            val rides = r.legs.filter { it.mode != "walk" }
-            // the wait before setting off, from the clock on the first step
-            val go = Regex("^~?(\\d{1,2}):(\\d{2})").find(r.steps.firstOrNull()?.text.orEmpty())?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() } ?: t0
-            val wait = (go - t0).mod(1440).let { if (it > 1380) 0 else it } * 60.0
-            val road = rides.count { it.mode !in RAILS && it.mode != "ferry" }
-            return (r.seconds + wait) * (if (road == 0) .78 else if (road < rides.size) .9 else 1.0) + (rides.size - 1).coerceAtLeast(0) * 300
-        }
-        return all.sortedBy { cost(it) }
-    }
+    private val NIGHT = setOf("M1A", "M2", "M4", "M5", "M6", "M7")
 
     /** One way a line can be taken: a direction of a line with its kind, speed and how long one waits for it. */
     private class Pat(val line: RLine, val dir: Tekulas.TDir) {
@@ -595,14 +579,20 @@ object IstRail {
         val wait = when (kind) { "subway" -> 150.0; "marmaray" -> 330.0; "metrobus" -> 60.0; "tram" -> 200.0; "funicular" -> 180.0; "train" -> 600.0; "ferry" -> 900.0; "minibus", "share_taxi" -> 300.0; else -> 420.0 }
         private val speed = when (kind) { "subway" -> 12.0; "marmaray" -> 15.0; "metrobus" -> 10.5; "tram" -> 6.0; "funicular" -> 5.0; "train" -> 16.0; "ferry" -> 6.2; else -> 5.5 }
         private val dwell = when (kind) { "marmaray" -> 45.0; "ferry" -> 150.0; "bus", "minibus", "share_taxi" -> 22.0; else -> 28.0 }
+        /** The metro, tram and Marmaray sleep from about 00:45 to 06:00 (some metro lines run through the nights to Saturday and Sunday), the boats stop about 23:30, the day buses about 1; the metrobüs never does. */
+        fun runs(c: Calendar): Boolean {
+            val min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); val day = c.get(Calendar.DAY_OF_WEEK)
+            return if (rail) marmarayRuns(min) || kind == "subway" && line.ref.uppercase() in NIGHT && (day == Calendar.SATURDAY || day == Calendar.SUNDAY)
+                else if (kind == "ferry") min in 390..1410 else if (kind == "metrobus") true else min !in 60 until 350
+        }
         fun ride(i: Int, j: Int) = dir.metres(i, j) / speed + (j - i) * dwell
         val rail get() = kind in setOf("subway", "marmaray", "tram", "funicular", "train")
     }
 
     private fun walkS(m: Double) = m * 1.3 / 1.25
 
-    /** Pulse's own plan on its network and the buses near both ends (no timetables: waits are each line's usual gap). */
-    private suspend fun own(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, withBuses: Boolean = true): List<Route> = coroutineScope {
+    /** Pulse's own plan on its network and the buses near both ends (no timetables: waits are each line's usual gap). When most of it sleeps at the hour asked for, the first ways of the morning are planned too. */
+    private suspend fun own(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, reach: Double, withBuses: Boolean = true): List<Route> = coroutineScope {
         val net = load()
         val busA = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(fLat, fLon, 650) }.getOrDefault(emptyList()) }
         val busB = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(tLat, tLon, 650) }.getOrDefault(emptyList()) }
@@ -613,11 +603,16 @@ object IstRail {
                 val kind = if (Regex("^34[A-ZÇĞİÖŞÜ]{0,2}$").matches(b.ref)) "metrobus" else when (b.kind) { "tram" -> "tram"; "minibus" -> "minibus"; "share_taxi" -> "share_taxi"; "ferry" -> "ferry"; else -> "bus" }
                 RLine("osm:" + b.ref + b.stops.first().id, b.ref.ifBlank { b.name.take(10) }, b.name, kind, "", listOf(Tekulas.TDir(st.first().name + " → " + st.last().name, st, st.map { doubleArrayOf(it.lon, it.lat) })))
             }
-        val cal = (at?.clone() as? Calendar)?.apply { timeZone = TZ } ?: Calendar.getInstance(TZ)
-        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        // the metro, tram and Marmaray sleep from about 00:30 to 06:00; the metrobüs and buses run
-        val railRuns = marmarayRuns(minute)
-        val pats = (net + buses).flatMap { l -> l.dirs.filter { it.stops.size >= 2 }.map { Pat(l, it) } }.filter { railRuns || !it.rail }.filter { it.kind != "ferry" || minute in 390..1410 }   // the boats stop about 23:30
+        val cal = Calendar.getInstance(TZ).apply { if (at != null) timeInMillis = at.timeInMillis }
+        val night = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) in 20 until 355
+        val early = if (!night) null else (cal.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 6); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }
+        val l = listOfNotNull(cal, early).map { c -> async { ownAt(net + buses, fLat, fLon, tLat, tLon, c, reach) } }.awaitAll().flatten()
+        // late in the evening the last ones may have gone: the next morning's then
+        if (l.isEmpty() && cal.get(Calendar.HOUR_OF_DAY) >= 22) ownAt(net + buses, fLat, fLon, tLat, tLon, (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 6); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }, reach) else l
+    }
+
+    private suspend fun ownAt(lines: List<RLine>, fLat: Double, fLon: Double, tLat: Double, tLon: Double, cal: Calendar, reach: Double): List<Route> = coroutineScope {
+        val pats = lines.flatMap { l -> l.dirs.filter { it.stops.size >= 2 }.map { Pat(l, it) } }.filter { it.runs(cal) }
         // the nodes: a stop of a pattern
         val base = IntArray(pats.size + 1); for (i in pats.indices) base[i + 1] = base[i] + pats[i].dir.stops.size
         val n = base[pats.size]; if (n == 0) return@coroutineScope emptyList()
@@ -637,7 +632,6 @@ object IstRail {
             }
             out
         }
-        val reach = 1200.0
         val starts = (0 until n).mapNotNull { v -> val s = stop(v); val d = Tekulas.m(fLat, fLon, s.lat, s.lon); if (d <= reach && sOf[v] < pats[pOf[v]].dir.stops.size - 1) v to d else null }
         val ends = HashMap<Int, Double>(); for (v in 0 until n) { val s = stop(v); val d = Tekulas.m(tLat, tLon, s.lat, s.lon); if (d <= reach && sOf[v] > 0) ends[v] = d }
         if (starts.isEmpty() || ends.isEmpty()) return@coroutineScope emptyList()
@@ -705,10 +699,10 @@ object IstRail {
         fun walk(w: DoubleArray) = walks.getOrPut(w.joinToString { "%.5f".format(Locale.US, it) }) {
             async(Dispatchers.IO) { if (Tekulas.m(w[0], w[1], w[2], w[3]) > 70) runCatching { MapNav.walk(w[0], w[1], w[2], w[3]) }.getOrNull() else null }
         }
-        uniq.map { p -> async { build(p.rides.map { Triple(pats[it[0]], it[1], it[2]) }, fLat, fLon, tLat, tLon, cal, ::walk) } }.awaitAll()
+        uniq.map { p -> async { build(p.rides.map { Triple(pats[it[0]], it[1], it[2]) }, fLat, fLon, tLat, tLon, cal, ::walk) } }.awaitAll().filterNotNull()
     }
 
-    private suspend fun build(rides: List<Triple<Pat, Int, Int>>, fLat: Double, fLon: Double, tLat: Double, tLon: Double, cal: Calendar, walk: (DoubleArray) -> kotlinx.coroutines.Deferred<Route?>): Route = coroutineScope {
+    private suspend fun build(rides: List<Triple<Pat, Int, Int>>, fLat: Double, fLon: Double, tLat: Double, tLon: Double, cal: Calendar, walk: (DoubleArray) -> kotlinx.coroutines.Deferred<Route?>): Route? = coroutineScope {
         // the walks (on the streets where Valhalla answers), all asked at once
         val pts = ArrayList<DoubleArray>()   // walk ends: from lat, lon, to lat, lon
         pts += doubleArrayOf(fLat, fLon, rides.first().let { it.first.dir.stops[it.second] }.let { it.lat }, rides.first().let { it.first.dir.stops[it.second] }.lon)
@@ -735,6 +729,7 @@ object IstRail {
             if (k == 0) say("~" + hm(clock) + " · " + tr("Walk ${MapNav.timeText(w.seconds)} to ${a.name} ($name)", "${a.name} ($name) durağına ${MapNav.timeText(w.seconds)} yürü"), fLat, fLon, -1, "depart")
             else say(tr("Change: walk ${MapNav.timeText(w.seconds)} to $name at ${a.name}", "Aktarma: ${a.name}'de $name'a geç, ${MapNav.timeText(w.seconds)} yürü"), w.coords.first()[1], w.coords.first()[0], -1)
             add(w.seconds + p.wait)
+            if (!p.runs(clock)) return@coroutineScope null   // its last one has gone by then
             val dep = hm(clock)
             val ride = p.ride(i, j)
             val towards = p.dir.stops.last().name
@@ -749,7 +744,7 @@ object IstRail {
         val wz = walkLeg(rides.size, lastStop.name, "")
         say("~" + hm(clock) + " · " + tr("Get off and walk ${MapNav.timeText(wz.seconds)}", "İn ve ${MapNav.timeText(wz.seconds)} yürü"), lastStop.lat, lastStop.lon, -1)
         add(wz.seconds)
-        assemble(legs, said, "~" + hm(clock), tLat, tLon, (clock.timeInMillis - cal.timeInMillis) / 1000.0)
+        assemble(legs, said, "~" + hm(clock), tLat, tLon, 0.0).timed(cal.timeInMillis, clock.timeInMillis, TZ, true)
     }
 
     /** The legs joined into one route, each step at the first point of its leg. */
@@ -786,7 +781,6 @@ object Transitous {
         val d = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s.take(19))!!
         Calendar.getInstance(TimeZone.getDefault()).apply { time = d }
     }.getOrNull()
-    private fun hm(c: Calendar?) = c?.let { "%02d:%02d".format(it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)) } ?: ""
 
     /** An encoded polyline at the given precision, as [lon, lat] points. */
     fun decode(s: String, precision: Int): List<DoubleArray> {
@@ -816,14 +810,19 @@ object Transitous {
         else -> "bus"
     }
 
-    suspend fun plan(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?): List<Route> = withContext(Dispatchers.IO) {
-        var u = "$BASE/api/v1/plan?fromPlace=$fLat,$fLon&toPlace=$tLat,$tLon&numItineraries=12"
+    suspend fun plan(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, walk: Int = 0): List<Route> = withContext(Dispatchers.IO) {
+        // [walk]: seconds on foot to the first stop and from the last at most; without a word of it ten minutes first, the planner's own measure when that finds nothing
+        if (walk == 0) return@withContext plan(fLat, fLon, tLat, tLon, at, TripRank.WALK).ifEmpty { plan(fLat, fLon, tLat, tLon, at, 1500) }
+        var u = "$BASE/api/v1/plan?fromPlace=$fLat,$fLon&toPlace=$tLat,$tLon&numItineraries=12&maxPreTransitTime=$walk&maxPostTransitTime=$walk"
         if (at != null) u += "&time=" + iso(at)
         val its = JSONObject(get(u)).optJSONArray("itineraries") ?: return@withContext emptyList()
         val out = ArrayList<Route>()
         for (k in 0 until its.length()) {
             val it = its.getJSONObject(k); val la = it.optJSONArray("legs") ?: continue
             val legs = ArrayList<Leg>(); val said = ArrayList<Pair<Int, RouteStep>>()
+            // the clock on the wall there, not the phone's: a trip abroad is planned from home too
+            val zone = (0 until la.length()).firstNotNullOfOrNull { q -> la.optJSONObject(q)?.optJSONObject("from")?.optString("tz")?.takeIf { it.isNotBlank() } }?.let { TimeZone.getTimeZone(it) }?.also { TripZone.keep(fLat, fLon, it) } ?: TripZone.at(fLat, fLon)
+            fun hm(c: Calendar?) = c?.let { x -> x.timeZone = zone; "%02d:%02d".format(x.get(Calendar.HOUR_OF_DAY), x.get(Calendar.MINUTE)) } ?: ""
             for (q in 0 until la.length()) {
                 val l = la.getJSONObject(q); val mode = l.optString("mode")
                 val from = l.optJSONObject("from") ?: JSONObject(); val to = l.optJSONObject("to") ?: JSONObject()
@@ -855,8 +854,8 @@ object Transitous {
                     "$name'a bin" + (if (head.isNotBlank()) " ($head yönü)" else "") + "; $toN'de in"), coords.first()[1], coords.first()[0], "turn", "", 0, "", legs.size - 1)
             }
             if (legs.none { it.mode != "walk" }) continue
-            val end = parse(it.optString("endTime"))
-            out += IstRail.assemble(legs, said, hm(end), tLat, tLon, it.optDouble("duration", legs.sumOf { l -> l.seconds }))
+            val begin = parse(it.optString("startTime")) ?: continue; val end = parse(it.optString("endTime")) ?: continue
+            out += IstRail.assemble(legs, said, hm(end), tLat, tLon, 0.0).timed(begin.timeInMillis, end.timeInMillis, zone, false)
         }
         // the same lines again at a later time are a choice of their own, up to three times each
         val seen = HashMap<String, Int>()

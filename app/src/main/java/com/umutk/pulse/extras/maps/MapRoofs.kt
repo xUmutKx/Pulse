@@ -56,7 +56,7 @@ object MapRoofs {
             fun at(f: CityTiles.Shape) = f.parts[0][0]
             val places = pois.filter { it.text("class") == "place_of_worship" }.map { f -> val n = f.text("name"); Holy(at(f)[0], at(f)[1], worship(n.lowercase(java.util.Locale("tr", "TR")), at(f)[1], at(f)[0]), n.lowercase(java.util.Locale("tr", "TR"))) } +
                 pois.filter { it.text("class") == "castle" || it.text("subclass") in setOf("castle", "fort", "city_walls") }.map { Holy(at(it)[0], at(it)[1], "castle") }
-            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0) }
+            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0, if (it.kind == "church") 1.0 else 0.0) }
             val kx = cos(Math.toRadians(area.center.latitude)) * 111320.0
             val near = city.buildings.filter { b -> !b.outline && places.any { abs(it.lat - b.ring[1]) * 110540 < 80 && abs(it.lon - b.ring[0]) * kx < 80 } }.map { b ->
                 fun ring(r: DoubleArray) = JSONArray().apply { for (i in 0 until r.size / 2) put(JSONArray().put(r[i * 2]).put(r[i * 2 + 1])) }
@@ -99,7 +99,7 @@ object MapRoofs {
                 Holy(pt.longitude(), pt.latitude(), worship(n, pt.latitude(), pt.longitude()), n)
             }
             val places = holy + castles
-            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0) }
+            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0, if (it.kind == "church") 1.0 else 0.0) }
             build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, places)
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
@@ -153,7 +153,7 @@ object MapRoofs {
             } }
             done++
             if (sacred != null && sacred.kind == "castle") { castleBuilding(out, pts, lon0, lat0, kx, ky, h, night); continue }
-            if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash, sacred.name); continue }
+            if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash, sacred.name, only); continue }
             if (only) continue
             // a fifth keep their flat roof (offices, shops and flat-roof blocks): an apartment block's roof gets its stair and lift
             // house, water tanks and a parapet; a low one stays bare
@@ -463,7 +463,7 @@ object MapRoofs {
      * pointed caps. A church: a pitched roof over the nave and a bell tower with a spire at one end.
      */
     private fun holyBuilding(out: JSONArray, kind: String, pts: List<DoubleArray>, lon0: Double, lat0: Double, kx: Double, ky: Double,
-                             h0: Double, night: Boolean, hash: Int, name: String = "") {
+                             h0: Double, night: Boolean, hash: Int, name: String = "", city: Boolean = false) {
         var best = 0.0; var ang = 0.0
         for (i in 0 until pts.size - 1) { val d = hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; ang = atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]) } }
         val ca = cos(ang); val sa = sin(ang)
@@ -537,6 +537,14 @@ object MapRoofs {
                 for (k in 0 until 4) c(mu, mv, r * (1 - k / 4.0), mh + k * 1.6, mh + (k + 1) * 1.6, lead)   // the pointed lead cap
                 c(mu, mv, 0.15, mh + 6.4, mh + 7.6, gold)
             }
+        } else if (city && MapHeritage.on) {
+            // in brick with its bands of stone, as the walls the city plan gives it
+            var ar = 0.0; for (i in 0 until pts.size - 1) ar += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1]
+            val shut = pts.size > 1 && pts[0][0] == pts.last()[0] && pts[0][1] == pts.last()[1]; val n = if (shut) pts.size - 1 else pts.size
+            MapHeritage.steeple(DoubleArray(n * 2) { pts[it / 2][it % 2] }, MapHeritage.churchHeight(h0, abs(ar) / 2), hash and 0x7fffffff) { r, b, t, col, pane ->
+                val v = if (!night) col else if (pane != MapHeritage.WALL) 0x141B24 else MapHeritage.shade(col, .5)
+                for (q in r) { val ring = JSONArray(); for (i in 0..q.size / 2) { val k = i % (q.size / 2) * 2; ring.put(JSONArray().put(lon0 + q[k] / kx).put(lat0 + q[k + 1] / ky)) }
+                    out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", t).put("c", hex(v))).put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring)))) } }
         } else {
             val h = h0.coerceIn(6.0, 25.0)
             val roofC = if (night) "#5A2F28" else "#7A3E34"

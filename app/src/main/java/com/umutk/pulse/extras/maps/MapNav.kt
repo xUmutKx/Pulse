@@ -32,7 +32,26 @@ class RouteStep(val text: String, val lat: Double, val lon: Double, val type: St
  * [via]: where the route came from (Google, Mapbox, TomTom...).
  */
 class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String, val legs: List<Leg> = emptyList(),
-            val jams: List<IntArray> = emptyList(), val toll: String = "", val usual: Double = 0.0, val via: String = "")
+            val jams: List<IntArray> = emptyList(), val toll: String = "", val usual: Double = 0.0, val via: String = "") {
+    /** By public transport: the moments of leaving and of arriving (0: not known), the clock they are read in, and whether they are only reckoned (no timetable). */
+    var leaves = 0L; var arrives = 0L; var zone: java.util.TimeZone = java.util.TimeZone.getDefault(); var about = false
+    /** The ways this one was found among, itself included: they travel with the route, so a late answer never puts its list under another one. */
+    @Volatile var choices: List<Route> = emptyList()
+
+    /** The same route with its two moments; the time it takes is the time between them, to the minute as they are shown. */
+    fun timed(from: Long, to: Long, z: java.util.TimeZone, reckoned: Boolean): Route {
+        val a = Math.floorDiv(from, 60_000L) * 60_000L; val b = maxOf(a + 60_000L, Math.floorDiv(to + 30_000L, 60_000L) * 60_000L)
+        return Route(coords, meters, (b - a) / 1000.0, steps, profile, legs, jams, toll, usual, via).also { it.leaves = a; it.arrives = b; it.zone = z; it.about = reckoned }
+    }
+    fun clock(t: Long): String = if (t == 0L) "" else java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).apply { timeZone = zone }.format(java.util.Date(t))
+    /** What the ways are compared by; [asked]: when leaving was wanted. */
+    internal fun facts(asked: Long): TripFacts {
+        val rides = legs.filter { it.mode != "walk" }; val w = legs.filter { it.mode == "walk" }
+        return TripFacts(IstRail.rideKey(this), asked, if (leaves > 0) leaves else asked, if (leaves > 0) arrives else asked + (seconds * 1000).toLong(), w.sumOf { it.seconds }.toInt(), w.maxOfOrNull { it.seconds }?.toInt() ?: 0,
+            rides.size, rides.count { it.mode in OFF_ROAD })
+    }
+    companion object { private val OFF_ROAD = setOf("subway", "marmaray", "tram", "light_rail", "monorail", "funicular", "train", "ferry") }
+}
 
 /**
  * One part of a transit trip: a walk (drawn dotted) or a ride on a line from one stop to another. [color]: the line's own colour ("#RRGGBB", "" for
@@ -101,8 +120,8 @@ object MapNav {
             ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
             // abroad: the agencies' own timetables, with changes between metro, bus and train
             ?: (if (profile == "transit") abroad(fromLat, fromLon, toLat, toLon, at) else null)
-            ?: (if (profile == "transit") intercity(fromLat, fromLon, toLat, toLon, heading) else null)
-            ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
+            ?: (if (profile == "transit") intercity(fromLat, fromLon, toLat, toLon, heading, at) else null)
+            ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading, at) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
             // transit: where the server has no timetables it is the walk to and between the stops
             ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
@@ -116,9 +135,11 @@ object MapNav {
      */
     suspend fun chain(pts: List<Pair<Double, Double>>, profile: String, heading: Float? = null, at: java.util.Calendar? = null, avoidTolls: Boolean = false): Route? {
         val coords = ArrayList<DoubleArray>(); val steps = ArrayList<RouteStep>(); val legs = ArrayList<Leg>()
-        var meters = 0.0; var seconds = 0.0
+        var meters = 0.0; var seconds = 0.0; var from = at; val parts = ArrayList<Route>()
         for (i in 0 until pts.size - 1) {
-            val r = route(pts[i].first, pts[i].second, pts[i + 1].first, pts[i + 1].second, profile, if (i == 0) heading else null, at, avoidTolls) ?: return null
+            val r = route(pts[i].first, pts[i].second, pts[i + 1].first, pts[i + 1].second, profile, if (i == 0) heading else null, from, avoidTolls) ?: return null
+            // the next stretch leaves when this one arrives
+            parts += r; if (r.arrives > 0) from = java.util.Calendar.getInstance().apply { timeInMillis = r.arrives }
             val off = if (coords.isEmpty()) 0 else coords.size - 1
             coords += if (coords.isEmpty()) r.coords else r.coords.drop(1)
             val last = i == pts.size - 2
@@ -129,7 +150,8 @@ object MapNav {
             legs += r.legs; meters += r.meters; seconds += r.seconds
         }
         if (coords.size < 2) return null
-        return Route(coords, meters, seconds, steps, profile, legs)
+        val all = Route(coords, meters, seconds, steps, profile, legs)
+        return if (parts.first().leaves > 0 && parts.last().arrives > 0) all.timed(parts.first().leaves, parts.last().arrives, parts.first().zone, parts.any { it.about }) else all
     }
 
     /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
@@ -139,9 +161,7 @@ object MapNav {
         // it gives three or four ways at most: in Istanbul the other metro, Marmaray and boat ways join them
         val more = if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) emptyList() else runCatching { IstRail.load(); IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
         val had = gs.mapTo(HashSet()) { IstRail.rideKey(it) }
-        val rs = IstRail.ranked(gs + more.filter { IstRail.rideKey(it) !in had }, at).take(12)
-        transitChoices = rs
-        return rs.first()
+        return offer(gs + more.filter { IstRail.rideKey(it) !in had }, at)
     }
 
     /** İstanbul: trips with transfers between metro, Marmaray, tram, funicular and metrobüs (Transitous, then Pulse's own planner). */
@@ -149,17 +169,23 @@ object MapNav {
         if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) return null
         runCatching { IstRail.load() }
         val rs = runCatching { IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
-        if (rs.isEmpty()) return null
-        transitChoices = rs
-        return rs.first()
+        return offer(rs, at)
+    }
+
+    /** The ways of a trip in the order they are offered; the first is the route, and all of them know each other. */
+    private fun offer(all: List<Route>, at: java.util.Calendar?): Route? {
+        val asked = at?.timeInMillis ?: System.currentTimeMillis()
+        // a planner that knows no clock: from the moment asked for, reckoned
+        val known = all.map { if (it.leaves > 0) it else it.timed(asked, asked + (it.seconds * 1000).toLong(), TripZone.at(it.coords.first()[1], it.coords.first()[0]), true) }
+        val rs = TripRank.pick(known) { it.facts(asked) }
+        rs.forEach { it.choices = rs }
+        return rs.firstOrNull()
     }
 
     private suspend fun tekirdag(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
         if (!Tekulas.inArea(fromLat, fromLon) || !Tekulas.inArea(toLat, toLon)) return null
         val rs = runCatching { Tekulas.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
-        if (rs.isEmpty()) return null
-        transitChoices = rs
-        return rs.first()
+        return offer(rs, at)
     }
 
     /** A walk between two points (Valhalla on foot). */
@@ -328,8 +354,7 @@ object MapNav {
      * Walk - ride - walk with the bus lines of OpenStreetMap (no timetables are needed): the lines that stop near both ends, the one whose stops in its own
      * direction give the shortest walk at both ends wins. The walks come from Valhalla on foot, the ride follows the road between the two stops.
      */
-    private suspend fun transit(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
-        transitChoices = emptyList()
+    private suspend fun transit(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?, at: java.util.Calendar?): Route? = withContext(Dispatchers.IO) {
         runCatching {
             if (dist(fromLat, fromLon, toLat, toLon) < 700) return@runCatching null // a short way is walked
             val q = "[out:json][timeout:25];" +
@@ -353,8 +378,7 @@ object MapNav {
             // one choice per line number (the two directions and variants of one line count once)
             val picked = cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(6)
             val routes = picked.mapNotNull { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
-            transitChoices = routes
-            routes.firstOrNull()
+            offer(routes, at)
         }.getOrNull()
     }
 
@@ -366,13 +390,10 @@ object MapNav {
     private suspend fun abroad(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? = withContext(Dispatchers.IO) {
         fun turkey(a: Double, o: Double) = a in 35.8..42.2 && o in 25.6..44.9
         if ((turkey(fromLat, fromLon) && turkey(toLat, toLon)) || dist(fromLat, fromLon, toLat, toLon) < 700) return@withContext null
-        val rs = IstRail.ranked(runCatching { Transitous.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList()), at)
-        if (rs.isEmpty()) return@withContext null
-        transitChoices = rs
-        rs.first()
+        offer(runCatching { Transitous.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList()), at)
     }
 
-    private suspend fun intercity(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
+    private suspend fun intercity(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?, at: java.util.Calendar?): Route? = withContext(Dispatchers.IO) {
         if (dist(fromLat, fromLon, toLat, toLon) < 35_000) return@withContext null
         val out = ArrayList<Route>()
         runCatching {
@@ -398,10 +419,7 @@ object MapNav {
                 .mapNotNullTo(out) { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
         }
         runCatching { otogar(fromLat, fromLon, toLat, toLon, heading)?.let { out += it } }
-        if (out.isEmpty()) return@withContext null
-        val sorted = out.sortedBy { it.seconds }
-        transitChoices = sorted
-        sorted.first()
+        offer(out, at)
     }
 
     /** The intercity bus: to the nearest bus station, the coach on the roads (about 1.25x a car), and on from the bus station at the end. */
@@ -443,9 +461,6 @@ object MapNav {
         val meters = legs.sumOf { lg -> lg.coords.zipWithNext { p, q -> dist(p[1], p[0], q[1], q[0]) }.sum() }
         return Route(coords, meters, legs.sumOf { it.seconds } + 1800, steps, "transit", legs)
     }
-
-    /** The other transit choices of the last transit route (the first is the route itself); each a different line. */
-    @Volatile var transitChoices: List<Route> = emptyList()
 
     private suspend fun ride(l: Line, ia: Int, ib: Int, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route {
             val a = l.stops[ia]; val b = l.stops[ib]

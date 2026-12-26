@@ -356,10 +356,14 @@ object Tekulas {
     private class Ride(val r: TRoute, val d: Int, val i: Int, val j: Int)
     private class Plan(val rides: List<Ride>, val wa: Double, val wb: Double, val change: Double, val cost: Double)
 
-    suspend fun plan(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: Calendar? = null): List<Route> = withContext(Dispatchers.IO) {
+    /** Stops about ten minutes on foot from both ends; further ones when none is that near. */
+    suspend fun plan(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: Calendar? = null): List<Route> { val t0 = at?.timeInMillis ?: System.currentTimeMillis()
+        val easy = plan(fromLat, fromLon, toLat, toLon, at, 600.0)
+        return if (easy.any { TripRank.near(it.facts(t0)) }) easy else (easy + plan(fromLat, fromLon, toLat, toLon, at, 1100.0)).distinctBy { IstRail.rideKey(it) + it.leaves } }
+
+    private suspend fun plan(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: Calendar?, reach: Double): List<Route> = withContext(Dispatchers.IO) {
         if (m(fromLat, fromLon, toLat, toLon) < 600) return@withContext emptyList()
         val routes = allRoutes(); if (routes.isEmpty()) return@withContext emptyList()
-        val reach = 800.0
         val plans = ArrayList<Plan>()
         class End(val r: TRoute, val d: Int, val k: Int, val w: Double)
         val starts = ArrayList<End>(); val ends = ArrayList<End>()
@@ -396,7 +400,7 @@ object Tekulas {
             .distinctBy { p -> p.rides.joinToString("+") { it.r.line.short } }.take(8)
         // the clock: each line is caught at its next time from the timetable (a line with no timetable: about every 15 minutes)
         // from the chosen time (or now); late at night the line is caught on the next day it runs, never "no route"
-        val cal = (at?.clone() as? Calendar)?.apply { timeZone = TZ } ?: now(); val t0 = (cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)).toDouble()
+        val cal = now().apply { if (at != null) timeInMillis = at.timeInMillis }; val t0 = (cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)).toDouble()
         val dayDeps = HashMap<String, List<Int>>()
         fun depsOn(l: TLine, d: Int, day: Int): List<Int> = dayDeps.getOrPut("${l.id}/$d/$day") {
             departures(detailMem[l.id], d, (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) })
@@ -410,7 +414,8 @@ object Tekulas {
                 val off = rideS(dir, 0, rd.i)
                 detail(rd.r.line)
                 val any = (0..7).any { depsOn(rd.r.line, rd.d, it).isNotEmpty() }
-                val b = if (!any) t + 450 else (0..7).asSequence().flatMap { day -> depsOn(rd.r.line, rd.d, day).asSequence().map { day * 86400.0 + it * 60.0 + off } }
+                // no timetable: about every quarter of an hour, but not in the night
+                val b = if (!any) (t.mod(86400.0)).let { h -> if (h in 3600.0..21600.0) t - h + 21600.0 else t + 450 } else (0..7).asSequence().flatMap { day -> depsOn(rd.r.line, rd.d, day).asSequence().map { day * 86400.0 + it * 60.0 + off } }
                     .firstOrNull { it >= t } ?: return null
                 boards += b; known += any
                 t = b + rideS(dir, rd.i, rd.j)
@@ -423,13 +428,13 @@ object Tekulas {
             while (l.size < 3) { val tm = timing(p, from) ?: break; l += tm; if (!tm.known[0]) break; from = tm.board[0] + 60 - walkS(p.wa) }
             l
         }.sortedBy { it.arrive }.take(12)
-        timed.map { tm -> build(tm.p, tm.board, tm.known, t0, tm.arrive, fromLat, fromLon, toLat, toLon, cal) }
+        timed.mapNotNull { tm -> build(tm.p, tm.board, tm.known, t0, tm.arrive, fromLat, fromLon, toLat, toLon, cal) }
     }
 
     private fun kindName(k: String) = if (k == "bus") tr("Bus", "Otobüs") else tr("Minibus / dolmuş", "Minibüs / dolmuş")
 
     private suspend fun build(p: Plan, board: List<Double>, known: List<Boolean>, t0: Double, arrive: Double,
-                              fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, base: Calendar): Route {
+                              fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, base: Calendar): Route? {
         fun hm(sec: Double) = whenText(sec, base)
         // the legs in order; each step belongs to the leg it starts
         val legs = ArrayList<Leg>(); val said = ArrayList<Pair<Int, RouteStep>>()
@@ -441,6 +446,7 @@ object Tekulas {
         fun say(text: String, lat: Double, lon: Double, type: String = "turn", voice: String = text) { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0, voice) }
         val first = p.rides.first(); val fs = first.r.dir(first.d).stops[first.i]
         val w0 = walk(fromLat, fromLon, fs.lat, fs.lon, "", fs.name)
+        if ((board.firstOrNull() ?: t0) < t0 + w0.seconds - 90) return null   // the streets are longer than the straight way: it has gone by then
         say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + wtxt(w0), fromLat, fromLon, "depart",
             voice = NavVoice.t("Walk ${NavVoice.time(w0.seconds)} to ${fs.name}", "${fs.name} durağına ${NavVoice.time(w0.seconds)} yürü"))
         var t = t0
@@ -471,11 +477,13 @@ object Tekulas {
         legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
         val steps = said.map { (li, st) -> RouteStep(st.text, st.lat, st.lon, st.type, "", start[li.coerceIn(0, legs.size - 1)].coerceIn(0, maxOf(0, coords.size - 1)), voice = st.voice,
             leg = if (legs.getOrNull(li)?.let { it.mode != "walk" } == true) li else -1) } +
-            RouteStep(hm(arrive) + " · " + tr("You arrive", "Varış"), toLat, toLon, "arrive", "", maxOf(0, coords.size - 1))
+            RouteStep(hm(t + wz.seconds) + " · " + tr("You arrive", "Varış"), toLat, toLon, "arrive", "", maxOf(0, coords.size - 1))
         val metres = legs.sumOf { lg -> lg.coords.zipWithNext { u, v -> m(u[1], u[0], v[1], v[0]) }.sum() }
         // the time it takes is counted from the walk to the stop; a long wait for the first bus (at night) is not travel time
         val leave = (board.firstOrNull() ?: t0) - (legs.firstOrNull()?.seconds ?: 0.0)
-        return Route(coords, metres, arrive - maxOf(t0, leave), steps, "transit", legs)
+        val day = (base.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        // the walks as the streets really go: both ends move with them
+        return Route(coords, metres, 0.0, steps, "transit", legs).timed(day + (maxOf(t0, leave) * 1000).toLong(), day + ((t + wz.seconds) * 1000).toLong(), TZ, known.any { !it })
     }
 
     /** A line opened from elsewhere (a place card) for the transit panel to show. */
