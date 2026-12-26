@@ -117,7 +117,7 @@ object MintSession {
 object Minty {
     private val cache = HashMap<String, ImageBitmap?>()
     fun bitmap(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
-        cache.getOrPut(key) { runCatching { ctx.assets.open("minty/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+        cache.getOrPut(key) { runCatching { com.umutk.pulse.extras.store.PackAssets.open(ctx, com.umutk.pulse.extras.store.PackAssets.LINUX, "minty/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
     }
 }
 

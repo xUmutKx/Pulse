@@ -603,20 +603,21 @@ kd_maze, pz_beam, rh_beatmake
 /** VoxelCraft's script and textures: a pack (downloaded when it is first played), else an older APK's own copy. */
 internal object VoxelPack {
     const val ID = "voxelcraft"
-    fun file(c: Context, rel: String): java.io.File? {
+    /** The page with all the other games. */ const val GAMES = com.umutk.pulse.extras.store.PackAssets.GAMES
+    fun file(c: Context, rel: String, pack: String = ID): java.io.File? {
         if (rel.split('/').any { it == ".." }) return null
-        return java.io.File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), rel).takeIf { it.isFile }
+        return java.io.File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, pack), rel).takeIf { it.isFile }
     }
     /** The pack on the phone is the one this APK expects (an installed pack was never replaced before, so an old voxel.js kept running after an update). */
-    fun current(c: Context): Boolean {
-        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return true
+    fun current(c: Context, pack: String = ID): Boolean {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(pack) ?: return true
         val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return true
         return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
     }
-    fun ready(c: Context) = file(c, "voxel.js") != null && current(c)
+    fun ready(c: Context, pack: String = ID) = file(c, if (pack == ID) "voxel.js" else "mega.html", pack) != null && current(c, pack)
     /** Downloads the pack (or its newer version) unless it is already coming. */
-    fun fetch(c: Context) {
-        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
+    fun fetch(c: Context, pack: String = ID) {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(pack) ?: return
         if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) com.umutk.pulse.extras.store.StoreInstaller.download(c, m)
     }
 }
@@ -727,7 +728,7 @@ class MegaGameActivity : Activity() {
                     return VoxelPack.file(this@MegaGameActivity, path)?.let { WebResourceResponse("image/png", null, java.io.FileInputStream(it)) }
                         ?: runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf
                 if (name != "mega.html" && name != "three.min.js") return nf
-                return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
+                return runCatching { if (name.endsWith(".js")) WebResourceResponse("application/javascript", "utf-8", assets.open("mega/$name")) else WebResourceResponse("text/html", "utf-8", com.umutk.pulse.extras.store.PackAssets.open(this@MegaGameActivity, VoxelPack.GAMES, name)) }.getOrNull()
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 if (lost) { started = true; reveal() }
@@ -761,7 +762,9 @@ class MegaGameActivity : Activity() {
             progress = t; showProgress()
         }
         immersive()
-        w.loadUrl(if (lost) "https://$host/lostpath/index.html" else "https://$host/mega.html")
+        // the page of the games is not in the APK: the first game waits for it once
+        val page = if (lost) "https://$host/lostpath/index.html" else "https://$host/mega.html"
+        if (lost || VoxelPack.ready(this, VoxelPack.GAMES)) w.loadUrl(page) else fetchPack(VoxelPack.GAMES, com.umutk.pulse.tr("Games", "Oyunlar")) { w.loadUrl(page) }
     }
 
     /** Starts the game once the page has its games ready (asked again a few times while it loads). */
@@ -821,11 +824,13 @@ class MegaGameActivity : Activity() {
     }
 
     /** VoxelCraft is not downloaded yet: it is fetched at once, with no question; a quiet AMOLED screen (black, one thin bar) stands over the game until it is in, then the game starts. */
-    private fun askVoxel() { if (!isFinishing) fetchVoxel() }
+    private fun askVoxel() { if (!isFinishing) fetchPack(VoxelPack.ID, "VoxelCraft") {
+        // the page starts the game itself; a page that has no hook for it is loaded again, so it never waits on a pack that is already in
+        web?.evaluateJavascript("(function(){try{if(window.__voxelReady){window.__voxelReady();return 'y'}}catch(e){}return 'n'})()") { r -> if (r?.contains("y") != true) web?.reload() } } }
 
     private var voxelCover: android.view.View? = null
 
-    private fun fetchVoxel() {
+    private fun fetchPack(pack: String, title: String, then: () -> Unit) {
         if (voxelCover != null) return
         val dp = resources.displayMetrics.density
         val accent = Color.parseColor("#8AB4F8")
@@ -836,7 +841,7 @@ class MegaGameActivity : Activity() {
             isClickable = true
         }
         box.addView(android.widget.TextView(this).apply {
-            text = "VoxelCraft"; setTextColor(Color.WHITE); textSize = 20f
+            text = title; setTextColor(Color.WHITE); textSize = 20f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = android.view.Gravity.CENTER
         })
@@ -862,10 +867,10 @@ class MegaGameActivity : Activity() {
             setPadding((20 * dp).toInt(), (10 * dp).toInt(), (20 * dp).toInt(), (10 * dp).toInt())
         }
         box.addView(retry, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
-        val m = com.umutk.pulse.extras.store.HdWalls.fallback(VoxelPack.ID)
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(pack)
         // a stale error from an earlier try is cleared, so the first look is a fresh download
-        com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }
-        VoxelPack.fetch(this)
+        com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - pack }
+        VoxelPack.fetch(this, pack)
         val h = android.os.Handler(android.os.Looper.getMainLooper())
         var n = 0
         var lastPct = -1f
@@ -874,19 +879,18 @@ class MegaGameActivity : Activity() {
         retry.setOnClickListener {
             retry.visibility = android.view.View.GONE; bar.visibility = android.view.View.VISIBLE
             sub.text = com.umutk.pulse.tr("Downloading…", "İndiriliyor…"); n = 0; still = 0; tries = 1
-            com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }
-            VoxelPack.fetch(this)
+            com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - pack }
+            VoxelPack.fetch(this, pack)
         }
         val tick = object : Runnable {
             override fun run() {
                 if (isFinishing) return
-                if (VoxelPack.ready(this@MegaGameActivity)) {
-                    // the page starts the game itself; a page that has no hook for it is loaded again, so it never waits on a pack that is already in
-                    web?.evaluateJavascript("(function(){try{if(window.__voxelReady){window.__voxelReady();return 'y'}}catch(e){}return 'n'})()") { r -> if (r?.contains("y") != true) web?.reload() }
+                if (VoxelPack.ready(this@MegaGameActivity, pack)) {
+                    then()
                     box.animate().alpha(0f).setDuration(200).withEndAction { close() }.start(); return
                 }
-                val pct = com.umutk.pulse.extras.store.StoreInstaller.progress.value[VoxelPack.ID]
-                val err = com.umutk.pulse.extras.store.StoreInstaller.errors.value[VoxelPack.ID]
+                val pct = com.umutk.pulse.extras.store.StoreInstaller.progress.value[pack]
+                val err = com.umutk.pulse.extras.store.StoreInstaller.errors.value[pack]
                 when {
                     pct != null -> {
                         sub.text = com.umutk.pulse.tr("Downloading…", "İndiriliyor…") + " ${(pct * 100).toInt()}%"
@@ -896,18 +900,18 @@ class MegaGameActivity : Activity() {
                         if (pct == lastPct) still++ else { still = 0; lastPct = pct }
                         if (still > 80) {
                             still = 0
-                            com.umutk.pulse.extras.store.StoreInstaller.cancel(VoxelPack.ID)
-                            if (tries < 3) { tries++; h.postDelayed({ VoxelPack.fetch(this@MegaGameActivity) }, 600) }
+                            com.umutk.pulse.extras.store.StoreInstaller.cancel(pack)
+                            if (tries < 3) { tries++; h.postDelayed({ VoxelPack.fetch(this@MegaGameActivity, pack) }, 600) }
                             else { bar.visibility = android.view.View.INVISIBLE; sub.text = com.umutk.pulse.tr("The download stopped", "İndirme durdu"); retry.visibility = android.view.View.VISIBLE }
                         }
                     }
                     err != null -> {
                         // a failed try is made once more by itself, then the reason and a button show (it no longer looked like a download forever)
-                        if (tries < 2) { tries++; com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }; VoxelPack.fetch(this@MegaGameActivity) }
+                        if (tries < 2) { tries++; com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - pack }; VoxelPack.fetch(this@MegaGameActivity, pack) }
                         else if (retry.visibility != android.view.View.VISIBLE) { bar.visibility = android.view.View.INVISIBLE; sub.text = err; retry.visibility = android.view.View.VISIBLE }
                     }
                     // nothing running and not in: it is started (a try that ended without a word)
-                    m != null && retry.visibility != android.view.View.VISIBLE && n % 6 == 5 -> if (tries < 4) { tries++; VoxelPack.fetch(this@MegaGameActivity) } else { bar.visibility = android.view.View.INVISIBLE; sub.text = com.umutk.pulse.tr("Could not download", "İndirilemedi"); retry.visibility = android.view.View.VISIBLE }
+                    m != null && retry.visibility != android.view.View.VISIBLE && n % 6 == 5 -> if (tries < 4) { tries++; VoxelPack.fetch(this@MegaGameActivity, pack) } else { bar.visibility = android.view.View.INVISIBLE; sub.text = com.umutk.pulse.tr("Could not download", "İndirilemedi"); retry.visibility = android.view.View.VISIBLE }
                 }
                 // three minutes without it (no connection): said, and the window closes
                 if (retry.visibility != android.view.View.VISIBLE && ++n > 360) { close(); android.widget.Toast.makeText(this@MegaGameActivity, com.umutk.pulse.tr("No connection", "Bağlantı yok"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return }

@@ -58,7 +58,7 @@ internal object StreetCloset {
     /** Whole outfits, one of each way of dressing, for women and for men. */
     private val sets: Array<IntArray> by lazy { Array(2) { k -> val seen = HashSet<Int>(); (StreetPeople.SHOWN until StreetPeople.ALL).filter { StreetPeople.woman(it) == (k == 1) && seen.add(StreetPeople.kind(it)) }.sortedBy { if (StreetPeople.pale(it)) 0 else 1 }.toIntArray() } }
     /** [i] as they come, the build one has kept. */
-    private fun as0(i: Int, w: SWear) = SWear(StreetPeople.topOf(i).takeIf { it >= 0 } ?: 0x2F5D9E, StreetPeople.lowOf(i).takeIf { it >= 0 } ?: 0x2A2E38, 0, w.skin, 0f, tall = w.tall, weight = w.weight, muscle = w.muscle)
+    private fun as0(i: Int, w: SWear) = SWear(StreetPeople.topOf(i).takeIf { it >= 0 } ?: 0x2F5D9E, StreetPeople.lowOf(i).takeIf { it >= 0 } ?: 0x2A2E38, 0, w.skin, 0f, tall = w.tall, weight = w.weight, muscle = w.muscle, real = w.real)
     /** The clothes of [i] on whoever wears [w]. */
     private fun dressed(i: Int, w: SWear): SWear { val o = StreetPeople.spec(i)?.second ?: return w; fun z(v: Int) = v.coerceAtLeast(0); return w.copy(top = o.top.takeIf { it >= 0 } ?: w.top, low = o.low.takeIf { it >= 0 } ?: w.low, print = o.print, weave = o.weave, trim = z(o.trim), cut = z(o.cut), legs = z(o.legs), boots = z(o.boots), shoe = o.shoe, neck = z(o.neck), hat = z(o.hat), bag = z(o.bag), gem = z(o.gem), glass = z(o.glass)) }
     /** Somebody new altogether: a person with an outfit of their own, now and then an animal. */
@@ -94,7 +94,8 @@ internal object StreetCloset {
                             full("tall") { Slide({ PIcon("scale", Color.White, 20.dp) }, w.tall, .86f..1.12f, set) { put(w.copy(tall = it)) } }; full("wide") { Slide({ MapGlyph("weight", Color.White, 20.dp) }, w.weight, -.6f..1f, set) { put(w.copy(weight = it)) } }; full("strong") { Slide({ MapGlyph("muscle", Color.White, 20.dp) }, w.muscle, 0f..1f, set) { put(w.copy(muscle = it)) } } }
                         else { val l = StreetBeasts.all.filter { it.id / 20 == beast / 20 }; shots("b${beast / 20}", g, l.size, l.indexOfFirst { it.id == beast }, 1f, { kind(l[it].id) }) { SPose(0, SWear(), 0, l[it].id) } } }
                     1 -> { val l = sets[if (lady) 1 else 0]; shots("s", g, l.size, -1, .66f, { put(dressed(l[it], w)) }) { SPose(who, dressed(l[it], near), 0) } }
-                    2 -> { shots("f", g, StreetShapes.PEOPLE, if (w.face >= 0) w.face else who, 1f, { put(w.copy(face = it)) }) { SPose(who, face.copy(face = it, hat = 0, glass = 0), 1) }
+                    2 -> { shots("real", g, 2, w.real, 1f, { put(w.copy(real = it)) }) { SPose(who, face.copy(real = it, hat = 0, glass = 0), 1) }
+                        shots("f", g, StreetShapes.PEOPLE, if (w.face >= 0) w.face else who, 1f, { put(w.copy(face = it)) }) { SPose(who, face.copy(face = it, hat = 0, glass = 0), 1) }
                         shots("m", g, SWear.PAINTS, w.paint.coerceAtLeast(0), 1f, { put(w.copy(paint = it)) }) { SPose(who, face.copy(paint = it, glass = 0), 1) }
                         full("eyes") { Dots(SWear.EYES.size, SWear.EYES.indexOf(w.eyes), { put(w.copy(eyes = SWear.EYES[it])) }) { SWear.EYES[it] } }
                         full("skin") { Dots(SWear.SKINS.size, SWear.SKINS.indices.minBy { kotlin.math.abs(SWear.SKINS[it] - w.skin) }, { put(w.copy(skin = SWear.SKINS[it])) }) { shade(StreetPeople.skinOf(who), SWear.SKINS[it]) } } }

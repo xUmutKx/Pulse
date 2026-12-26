@@ -23,7 +23,7 @@ object FlatRemix {
      * The icon theme of the desktop in view: Debian's GNOME draws GNOME's own app icons and Adwaita's folders (assets/adwaita); Mint its Mint-Y; the others Flat Remix.
      * On Debian's GNOME an app GNOME has no icon of its own for keeps its own Android icon, as it would on Debian; only the distribution logos and the menu groups fall back.
      */
-    fun theme(): String = LauncherPrefs.lxStr("mix.icons", "") + "/" + LinuxMix.now()?.id + "/" + if (isDebGnome(LauncherPrefs.look)) "adwaita" else if (LauncherPrefs.look == "kali") "kali" + KaliConf.iconColour() else LauncherPrefs.look
+    fun theme(): String = (LauncherPrefs.lxStr("mix.icons", "") + "/" + LinuxMix.now()?.id + "/" + if (isDebGnome(LauncherPrefs.look)) "adwaita" else if (LauncherPrefs.look == "kali") "kali" + KaliConf.iconColour() else LauncherPrefs.look) + "/" + com.umutk.pulse.extras.store.PackAssets.came.intValue
 
     fun bitmap(ctx: Context, key: String): ImageBitmap? {
         val look = LauncherPrefs.look
@@ -40,7 +40,7 @@ object FlatRemix {
         return flat(ctx, key)
     }
     private fun coloured(ctx: Context, col: String, key: String): ImageBitmap? = synchronized(cache) {
-        cache.getOrPut("$col/$key") { runCatching { ctx.assets.open("flatremix/${col.lowercase()}/$key.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+        cache.getOrPut("$col/$key") { runCatching { com.umutk.pulse.extras.store.PackAssets.open(ctx, com.umutk.pulse.extras.store.PackAssets.LINUX, "flatremix/${col.lowercase()}/$key.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
     }
     /** The home folder in [col] ("" the blue one), for the list in Appearance. */
     internal fun sample(ctx: Context, col: String) = if (col.isEmpty()) flat(ctx, "folder") else coloured(ctx, col, "folder")
@@ -51,7 +51,7 @@ object FlatRemix {
 
     private val DISTROS = setOf("kali", "debian", "ubuntu", "linuxmint")
     private fun load(ctx: Context, dir: String, key: String): ImageBitmap? =
-        runCatching { ctx.assets.open("$dir/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+        runCatching { (if (dir == "flatremix") com.umutk.pulse.extras.store.PackAssets.open(ctx, com.umutk.pulse.extras.store.PackAssets.LINUX, "$dir/$key.png") else ctx.assets.open("$dir/$key.png")).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
 
     /** Pulse's own items, by the address the launcher opens them with. */
     private val own = mapOf(

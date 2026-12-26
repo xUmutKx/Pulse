@@ -59,6 +59,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.umutk.pulse.PIcon
+import androidx.compose.runtime.collectAsState
+import com.umutk.pulse.extras.store.StoreInstaller
+import com.umutk.pulse.extras.store.PackAssets
 import com.umutk.pulse.PSlider
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.tr
@@ -78,14 +81,22 @@ object StreetGame {
     /** Something of the game lies over its lower edge: the telephone, the wardrobe, a shop, a cupboard. Whatever stands round the game then makes room. */
     var covered by mutableStateOf(false); private set
 
+    /** The street, once its surfaces are on the phone (they come by themselves the first time); without a connection it starts bare. */
     @Composable
     fun View(from: Pair<Double, Double>) {
+        val app = LocalContext.current.applicationContext; var go by remember { mutableStateOf(PackAssets.ready(app, PackAssets.STREET)) }
+        if (go) return Street(from)
+        val done by StoreInstaller.progress.collectAsState(); LaunchedEffect(Unit) { PackAssets.fetch(app, PackAssets.STREET); var n = 0; while (!PackAssets.ready(app, PackAssets.STREET) && n < 240 && StoreInstaller.errors.value[PackAssets.STREET] == null) { delay(500); if (StoreInstaller.progress.value[PackAssets.STREET] == null) n += 4 else n++ }; go = true }
+        val p = done[PackAssets.STREET] ?: 0f; Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, color = Color.White) else CircularProgressIndicator(color = Color.White) }
+    }
+    @Composable
+    private fun Street(from: Pair<Double, Double>) {
         // the telephone can take one anywhere: the street then starts there
         var at by remember(from) { mutableStateOf(from) }; var phone by remember { mutableStateOf(false) }
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
-        val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> app.assets.open("map3d/$name").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
-        remember(at) { StreetScans.open = { runCatching { app.assets.open("map3d/scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
+        val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> PackAssets.open(app, PackAssets.STREET, name).use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
+        remember(at) { StreetHeads.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "heads.bin").use { it.readBytes() } }.getOrNull() }; StreetScans.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var shop by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, gl) {

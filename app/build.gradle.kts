@@ -130,7 +130,10 @@ android {
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
     // older processors still have the "armv8.0" build)
     // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
-    packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liblitertlm_jni.so"; excludes += listOf("**/liblitertlm_jni.so", "**/libLiteRt.so", "**/arm64-v8a/libmaplibre.so", "**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
+    // (a "pick first" rule for liblitertlm_jni.so stood before the leaving out and won: 4.7 MB of it went into every APK for nothing)
+    // joni's tables for turning one old Chinese, Japanese or Korean encoding into another: the code editor reads text that is Unicode already
+    packaging { resources { excludes += "tables/Transcoder_*" } }
+    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/liblitertlm_jni.so", "**/libLiteRt.so", "**/arm64-v8a/libmaplibre.so", "**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
     // ML Kit Translate's native part (6.8 MB packed) is left out of the free builds and downloaded on first use from Pulse's release (CtsLocalTr.Native);
     // the Google Play build keeps it inside (Play does not allow downloaded code)
     // mini carries no PRoot (a user-space root, which banking scanners look for)

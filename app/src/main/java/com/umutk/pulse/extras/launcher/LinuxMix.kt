@@ -115,7 +115,7 @@ internal object LinuxMix {
     fun off(ctx: Context) { LauncherPrefs.setLx(ctx, "mix.${LauncherPrefs.look}", ""); LauncherPrefs.setLx(ctx, "mix.icons", ""); LinuxWalls.rev++ }
 
     private val logos = HashMap<String, ImageBitmap?>()
-    fun logo(ctx: Context, id: String): ImageBitmap? = synchronized(logos) { logos.getOrPut(id) { runCatching { ctx.assets.open("kali/mix/$id.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() } }
+    fun logo(ctx: Context, id: String): ImageBitmap? = synchronized(logos) { logos.getOrPut(id) { runCatching { com.umutk.pulse.extras.store.PackAssets.open(ctx, com.umutk.pulse.extras.store.PackAssets.LINUX, "kali/mix/$id.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() } }
 
     // ---- windows
     /** A window frame of the desktop below, in the mix's own greys and colour. */

@@ -157,6 +157,13 @@ object HdWalls {
                 "3025877111f6c105fd75bdcf55e24adf9a95a30cdf0fcad03ccb9e7d6992dc36", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 120L, "2026-12-12T00:00:00Z")
             "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 560014L, "1.5.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
                 "ef8fad490c4846857a105a58d8c4ee1b0fe5fa638c31dd2bee34d8ee7ac8be19", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 121L, "2026-12-14T00:00:00Z")
+            // out of the APK to make it lighter, fetched on their first use (PackAssets); built by scripts/srcpack.py
+            "megagames" -> return ExtraModule(id, "Built-in games", "Yerleşik oyunlar", "veri", "oyun", 1410641L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "d391ec306db2bd518a782bfc2e67b61c0a687d515dfc072d47e10dcc27c0c1d6", null, null, null, null, "LicenseRef-Pulse", null, null, "Built-in games", "Yerleşik oyunlar", 121L, "2026-12-26T00:00:00Z")
+            "streetart" -> return ExtraModule(id, "Street game surfaces", "Sokak oyunu yüzeyleri", "veri", "oyun", 2128284L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "ddde9f046afbfab69dafc9a2b1478209eed33dff8c8c3cc9125fcf6b82f0a887", null, null, null, null, "CC0-1.0", null, null, "Street game surfaces", "Sokak oyunu yüzeyleri", 121L, "2026-12-26T00:00:00Z")
+            "linuxart" -> return ExtraModule(id, "Linux desktop icons", "Linux masaüstü simgeleri", "veri", "gorsel", 1615592L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "bfc3e24f90ba39cb2409b39036530156c5e186a8a0c5367ac387067af82b6887", null, null, null, null, "GPL-3.0-or-later AND CC-BY-SA-4.0", null, null, "Linux desktop icons", "Linux masaüstü simgeleri", 121L, "2026-12-26T00:00:00Z")
             else -> return null
         }
         return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.2.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,

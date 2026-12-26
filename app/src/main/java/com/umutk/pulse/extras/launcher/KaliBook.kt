@@ -35,10 +35,10 @@ internal object KaliBook {
     @Synchronized private fun load(c: Context) {
         if (read) return
         val s = ArrayList<KaliShelf>(); val e = ArrayList<KaliEntry>(); var top = ""
-        runCatching { c.assets.open("kali/tools.txt").bufferedReader().useLines { all -> all.forEach { l -> val f = l.split('\t')
+        runCatching { com.umutk.pulse.extras.store.PackAssets.open(c, com.umutk.pulse.extras.store.PackAssets.LINUX, "kali/tools.txt").bufferedReader().useLines { all -> all.forEach { l -> val f = l.split('\t')
             if (f[0] == "#" && f.size >= 6) { val d = f[1].toInt(); if (d == 0) top = f[2]; s += KaliShelf(d, f[2], f[3], f[4], f[5], top) }
             else if (f.size >= 7) e += KaliEntry(f[0], f[1], f[2], f[3].first(), f[4].toIntOrNull() ?: -1, f[5].split(','), f.drop(6).joinToString("\t")) } } }
-        shelfList = s; entryList = e; byShelf = s.map { it.id }.distinct().associateWith { id -> e.filter { id in it.shelves } }; read = true
+        shelfList = s; entryList = e; byShelf = s.map { it.id }.distinct().associateWith { id -> e.filter { id in it.shelves } }; read = e.isNotEmpty()
     }
     fun shelves(c: Context): List<KaliShelf> { load(c); return shelfList }
     fun tops(c: Context) = shelves(c).filter { it.depth == 0 }
@@ -47,7 +47,7 @@ internal object KaliBook {
     fun find(c: Context, q: String): List<KaliEntry> { load(c); val w = q.trim(); return if (w.length < 2) emptyList() else entryList.filter { it.name.contains(w, true) }.ifEmpty { entryList.filter { it.note.contains(w, true) } }.take(40) }
 
     fun picture(c: Context, i: Int): ImageBitmap? { if (i < 0) return null
-        return synchronized(cut) { cut.getOrPut(i) { val b = sheet ?: runCatching { c.assets.open("kali/tools.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()?.also { sheet = it } ?: return null
+        return synchronized(cut) { cut.getOrPut(i) { val b = sheet ?: runCatching { com.umutk.pulse.extras.store.PackAssets.open(c, com.umutk.pulse.extras.store.PackAssets.LINUX, "kali/tools.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()?.also { sheet = it } ?: return null
             val n = b.width / 48; if (i / n * 48 + 48 > b.height) return null; Bitmap.createBitmap(b, i % n * 48, i / n * 48, 48, 48).asImageBitmap() } } }
 
     /**

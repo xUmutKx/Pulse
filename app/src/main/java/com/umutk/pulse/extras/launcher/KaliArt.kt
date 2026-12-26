@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 object KaliArt {
     private val cache = HashMap<String, ImageBitmap?>()
     fun bitmap(ctx: Context, path: String): ImageBitmap? = synchronized(cache) {
-        cache.getOrPut(path) { runCatching { ctx.assets.open("kali/$path").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+        cache.getOrPut(path) { runCatching { com.umutk.pulse.extras.store.PackAssets.open(ctx, com.umutk.pulse.extras.store.PackAssets.LINUX, "kali/$path").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
     }
     /** xfwm4's Kali-Dark title bar colour and its active / inactive title text, from its themerc and title PNGs. */
     val title get() = KaliConf.title
