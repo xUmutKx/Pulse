@@ -61,7 +61,7 @@ internal object StreetUse {
 
     /** The piece before one's hands that does something; looking along [yaw]. */
     fun at(l: List<SPiece>, x: Float, y: Float, yaw: Float): SPiece? { val r = yaw * Math.PI.toFloat() / 180f; val sx = sin(r); val sy = cos(r); var best: SPiece? = null; var b = 9f
-        for (p in l) { if (sort(p.f).isEmpty()) continue; val dx = x - p.x; val dy = y - p.y; val c = cos(p.a); val s = sin(p.a); val a = dx * c + dy * s; val e = -dx * s + dy * c; val na = a.coerceIn(-p.f.w / 2, p.f.w / 2); val ne = e.coerceIn(-p.f.d / 2, p.f.d / 2); val d = hypot(a - na, e - ne); if (d > (if (p.f.way == 4) 1.3f else 1.15f)) continue
+        for (p in l) { if (sort(p.f).isEmpty()) continue; val dx = x - p.x; val dy = y - p.y; val c = cos(p.a); val s = sin(p.a); val a = dx * c + dy * s; val e = -dx * s + dy * c; val na = a.coerceIn(-p.w / 2, p.w / 2); val ne = e.coerceIn(-p.d / 2, p.d / 2); val d = hypot(a - na, e - ne); if (d > (if (p.f.way == 4) 1.3f else 1.15f)) continue
             val q = front(p.f); if (q != null && q.sort < 2 && e > q.e) continue
             // towards its nearest point
             val tx = p.x + na * c - ne * s - x; val ty = p.y + na * s + ne * c - y; val t = max(.05f, hypot(tx, ty)); val see = (tx * sx + ty * sy) / t; if (d > .3f && see < .4f) continue; val v = d + (1f - see) * .6f - (if (p.f.way == 3) .25f else 0f); if (v < b) { b = v; best = p } }

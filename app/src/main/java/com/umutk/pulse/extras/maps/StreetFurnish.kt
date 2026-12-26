@@ -19,34 +19,38 @@ internal class SFurn(val id: String, val room: Int, val en: String, val tr: Stri
     /** 0 stands on the floor, 1 lies flat on it, 2 hangs on a wall, 3 is small and stands on whatever is under it, 4 hangs from the ceiling. */ val way: Int = 0, val sits: Int = 0, val build: (SKit.(Int) -> Unit)? = null) { val name get() = tr(en, tr); /** What it costs in the game. */ val price = (full * .4f).toInt() / 5 * 5 + 5 }
 
 /** One of them in a house: its middle, turned by steps of fifteen degrees, its colour (-1 for the one it comes in). */
-internal class SPiece(val f: SFurn, var x: Float, var y: Float, var turn: Int, var tint: Int = -1) { var z = 0f; var fits = true; /** Bought but not yet paid for, or taken up from where it stood. */ var fresh = false
+internal class SPiece(val f: SFurn, var x: Float, var y: Float, var turn: Int, var tint: Int = -1) { var z = 0f; var fits = true; /** Bought but not yet paid for, or taken up from where it stood. */ var fresh = false; /** How large it is made, 1 as it comes. */ var grow = 1f; val w get() = f.w * grow; val d get() = f.d * grow; val top get() = f.top * grow
     /** A lamp: 1 when it is out. The television's channel, 4 when it is off. A radio's music, 0 when it is silent. */ var on = 0
     /** What has been put into it. */ var goods: List<String> = emptyList(); /** Its doors stand open now. */ var open = false
-    fun same() = SPiece(f, x, y, turn, tint).also { it.on = on; it.goods = goods }
+    fun same() = SPiece(f, x, y, turn, tint).also { it.on = on; it.goods = goods; it.grow = grow }
     val a get() = turn * PI.toFloat() / 12f
     /** The corner it is built in: its back side leads away from whoever looks at it. */
     fun kit(m: SMesh, q: SWalls?) = SKit(m, q, x, y, cos(a), sin(a), z)
     val col get() = if (tint >= 0) tint else f.c }
 
 internal object StreetFurnish {
-    val ROOMS get() = listOf(tr("Living room", "Oturma odası"), tr("Bedroom", "Yatak odası"), tr("Dining and kitchen", "Yemek ve mutfak"), tr("Storage", "Dolap ve raf"), tr("Light", "Işık"), tr("Rugs and walls", "Halı ve duvar"), tr("Plants and small things", "Bitki ve küçük eşya"), tr("Play and music", "Oyun ve müzik"))
+    val ROOMS get() = listOf(tr("Living room", "Oturma odası"), tr("Bedroom", "Yatak odası"), tr("Dining and kitchen", "Yemek ve mutfak"), tr("Storage", "Dolap ve raf"), tr("Light", "Işık"), tr("Rugs and walls", "Halı ve duvar"), tr("Plants and small things", "Bitki ve küçük eşya"), tr("Play and music", "Oyun ve müzik"), tr("Bath", "Banyo"))
     val TINTS = intArrayOf(-1, 0xF4F1EA, 0xD8C6A6, 0xB9966A, 0x6A4630, 0x2B2D31, 0x8A9096, 0xB3392F, 0xD8772E, 0xE3B23C, 0x5E7F4E, 0x2F5D50, 0x4E8FA8, 0x2C4A78, 0x7A5A98, 0xD98FA0)
+    /** What the walls, the floors and the curtains can be made of. */
+    val WALLS = listOf(Triple(0xF6F5F1, K.PLASTER, 255), Triple(0xE6DCC8, K.PLASTER, 255), Triple(0xBFC9BE, K.PLASTER, 255), Triple(0x7F9A8A, K.PLASTER, 255), Triple(0x2F4A44, K.PLASTER, 255), Triple(0xA9BFD0, K.PLASTER, 255), Triple(0x2E3F5C, K.PLASTER, 255), Triple(0xE3BFB8, K.PLASTER, 255), Triple(0xB4553A, K.PLASTER, 255), Triple(0xE0B45A, K.PLASTER, 255), Triple(0x8A7A9A, K.PLASTER, 255), Triple(0x34373C, K.PLASTER, 255), Triple(0xA9583F, K.BRICK, 255), Triple(0xDAD4CA, K.BRICK, 255), Triple(0xB98A5A, K.WOOD, 255), Triple(0x5A3A24, K.WOOD, 255), Triple(0xE4D4B0, K.PAPER, 2), Triple(0xCFC0A8, K.PAPER, 1), Triple(0xE4C890, K.PAPER, 4), Triple(0xCFC4B0, K.PAPER, 5), Triple(0x8FA8A0, K.PAPER, 3))
+    val FLOORS = listOf(0xD8BC94 to K.BOARDS, 0xE6D8BE to K.BOARDS, 0xA87848 to K.BOARDS, 0x6A4630 to K.BOARDS, 0x8E8A84 to K.BOARDS, 0xE8E6E0 to K.TILES, 0x4A4E54 to K.TILES, 0xB8674A to K.TILES, 0x7FA0A8 to K.TILES, 0xD6CEBE to K.MARBLE, 0x5A6A64 to K.MARBLE, 0x8E8C88 to K.PLASTER)
+    val DRAPES = intArrayOf(0xF7F5EE, 0xD8C8A8, 0x9A9EA4, 0x2B2D31, 0x9A4038, 0xC98A3A, 0x5E7F6E, 0x3E6A8A, 0x2C3A5E, 0xD98FA0, 0x7A5A98)
     private fun sh(c: Int, f: Float) = StreetWorld.shade(c, f)
     private const val OAK = 0xC49A66; private const val DARK = 0x24272B
 
-    private fun SKit.legs(sa: Float, se: Float, h: Float, c: Int, t: Float = .045f) { for (a in floatArrayOf(-1f, 1f)) for (e in floatArrayOf(-1f, 1f)) item(a * (sa / 2 - t), e * (se / 2 - t), t, t, 0f, h, c, K.WOOD) }
+    internal fun SKit.legs(sa: Float, se: Float, h: Float, c: Int, t: Float = .045f) { for (a in floatArrayOf(-1f, 1f)) for (e in floatArrayOf(-1f, 1f)) item(a * (sa / 2 - t), e * (se / 2 - t), t, t, 0f, h, c, K.WOOD) }
     /** A sofa of soft blocks: [n] seats, arms or none, on low feet. */
-    private fun SKit.couch(l: Float, d: Float, n: Int, c: Int, arm: Float, back: Float) { item(0f, 0f, l, d, .1f, .28f, c, K.CLOTH); box(0f, d / 2 - .1f, l, .2f, .1f, back, c, K.CLOTH); legs(l - .1f, d - .1f, .1f, 0x3A2A1E)
+    internal fun SKit.couch(l: Float, d: Float, n: Int, c: Int, arm: Float, back: Float) { item(0f, 0f, l, d, .1f, .28f, c, K.CLOTH); box(0f, d / 2 - .1f, l, .2f, .1f, back, c, K.CLOTH); legs(l - .1f, d - .1f, .1f, 0x3A2A1E)
         val cw = (l - arm * 2) / n; for (i in 0 until n) { val a = -l / 2 + arm + cw * (i + .5f); box(a, -.09f, cw - .02f, d - .24f, .28f, .45f, sh(c, 1.08f), K.CLOTH); box(a, d / 2 - .27f, cw - .03f, .16f, .45f, back - .03f, sh(c, 1.05f), K.CLOTH) }
         if (arm > 0f) for (o in floatArrayOf(-1f, 1f)) box(o * (l / 2 - arm / 2), 0f, arm, d, .1f, .6f, sh(c, .97f), K.CLOTH) }
-    private fun SKit.doors(l: Float, n: Int, f: Float, z0: Float, z1: Float, c: Int) { for (i in 0 until n) { val a = -l / 2 + l * (i + .5f) / n; face(a - l / n / 2 + .012f, a + l / n / 2 - .012f, f, z0, z1, sh(c, 1.07f), K.WOOD); item(a + (if (i % 2 == 0) 1 else -1) * (l / n / 2 - .05f), f - .012f, .015f, .02f, (z0 + z1) / 2 - .07f, (z0 + z1) / 2 + .07f, 0xB8BCC0, K.PANEL) } }
-    private fun SKit.drawers(l: Float, rows: Int, cols: Int, f: Float, z0: Float, z1: Float, c: Int) { val h = (z1 - z0) / rows; for (r in 0 until rows) for (i in 0 until cols) { val a = -l / 2 + l * (i + .5f) / cols; face(a - l / cols / 2 + .012f, a + l / cols / 2 - .012f, f, z0 + r * h + .01f, z0 + r * h + h - .01f, sh(c, 1.07f), K.WOOD); item(a, f - .012f, .12f, .02f, z0 + r * h + h * .5f, z0 + r * h + h * .5f + .015f, 0xB8BCC0, K.PANEL) } }
-    private fun SKit.bedding(l: Float, w: Float, c: Int, wood: Int, head: Float) { box(0f, 0f, w, l, .1f, .3f, wood, K.WOOD); legs(w, l, .1f, sh(wood, .8f), .06f); box(0f, -.02f, w - .04f, l - .08f, .3f, .5f, 0xF7F5F0, K.CLOTH); box(0f, -.28f, w + .02f, l - .62f, .36f, .56f, c, K.CLOTH); box(0f, l / 2 - .7f, w + .03f, .2f, .5f, .585f, sh(c, 1.25f), K.CLOTH); box(0f, l / 2 - .03f, w + .04f, .06f, 0f, head, wood, K.WOOD)
+    internal fun SKit.doors(l: Float, n: Int, f: Float, z0: Float, z1: Float, c: Int) { for (i in 0 until n) { val a = -l / 2 + l * (i + .5f) / n; face(a - l / n / 2 + .012f, a + l / n / 2 - .012f, f, z0, z1, sh(c, 1.07f), K.WOOD); item(a + (if (i % 2 == 0) 1 else -1) * (l / n / 2 - .05f), f - .012f, .015f, .02f, (z0 + z1) / 2 - .07f, (z0 + z1) / 2 + .07f, 0xB8BCC0, K.PANEL) } }
+    internal fun SKit.drawers(l: Float, rows: Int, cols: Int, f: Float, z0: Float, z1: Float, c: Int) { val h = (z1 - z0) / rows; for (r in 0 until rows) for (i in 0 until cols) { val a = -l / 2 + l * (i + .5f) / cols; face(a - l / cols / 2 + .012f, a + l / cols / 2 - .012f, f, z0 + r * h + .01f, z0 + r * h + h - .01f, sh(c, 1.07f), K.WOOD); item(a, f - .012f, .12f, .02f, z0 + r * h + h * .5f, z0 + r * h + h * .5f + .015f, 0xB8BCC0, K.PANEL) } }
+    internal fun SKit.bedding(l: Float, w: Float, c: Int, wood: Int, head: Float) { box(0f, 0f, w, l, .1f, .3f, wood, K.WOOD); legs(w, l, .1f, sh(wood, .8f), .06f); box(0f, -.02f, w - .04f, l - .08f, .3f, .5f, 0xF7F5F0, K.CLOTH); box(0f, -.28f, w + .02f, l - .62f, .36f, .56f, c, K.CLOTH); box(0f, l / 2 - .7f, w + .03f, .2f, .5f, .585f, sh(c, 1.25f), K.CLOTH); box(0f, l / 2 - .03f, w + .04f, .06f, 0f, head, wood, K.WOOD)
         for (a in if (w > 1.3f) floatArrayOf(-w / 4, w / 4) else floatArrayOf(0f)) { box(a, l / 2 - .32f, min(.62f, w - .16f), .36f, .5f, .6f, 0xFFFFFF, K.CLOTH) } }
-    private fun SKit.flat(w: Float, d: Float, c: Int, k: Float, z: Float = .013f) = top(-w / 2, w / 2, -d / 2, d / 2, z, c, k)
-    private fun SKit.round(r: Float, c: Int, k: Float, z: Float = .013f) { val n = 28; for (i in 0 until n) { val p = i * 2 * PI.toFloat() / n; val s = (i + 1) * 2 * PI.toFloat() / n; m.v(x(0f, 0f), y(0f, 0f), this.z + z, 0f, 0f, 1f, c, .5f, .5f, k); m.v(x(cos(p) * r, sin(p) * r), y(cos(p) * r, sin(p) * r), this.z + z, 0f, 0f, 1f, c, .5f + cos(p) / 2, .5f + sin(p) / 2, k); m.v(x(cos(s) * r, sin(s) * r), y(cos(s) * r, sin(s) * r), this.z + z, 0f, 0f, 1f, c, .5f + cos(s) / 2, .5f + sin(s) / 2, k) } }
+    internal fun SKit.flat(w: Float, d: Float, c: Int, k: Float, z: Float = .013f) = top(-w / 2, w / 2, -d / 2, d / 2, z, c, k)
+    internal fun SKit.round(r: Float, c: Int, k: Float, z: Float = .013f) { val n = 28; for (i in 0 until n) { val p = i * 2 * PI.toFloat() / n; val s = (i + 1) * 2 * PI.toFloat() / n; m.v(x(0f, 0f), y(0f, 0f), this.z + z, 0f, 0f, 1f, c, .5f, .5f, k); m.v(x(cos(p) * r, sin(p) * r), y(cos(p) * r, sin(p) * r), this.z + z, 0f, 0f, 1f, c, .5f + cos(p) / 2, .5f + sin(p) / 2, k); m.v(x(cos(s) * r, sin(s) * r), y(cos(s) * r, sin(s) * r), this.z + z, 0f, 0f, 1f, c, .5f + cos(s) / 2, .5f + sin(s) / 2, k) } }
     /** A picture of soft shapes, never the same for two colours. */
-    private fun SKit.art(w: Float, h: Float, c: Int, sort: Int) { box(0f, 0f, w, .03f, 0f, h, DARK, K.WOOD); val f = -.017f; face(-w / 2 + .03f, w / 2 - .03f, f, .03f, h - .03f, 0xF3EEE2, K.PAPER)
+    internal fun SKit.art(w: Float, h: Float, c: Int, sort: Int) { box(0f, 0f, w, .03f, 0f, h, DARK, K.WOOD); val f = -.017f; face(-w / 2 + .03f, w / 2 - .03f, f, .03f, h - .03f, 0xF3EEE2, K.PAPER)
         when (sort) { 0 -> { face(-w / 2 + .03f, w / 2 - .03f, f - .001f, .03f, h * .38f, sh(c, .75f)); face(-w / 2 + .03f, w / 2 - .03f, f - .002f, h * .38f, h * .5f, sh(c, 1.15f)); disc(w * .18f, f - .003f, h * .7f, min(w, h) * .11f, 0xE8A33A, 0f, 20) }
             1 -> { disc(-w * .12f, f - .001f, h * .58f, min(w, h) * .24f, c, 0f, 24); disc(w * .16f, f - .002f, h * .4f, min(w, h) * .17f, 0xE3B23C, 0f, 24); face(-w * .3f, w * .3f, f - .003f, h * .2f, h * .23f, DARK) }
             else -> for (i in 0 until 6) face(-w / 2 + .05f + i * (w - .1f) / 6, -w / 2 + .05f + (i + 1) * (w - .1f) / 6 - .008f, f - .001f, .06f, .06f + (h - .14f) * (.3f + (i * 37 % 60) / 90f), sh(c, .7f + i * .11f)) } }
@@ -145,32 +149,33 @@ lamp 4 Table lamp|Masa lambası 90;turk 4 Mosaic lamp|Mozaik lamba 170;trophy 6 
             o += SFurn("s_$id", r, nm.substringBefore('|'), nm.substringAfter('|'), price, StreetScans.wide(id), StreetScans.deep(id), StreetScans.high(id), 0xFFFFFF, id, if (id.startsWith("sofa") || id == "daybed" || id == "bed1") 0f else top, if (id in low) 3 else 0, when (id) { "sofa1", "sofa2", "daybed" -> 2; "sofa3" -> 3; "arm1", "arm2", "arm3", "arm4", "chair1", "chair3", "monobloc", "barber", "stool" -> 1; else -> 0 }) { c -> StreetScans.put(this, id, 0f, 0f, 0f, c) } }
         for (l in GOODS.split('\n', ';')) { val p = l.trim(); val id = p.substringBefore(' '); val q = p.split(' '); val key = when (id) { "case2" -> "toolbox"; "books" -> "oldbook"; else -> id }; if (!StreetGoods.has(key)) continue; val g = StreetGoods.of(key); val nm = q.subList(2, q.size - 1).joinToString(" ")
             o += SFurn("g_$id", q[1].toInt(), nm.substringBefore('|'), nm.substringAfter('|'), q.last().toInt(), g.w, g.d, g.h, g.cols[0], key, if (id in setOf("fridge", "washer", "stove", "chest", "tank", "amp")) g.h else 0f, if (id in BIG) 0 else 3) { c -> StreetGoods.put(this, SGood(g.shape, g.w, g.d, g.h, intArrayOf(c, sh(c, .8f), sh(c, 1.15f)), g.id), 0f, 0f, 0f, 0) } }
-        o }
+        StreetFurnishMore.list(o); o }
     private val byId by lazy { all.associateBy { it.id } }
     fun of(id: String) = byId[id]
 
     /** One piece built where it stands. */
-    fun build(p: SPiece, m: SMesh, q: SWalls?) { val k = p.kit(m, q); val from = m.n; p.f.build?.invoke(k, p.col); StreetUse.change(p, m, from); if (q != null && (p.f.way == 0 || p.f.way == 3 && p.z < .05f && p.f.h > .3f)) k.stop(0f, 0f, max(.1f, p.f.w - .04f), max(.1f, p.f.d - .04f)) }
+    fun build(p: SPiece, m: SMesh, q: SWalls?) { val k = p.kit(m, q); val from = m.n; p.f.build?.invoke(k, p.col); StreetUse.change(p, m, from); if (p.grow != 1f) { val a = m.a; var o = from; while (o < m.n) { a[o] = (p.x + (Float.fromBits(a[o]) - p.x) * p.grow).toRawBits(); a[o + 1] = (p.y + (Float.fromBits(a[o + 1]) - p.y) * p.grow).toRawBits(); a[o + 2] = (p.z + (Float.fromBits(a[o + 2]) - p.z) * p.grow).toRawBits(); o += SMesh.STRIDE } }
+        if (q != null && (p.f.way == 0 || p.f.way == 3 && p.z < .05f && p.f.h > .3f)) k.stop(0f, 0f, max(.1f, p.w - .04f), max(.1f, p.d - .04f)) }
     /** All of a house's own pieces put into the room, and where one may sit on them. */
-    fun fill(r: SRoom, l: List<SPiece>) { for (p in l) { settle(r, p, l); build(p, r.mesh, r.walls); val n = p.f.sits; for (i in 0 until n) { val k = p.kit(r.mesh, null); val w = p.f.w - (if (n > 1) .4f else 0f); val a = -w / 2 + w * (i + .5f) / n; val e = p.f.d * -.06f + (if (p.f.id == "corner") .39f else 0f); r.seats = r.seats + SSpot(k.x(a, e), k.y(a, e), Math.toDegrees(kotlin.math.atan2(-k.ix, -k.iy).toDouble()).toFloat(), 1) }
-        if (p.f.room == 1 && p.f.d > 1.9f) r.beds = r.beds + floatArrayOf(p.x, p.y) } }
+    fun fill(r: SRoom, l: List<SPiece>) { for (p in l) { settle(r, p, l); build(p, r.mesh, r.walls); val n = p.f.sits; for (i in 0 until n) { val k = p.kit(r.mesh, null); val w = p.w - (if (n > 1) .4f else 0f); val a = -w / 2 + w * (i + .5f) / n; val e = p.d * -.06f + (if (p.f.id == "corner") .39f else 0f); r.seats = r.seats + SSpot(k.x(a, e), k.y(a, e), Math.toDegrees(kotlin.math.atan2(-k.ix, -k.iy).toDouble()).toFloat(), 1) }
+        if (p.f.room == 1 && p.f.d > 1.9f && p.f.w > .8f) r.beds = r.beds + floatArrayOf(p.x, p.y) } }
 
     /** How high it stands: on the floor, on what is under it, at the height of the eyes, under the ceiling. */
-    private fun settle(r: SRoom, p: SPiece, l: List<SPiece>) { p.z = when (p.f.way) { 2 -> if (p.f.id == "strip") r.high - .22f else if (p.f.id == "wshelf") 1.4f else max(.9f, min(1.62f, r.high - .4f) - p.f.h / 2); 4 -> r.high - .6f
-            3 -> l.filter { it !== p && it.f.top > 0f && inside(it, p.x, p.y) }.maxOfOrNull { it.f.top } ?: 0f; else -> 0f } }
-    private fun inside(b: SPiece, x: Float, y: Float): Boolean { val dx = x - b.x; val dy = y - b.y; val c = cos(b.a); val s = sin(b.a); return abs(dx * c + dy * s) < b.f.w / 2 && abs(-dx * s + dy * c) < b.f.d / 2 }
+    private fun settle(r: SRoom, p: SPiece, l: List<SPiece>) { p.z = when (p.f.way) { 2 -> if (p.f.id == "strip") r.high - .22f else if (p.f.id == "wshelf") 1.4f else max(.9f, min(1.62f, r.high - .4f) - p.f.h * p.grow / 2); 4 -> r.high - .6f
+            3 -> l.filter { it !== p && it.top > 0f && inside(it, p.x, p.y) }.maxOfOrNull { it.top } ?: 0f; else -> 0f } }
+    private fun inside(b: SPiece, x: Float, y: Float): Boolean { val dx = x - b.x; val dy = y - b.y; val c = cos(b.a); val s = sin(b.a); return abs(dx * c + dy * s) < b.w / 2 && abs(-dx * s + dy * c) < b.d / 2 }
 
     /** Puts the piece that is carried before whoever stands at [x],[y] and looks along [yaw]: on the wall there, or on the floor with its back to a wall that is close. */
     fun carry(r: SRoom, p: SPiece, l: List<SPiece>, x: Float, y: Float, yaw: Float) { val a = yaw * PI.toFloat() / 180f; val dx = sin(a); val dy = cos(a)
         if (p.f.way == 2) { val h = ray(r, x, y, dx, dy, 9f); if (h == null) { p.fits = false; return }; p.x = x + dx * h[0] + h[1] * .03f; p.y = y + dy * h[0] + h[2] * .03f; val g = Math.toDegrees(kotlin.math.atan2(h[1], -h[2]).toDouble()).toFloat(); p.turn = Math.floorMod(Math.round(g / 15f), 24); settle(r, p, l)
             // whole on its wall, over no doorway
-            val c = cos(p.a); val s = sin(p.a); p.fits = floatArrayOf(-1f, 1f).all { e -> val px = p.x + c * p.f.w / 2 * e + h[1] * .2f; val py = p.y + s * p.f.w / 2 * e + h[2] * .2f; val b = ray(r, px, py, -h[1], -h[2], .4f); b != null }; return }
-        val reach = (if (p.f.way == 3) .85f else .75f + hypot(p.f.w, p.f.d) / 2); val wall = ray(r, x, y, dx, dy, reach + 1f)?.get(0) ?: 99f; p.fits = false; var t = min(reach, wall - .02f)
+            val c = cos(p.a); val s = sin(p.a); p.fits = floatArrayOf(-1f, 1f).all { e -> val px = p.x + c * p.w / 2 * e + h[1] * .2f; val py = p.y + s * p.w / 2 * e + h[2] * .2f; val b = ray(r, px, py, -h[1], -h[2], .4f); b != null }; return }
+        val reach = (if (p.f.way == 3) .85f else .75f + hypot(p.w, p.d) / 2); val wall = ray(r, x, y, dx, dy, reach + 1f)?.get(0) ?: 99f; p.fits = false; var t = min(reach, wall - .02f)
         while (t > .3f) { p.x = x + dx * t; p.y = y + dy * t; if (p.f.way == 0) lean(r, p); if (fits(r, p)) { p.fits = true; break }; t -= .06f }
         if (p.fits && p.f.way == 0 && inside(p, x, y)) p.fits = false; settle(r, p, l) }
     /** With its back to the wall when that is nearly there. */
-    private fun lean(r: SRoom, p: SPiece) { val bx = -sin(p.a); val by = cos(p.a); val h = ray(r, p.x, p.y, bx, by, p.f.d / 2 + .45f) ?: return; val m = h[0] - p.f.d / 2 - .03f; p.x += bx * m; p.y += by * m }
-    private fun fits(r: SRoom, p: SPiece): Boolean { val c = cos(p.a); val s = sin(p.a); val hw = p.f.w / 2 - .02f; val hd = p.f.d / 2 - .02f
+    private fun lean(r: SRoom, p: SPiece) { val bx = -sin(p.a); val by = cos(p.a); val h = ray(r, p.x, p.y, bx, by, p.d / 2 + .45f) ?: return; val m = h[0] - p.d / 2 - .03f; p.x += bx * m; p.y += by * m }
+    private fun fits(r: SRoom, p: SPiece): Boolean { val c = cos(p.a); val s = sin(p.a); val hw = p.w / 2 - .02f; val hd = p.d / 2 - .02f
         for (i in -1..1 step 2) for (j in -1..1 step 2) { val x = p.x + c * hw * i - s * hd * j; val y = p.y + s * hw * i + c * hd * j; if (x < .03f || y < .03f || x > r.w - .03f || y > r.d - .03f) return false }
         if (p.f.way == 1 || p.f.way == 4) return true
         // the way in and the lift stay free
@@ -204,9 +209,10 @@ lamp 4 Table lamp|Masa lambası 90;turk 4 Mosaic lamp|Mozaik lamba 170;trophy 6 
 
 /** What stands in the player's own houses, floor by floor, kept on the phone. */
 internal class SHouse(private val sp: android.content.SharedPreferences) {
-    class Rooms(var bare: Boolean, val l: ArrayList<SPiece>)
+    class Rooms(var bare: Boolean, val l: ArrayList<SPiece>) { /** The walls, the wall of another colour, the floor and the curtains; -1 as the house came. */ val look = intArrayOf(-1, -1, -1, -1); val plain get() = look.all { it < 0 } }
+    /** The way the last piece was turned; the next one comes turned so too. -1 none yet. */ var faced = sp.getInt("sg_faced", -1); set(v) { if (v != field) { field = v; sp.edit().putInt("sg_faced", v).apply() } }
     private val all = HashMap<String, Rooms>(); /** Counts every change. */ var stamp by mutableIntStateOf(0); private set
-    init { runCatching { val o = JSONObject(sp.getString("sg_decor", "{}") ?: "{}"); for (k in o.keys()) { val j = o.getJSONObject(k); val a = j.getJSONArray("p"); val l = ArrayList<SPiece>(); for (i in 0 until a.length()) { val q = a.getJSONArray(i); l += SPiece(StreetFurnish.of(q.getString(0)) ?: continue, q.getDouble(1).toFloat(), q.getDouble(2).toFloat(), q.getInt(3), q.getInt(4)).also { p -> p.on = q.optInt(5); q.optJSONArray(6)?.let { g -> p.goods = List(g.length()) { g.getString(it) } } } }; all[k] = Rooms(j.optBoolean("b"), l) } } }
+    init { runCatching { val o = JSONObject(sp.getString("sg_decor", "{}") ?: "{}"); for (k in o.keys()) { val j = o.getJSONObject(k); val a = j.getJSONArray("p"); val l = ArrayList<SPiece>(); for (i in 0 until a.length()) { val q = a.getJSONArray(i); l += SPiece(StreetFurnish.of(q.getString(0)) ?: continue, q.getDouble(1).toFloat(), q.getDouble(2).toFloat(), q.getInt(3), q.getInt(4)).also { p -> p.on = q.optInt(5); q.optJSONArray(6)?.let { g -> p.goods = List(g.length()) { g.getString(it) } }; p.grow = q.optDouble(7, 1.0).toFloat() } }; all[k] = Rooms(j.optBoolean("b"), l).also { r -> j.optJSONArray("k")?.let { q -> for (i in 0..3) r.look[i] = q.optInt(i, -1) } } } } }
     fun of(k: String) = all.getOrPut(k) { Rooms(false, ArrayList()) }
-    fun keep() { stamp++; val o = JSONObject(); for ((k, r) in all) if (r.bare || r.l.isNotEmpty()) o.put(k, JSONObject().put("b", r.bare).put("p", JSONArray().apply { for (p in r.l) put(JSONArray().put(p.f.id).put(p.x.toDouble()).put(p.y.toDouble()).put(p.turn).put(p.tint).put(p.on).put(JSONArray(p.goods))) })); sp.edit().putString("sg_decor", o.toString()).apply() }
+    fun keep() { stamp++; val o = JSONObject(); for ((k, r) in all) if (r.bare || r.l.isNotEmpty() || !r.plain) o.put(k, JSONObject().put("b", r.bare).put("k", JSONArray(r.look.toList())).put("p", JSONArray().apply { for (p in r.l) put(JSONArray().put(p.f.id).put(p.x.toDouble()).put(p.y.toDouble()).put(p.turn).put(p.tint).put(p.on).put(JSONArray(p.goods)).put(p.grow.toDouble())) })); sp.edit().putString("sg_decor", o.toString()).apply() }
 }
