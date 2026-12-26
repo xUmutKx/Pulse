@@ -1,5 +1,16 @@
 package com.umutk.pulse.extras.ytx
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
@@ -89,21 +100,44 @@ internal fun ChapterLabel(state: PlayerState, modifier: Modifier = Modifier, col
     }
 }
 
-/** The chapters, from the bottom of the screen, pure black like the sheet of the qualities. */
+/** The chapters, pure black: from the bottom of an upright screen, as the comments come; on a screen lying on its side a panel along the right edge, the video in view beside it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChaptersDialog(state: PlayerState, onDismiss: () -> Unit) {
-    val list = state.details?.chapters.orEmpty()
+    val list = state.details?.chapters.orEmpty(); val conf = LocalConfiguration.current
+    @Composable fun Head(close: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Chapters", "Bölümler"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        Text("${list.size}", color = Color(0xFF9A9A9E), fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1E)).clickable(onClick = close), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) }
+    }
+    if (conf.screenWidthDp > conf.screenHeightDp) { ChaptersSide(onDismiss) { close -> Head(close); ChapterRows(state, list, close) }; return }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.Black, contentColor = Color.White, sheetMaxWidth = 520.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), scrimColor = Color.Black.copy(alpha = .35f),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), scrimColor = Color.Black.copy(alpha = .35f), tonalElevation = 0.dp,
         dragHandle = { Box(Modifier.padding(vertical = 8.dp).size(36.dp, 4.dp).clip(CircleShape).background(Color(0xFF4A4A4E))) }) {
-        Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .56f).dp).padding(start = 16.dp, end = 12.dp, bottom = 12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Chapters", "Bölümler"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Text("${list.size}", color = Color(0xFF9A9A9E), fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1E)).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) }
-            }
-            ChapterRows(state, list, onDismiss)
+        Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * .56f).dp).padding(start = 16.dp, end = 12.dp, bottom = 12.dp)) { Head(onDismiss); ChapterRows(state, list, onDismiss) }
+    }
+}
+
+/** A black panel that slides in along the right edge of the screen, as tall as the screen; a touch beside it, Back or a pull to the right sends it away. */
+@Composable
+private fun ChaptersSide(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismiss, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current; val scope = androidx.compose.runtime.rememberCoroutineScope(); val off = remember { androidx.compose.animation.core.Animatable(1f) }
+        androidx.compose.runtime.DisposableEffect(view) {
+            // the video beside it stays as bright as it was, and full screen stays full screen
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> w.setDimAmount(0f); w.setWindowAnimations(0)
+                androidx.core.view.WindowCompat.getInsetsController(w, view).apply { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) } }
+            onDispose { }
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { off.animateTo(0f, androidx.compose.animation.core.tween(220)) }
+        var leaving by remember { mutableStateOf(false) }
+        fun close() { if (!leaving) { leaving = true; scope.launch { off.animateTo(1f, androidx.compose.animation.core.tween(170)); onDismiss() } } }
+        androidx.activity.compose.BackHandler { close() }
+        Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { close() }, contentAlignment = Alignment.CenterEnd) {
+            Column(Modifier.fillMaxHeight().widthIn(max = 360.dp).fillMaxWidth(.46f).graphicsLayer { translationX = off.value * size.width }.clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)).background(Color.Black)
+                .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { if (off.value > .28f) close() else scope.launch { off.animateTo(0f) } }, onDragCancel = { scope.launch { off.animateTo(0f) } }) { c, d -> c.consume(); scope.launch { off.snapTo((off.value + d / size.width).coerceIn(0f, 1f)) } } }
+                .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { }
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End)).padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) { content(::close) }
         }
     }
 }
