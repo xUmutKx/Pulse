@@ -117,8 +117,8 @@ fn shade(v: VOut) -> vec3<f32> {
     if (g.room.w > 0.5) { let h = normalize(normalize(vec3<f32>(-0.35, 0.55, 0.75)) + vd); c = c + vec3<f32>(pow(max(dot(n, h), 0.0), 48.0) * 0.18); }
     else { c = c + studio(r) * gloss; }
     // the console's own light once the disc is in
-    let dc = v.world - vec3<f32>(0.0, -0.45, 1.75);
-    return c + g.accent.rgb * g.time.w * 0.16 * exp(-dot(dc, dc) * 1.1);
+    let dc = v.world - vec3<f32>(0.0, -0.55, 2.0);
+    return c + vec3<f32>(0.10, 0.40, 1.0) * g.time.w * 0.05 * exp(-dot(dc, dc) * 1.1);
 }
 
 @fragment

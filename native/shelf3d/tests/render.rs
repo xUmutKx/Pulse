@@ -53,6 +53,8 @@ fn render_png() {
     if let Ok(r) = std::env::var("ROOM") { let v: Vec<u8> = r.split(',').map(|x| x.parse().unwrap()).collect(); shelf.set_room(Room { back: v[0], shelf: v[1], light: v[2], stand: v[3], lite: v[4] != 0, ..Room::default() }); for _ in 0..60 { shelf.update(0.016); } }
     if let Ok(n) = std::env::var("OPEN") { shelf.open_case(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
     if let Ok(n) = std::env::var("LAUNCH") { shelf.start_launch(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
+    // another game after one that was started: its disc comes out first
+    if let Ok(n) = std::env::var("NEXT") { for _ in 0..200 { shelf.update(0.016); } shelf.cancel_launch(); for _ in 0..90 { shelf.update(0.016); } shelf.select(2); for _ in 0..90 { shelf.update(0.016); } shelf.open_case(); for _ in 0..90 { shelf.update(0.016); } shelf.start_launch(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
     if let Ok(d) = std::env::var("SPIN") { shelf.rotate(d.parse().unwrap()); for _ in 0..60 { shelf.update(0.016); } }
     let tex = dev.create_texture(&wgpu::TextureDescriptor { label: None, size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: fmt, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[] });
     let view = tex.create_view(&Default::default());

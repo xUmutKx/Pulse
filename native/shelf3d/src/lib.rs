@@ -93,6 +93,9 @@ pub struct Shelf {
     open: f32,
     insert: f32,
     opened: bool,
+    /// The game whose disc stayed in the console, and how far it has come out again (it leaves before another goes in).
+    inside: Option<usize>,
+    eject: f32,
 }
 
 fn mip_chain(data: &[u8], w: u32, h: u32) -> Vec<(Vec<u8>, u32, u32)> {
@@ -179,7 +182,7 @@ impl Shelf {
         };
         let mut s = Shelf {
             device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, p_glass, pl, shader, samples, smooth, room: Room::default(), stand: 1.0, stand_from: 0, vbuf, vcap,
-            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false,
+            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false, inside: None, eject: 0.0,
         };
         s.resize(w, h);
         s
@@ -234,7 +237,7 @@ impl Shelf {
     }
 
     pub fn set_games(&mut self, games: Vec<GameBox>) {
-        self.boxes = Vec::new();
+        self.boxes = Vec::new(); self.inside = None; self.eject = 0.0;
         self.set_count(games.len());
         for (i, g) in games.into_iter().enumerate() { self.set_box(i, g); }
         self.intro = 0.0;
@@ -242,6 +245,7 @@ impl Shelf {
 
     /// The number of boxes on the shelf; boxes whose pictures are not loaded stand as plain grey ones.
     pub fn set_count(&mut self, n: usize) {
+        self.inside = None; self.eject = 0.0;
         self.boxes.truncate(n);
         while self.boxes.len() < n { self.boxes.push(None); }
         let max = n.saturating_sub(1) as f32;
@@ -282,7 +286,7 @@ impl Shelf {
         self.flip_to = if back { 1.0 } else { 0.0 };
     }
     pub fn start_launch(&mut self) { self.launching = true; self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
-    pub fn cancel_launch(&mut self) { self.launching = false; self.opened = false; }
+    pub fn cancel_launch(&mut self) { if self.insert > IN_SLOT { self.inside = Some(self.selected()); self.insert = 0.0; } self.eject = 0.0; self.launching = false; self.opened = false; }
     /** First press: the chosen box comes out alone and its case opens; the next press puts the disc in. */
     pub fn open_case(&mut self) { self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
     pub fn close_case(&mut self) { if !self.launching { self.opened = false; } }
@@ -333,7 +337,13 @@ impl Shelf {
             self.launch = (self.launch - dt * 4.0).max(0.0);
             self.open = (self.open - dt * 3.0).max(0.0);
         }
-        if self.launching && self.open >= 1.0 { self.insert = (self.insert + dt * 1.4).min(1.0); } else if !self.launching { self.insert = (self.insert - dt * 6.0).max(0.0); }
+        if self.launching && self.open >= 1.0 {
+            match self.inside {
+                Some(j) if j != self.selected() => { self.eject += dt * 1.05; if self.eject >= 1.0 { self.inside = None; self.eject = 0.0; } }
+                Some(_) => { self.inside = None; self.insert = IN_SLOT; }
+                None => self.insert = (self.insert + dt * 0.52).min(1.0),
+            }
+        } else if !self.launching { self.insert = (self.insert - dt * 6.0).max(0.0); }
         self.spin += (self.spin_to - self.spin) * (1.0 - (-10.0 * dt).exp());
         let kf = 14.0;
         self.flip += (self.flip_to - self.flip) * (1.0 - (-kf * dt).exp());
@@ -345,7 +355,7 @@ impl Shelf {
         let proj = Mat4::perspective_rh(40f32.to_radians(), aspect, 0.5, 40.0);
         let viewm = Mat4::look_at_rh(eye, Vec3::new(0.0, 0.1, 0.0), Vec3::Y);
         let floor = -0.72f32;
-        let g = Globals { vp: (proj * viewm).to_cols_array_2d(), eye: [eye.x, eye.y, eye.z, 1.0], time: [self.time, floor, aspect, ((self.insert - 0.9) * 10.0).clamp(0.0, 1.0)], room: [self.room.back as f32, self.room.shelf as f32, self.room.light as f32, if self.room.lite { 1.0 } else { 0.0 }], accent: [self.room.accent[0], self.room.accent[1], self.room.accent[2], 1.0] };
+        let g = Globals { vp: (proj * viewm).to_cols_array_2d(), eye: [eye.x, eye.y, eye.z, 1.0], time: [self.time, floor, aspect, (((self.insert - IN_SLOT) / 0.12).clamp(0.0, 1.0) * (0.75 + 0.25 * (self.time * 9.0).sin()))], room: [self.room.back as f32, self.room.shelf as f32, self.room.light as f32, if self.room.lite { 1.0 } else { 0.0 }], accent: [self.room.accent[0], self.room.accent[1], self.room.accent[2], 1.0] };
         self.queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&g));
 
         let mut verts: Vec<Vertex> = Vec::new();
@@ -384,14 +394,17 @@ impl Shelf {
                     draws.push((i, part as u8, start..verts.len() as u32, mirrored));
                 }
                 if sel && self.open > 0.0 {
-                    let start = verts.len() as u32;
-                    for (mm, mesh) in case_extras(m, self.open, self.insert) {
+                    let mut start = verts.len() as u32;
+                    for (mm, mesh, art) in case_extras(m, self.open, self.insert, self.selected(), self.inside, self.eject, self.time, lite, aspect) {
+                        if art.is_some() && verts.len() as u32 > start { draws.push((i, 2, start..verts.len() as u32, mirrored)); start = verts.len() as u32; }
                         for v in mesh {
                             let mut p = mm.transform_point3(Vec3::from(v.pos));
                             let mut n = mm.transform_vector3(Vec3::from(v.normal)).normalize_or_zero();
                             if mirrored { p.y = 2.0 * floor - p.y; n.y = -n.y; }
                             verts.push(Vertex { pos: p.to_array(), normal: n.to_array(), uv: v.uv, tint: v.tint });
                         }
+                        // the print on a disc is its game's cover
+                        if let Some(j) = art { draws.push((j, 0, start..verts.len() as u32, mirrored)); start = verts.len() as u32; }
                     }
                     draws.push((i, 2, start..verts.len() as u32, mirrored));
                 }
@@ -658,51 +671,142 @@ fn cuboid(lo: [f32; 3], hi: [f32; 3], col: [f32; 3]) -> Vec<Vertex> {
     v
 }
 
+/// From here on the disc is wholly inside the console.
+const IN_SLOT: f32 = 0.74;
+/// Where the middle of the console stands, and its half width, half height of the black middle, and depth.
+const CON: Vec3 = Vec3::new(0.0, -0.62, 1.55);
+const CW: f32 = 0.60;
+const CD: f32 = 0.40;
+const SLOT: f32 = 0.010;
+
+fn ease(k: f32) -> f32 { let k = k.clamp(0.0, 1.0); k * k * (3.0 - 2.0 * k) }
+
+/// One of the two white shells: a sheet that bends up towards its ends and rolls over at the front, with its edge. [s] 1 the upper one, -1 the lower.
+fn shell(s: f32, lite: bool) -> Vec<Vertex> {
+    let (nx, nz) = if lite { (14, 4) } else { (32, 8) };
+    let white = [0.60f32, 0.61, 0.635];
+    let at = |i: usize, j: usize| -> Vec3 {
+        let u = i as f32 / nx as f32 * 2.0 - 1.0; let t = j as f32 / nz as f32;
+        let a = u.abs();
+        // the front edge sweeps forward in the middle and back at the ends, the ends rise like wings
+        let front = CD + 0.060 - 0.045 * a.powi(4);
+        let z = -CD - 0.02 + (front + CD + 0.02) * t;
+        let y = 0.088 + 0.060 * a.powf(2.6) + 0.016 * (1.0 - a * a) - 0.026 * t.powi(6);
+        Vec3::new(u * (CW + 0.05 - 0.03 * (1.0 - t)), s * y, z)
+    };
+    let nrm = |i: usize, j: usize| -> Vec3 {
+        let dx = at((i + 1).min(nx), j) - at(i.saturating_sub(1), j); let dz = at(i, (j + 1).min(nz)) - at(i, j.saturating_sub(1));
+        let n = dz.cross(dx).normalize_or_zero(); if n.y * s < 0.0 { -n } else { n }
+    };
+    let v = |p: Vec3, n: Vec3, k: f32| Vertex { pos: p.to_array(), normal: n.to_array(), uv: [0.5, 0.5], tint: [white[0] * k, white[1] * k, white[2] * k, 0.0] };
+    let thick = Vec3::new(0.0, -s * 0.022, 0.0);
+    let mut o = Vec::new();
+    for i in 0..nx { for j in 0..nz {
+        let q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+        for k in [0, 1, 2, 0, 2, 3] { let (a, b) = q[k]; let e = (a as f32 / nx as f32 * 2.0 - 1.0).abs(); o.push(v(at(a, b), nrm(a, b), (0.62 + 0.38 * b as f32 / nz as f32) * (1.0 - 0.25 * e.powi(6)))); }
+        // seen from the slot's side it is dark
+        for k in [0, 1, 2, 0, 2, 3] { let (a, b) = q[k]; o.push(v(at(a, b) + thick, -nrm(a, b), 0.16)); }
+    } }
+    // its rim, rounded towards the viewer
+    for i in 0..nx { let (a, b) = (at(i, nz), at(i + 1, nz)); let n = Vec3::new(0.0, s * 0.35, 1.0).normalize(); for p in [a, b, b + thick, a, b + thick, a + thick] { o.push(v(p, n, 0.92)); } }
+    for e in [0usize, nx] { let n = Vec3::new(if e == 0 { -1.0 } else { 1.0 }, 0.0, 0.2).normalize(); for j in 0..nz { let (a, b) = (at(e, j), at(e, j + 1)); for p in [a, b, b + thick, a, b + thick, a + thick] { o.push(v(p, n, 0.80)); } } }
+    o
+}
+
+/// The console: a glossy black middle between two white shells, vents along its sides, a disc slot with a metal lip, two sockets, two small keys and a line of blue light under each shell.
+/// [power] 0 asleep, up to 1 awake (the light runs out from the middle); [read] the drive at work.
+fn console(power: f32, read: f32, time: f32, lite: bool) -> Vec<Vertex> {
+    let mut o = Vec::new();
+    let black = [0.007, 0.0075, 0.010];
+    let f = CD; // the front of the black middle
+    o.extend(cuboid([-CW + 0.02, -0.075, -CD], [CW - 0.02, 0.075, f], black));
+    // vents: fine fins at both ends of the front
+    let fins = if lite { 5 } else { 11 };
+    for side in [-1.0f32, 1.0] { for k in 0..fins { let x = side * (0.425 + 0.13 * k as f32 / fins as f32); o.extend(flat_quad([0.35 * side, 0.0, 0.94], [x - 0.003, -0.044, f + 0.003], [x + 0.003, -0.044, f + 0.003], [x + 0.003, 0.044, f + 0.003], [x - 0.003, 0.044, f + 0.003], [0.060, 0.062, 0.070])); } }
+    // the slot: a dark mouth in a brushed frame
+    let bar = |x0: f32, y0: f32, x1: f32, y1: f32, z: f32, c: [f32; 3], k: f32| stuff(flat_quad([0.0, 0.0, 1.0], [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c), k);
+    o.extend(bar(-0.385, SLOT - 0.017, 0.385, SLOT + 0.017, f + 0.002, [0.16, 0.165, 0.18], 3.0));
+    o.extend(bar(-0.375, SLOT - 0.008, 0.375, SLOT + 0.008, f + 0.004, [0.0, 0.0, 0.0], 4.0));
+    // sockets and keys
+    o.extend(bar(-0.36, -0.042, -0.30, -0.026, f + 0.003, [0.09, 0.093, 0.10], 3.0)); o.extend(bar(-0.353, -0.038, -0.307, -0.030, f + 0.005, [0.0, 0.0, 0.0], 4.0));
+    o.extend(bar(-0.27, -0.040, -0.235, -0.028, f + 0.003, [0.09, 0.093, 0.10], 3.0)); o.extend(bar(-0.264, -0.037, -0.241, -0.031, f + 0.005, [0.0, 0.0, 0.0], 4.0));
+    let key = 0.10 + 0.9 * power;
+    o.extend(bar(0.24, -0.038, 0.285, -0.031, f + 0.004, [0.30, 0.31, 0.33], 3.0));
+    o.extend(bar(0.315, -0.038, 0.36, -0.031, f + 0.004, [0.12 * key, 0.45 * key, 1.15 * key], 4.0));
+    // the light: a line under each shell, out from the middle as it wakes, breathing while the disc is read
+    let n = if lite { 16 } else { 36 };
+    for i in 0..n {
+        let (a, b) = (i as f32 / n as f32 * 2.0 - 1.0, (i + 1) as f32 / n as f32 * 2.0 - 1.0); let m = ((a + b) * 0.5).abs();
+        let on = ((power * 1.35 - m) / 0.30).clamp(0.0, 1.0); let run = read * 0.7 * (0.5 + 0.5 * (m * 9.0 - time * 7.0).sin());
+        let k = 0.05 + on * (1.0 + run); let c = [0.10 * k, 0.42 * k, 1.30 * k];
+        let edge = |u: f32| (u * (CW - 0.02), 0.031 + 0.060 * u.abs().powf(2.6) + 0.016 * (1.0 - u * u), CD + 0.048 - 0.045 * u.abs().powi(4));
+        let (p, q) = (edge(a), edge(b));
+        for s in [1.0f32, -1.0] { let h = 0.007;
+            o.extend(stuff(flat_quad([0.0, 0.0, 1.0], [p.0, s * p.1 - h, p.2], [q.0, s * q.1 - h, q.2], [q.0, s * q.1 + h, q.2], [p.0, s * p.1 + h, p.2], c), 4.0)); }
+    }
+    o.extend(shell(1.0, lite)); o.extend(shell(-1.0, lite));
+    // the feet
+    for x in [-0.42f32, 0.42] { o.extend(cuboid([x - 0.06, -0.125, -0.2], [x + 0.06, -0.09, 0.2], [0.02, 0.02, 0.022])); }
+    o
+}
+
+type Piece = (Mat4, Vec<Vertex>, Option<usize>);
+/// A disc: its print (the cover of game [art]) with the clear ring in the middle, and the mirror underneath.
+fn whole_disc(out: &mut Vec<Piece>, dm: Mat4, art: usize) {
+    let mut label = ring(0.115, 0.405, 0.0, [1.0, 1.0, 1.0]);
+    for v in label.iter_mut() { v.uv = [0.5 + v.pos[0] / 0.86, 0.42 - v.pos[1] / 0.86 * 0.70]; v.tint = [1.0, 1.0, 1.0, 1.0]; }
+    out.push((dm, label, Some(art)));
+    out.push((dm, disc(ring(0.405, 0.42, 0.0, [0.70, 0.72, 0.77])), None));
+    out.push((dm, disc(ring(0.055, 0.115, 0.0, [0.62, 0.64, 0.70])), None));
+    out.push((dm * Mat4::from_rotation_y(std::f32::consts::PI), disc(ring(0.055, 0.42, 0.004, [0.65, 0.67, 0.72])), None));
+}
+
 /// What is seen once the chosen box opens: the inside of the case and of the lid, the disc, and the console it goes into.
 /// Each mesh comes with its own matrix (box space for the case, world space for the moving disc and the console).
-fn case_extras(m: Mat4, open: f32, insert: f32) -> Vec<(Mat4, Vec<Vertex>)> {
-    let mut out = Vec::new();
+fn case_extras(m: Mat4, open: f32, insert: f32, sel: usize, inside: Option<usize>, eject: f32, time: f32, lite: bool, aspect: f32) -> Vec<Piece> {
+    let mut out: Vec<Piece> = Vec::new();
     let tray = [0.025, 0.025, 0.03];
     // the tray inside the case, just behind where the lid was
-    out.push((m, flat_quad([0.0, 0.0, 1.0], [-HW + 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, HH - 0.02, HD - 0.012], [-HW + 0.02, HH - 0.02, HD - 0.012], tray)));
+    out.push((m, flat_quad([0.0, 0.0, 1.0], [-HW + 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, HH - 0.02, HD - 0.012], [-HW + 0.02, HH - 0.02, HD - 0.012], tray), None));
+    // the bed the disc lies in, and the hub that holds it
+    out.push((m, ring(0.425, 0.44, HD - 0.010, [0.075, 0.075, 0.085]), None));
+    out.push((m, ring(0.0, 0.052, HD - 0.002, [0.22, 0.22, 0.25]), None));
     // the inside of the lid (a plain sleeve, not the cover printed backwards)
     let li = m * lid_hinge(open);
-    out.push((li, flat_quad([0.0, 0.0, -1.0], [HW - 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, HH - 0.02, HD - 0.004], [HW - 0.02, HH - 0.02, HD - 0.004], [0.86, 0.86, 0.9])));
-    // the hub that holds the disc
-    out.push((m, ring(0.0, 0.07, HD - 0.010, [0.22, 0.22, 0.25])));
-
-    // the disc: sits on the hub, then leaves the case, lies flat and drops into the console
-    let ins = insert * insert * (3.0 - 2.0 * insert);
-    let home = m * Mat4::from_translation(Vec3::new(0.0, 0.0, HD - 0.006));
-    let console_top = Vec3::new(0.0, -0.53, 1.75);
-    let up = (ins / 0.55).min(1.0);
-    let down = ((ins - 0.55) / 0.45).clamp(0.0, 1.0);
-    let start = home.transform_point3(Vec3::ZERO);
-    let above = console_top + Vec3::new(0.0, 0.32, 0.0);
-    let mut pos = start.lerp(above, up);
-    pos = pos.lerp(console_top - Vec3::new(0.0, 0.08, 0.0), down);
-    let (_, rot, _) = home.to_scale_rotation_translation();
-    let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
-    let spin = Quat::from_rotation_z(ins * 9.0);
-    let q = rot.slerp(flat, up) * spin;
-    let scale = home.to_scale_rotation_translation().0.x * (1.0 - 0.25 * up);
-    let dm = Mat4::from_scale_rotation_translation(Vec3::splat(scale), q, pos);
-    if down < 0.97 {
-    out.push((dm, disc(ring(0.07, 0.40, 0.0, [0.80, 0.82, 0.86]))));
-    out.push((dm, ring(0.40, 0.42, 0.0, [0.55, 0.57, 0.62])));
-    out.push((dm, ring(0.0, 0.07, 0.001, [0.15, 0.15, 0.17])));
-    // the same disc seen from below, so a flat disc is not invisible
-    out.push((dm * Mat4::from_rotation_y(std::f32::consts::PI), disc(ring(0.07, 0.42, 0.0, [0.65, 0.67, 0.72]))));
-    }
+    out.push((li, flat_quad([0.0, 0.0, -1.0], [HW - 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, HH - 0.02, HD - 0.004], [HW - 0.02, HH - 0.02, HD - 0.004], [0.86, 0.86, 0.9]), None));
 
     // the console rises out of the floor under the box
-    let c = (open * 1.4).min(1.0);
-    let c = c * c * (3.0 - 2.0 * c);
-    let cm = Mat4::from_translation(console_top + Vec3::new(0.0, -(1.0 - c) * 0.35, 0.0)) * Mat4::from_scale(Vec3::new(1.0, c.max(0.01), 1.0));
-    out.push((cm, cuboid([-0.62, -0.19, -0.32], [0.62, 0.0, 0.32], [0.02, 0.021, 0.026])));
-    // the slot and the power light (lights up once the disc is in)
-    out.push((cm, flat_quad([0.0, 1.0, 0.0], [-0.30, 0.002, 0.05], [0.30, 0.002, 0.05], [0.30, 0.002, -0.05], [-0.30, 0.002, -0.05], [0.02, 0.02, 0.03])));
-    let lit = if insert >= 0.98 { [0.25, 0.95, 0.55] } else { [0.18, 0.22, 0.2] };
-    out.push((cm, flat_quad([0.0, 0.0, 1.0], [0.42, -0.12, 0.322], [0.54, -0.12, 0.322], [0.54, -0.08, 0.322], [0.42, -0.08, 0.322], lit)));
+    let c = ease(open * 1.4);
+    let fit = (aspect * 1.84).clamp(0.55, 1.25); // as wide as the screen lets it be
+    let at = CON + Vec3::new(0.0, -(1.0 - c) * 0.5, 0.0);
+    let read = ((insert - IN_SLOT) / 0.08).clamp(0.0, 1.0);
+    let power = (0.22 * c + ((insert - 0.40) / 0.45).clamp(0.0, 1.0)).max(if inside.is_some() { 0.5 * (1.0 - eject) } else { 0.0 }).min(1.0);
+    out.push((Mat4::from_translation(at) * Mat4::from_scale(Vec3::new(fit, fit * c.max(0.01), fit)), console(power, read, time, lite), None));
+
+    let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2 + 0.0);
+    let size = 0.86 * fit;
+    let mouth = at + Vec3::new(0.0, SLOT, CD) * fit;
+    // lying in front of the slot, then drawn in: the front of the console hides what has gone in
+    let ready = mouth + Vec3::new(0.0, 0.0, 0.42 * size + 0.06);
+    let gone = mouth - Vec3::new(0.0, 0.0, 0.42 * size + 0.012);
+
+    // the disc that was in there comes out, up and away before the new one goes in
+    if let Some(j) = inside { if eject > 0.0 {
+        let a = ease(eject / 0.5); let b = ease((eject - 0.5) / 0.5);
+        let pos = gone.lerp(ready, a) + Vec3::new(-1.9 * b, 0.75 * b, 0.35 * b);
+        let q = Quat::from_rotation_z(0.6 * b) * Quat::from_rotation_x(0.9 * b) * flat * Quat::from_rotation_z(eject * 4.0);
+        whole_disc(&mut out, Mat4::from_scale_rotation_translation(Vec3::splat(size), q, pos), j);
+    } }
+
+    // this game's disc: on its hub, off it, through the air in an arc and lying down, then into the slot
+    let home = m * Mat4::from_translation(Vec3::new(0.0, 0.0, HD - 0.006));
+    if insert < IN_SLOT && inside != Some(sel) {
+        let (hs, hq, hp) = home.to_scale_rotation_translation();
+        let fly = ease(insert / 0.42); let slide = ease((insert - 0.46) / (IN_SLOT - 0.46));
+        let lift = hq * Vec3::Z * (0.30 * (fly * std::f32::consts::PI).sin());
+        let pos = hp.lerp(ready, fly) + lift + Vec3::new(0.0, 0.16 * (fly * std::f32::consts::PI).sin(), 0.0);
+        let q = hq.slerp(flat, ease(fly)) * Quat::from_rotation_z(fly * 5.2 + slide * 1.4);
+        whole_disc(&mut out, Mat4::from_scale_rotation_translation(Vec3::splat(hs.x + (size - hs.x) * fly), q, pos.lerp(gone, slide)), sel);
+    }
     out
 }
