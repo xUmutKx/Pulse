@@ -16,7 +16,7 @@ vec3 air(vec3 d){ float z=clamp(d.z,0.0,1.0); vec3 c=mix(uLow,uHigh,sqrt(z)*(1.0
     const val TURF = """
 vec3 turf(vec4 a,vec4 b){ vec3 c=mix(vec3(0.090,0.180,0.045),vec3(0.180,0.270,0.080),0.60*a.r+0.40*b.g); c=mix(c,vec3(0.300,0.275,0.125),0.62*smoothstep(0.52,0.92,0.62*a.g+0.38*b.r)); c=mix(c,vec3(0.085,0.185,0.060),0.55*smoothstep(0.78,0.94,b.b)); return mix(c,vec3(dot(c,vec3(0.36,0.55,0.09))),0.16)*vec3(1.32,1.36,1.56); }"""
     const val VS = """
-uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec2 uFade; uniform vec3 uEye; uniform vec4 uLean; uniform float uSeed; uniform vec2 uBuild; uniform vec4 uJoint; uniform vec3 uJointY;
+uniform mat4 uM; uniform mat4 uLight; uniform vec4 uAt; uniform vec4 uMove; uniform float uZ; uniform float uTime; uniform vec4 uHill[81]; uniform vec4 uGrid; uniform vec3 uEye; uniform vec4 uLean; uniform float uSeed; uniform vec2 uBuild; uniform vec4 uJoint; uniform vec3 uJointY;
 attribute vec3 aP; attribute vec4 aN; attribute vec4 aC; attribute vec3 aT;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;
 // the height of the land at one crossing of its net
@@ -86,8 +86,7 @@ void main(){
   if(aT.z>126.5&&aT.z<127.5){ float h=aT.y; float gust=0.55+0.45*sin(uTime*0.43+p.x*0.05+p.y*0.07); float b=h*h*(0.10+0.16*gust)+h*(0.05*sin(uTime*2.1+aT.x*3.1+p.x*0.8)+0.022*sin(uTime*4.3-h*5.0+aT.x*7.0)); vec2 q=normalize(vec2(0.8,0.6)); float o=dot(vN.xy,q)<0.0?-1.0:1.0; vec2 w=vN.xy*o/max(length(vN.xy),0.01); p.xy+=mix(q,w,0.55)*b*0.75; p.z+=b*b*0.35; }
   if(aT.z>28.5&&aT.z<29.5||aT.z>61.5&&aT.z<63.5) p.xy+=vec2(sin(uTime*1.6+p.x*0.9+p.y*0.4),cos(uTime*1.3+p.y*0.8))*0.05*aT.y; else if(aT.z>14.5&&aT.z<15.5){ p.xy+=vec2(sin(uTime*1.3+p.x*0.7+p.z),cos(uTime*1.1+p.y*0.6+p.z*0.8))*0.022*max(0.0,p.z-0.6); }
   if(part>19.5) p.z+=(part-130.0)*0.04;
-  // small things sink away with the distance (or, with the two turned round, rise with it), and all of it stands on the land
-  if(uFade.x!=uFade.y){ float q=clamp((uFade.y-distance(p.xy,uEye.xy))/(uFade.y-uFade.x),0.0,1.0); p.z=p.z*q-(1.0-q)*0.5; }
+  // all of it stands on the land
   vG=uZ; if(uGrid.w>0.5){ vec2 gp=uGrid.w>1.5?mix(uAt.xy,p.xy,1.0-smoothstep(0.03,0.80*max(uMove.w,0.1),p.z)):p.xy; vec2 f=clamp((gp-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; if(uZ>20.0) vG+=uZ; if(uGrid.w<1.5) vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
   vC=vec4(aC.rgb/255.0,aC.a); vT=aT; if(aT.z>129.4) vT.z=floor(aT.z+0.5); vP=p; vL=uLight*vec4(p+vN*0.05,1.0); gl_Position=uM*vec4(p,1.0);
 }"""
@@ -170,7 +169,7 @@ vec3 hallIn(vec3 p,vec3 R,float g){ if(R.z<0.02) return vec3(0.12); float t=(uHa
 #endif
 precision highp float;
 uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uTint; uniform vec3 uTint2;
-uniform float uNight; uniform float uFog; uniform vec2 uFoot; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
+uniform vec2 uFade; uniform float uNight; uniform float uFog; uniform vec2 uFoot; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
 uniform mat4 uLight; uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey; uniform sampler2D uGlow; uniform vec3 uGlowAt; uniform float uDeck; uniform vec4 uAt; uniform vec4 uWear; uniform vec4 uBand; uniform vec4 uSlope; uniform vec2 uAlong; uniform float uBandZ;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;$AIR$TURF
 // the way from this point to the sun, followed out through the windows of the room
@@ -290,6 +289,8 @@ void main(){
   // looked at from above: a room without its lid and the walls before one; in the street what stands between the eye and the player opens round them
   if(uRoof>0.0&&(vP.z>uRoof||abs(vN.z)<0.3&&vP.z>0.12&&dot(vN,uEye-vP)<0.0&&k<129.5)) discard;
   if(uPeek.w>0.0&&d<uPeek.w&&vP.z>uPeekZ&&distance(gl_FragCoord.xy,uPeek.xy)<uPeek.z*(0.86+0.14*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))))) discard;
+  // what is far off comes and goes point by point, where it stands (with the two turned round it is the far one of a pair, which holds the points the near one leaves)
+  if(uFade.x!=uFade.y){ float th=0.004+0.992*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); if(uFade.x>uFade.y) th=1.0-th; if(clamp((uFade.y-distance(vP.xy,uEye.xy))/(uFade.y-uFade.x),0.0,1.0)<th) discard; }
   float glow=0.0; float rec=1.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy; vec3 rfl=vec3(0.0); float rfa=0.0; float dull=0.0; float px=d*0.0011/max(abs(V.z),0.06); vec3 bumpN=N; float bumped=0.0; vec3 pc; vec3 pn;
 #ifdef GL_OES_standard_derivatives
   gPx=dFdx(vP); gPy=dFdy(vP);
