@@ -304,6 +304,8 @@ object StreetGame {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
             slide({ PIcon("volume", Color.White, 20.dp) }, tr("Sound", "Ses"), "${(set.sound * 100).toInt()}%", set.sound, 0f..1f) { set.sound = it }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
+            val folk = listOf(tr("Old", "Eski"), tr("New", "Yeni"), tr("Mixed", "Karışık")); head({ PIcon("people", Color.White, 20.dp) }, tr("People", "İnsanlar"), folk[set.folk])
+            pick(folk.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 13.sp, maxLines = 1) } }, set.folk) { set.people(it) }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
             val tones = listOf(tr("Natural", "Doğal"), tr("Film", "Film"), tr("Warm", "Sıcak"), tr("Vivid", "Canlı"), tr("Drawn", "Çizgi")); head({ PIcon("image", Color.White, 20.dp) }, tr("Style", "Tarz"), tones[set.tone])

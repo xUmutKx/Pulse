@@ -35,13 +35,17 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", FIRST)
     /** The animal the player is ([StreetBeasts]), -1 for a person. */ @Volatile var beast = sp.getInt("sg_beast", -1)
     /** How the picture is finished: 0 as it is, 1 like a film, 2 warm and faded, 3 vivid, 4 drawn. */ @Volatile var tone = sp.getInt("sg_tone", 0).coerceIn(0, 4)
+    /** Which people the town and the player are made of: 0 the ones the game always had, 1 the new modelled ones, 2 both. */ @Volatile var folk = sp.getInt("sg_folk", 0).coerceIn(0, 2)
+    /** Whether the one of number [i] in the street is a new one. */ fun modelled(i: Int) = i >= StreetPeople.COUNT && (folk == 1 || folk == 2 && StreetShapes.mix(i, 77) % 2 == 0)
+    /** Changes the people of the whole game, the player with them unless that one is somebody of that kind already. */
+    fun people(k: Int) { folk = k; if (k == 0 && wear.doll != null) { who = FIRST; wear = START } else if (k == 1 && wear.doll == null) { who = FIRST; wear = NEW }; keep() }
     /** Seen from above and aside, as in a building game. */ @Volatile var iso = sp.getBoolean("sg_iso", false)
     /** The next way of looking: over the shoulder, through one's own eyes, from above. */
     fun view(k: Int = (if (iso) 0 else if (first) 2 else 1)) { first = k == 1; iso = k == 2; keep() }
     /** Which of the hidden things were found. */ val found: MutableSet<Int> = java.util.Collections.synchronizedSet((sp.getString("sg_eggs", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.toMutableSet())
     /** What the player wears. */ @Volatile var wear = sp.getString("sg_wear", null)?.let { SWear.read(it) } ?: START
     init { // whoever never chose anybody gets the new first one
-        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; if (!sp.contains("sg_doll")) { who = FIRST; wear = START }; sp.edit().putBoolean("sg_new", true).putBoolean("sg_doll", true).apply() }
+        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; if (!sp.contains("sg_folk") && wear.doll != null) { who = FIRST; wear = START }; sp.edit().putBoolean("sg_new", true).putInt("sg_folk", folk).apply() }
     val body get() = StreetBeasts.of(beast)
     /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp)
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }
@@ -51,8 +55,8 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** How loud the street is. */ @Volatile var sound = sp.getFloat("sg_sound", .6f)
     /** How far the picture had to be thinned out for this phone last time: hundredths of its dots, and a thousand for each step of less in the street. */
     var paced: Int get() = sp.getInt("sg_paced$quality", 0); set(v) { sp.edit().putInt("sg_paced$quality", v).apply() }
-    fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putInt("sg_tone", tone).putBoolean("sg_iso", iso).putString("sg_wear", wear.text()).apply()
-    companion object { /** Who one is before one has chosen: long pale hair, a buckled corset, a tiered skirt and platform boots, all in black. */ const val FIRST = 44; val START = SWear(0x1B1A20, 0x18171C, doll = SDoll()) }
+    fun keep() = sp.edit().putBoolean("sg_bus", bus).putFloat("sg_sound", sound).putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putInt("sg_season", season).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putInt("sg_beast", beast).putInt("sg_tone", tone).putInt("sg_folk", folk).putBoolean("sg_iso", iso).putString("sg_wear", wear.text()).apply()
+    companion object { /** Who one is before one has chosen: long pale hair, a buckled corset, a tiered skirt and platform boots, all in black. */ const val FIRST = 44; val START = SWear(0x1B1A20, 0x18171C); /** The first of the new ones. */ val NEW = SWear(0x1B1A20, 0x18171C, doll = SDoll()) }
 }
 
 /** Stands for the player's own clothes where a colour is asked for. */ private const val ME = 1 shl 28
@@ -759,8 +763,8 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** Those who stand right before one, with every lash and fold: made aside when somebody first comes that near, null until it is there. */
     /** The many looks of people, made aside when first met and put away again when long unseen: far, near and right before one. */
     private inner class Wardrobe(val level: Int, val room: Int) { private val have = object : LinkedHashMap<Int, Buf>(32, .75f, true) {}; private val raw = java.util.concurrent.ConcurrentHashMap<Int, SMesh>(); private val asked: MutableSet<Int> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Int, Boolean>())
-        fun of(i: Int): Buf? { have[i]?.let { return it }; raw.remove(i)?.let { m -> val b = buf(m); have[i] = b; if (have.size > room) { val e = have.entries.iterator(); val old = e.next(); e.remove(); drop(old.value); asked.remove(old.key) }; return b }
-            if (asked.size < room + 6 && asked.add(i)) stylers.execute { runCatching { raw[i] = (if (i >= StreetPeople.COUNT) StreetDoll.make(StreetDoll.chance(i, StreetPeople.woman(i), StreetPeople.season(i).let { if (it < 0) 1 else it }), if (level == 2) 1 else if (level == 1) 2 else 3) else null) ?: StreetPeople.make(i, level > 0, level > 1) }.onFailure { asked.remove(i) } }; return null }
+        fun of(n: Int): Buf? { val new = set.modelled(n); val i = if (new) n else -1 - n; have[i]?.let { return it }; raw.remove(i)?.let { m -> val b = buf(m); have[i] = b; if (have.size > room) { val e = have.entries.iterator(); val old = e.next(); e.remove(); drop(old.value); asked.remove(old.key) }; return b }
+            if (asked.size < room + 6 && asked.add(i)) stylers.execute { runCatching { raw[i] = (if (new) StreetDoll.make(StreetDoll.chance(n, StreetPeople.woman(n), StreetPeople.season(n).let { if (it < 0) 1 else it }), if (level == 2) 1 else if (level == 1) 2 else 3) else null) ?: StreetPeople.make(n, level > 0, level > 1) }.onFailure { asked.remove(i) } }; return null }
         fun clear() { have.clear(); raw.clear(); asked.clear() } }
     private val stylers = lane("street-people", Thread.MIN_PRIORITY + 1)
     private val finest = Wardrobe(2, 7); private val styles = arrayOf(Wardrobe(0, 130), Wardrobe(1, 34))
