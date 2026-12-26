@@ -55,6 +55,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .score{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 12px;align-items:center;margin:12px 0}
 .score i{width:14px;height:14px;border-radius:4px}
 @media (max-width:560px){.chip small{display:none}.chip{padding:6px 9px}#end{min-width:78px}.lore{grid-template-columns:1fr}}
+.op{background:#e6d6ae;color:#3b2c1a;font-family:"Hoefler Text",Garamond,"Palatino Linotype",Georgia,"Noto Serif",serif}
+.op .card{max-width:620px;text-align:center;position:relative;z-index:1}.op .cart{display:inline-block;padding:10px 34px 12px;border:2px solid #5a4224;outline:1px solid #5a4224;outline-offset:4px;background:#efe2bf;margin:6px}
+.op h1{font-size:clamp(34px,8vw,60px);font-variant:small-caps;letter-spacing:3px;font-weight:600}.op p{color:#4d3a22;font-style:italic;max-width:420px;margin:12px auto;font-size:16px;text-shadow:0 0 6px #e6d6ae,0 0 6px #e6d6ae}
+.op .leg{display:inline-grid;background:#efe2bfe8;border:1px solid #5a4224;padding:4px 16px}.op .row{margin:0;flex-wrap:nowrap;align-items:center;gap:2px}.op .row+.row{border-top:1px dotted #5a422488}.op .row i{width:66px;text-align:left;font-size:14px;opacity:.8}.op .row button{background:none;border-radius:0;padding:9px 11px;min-width:58px;min-height:44px;font-size:16px}.op .row button.on{background:none;color:#a02c1c;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.op .seals{display:flex;gap:22px;justify-content:center;margin-top:14px}.op .seal{width:92px;height:92px;border-radius:47% 53% 50% 50%/52% 48% 53% 47%;background:radial-gradient(circle at 38% 32%,#d3553f,#a32a1b 58%,#7d1c10);color:#ffe9d6;text-align:center;font-size:15px;line-height:1.1;font-weight:700;box-shadow:inset 0 0 0 7px #0000001f,0 4px 9px #3b2c1a77;transform:rotate(-7deg)}.op .seal.b{background:radial-gradient(circle at 38% 32%,#4f7f8e,#2b5868 58%,#1d3f4c);transform:rotate(5deg)}
+.op .sheet{position:fixed;inset:0;width:100%;height:100%;z-index:-1}.op .sheet *{fill:none}.op .gr{stroke:#5a422422}.op .la{fill:#cdb57f!important;stroke:#5a4224;stroke-width:1.6}.op .sh1,.op .sh2,.op .sh3{stroke:#3f7384;stroke-width:1}.op .sh1{fill:#a9c2b4!important}.op .sh2{fill:#c0cdb4!important}.op .sh3{fill:#d3d3b2!important;opacity:.9}.op .co{stroke:#a02c1c;stroke-width:2.4;stroke-dasharray:9 8;animation:sail 9s linear infinite}.op .xx{stroke:#a02c1c;stroke-width:4}.op .rr{stroke:#5a4224}.op .r0{fill:#efe2bf!important;stroke:#5a4224;stroke-width:.7}.op .r1{fill:#a02c1c!important}.op .r2{fill:#5a4224!important}
+.op .tide{position:fixed;left:-20%;width:140%;height:60px;bottom:0;z-index:-1;animation:tide 7s ease-in-out infinite alternate}.op .tide path{fill:#3f7384aa}@keyframes tide{to{height:130px;transform:translateX(9%)}}@keyframes sail{to{stroke-dashoffset:-170}}
 </style>
 </head>
 <body>
@@ -413,14 +420,18 @@ $('end').onclick=()=>{wake();endTurn()};$('loreB').onclick=()=>{if(!busy)lore()}
 
 // ---------------------------------------------------------------- pages over the map
 const veil=$('veil');
-function page(html){veil.innerHTML='<div class="card">'+html+'</div>';veil.style.display='flex'}
+function page(html,c){veil.className='veil '+(c||'');veil.innerHTML='<div class="card">'+html+'</div>';veil.style.display='flex'}
 const shut=()=>{veil.style.display='none'};
+/** The chart the first page is drawn on: coasts with their depth lines, a course, a compass rose. */
+let sheetS='';function sheet(){if(sheetS)return sheetS;let q=77,o='';const r=()=>(q=q*16807%2147483647)/2147483647;
+  for(const[x,y,s]of[[90,90,120],[830,70,150],[930,430,130],[60,480,140],[640,560,90],[330,30,60]]){const n=11,k=[...Array(n)].map(()=>.62+r()*.6);for(const[z,c]of[[1.42,'sh3'],[1.26,'sh2'],[1.12,'sh1'],[1,'la']]){const p=k.map((v,i)=>[x+Math.cos(i/n*6.2832)*s*(v+(z-1)*1.1),y+Math.sin(i/n*6.2832)*s*.8*(v+(z-1)*1.1)]);let d='';for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];d+=(i?'Q'+a.map(Math.round)+' ':'M'+[(p[n-1][0]+a[0])/2,(p[n-1][1]+a[1])/2].map(Math.round)+'Q'+a.map(Math.round)+' ')+m.map(Math.round)}o+='<path class="'+c+'" d="'+d+'z"/>'}}
+  let g='';for(let i=0;i<=20;i++)g+='M'+i*50+' 0V600M0 '+i*50+'H1000';let w='';for(let i=0;i<16;i++){const a=i*Math.PI/8,l=i%4?i%2?26:38:62,f=(x,y)=>(800+x*Math.cos(a)-y*Math.sin(a)).toFixed(1)+' '+(300+x*Math.sin(a)+y*Math.cos(a)).toFixed(1);w+='<path class="'+(i%4?'r2':'r1')+'" d="M'+f(0,-l)+'L'+f(5,-6)+'L'+f(0,0)+'z"/><path class="r0" d="M'+f(0,-l)+'L'+f(-5,-6)+'L'+f(0,0)+'z"/>'}
+  return sheetS='<svg class="sheet" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice"><path class="gr" d="'+g+'"/>'+o+'<path class="co" d="M150 170Q330 250 300 400T560 520Q700 540 740 420T860 190"/><path class="xx" d="M850 180l20 20m0-20l-20 20"/><circle class="rr" cx="800" cy="300" r="46"/>'+w+'</svg><svg class="tide" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0 60V22Q75 2 150 22T300 22T450 22T600 22T750 22T900 22T1050 22T1200 22V60z"/></svg>'}
 let opt={size:1,foes:2,level:1};
 function title(){$('bar').hidden=true;$('end').hidden=true;$('info').style.display='none';let old=null;try{old=localStorage.getItem('tidelands')}catch(e){}
-  const row=(k,l)=>'<div class="row">'+l.map((n,i)=>'<button data-k="'+k+'" data-i="'+(k==='foes'?i+1:i)+'" class="'+(opt[k]===(k==='foes'?i+1:i)?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  page('<h1>Tidelands</h1><p>'+t('Low tide opens the sandbars between the islands. High tide closes them, and whoever is still out there.','Alçak su adaların arasındaki kum yollarını açar. Yüksek su onları kapatır; üstünde kalanı da.')+'</p>'+
-    row('size',[t('Small','Küçük'),t('Middle','Orta'),t('Large','Büyük')])+row('foes',['1 '+t('rival','rakip'),'2','3'])+row('level',[t('Calm','Sakin'),t('Even','Dengeli'),t('Fierce','Çetin')])+
-    '<button class="big" id="go">'+t('New war','Yeni savaş')+'</button>'+(old?'<button class="big alt" id="more">'+t('Go on','Devam et')+'</button>':''));
+  const row=(k,l)=>'<div class="row"><i>'+{size:t('Sea','Deniz'),foes:t('Rivals','Rakip'),level:t('Temper','Mizaç')}[k]+'</i>'+l.map((n,i)=>'<button data-k="'+k+'" data-i="'+(k==='foes'?i+1:i)+'" class="'+(opt[k]===(k==='foes'?i+1:i)?'on':'')+'">'+n+'</button>').join('')+'</div>';
+  page(sheet()+'<div class="cart"><h1>Tidelands</h1></div><p>'+t('Low tide opens the sandbars between the islands. High tide closes them, and whoever is still out there.','Alçak su adaların arasındaki kum yollarını açar. Yüksek su onları kapatır; üstünde kalanı da.')+'</p>'+
+    '<div class="leg">'+row('size',[t('Small','Küçük'),t('Middle','Orta'),t('Large','Büyük')])+row('foes',['1','2','3'])+row('level',[t('Calm','Sakin'),t('Even','Dengeli'),t('Fierce','Çetin')])+'</div><div class="seals"><button class="seal" id="go">'+t('New war','Yeni savaş')+'</button>'+(old?'<button class="seal b" id="more">'+t('Go on','Devam et')+'</button>':'')+'</div>','op');
   veil.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{opt[b.dataset.k]=+b.dataset.i;snd('tick');title()});
   $('go').onclick=()=>{wake();seed=(Date.now()&0x7fffffff);make(opt.size,opt.foes,opt.level,1+Math.floor(rnd()*1e6));start()};if(old)$('more').onclick=()=>{wake();if(load(old))start();else title()}}
 function start(){$('bar').hidden=false;$('end').hidden=false;shut();const h=towns(0).find(h=>h.town.cap)||towns(0)[0];const p=mid(h);cam.x=p.x;cam.y=p.y;cam.z=Math.max(.8,Math.min(1.25,Math.min(vw,vh)/420));clampCam();busy=false;sel=null;placing=null;look();ui();sea=tide();save();
