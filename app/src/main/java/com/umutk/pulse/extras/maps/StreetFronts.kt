@@ -130,12 +130,20 @@ Red estate|A85A40,9A4F38|DCCDB2|3|1|6|2|4|4|1|1|2.6
 Studio glass|DDD7C9,CFC8B8|5F6468|3|0|8|0|5|3|1|0|3.0
 Passage|D1C2A4,C5B595|4E5F58|1|0|4|0|6|1|2|0|2.2
 Canal|BFB39A,CFC4AD|E9E1D0|4|0|6|0|0|0|2|2|2.4
-Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
+Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0
+Vosges arcade|B0604A,A2553F|EFE5CF|1|0|2|1|6|4|2|1|2.6
+Opéra grand|E6DEC9,DBD2BA|F8F3E6|2|6|4|3|6|3|3|0|2.5
+Réaumur iron|6C7F78,5E7079|D9D3C2|3|6|0|2|5|3|1|0|3.1
+Montparnasse studio|C6B79C,B8A88C|4A4E52|4|1|8|0|6|3|1|1|3.0
+Pigalle red|B5483A,8F3A3A,2F4A4A|EADFC6|5|2|5|1|6|0|2|0|2.0
+Île Saint-Louis|D6CBB2,CABD9F|EDE6D4|6|0|3|2|6|1|2|2|2.7
+Auteuil tile|9FB3A2,B8C2A8,C8B48E|5F7F78|1|4|6|2|6|2|2|1|2.4
+Belleville patchwork|D9C6A2,C7A98C,B7B9A8,E6D9C2|EFE8DA|4|0|1|1|0|0|0|0|2.2"""
     val ALL: List<Design> by lazy { SOURCE.lines().map { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }; Design(p[0], p[1].split(',').map { it.toInt(16) }.toIntArray(), p[2].toInt(16), n(3), n(4), n(5), n(6), n(7), n(8), n(9), n(10), p[11].toFloat()) } }
 
     /** How many of them are Istanbul's; the others belong to old towns elsewhere. */
     const val HOME = 50
-    /** Where those of Paris begin: twenty-four of them. */
+    /** Where those of Paris begin: thirty-two of them. */
     const val PARIS = 84
     /** Where fronts like these stand from corner to corner: 2 tall apartment houses, 1 lower and older ones, 0 elsewhere. */
     fun quarter(lat: Double, lon: Double): Int = when {
@@ -148,7 +156,7 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
         else -> if (town(lat, lon) != null) 2 else 0 }
     /** An old town elsewhere: its middle, how far it goes (km) and the designs, from and to, its houses have. */
     private class Town(val lat: Double, val lon: Double, val km: Double, val from: Int, val to: Int)
-    private val TOWNS = listOf(Town(51.5125, -.128, 6.5, 50, 59), Town(48.8600, 2.342, 6.8, 84, 107), Town(48.2085, 16.371, 4.0, 66, 69), Town(50.0850, 14.424, 3.5, 66, 69), Town(47.4985, 19.060, 3.5, 66, 69), Town(52.5250, 13.410, 4.5, 66, 69), Town(48.1380, 11.575, 2.5, 66, 69), Town(50.0610, 19.938, 2.0, 66, 69),
+    private val TOWNS = listOf(Town(51.5125, -.128, 6.5, 50, 59), Town(48.8600, 2.342, 6.8, 84, 115), Town(48.2085, 16.371, 4.0, 66, 69), Town(50.0850, 14.424, 3.5, 66, 69), Town(47.4985, 19.060, 3.5, 66, 69), Town(52.5250, 13.410, 4.5, 66, 69), Town(48.1380, 11.575, 2.5, 66, 69), Town(50.0610, 19.938, 2.0, 66, 69),
         Town(52.3715, 4.893, 3.0, 70, 71), Town(50.8470, 4.353, 2.5, 60, 65), Town(41.8980, 12.480, 3.5, 72, 73), Town(43.7700, 11.255, 2.0, 72, 73), Town(45.4650, 9.190, 3.0, 72, 75), Town(38.7140, -9.139, 2.5, 74, 75), Town(41.3900, 2.166, 3.5, 74, 75), Town(40.4170, -3.703, 3.0, 72, 75),
         Town(55.9500, -3.195, 2.5, 55, 58), Town(53.3440, -6.262, 2.5, 50, 55), Town(53.4800, -2.243, 1.8, 50, 58), Town(45.7600, 4.835, 2.0, 60, 65), Town(43.2960, 5.375, 2.0, 60, 65), Town(55.6800, 12.575, 2.5, 66, 71), Town(59.3260, 18.070, 2.5, 66, 69), Town(37.9750, 23.728, 1.5, 72, 74),
         Town(40.7330, -73.990, 4.2, 76, 81), Town(40.7860, -73.968, 3.6, 76, 81), Town(40.6820, -73.975, 3.6, 76, 80), Town(42.3530, -71.072, 2.5, 76, 80), Town(39.9500, -75.160, 2.5, 76, 80), Town(41.8900, -87.632, 3.0, 78, 81), Town(38.9080, -77.035, 3.0, 76, 80), Town(37.7830, -122.425, 5.0, 82, 83),
@@ -176,7 +184,7 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
     val PALACE by lazy { ALL.indexOfFirst { it.name == "Teşvikiye palace" } }
     fun color(b: SBuilding): Int { val d = ALL[b.front]; return d.walls[b.skin % d.walls.size] }
     fun style(b: SBuilding) = style(ALL[b.front])
-    private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84, 108)
+    private val KINDS = intArrayOf(0, 50, 60, 66, 70, 72, 74, 76, 82, 84, 116)
     /** The design [n] further on among those of the same town, so a street keeps to its own country. */
     private fun beside(front: Int, n: Int): Design { val i = KINDS.indexOfLast { it <= front }; val a = KINDS[i]; return ALL[a + (front - a + n) % (KINDS[i + 1] - a)] }
     /** The houses side by side in a wall of length [l]. */
