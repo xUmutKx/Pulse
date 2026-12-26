@@ -153,7 +153,7 @@ object StreetGame {
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
             if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
-            g.sight?.let { s -> Sight(s) }
+            g.sight?.let { s -> Sight(s) }; g.price?.let { s -> Price(s) }
             g.lesson?.let { l -> if (g.closet == 0 && !g.loading) key(l) { with(StreetLessonUi) { Said(g, set, l) } } }
             // what was just found or caught, for a few seconds
             (g.caught.ifEmpty { g.egg?.let { e -> tr(e.en, e.tr) } ?: "" }).takeIf { it.isNotEmpty() }?.let { n -> Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 13.dp, vertical = 7.dp)) }
@@ -167,6 +167,11 @@ object StreetGame {
     /** How badly a line's way fits a bus: metres off it, and more when it drives the other way. */
     private fun off(p: FloatArray, x: Float, y: Float, head: Float): Float { var b = 1e9f; for (i in 0 until p.size / 2 - 1) { var d = StreetShapes.dist(x, y, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]); if (d > b) continue; if (head >= 0f) { val h = Math.toDegrees(kotlin.math.atan2(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]).toDouble()).toFloat(); if (kotlin.math.abs(StreetShapes.turn(h, head)) > 90f) d += 40f }; if (d < b) b = d }; return b }
     @Composable private fun Round(size: Int = 50, on: () -> Unit, c: @Composable () -> Unit) = Box(Modifier.size(size.dp).clip(CircleShape).background(glass).clickable(onClick = on), contentAlignment = Alignment.Center) { c() }
+
+    /** Over the thing on the shelf: its name, its price below. */
+    @Composable private fun Price(s: SPrice) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { val w = maxWidth; val h = maxHeight; val wide = 168.dp
+        Box(Modifier.align(Alignment.TopStart).padding(start = (w * s.u - wide / 2).coerceIn(4.dp, (w - wide - 4.dp).coerceAtLeast(4.dp)), top = (h * s.v - 62.dp).coerceIn(4.dp, (h - 60.dp).coerceAtLeast(4.dp))).size(wide, 56.dp), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).background(glass).padding(horizontal = 10.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(s.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(s.price, color = Color(0xFF7BE08A), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1) } } }
 
     /** What the aeroplane one looks at is: a thin mark round it, its flight, how high and how fast. */
     @Composable private fun Sight(s: SSight) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { val w = maxWidth; val h = maxHeight; val left = s.u > .6f

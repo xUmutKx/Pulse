@@ -34,6 +34,8 @@ internal class SMesh(size: Int = 1 shl 12) {
     /** The same corners again, for whoever lets go of theirs once they are on the graphics chip. */
     fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n }
     /** The part (limb, wing) and the style byte of what is added next. */
+    /** Set for a shop one is in: what stands on its shelves, for the price of what one looks at. */
+    var wares: ArrayList<SWare>? = null
     var part = 0; var style = 255
 
     fun v(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Int, u: Float, w: Float, k: Float) {

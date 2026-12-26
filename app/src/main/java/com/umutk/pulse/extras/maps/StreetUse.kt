@@ -54,7 +54,7 @@ internal object StreetUse {
         m.n = w }
     /** What lies in it, each thing with its own picture when the shops still have it, else as a parcel or a bottle. */
     private fun goods(k: SKit, p: SPiece, q: Front, e: Float, z: (Int) -> Float) { val n = across(q); val rows = shelves(q); val deep = if (q.sort == 0) 1 else 2; for ((i, name) in p.goods.withIndex()) { val row = i / n; val a = q.a - q.w / 2 + q.w * (i % n + .5f) / n; val lay = if (deep == 1) 0 else row % 2; val shelf = if (deep == 1) row % rows else 0; val y = e + lay * .11f; val foot = z(shelf); val h = StreetShapes.mix(name.hashCode(), 7); val tall = .13f + h % 5 * .018f
-            val it = item(name); if (it != null) StreetMarket.stand(k, it, a, y, foot, min(tall + .03f, .17f * it.h / it.w), 1, true)
+            val it = item(name); if (it != null) StreetMarket.stand(k, it, a, y, foot, min(tall + .03f, .17f * it.h / it.w), 1, StreetGoods.of(name).shape)
             else { val c = StreetFurnish.TINTS[1 + h / 5 % (StreetFurnish.TINTS.size - 1)]; if (h % 3 == 0) { k.rod(a, y, foot, .035f, foot + tall * .75f, .035f, c, K.PANEL, 10); k.rod(a, y, foot + tall * .75f, .016f, foot + tall, .014f, StreetWorld.shade(c, .7f), K.PANEL, 8) } else { k.box(a, y, .13f, .1f, foot, foot + tall * .8f, c, K.PAPER); k.box(a, y, .03f, .102f, foot, foot + tall * .802f, StreetWorld.shade(c, .7f), K.PAPER) } } } }
     /** The product of that name on the sheet that is out now. */
     fun item(name: String) = StreetMarket.stock.values.firstNotNullOfOrNull { l -> l.firstOrNull { it.name == name } }
