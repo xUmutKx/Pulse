@@ -52,7 +52,7 @@ internal fun TuxPetLayer(look: String) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val den = ctx.resources.displayMetrics.density; val s = side * den * 1.5f; val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
         // it stands on what is at the foot of the desktop
-        val floor = h - (46f + if (RingBar.on(look)) RingBar.height.value else if (linuxDockOn(look)) 46f else 0f) * den
+        val floor = h - ((if (RingBar.alone(look) && look != "ubuntu") 6f else 46f) + if (RingBar.on(look)) 14f else if (linuxDockOn(look)) 46f else 0f) * den
         val at = remember(w, h, side) { floatArrayOf((LauncherPrefs.lxStr("tux.x", "").toFloatOrNull() ?: .7f) * (w - s), floor - s * .93f) }
         val st = remember(side) { FloatArray(10) }   // 0 speed up, 1 held, 2 what it does, 3 time left, 4 step, 5 going, 6 facing, 7 wave, 8 flap, 9 goal
         val stage = remember(lite, side) { BodyStage(!lite, if (lite) .75f else 1f) }; var tick by remember { mutableIntStateOf(0) }

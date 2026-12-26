@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -79,69 +79,116 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The taskbar as a ring of metal lying at the foot of the desktop: the programs stand round it and turn with the finger. */
+/** The taskbar as a ring lying at the foot of the desktop: smoked glass with lamps in it, or metal. The programs stand on it and turn with the finger. */
 internal object RingBar {
     fun on(look: String) = look in LINUX_LOOKS && LauncherPrefs.lxOn("ring.on", false)
-    val STYLES = listOf("black", "silver", "neon")
-    fun style() = LauncherPrefs.lxStr("ring.style", "black")
+    /** The ring is the only taskbar: the panel under it goes away. */
+    fun alone(look: String) = on(look) && LauncherPrefs.lxOn("ring.alone", true)
+    fun style() = LauncherPrefs.lxStr("ring.style", "glass")
     fun names() = LauncherPrefs.lxOn("ring.names", false)
     /** Turns on its own, slowly. */
     fun turns() = LauncherPrefs.lxOn("ring.turn", false)
-    fun size() = when (LauncherPrefs.lxStr("ring.size", "m")) { "s" -> .8f; "l" -> 1.2f; else -> 1f }
+    fun num(k: String, d: Float) = LauncherPrefs.lxStr("ring.$k", "").toFloatOrNull() ?: d
+    fun size() = num("k", when (LauncherPrefs.lxStr("ring.size", "m")) { "s" -> .8f; "l" -> 1.2f; else -> 1f }).coerceIn(.6f, 1.6f)
+    fun icon() = num("icon", 1f).coerceIn(.6f, 1.6f)
+    fun clear() = num("clear", .35f).coerceIn(0f, .95f)
+    fun light() = num("light", 1f).coerceIn(0f, 1.4f)
+    fun speed() = num("speed", 1f).coerceIn(.2f, 4f)
+    /** How far above the foot of the desktop it lies, in dp. */
+    fun lift() = num("lift", 0f).coerceIn(0f, 320f)
+    /** Folded away to its middle. */
+    fun folded() = LauncherPrefs.lxOn("ring.fold", false)
+    /** The lamps' colour: the blue and gold of the glass, or the theme's own. */
+    fun own() = LauncherPrefs.lxStr("ring.lamp", "duo") == "theme"
     fun colour(): Color = SatSys.colour() ?: SpaceKit.theme().glow
-    val height: Dp get() = (112 * size()).dp
+    fun radius() = 165f * size()
+    val height: Dp get() = if (folded()) 60.dp else (radius() * (2 * LIE + GlassRing.THICK) + 38 * icon() + 22).dp
     /** How flat it lies: the sine of the angle it is seen at. */
-    const val LIE = .30f
+    const val LIE = .36f
 
-    fun items(state: LauncherState, look: String): List<LaunchApp> {
+    /** Everything that may stand on it; what the person took off is left out by [items]. */
+    fun fixed(): List<LaunchApp> {
         fun own(en: String, trk: String, id: String, icon: String) = LaunchApp(tr(en, trk), id, null, iconKey = icon)
-        val gallery = own("Gallery", "Galeri", "pulse:x:win:gallery", "image")
-        val base = listOf(own("Files", "Dosyalar", "pulse:x:page:filestabs", "folder"), own("Browser", "Tarayıcı", "pulse:x:browser", "globe"), gallery, own("Terminal", "Uçbirim", "pulse:x:page:terminal", "terminal"),
-            own("Music", "Müzik", "pulse:x:music", "music"), own("Settings", "Ayarlar", "pulse:settings", "settings"))
-        return base + state.dock.filter { a -> base.none { it.pkg == a.pkg } }.take(5)
+        return listOf(own("Files", "Dosyalar", "pulse:x:page:filestabs", "folder"), own("Browser", "Tarayıcı", "pulse:x:browser", "globe"), own("Terminal", "Uçbirim", "pulse:x:page:terminal", "terminal"), own("Gallery", "Galeri", "pulse:x:win:gallery", "image"),
+            own("Music", "Müzik", "pulse:x:music", "music"), own("Camera", "Kamera", "pulse:x:camera", "camera"), own("Calendar", "Takvim", "pulse:x:calendar", "calendar"), own("Weather", "Hava", "pulse:x:weather", "weather"), own("Settings", "Ayarlar", "pulse:settings", "settings"))
+    }
+    fun all(state: LauncherState): List<LaunchApp> { val base = fixed(); return base + state.dock.filter { a -> base.none { it.pkg == a.pkg } }.take(6) }
+    fun off(): Set<String> = LauncherPrefs.lxStr("ring.off", "").split('\n').filter { it.isNotBlank() }.toSet()
+    fun put(c: android.content.Context, pkg: String, on: Boolean) = LauncherPrefs.setLx(c, "ring.off", (if (on) off() - pkg else off() + pkg).joinToString("\n"))
+    fun items(state: LauncherState): List<LaunchApp> { val o = off(); return all(state).filter { it.pkg !in o } }
+
+    /** The glass as it was last reckoned: it comes back at once when the desktop does. */
+    private var kept: Pair<String, androidx.compose.ui.graphics.ImageBitmap>? = null
+    fun picture(key: String) = kept?.takeIf { it.first == key }?.second
+    fun paint(key: String, w: Int, h: Int, cx: Float, cy: Float, r: Float, one: Int?, clear: Float, light: Float, fine: Boolean): androidx.compose.ui.graphics.ImageBitmap {
+        val a = GlassRing.paint(w, h, cx, cy, r, LIE, clear, light, one, fine); val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        // the points are multiplied by their cover already, which is how a bitmap keeps them
+        val raw = java.nio.IntBuffer.wrap(IntArray(a.size) { val p = a[it]; (p and 0xFF00FF00.toInt()) or (p and 0xFF shl 16) or (p shr 16 and 0xFF) }); b.copyPixelsFromBuffer(raw)
+        return b.asImageBitmap().also { kept = key to it }
     }
 }
 
 @Composable
 internal fun RingTaskbar(state: LauncherState, look: String, modifier: Modifier) {
     val ctx = LocalContext.current; val dens = LocalDensity.current; val scope = rememberCoroutineScope(); val lite = LauncherPrefs.lxOn("lite", false)
-    val list = remember(state.dock, LauncherPrefs.lx) { RingBar.items(state, look) }; val n = list.size.coerceAtLeast(1); val glow = RingBar.colour(); val style = RingBar.style(); val k = RingBar.size()
-    val spin = remember { Animatable((PI / 2).toFloat()) }; val stage = remember(lite) { BodyStage(!lite, if (lite) .7f else 1f, 33) }
-    BoxWithConstraints(modifier.width((400 * k).dp).fillMaxWidth(.98f).height(RingBar.height)) {
-        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat(); val r = minOf(w * .40f, h * 1.42f); val cy = h * .56f; val icon = 38 * k
-        // turning on its own, until a finger is on it
+    val list = remember(state.dock, LauncherPrefs.lx) { RingBar.items(state) }; val n = list.size.coerceAtLeast(1); val glow = RingBar.colour(); val style = RingBar.style(); val k = RingBar.size(); val one = if (RingBar.own() || style != "glass") glow.toArgb() and 0xFFFFFF else null
+    val spin = remember { Animatable((PI / 2).toFloat()) }; val folded = RingBar.folded()
+    // 0 folded to its middle, 1 open
+    val open = remember { Animatable(0f) }; LaunchedEffect(folded) { if (folded) open.animateTo(0f, androidx.compose.animation.core.tween(260)) else open.animateTo(1f, spring(.72f, 170f)) }
+    BoxWithConstraints(modifier.padding(bottom = RingBar.lift().dp).width((RingBar.radius() * 2.3f).dp).fillMaxWidth(.99f).height(RingBar.height)) {
+        val den = dens.density; val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat(); val icon = 38 * RingBar.icon(); val r = minOf(w * .465f, RingBar.radius() * den); val cy = if (folded) h / 2 else icon * den + 4 * den + r * RingBar.LIE; val lie = RingBar.LIE; val mid = r * (if (style == "glass") GlassRing.MID else 1f)
         var held by remember { mutableStateOf(false) }
-        if (RingBar.turns() && !lite) LaunchedVisible(held) { if (!held) { var last = withFrameNanos { it }; while (true) { val now = withFrameNanos { it }; if (now - last > 30_000_000L) { spin.snapTo(spin.value + (now - last) / 1e9f * .12f); last = now } } } }
-        val metal = when (style) { "silver" -> 0xC9CFD8; "neon" -> 0x10131C; else -> 0x23262D }
-        LaunchedEffect(stage, w, h, style, glow) {
-            val lie = SkyBody.turn(0f, -kotlin.math.asin(RingBar.LIE), 0f)
-            stage.list = listOf(GlBodies.Piece("ring:100:${if (style == "neon") 9 else 15}:${if (style == "neon") 4 else 6}:$metal:${glow.toArgb() and 0xFFFFFF}", lie, w / 2, cy + h * .10f, r / 100f, gloss = if (style == "silver") 1.2f else 1f)) }
-        // the light it stands in
-        Box(Modifier.fillMaxSize().drawBehind { val a = if (style == "neon") .42f else .22f; drawOval(Brush.radialGradient(listOf(glow.copy(alpha = a), glow.copy(alpha = 0f)), Offset(w / 2, cy + h * .14f), r * 1.12f), Offset(w / 2 - r * 1.15f, cy + h * .14f - r * .5f), androidx.compose.ui.geometry.Size(r * 2.3f, r)) })
-        GlView(stage, Modifier.fillMaxSize(), false)
-        Box(Modifier.fillMaxSize().pointerInput(n, r) {
-            val v = VelocityTracker()
-            detectHorizontalDragGestures(onDragStart = { held = true; v.resetTracking() }, onDragCancel = { held = false }, onDragEnd = {
-                val sp = (-v.calculateVelocity().x / r).coerceIn(-9f, 9f)
-                // it comes to rest with a program right in front
-                scope.launch { spin.animateDecay(sp, exponentialDecay(1.6f)); val step = (2 * PI / n).toFloat(); val base = (PI / 2).toFloat(); spin.animateTo(base + Math.round((spin.value - base) / step) * step, spring(.6f, 160f)); held = false }
-            }) { c, dx -> c.consume(); v.addPosition(c.uptimeMillis, c.position); scope.launch { spin.snapTo(spin.value - dx / r) } }
-        })
-        list.forEachIndexed { i, app ->
-            val a = spin.value + i * 2f * PI.toFloat() / n; val near = sin(a)   // 1 in front, -1 behind
-            val s = .84f + .28f * near
-            Box(Modifier.offset { IntOffset((w / 2 + cos(a) * r - icon * density / 2).toInt(), (cy + h * .10f + near * r * RingBar.LIE - icon * density * (.62f + .30f * s)).toInt()) }.zIndex(1f + near).size(icon.dp)
-                .graphicsLayer { scaleX = s; scaleY = s; alpha = .55f + .45f * (near + 1) / 2 }.clickable(remember { MutableInteractionSource() }, null) { if (app.pkg.startsWith("pulse:")) openDesktopItem(ctx, app.pkg, look) else state.open(app) }, contentAlignment = Alignment.Center) {
-                LaunchAppPicture(app, (icon * .92f).dp, glow.copy(alpha = .85f), Color.White) }
-            if (RingBar.names() && near > .93f) Text(app.label, color = Color.White, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center, style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 5f)),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
+        if (RingBar.turns() && !lite && !folded) LaunchedVisible(held, RingBar.speed()) { if (!held) { val sp = RingBar.speed(); var last = withFrameNanos { it }; while (true) { val now = withFrameNanos { it }; if (now - last > 30_000_000L) { spin.snapTo(spin.value + (now - last) / 1e9f * .12f * sp); last = now } } } }
+        if (!folded || open.value > .02f) {
+            val grow = Modifier.fillMaxSize().graphicsLayer { val o = open.value; alpha = (o * 1.4f).coerceIn(0f, 1f); scaleX = .25f + .75f * o; scaleY = .25f + .75f * o; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, (cy / h).coerceIn(0f, 1f)) }
+            if (style == "glass") {
+                // reckoned away from the desktop's own thread, smaller on a small phone
+                val part = if (lite) .5f else if (com.umutk.pulse.BuildConfig.ABI32) .66f else 1f; val clear = RingBar.clear(); val light = RingBar.light(); val key = "$w,$h,$r,$cy,$one,$clear,$light,$part"
+                var pic by remember { mutableStateOf(RingBar.picture(key)) }
+                LaunchedEffect(key) { if (w >= 8 && h >= 8) pic = RingBar.picture(key) ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(60); RingBar.paint(key, (w * part).toInt(), (h * part).toInt(), w * part / 2, cy * part, r * part, one, clear, light, part == 1f) } }
+                pic?.let { androidx.compose.foundation.Image(it, null, grow, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) }
+            } else {
+                val stage = remember(lite) { BodyStage(!lite, if (lite) .7f else 1f, 33) }; val metal = when (style) { "silver" -> 0xC9CFD8; "neon" -> 0x10131C; else -> 0x23262D }
+                LaunchedEffect(stage, w, h, r, style, glow) { stage.list = listOf(GlBodies.Piece("ring:100:${if (style == "neon") 9 else 15}:${if (style == "neon") 4 else 6}:$metal:${glow.toArgb() and 0xFFFFFF}", SkyBody.turn(0f, -kotlin.math.asin(lie), 0f), w / 2, cy, r / 100f, gloss = if (style == "silver") 1.2f else 1f)) }
+                Box(grow.drawBehind { val a = if (style == "neon") .42f else .22f; drawOval(Brush.radialGradient(listOf(glow.copy(alpha = a), glow.copy(alpha = 0f)), Offset(w / 2, cy), r * 1.12f), Offset(w / 2 - r * 1.15f, cy - r * .5f), androidx.compose.ui.geometry.Size(r * 2.3f, r)) })
+                GlView(stage, grow, false)
+            }
         }
-        // the middle: the menu, breathing
-        val hole = (46 * k).dp; var beat by remember { mutableFloatStateOf(0f) }
+        Box(Modifier.fillMaxSize().pointerInput(n, r, folded) {
+            if (folded) return@pointerInput
+            val v = VelocityTracker(); var down = 0f; var side = 0f
+            detectDragGestures(onDragStart = { held = true; v.resetTracking(); down = 0f; side = 0f }, onDragCancel = { held = false }, onDragEnd = {
+                if (down > 46 * den && down > side * 1.6f) { held = false; LauncherPrefs.setLx(ctx, "ring.fold", true) } else {
+                val sp = (-v.calculateVelocity().x / r).coerceIn(-9f, 9f) * RingBar.speed().coerceAtMost(2f)
+                // it comes to rest with a program right in front
+                scope.launch { spin.animateDecay(sp, exponentialDecay(1.6f)); val step = (2 * PI / n).toFloat(); val base = (PI / 2).toFloat(); spin.animateTo(base + Math.round((spin.value - base) / step) * step, spring(.6f, 160f)); held = false } }
+            }) { c, d -> c.consume(); v.addPosition(c.uptimeMillis, c.position); down += d.y; side += kotlin.math.abs(d.x)
+                // the far side runs the other way under the finger
+                val way = if (c.position.y < cy - r * lie * .3f) 1f else -1f; scope.launch { spin.snapTo(spin.value + way * d.x / r * RingBar.speed().coerceIn(.5f, 2f)) } }
+        })
+        if (!folded || open.value > .02f) {
+            // the lit seats the programs stand over; the one that was touched sends a wave out
+            var hit by remember { mutableIntStateOf(-1) }; val wave = remember { Animatable(1f) }; val near0 by remember(n) { androidx.compose.runtime.derivedStateOf { Math.floorMod(Math.round((PI / 2 - spin.value) / (2 * PI / n)).toInt(), n) } }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val o = open.value; val rx0 = icon * den * .60f
+                for (i in 0 until n) { val a = spin.value + i * 2f * PI.toFloat() / n; val near = sin(a); val s = (.84f + .20f * near) * o; val px = w / 2 + cos(a) * mid * o; val py = cy + near * mid * lie * o; val l = GlassRing.lamp((cos(a) * mid / r + 1) / 2, one); val c = Color(l[0], l[1], l[2]); val rx = rx0 * s; val ry = rx * lie * 1.05f
+                    fun oval(k: Float, col: Color, wide: Float) = drawOval(col, Offset(px - rx * k, py - ry * k), androidx.compose.ui.geometry.Size(rx * 2 * k, ry * 2 * k), style = Stroke(wide * den))
+                    if (style == "glass") drawOval(Color.Black.copy(alpha = .34f * o), Offset(px - rx * 1.12f, py - ry * 1.12f), androidx.compose.ui.geometry.Size(rx * 2.24f, ry * 2.24f))
+                    val b = o * RingBar.light().coerceIn(.25f, 1f); oval(1f, c.copy(alpha = .16f * b), 6f); oval(1f, c.copy(alpha = .30f * b), 3.2f); oval(1f, c.copy(alpha = .95f * b), 1.5f); oval(.9f, Color.White.copy(alpha = .35f * b), .6f)
+                    if (i == hit && wave.value < 1f) oval(1f + wave.value * 1.1f, c.copy(alpha = (1f - wave.value) * .9f), 2f) } }
+            list.forEachIndexed { i, app -> fun ang() = spin.value + i * 2f * PI.toFloat() / n
+                val order by remember(n, i) { androidx.compose.runtime.derivedStateOf { Math.round(sin(ang()) * 12) } }
+                Box(Modifier.offset { val a = ang(); val o = open.value; IntOffset((w / 2 + cos(a) * mid * o - icon * den / 2).toInt(), (cy + sin(a) * mid * lie * o - icon * den * .97f).toInt()) }.zIndex(20f + order).size(icon.dp)
+                    .graphicsLayer { val near = sin(ang()); val o = open.value; val pop = if (i == hit) 1f + .22f * sin(wave.value * PI.toFloat()) else 1f; val s = (.84f + .20f * near) * (.3f + .7f * o) * pop; scaleX = s; scaleY = s; alpha = (.72f + .28f * (near + 1) / 2) * o; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f); if (i == hit) translationY = -10 * den * sin(wave.value * PI.toFloat()) }
+                    .clickable(remember { MutableInteractionSource() }, null) { hit = i; scope.launch { wave.snapTo(0f); wave.animateTo(1f, androidx.compose.animation.core.tween(420)) }; if (app.pkg.startsWith("pulse:")) openDesktopItem(ctx, app.pkg, look) else state.open(app) }, contentAlignment = Alignment.Center) {
+                    LaunchAppPicture(app, (icon * .90f).dp, glow.copy(alpha = .85f), Color.White) } }
+            if (RingBar.names()) list.getOrNull(near0)?.let { Text(it.label, color = Color.White, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center, style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 5f)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).zIndex(50f)) }
+        }
+        // the middle: the menu, breathing; folded, it opens the ring again
+        val hole = (46 * k.coerceIn(.8f, 1.2f)).dp; var beat by remember { mutableFloatStateOf(0f) }
         if (!lite) LaunchedVisible(Unit) { val from = withFrameNanos { it }; while (true) { withFrameNanos { beat = ((it - from) / 1e9f) }; kotlinx.coroutines.delay(30) } }
-        Box(Modifier.align(Alignment.TopCenter).offset(y = with(dens) { (cy - h * .02f).toDp() } - hole / 2).zIndex(1f).size(hole).drawBehind {
+        Box(Modifier.align(Alignment.TopCenter).offset(y = with(dens) { cy.toDp() } - hole / 2).zIndex(19f).size(hole).drawBehind {
             val g = .35f + .2f * sin(beat * 2.2f); drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = g), Color.Transparent), radius = size.width * .8f), size.width * .8f); drawCircle(Brush.verticalGradient(listOf(Color(0xF0282C36), Color(0xF0080A0F)))); drawCircle(glow, size.width / 2 - 1.dp.toPx(), style = Stroke(1.5.dp.toPx())) }
-            .clip(CircleShape).clickable { FloatMenu.open = !FloatMenu.open }, contentAlignment = Alignment.Center) { MixLogo(look, (26 * k).dp) { LaunchAppPicture(LaunchApp("", "pulse:x:linux:kali", null, iconKey = "apps"), (26 * k).dp, glow, Color.White) } }
+            .clip(CircleShape).clickable { if (folded) LauncherPrefs.setLx(ctx, "ring.fold", false) else FloatMenu.open = !FloatMenu.open }, contentAlignment = Alignment.Center) { MixLogo(look, (26 * k.coerceIn(.8f, 1.2f)).dp) { LaunchAppPicture(LaunchApp("", "pulse:x:linux:kali", null, iconKey = "apps"), (26 * k.coerceIn(.8f, 1.2f)).dp, glow, Color.White) } }
     }
 }
 
@@ -232,7 +279,7 @@ private fun FloatPage(state: LauncherState, look: String, glow: Color) {
                 val wins = DesktopWindows.list.filter { it.start != "win:pc" }
                 if (wins.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { wins.sortedByDescending { it.z }.forEach { w ->
                     Text(w.title, color = INK, fontSize = 12.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1C212C)).border(1.dp, glow.copy(alpha = if (w.min) .2f else .6f), RoundedCornerShape(8.dp)).clickable { LinuxDesk.ws = w.ws; w.min = false; DesktopWindows.front(w); shut() }.padding(horizontal = 11.dp, vertical = 7.dp)) } }
-                Grid((RingBar.items(state, look) + state.apps.sortedByDescending { it.installed }.take(8)).distinctBy { it.pkg }) } }
+                Grid((RingBar.items(state) + state.apps.sortedByDescending { it.installed }.take(8)).distinctBy { it.pkg }) } }
         "apps" -> { var q by remember { mutableStateOf("") }
             Column { Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF12161F)).border(1.dp, glow.copy(alpha = .45f), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("search", DIM, 16.dp)
                 Box(Modifier.padding(start = 8.dp).weight(1f)) { if (q.isEmpty()) Text(tr("Search", "Ara"), color = DIM, fontSize = 14.sp); BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = INK, fontSize = 14.sp), cursorBrush = SolidColor(glow), modifier = Modifier.fillMaxWidth()) } }
@@ -241,8 +288,8 @@ private fun FloatPage(state: LauncherState, look: String, glow: Color) {
         "tools" -> Grid(remember { LinuxMix.HUB.flatMap { it.tools }.map { LaunchApp(tr(it.en, it.trName), "pulse:x:" + it.route, null, iconKey = it.icon) }.distinctBy { it.pkg } })
         "settings" -> Col { Flag("cube", "3D glass windows", "3B cam pencereler", "g3.on", false); Flag("planet", "Space", "Uzay", "sky.wall", false); Flag("rain", "Weather on the desktop", "Masaüstünde hava", "sky.wx", false); Flag("gauge", "Lite", "Hafif", "lite", false)
             Flag("tag", "Names under icons", "Simge adları", "desk.names", true); Flag("refresh", "Ring turns on its own", "Halka kendi dönsün", "ring.turn", false); Flag("align", "Names on the ring", "Halkada adlar", "ring.names", false)
-            Pick(listOf("s" to "S", "m" to "M", "l" to "L"), LauncherPrefs.lxStr("ring.size", "m")) { LauncherPrefs.setLx(ctx, "ring.size", it) }; Go("settings", tr("All settings", "Tüm ayarlar")) { openLinuxSettings(ctx, look); shut() } }
-        "themes" -> Col { Pick(listOf("black" to tr("Black", "Siyah"), "silver" to tr("Silver", "Gümüş"), "neon" to "Neon"), RingBar.style()) { LauncherPrefs.setLx(ctx, "ring.style", it) }
+            Pick(listOf("0.8" to "S", "1.0" to "M", "1.2" to "L", "1.45" to "XL"), RingBar.size().toString()) { LauncherPrefs.setLx(ctx, "ring.k", it) }; Go("settings", tr("All settings", "Tüm ayarlar")) { openLinuxSettings(ctx, look); shut() } }
+        "themes" -> Col { Pick(listOf("glass" to tr("Glass", "Cam"), "black" to tr("Black", "Siyah"), "silver" to tr("Silver", "Gümüş"), "neon" to "Neon"), RingBar.style()) { LauncherPrefs.setLx(ctx, "ring.style", it) }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) { SpaceKit.THEMES.forEach { t -> val on = t.id == SpaceKit.theme().id; Box(Modifier.size(34.dp).clip(CircleShape).background(t.glow).border(if (on) 3.dp else 0.dp, if (on) Color.White else Color.Transparent, CircleShape).clickable { LauncherPrefs.setLx(ctx, "sky.theme", t.id) }) } }
             LinuxMix.ALL.forEach { m -> val on = LinuxMix.now()?.id == m.id; val b = remember(m.id) { LinuxMix.logo(ctx, m.id) }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) glow.copy(alpha = .2f) else Color.Transparent).clickable { LinuxMix.put(ctx, m) }.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

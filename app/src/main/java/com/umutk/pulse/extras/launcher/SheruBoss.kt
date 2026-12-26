@@ -49,8 +49,8 @@ internal object SheruBoss {
     var money = ""; var shower by mutableIntStateOf(0); var moneyTill = 0L
     fun floats() = LauncherPrefs.lxOn("sheru.float", true)
     fun chatty() = LauncherPrefs.lxOn("sheru.talk", true)
-    /** Speaks Hindi unless another language was picked for the assistant. */
-    private fun hindi() = LauncherPrefs.lxStr("buddy.lang", "auto").let { it == "auto" || it == "hi" }
+    /** Hindi only when it was picked for the assistant; else the language of the app. */
+    private fun hindi() = LauncherPrefs.lxStr("buddy.lang", "auto") == "hi"
 
     fun play(a: String, ms: Long) { act = a; len = ms; at = SystemClock.uptimeMillis() }
     fun rain(kind: String, ms: Long = 7000) { money = kind; moneyTill = SystemClock.uptimeMillis() + ms; shower++ }

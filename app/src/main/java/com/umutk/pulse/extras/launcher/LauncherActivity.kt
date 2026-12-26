@@ -135,7 +135,7 @@ class LauncherActivity : ComponentActivity() {
                 if (DeskPointer.on(look.id) && !FloatMenu.open) DeskBuddyLayer(look.id)
                 // Kali's bird (off until it is turned on): a decoration on the panel, the dock and the icons
                 if (look.id in LINUX_LOOKS && !FloatMenu.open) DeskSkyLayer(look.id)
-                if (!FloatMenu.open) TuxPetLayer(look.id)
+                if (!FloatMenu.open) { TuxPetLayer(look.id); GuardsLayer(look.id) }
                 if (look.id == "kali") DeskBirdLayer(look.id)
                 if (look.id in LINUX_LOOKS) DeskWeatherPanel(look.id)
                 }
@@ -838,6 +838,8 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
 
     // the home screen is a desktop, not an app grid: the Windows looks show the desktop shortcuts, the others show no icons (the apps list holds every app); a setting brings the app grid back
     val desktop = look.id in WINDOWS_LOOKS
+    // the ring takes the place of the panel at the foot; a bar at the top stays
+    val panelShown = LauncherPrefs.dockShown && (look.taskbarTop || !RingBar.alone(look.id))
     // Windows 10 / 11 have the Settings app, the older ones the Control Panel: each look shows its own of the two
     val newWin = look.id in setOf("win11", "win10", "win10black")
     val shortcuts = remember(desktop, LauncherPrefs.desktopOn, newWin) { if (desktop) desktopItems().filter { it.pkg in LauncherPrefs.desktopOn && !(newWin && it.pkg == "pulse:settings") && !(!newWin && it.pkg == "pulse:winsettings") } else emptyList() }
@@ -860,7 +862,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             if (LauncherPrefs.clock) ClockHeader(Modifier.fillMaxWidth())
             if (!((desktop || look.id in LINUX_LOOKS) && !LauncherPrefs.homeApps)) { if (LauncherPrefs.widgetPages) LauncherWidgetPages(Modifier.fillMaxWidth()) else LauncherWidgetStrip(Modifier.fillMaxWidth()) }
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
-            if (look.taskbarTop && LauncherPrefs.dockShown) {
+            if (look.taskbarTop && panelShown) {
                 val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
                 if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d > 4f) LauncherSession.taskbarPeek = true } })
@@ -891,7 +893,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 } else if (LauncherPrefs.homeApps || look.id.startsWith("winphone") || linkItems.isNotEmpty()) LabelScale { HomeGrid(look, state, (if (LauncherPrefs.homeApps || look.id.startsWith("winphone")) homeVisible + linkItems else linkItems).distinctBy { it.pkg }, columns, iconDp, edge, open) }
             }
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
-            if (!look.taskbarTop && LauncherPrefs.dockShown) {
+            if (!look.taskbarTop && panelShown) {
                 val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
                 if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d < -4f) LauncherSession.taskbarPeek = true } })
@@ -899,7 +901,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         }
         }
         // the bottom panel reaches the screen's bottom edge: the strip under the navigation bar is the panel's colour, not the wallpaper
-        look.navFill?.takeIf { !look.taskbarTop && LauncherPrefs.dockShown }?.let { fill ->
+        look.navFill?.takeIf { !look.taskbarTop && panelShown }?.let { fill ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(fill))
             }
@@ -912,24 +914,27 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 if (LauncherPrefs.topChips) HomeChip("settings") { openLauncherSettings(ctx) }
             }
         }
+        // the ring lies at the foot, under the windows: they pass in front of it, and one that fills the desktop has it to itself
+        if (RingBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
+        val pcUp = VirtualPc.cover() != null
+        if (pcUp && linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
         // the Linux looks open windows too (with their own decorations); a top bar (GNOME) keeps the windows under it
-        if (desktop || (look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps)) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = if (!desktop && LauncherPrefs.dockShown && look.taskbarTop) look.taskbarHeight else 0.dp)) {
-            DesktopWindowLayer(look.id, (if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + linuxDockH(look.id))
+        if (desktop || (look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps)) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = if (!desktop && panelShown && look.taskbarTop) look.taskbarHeight else 0.dp)) {
+            DesktopWindowLayer(look.id, (if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + linuxDockH(look.id))
         }
         // Kali Xfce's bottom dock stays over the windows, as an Xfce panel does
-        if (linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
-        // the ring taskbar lies over the panel at the foot, the floating menu over the windows
-        if (RingBar.on(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
+        if (!pcUp && linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
+        // the floating menu lies over the windows
         FloatMenuLayer(state, look.id)
         if (look.id in LINUX_LOOKS) LinuxDeskOverlays(look.id)
         // the Office Assistant keeps the old Windows desktops company, at the bottom right above the taskbar
         if (desktop && LauncherPrefs.clippy && look.id in setOf("win95", "xp")) {
             LaunchedEffect(Unit) { com.umutk.pulse.ClippyPrefs.load(ctx) }
             Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                com.umutk.pulse.ClippyView(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = (if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + 6.dp))
+                com.umutk.pulse.ClippyView(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = (if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + 6.dp))
             }
         }
-        if (desktop) ClockFlyout(look.id, if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp, state)
+        if (desktop) ClockFlyout(look.id, if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp, state)
         // Windows 10 Mobile looks: the action center comes down from the top edge
         if (look.id.startsWith("winphone")) Box(Modifier.fillMaxSize()) {
             ActionCenterHandle(Modifier.align(Alignment.TopStart))

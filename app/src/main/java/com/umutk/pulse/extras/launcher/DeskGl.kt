@@ -115,7 +115,7 @@ internal class GlBodies(private val fine: Boolean) {
     private val prog by lazy { GlProg(SkyShaders.BODY_V, SkyShaders.BODY_F) }
     private val kept = HashMap<String, Pair<Int, Int>>()
     private fun mesh(k: String): Pair<Int, Int> = kept.getOrPut(k) {
-        val b = when { k == "station" -> SkyBody.station(false); k == "wings" -> SkyBody.station(true); k.startsWith("sat") -> SkyBody.satellite(k.drop(3).toInt()); k.startsWith("tux") -> SkyBody.tux(k.drop(3).toInt())
+        val b = when { k == "station" -> SkyBody.station(false); k == "wings" -> SkyBody.station(true); k.startsWith("sat") -> SkyBody.satellite(k.drop(3).toInt()); k.startsWith("tux") -> SkyBody.tux(k.drop(3).toInt()); k.startsWith("guard") -> SkyBody.guard(k[5] - '0', k[6] - '0')
             else -> k.split(':').let { SkyBody.ring(it[1].toFloat(), it[2].toFloat(), it[3].toFloat(), it[4].toInt(), it[5].toInt()) } }
         GlStage.buffer(b.data()) to b.corners
     }

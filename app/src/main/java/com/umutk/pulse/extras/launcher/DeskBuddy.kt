@@ -273,7 +273,7 @@ object DeskBuddy {
         val tag = if (text.any { it in '\u0900'..'\u097F' }) "hi-IN" else BuddyMind.tag()
         val loc = java.util.Locale.forLanguageTag(tag)
         runCatching { t.language = loc }
-        val want = LauncherPrefs.lxStr("buddy.voice", "auto").let { if (it != "auto" && voiceOf == kind()) it else if (voiceOf == "kai" || voiceOf == "sheru" || voiceOf == SheruBoss.KIND) "m" else if (voiceOf == "aria") "f" else "" }
+        val want = LauncherPrefs.lxStr("buddy.voice", "auto").let { if (it != "auto" && voiceOf == kind()) it else if (voiceOf == "shandu" || voiceOf == "gendu" || voiceOf == "kai" || voiceOf == "sheru" || voiceOf == SheruBoss.KIND) "m" else if (voiceOf == "aria") "f" else "" }
         val hit = if (want.isEmpty()) null else runCatching {
             t.voices.orEmpty().filter { it.locale.language == loc.language && !it.isNetworkConnectionRequired }.firstOrNull { v ->
                 val n = v.name.lowercase()
@@ -282,7 +282,7 @@ object DeskBuddy {
             }
         }.getOrNull()
         if (hit != null) runCatching { t.voice = hit }
-        t.setPitch(when { voiceOf == "sheru" || voiceOf == SheruBoss.KIND -> if (hit != null) .82f else .66f; hit != null -> 1f; want == "m" -> .78f; want == "f" -> 1.12f; else -> 1.2f })
+        t.setPitch(when { voiceOf == "shandu" -> .56f; voiceOf == "gendu" -> .68f; voiceOf == "sheru" || voiceOf == SheruBoss.KIND -> if (hit != null) .82f else .66f; hit != null -> 1f; want == "m" -> .78f; want == "f" -> 1.12f; else -> 1.2f })
         t.setSpeechRate(when (BuddyMind.mood()) { "calm" -> .9f; "cheer" -> 1.08f; else -> 1f })
         t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "buddy")
     }
@@ -830,6 +830,7 @@ fun DeskBuddySettingsPage() {
             Pick(tr("Who", "Kim"), "duo.kind", "sheru", DeskBuddy.KINDS.filter { it != DeskBuddy.kind() }.map { it to DeskBuddy.kindName(it) })
             Toggle(tr("They talk by themselves", "Kendiliğinden konuşsunlar"), null, "duo.talk", true)
         }
+        if (LauncherPrefs.look in LINUX_LOOKS) Toggle(tr("Shandu and Gendu", "Shandu ve Gendu"), null, "guards.on", false)
         Toggle(tr("Read answers aloud", "Yanıtları sesli okusun"), tr("With the phone's text-to-speech", "Telefonun metin okuma özelliğiyle"), "buddy.speak", false)
         Spacer(Modifier.size(16.dp))
     }

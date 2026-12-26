@@ -96,8 +96,9 @@ internal object DeskWeather {
         val wind = (f.wind.toFloat() / 30f).coerceIn(.15f, 2.4f) * if (f.windDir in 1..179) -1f else 1f
         val rain = when (sky) { Sky.DRIZZLE -> .35f; Sky.RAIN -> if (pick == "bow") .3f else if (f.code in intArrayOf(65, 67, 82)) 1f else .75f; Sky.STORM -> 1f; else -> 0f }
         val bow = when { pick == "bow" -> 1f; !live || day < .5f || low > .7f -> 0f; f.code in 80..81 || sky == Sky.DRIZZLE && f.cloud < 80 -> .8f; else -> 0f }
-        return Wx(day, low, cover, ((WeatherFmt.moonAge() / 29.53) % 1.0).toFloat(), rain, if (sky == Sky.SNOW) (if (f.code in intArrayOf(75, 86) || !live) .9f else .6f) else 0f, if (sky == Sky.FOG) 1f else 0f, wind,
-            .08f + .84f * k, .62f - .50f * sin(k * PI.toFloat()), if (sky == Sky.STORM) 1f else if (sky == Sky.RAIN && pick != "bow") .35f else 0f, if (live && f.wind > 28 && rain == 0f && sky != Sky.SNOW) 1f else 0f, bow)
+        fun has(k: String) = LauncherPrefs.lxOn("wx.$k", true)
+        return Wx(day, low, if (has("cloud")) cover else 0f, if (has("moon")) ((WeatherFmt.moonAge() / 29.53) % 1.0).toFloat() else -1f, if (has("rain")) rain else 0f, if (sky == Sky.SNOW && has("rain")) (if (f.code in intArrayOf(75, 86) || !live) .9f else .6f) else 0f, if (sky == Sky.FOG && has("fog")) 1f else 0f, if (has("wind")) wind else .02f,
+            if (has("sun")) .08f + .84f * k else -9f, .62f - .50f * sin(k * PI.toFloat()), if (!has("bolt")) 0f else if (sky == Sky.STORM) 1f else if (sky == Sky.RAIN && pick != "bow") .35f else 0f, if (has("wind") && live && f.wind > 28 && rain == 0f && sky != Sky.SNOW) 1f else 0f, bow)
     }
 }
 

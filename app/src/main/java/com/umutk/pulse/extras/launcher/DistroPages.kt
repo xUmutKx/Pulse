@@ -413,13 +413,24 @@ internal fun Mix3D(k: LxKit, open: (String, String) -> Unit) {
         Head(tr("Taskbar", "Görev çubuğu"))
         Flag("ring", tr("Ring taskbar", "Halka görev çubuğu"), "ring.on", false)
         if (RingBar.on(look)) {
-            Pick("ring.style", "black", listOf("black" to tr("Black", "Siyah"), "silver" to tr("Silver", "Gümüş"), "neon" to "Neon")); Pick("ring.size", "m", sizes)
-            Flag(null, tr("Names on the ring", "Halkada adlar"), "ring.names", false); Flag(null, tr("Turns on its own", "Kendi dönsün"), "ring.turn", false)
+            Pick("ring.style", "glass", listOf("glass" to tr("Glass", "Cam"), "black" to tr("Black", "Siyah"), "silver" to tr("Silver", "Gümüş"), "neon" to "Neon"))
+            if (RingBar.style() == "glass") Pick("ring.lamp", "duo", listOf("duo" to tr("Blue and gold", "Mavi ve altın"), "theme" to tr("Theme colour", "Tema rengi")))
+            fun span(key: String, now: Float, lo: Float, hi: Float): Pair<Float, (Float) -> Unit> = ((now - lo) / (hi - lo)).coerceIn(0f, 1f) to { v -> LauncherPrefs.setLx(ctx, "ring.$key", lo + (hi - lo) * v) }
+            span("k", RingBar.size(), .6f, 1.6f).let { (v, set) -> LxSlide(k, tr("Size", "Boyut"), v, set) }
+            span("icon", RingBar.icon(), .6f, 1.6f).let { (v, set) -> LxSlide(k, tr("Icons", "Simgeler"), v, set) }
+            span("lift", RingBar.lift(), 0f, 320f).let { (v, set) -> LxSlide(k, tr("Height above the edge", "Kenardan yükseklik"), v, set) }
+            if (RingBar.style() == "glass") { span("clear", RingBar.clear(), 0f, .95f).let { (v, set) -> LxSlide(k, tr("Transparency", "Saydamlık"), v, set) }; span("light", RingBar.light(), 0f, 1.4f).let { (v, set) -> LxSlide(k, tr("Light", "Işık"), v, set) } }
+            span("speed", RingBar.speed(), .2f, 4f).let { (v, set) -> LxSlide(k, tr("Turning speed", "Dönüş hızı"), v, set) }
+            Flag(null, tr("Only the ring", "Yalnız halka"), "ring.alone", true); Flag(null, tr("Names on the ring", "Halkada adlar"), "ring.names", false); Flag(null, tr("Turns on its own", "Kendi dönsün"), "ring.turn", false)
+            val gone = RingBar.off(); RingBar.fixed().forEach { a -> LxFlip(k, a.iconKey, a.label, a.pkg !in gone) { RingBar.put(ctx, a.pkg, it) } }
         }
         Head(tr("Desktop", "Masaüstü"))
         Flag("tag", tr("Names under icons", "Simge adları"), "desk.names", true); Flag("planet", tr("Space", "Uzay"), "sky.wall", false); Flag("rain", tr("Weather", "Hava"), "sky.wx", false)
+        if (DeskWeather.on()) { Flag(null, tr("Sun", "Güneş"), "wx.sun", true); Flag(null, tr("Moon", "Ay"), "wx.moon", true); Flag(null, tr("Clouds", "Bulutlar"), "wx.cloud", true); Flag(null, tr("Rain and snow", "Yağmur ve kar"), "wx.rain", true); Flag(null, tr("Wind", "Rüzgâr"), "wx.wind", true); Flag(null, tr("Lightning", "Şimşek"), "wx.bolt", true); Flag(null, tr("Fog", "Sis"), "wx.fog", true) }
         Flag("bird", "Tux", "tux.on", false)
         if (TuxPet.on(look)) { Pick("tux.size", "m", sizes); Flag(null, tr("Walks", "Yürüsün"), "tux.walk", true) }
+        Flag("shield", tr("Shandu and Gendu", "Shandu ve Gendu"), "guards.on", false)
+        if (Guards.on(look)) { Pick("guards.size", "m", sizes); Flag(null, tr("They talk by themselves", "Kendiliğinden konuşsunlar"), "guards.talk", true) }
         LxFlip(k, "pointer", tr("Space cursor", "Uzay imleci"), DeskPointer.theme(look) == "space") { LauncherPrefs.setLx(ctx, "cur.theme", if (it) "space" else "adwaita") }
         Spacer(Modifier.height(16.dp))
     }
