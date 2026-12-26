@@ -81,8 +81,8 @@ fun PlayerLyrics(
         // a find the person chose: the lyrics are looked up again, now from beside the song
         var pickRev by remember { mutableIntStateOf(0) }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        var qTitle by remember(title) { mutableStateOf(title) }
-        var qArtist by remember(artist) { mutableStateOf(artist) }
+        var qTitle by remember(title) { mutableStateOf(Lyrics.real(title, artist).first.let { com.umutk.pulse.extras.music.TitleStyle.strip(it) }) }
+        var qArtist by remember(title, artist) { mutableStateOf(Lyrics.real(title, artist).second) }
         // (still looking, what was found)
         val state by produceState(true to (null as LyricsResult?), title, artist, localPath, attempt, pickRev) {
             value = true to null

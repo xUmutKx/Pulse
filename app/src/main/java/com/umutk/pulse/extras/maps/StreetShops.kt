@@ -279,7 +279,7 @@ internal class ShopFit(val k: SKit, val w: Float, val d: Float, val high: Float,
         lamps(); boards(if (back) end else d); guests()
     }
     /** What is laid out behind the street window: its own show, else what the shop has that stands well there; "dine" is a laid table with its chairs. */
-    private val show: String? by lazy { val nothing = setOf("post", "tilew", "pics", "rates", "menu", "atm", "plan", "wallp"); val alone = setOf("doll", "gown", "pots", "tyrew", "easel", "setl", "setb", "bikes", "motos", "seatm")
+    private val show: String? by lazy { val nothing = setOf("post", "tilew", "pics", "rates", "menu", "atm", "plan", "wallp"); val alone = setOf("doll", "gown", "pots", "tyrew", "easel", "setl", "setb", "bikes", "motos", "seatm", "treat", "treat2", "pod", "studio", "desks", "sofa", "divan2", "pcs2", "arc", "arc2", "nailt2", "exam", "copy", "tank", "tank2", "dryer", "sew", "class", "tread", "booth", "wash", "iron", "copy", "cards")
         fun good(s: String): Boolean { val kd = s.substringBefore(':'); return kd !in nothing && (DEEP[kd] ?: .6f) <= 2.1f && (kd in alone || goods(s).isNotEmpty() && kd !in setOf("shel", "shelg", "frid", "hook", "draw", "jars", "book", "mags", "wrac", "wrak", "hangr", "hang", "hung")) }
         t.win.firstOrNull { good(it) } ?: t.mid.firstOrNull { it.startsWith("dine:") } ?: (t.mid + t.side).firstOrNull { good(it) } }
     /** How deep that is, or 0 where there is none to lay out. */

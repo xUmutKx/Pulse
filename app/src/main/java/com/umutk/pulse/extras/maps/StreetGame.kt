@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.maps
 
 import android.opengl.GLSurfaceView
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,23 @@ object StreetGame {
         val app = LocalContext.current.applicationContext; var go by remember { mutableStateOf(PackAssets.ready(app, PackAssets.STREET)) }
         if (go) return Street(from)
         val done by StoreInstaller.progress.collectAsState(); LaunchedEffect(Unit) { PackAssets.fetch(app, PackAssets.STREET); var n = 0; while (!PackAssets.ready(app, PackAssets.STREET) && n < 240 && StoreInstaller.errors.value[PackAssets.STREET] == null) { delay(500); if (StoreInstaller.progress.value[PackAssets.STREET] == null) n += 4 else n++ }; go = true }
-        val p = done[PackAssets.STREET] ?: 0f; Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, color = Color.White) else CircularProgressIndicator(color = Color.White) }
+        val p = done[PackAssets.STREET] ?: 0f; Opening(p)
+    }
+    /** The opening: the sky of this hour and a town passing before it, from the first moment until the street itself stands there. */
+    @Composable
+    private fun Opening(p: Float) {
+        val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }; val night = hour < 6 || hour >= 20; val low = hour in 6..7 || hour in 17..19
+        val sky = if (night) listOf(Color(0xFF0B1230), Color(0xFF27325E), Color(0xFF5A4E78)) else if (low) listOf(Color(0xFF4F6FA8), Color(0xFFE09A7A), Color(0xFFFFD29A)) else listOf(Color(0xFF4F93D6), Color(0xFF9EC9EC), Color(0xFFE6F1F6))
+        val run = androidx.compose.animation.core.rememberInfiniteTransition(label = "opening"); val t by run.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24_000, easing = androidx.compose.animation.core.LinearEasing)), label = "opening")
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(sky)), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) { val w = size.width; val h = size.height
+                drawCircle(if (night) Color(0xFFEFEBDD) else Color(0xFFFFF3CF), h * .035f, Offset(w * .74f, h * .24f)); drawCircle(Color.White.copy(alpha = .10f), h * .075f, Offset(w * .74f, h * .24f))
+                // three rows of houses, the near ones dark and quick, the far ones pale and slow; each row is made of the same houses twice, so it runs on without a seam
+                for (row in 0..2) { val c = androidx.compose.ui.graphics.lerp(sky[2], Color(0xFF141A2A), .28f + row * .30f); val many = 16 - row * 3; val step = w * 1.5f / many; val total = step * many; val off = t * total * (row + 1)
+                    for (i in 0 until many) { val r = StreetShapes.mix(i + row * 40, 7) and 0xffff; val ww = step * (.80f + r % 23 / 100f); val hh = h * (.13f + r / 23 % 17 / 100f) * (1.25f - row * .16f); var x = i * step - off % total; if (x < -step * 1.2f) x += total; if (x > w) continue; val y = h * (.80f + row * .075f) - hh
+                        drawRect(c, Offset(x, y), androidx.compose.ui.geometry.Size(ww, h - y)); if (r % 3 == 0) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x - ww * .05f, y); lineTo(x + ww / 2, y - ww * .32f); lineTo(x + ww * 1.05f, y); close() }, c) else if (r % 3 == 1) drawRect(c, Offset(x + ww * .62f, y - h * .018f), androidx.compose.ui.geometry.Size(ww * .16f, h * .02f))
+                        val cell = ww / 5; val lit = Color(0xFFFFD98A).copy(alpha = if (night) .9f else if (low) .55f else .16f); for (a in 0..1) for (b in 0 until (hh / (cell * 1.7f)).toInt()) if (StreetShapes.mix(r + a * 7 + b * 13, 3) and 3 != 0) drawRect(lit, Offset(x + cell * (1 + a * 2), y + cell * (.7f + b * 1.7f)), androidx.compose.ui.geometry.Size(cell, cell)) } } }
+            if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, color = Color.White) else CircularProgressIndicator(color = Color.White) }
     }
     @Composable
     private fun Street(from: Pair<Double, Double>) {
@@ -157,7 +174,7 @@ object StreetGame {
                     origin = null; knob = Offset.Zero; g.stickX = 0f; g.stickY = 0f } }) {
                 val o = origin ?: return@Canvas; val r = 58.dp.toPx()
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
-            if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+            androidx.compose.animation.AnimatedVisibility(g.loading && !g.failed, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(900), targetScale = 1.25f)) { Opening(0f) }
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
             if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
             g.sight?.let { s -> Sight(s) }; g.price?.let { s -> Price(s) }

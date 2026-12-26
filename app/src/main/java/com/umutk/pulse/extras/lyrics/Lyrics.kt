@@ -70,9 +70,18 @@ object Lyrics {
         best?.takeIf { bestScore < 8_000L && java.io.File(it).isFile }
     }.getOrNull()
 
-    suspend fun forTrack(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? {
-        if (isHidden(ctx, title)) return null
-        val keys = memoKeys(title, durationMs, localPath)
+    /** Title and artist to look for. A video's name often says "Artist - Song (Official Video)" while its artist is only the channel that put it up: then the name is right, not the channel. */
+    internal fun real(title: String, artist: String): Pair<String, String> {
+        val t = com.umutk.pulse.extras.music.stripVideoWords(title).ifBlank { title }
+        val (a, s) = com.umutk.pulse.extras.music.splitArtistTitle(t) ?: return t to artist
+        val known = artist.isNotBlank() && !artist.equals("<unknown>", true) && fold(artist).length > 1 && fold(s).contains(fold(artist))
+        return if (known) t to artist else s to a
+    }
+
+    suspend fun forTrack(ctx: Context, title0: String, artist0: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? {
+        val (title, artist) = real(title0, artist0)
+        if (isHidden(ctx, title0)) return null
+        val keys = memoKeys(title0, durationMs, localPath)
         keys.firstNotNullOfOrNull { memo.get(it) }?.let { return it }
         return forTrackFresh(ctx, title, artist, album, durationMs, localPath)?.also { r -> keys.forEach { memo.put(it, r) } }
     }
@@ -95,6 +104,8 @@ object Lyrics {
             val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
             val asked = runCatching { smartFind(client, title, artist, album, sec)?.let { it to (if (it.second) "ovh" else "lrclib") }?.let { it.first.first to it.second } }
             // a network error is not "no lyrics": nothing is remembered then; an answer without lyrics is remembered
+            // a search given up on (another song, the page closed) is no error of the net and says nothing about the song
+            asked.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
             lastError = asked.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }
             var found = asked.getOrNull()
             // the words' times: a word-synced record of LRCLIB's when the one found has none, else NetEase's (which also has songs LRCLIB lacks)
@@ -216,7 +227,8 @@ object Lyrics {
     private fun fingerprint(r: LyricsRecord): String = sha(fold(stripStamps(r.syncedLyrics ?: r.plainLyrics ?: "").replace(Regex("<\\d+:\\d{1,2}(?:[.:]\\d{1,3})?>"), "")))
 
     /** The finds online for a song, the likeliest first, without the lyrics that were deleted before. Up to eight. */
-    suspend fun candidates(ctx: Context, title: String, artist: String, album: String?, durationMs: Long): List<LyricsRecord> = withContext(Dispatchers.IO) {
+    suspend fun candidates(ctx: Context, title0: String, artist0: String, album: String?, durationMs: Long): List<LyricsRecord> = withContext(Dispatchers.IO) {
+        val (title, artist) = real(title0, artist0)
         val app = ctx.applicationContext
         val client = LrclibClient(LyricsCache(null))
         val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
