@@ -31,6 +31,7 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
 import com.umutk.pulse.tr
+import kotlinx.coroutines.sync.withLock
 import java.util.Calendar
 import java.util.Locale
 
@@ -39,13 +40,15 @@ class Trip(val from: Pair<Double, Double>, val via: List<Place>, val to: Place, 
 
 /** The routes of a trip by each way of going, found once: the row shows their times and a press on one draws it at once. */
 object RouteWays {
-    private class Found(val r: Route, val choices: List<Route>, val at: Long)
+    private class Found(val r: Route, val at: Long)
+    /** One ask at a time for the same way: the second finds what the first brought. */
+    private val asking = HashMap<String, kotlinx.coroutines.sync.Mutex>()
     val all = listOf("car", "transit", "foot", "bike")
     private var found by mutableStateOf<Map<String, Found>>(emptyMap())
 
     private fun key(t: Trip, way: String): String {
         fun r(v: Double) = Math.round(v * 1000)
-        return listOf(way, r(t.from.first), r(t.from.second), t.to.lat, t.to.lon, t.via.joinToString { "${it.lat},${it.lon}" }, t.leave?.timeInMillis ?: 0L,
+        return listOf(way, r(t.from.first), r(t.from.second), t.to.lat, t.to.lon, t.via.joinToString { "${it.lat},${it.lon}" }, if (way == "transit") t.leave?.timeInMillis ?: 0L else 0L,
             if (way == "car") "${t.noTolls} ${RouteAvoid.ferries} ${RouteAvoid.highways}" else "", if (way == "foot") RouteAvoid.wheelchair else "", if (way == "bike") RouteAvoid.bikeLanes else "").joinToString("|")
     }
     private fun kept(t: Trip, way: String) = found[key(t, way)]?.takeIf { System.currentTimeMillis() - it.at < 180_000L }
@@ -53,10 +56,15 @@ object RouteWays {
 
     /** The route of [t] by [way]; [fresh]: planned again even when one is known (off the route while navigating). */
     suspend fun route(t: Trip, way: String, heading: Float?, fresh: Boolean): Route? {
-        if (!fresh) kept(t, way)?.let { if (way == "transit") MapNav.transitChoices = it.choices; return it.r }
+        if (!fresh) kept(t, way)?.let { return it.r }
+        val key = key(t, way); val one = synchronized(asking) { if (asking.size > 60) asking.clear(); asking.getOrPut(key) { kotlinx.coroutines.sync.Mutex() } }
+        return one.withLock { (if (fresh) null else kept(t, way)?.r) ?: plan(t, way, heading, key) }
+    }
+
+    private suspend fun plan(t: Trip, way: String, heading: Float?, key: String): Route? {
         val r = if (t.via.isEmpty()) MapNav.route(t.from.first, t.from.second, t.to.lat, t.to.lon, way, heading, t.leave, t.noTolls)
             else MapNav.chain(listOf(t.from) + t.via.map { it.lat to it.lon } + (t.to.lat to t.to.lon), way, heading, t.leave, t.noTolls)
-        if (r != null) found = found.filterValues { System.currentTimeMillis() - it.at < 180_000L } + (key(t, way) to Found(r, if (way == "transit") MapNav.transitChoices else emptyList(), System.currentTimeMillis()))
+        if (r != null) found = found.filterValues { System.currentTimeMillis() - it.at < 180_000L } + (key to Found(r, System.currentTimeMillis()))
         return r
     }
 
@@ -86,7 +94,8 @@ internal fun RouteWaysRow(trip: Trip?, now: String, shown: Route?, busy: Boolean
             Column(Modifier.weight(1f).clip(shape).background(if (on) t.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).border(1.dp, if (on) t.accent else Color.Transparent, shape)
                 .clickable { go(id) }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MapGlyph(id, c, 22.dp)
-                Text(if (busy && on) "…" else r?.let { MapNav.timeText(it.seconds) } ?: name(id), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                // (its name until the time is there, never a row of dots)
+                Text((if (busy && on) null else r)?.let { MapNav.timeText(it.seconds) } ?: name(id), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -97,11 +106,10 @@ internal fun RouteWaysRow(trip: Trip?, now: String, shown: Route?, busy: Boolean
 internal fun RouteOptions(
     now: String, start: Place?, stops: List<Place>, ink: Color, noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean,
     tolls: (Boolean) -> Unit, ferries: (Boolean) -> Unit, motorways: (Boolean) -> Unit,
-    pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit, leaveAt: Calendar?, leave: (Calendar?) -> Unit, again: () -> Unit,
+    pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit, again: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RouteEnds(start, stops, ink, pickStart, addStop, resetStart, removeStop)
-        if (now == "transit") LeaveRow(leaveAt, ink, leave)
         if (now == "car") {
             Keep(tr("No toll roads", "Paralı yol yok"), noTolls, ink, tolls)
             Keep(tr("No ferries", "Feribot yok"), noFerries, ink, ferries)
@@ -123,22 +131,30 @@ private fun Keep(name: String, on: Boolean, ink: Color, set: (Boolean) -> Unit) 
         Text(name, color = ink.copy(alpha = .85f), fontSize = 13.sp, modifier = Modifier.weight(1f)); PSwitch(on, set)
     }
 
-/** Transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found. */
+/**
+ * Transit: when to leave (now, a little later, or any day and hour), read in the clock of the place where the trip starts ([zone]). A chosen time is written whole
+ * and scrolled to; "Leave now" takes it away.
+ */
 @Composable
-private fun LeaveRow(at: Calendar?, ink: Color, set: (Calendar?) -> Unit) {
-    val ctx = LocalContext.current
-    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun LeaveRow(at: Calendar?, zone: java.util.TimeZone, ink: Color, set: (Calendar?) -> Unit) {
+    val ctx = LocalContext.current; val scroll = rememberScrollState()
+    val fmt = remember(zone) { java.text.SimpleDateFormat("EEE d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()).apply { timeZone = zone } }
+    var later by remember { mutableStateOf(0) }   // which of the two quick ones it was
+    LaunchedEffect(at) { if (at == null) later = 0 else if (later == 0) { kotlinx.coroutines.delay(60); scroll.animateScrollTo(scroll.maxValue) } }
+    fun soon(min: Int) { later = min; set(Calendar.getInstance(zone).apply { add(Calendar.MINUTE, min) }) }
+    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         PIcon("stopwatch", ink.copy(alpha = .7f), 18.dp)
-        PChip(at == null, tr("Leave now", "Şimdi çık")) { set(null) }
-        PChip(false, "+30 " + tr("min", "dk")) { set(Calendar.getInstance().apply { add(Calendar.MINUTE, 30) }) }
-        PChip(false, "+1 " + tr("h", "sa")) { set(Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }) }
-        PChip(at != null, at?.let { fmt.format(it.time) } ?: tr("Pick a time", "Saat seç")) {
-            val c = at?.clone() as? Calendar ?: Calendar.getInstance()
-            android.app.DatePickerDialog(ctx, { _, y, mo, d ->
-                android.app.TimePickerDialog(ctx, { _, h, mi -> set(Calendar.getInstance().apply { set(y, mo, d, h, mi, 0) }) },
+        PChip(at == null, tr("Leave now", "Şimdi çık")) { later = 0; set(null) }
+        PChip(at != null && later == 30, "+30 " + tr("min", "dk")) { soon(30) }
+        PChip(at != null && later == 60, "+1 " + tr("h", "sa")) { soon(60) }
+        PChip(at != null && later == 0, at?.let { fmt.format(it.time) } ?: tr("Pick a time", "Saat seç")) {
+            val c = Calendar.getInstance(zone).apply { if (at != null) timeInMillis = at.timeInMillis }
+            val days = android.app.DatePickerDialog(ctx, { _, y, mo, d ->
+                // a moment that is over already is now
+                android.app.TimePickerDialog(ctx, { _, h, mi -> later = 0; set(Calendar.getInstance(zone).apply { clear(); set(y, mo, d, h, mi, 0) }.takeIf { it.timeInMillis > System.currentTimeMillis() }) },
                     c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(ctx)).show()
-            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+            days.datePicker.minDate = System.currentTimeMillis() - 1000L; days.show()
         }
     }
 }

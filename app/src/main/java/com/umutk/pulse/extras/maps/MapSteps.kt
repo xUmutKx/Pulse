@@ -97,35 +97,13 @@ private fun Between(color: Color, dotted: Boolean, content: @Composable () -> Un
     }
 }
 
-/** The ways there by transit, one under the other: the lines ridden, when it leaves and arrives, how long it takes. The list is at most [max] tall and scrolls alone; a tap on one draws it. */
-@Composable
-internal fun TripChoices(all: List<Route>, now: Route, ink: Color, max: Dp, pick: (Route) -> Unit) {
-    if (all.size < 2) return
-    Column(Modifier.fillMaxWidth().heightIn(max = max).verticalScroll(androidx.compose.runtime.key(all) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        all.forEach { c ->
-            val on = c === now; val rides = c.legs.filter { it.mode != "walk" }
-            val dep = rides.firstOrNull()?.dep.orEmpty(); val arr = rides.lastOrNull()?.arr.orEmpty()
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).clickable { pick(c) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rides.take(3).forEach { l -> MapGlyph(glyphOf(l.mode), ink, 16.dp); LineBadge(l.line.ifBlank { MapProviders.kindName(l.mode) }, l.mode, color = l.color) }
-                        if (rides.size > 3) Text("+${rides.size - 3}", color = ink.copy(alpha = .7f), fontSize = 12.sp)
-                    }
-                    if (dep.isNotBlank()) Text(if (arr.isNotBlank()) "$dep – $arr" else dep, color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 1)
-                }
-                Spacer(Modifier.width(8.dp)); Text(MapNav.timeText(c.seconds), color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-        }
-    }
-}
-
 @Composable
 internal fun TripSteps(r: Route, ink: Color) {
     Column(Modifier.fillMaxWidth()) {
         // when one sets off: written on the first step ("14:05 · Walk...")
-        val start = remember(r) { r.steps.firstOrNull()?.text?.substringBefore(" · ", "")?.takeIf { it.length <= 7 && ':' in it }.orEmpty() }
-        val end = remember(r) { r.steps.lastOrNull()?.text?.substringBefore(" · ", "")?.takeIf { it.length <= 7 && ':' in it }.orEmpty() }
+        val mark = if (r.about) "~" else ""
+        val start = if (r.leaves > 0) mark + r.clock(r.leaves) else remember(r) { r.steps.firstOrNull()?.text?.substringBefore(" · ", "")?.takeIf { it.length <= 7 && ':' in it }.orEmpty() }
+        val end = if (r.arrives > 0) mark + r.clock(r.arrives) else remember(r) { r.steps.lastOrNull()?.text?.substringBefore(" · ", "")?.takeIf { it.length <= 7 && ':' in it }.orEmpty() }
         StopRow(start, tr("Start", "Başlangıç"), ink, ink, "location")
         r.legs.forEachIndexed { i, l ->
             if (l.mode == "walk" || l.mode == "car") {

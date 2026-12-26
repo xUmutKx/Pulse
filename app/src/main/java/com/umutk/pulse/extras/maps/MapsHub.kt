@@ -836,13 +836,15 @@ private fun MapsHubBody(back: () -> Unit) {
         // not known yet where the phone is: the sheet waits with its busy sign, and the route comes with the first fix
         if (sp0 == null && from == null) { askFor = p; busy = true; if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
         busy = true
+        // a chosen time that has gone by is now
+        if (leaveAt?.let { it.timeInMillis < System.currentTimeMillis() - 60_000L } == true) leaveAt = null
         val mine = ++routeAsk[0]
         val via = stops.toList()
         scope.launch {
             val heading = if (sp0 == null && from != null && from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
             val a = if (sp0 != null) sp0.lat to sp0.lon else from!!.latitude to from.longitude
             // a way whose time the sheet already shows is drawn at once; while driving it is always planned anew
-            val r = RouteWays.route(Trip(a, via, p, leaveAt, avoidTolls), profile, heading, fresh = navigating)
+            val r = RouteWays.route(Trip(a, via, p, leaveAt.takeIf { !navigating }, avoidTolls), profile, heading, fresh = navigating)
             // another way was chosen meanwhile, or the sheet was shut or shows another place
             if (mine != routeAsk[0]) return@launch
             busy = false
@@ -862,7 +864,7 @@ private fun MapsHubBody(back: () -> Unit) {
     // how to go was asked: the route is planned at once (or as soon as the phone knows where it is)
     LaunchedEffect(askFor, !located) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
     LaunchedEffect(replan) { replan?.let { replan = null; routeTo(it) } }
-    fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); RouteAlts.clear() }
+    fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); leaveAt = null; RouteAlts.clear() }
 
     // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
     LaunchedEffect(route) {
@@ -1486,9 +1488,9 @@ private fun MapsHubBody(back: () -> Unit) {
                 var options by remember(p) { mutableStateOf(false) }
                 // the sheet follows the finger on its bar and rests at one of the three heights; a transit plan keeps exactly that height, whatever its lists hold
                 var pull by remember(p) { mutableStateOf(0f) }
-                val steady = going && r?.profile == "transit"
-                val sheetH = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> 0.86f }).dp - with(LocalDensity.current) { pull.toDp() }
-                val sheetNow by androidx.compose.animation.core.animateDpAsState(sheetH.coerceIn(120.dp, (screenH * .9f).dp), if (pull != 0f) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "sheet")
+                val steady = going && profile == "transit"
+                val sheetH = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> if (going) 0.92f else 0.86f }).dp - with(LocalDensity.current) { pull.toDp() }
+                val sheetNow by androidx.compose.animation.core.animateDpAsState(sheetH.coerceIn(120.dp, (screenH * (if (going) .92f else .9f)).dp), if (pull != 0f) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "sheet")
                 Column(Modifier.fillMaxWidth().then(if (steady) Modifier.height(sheetNow) else Modifier.heightIn(max = sheetNow)).clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {
@@ -1501,7 +1503,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
                     // the name has the whole width: beside the buttons only its first letters were left to read
-                    if (going) {
+                    val ways: @Composable () -> Unit = {
                         val set = (if (startPlace != null) 1 else 0) + stops.size + (if (leaveAt != null && profile == "transit") 1 else 0) + (if (profile == "car") listOf(avoidTolls, avoidFerry, avoidHwy).count { it } else 0)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -1514,8 +1516,28 @@ private fun MapsHubBody(back: () -> Unit) {
                             Box(Modifier.size(40.dp).clickable { endRoute() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                         }
                         RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
-                            avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
+                            avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; if (id != profile) route = null; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
+                    }
+                    val choices: @Composable () -> Unit = {
+                    RouteOptions(profile, startPlace, stops, ink, avoidTolls, avoidFerry, avoidHwy,
+                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); routeTo(p) },
+                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); routeTo(p) },
+                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); routeTo(p) },
+                        pickStart = { pick("start", p) }, addStop = { pick("stop", p) }, resetStart = { startPlace = null; routeTo(p) },
+                        removeStop = { i -> stops.removeAt(i); routeTo(p) }, again = { routeTo(p) })
+                    }
+                    if (steady) {
+                        // public transport: everything in one scrolling sheet, which the finger also pulls up and down
+                        val lat = startPlace?.lat ?: me?.latitude ?: p.lat; val lon = startPlace?.lon ?: me?.longitude ?: p.lon
+                        var zone by remember { mutableStateOf(TripZone.at(lat, lon)) }
+                        LaunchedEffect((lat * 4).toInt(), (lon * 4).toInt()) { zone = TripZone.learn(lat, lon) }
+                        val full = with(LocalDensity.current) { screenH.dp.toPx() }; val tallNow by androidx.compose.runtime.rememberUpdatedState(tall)
+                        val finger = remember(p, full) { SheetScroll({ (full * (.92f - when (tallNow) { 0 -> .47f; 1 -> .58f; else -> .92f }) + pull).coerceAtLeast(0f) }, { pull }, { pull += it }) {
+                            val far = 110 * dens; tall = if (pull < -12 * dens) minOf(2, tall + if (pull < -far) 2 else 1) else if (pull > 12 * dens) maxOf(0, tall - if (pull > far) 2 else 1) else tall; pull = 0f } }
+                        TripSheet(r, busy, leaveAt, zone, ink, finger, leave = { leaveAt = it; askFor = p; route = null; routeTo(p) }, again = { routeTo(p) }, pick = { route = it },
+                            options = if (options) choices else null, other = { RouteHeights.Card(it, ink, T.accent); RouteSteps(it, ink) }, head = ways)
                     } else {
+                    if (going) ways() else {
                     // the name with share, keep and close beside it; the stars under it; the address waits further down
                     Row(verticalAlignment = Alignment.Top) {
                         Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 5.dp))
@@ -1550,15 +1572,8 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     }
-                    // transit: every way there in a list of its own that scrolls alone, with the plan of the picked one under it
-                    if (steady && r != null && !options) TripChoices(MapNav.transitChoices, r, ink, (screenH * when (tall) { 0 -> .15f; 1 -> .21f; else -> .36f }).dp) { route = it }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (going && options) RouteOptions(profile, startPlace, stops, ink, avoidTolls, avoidFerry, avoidHwy,
-                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); routeTo(p) },
-                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); routeTo(p) },
-                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); routeTo(p) },
-                        pickStart = { pick("start", p) }, addStop = { pick("stop", p) }, resetStart = { startPlace = null; routeTo(p) },
-                        removeStop = { i -> stops.removeAt(i); routeTo(p) }, leaveAt = leaveAt, leave = { leaveAt = it; routeTo(p) }, again = { routeTo(p) })
+                    if (going && options) choices()
                     if (r != null && (r.usual > 0 || r.toll.isNotBlank() || r.via.isNotBlank())) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // how much of it is traffic, and the tolls
                         val late = if (r.usual > 0) r.seconds - r.usual else 0.0
@@ -1571,8 +1586,6 @@ private fun MapsHubBody(back: () -> Unit) {
                         if (r.via.isNotBlank()) Text(r.via, color = ink.copy(alpha = .5f), fontSize = 11.sp)
                     }
                     if (r != null && r.profile == "car") RouteAlts.Chips(r, ink) { route = it }
-                    // transit: the plan, step by step with its times (walk, take this line at this time, get off, walk)
-                    if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) TripSteps(r, ink)
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     if (!going) {
                     MarmarayTimes.Next(p, ink)
@@ -1682,6 +1695,7 @@ private fun MapsHubBody(back: () -> Unit) {
                                 if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             }
                         }
+                    }
                     }
                     }
                     }
