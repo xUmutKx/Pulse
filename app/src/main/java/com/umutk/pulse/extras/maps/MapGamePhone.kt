@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +65,8 @@ internal object StreetPhone {
         App("bag", tr("Bag", "Çanta"), 0xFFE0B040, 0xFFA86A1E) { c, s -> MapGlyph("work", c, s.dp) },
         App("go", tr("Maps", "Haritalar"), 0xFF34A853, 0xFF1E7BD8) { c, s -> PIcon("location", c, s.dp) }, App("bus", tr("Buses", "Otobüsler"), 0xFF14C4B4, 0xFF0A8A94) { c, s -> MapGlyph("bus", c, s.dp) }, App("car", tr("Garage", "Garaj"), 0xFFF2873A, 0xFFD0451E) { c, s -> MapGlyph("car", c, s.dp) },
         App("cam", tr("Camera", "Kamera"), 0xFF6A7280, 0xFF2B3038) { c, s -> PIcon("camera", c, s.dp) }, App("sky", tr("Weather", "Hava"), 0xFF56B7F2, 0xFF2A6BD8) { c, s -> MapGlyph("sun", c, s.dp) }, App("time", tr("Clock", "Saat"), 0xFF2A2D34, 0xFF08090B) { c, s -> PIcon("clock", c, s.dp) },
-        App("fly", tr("Planes", "Uçaklar"), 0xFF7A8CF0, 0xFF3E48B8) { c, s -> MapGlyph("plane", c, s.dp) }, App("song", tr("Music", "Müzik"), 0xFFF0567A, 0xFFB01E5A) { c, s -> PIcon("music", c, s.dp) }, App("who", tr("Character", "Karakter"), 0xFFB57AE8, 0xFF6E3AB0) { c, s -> PIcon("person", c, s.dp) })
+        App("fly", tr("Planes", "Uçaklar"), 0xFF7A8CF0, 0xFF3E48B8) { c, s -> MapGlyph("plane", c, s.dp) }, App("song", tr("Music", "Müzik"), 0xFFF0567A, 0xFFB01E5A) { c, s -> PIcon("music", c, s.dp) }, App("who", tr("Character", "Karakter"), 0xFFB57AE8, 0xFF6E3AB0) { c, s -> PIcon("person", c, s.dp) },
+        App("view", tr("View", "Görünüm"), 0xFF4AA3A8, 0xFF1F5A6E) { c, s -> PIcon("eyeOn", c, s.dp) }, App("set", tr("Settings", "Ayarlar"), 0xFF8E949E, 0xFF4A4F58) { c, s -> PIcon("settings", c, s.dp) })
 
     /** The telephone comes up from the lower right corner; the street stays free to walk and look round in. Lying screens turn it on its side. */
     @Composable
@@ -78,11 +80,11 @@ internal object StreetPhone {
                     Text("%02d:%02d".format(t.toInt() % 24, (t % 1 * 60).toInt()), color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Box(Modifier.size(9.dp).clip(CircleShape).background(Color.Black)); Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { PIcon("wifi", Color.White, 14.dp) } }
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { when (page) {
                     "" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (lies) 10.dp else 18.dp, Alignment.CenterVertically)) { for (r in apps.chunked(if (lies) 5 else 3)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        for (a in r) Column(Modifier.width(66.dp).clip(RoundedCornerShape(14.dp)).clickable { page = a.id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Box(Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(a.a), Color(a.b)))), contentAlignment = Alignment.Center) { a.icon(Color.White, 28) }; Text(a.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        for (a in r) Column(Modifier.width(66.dp).clip(RoundedCornerShape(14.dp)).clickable { if (a.id == "view") { g.set.first = !g.set.first; g.set.keep() } else page = a.id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Box(Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(a.a), Color(a.b)))), contentAlignment = Alignment.Center) { if (a.id == "view" && g.set.first) PIcon("person", Color.White, 28.dp) else a.icon(Color.White, 28); val news = if (a.id == "msg") g.set.errands.unread else 0; if (news > 0) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).height(17.dp).widthIn(min = 17.dp).clip(CircleShape).background(Color(0xFFFF3B30)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { Text("$news", color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold) } }; Text(a.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         repeat((if (lies) 5 else 3) - r.size) { Box(Modifier.width(66.dp)) } } }
                     "go" -> Search(g, at) { la, lo -> close(); go(la, lo) }
                     "msg" -> Notes(g, at, go, close); "bag" -> Bag(g); "job" -> Jobs(g); "home" -> Homes(g, go, close) { page = "msg" }
-                    "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); else -> LaunchedEffect(Unit) { close(); g.dressUp(true) } } } }
+                    "bus" -> Stops(g, close); "car" -> Garage(g, lies, close); "cam" -> Cam(g); "sky" -> Sky(g, lies); "time" -> Clock(g); "fly" -> Planes(g); "song" -> Song(); "set" -> StreetGame.Options(g, g.set); else -> StreetCloset.Cast(g, g.set) { close(); g.dressUp(true) } } } }
             // the button in the middle: out of what is open to the home screen, and from there the telephone goes away
             Box(Modifier.fillMaxWidth().height(50.dp).background(if (page.isEmpty()) Color.Transparent else Color(0xFF0B0D11)).clickable { if (page.isEmpty()) close() else page = "" }, contentAlignment = Alignment.Center) { Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0x30FFFFFF)).border(2.dp, Color(0xE6FFFFFF), CircleShape), contentAlignment = Alignment.Center) { PIcon(if (page.isEmpty()) "close" else "home", Color.White, 17.dp) } }
         }

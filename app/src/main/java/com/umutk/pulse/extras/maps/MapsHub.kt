@@ -1341,9 +1341,8 @@ private fun MapsHubBody(back: () -> Unit) {
             Box(Modifier.size(46.dp).clip(shape).background(if (tools) T.accent else Color.Transparent).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
                 if (tools) PIcon("close", com.umutk.pulse.onAccent(T.accent), 18.dp) else MapGlyph("stack", ink, 20.dp)
             }
-            // the little person: picked up and dropped on a street it opens the street there; a tap opens it where the map is
-            if ("street" !in hiddenBtns) MapStreet.Person(Color.Transparent, shape, ink, map, drop = { street = it }) {
-                val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }; tools = false; if (t != null) street = t }
+            // the little person: picked up and dropped on a street it opens the street there
+            if ("street" !in hiddenBtns) MapStreet.Person(Color.Transparent, shape, ink, map, drop = { street = it })
             // the lines and buses: their own button again, as before
             if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
                 .pointerInput(Unit) {

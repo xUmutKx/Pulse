@@ -8,9 +8,8 @@ import android.webkit.WebViewClient
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -36,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -43,6 +43,7 @@ import androidx.compose.ui.zIndex
 import com.umutk.pulse.PIcon
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 
 /**
  * The street as it looks from the ground, over the map: Google's Street View through its public Maps URL (no key; the panorama
@@ -60,30 +61,34 @@ object MapStreet {
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
 
-    /** The little person on the map's buttons: held and moved it leaves its button and lands on the street under it. */
+    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch only makes it hop, and brought back to its button nothing opens. */
     @Composable
-    fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit, tap: () -> Unit) {
-        var root by remember { mutableStateOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop); val touch by androidx.compose.runtime.rememberUpdatedState(tap)
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        Box(Modifier.size(46.dp).onGloballyPositioned { root = it.positionInRoot() }.clip(shape).background(glass)
-            .pointerInput(Unit) { detectTapGestures { touch() } }
-            .pointerInput(Unit) {
-                detectDragGesturesAfterLongPress(onDragStart = { held = root + it; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); m?.let { q -> cover(q, true) } },
-                    onDragEnd = { val at = held; held = null; m?.let { q -> cover(q, false); if (at != null) { val f = at - base - Offset(0f, LIFT * density); val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } } },
-                    onDragCancel = { held = null; m?.let { q -> cover(q, false) } }) { c, d -> c.consume(); held = held?.plus(d) }
-            }, contentAlignment = Alignment.Center) { if (held == null) Figure(30.dp) }
+    fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit) {
+        val root = remember { arrayOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop)
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val hop = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val away by remember { androidx.compose.runtime.derivedStateOf { held != null } }
+        Box(Modifier.size(46.dp).onGloballyPositioned { root[0] = it.positionInRoot() }.clip(shape).background(glass)
+            .pointerInput(Unit) { awaitEachGesture {
+                val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false
+                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break; at = c.position; if (!c.pressed) { c.consume(); up = true; break }
+                    if (!taken && (at - first.position).getDistance() > slop) { taken = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); m?.let { q -> cover(q, true) } }
+                    if (taken) held = root[0] + at; c.consume() }
+                held = null; if (taken) m?.let { q -> cover(q, false)
+                    val home = at.x > -size.width * .5f && at.x < size.width * 1.5f && at.y > -size.height * .5f && at.y < size.height * 1.5f
+                    if (up && !home) { val f = root[0] + at - base; val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } }
+                else if (up) scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) } }
     }
-    private const val LIFT = 34f
     /** Where the map starts on the screen. */
     private var base = Offset.Zero
 
-    /** The person in the air over the map, its feet's place marked on the ground. */
+    /** The person in the air over the map, its feet at the finger. Only its place changes while it moves, so it is never behind. */
     @Composable
     fun Carried(map: org.maplibre.android.maps.MapLibreMap?) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { base = it.positionInRoot() }) {
-            val at = held ?: return@Box; if (map == null) return@Box
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val f = at - base - Offset(0f, LIFT.dp.toPx()); drawOval(Color(0x55000000), f - Offset(12.dp.toPx(), 5.dp.toPx()), androidx.compose.ui.geometry.Size(24.dp.toPx(), 10.dp.toPx())); drawOval(Color(0xFF1A73E8), f - Offset(5.dp.toPx(), 2.dp.toPx()), androidx.compose.ui.geometry.Size(10.dp.toPx(), 4.dp.toPx())) }
-            Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((at.x - base.x - 22.dp.toPx()).toInt(), (at.y - base.y - (LIFT + 52).dp.toPx()).toInt()) }) { Figure(44.dp, true) }
+            val on by remember { androidx.compose.runtime.derivedStateOf { held != null } }; if (!on || map == null) return@Box
+            Box(Modifier.size(64.dp).graphicsLayer { val at = held ?: return@graphicsLayer; translationX = at.x - base.x - 32.dp.toPx(); translationY = at.y - base.y - 58.dp.toPx() }) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val f = Offset(size.width / 2, 58.dp.toPx()); drawOval(Color(0x55000000), f - Offset(14.dp.toPx(), 5.dp.toPx()), androidx.compose.ui.geometry.Size(28.dp.toPx(), 10.dp.toPx())); drawOval(Color(0xFF1A73E8), f - Offset(6.dp.toPx(), 2.dp.toPx()), androidx.compose.ui.geometry.Size(12.dp.toPx(), 4.dp.toPx())) }
+                Box(Modifier.align(Alignment.TopCenter)) { Figure(58.dp, true) } }
         }
     }
     /** The yellow person; [hang] when it is carried. */
@@ -230,9 +235,10 @@ object MapStreet {
             if (src == "google" && road.isNotBlank()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6000000)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PIcon("location", Color.White, 18.dp); Text(road, color = Color.White, fontSize = 14.sp, maxLines = 1) }
             // the way out, in the very top right corner (the game's own buttons sit under it)
-            Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
+            val clear = src != "game" || !StreetGame.covered
+            if (clear) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
             // one bar at the bottom: the three pictures of the street, the Google Maps app
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (clear) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
                     val on = src == id
                     Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; sp.edit().putString("street_view", id).apply() }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

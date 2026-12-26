@@ -75,6 +75,9 @@ import java.io.File
 object StreetGame {
     private val glass = Color(0xD9101214); private val dim = Color(0xB3FFFFFF)
 
+    /** Something of the game lies over its lower edge: the telephone, the wardrobe, a shop, a cupboard. Whatever stands round the game then makes room. */
+    var covered by mutableStateOf(false); private set
+
     @Composable
     fun View(from: Pair<Double, Double>) {
         // the telephone can take one anywhere: the street then starts there
@@ -83,7 +86,7 @@ object StreetGame {
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
         val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> app.assets.open("map3d/$name").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
         remember(at) { StreetScans.open = { runCatching { app.assets.open("map3d/scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
-        var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var menu by remember { mutableStateOf(false) }; var shop by remember { mutableStateOf(false) }
+        var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var shop by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, gl) {
             val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) gl?.onPause() else if (e == Lifecycle.Event.ON_RESUME) gl?.onResume() }
@@ -108,8 +111,7 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
-        // a message makes the phone buzz once
-        val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current; var had by remember { mutableStateOf(set.errands.unread) }; LaunchedEffect(set.errands.unread) { if (set.errands.unread > had) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); had = set.errands.unread }
+        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null }; DisposableEffect(Unit) { onDispose { covered = false } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
@@ -139,13 +141,12 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { menu = true }, { phone = !phone }, { shop = true })
+            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
             g.sight?.let { s -> Sight(s) }
             g.lesson?.let { l -> if (g.closet == 0 && !g.loading) key(l) { with(StreetLessonUi) { Said(g, set, l) } } }
             // what was just found or caught, for a few seconds
             (g.caught.ifEmpty { g.egg?.let { e -> tr(e.en, e.tr) } ?: "" }).takeIf { it.isNotEmpty() }?.let { n -> Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 13.dp, vertical = 7.dp)) }
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
-            if (menu) Menu(g, set) { menu = false }
             if (shop && g.indoors) with(StreetBuy) { Counter(g) { shop = false } } else if (shop) shop = false
             g.opened?.let { p -> if (!g.loading) key(p) { with(StreetUseUi) { Inside(g, p) } } }
             if (phone && !g.loading) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
@@ -162,7 +163,7 @@ object StreetGame {
         Row(Modifier.align(Alignment.TopStart).padding(start = (w * s.u + (if (left) (-176).dp else 30.dp)).coerceIn(4.dp, (w - 60.dp).coerceAtLeast(4.dp)), top = (h * s.v - 20.dp).coerceIn(4.dp, (h - 50.dp).coerceAtLeast(4.dp))).clip(RoundedCornerShape(13.dp)).background(glass).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("plane", Color.White, 18.dp)
             Column { Text(s.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text("${"%,d".format(s.metres / 10 * 10)} m   ${s.kmh} km/h", color = dim, fontSize = 11.sp, maxLines = 1) } } }
 
-    @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit, phone: () -> Unit, shop: () -> Unit) {
+    @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, phone: () -> Unit, shop: () -> Unit) {
         // what the shop sells comes a moment after one is in it
         val wares by androidx.compose.runtime.produceState(false, g.indoors) { while (g.indoors) { value = StreetMarket.stock.keys.any { it in StreetMarket.here }; kotlinx.coroutines.delay(600) }; value = false }
         // ---- the street's name, the hour, the settings
@@ -170,11 +171,10 @@ object StreetGame {
             if (g.driving || g.riding) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
+        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { 
             if (g.indoors && wares) Round(44, shop) { MapGlyph("work", Color.White, 21.dp) }
             if (g.mine) Round(44, { g.ask { g.furnish(true) } }) { MapGlyph("sofa", Color.White, 23.dp) }
-            if (g.dresser) Round(44, { g.dressUp(true) }) { MapGlyph("hanger", Color.White, 22.dp) }
-            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
+            if (g.dresser) Round(44, { g.dressUp(true) }) { MapGlyph("hanger", Color.White, 22.dp) } }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
             var all by remember { mutableStateOf(false) }
@@ -205,8 +205,7 @@ object StreetGame {
                 }
                 Round(54, { if (lines.isEmpty()) g.ask { g.tour() } else lineList = !lineList }) { MapGlyph("bus", Color.White, 26.dp) }
             }
-            // somebody has written: a dot on the telephone, which then is there at the wheel too
-            val news = set.errands.unread; if (!g.driving || news > 0) Box { Round(54, phone) { PIcon("phone", Color.White, 25.dp) }; if (news > 0) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(Color(0xFFFF3B30))) }
+            Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
@@ -263,10 +262,10 @@ object StreetGame {
                     if (c.isEmpty() && l.isEmpty()) Text(tr("No live buses for this stop", "Bu durak için canlı otobüs yok"), color = dim, fontSize = 13.sp) } } }
     }
 
-    @Composable private fun BoxScope.Menu(g: StreetPlay, set: StreetSet, close: () -> Unit) { var n by remember { mutableFloatStateOf(0f) }; fun touch() { n += 1f }
-        Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { set.keep(); close() })
+    /** The settings, a page of the telephone. */
+    @Composable internal fun Options(g: StreetPlay, set: StreetSet) { var n by remember { mutableFloatStateOf(0f) }; fun touch() { n += 1f }
         DisposableEffect(Unit) { onDispose { set.keep() } }
-        Column(Modifier.align(Alignment.Center).padding(20.dp).widthIn(max = 430.dp).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xF7101214)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { n
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { n
             @Composable fun head(icon: @Composable () -> Unit, name: String, value: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { icon(); Text(name, color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); Text(value, color = dim, fontSize = 13.sp) }
             @Composable fun slide(icon: @Composable () -> Unit, name: String, value: String, v: Float, r: ClosedFloatingPointRange<Float>, on: (Float) -> Unit) = Column { head(icon, name, value); PSlider(v, { on(it); touch() }, r) { set.keep() } }
             @Composable fun pick(items: List<Pair<Int, @Composable (Color) -> Unit>>, now: Int, on: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { (i, d) -> Box(Modifier.weight(1f).heightIn(min = 42.dp).clip(RoundedCornerShape(13.dp)).background(if (now == i) Color.White else Color(0x1AFFFFFF)).clickable { on(i); set.keep(); touch() }, contentAlignment = Alignment.Center) { d(if (now == i) Color.Black else Color.White) } } }
@@ -286,7 +285,6 @@ object StreetGame {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
             slide({ PIcon("volume", Color.White, 20.dp) }, tr("Sound", "Ses"), "${(set.sound * 100).toInt()}%", set.sound, 0f..1f) { set.sound = it }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
-            if (!g.driving && !g.riding) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { close(); g.dressUp(true) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("person", Color.White, 20.dp); Text(tr("Character", "Karakter"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); MapGlyph("hanger", dim, 20.dp) }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("image", Color.White, 20.dp); Text(tr("Old game look", "Eski oyun görünümü"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.old, { on -> set.old = on; set.keep(); touch() }) }

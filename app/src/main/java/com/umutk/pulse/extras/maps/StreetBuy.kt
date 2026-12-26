@@ -39,9 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PIcon
+import com.umutk.pulse.tr
 
 /** What the shop one stands in sells today, with its real prices, bought with the game's money; clothes are put on. */
 internal object StreetBuy {
+    private val PLAIN = StreetMarket.Item(0, "", "", 1f, 1f, 0)
     private val dim = Color(0x99FFFFFF); private val card = Color(0xFF1C1F24)
     /** A price as it is written on the label, in whole liras. */
     fun lira(p: String): Int = p.substringBefore(',').filter { it.isDigit() }.toIntOrNull() ?: 0
@@ -49,16 +51,17 @@ internal object StreetBuy {
     /** [w] with this on: a colour of its own from the picture. */
     fun worn(w: SWear, sort: String, i: StreetMarket.Item): SWear? { val c = i.c and 0xFFFFFF; return when (sort) {
         "shirt" -> w.copy(cut = 1, top = c); "fold" -> w.copy(cut = 0, top = c); "suit" -> w.copy(cut = 3, top = c, low = c); "coat" -> w.copy(cut = 20, top = c); "dress" -> w.copy(cut = 10, legs = 1, top = c, low = c); "gown", "gown2" -> w.copy(cut = 16, top = c, low = c)
-        "jean" -> w.copy(low = c, legs = 0); "hat" -> w.copy(hat = 5); "collar" -> null; "scarf" -> w.copy(gem = 11); "glasses" -> w.copy(glass = 2); "handbag" -> w.copy(bag = 11); "purse" -> w.copy(bag = 12); "schoolbag", "pack" -> w.copy(bag = 7)
+        "jean", "foldb" -> w.copy(low = c, legs = 0); "belt" -> null; "hat" -> w.copy(hat = 5); "collar" -> null; "scarf" -> w.copy(gem = 11); "glasses" -> w.copy(glass = 2); "handbag" -> w.copy(bag = 11); "purse" -> w.copy(bag = 12); "schoolbag", "pack" -> w.copy(bag = 7)
         "shoe", "sneak" -> w.copy(shoe = c, boots = 0); "heel" -> w.copy(shoe = c, boots = 0); "boot" -> w.copy(shoe = c, boots = 1); "watch" -> w.copy(gem = 3); "headset" -> w.copy(hat = 3); else -> null } }
 
-    @Composable fun BoxScope.Counter(g: StreetPlay, close: () -> Unit) { val e = g.set.errands; val sheet = StreetMarket.sheet
-        val all = remember(StreetMarket.stamp) { val s = StreetMarket.here; StreetMarket.stock.filterKeys { !it.startsWith("*") && (s.isEmpty() || it in s) }.flatMap { (k, l) -> l.map { k to it } } }
+    @Composable fun BoxScope.Counter(g: StreetPlay, web: Boolean = false, close: () -> Unit) { val e = g.set.errands; val sheet = StreetMarket.sheet
+        val all = remember(StreetMarket.stamp) { val s = StreetMarket.here; StreetMarket.stock.filterKeys { !it.startsWith("*") && (if (web) worn(SWear(), it, PLAIN) != null else s.isEmpty() || it in s) }.flatMap { (k, l) -> l.map { k to it } } }
         var got by remember { mutableStateOf(-1) }
         Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { close() })
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 460.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xF20E1013)).clickable(enabled = false) {}.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(g.place, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (web) tr("Online clothes", "İnternetten giyim") else g.place, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("₺%,d".format(e.money), color = Color(0xFF7BE08A), fontSize = 15.sp, fontWeight = FontWeight.Bold); Box(Modifier.padding(start = 10.dp).size(34.dp).clip(CircleShape).background(card).clickable(onClick = close), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) } }
+            if (web && all.isEmpty()) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Color.White) }
             LazyVerticalGrid(GridCells.Adaptive(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(all, key = { it.second.n }) { (sort, i) -> val p = lira(i.price); val can = e.money >= p
                 Column(Modifier.clip(RoundedCornerShape(16.dp)).background(card).clickable(enabled = can) { if (e.take(i.name, p)) { got = i.n; worn(g.set.wear, sort, i)?.let { w -> g.set.wear = w; g.set.keep() } } }.padding(7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Box { Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(11.dp)).background(Color.White)) { val s = StreetMarket.CELL; val x = i.n % StreetMarket.COLS * s; val y = i.n / StreetMarket.COLS * StreetMarket.TALL

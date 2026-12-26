@@ -33,11 +33,16 @@ internal object StreetStock {
     private val wares by lazy { WARES.split(';').associate { it.substringBefore('=') to it.substringAfter('=') } }
     @Volatile private var ctx: android.content.Context? = null
     /** Somebody comes into a shop of [t]: its own goods come out, those kept a week ago or new ones. */
-    fun enter(t: STrade) { val all = goods(t); StreetMarket.here = all; val c = ctx; val mine = all.filter { it in wares }
+    @Volatile private var last: STrade? = null
+    fun enter(t: STrade) { last = t; val all = goods(t); StreetMarket.here = all; val c = ctx; val mine = all.filter { it in wares }
         if (c == null || t.kind !in setOf("shop", "pharmacy") || mine.isEmpty()) { StreetMarket.enter(""); return }
         if (!StreetMarket.enter(t.id)) return
         Thread({ runCatching { val dir = File(c.filesDir, "market"); dir.mkdirs(); val f = File(dir, "s-${t.id}.txt"); val had = kept(dir, "s-${t.id}") { l, b -> StreetMarket.own(t.id, l, b) }
             if (!had || System.currentTimeMillis() - f.lastModified() > 7 * 86_400_000L) wares(dir, t.id, mine) } }, "street-wares").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start() }
+    /** The clothes shops of the web come out while the wardrobe asks for them, and what was out before comes back afterwards. */
+    fun web(on: Boolean) { val c = ctx ?: return; if (!on) { val t = last; if (StreetMarket.trade == "web") StreetMarket.enter(""); if (t != null) enter(t); return }
+        if (!StreetMarket.enter("web")) return; val l = listOf("fold", "shirt", "foldb", "dress", "gown2", "coat", "suit", "shoe", "sneak", "heel", "boot", "handbag", "schoolbag", "hat", "glasses", "scarf", "watch").filter { it in wares }
+        Thread({ runCatching { val dir = File(c.filesDir, "market"); dir.mkdirs(); val f = File(dir, "s-web.txt"); val had = kept(dir, "s-web") { q, b -> StreetMarket.own("web", q, b) }; if (!had || System.currentTimeMillis() - f.lastModified() > 7 * 86_400_000L) wares(dir, "web", l) } }, "street-wares").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start() }
     /** Every sort of goods [t] shows. */
     private fun goods(t: STrade): Set<String> = (t.back + t.side + t.mid + t.win + t.till).flatMap { it.substringAfter(':', "").split(',') }.filter { it.isNotEmpty() && StreetGoods.has(it) }.toSet()
     private fun wares(dir: File, id: String, l: List<String>) { val sheet = Bitmap.createBitmap(StreetMarket.SIDE, StreetMarket.SIDE, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); val out = java.util.concurrent.ConcurrentHashMap<String, List<StreetMarket.Item>>(); val pool = Executors.newFixedThreadPool(3)
@@ -46,7 +51,7 @@ internal object StreetStock {
     private fun save(dir: File, name: String, sheet: Bitmap, out: Map<String, List<StreetMarket.Item>>) = synchronized(sheet) { File(dir, "$name.webp").outputStream().use { @Suppress("DEPRECATION") sheet.compress(Bitmap.CompressFormat.WEBP, 88, it) }; File(dir, "$name.txt").writeText(out.entries.joinToString("\n") { (k, l) -> l.joinToString("\n") { "${it.n}\t$k\t${it.name.replace(Regex("[\t\n]"), " ")}\t${it.price}\t${it.w}\t${it.h}\t${it.c}" } }) }
 
     fun start(app: android.content.Context, lat: Double, lon: Double) {
-        if (busy || lat !in 35.8..42.2 || lon !in 25.6..45.0) return; busy = true; Uc.init(app); ctx = app
+        Uc.init(app); ctx = app; if (busy || lat !in 35.8..42.2 || lon !in 25.6..45.0) return; busy = true
         Thread({ runCatching { val dir = File(app.filesDir, "market").apply { mkdirs() }; val fresh = loaded || kept(dir, "") { l, b -> loaded = true; StreetMarket.share(l, b) }; if (!fresh || System.currentTimeMillis() - File(dir, "list.txt").lastModified() > 3 * 86_400_000L) fetch(dir, lat, lon) }; busy = false }, "street-stock").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
 
