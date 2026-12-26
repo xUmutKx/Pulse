@@ -110,6 +110,22 @@ internal object StreetDecor {
             m.quad(px(t0), py(t0), a0, px(t1), py(t1), b0, px(t1), py(t1), b1, px(t0), py(t0), a1, c, k)
             m.quad(px(t1), py(t1), b0, px(t0), py(t0), a0, px(t0), py(t0), a1, px(t1), py(t1), b1, c, k)
         }
+        // a towel, a shirt or a pair of trousers on the line: it hangs in folds, and each fold takes the light its own way
+        fun wash(t: Float, w: Float, len: Float, c: Int, cut: Int) {
+            fun strip(a: Float, b: Float, up: Float, down: Float, i: Int) {
+                fun off(j: Int) = if (j % 2 == 0) .045f else -.045f
+                fun qx(e: Float, o: Float) = px(e) - ny * o
+                fun qy(e: Float, o: Float) = py(e) + nx * o
+                val z0 = pz((a + b) / 2) - up; val z1 = pz((a + b) / 2) - down; val o0 = off(i); val o1 = off(i + 1)
+                m.quad(qx(a, o0), qy(a, o0), z1, qx(b, o1), qy(b, o1), z1 + .02f, qx(b, o1 * .3f), qy(b, o1 * .3f), z0, qx(a, o0 * .3f), qy(a, o0 * .3f), z0, c, K.CLOTH)
+                m.quad(qx(b, o1), qy(b, o1), z1 + .02f, qx(a, o0), qy(a, o0), z1, qx(a, o0 * .3f), qy(a, o0 * .3f), z0, qx(b, o1 * .3f), qy(b, o1 * .3f), z0, StreetWorld.shade(c, .82f), K.CLOTH)
+            }
+            val n = 6; val e = 2 * w / n
+            for (i in 0 until n) { val a = t - w + e * i; when (cut) {
+                1 -> strip(a, a + e, 0f, if (i == 0 || i == n - 1) len * .42f else len, i) // a shirt: the sleeves are shorter
+                2 -> if (i != n / 2) strip(a, a + e, 0f, len * 1.35f, i) else strip(a, a + e, 0f, len * .4f, i) // trousers: two legs
+                else -> strip(a, a + e, 0f, len, i) } }
+        }
         // a lamp over the middle of the street, or nothing but the lines themselves
         if (s % 5 == 3 || s % 5 == 4) {
             for (k in 0 until if (s % 5 == 3) 1 else 3) for (i in 0 until 8) { val a = i / 8f; val b = (i + 1f) / 8; val o = k * .16f; val g = 1f + k * .5f
@@ -135,7 +151,7 @@ internal object StreetDecor {
                 val t = i / count.toFloat(); val w = .17f / d
                 val c = PAINTS[StreetShapes.mix(s, i) % PAINTS.size]
                 if (s % 3 == 1) both(t - w, t + w, pz(t), pz(t), pz(t) - .42f, pz(t) - .02f, c)
-                else if (i % 2 == 0) both(t - w * 1.6f, t + w * 1.6f, pz(t) - .55f - i % 3 * .12f, pz(t) - .55f - i % 3 * .12f, pz(t), pz(t), c)
+                else if (i % 2 == 0) wash(t, w * 1.5f, .5f + i % 3 * .14f, StreetWorld.shade(c, .80f), StreetShapes.mix(s, i + 40) % 4)
             }
         }
     }
