@@ -278,6 +278,16 @@ internal class ShopFit(val k: SKit, val w: Float, val d: Float, val high: Float,
         middle(seat, style, if (back) end - .95f else d - 1.35f)
         lamps(); boards(if (back) end else d); guests()
     }
+    /** What is laid out behind the street window: its own show, else what the shop has that stands well there; "dine" is a laid table with its chairs. */
+    private val show: String? by lazy { val nothing = setOf("post", "tilew", "pics", "rates", "menu", "atm", "plan", "wallp"); val alone = setOf("doll", "gown", "pots", "tyrew", "easel", "setl", "setb", "bikes", "motos", "seatm")
+        fun good(s: String): Boolean { val kd = s.substringBefore(':'); return kd !in nothing && (DEEP[kd] ?: .6f) <= 2.1f && (kd in alone || goods(s).isNotEmpty() && kd !in setOf("shel", "shelg", "frid", "hook", "draw", "jars", "book", "mags", "wrac", "wrak", "hangr", "hang", "hung")) }
+        t.win.firstOrNull { good(it) } ?: t.mid.firstOrNull { it.startsWith("dine:") } ?: (t.mid + t.side).firstOrNull { good(it) } }
+    /** How deep that is, or 0 where there is none to lay out. */
+    fun show(): Float { val kd = (show ?: return 0f).substringBefore(':'); return if (kd == "dine") 1.05f else DEEP[kd] ?: .6f }
+    /** The same show as inside, seen from the street: what stands in the window between [a] and [e] along the front, [side] -1 left of the door and 1 right. */
+    fun shown(a: Float, e: Float, side: Int) { val s = show ?: return; val dp = show(); val l = e - a; if (l < .7f) return; val kd = s.substringBefore(':'); StreetMarket.outside.set(true)
+        try { if (kd == "dine") { val c = max(1, (l / 1.8f).toInt()); for (i in 0 until c) { val x = a + l * (i + .5f) / c; dine(k.at(x, .62f), 0f, 0f, s.substringAfter(':'), min(1.7f, l / c), i * 3 + side + 5) } }
+            else put(k.at((a + e) / 2, .1f + dp), kd, goods(s), if (kd in setOf("setl", "setb")) min(l, 2.6f) else l, side + 5) } finally { StreetMarket.outside.remove() } }
     private fun wallOf(q: SKit, s: String, l: Float, n: Int) { put(q, s.substringBefore(':'), goods(s), l - .06f, n) }
 
     private fun middle(seat: Boolean, style: String, to: Float) {

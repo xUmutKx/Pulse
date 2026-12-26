@@ -21,7 +21,8 @@ internal object StreetMarket {
     @Synchronized fun own(id: String, l: Map<String, List<Item>>, b: Bitmap) { if (trade == id) out(l to b) }
     /** True when the sheet of [id] has to be brought. */
     @Synchronized fun enter(id: String): Boolean { if (trade == id) return false; trade = id; if (id.isEmpty()) { shared?.let { out(it) } ?: run { stock = emptyMap() }; return false }; stock = emptyMap(); return true }
-    fun of(sort: String) = stock[sort]?.takeIf { it.size >= 2 }
+    /** Set while goods are laid out behind a window seen from the street, where the sheet of the shop one stands in is not at hand. */ val outside = ThreadLocal<Boolean>()
+    fun of(sort: String) = if (outside.get() == true) null else stock[sort]?.takeIf { it.size >= 2 }
 
     private fun u(i: Item) = i.n % COLS * CELL / SIDE.toFloat()
     private fun v(i: Item) = i.n / COLS * TALL / SIDE.toFloat()
