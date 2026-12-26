@@ -311,9 +311,9 @@ internal fun SpaceControls(ink: Color, dim: Color, accent: Color) {
             Box(Modifier.size(36.dp, 19.dp).clip(CircleShape).background(if (on) accent else Color(0xFF46546A)), contentAlignment = if (on) androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.CenterStart) { Box(Modifier.padding(3.dp).size(13.dp).clip(CircleShape).background(Color.White)) } } }
     val times = { v: Float -> "%.1f×".format(v) }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
-        Slide("fullscreen", tr("Size", "Boyut"), "sp.size", 1f, .4f..2.5f, times); Slide("speed", tr("Speed", "Hız"), "sp.speed", 1f, 0f..4f, times); Slide("rotate", tr("Angle", "Açı"), "sp.angle", 0f, -80f..80f) { "${it.toInt()}°" }
+        Slide("cube", tr("Size", "Boyut"), "sp.size", 1f, .4f..2.5f, times); Slide("gauge", tr("Speed", "Hız"), "sp.speed", 1f, 0f..4f, times); Slide("rotate", tr("Angle", "Açı"), "sp.angle", 0f, -80f..80f) { "${it.toInt()}°" }
         Slide("zoomin", tr("Zoom", "Yakınlaştır"), "sp.zoom", 1f, .5f..2f, times); Slide("expand", tr("Distance", "Uzaklık"), "sp.far", 1f, .5f..3f, times); if (SpaceKit.wall()) Slide("satellite", tr("Satellites", "Uydular"), "sp.count", 5f, 0f..5f) { "${it.toInt()}" }
-        Knob("refresh", tr("Rotation", "Dönüş"), "sp.spin"); Knob("sun", tr("Moving panels", "Paneller hareketli"), "sp.panels"); Knob("sparkle", tr("Reflections", "Yansımalar"), "sp.gloss")
+        Knob("refresh", tr("Rotation", "Dönüş"), "sp.spin"); Knob("sunny", tr("Moving panels", "Paneller hareketli"), "sp.panels"); Knob("sparkle", tr("Reflections", "Yansımalar"), "sp.gloss")
         val cur = LauncherPrefs.lxStr("sp.earth", "corner")
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) { listOf("corner" to tr("Corner", "Köşede"), "whole" to tr("Whole Earth", "Tüm Dünya"), "near" to tr("Horizon", "Ufuk"), "off" to tr("No Earth", "Dünyasız")).forEach { (k, n) ->
             Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (cur == k) accent else dim.copy(alpha = .22f)).clickable { LauncherPrefs.setLx(ctx, "sp.earth", k) }.padding(horizontal = 11.dp, vertical = 7.dp)) { androidx.compose.material3.Text(n, color = ink, fontSize = 12.sp, maxLines = 1) } } }

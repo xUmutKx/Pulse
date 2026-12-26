@@ -131,7 +131,10 @@ object DesktopWindows {
             it.min = false; it.extraLook = extraLook; front(it); return
         }
         val n = list.size % 6
+        val before = list.filter { !it.min && it.start != "win:pc" }.maxByOrNull { it.z }
         list += DWin(++seq, title, route, 14f + n * 22f, 20f + n * 26f, ++top).apply { this.extraLook = extraLook }
+        // the glass room: it comes up behind the one in front, looking out beside it
+        if (before != null && Glass3d.on(LauncherPrefs.look) && Glass3d.behind()) before.z = ++top
     }
     /**
      * A small window at the bottom right, over the tray, like the messenger popup of the MSN years: [route] opens as usual, then it is made [wDp] x [hDp] and put by the
@@ -231,6 +234,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val blurred = skin.kind == "11" || skin.kind == "7"
     val linux = skin.kind in LINUX_KINDS
+    // the floating computer is all glass itself; the glass room's panes let the desktop through
+    val crystal = w.start == "win:pc" && linux; val g3 = !crystal && Glass3d.on(lookId); val pane = 1f - Glass3d.clear()
     var titleAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     // the real blur: the desktop picture, blurred, sits behind the see-through frame at the spot where the window is (Mica / Aero)
     val wall = remember(lookId, land, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, LauncherPrefs.wallIndex(lookId)) {
@@ -262,21 +267,22 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                     if (task != null && home != null) { val h = home!!; translationX = (task.x - h.x - size.width / 2) * (1f - k); translationY = (task.y - h.y - size.height / 2) * (1f - k); scaleX = .06f + .94f * k; scaleY = .04f + .96f * k; alpha = (k * 1.6f).coerceAtMost(1f) } }
                 if (view > 0f) { val (cx, cy, z) = spot; translationX = (cx - (if (w.max) 0f else w.x) - fw.value / 2) * d * view; translationY = (cy - (if (w.max) 0f else w.y) - fh.value / 2) * d * view; val sc = 1f + (z - 1f) * view; scaleX = sc; scaleY = sc }
             } else Modifier)
-            .then(if (skin.kind == "kde" && !w.max && !LauncherPrefs.linuxGlass) Modifier.shadow(if (inFront) 22.dp else 10.dp, shape, clip = false).border(1.dp, Color(0x33FFFFFF), shape) else Modifier)
+            .then(if (skin.kind == "kde" && !w.max && !LauncherPrefs.linuxGlass && !crystal && !g3) Modifier.shadow(if (inFront) 22.dp else 10.dp, shape, clip = false).border(1.dp, Color(0x33FFFFFF), shape) else Modifier)
+            .inRoom(w, lookId, fw, areaW)
             // a touch anywhere on the window brings it to the front, without taking the touch from what is inside
             .pointerInput(w.id, areaW, areaH) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); DesktopWindows.front(w) } }
             .clip(shape).clipToBounds()
-            .then(SatSys.neon(lookId)?.let { c -> Modifier.drawWithContent { drawContent(); val r = androidx.compose.ui.geometry.CornerRadius(if (w.max) 0f else skin.corner.toPx()); drawRoundRect(c.copy(alpha = .22f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx())); drawRoundRect(c, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) } } ?: Modifier),
+            .glassEdge(w, lookId, skin.corner).then(SatSys.neon(lookId)?.takeIf { !g3 && !crystal }?.let { c -> Modifier.drawWithContent { drawContent(); val r = androidx.compose.ui.geometry.CornerRadius(if (w.max) 0f else skin.corner.toPx()); drawRoundRect(c.copy(alpha = .22f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx())); drawRoundRect(c, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) } } ?: Modifier),
     ) {
     if (wall != null) androidx.compose.foundation.Image(wall, null,
         // unbounded from the top left: a bare requiredSize centres a picture bigger than the window, which left the lower and the outer parts of the window without the blur
         Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(areaW, areaH).offset(if (w.max) 0.dp else (-w.x).dp, if (w.max) 0.dp else (-w.y).dp).blur(if (skin.kind == "11") 28.dp else 16.dp),
         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     Column(
-        Modifier.fillMaxSize().background(glass(skin, skin.frame)).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier).padding(skin.frameWidth),
+        Modifier.fillMaxSize().background(if (crystal) Color.Transparent else if (g3) skin.frame.copy(alpha = pane) else glass(skin, skin.frame)).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier).padding(skin.frameWidth),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp" || skin.kind == "xfce") 30.dp else 36.dp).skinTitle(skin, alpha = when { skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f }).padding(start = 8.dp)
+            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp" || skin.kind == "xfce") 30.dp else 36.dp).skinTitle(skin, alpha = when { crystal -> 0f; g3 -> pane; skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f }).padding(start = 8.dp)
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
                 .onGloballyPositioned { titleAt = it.positionInRoot() }
                 // Linux: a long press or a right click opens xfwm's window menu (a double tap still maximises)
@@ -314,7 +320,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         if (!w.shade || !linux) Box(Modifier.weight(1f).fillMaxWidth().background(when {
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
             // (as the Translucent Windows mod of Windhawk does on a real PC: File Explorer, Task Manager, Control Panel all show the picture behind them)
-            (skin.kind == "7" || skin.kind == "11" || skin.kind in LINUX_KINDS) && w.glass -> Color.Transparent
+            (skin.kind == "7" || skin.kind == "11" || skin.kind in LINUX_KINDS) && w.glass || crystal -> Color.Transparent
+            g3 -> skin.body.copy(alpha = pane)
             // an app's page under the dark glass: the body is only a light tint, so the window is as see-through as the Task Manager
             skin.kind == "11" && LauncherPrefs.glassApps && android.os.Build.VERSION.SDK_INT >= 31 -> skin.body.copy(alpha = .22f)
             skin.kind == "11" -> skin.body.copy(alpha = .58f)
