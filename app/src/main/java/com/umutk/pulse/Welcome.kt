@@ -360,34 +360,37 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Street view no longer closes by itself.", "Sokak görünümü artık kendi kendine kapanmıyor."),
-        tr("The map's street life and ferries rest while Maps is in the background.", "Haritalar arkadayken haritadaki canlılar ve vapurlar çalışmıyor."),
+        tr("Street view: a skateboard and a scooter, with tricks.", "Sokak görünümü: kaykay ve scooter, hareketleriyle."),
+        tr("Street view: up on the roof of a tram or metro while it runs.", "Sokak görünümü: giden tramvayın, metronun üstüne çıkılıyor."),
+        tr("Street view: picnics, ball games and cyclists in the parks.", "Sokak görünümü: parklarda piknik, top oynayanlar, bisikletliler."),
+        tr("Street view: every house can be entered; shop windows show the shop's own goods.", "Sokak görünümü: her eve giriliyor, vitrinlerde dükkânın kendi malları var."),
+        tr("Street view: 65 more pieces of furniture; walls, floors and curtains to choose.", "Sokak görünümü: 65 yeni eşya; duvar, zemin ve perde seçiliyor."),
+        tr("Street view: new Paris houses, a new figure, outfits and animals.", "Sokak görünümü: yeni Paris evleri, yeni karakter, kombinler ve hayvanlar."),
+        tr("Street view: less memory, and less heat.", "Sokak görünümü: daha az bellek, daha az ısınma."),
+        tr("The 3D map draws the same houses as the street view.", "3D harita, sokak görünümüyle aynı evleri çiziyor."),
     )),
-    Triple("apps", tr("Debloat", "Uygulama kaldırma"), listOf(
-        tr("Secure Folder's apps open their own page, can be ticked together and brought back.", "Güvenli Klasör uygulamaları sayfasıyla açılıyor, topluca işaretlenip geri yükleniyor."),
-        tr("Factory version first, for Secure Folder's apps too.", "Güvenli Klasör uygulamalarında da önce fabrika sürümüne dönülebiliyor."),
-        tr("The result line draws in to a thin line.", "Sonuç yazısı bir süre sonra ince bir çizgiye iniyor."),
-    )),
-    Triple("run", "Terminal", listOf(
-        tr("Wake lock and Exit changed places in the notification.", "Bildirimde wake lock ile çıkışın yeri değişti."),
-    )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("With a hardware keyboard the first letters are no longer lost.", "Fiziksel klavyede yazılan ilk harfler artık kaybolmuyor."),
+    Triple("grid", tr("Office", "Office"), listOf(
+        tr("Excel: format painter, conditional formatting, tables, cell styles, filters, replace.", "Excel: biçim boyacısı, koşullu biçimlendirme, tablolar, hücre stilleri, filtreler, değiştirme."),
     )),
     Triple("play", "YTXTube", listOf(
-        tr("Videos open again without an account.", "Videolar hesap açmadan yeniden açılıyor."),
-        tr("A refused video gets new addresses by itself, and HDR qualities show again.", "Reddedilen video kendiliğinden yeni adres alıyor, HDR kaliteleri yeniden görünüyor."),
+        tr("Quality and chapters are black sheets from the bottom.", "Kalite ve bölümler alttan açılan siyah panel oldu."),
+        tr("The vibration is hardly felt.", "Titreşim çok hafifledi."),
     )),
-    Triple("game", "Game Hub", listOf(
-        tr("The 3D shelf no longer stays black.", "3D raf artık siyah kalmıyor."),
-        tr("Graphics: Low, Medium, High or Auto.", "Grafik: Düşük, Orta, Yüksek ya da Otomatik."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("The queue is pulled up with the finger, its songs are dragged.", "Sıra parmakla yukarı çekiliyor, şarkılar sürükleniyor."),
+        tr("The lyrics notification opens the lyrics.", "Söz bildirimi doğrudan sözleri açıyor."),
     )),
-    Triple("apps", tr("Launcher", "Launcher"), listOf(
-        tr("Linux desktops: live weather with a panel.", "Linux masaüstleri: canlı hava ve hava paneli."),
-        tr("The floating computer stays in front, with a neon frame.", "Yüzen bilgisayar önde duruyor, neon çerçeveli."),
+    Triple("contacts", tr("Contacts", "Kişiler"), listOf(
+        tr("Export and WhatsApp photos are at hand.", "Dışa aktarma ve WhatsApp fotoğrafları el altında."),
+    )),
+    Triple("weather", tr("Weather", "Hava durumu"), listOf(
+        tr("The place by its name, looked up again at every refresh.", "Yer adıyla yazıyor, her yenilemede yeniden bulunuyor."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("File picker: the other apps are only in the side panel.", "Dosya seçici: diğer uygulamalar yalnızca yan panelde."),
+        tr("File picker: the tiles over the files are gone.", "Dosya seçici: dosyaların üstündeki kutular kalktı."),
+    )),
+    Triple("apps", "Pulse", listOf(
+        tr("A smaller download.", "İndirme boyutu küçüldü."),
     )),
 )
 

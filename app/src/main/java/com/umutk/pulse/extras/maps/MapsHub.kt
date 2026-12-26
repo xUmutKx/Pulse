@@ -666,17 +666,17 @@ private fun MapsHubBody(back: () -> Unit) {
             .put("properties", org.json.JSONObject().apply { if (col != null) put("c", col) })
             .put("geometry", org.json.JSONObject().put("type", "LineString").put("coordinates", org.json.JSONArray().apply { c.forEach { p -> put(org.json.JSONArray().put(p[0]).put(p[1])) } }))
         fun fc(fs: List<org.json.JSONObject>) = org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply { fs.forEach { put(it) } }).toString()
-        (st?.getSource("pulse-route") as? GeoJsonSource)?.setGeoJson(when {
+        (st?.srcOf("pulse-route") as? GeoJsonSource)?.setGeoJson(when {
             r == null -> EMPTY
             rides.isNotEmpty() -> fc(rides.map { l -> line(l.coords, legHex(l)) })
             else -> MapNav.lineJson(r.coords)
         })
-        (st?.getSource("pulse-jam") as? GeoJsonSource)?.setGeoJson(if (r == null || r.jams.isEmpty()) EMPTY else fc(r.jams.mapNotNull { j ->
+        (st?.srcOf("pulse-jam") as? GeoJsonSource)?.setGeoJson(if (r == null || r.jams.isEmpty()) EMPTY else fc(r.jams.mapNotNull { j ->
             val a = j[0].coerceIn(0, r.coords.size - 1); val b = j[1].coerceIn(0, r.coords.size - 1)
             if (b <= a) null else line(r.coords.subList(a, b + 1), null).also { it.getJSONObject("properties").put("l", j[2]) }
         }))
-        (st?.getSource("pulse-walk") as? GeoJsonSource)?.setGeoJson(if (walks.isEmpty()) EMPTY else MapNav.multiLineJson(walks.map { it.coords }))
-        (st?.getSource("pulse-stops") as? GeoJsonSource)?.setGeoJson(if (rides.isEmpty()) EMPTY else org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
+        (st?.srcOf("pulse-walk") as? GeoJsonSource)?.setGeoJson(if (walks.isEmpty()) EMPTY else MapNav.multiLineJson(walks.map { it.coords }))
+        (st?.srcOf("pulse-stops") as? GeoJsonSource)?.setGeoJson(if (rides.isEmpty()) EMPTY else org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
             rides.forEach { l ->
                 l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", (when (l.mode) { "minibus" -> tr("Minibus ", "Minibüs "); "share_taxi" -> "Dolmuş "; "tram" -> tr("Tram ", "Tramvay "); "train" -> tr("Train ", "Tren "); "ferry" -> tr("Ferry ", "Vapur "); "subway", "light_rail", "monorail" -> "Metro "; "coach" -> ""; "car" -> tr("Taxi", "Taksi"); else -> tr("Bus ", "Otobüs ") }) + l.line))) }
                 l.coords.lastOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", l.to))) }
@@ -734,7 +734,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     .put("coordinates", org.json.JSONArray().apply { pts.forEach { put(org.json.JSONArray().put(it.longitude).put(it.latitude)) } })))
                 pts.forEach { put(MapNav.pointJson(it.latitude, it.longitude)) }
             }).toString()
-            (st.getSource("pulse-measure") as? GeoJsonSource)?.setGeoJson(fc) ?: run {
+            (st.srcOf("pulse-measure") as? GeoJsonSource)?.setGeoJson(fc) ?: run {
                 st.addSource(GeoJsonSource("pulse-measure", fc))
                 st.addLayer(LineLayer("pulse-measure-line", "pulse-measure").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(3f),
                     PropertyFactory.lineDasharray(arrayOf(2f, 1.5f))).apply { setFilter(org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.geometryType(), "LineString")) })
@@ -749,7 +749,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (!quakes) { MapQuake.show(st, false, emptyList()); return@LaunchedEffect }
         while (true) { val q = MapQuake.load(); runCatching { if (st.isFullyLoaded) MapQuake.show(st, true, q) }; delay(5 * 60_000L) }
     }
-    LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
+    LaunchedEffect(style, place) { (style?.srcOf("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     // the marker turns with the way the person moves (the last heading is kept while they stand)
     val meHeading = remember { floatArrayOf(0f) }
     // where the mark is drawn now (latitude, longitude, heading): between two fixes it glides, it does not hop once a second
@@ -758,11 +758,11 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(style, me) {
         val st = style ?: return@LaunchedEffect
         val fix = me
-        if (fix == null) { runCatching { (st.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(EMPTY) }; return@LaunchedEffect }
+        if (fix == null) { runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(EMPTY) }; return@LaunchedEffect }
         if (fix.hasBearing() && (!fix.hasSpeed() || fix.speed > 0.7f)) meHeading[0] = fix.bearing
         fun draw(lat: Double, lon: Double, b: Double) {
             meShown[0] = lat; meShown[1] = lon; meShown[2] = b
-            runCatching { (st.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b)).toString()) }
+            runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b)).toString()) }
         }
         val lat0 = meShown[0]; val lon0 = meShown[1]; val b0 = meShown[2]
         val turn = ((meHeading[0] - b0 + 540.0) % 360.0) - 180.0
@@ -1014,7 +1014,7 @@ private fun MapsHubBody(back: () -> Unit) {
         route?.coords?.firstOrNull()?.let { CityBus.at(it[1], it[0]) }
         val ride = route?.legs?.filter { it.line.isNotBlank() }.orEmpty()
         if (ride.isEmpty()) { runCatching { TransitMap.clear(st) }; return@LaunchedEffect }
-        runCatching { if (st.getSource("pulse-tbus") == null) TransitMap.install(st) }
+        runCatching { if (st.srcOf("pulse-tbus") == null) TransitMap.install(st) }
         while (true) {
             val f = Fleet.ofRides(ctx, ride)
             if (f.isNotEmpty()) runCatching { TransitMap.fleet(st, f) }
@@ -2320,3 +2320,6 @@ private fun ahead(r: Route, lat: Double, lon: Double, from: Int = 0): Double? {
     if (Math.hypot(x - px, y - py) < 3.0) return null
     return (Math.toDegrees(Math.atan2(x - px, y - py)) + 360.0) % 360.0
 }
+
+/** A source of the map, or null while another style is just being put on (asking the old one then throws). */
+private fun org.maplibre.android.maps.Style.srcOf(id: String) = if (isFullyLoaded) runCatching { getSource(id) }.getOrNull() else null
