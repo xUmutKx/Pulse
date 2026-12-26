@@ -340,6 +340,7 @@ fun NowPlayingScreen(
         }
         // a wide window (a phone on its side, a tablet) puts the cover at the left and everything else at the right; an upright tablet keeps the cover smaller,
         // so the title, the buttons and the wave are on the screen too (the full-width square pushed them off)
+        val tall = maxHeight
         val wide = maxWidth > maxHeight * 1.05f
         val coverSide = playerCoverSide(maxWidth, maxHeight)
             // square cover, the biggest element; the lyrics sheet opens over it. An upward swipe opens lyrics; a downward
@@ -414,7 +415,7 @@ fun NowPlayingScreen(
                     ) }
                 }
             }
-        }) { FitDown(wide, maxHeight - 28.dp) {
+        }) { FitDown(wide, tall - 28.dp) {
             Spacer(Modifier.height(if (wide) 4.dp else 20.dp))
             // the artist / album line's long press runs the action picked in settings (PowerampLineAction)
             val effectsNow by rememberUpdatedState(onOpenEffects)

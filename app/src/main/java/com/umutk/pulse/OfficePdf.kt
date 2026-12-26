@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -776,7 +777,7 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
             { pts, kind -> addNow(PAnn(i, kind, pts, colNow, size = PdfPen.size)) }, { o -> eraseAt(o) }, { o -> menuNow(origin + o) })
         // held on a word: it is selected, and the finger (still down) takes more; a tap lets the selection go
         .pointerInput(tool, words) { if (tool != 0 || words.isEmpty()) return@pointerInput
-            androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+            detectDragGesturesAfterLongPress(
                 onDragStart = { o -> selStart = wordNear(words, o.x / size.width, o.y / size.height); if (selStart >= 0) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); selNow(PSel(i, selStart, selStart)) } },
                 onDrag = { ch, _ -> ch.consume(); val k = wordNear(words, ch.position.x / size.width, ch.position.y / size.height); if (k >= 0 && selStart >= 0) selNow(PSel(i, selStart, k)) }) }
         .pointerInput(sel != null, tool) { if (sel != null && tool == 0) detectTapGestures { selNow(null) } }) {
