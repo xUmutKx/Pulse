@@ -114,11 +114,13 @@ eamid|Pastel slab|D9C4BC,BCCED6|F2F0EA|0|2|0|g|1|0|0|2.8
 eahigh|Pastel tower|E2CFC4,C4D4D8,DCD8C0|A86A54|1|2|0|g|6|1|0|2.7
 eahigh|White tower|EDEDE8,DEDEDA|6F8E9A|1|2|0|g|3|3|2|2.7
 eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
-    private val SETS: Map<String, List<Design>> by lazy { SOURCE.lines().groupBy({ it.substringBefore('|') }) { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }
-        Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) } }
+    private val SETS: Map<String, List<Design>> by lazy { SOURCE.lines().groupBy({ it.substringBefore('|') }) { read(it) } }
+    fun read(l: String): Design { val p = l.split('|'); val n = { i: Int -> p[i].toInt() }
+        return Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) }
 
     /** Which one a house is; the blocks of an estate, being as high as each other, are alike. [south]: the hot plain of Çukurova; [west]: Thrace. */
     fun pick(b: SBuilding, x: Float, y: Float, south: Boolean, west: Boolean): Design {
+        if (b.kind == "school" || b.kind == "hospital") return StreetOrders.campus(b); StreetOrders.of(b, StreetShapes.mix(b.skin, 53))?.let { return it }
         // every land builds in its own way: brick, limestone and stepped towers in America, tiled slabs in Japan and China, sandstone in Arabia, bright walls in Latin America
         val size = if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low"
         val own = when (StreetCulture.land) { StreetCulture.Land.AMERICA -> "us"; StreetCulture.Land.JAPAN -> "jp"; StreetCulture.Land.ARAB, StreetCulture.Land.AFRICA -> "ar"; StreetCulture.Land.LATIN -> "la"; StreetCulture.Land.INDIA -> "in"; StreetCulture.Land.EASTASIA -> "ea"; StreetCulture.Land.TURKEY -> ""; else -> "eu" }
@@ -133,7 +135,7 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         fun box(x0: Double, x1: Double, o0: Double, o1: Double, z0: Double, z1: Double, col: Int) { if (x1 - x0 > .02 && z1 - z0 > .02) out += StreetFronts.Block(listOf(x0 to y - o1, x1 to y - o1, x1 to y - o0, x0 to y - o0), z0, z1, col) }
         val gf = min(h, 3.1); val fl = max(1, ((h - gf + .2) / 3.05).toInt()); val fh = (h - gf) / (fl + .1); val n = max(1, (w / d.cell).toInt()); val cw = w / n; val a = -w / 2
         val ww = when (d.window) { 3 -> cw * .94; 2 -> cw * .74; 1 -> cw * .56; else -> cw * .42 }; val lo = if (d.window == 3) .06 else if (d.window == 2) .1 else .3
-        box(a + (cw - ww) / 2, w / 2 - (cw - ww) / 2, 0.0, .05, gf * .25, gf * .8, pane); for (q in 1 until n) box(a + q * cw - (cw - ww) / 2, a + q * cw + (cw - ww) / 2, 0.0, .08, .05, gf - .05, c)
+        box(a + (cw - ww) / 2, w / 2 - (cw - ww) / 2, 0.0, .05, gf * .25, gf * .8, pane); if (d.pattern >= 10 && fine >= 0) StreetOrders.blocks(d, w, gf, h, fl, fh, n, s, fine, ::box); for (q in 1 until n) box(a + q * cw - (cw - ww) / 2, a + q * cw + (cw - ww) / 2, 0.0, .08, .05, gf - .05, c)
         for (f in 0 until fl) box(a + (cw - ww) / 2, w / 2 - (cw - ww) / 2, 0.0, .06, gf + (f + lo) * fh, gf + (f + .84) * fh, pane)
         if (d.window < 3 || fine > 0) for (q in 1 until n) { val half = max(.04, (cw - ww) / 2); box(a + q * cw - half, a + q * cw + half, 0.0, .1, gf, h, if (d.pattern == 1 && q % 2 == 0) t else c) }
         if (d.pattern == 6) box(a, a + min(cw * (n / 2), w * .5) * .12 + .2, 0.0, .12, gf, h, t); if (d.pattern == 2 || d.pattern == 3) for (f in 0..fl) box(a, w / 2, 0.0, .12, gf + f * fh - .12, gf + f * fh + .1, t)
@@ -143,12 +145,13 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
             for (f in 0 until fl) { val z = gf + f * fh; fun one(x0: Double, x1: Double) { if (x1 - x0 < .9) return; box(x0, x1, 0.0, 1.05, z - .14, z + .04, t); if (fine > 0) { box(x0, x1, .99, 1.05, z + .04, z + .98, rail); if (fine > 1) { box(x0, x0 + .06, 0.0, 1.0, z + .04, z + .98, rail); box(x1 - .06, x1, 0.0, 1.0, z + .04, z + .98, rail) } } else box(x0, x1, .8, 1.05, z + .04, z + .9, rail) }
                 when (d.balcony) { 1 -> one(a + .1, w / 2 - .1); 3 -> { one(a + .1, a + min(cw, w / 2) - .1); if (n > 1) one(w / 2 - cw + .1, w / 2 - .1) }; 5 -> if (f % 2 == 0) one(a + .1, a + w * .52) else one(a + w * .48, w / 2 - .1); else -> { var q = if (n > 2) 1 else 0; while (q < n) { one(a + q * cw + .12, a + (q + 1) * cw - .12); q += 2 } } } } }
         return out }
-    fun color(d: Design, s: Int) = d.walls[s % d.walls.size]
+    fun color(d: Design, s: Int) = d.walls[s % d.walls.size].let { if (d.pattern >= 10 && (it shr 8 and 255) > 0xD4) StreetWorld.shade(it, .87f) else it }
     fun style(d: Design) = d.window or (d.panel shl 4) or (d.skin shl 6)
     private fun dark(c: Int, f: Float) = StreetWorld.shade(c, f)
 
     /** What is laid on a wall of length [l] between the ground floor [gf] and the top [h], [fl] floors of [fh]; [px], [py] lead along the wall and out of it. [room]: how far something may lean out. */
     fun raise(d: Design, m: SMesh, x: SMesh, s: Int, l: Float, gf: Float, h: Float, fl: Int, fh: Float, cells: Int, px: (Float, Float) -> Float, py: (Float, Float) -> Float, room: Float, face: Boolean, fine: Boolean) {
+        if (d.pattern >= 10) { StreetOrders.raise(d, m, x, s, l, gf, h, fl, fh, cells, px, py, room, fine); return }
         val ux = (px(l, 0f) - px(0f, 0f)) / l; val uy = (py(l, 0f) - py(0f, 0f)) / l; val cw = l / cells
         fun slab(o: SMesh, a: Float, e: Float, o0: Float, o1: Float, z0: Float, z1: Float, c: Int, k: Float = K.PLASTER) { if (e - a > .02f && z1 > z0) o.block(px((a + e) / 2, (o0 + o1) / 2), py((a + e) / 2, (o0 + o1) / 2), ux, uy, e - a, o1 - o0, z0, z1, c, k) }
         fun side(a: Float, o1: Float, z0: Float, z1: Float, c: Int, k: Float) = x.wall(px(a, 0f), py(a, 0f), px(a, o1), py(a, o1), z0, z1, c, k, 0f, o1, 0f, 1f)
@@ -190,6 +193,7 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         fun has(u: Float, v: Float) = floatArrayOf(-1f, 1f).all { i -> floatArrayOf(-1f, 1f).all { j -> b.has(q[0] + q[2] * u * i - q[3] * v * j, q[1] + q[3] * u * i + q[2] * v * j) } }
         var u = q[4] / 2 - 1.6f; var v = q[5] / 2 - 1.6f; var n = 0; while (!has(u, v) && n++ < 7) { u *= .85f; v *= .85f }; if (n > 7 || u < 1.4f || v < 1.4f || rr < 8f) return
         fun at(a: Float, o: Float, f: (Float, Float) -> Unit) = f(q[0] + q[2] * a - q[3] * o, q[1] + q[3] * a + q[2] * o)
+        if (d.top >= 10) { StreetOrders.top(d, b, q, m, u, v); return }
         when (d.top) {
             1 -> { at(0f, 0f) { x, y -> m.style = 3; for (i in 0 until 4) { val sx = if (i % 2 == 0) u else v; val sy = if (i % 2 == 0) v else u; val e = if (i < 2) 1f else -1f; val dx = if (i % 2 == 0) q[2] * e else -q[3] * e; val dy = if (i % 2 == 0) q[3] * e else q[2] * e
                 val ox = x + dy * sy; val oy = y - dx * sy; m.wall(ox - dx * sx, oy - dy * sx, ox + dx * sx, oy + dy * sx, h, h + 2.8f, dark(c, .9f), K.FACADE, 24f, 24f + max(1f, sx / 1.5f), 1f, 2f) }; m.style = 255; m.block(x, y, q[2], q[3], u * 2 + 1.5f, v * 2 + 1.5f, h + 2.8f, h + 3.05f, d.accent, K.PLASTER) } }

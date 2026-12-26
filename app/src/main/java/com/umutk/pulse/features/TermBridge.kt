@@ -109,8 +109,9 @@ internal object TermBridge {
             "neofetch" -> {
                 val lx = look.removePrefix("lx:").takeIf { look.startsWith("lx:") }
                 val win = look.removePrefix("win:").takeIf { look.startsWith("win:") }
-                out.line(neofetchOut(ctx, win, if (cols > 0) cols else 80, neofetchDistro(line) ?: lx)); return 0
+                out.line(neofetchOut(ctx, win, if (cols > 0) cols else 80, neofetchDistro(line) ?: lx, NeofetchText.accent(neofetchDistro(line)?.let { "lx:$it" } ?: look))); return 0
             }
+            "color" -> { val (t, ok) = NfAccent.command(ctx, rest); if (t.isNotEmpty()) out.line(t); return if (ok) 0 else 1 }
             "anr" -> { out.line(AnrLog.report(rest.joinToString(" "))); return 0 }
             "pkg", "apt", "apt-get" -> {
                 if (rest.getOrNull(0) in setOf("install", "add") && "busybox" in rest.drop(1)) {

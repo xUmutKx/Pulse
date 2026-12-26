@@ -106,7 +106,7 @@ internal object PtyTerm {
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     /** The commands Pulse answers itself, as small scripts in the terminal's bin folder (pkg, apt and termux are shell functions in the rc file). */
-    private val SCRIPTS = listOf("neofetch", "anr", "adb", "shizuku", "launcher", "busybox-setup", "apt-get", "termux-setup-storage", "termux-open", "termux-open-url",
+    private val SCRIPTS = listOf("neofetch", "color", "anr", "adb", "shizuku", "launcher", "busybox-setup", "apt-get", "termux-setup-storage", "termux-open", "termux-open-url",
         "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
     private fun prepare(c: Context, home: String) {
@@ -265,7 +265,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
     var preset by remember { mutableStateOf(tp.getString("ptyScheme", "") ?: "") }
     var see by remember { mutableIntStateOf(tp.getInt("ptySee", 0)) }
     var prefs by remember { mutableStateOf(false) }
-    val (scheme, bgInt) = remember(look, preset) { PtyTerm.scheme(look, preset) }
+    val (scheme, bgInt) = remember(look, preset, NfAccent.tick) { PtyTerm.scheme(look, preset).also { it.first[NfAccent.SLOT] = NfAccent.of(ctx, look) } }
     val glass = com.umutk.pulse.T.id == "win11" || see > 0
     val deskWin = com.umutk.pulse.extras.launcher.LocalDesktopWin.current
     DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
@@ -520,6 +520,10 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
                     return scaleF
                 }
                 override fun onSingleTapUp(e: android.view.MotionEvent?) {
+                    // a colour block of the card: the card and the prompt take that colour
+                    if (e != null) v.mEmulator?.let { em -> val (col, row) = v.getColumnAndRow(e, true); if (col !in 0 until em.mColumns || row >= em.mRows || row < -em.screen.activeTranscriptRows) return@let
+                        val a = (col - 1).coerceAtLeast(0); val b = (col + 1).coerceAtMost(em.mColumns - 1)
+                        if (em.screen.getSelectedText(col, row, col, row) == "█" && em.screen.getSelectedText(a, row, b, row).count { it == '█' } >= 2) { val f = com.termux.terminal.TextStyle.decodeForeColor(em.screen.getStyleAt(row, col)); NfAccent.set(c, if (f and (0xFF shl 24) == 0xFF shl 24) f else em.mColors.mCurrentColors[f]); return } }
                     focus(v); v.requestFocus()
                     (c.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(v, 0)
                 }

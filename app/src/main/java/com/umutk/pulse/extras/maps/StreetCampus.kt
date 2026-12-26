@@ -19,12 +19,15 @@ internal object StreetCampus {
     fun rank(b: SBuilding): Int { val t = b.tags; val s = (t["amenity"] ?: "") + " " + (t["building"] ?: ""); val n = b.name.lowercase()
         return if ("kindergarten" in s || "anaokul" in n || "kreş" in n) 0 else if ("library" in s || "kütüphane" in n || "library" in n) 3 else if ("university" in s || "college" in s || "nivers" in n || "fakülte" in n || "faculty" in n || "enstitü" in n || "institute" in n) 2 else 1 }
 
+    /** What stands over the door of one, and its name where the map has none. */
+    fun title(d: SDoor): String = if (d.name.isNotBlank() || d.kind != "school") d.name else when (rank(d.b)) { 0 -> tr("Nursery school", "Anaokulu"); 2 -> tr("Faculty", "Fakülte"); 3 -> tr("Library", "Kütüphane"); else -> tr("School", "Okul") }
+
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
-        val b = door.b; val rank = rank(b); val s = mix(b.seed, floor * 31 + 7); fun r(n: Int, of: Int): Int { return mix(s, n) % of }
+        val b = door.b; if (floor == 0 && StreetFaculty.fits(b)) return StreetFaculty.hall(door, floor, night, luck); val rank = rank(b); val s = mix(b.seed, floor * 31 + 7); fun r(n: Int, of: Int): Int { return mix(s, n) % of }
         val plan = when (rank) { 0 -> NURSERY; 3 -> listOf(listOf("library")); 2 -> HIGHER; else -> LOWER }.let { it[floor % it.size] }; val one = plan.size == 1
         val side = sqrt(b.area.coerceAtLeast(80f)); val w = (side * .85f).coerceIn(if (one) 13f else 15f, 21f); val hallD = 3.1f; val d = hallD + (side * .62f).coerceIn(9.4f, if (one) 17f else 13f); val floors = max(1, b.levels); val high = if (one) 4f else 3.2f; val open = night < .55f
         val paint = if (rank == 2 || rank == 3) intArrayOf(0xF1EEE6, 0xE6EBEE, 0xEFE9DC)[r(3, 3)] else intArrayOf(0xF4EBCF, 0xDDEBE4, 0xDCE7F2, 0xF6E3DA)[r(3, 4)]; val line = intArrayOf(0x2F6A9E, 0x2F7D5A, 0xB5582F, 0x7A4A86, 0xB08A2E)[r(4, 5)]; val wood = intArrayOf(0xD0AE82, 0xB98A5A, 0xE0CDA8)[r(5, 3)]
-        val sh = SShell(w, d, high, Triple(paint, K.PLASTER, 255), if (one && rank != 0) 0xB58A5C to K.BOARDS else 0xCFC8BA to K.TILES, floor, floors, 0x9AA0A4); val m = sh.m; val q = sh.q; val who = ArrayList<SActor>(); val sits = ArrayList<SSpot>(); val signs = ArrayList<SSign>(); val lessons = ArrayList<SLesson>()
+        val sh = SShell(w, d, high, if (rank == 2 && b.area > 260f && StreetFaculty.way(b) == 1) Triple(0xB4B1A9, K.PLASTER, StreetOrders.RAW) else Triple(paint, K.PLASTER, 255), if (one && rank != 0) 0xB58A5C to K.BOARDS else 0xCFC8BA to K.TILES, floor, floors, 0x9AA0A4); val m = sh.m; val q = sh.q; val who = ArrayList<SActor>(); val sits = ArrayList<SSpot>(); val signs = ArrayList<SSign>(); val lessons = ArrayList<SLesson>()
         val sideWin = ArrayList<FloatArray>(); var y0 = hallD + 1.2f; while (y0 < d - 2f) { sideWin += floatArrayOf(y0, y0 + 1.6f, .95f, high - .55f); y0 += 2.5f }
         sh.holed(true, 0f, w, 1f, listOf(floatArrayOf(.8f, w / 2 - 1.2f, .9f, 2.5f))); sh.holed(false, 0f, d, 1f, sideWin); sh.holed(false, w, d, -1f, sideWin); sh.side(0f, d, w, d, 0f, high); sh.ring(); sh.ways(floor == 0)
         fun mark(k: SKit, a: Float, e: Float, sa: Float, se: Float) { val xs = floatArrayOf(k.x(a - sa / 2, e - se / 2), k.x(a + sa / 2, e + se / 2)); val ys = floatArrayOf(k.y(a - sa / 2, e - se / 2), k.y(a + sa / 2, e + se / 2)); sh.stands += floatArrayOf(xs.min(), xs.max(), ys.min(), ys.max()) }

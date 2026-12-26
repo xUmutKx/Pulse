@@ -37,6 +37,6 @@ case "$PULSE_LOOK" in
     PS1='PS $PWD> ' ;;
   *)
     [ "$_uid" = 0 ] || _u=pulse
-    PS1="$_n$_cr$_n$_e[1;32m$_n$_u@phone$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[0m$_n$_s " ;;
+    PS1="$_n$_cr$_n$_e[1;38;5;239m$_n$_u@phone$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[0m$_n$_s " ;;
 esac
 unset _t _c1 _c2

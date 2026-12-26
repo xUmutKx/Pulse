@@ -22,6 +22,35 @@ import java.io.File
  */
 val TermMono: FontFamily by lazy { FontFamily(Font(com.umutk.pulse.R.font.term_mono, FontWeight.Normal), Font(com.umutk.pulse.R.font.term_mono_bold, FontWeight.Bold)) }
 
+/**
+ * The colour the Terminal's card (logo, names) and its prompt are printed in. They are printed with one slot of the 256 colours, so a change shows at once on what already stands on
+ * the screen: a tap on a colour block or `color` sets it; 0 is the look's own.
+ */
+object NfAccent {
+    /** The slot of the 256 colours that is kept for it. */
+    const val SLOT = 239
+    private fun sp(c: Context) = c.applicationContext.getSharedPreferences("terminal", Context.MODE_PRIVATE)
+    var tick by androidx.compose.runtime.mutableIntStateOf(0); private set
+    fun get(c: Context): Int = sp(c).getInt("nfAccent", 0)
+    /** Black would not be seen on black: it is the way back to the look's own. */
+    fun set(c: Context, argb: Int) { sp(c).edit().putInt("nfAccent", if (argb and 0xFFFFFF == 0) 0 else argb or (0xFF shl 24)).apply(); tick++ }
+    fun of(c: Context, look: String): Int = get(c).takeIf { it != 0 } ?: NeofetchText.accent(look)
+    val NAMES = listOf("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "peach", "rose", "mint", "cream", "sky", "lilac", "aqua", "snow")
+
+    /** `color`: the blocks with their numbers; `color 12`, `color sky`, `color #ff88aa`, `color reset`. Returns what is printed and whether it was understood. */
+    fun command(c: Context, args: List<String>): Pair<String, Boolean> {
+        val e = "\u001B["; val a = args.firstOrNull()?.lowercase()?.trim()
+        if (a == null || a == "-h" || a == "--help" || a == "help") return NeofetchText.PALETTE.chunked(8).mapIndexed { r, l ->
+            l.withIndex().joinToString("") { (i, k) -> val t = k.toRgb(); "${e}48;5;${ansi256(t[0], t[1], t[2])};38;5;${if (r == 0 && i in intArrayOf(0, 4)) 231 else 16}m" + "${r * 8 + i}".padStart(3) + " ${e}0m" } }.joinToString("\n") +
+            "\n" + NAMES.chunked(8).joinToString("\n") { it.joinToString(" ") } + "\ncolor <0-15 | name | #rrggbb | reset>" to true
+        if (a in setOf("reset", "default", "off")) { set(c, 0); return "" to true }
+        val n = a.toIntOrNull(); val at = if (n != null) n else NAMES.indexOf(a)
+        val v = if (at in 0..15) NeofetchText.PALETTE[at].toRgb().let { (it[0] shl 16) or (it[1] shl 8) or it[2] } else a.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16) ?: return "color: $a?" to false
+        set(c, v); return "${e}38;5;${SLOT}m██████${e}0m" to true
+    }
+    private fun Color.toRgb() = intArrayOf((red * 255 + .5f).toInt(), (green * 255 + .5f).toInt(), (blue * 255 + .5f).toInt())
+}
+
 /** One run of a neofetch line: its text and its colour (null: the screen's own text colour). */
 class NfSeg(val text: String, val color: Color? = null, val bold: Boolean = false)
 
@@ -34,9 +63,9 @@ object NeofetchText {
     val GREEN = Color(0xFF3DDC84)
     // as the real neofetch (ZeroTermux): the labels green, the values white, the logo green, the colour blocks at the foot
     private val KEY = Color(0xFF3DDC84)
-    // xterm's own 16 colours (what the real neofetch prints), the second row the bright ones
-    private val PALETTE = listOf(0xFF000000, 0xFFCD0000, 0xFF00CD00, 0xFFCDCD00, 0xFF0000EE, 0xFFCD00CD, 0xFF00CDCD, 0xFFE5E5E5,
-        0xFF7F7F7F, 0xFFFF0000, 0xFF00FF00, 0xFFFFFF00, 0xFF5C5CFF, 0xFFFF00FF, 0xFF00FFFF, 0xFFFFFFFF).map { Color(it) }
+    // xterm's own 8 colours, and under them their pastel ones; [NfAccent] takes one of them for the whole card
+    internal val PALETTE = listOf(0xFF000000, 0xFFCD0000, 0xFF00CD00, 0xFFCDCD00, 0xFF0000EE, 0xFFCD00CD, 0xFF00CDCD, 0xFFE5E5E5,
+        0xFFFFD7AF, 0xFFFFAFAF, 0xFFAFFFAF, 0xFFFFFFAF, 0xFFAFD7FF, 0xFFD7AFFF, 0xFFAFFFFF, 0xFFFFFFFF).map { Color(it) }
 
     /** The Android logo of the real neofetch (the same characters, every line as wide, so the column beside it stays level). */
     @Suppress("UNUSED_PARAMETER")
@@ -281,6 +310,8 @@ object NeofetchText {
             "            '-MMMMMMMMMMMMM-'           ",
             "               ``-:::::-``              ")),
     )
+    /** The colour a look's own card is printed in. */
+    fun accent(look: String): Int = when { look.startsWith("lx:") -> DISTRO_ART[look.removePrefix("lx:")]?.first ?: GREEN; look.startsWith("win:") -> Color(0xFF00A4EF); else -> GREEN }.let { (0xFF shl 24) or ((it.red * 255 + .5f).toInt() shl 16) or ((it.green * 255 + .5f).toInt() shl 8) or (it.blue * 255 + .5f).toInt() }
     private val DISTRO_NAME = mapOf("kali" to "Kali GNU/Linux Rolling", "debian" to "Debian GNU/Linux 13 (trixie)", "ubuntu" to "Ubuntu 26.04 LTS", "linuxmint" to "Linux Mint 22")
     private val DISTRO_DE = mapOf("kali" to "Plasma", "debian" to "Xfce", "ubuntu" to "GNOME", "linuxmint" to "Cinnamon")
 

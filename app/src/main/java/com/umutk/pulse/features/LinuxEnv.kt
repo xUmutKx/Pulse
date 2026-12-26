@@ -113,7 +113,7 @@ internal object LinuxEnv {
             |esac
             |alias ls='ls --color=auto'
             |# Pulse's own commands as functions: a script with a #! line in the app's folder may not be run by the kernel ("bad interpreter: Operation not permitted"); a real package of the same name wins
-            |for _t in neofetch anr adb shizuku launcher termux-setup-storage termux-open termux-open-url termux-clipboard-get termux-clipboard-set termux-toast termux-vibrate termux-share termux-battery-status termux-wifi-connectioninfo; do
+            |for _t in neofetch color anr adb shizuku launcher termux-setup-storage termux-open termux-open-url termux-clipboard-get termux-clipboard-set termux-toast termux-vibrate termux-share termux-battery-status termux-wifi-connectioninfo; do
             |  [ -x "${'$'}PREFIX/bin/${'$'}_t" ] || eval "${'$'}_t() { \"\${'$'}PULSE_CMD\" \"\${'$'}PULSE_LOOK\" ${'$'}_t \"\${'$'}@\"; }"
             |done
             |# the phone's own su, logcat, pm ... can't be seen or run from in here (the package's su and logcat only look for them): Pulse runs them, through root or Shizuku

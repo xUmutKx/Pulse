@@ -139,6 +139,17 @@ check 1 plate C;check 3 plate n;dots 7 plate n;dots 6 plate n;waves 0 plate n;wa
     val ways: Int get() = styles.size
     private val plain by lazy { listOf(Style("panel", 0, "none", "n"), Style("light", 0, "none", "n"), Style("letters", 0, "none", "n")) }
     private val faces by lazy { listOf(Typeface.create("sans-serif-medium", BOLD), Typeface.create("sans-serif-condensed", BOLD), Typeface.create("serif", BOLD), Typeface.create("sans-serif-black", Typeface.NORMAL), Typeface.create("sans-serif-light", Typeface.NORMAL), Typeface.create("monospace", BOLD), Typeface.create("cursive", BOLD), Typeface.create("casual", BOLD), Typeface.create("serif", Typeface.BOLD_ITALIC)) }
+    /** Letters from the app's own fonts, by name; none where a build has them not. */
+    @Volatile var letters: (String) -> Typeface? = { null }
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private fun font(n: String): Typeface? = kept.getOrPut(n) { runCatching { letters(n) }.getOrNull() ?: 0 } as? Typeface
+    /** Which letters suit what a board is made of; the name picks among them, so no two shops of a street are lettered alike. */
+    private fun suits(make: String) = when (make) { "neon", "tube" -> NEONS; "marble", "brass", "copper", "leaf" -> FINE; "chalk", "ribbon", "enamel", "oval" -> HANDS; "led" -> DOTS; "steel", "glass", "light", "halo", "panel" -> PLAIN; "planks", "grain", "paint", "faded", "mosaic", "tiles" -> OLD; else -> ALL }
+    private val PLAIN = listOf("inter", "montserrat", "barlow", "saira", "rubik", "numans", "russo", "economica", "antonio", "bebas", "juliett"); private val FINE = listOf("bodoni", "playfair", "dmserif", "newsreader", "montagu", "besley"); private val HANDS = listOf("pacifico", "lobster", "edu", "righteous", "lilita", "besley")
+    private val NEONS = listOf("pacifico", "lobster", "neonderthaw", "righteous", "bebas", "juliett"); private val DOTS = listOf("jersey", "press", "kode"); private val OLD = listOf("lobster", "besley", "league", "lilita", "righteous", "montagu", "antonio", "playfair", "hachicro"); private val ALL = (PLAIN + FINE + HANDS + OLD).distinct()
+    private val probe = Paint()
+    private fun letter(s: SSign, st: Style, h: Int): Typeface { val own = faces[st.face]; if (s.known && s.icon.isNotBlank() || h / 7 % 9 == 0) return own; val l = if (s.known) PLAIN + FINE else suits(st.make); val t = s.text + s.text.uppercase(java.util.Locale("tr"))
+        for (i in 0..2) { val f = font(l[(h / 11 + i * 5) % l.size]) ?: continue; if (android.os.Build.VERSION.SDK_INT < 23) { if (s.text.all { it.code < 128 }) return f; continue }; val whole = synchronized(probe) { probe.typeface = f; t.all { it == ' ' || probe.hasGlyph(it.toString()) } }; if (whole) return f }; return own }
     private fun hash(s: SSign) = StreetShapes.mix(s.text.hashCode() and 0xffffff, 17)
     private fun styleOf(s: SSign): Style { val h = hash(s); return if (s.known) plain[h % plain.size] else if (s.icon.isBlank()) plain[0] else styles[h % styles.size] }
     /** What a board is made of, for whoever hangs it on a wall. */
@@ -195,7 +206,7 @@ check 1 plate C;check 3 plate n;dots 7 plate n;dots 6 plate n;waves 0 plate n;wa
             fun put(dx: Float, dy: Float, col: Int) { p.color = col; c.save(); c.translate(left + 24 - z / 2 + dx - (if (st.make == "split") 4 else 0), mid - z / 2 + dy); c.scale(z / 24f, z / 24f); c.drawPath(icon, p); c.restore() }
             if (st.make == "neon" || st.make == "tube") for (q in listOf(-2f to 0f, 2f to 0f, 0f to -2f, 0f to 2f)) put(q.first, q.second, mixed(bg, neon2(s), .4f)); put(0f, 0f, if (st.make == "neon" || st.make == "tube") neon2(s) or (0xFF shl 24) else tint); left += if (st.make == "split") 60 else 54
         }
-        p.typeface = faces[st.face]; p.textAlign = Paint.Align.CENTER; p.letterSpacing = if ('w' in st.set) .16f else if (r(9, 3) == 0) .07f else .02f; p.textSkewX = if ('i' in st.set) -.18f else 0f
+        p.typeface = letter(s, st, h); p.textAlign = Paint.Align.CENTER; p.letterSpacing = if ('w' in st.set) .16f else if (r(9, 3) == 0) .07f else .02f; p.textSkewX = if ('i' in st.set) -.18f else 0f
         val text = if ('C' in st.set || 'w' in st.set) s.text.uppercase(java.util.Locale("tr")) else s.text; val right = x1 - (if (tight) 18 else 10); val room = right - left; p.textSize = if (tight || st.trim == "under" || st.trim == "rails" || st.make == "ribbon") 37f else 45f
         while (p.measureText(text) > room && p.textSize > 13f) p.textSize -= 1f
         val at = (left + right) / 2; val base = mid - (p.ascent() + p.descent()) / 2; fun say(dx: Float, dy: Float, col: Int) { p.color = col or (0xFF shl 24); c.drawText(text, at + dx, base + dy, p) }

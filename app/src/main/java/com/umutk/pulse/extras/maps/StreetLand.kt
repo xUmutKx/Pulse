@@ -171,7 +171,7 @@ internal object StreetCarpet {
 
 internal object StreetGround {
     /** The painted ground cut along the net of the hills (and finer where the land twists), in squares that are drawn the far ones first; [base] is how many of its corners lie lowest and cover everything. */
-    fun cut(layers: List<SMesh>, h: SHills, sink: Float = 0f): Pair<SMesh, List<SChunk>> { val n = SHills.N - 1; val s = SHills.STEP; val cells = Array(n * n) { SMesh(256) }; val fine = IntArray(n * n) { val i = it % n; val j = it / n; val o = j * SHills.N + i; val t = abs(h.h[o] + h.h[o + SHills.N + 1] - h.h[o + 1] - h.h[o + SHills.N]) / 4; var q = 1; while (q < 8 && t / (q * q) > .05f) q *= 2; q }
+    fun cut(layers: List<SMesh>, h: SHills, sink: Float = 0f): Pair<SMesh, List<SChunk>> { val n = SHills.N - 1; val s = SHills.STEP; val cells = Array(n * n) { SMesh(256) }; val fine = IntArray(n * n) { val i = it % n; val j = it / n; val o = j * SHills.N + i; val t = abs(h.h[o] + h.h[o + SHills.N + 1] - h.h[o + 1] - h.h[o + SHills.N]) / 4; var q = 1; while (q < 16 && t / (q * q) > .02f) q *= 2; q }
         val base = IntArray(n * n); val v = Array(12) { FloatArray(4) }; val w = Array(12) { FloatArray(4) }; var pv = v; var pw = w; var cnt: Int
         for ((li, m) in layers.withIndex()) { var o = 0; val a = m.a; val e = m.n; val st = SMesh.STRIDE
             while (o < e) { val ax = Float.fromBits(a[o]); val ay = Float.fromBits(a[o + 1]); val bx = Float.fromBits(a[o + st]); val by = Float.fromBits(a[o + st + 1]); val cx = Float.fromBits(a[o + 2 * st]); val cy = Float.fromBits(a[o + 2 * st + 1])

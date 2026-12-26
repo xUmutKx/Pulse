@@ -350,12 +350,12 @@ internal fun ansi256(r: Int, g: Int, b: Int): Int {
     return 16 + 36 * q(r) + 6 * q(g) + q(b)
 }
 
-internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
+internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null, /** The card's own colour, printed with the slot that follows [NfAccent]. */ slot: Int = 0): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
         if (c == null && !s.bold) s.text
         // the 256-colour code (38;5;n), which every terminal draws, 32-bit phones and old ones too (the 24-bit code came out black and white there)
-        else "\u001B[" + (if (s.bold) "1;" else "") + (if (c != null) "38;5;${ansi256((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())}" else "0") + "m" + s.text + "\u001B[0m"
+        else "\u001B[" + (if (s.bold) "1;" else "") + (if (c != null && slot != 0 && c == Color(slot) && '█' !in s.text) "38;5;${NfAccent.SLOT}" else if (c != null) "38;5;${ansi256((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())}" else "0") + "m" + s.text + "\u001B[0m"
     }
 } + "\n"
 
@@ -466,6 +466,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
         // neofetch is part of the terminal, as if it were installed
         if (c == "anr" || c.startsWith("anr ")) { TermSession.echo(c); Thread { TermSession.appendOut(runCatching { AnrLog.report(c.substringAfter(' ', "")) }.getOrElse { "error: ${it.message}" }) }.start(); return }
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.echo(c); TermSession.text += neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols(), neofetchDistro(c)); return }
+        if (c == "color" || c.startsWith("color ")) { TermSession.echo(c); TermSession.text += NfAccent.command(ctx, c.split(Regex("\\s+")).drop(1)).first + "\n"; return }
         if (c == "clear") { TermSession.text = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
         // busybox is the one package there is: downloaded from Pulse's release and checked

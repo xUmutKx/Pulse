@@ -160,7 +160,7 @@ Grey zinc|C9C8C2,BDBDB7|E3E1DA|6|0|1|1|6|1|2|0|2.0"""
     /** The design of the house standing there, see [seed]. */
     fun at(lat: Double, lon: Double, s: Int): Int = pick((lon * 78000).rem(5e4).toFloat(), (lat * 110540).rem(5e4).toFloat(), s, lat, lon)
     /** Whether a house of an old quarter has one of these fronts; the others are newer. */
-    fun old(s: Int, tall: Int, away: Boolean) = if (away) s / 13 % 20 < 19 else tall > 0 && s / 13 % 10 < 9
+    fun old(s: Int, tall: Int, away: Boolean) = if (away) s / 13 % 20 < 19 else tall > 0 && s / 13 % 10 < 6
     /** The design [n] further on, and how many houses a wall of length [l] is divided into. */
     fun next(front: Int, s: Int) = beside(front, StreetShapes.mix(s, 5) % 17)
     fun count(l: Float, area: Float, s: Int) = if (l > 15f && area > 260f) (l / (6.6f + s % 4 * .7f)).roundToInt().coerceIn(2, 12) else 1
