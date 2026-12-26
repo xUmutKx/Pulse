@@ -30,6 +30,10 @@ internal object K {
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
 internal class SMesh(size: Int = 1 shl 12) {
     var a = IntArray(size); var n = 0
+    /** Set for the largest of all: its corners lie in pieces of [PIECE] numbers, so that no memory is needed for all of it in one, nor twice. */
+    var pieces: ArrayList<IntArray?>? = null
+    /** Takes over the corners of [o] into the pieces. */
+    fun pile(o: SMesh) { val l = pieces ?: ArrayList<IntArray?>().also { pieces = it }; var i = 0; while (i < o.n) { val at = n % PIECE; if (at == 0) l += IntArray(PIECE); val k = min(PIECE - at, o.n - i); System.arraycopy(o.a, i, l.last()!!, at, k); n += k; i += k } }
     val corners: Int get() = n / STRIDE
     /** The same corners again, for whoever lets go of theirs once they are on the graphics chip. */
     fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n }
@@ -134,7 +138,7 @@ internal class SMesh(size: Int = 1 shl 12) {
             } else i = (i + 1) % ix.size
         }
     }
-    companion object { const val STRIDE = 8 }
+    companion object { const val STRIDE = 8; const val PIECE = 1 shl 18 }
 }
 
 /** People, animals, vehicles and trees, all looking to +y with their feet or wheels at 0. */

@@ -89,7 +89,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
                 for (go in 0 until 3) if (!closed && fleet == null) runCatching { if (go > 0) Thread.sleep(20_000L * go); val q = SLines(StreetRails.text(dir, lat0, lon0), lat0, lon0); if (q.ways.isNotEmpty() && !closed) { StreetPlace.tracks = { a, b -> q.tracks(a, b, 700f) }; fleet = StreetFleet(q, lat0, lon0).also { it.clock = System.currentTimeMillis() / 1000 % 86400 + .0 } }; return@Thread }.onFailure { android.util.Log.w("StreetPlay", "rails", it) } }, "rails").start() }.onFailure { android.util.Log.w("StreetPlay", "lines", it) } }; SNoise.soft; SNoise.fine; StreetVehicles.all; StreetTrees.all; val w = StreetWorld.load(dir, lat0, lon0, cx, cy, world == null, farI()); if (!closed) { board = boards(w.signs); w.ready(); came = w } } catch (e: Throwable) {
             // the first town is asked for again by itself: what was still on its way has mostly arrived by then
             android.util.Log.w("StreetPlay", "load", e)
-            if (world == null) { if (tries < 3 && !closed && e !is OutOfMemoryError) { tries++; retryAt = System.currentTimeMillis() + 2500L * tries } else { loading = false; failed = true } } else { again = 20f; if (hall == null) loading = false } } finally { busy = false } }, "street").apply { priority = Thread.MIN_PRIORITY + 1 }.start() }
+            if (e is OutOfMemoryError) { CityTiles.forget(); StreetWorld.tight = true }; if (world == null) { if (tries < 3 && !closed) { tries++; retryAt = System.currentTimeMillis() + 2500L * tries } else { loading = false; failed = true } } else { again = 20f; if (hall == null) loading = false } } finally { busy = false } }, "street").apply { priority = Thread.MIN_PRIORITY + 1 }.start() }
     private var told = false; @Volatile private var fleet: StreetFleet? = null; private var fleetIn: SWorld? = null
     private fun boards(l: List<SSign>): Bitmap = StreetBoards.picture(l)
 
@@ -722,7 +722,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     /** A piece of town goes to the graphics chip two megabytes a frame, so walking on does not stop for it. */
     private fun take() { val w = came; if (w != null && staged == null) { came = null; staged = w; stagedBoard = board; board = null; for (m in listOf(w.ground, w.pools, w.solid, w.far, w.horizon)) { glGenBuffers(1, one, 0); glBindBuffer(GL_ARRAY_BUFFER, one[0]); glBufferData(GL_ARRAY_BUFFER, max(32, m.n * 4), null, GL_STATIC_DRAW); stage += Up(m, one[0]) } }
-        val s = staged ?: return; for (pass in 0 until (if (ground == null) 6 else 1)) { val u = stage.firstOrNull { it.at < it.m.n } ?: break; val n = min(if (ground == null) copy.capacity() / 4 else if (thrift > 0) 1 shl 16 else 1 shl 17, u.m.n - u.at); copy.clear(); copy.asIntBuffer().put(u.m.a, u.at, n); copy.limit(n * 4); glBindBuffer(GL_ARRAY_BUFFER, u.id); glBufferSubData(GL_ARRAY_BUFFER, u.at * 4, n * 4, copy); u.at += n; if (u.at >= u.m.n) u.m.a = IntArray(0) }
+        val s = staged ?: return; for (pass in 0 until (if (ground == null) 6 else 1)) { val u = stage.firstOrNull { it.at < it.m.n } ?: break; val l = u.m.pieces; var n = min(if (ground == null) copy.capacity() / 4 else if (thrift > 0) 1 shl 16 else 1 shl 17, u.m.n - u.at); copy.clear(); if (l == null) copy.asIntBuffer().put(u.m.a, u.at, n) else { val i = u.at / SMesh.PIECE; val o = u.at % SMesh.PIECE; n = min(n, SMesh.PIECE - o); copy.asIntBuffer().put(l[i]!!, o, n); if (o + n >= SMesh.PIECE) l[i] = null }; copy.limit(n * 4); glBindBuffer(GL_ARRAY_BUFFER, u.id); glBufferSubData(GL_ARRAY_BUFFER, u.at * 4, n * 4, copy); u.at += n; if (u.at >= u.m.n) { u.m.a = IntArray(0); u.m.pieces = null } }
         if (stage.any { it.at < it.m.n }) return; if (room != null && world != null && ground != null) return   // swapped once back in the street
         listOf(ground, pools, solid, far, horizon).forEach { drop(it) }; if (glowTex != 0) { one[0] = glowTex; glDeleteTextures(1, one, 0) }; glowTex = made(s.glow ?: SGlow.none(), SGlow.N, SGlow.N, false); glowX = s.cx; glowY = s.cy; ground = Buf(stage[0].id, s.ground.corners); pools = Buf(stage[1].id, s.pools.corners); solid = Buf(stage[2].id, s.solid.corners); far = Buf(stage[3].id, s.far.corners); horizon = Buf(stage[4].id, s.horizon.corners); chunks = s.chunks; orderOf = null; land = s.hills; if (world?.rough == true) carpetKey.fill(Long.MIN_VALUE); stage.clear(); staged = null
         stagedBoard?.let { b -> if (signs != 0) { one[0] = signs; glDeleteTextures(1, one, 0) }; glGenTextures(1, one, 0); signs = one[0]; glBindTexture(GL_TEXTURE_2D, signs); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D); b.recycle() }; stagedBoard = null
@@ -839,7 +839,14 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private val SHOPS = setOf("cafe", "restaurant", "shop", "market", "hotel", "pharmacy")
     private fun motor(t: Int) = when (t) { StreetShapes.BUS, 6, 7, StreetShapes.TRACTOR -> 1; StreetShapes.SCOOTER, StreetShapes.MOTO -> 2; StreetShapes.BIKE -> -1; else -> 0 }
 
-    override fun onDrawFrame(g: GL10?) { val t0 = android.os.Debug.threadCpuTimeNanos(); frame(); work += android.os.Debug.threadCpuTimeNanos() - t0 }
+    /** How warm the phone is, as it says itself: 0 cool, 1 warm, 2 hot, 3 very hot. */
+    @Volatile var heat = 0
+    private var still9 = 0f
+    /** Half as many pictures: when hot, and when nobody has moved or looked about for a while. */
+    private val halved get() = heat >= 2 || still9 > 14f
+    override fun onDrawFrame(g: GL10?) { val from = System.nanoTime(); val t0 = android.os.Debug.threadCpuTimeNanos(); frame(); work += android.os.Debug.threadCpuTimeNanos() - t0
+        still9 = if (stickX != 0f || stickY != 0f || idle < .5f || life.drive != null || life.ride != null || crew != null || hall != null || fade < 1f || goal != null || rolls() && hypot(vx, vy) > .3f || roof != null || stage.isNotEmpty() || set.quality == 2) 0f else still9 + .017f * (if (halved) 2f else 1f)
+        if (halved) { val left = 29L - (System.nanoTime() - from) / 1_000_000L; if (left > 1L) runCatching { Thread.sleep(left) } } }
     private fun frame() { val now = System.nanoTime(); val raw = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val dt = raw.coerceIn(.001f, .05f); take()
         // a wheel never turns for ever: after a good minute it gives way to the button that tries again, and what still comes later is taken all the same
         if (loading && !failed) { waited += dt; if (waited > 75f) { waited = 0f; loading = false; if (world == null) failed = true } } else waited = 0f
@@ -1013,16 +1020,16 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id); glUniform1f(p["uLite"], if (set.quality == 1 || thrift > 0) 1f else 0f); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, picTex); glUniform1i(p["uTex"], 0); glUniform2f(p["uPx"], 1f / picW, 1f / picH); glUniform3fv(p["uSunAt"], 1, s, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform1f(p["uFade"], fade); glUniform1f(p["uOld"], if (set.old) 1f else 0f); triangle() }
 
     /** Keeps the picture moving: fewer dots when the phone falls behind, then less in the street; more again when it has room. How far it had to go is kept, so the next walk starts there and not with a minute of stutter. */
-    private fun pace(dt: Float) { val low = set.quality == 1; val floor0 = if (low) .5f else .45f; val top = 1f
+    private fun pace(dt: Float) { val low = set.quality == 1; val floor0 = if (low) .5f else .45f; val top = if (heat > 0) max(floor0 + .05f, .95f - .15f * heat) else 1f; if (heat > thrift && set.quality != 2) thrift = min(3, heat)
         if (!begun) { begun = true; val k = set.paced; if (k > 0) { scale = (k % 1000 / 100f).coerceIn(floor0, top); thrift = (k / 1000).coerceIn(0, 3); ceil = min(1f, scale + .15f) } else { // the first walk on this phone: a modest beginning by what it has, and up from there when it keeps pace
                 val cores = Runtime.getRuntime().availableProcessors(); val heap = Runtime.getRuntime().maxMemory() shr 20; val weak = cores < 8 || heap < 256; scale = if (low) .65f else if (weak) .6f else .75f; if (weak && set.quality != 2) thrift = 1 } }
         if (set.quality == 2) thrift = 0
         if (dt > .4f || stage.isNotEmpty() || time < 1.5f) { work = 0L; spent = 0f; frames = 0; return }; spent += dt; frames++; if (spent < (if (spent / frames > .034f) .45f else 1.1f)) return
-        val a = spent / frames; val own = work / 1e9f / frames; spent = 0f; frames = 0; work = 0L; val s0 = scale; val t0 = thrift
+        val a = spent / frames / (if (halved) 2f else 1f); val own = work / 1e9f / frames; spent = 0f; frames = 0; work = 0L; val s0 = scale; val t0 = thrift
         if (set.quality == 2) { scale = if (a > .040f) max(.7f, scale - .1f) else if (a < .019f) min(1f, scale + .05f) else scale; return }
         // the phone's own reckoning, not the dots, may be what takes the time: then less is put in the street at once
         if (a > .0225f) { calm = 0; if (own > a * .7f && thrift < 3 || scale <= floor0 + .01f && thrift < 3) thrift++ else if (scale > floor0) { ceil = max(floor0 + .05f, scale - .05f); scale = (scale * kotlin.math.sqrt((.0172f / a).coerceIn(.4f, 1f))).coerceIn(floor0, max(floor0, scale - .04f)); if (a > .040f && thrift < 2) thrift++ } }
-        else if (a < .0185f) { if (++calm > 5) { if (scale + .05f <= min(ceil, top)) { scale += .05f; calm = 0 } else if (calm > 14 && thrift > 0 && a < .0176f) { thrift--; calm = -10 } else if (calm > 40 && ceil < top) { ceil += .05f; calm = 0 } } } else calm = 0
+        else if (a < .0185f) { if (++calm > 5) { if (scale + .05f <= min(ceil, top)) { scale += .05f; calm = 0 } else if (calm > 14 && thrift > heat && a < .0176f) { thrift--; calm = -10 } else if (calm > 40 && ceil < top) { ceil += .05f; calm = 0 } } } else calm = 0
         scale = scale.coerceIn(floor0, top); if (scale != s0 || thrift != t0) set.paced = thrift * 1000 + (scale * 100).toInt() }
     private var begun = false; private var work = 0L
 

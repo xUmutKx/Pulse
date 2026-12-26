@@ -103,6 +103,8 @@ object StreetGame {
             val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) gl?.onPause() else if (e == Lifecycle.Event.ON_RESUME) gl?.onResume() }
             owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
         }
+        // a phone that grows warm is spared: less in the street, then half as many pictures
+        DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> g.heat = (s - 1).coerceIn(0, 3) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
         DisposableEffect(g) { onDispose { g.close(); StreetHorn.release(); StreetTools.release() } }
         // the weather there now, and the real buses of the lines that stop near by
         LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n); g.warmth = n.warmth }; delay(600_000) } }
