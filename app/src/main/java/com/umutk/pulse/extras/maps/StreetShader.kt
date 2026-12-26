@@ -175,7 +175,7 @@ vec3 dtex(vec2 o,vec2 q){ vec2 f=(o+fract(q)*256.0)/2048.0;
   return texture2D(uDoll,f,-2.0).rgb;
 #endif
 }
-vec3 dskin(vec3 tx,vec3 tone){ vec3 rt=tx*tx*(0.25+0.75*tx)/vec3(0.40,0.170,0.090); float lu=dot(rt,vec3(0.4,0.4,0.2)); rt=clamp(mix(vec3(lu),rt,1.05),0.0,2.0); return lin(tone)*rt*0.60; }
+vec3 dskin(vec3 tx,vec3 tone){ vec3 rt=tx*tx*(0.25+0.75*tx)/vec3(0.40,0.170,0.090); float lu=dot(rt,vec3(0.4,0.4,0.2)); rt=clamp(mix(vec3(lu),rt,0.62),0.0,2.0); return lin(tone)*rt*0.60; }
 float dfab(float f,vec2 p){ if(f<0.5||f>7.5&&f<8.5){ vec2 q=p*(f<0.5?vec2(16.0,12.0):vec2(32.0,24.0)); return abs(sin((q.x+0.25*abs(sin(q.y*3.1416)))*3.1416))*0.22; } if(f<1.5) return 0.10*sin((p.x+p.y)*125.0); if(f<2.5){ float n=abs(fract(p.x*4.0)-0.5); float r=fract(p.y*7.0+n*1.1); float e=abs(n*2.0-0.55)*1.6; e*=e; e*=e; return (1.0-min(e,1.0))*(0.55+0.45*sin(r*3.1416))*0.95; }
   if(f<3.5) return pow(abs(sin(p.x*50.265)),0.7)*0.62; if(f<4.5) return 0.12*sin((p.x+2.0*p.y)*125.0)+0.10*dt(p*1.7).r; if(f<6.5){ vec4 a=dt(p*0.55); return (0.62*a.b+0.38*dt(p*1.6+0.3).b)*(f<5.5?0.75:0.30); } return 0.0; }
 float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)); }
@@ -274,7 +274,7 @@ void main(){
     else { float sl=floor(vC.a/70.0+0.001); float r=vC.a-sl*70.0; float pt=floor(r/10.0+0.001); float f=floor(r-pt*10.0+0.5); vec2 p=vT.xy; vec3 c2=sl<0.5?uMk[6].rgb:sl<1.5?uMk[7].rgb:uMk[8].rgb;
       if(pt>0.5){ if(pt<1.5) c=fract(p.y*2.2)<0.5?c:c2; else if(pt<2.5){ vec2 q=fract(p*vec2(0.25,0.42)*1.6); vec2 b=smoothstep(0.30,0.32,q)*(1.0-smoothstep(0.66,0.68,q)); c=mix(c,c2,0.45*b.x); c=mix(c,c2,0.45*b.y); vec2 l=step(abs(q-0.13),vec2(0.018))+step(abs(q-0.84),vec2(0.018)); c=mix(c,vec3(0.95),0.30*l.x); c=mix(c,vec3(0.95),0.30*l.y); vec2 y9=step(abs(q-0.94),vec2(0.012)); c=mix(c,vec3(0.91,0.75,0.29),0.6*max(y9.x,y9.y)); }
         else if(pt<3.5){ vec3 w=dtex(vec2(1792.0,810.0),p*vec2(0.16,0.27)); float yl=min(w.r,w.b); c=mix(c,vec3(0.36,0.50,0.32),w.g); c=mix(c,c2,max(0.0,w.r-yl)); c=mix(c,vec3(1.0),max(0.0,w.b-yl)); c=mix(c,vec3(0.94,0.76,0.29),yl); }
-        else if(pt<4.5) c=mix(c,c2,dtex(vec2(1792.0,540.0),p*vec2(0.5,0.9)).r); else if(pt<5.5){ vec3 w=dtex(vec2(1792.0,1080.0),p*vec2(0.125,0.25)); c=mix(c,c2,w.r); c=mix(c,vec3(0.114),w.g); c=mix(c,vec3(0.55,0.54,0.50),w.b); } else c*=0.86+0.30*nz(vec2(p.x*2.1,p.y*0.35)).r; }
+        else if(pt<4.5) c=mix(c,c2,dtex(vec2(1792.0,540.0),p*vec2(0.5,0.9)).r); else if(pt<5.5){ vec3 w=dtex(vec2(1792.0,1080.0),p*vec2(0.125,0.25)); c=mix(c,c2,w.r); c=mix(c,vec3(0.114),w.g); c=mix(c,vec3(0.55,0.54,0.50),w.b); } else { c=mix(vec3(dot(c,vec3(0.3,0.55,0.15))),c,0.62); c*=0.86+0.30*nz(vec2(p.x*2.1,p.y*0.35)).r; } }
       float h=0.0; 
 #ifdef GL_OES_standard_derivatives
       if(close>0.0){ vec2 fw=max(abs(dFdx(p)),abs(dFdy(p))); h=dfab(f,p); close*=1.0-smoothstep(0.004,f<1.5||f>3.5&&f<4.5||f>7.5?0.016:0.07,fw.x+fw.y); }
