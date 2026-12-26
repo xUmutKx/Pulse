@@ -58,7 +58,8 @@ internal class SParked(val type: Int, val tint: Int, val x: Float, val y: Float,
 internal class SSign(val text: String, val bg: Int, val fg: Int, /** The sign of its trade. */ val icon: String = "", /** A name people know, drawn in its own plain colours. */ val known: Boolean = false) { /** How much of its 8:1 cell the text needs. */ val part: Float get() = ((text.length * 25f + 40f + (if (icon.isBlank()) 0f else 56f)) / 512f).coerceIn(.3f, 1f) }
 internal class SStop(val x: Float, val y: Float, val name: String, val nx: Float, val ny: Float)
 /** A square of the street that is drawn or left out as one; [tier] 0 stands however far, 1 things, 2 small things, 3 the crowns of far trees, 4 what is stuck on the houses; the first [base] corners of a ground square cover it whole. */
-internal class SChunk(val x: Float, val y: Float, val first: Int, val count: Int, val tier: Int = 0, val base: Int = 0)
+internal class SChunk(val x: Float, val y: Float, val first: Int, val count: Int, val tier: Int = 0, val base: Int = 0, /** Where its other corners begin: those of squares side by side lie side by side too, and go to the chip in one go. */ val more: Int = first + base) {
+    companion object { /** Places in an order in which neighbours stay near each other. */ fun order(x: Int, y: Int): Long { var k = 0L; for (i in 0 until 20) k = k or ((x + 524288 shr i and 1).toLong() shl (2 * i)) or ((y + 524288 shr i and 1).toLong() shl (2 * i + 1)); return k } } }
 
 /** A stream or canal: its middle line, how wide it is, and whether its banks are left wild. */
 internal class SCanal(val p: FloatArray, val w: Float, val wild: Boolean)
@@ -770,7 +771,8 @@ internal object StreetWorld {
 
         // ---- nothing stands in anything else: a parked car that touches a wall, a post or a tree goes
         val probe = FloatArray(2); parked.removeAll { p -> val (hl, hw) = StreetShapes.HALF[p.type]; val a = Math.toRadians(p.head.toDouble()); var bad = false; for (e in floatArrayOf(-1f, -.33f, .33f, 1f)) { probe[0] = p.x + sin(a).toFloat() * e * (hl - hw); probe[1] = p.y + cos(a).toFloat() * e * (hl - hw); if (walls.push(probe, hw)) bad = true }; bad || !free(p.x, p.y) }
-        val out = SMesh(1); val one = SMesh(1 shl 15); val chunks = ArrayList<SChunk>(); for ((t, l) in tiers.withIndex()) for ((k, m) in l) { if (m.n == 0) continue; val at = out.corners; one.n = 0; m.sift(one, false); val whole = one.corners; if (whole < m.corners) m.sift(one, true); out.pile(one); m.a = NOTHING; chunks += SChunk(((k shr 32).toInt() + .5f) * 40, (k.toInt() + .5f) * 40, at, m.corners, t, whole) }
+        val out = SMesh(1); val one = SMesh(1 shl 15); val chunks = ArrayList<SChunk>(); for ((t, l) in tiers.withIndex()) { val s = l.entries.filter { it.value.n > 0 }.sortedBy { SChunk.order((it.key shr 32).toInt(), it.key.toInt()) }; val at = IntArray(s.size); val whole = IntArray(s.size); for ((i, e) in s.withIndex()) { one.n = 0; e.value.sift(one, false); at[i] = out.corners; whole[i] = one.corners; out.pile(one) }
+            for ((i, e) in s.withIndex()) { val (k, m) = e; val more = out.corners; if (whole[i] < m.corners) { one.n = 0; m.sift(one, true); out.pile(one) }; val all = m.corners; m.a = NOTHING; chunks += SChunk(((k shr 32).toInt() + .5f) * 40, (k.toInt() + .5f) * 40, at[i], all, t, whole[i], more) } }
         val under = SMesh(laid + 8).also { it.raw(ground.a, 0, laid) }; val over = SMesh(ground.n - laid + 8).also { it.raw(ground.a, laid, ground.n - laid) }; ground.a = NOTHING; val (floor0, squares) = StreetGround.cut(listOf(base, under, aprons, over), hills, .09f)
         val horizon = run { val homes = HashSet<Long>(); fun key(x: Float, y: Float, i: Int, j: Int) = ((floor(x / 90f).toInt() + i).toLong() shl 32) xor ((floor(y / 90f).toInt() + j).toLong() and 0xffffffffL)
             for (t in wide) if (!t.node && t.has("building") && t.p.size > 1) homes += key(t.p[0], t.p[1], 0, 0)

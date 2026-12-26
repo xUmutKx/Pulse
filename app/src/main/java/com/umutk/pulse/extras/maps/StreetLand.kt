@@ -188,7 +188,8 @@ internal object StreetGround {
                 o += 3 * st }
             // the lowest layer lies a little under the paint: on a slope the two are cut differently, and at one height the grass came through the road as one walked up
             if (li == 0) for (i in cells.indices) { val c = cells[i]; base[i] = c.corners; if (sink > 0f) { var q = 0; while (q < c.n) { c.a[q + 2] = (Float.fromBits(c.a[q + 2]) - sink).toRawBits(); q += st } } } }
-        val out = SMesh(cells.sumOf { it.n } + 8); val l = ArrayList<SChunk>(); for ((i, m) in cells.withIndex()) if (m.n > 0) { l += SChunk(h.ox + (i % n + .5f) * s, h.oy + (i / n + .5f) * s, out.corners, m.corners, 0, base[i]); out.add(m) }
+        val out = SMesh(cells.sumOf { it.n } + 8); val l = ArrayList<SChunk>(); val o = cells.indices.filter { cells[it].n > 0 }.sortedBy { SChunk.order(it % n, it / n) }; val at = IntArray(cells.size); for (i in o) { at[i] = out.corners; out.raw(cells[i].a, 0, base[i] * SMesh.STRIDE) }
+        for (i in o) { val m = cells[i]; val b = base[i] * SMesh.STRIDE; l += SChunk(h.ox + (i % n + .5f) * s, h.oy + (i / n + .5f) * s, at[i], m.corners, 0, base[i], out.corners); if (m.n > b) out.raw(m.a, b, m.n - b) }
         return out to l }
 
     /** The corners from [from] on belong to one building: what is above its ground floor stands level at [top], however the street before it runs. */

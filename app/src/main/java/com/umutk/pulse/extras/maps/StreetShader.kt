@@ -676,11 +676,12 @@ precision mediump float;
 #endif
 varying vec2 vU; uniform sampler2D uTex; uniform vec2 uPx; uniform vec4 uLens;
 float far(vec2 u){ return uLens.z/max(1.0-texture2D(uTex,u).r,0.000001); }
-vec3 at(vec2 u){ float z=far(u); return vec3((u*2.0-1.0)*uLens.xy,1.0)*z; }
-void main(){ vec3 p=at(vU); if(p.z>85.0){ gl_FragColor=vec4(1.0); return; }
-  vec3 r=at(vU+vec2(uPx.x,0.0))-p; vec3 l=p-at(vU-vec2(uPx.x,0.0)); vec3 t=at(vU+vec2(0.0,uPx.y))-p; vec3 b=p-at(vU-vec2(0.0,uPx.y)); vec3 dx=abs(r.z)<abs(l.z)?r:l; vec3 dy=abs(t.z)<abs(b.z)?t:b; vec3 n=normalize(cross(dy,dx)); 
+vec3 at(vec2 u){ u=(floor(u/uPx+0.001)+0.5)*uPx; float z=far(u); return vec3((u*2.0-1.0)*uLens.xy,1.0)*z; }
+// this picture is half as fine as the depths: each of its dots lies between four of them, and takes the same one every time
+void main(){ vec2 c=(floor(vU/uPx+0.25)+0.5)*uPx; vec3 p=at(c); if(p.z>85.0){ gl_FragColor=vec4(1.0); return; }
+  vec3 r=at(c+vec2(uPx.x,0.0))-p; vec3 l=p-at(c-vec2(uPx.x,0.0)); vec3 t=at(c+vec2(0.0,uPx.y))-p; vec3 b=p-at(c-vec2(0.0,uPx.y)); vec3 dx=abs(r.z)<abs(l.z)?r:l; vec3 dy=abs(t.z)<abs(b.z)?t:b; vec3 n=normalize(cross(dy,dx)); 
   float an=6.2832*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float R=uLens.w*(1.0+p.z*0.045); vec2 s=min(vec2(R/p.z)/uLens.xy*0.5,vec2(0.16)); float o=0.0;
-  for(int i=0;i<11;i++){ float k=(float(i)+0.6)/11.0; float a=an+float(i)*2.399; vec3 v=at(vU+vec2(cos(a),sin(a))*s*k)-p; float d2=dot(v,v); o+=max(0.0,dot(v,n)-0.012-0.0016*p.z)/(d2+0.012+0.0006*p.z)*max(0.0,1.0-d2/(R*R))*sqrt(d2+0.0004); }
+  for(int i=0;i<11;i++){ float k=(float(i)+0.6)/11.0; float a=an+float(i)*2.399; vec3 v=at(c+vec2(cos(a),sin(a))*s*k)-p; float d2=dot(v,v); o+=max(0.0,dot(v,n)-0.012-0.0016*p.z)/(d2+0.012+0.0006*p.z)*max(0.0,1.0-d2/(R*R))*sqrt(d2+0.0004); }
   o=clamp(1.0-o/11.0*2.5,0.0,1.0); gl_FragColor=vec4(mix(o,1.0,smoothstep(50.0,85.0,p.z)),min(1.0,p.z/90.0),0.0,1.0); }"""
     /** The pictures before this one laid under it, each point looked up where it was then: what is thinner than a dot (a wire, a leaf, a hair) is gathered over some pictures and stands still. What has moved or come into sight is told by its neighbours' colours. uRight, uUp, uAhead: the ray through each dot; uBefore: the last picture's look; uWent: how far the eye went since; uKeep: how much of the old stays. */
     const val STEADY_FS = """
