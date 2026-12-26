@@ -88,6 +88,8 @@ internal object StreetWorld {
     private class Thing(val t: Map<String, String>, val p: FloatArray, val node: Boolean, val id: Long = 0L) { val n get() = StreetShapes.mix((id xor (id ushr 32)).toInt(), 5); fun s(k: String) = t[k] ?: ""; fun has(k: String) = k in t }
     private val mix = StreetShapes::mix
 
+    /** Whether dark letters are the ones to be read on it. */
+    fun pale(c: Int) = (c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255) > 1500
     fun shade(c: Int, f: Float) = (min(255f, (c shr 16 and 255) * f).toInt() shl 16) or (min(255f, (c shr 8 and 255) * f).toInt() shl 8) or min(255f, (c and 255) * f).toInt()
     fun kindOf(t: Map<String, String>): String {
         fun s(k: String) = t[k] ?: ""
@@ -168,7 +170,7 @@ internal object StreetWorld {
     /** Asks for a piece that is not on the phone. */
     private fun fetch(dir: File, i: Int, j: Int): java.util.concurrent.Future<*>? { val f = file(dir, i, j); synchronized(asking) { if (!asking.add(f.path)) return null }
         return askers.submit { try { val box = "%.4f,%.4f,%.4f,%.4f".format(java.util.Locale.US, i * CLAT, j * CLON, (i + 1) * CLAT, (j + 1) * CLON)
-            val r = Overpass.query("[out:json][timeout:25][bbox:$box];(way[building];way[highway];way[leisure];way[natural];way[landuse];way[man_made];way[power];way[waterway~\"river|stream|canal|drain|ditch\"];way[railway~\"^(rail|light_rail|tram|narrow_gauge)$\"];way[barrier~\"wall|fence|hedge\"];way[amenity];" +
+            val r = Overpass.query("[out:json][timeout:25][bbox:$box];(way[building];way[highway];way[leisure];way[natural];way[landuse];way[man_made];way[power];way[waterway~\"river|stream|canal|drain|ditch\"];way[railway~\"^(rail|light_rail|tram|narrow_gauge)$\"];way[barrier~\"wall|fence|hedge\"];way[amenity];way[shop];" +
                 "node[amenity];node[shop];node[tourism];node[office];node[historic];node[man_made];node[power~\"tower|pole\"];node[natural~\"tree|rock\"];node[leisure];node[highway~\"bus_stop|crossing|traffic_signals|street_lamp\"];rel[type=multipolygon][~\"^(landuse|natural|leisure)$\"~\".\"];);out body geom;", 25000)
             val t = File(f.path + ".new"); java.util.zip.GZIPOutputStream(t.outputStream()).use { it.write(r.toByteArray()) }; t.renameTo(f); if (f.path in missing) late = true } catch (_: Exception) {} finally { synchronized(asking) { asking.remove(f.path) } } } }
     private fun piece(dir: File, i: Int, j: Int, kx: Double, ky: Double, lat0: Double, lon0: Double): List<Thing>? { val f = file(dir, i, j); if (!f.exists()) return null; val k = "$i,$j,$lat0,$lon0,${f.lastModified()}"; synchronized(held) { held[k]?.let { return it } }
@@ -503,7 +505,7 @@ internal object StreetWorld {
         val plays = spots.filter { it.s("amenity") == "theatre" }.map { it.s("name") }.toSet(); if (plays.isNotEmpty()) for (d in doors) if (d.name.isNotBlank() && d.name in plays) d.trade = "stage"
         // the boards, the nearest first; what is left over names the streets
         val icons = HashMap<String, String>(); for (q in spots) { val n = q.s("name"); if (n.isNotBlank()) StreetBoards.iconOf(q.t).let { if (it.isNotBlank()) icons[n] = it } }
-        doors.filter { it.name.isNotBlank() || it.kind != "home" }.sortedBy { hypot(it.x - cx, it.y - cy) }.take(106).forEach { it.sign = signs.size; signs += if (it.b.kind == "mall" && it.name == it.b.name) SSign(it.name, 0x8F959B, 0xC8201E) else board(StreetCampus.title(it), it.kind, it.seed, icons[it.name] ?: "").let { s -> if (!s.known && (it.b.grand || it.b.front >= 0 && StreetGrand.pera(lat0 + it.y / 110540.0, lon0 + it.x / mkx))) StreetGrand.sign(s, it.seed) else s } }
+        doors.filter { it.name.isNotBlank() || it.kind != "home" }.sortedBy { hypot(it.x - cx, it.y - cy) }.take(106).forEach { it.sign = signs.size; signs += if (it.b.kind == "mall" && it.name == it.b.name) SSign(it.name, 0x8F959B, 0xC8201E) else StreetBig.board(it) ?: board(StreetCampus.title(it), it.kind, it.seed, icons[it.name] ?: "").let { s -> if (!s.known && (it.b.grand || it.b.front >= 0 && StreetGrand.pera(lat0 + it.y / 110540.0, lon0 + it.x / mkx))) StreetGrand.sign(s, it.seed) else s } }
         // the gate of a university: two tall slabs and a beam with its name, wherever a road runs into its grounds
         for (u in grounds.filter { it.kind == "university" && it.area > 9000f }) { val at = ArrayList<FloatArray>(); val n = u.p.size / 2
             for (r in roads) if (r.cars && r.rank >= 1) for (i in 0 until r.p.size / 2 - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < 4f || StreetShapes.dist(cx, cy, x0, y0, x0 + dx, y0 + dy) > near + 20f) continue
@@ -908,6 +910,7 @@ internal object StreetWorld {
     private fun raise(b: SBuilding, m: SMesh, doors: List<SDoor>, walls: SWalls, free: (Float, Float) -> Boolean, near: Boolean, sea: Boolean, extra: SMesh, fine: Boolean = near) {
         val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; val accent = if (b.old) (if (sortOf(s) < 2 && s / 5 % 3 == 0) 0x4E3B2E else 0xE6E1D6) else b.modern?.accent ?: ACCENT[style(b, false) shr 4 and 3]
         if (StreetChurch.fits(b)) { for (i in 0 until n) { val j = (i + 1) % n; walls.add(b.p[i * 2], b.p[i * 2 + 1], b.p[j * 2], b.p[j * 2 + 1]) }; StreetChurch.raise(b, m, if (near) extra else SMesh(1 shl 12), doors.firstOrNull(), walls); return }
+        StreetBig.outside(b, doors)?.let { (g, d) -> StreetBig.raise(b, g, d, m, if (near) extra else SMesh(1 shl 10), near, walls, free); return }
         if (b.kind == "roof") { m.fill(b.p, h, 0xD9DCDD, K.PANEL); for (i in 0 until n) { val j = (i + 1) % n; m.wall(b.p[i * 2], b.p[i * 2 + 1], b.p[j * 2], b.p[j * 2 + 1], h - .5f, h, 0xC23A2A); m.post(b.p[i * 2], b.p[i * 2 + 1], .12f, 0f, h, 0xC9CDD0); walls.box(b.p[i * 2], b.p[i * 2 + 1], .3f, .3f) }; return }
         val shops = doors.any { it.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") }; val gf = min(h, if (b.kind == "mall") 4.6f else if (shops) 3.55f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church"; var on = m; val sort = roofSort(b); val steep = sort == 0 && StreetMansard.fits(b)
         for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; walls.add(x0, y0, x1, y1)

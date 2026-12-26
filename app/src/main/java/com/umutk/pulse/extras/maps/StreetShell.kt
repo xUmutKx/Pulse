@@ -31,7 +31,7 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
     fun side(x0: Float, y0: Float, x1: Float, y1: Float, z0: Float, z1: Float, s: Triple<Int, Float, Int> = wall) {
         val l = abs(x1 - x0) + abs(y1 - y0); if (l < .02f || z1 - z0 < .02f) return; m.style = s.third
         val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; val along = x0 * ux + y0 * uy
-        lay(x0, y0, z0, ux, uy, 0f, 0f, 0f, 1f, l, z1 - z0, .8f, s.first, s.second, along, z0) { a, b -> val x = x0 + ux * a; val y = y0 + uy * a; val e = if (abs(ux) > .5f) min(x, w - x) else min(y, d - y); min(soft(e + .1f), min(soft(z0 + b + .25f), soft(high - z0 - b + .15f))) }
+        lay(x0, y0, z0, ux, uy, 0f, 0f, 0f, 1f, l, z1 - z0, if (w * d > 500f) 1.6f else .8f, s.first, s.second, along, z0) { a, b -> val x = x0 + ux * a; val y = y0 + uy * a; val e = if (abs(ux) > .5f) min(x, w - x) else min(y, d - y); min(soft(e + .1f), min(soft(z0 + b + .25f), soft(high - z0 - b + .15f))) }
         m.style = 255; if (z0 == 0f && skirt >= 0) m.box((x0 + x1) / 2, (y0 + y1) / 2, if (abs(ux) > .5f) l else .05f, if (abs(ux) > .5f) .05f else l, 0f, .1f, skirt)
     }
     /** A window from [a] to [e] on the wall at [f], the street beyond it. */
@@ -67,7 +67,7 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
     /** The floor, once it is known what stands on it, and the ceiling. */
     fun close(ceiling: Int = 0xF6F4EF, floorOf: ((Float, Float) -> Triple<Int, Float, Int>)? = null) {
         fun light(x: Float, y: Float): Float { var f = soft(min(min(x, w - x), min(y, d - y)) + .15f); for (r in stands) { val dx = max(0f, max(r[0] - x, x - r[1])); val dy = max(0f, max(r[2] - y, y - r[3])); val g = dx + dy; if (g < .38f) f = min(f, .58f + .42f * g / .38f) }; return f }
-        val step = if (w * d > 260f) .6f else .4f
+        val step = if (w * d > 500f) 1.3f else if (w * d > 260f) .6f else .4f
         fun parts(h: FloatArray?) = if (h == null) listOf(floatArrayOf(0f, w, 0f, d)) else listOf(floatArrayOf(0f, w, 0f, h[2]), floatArrayOf(0f, w, h[3], d), floatArrayOf(0f, h[0], h[2], h[3]), floatArrayOf(h[1], w, h[2], h[3])).filter { it[1] - it[0] > .01f && it[3] - it[2] > .01f }
         for (q in parts(pit)) lay(q[0], q[2], 0f, 1f, 0f, 0f, 0f, 1f, 0f, q[1] - q[0], q[3] - q[2], step, floor.first, floor.second, q[0], q[2]) { a, b -> light(q[0] + a, q[2] + b) }
         if (ceiling >= 0) for (q in parts(hatch)) lay(q[0], q[3], high, 1f, 0f, 0f, 0f, -1f, 0f, q[1] - q[0], q[3] - q[2], 1f, ceiling, K.PLASTER, q[0], d - q[3]) { a0, b0 -> val a = q[0] + a0; val b = d - q[3] + b0; soft(min(min(a, w - a), min(b, d - b)) + .2f) }
