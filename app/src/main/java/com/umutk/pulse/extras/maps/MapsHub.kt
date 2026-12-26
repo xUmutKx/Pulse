@@ -630,6 +630,7 @@ private fun MapsHubBody(back: () -> Unit) {
             last = now
         }
     }
+    HeritageAsk(map, idleTick, threeD && !bare && !navigating && !inPip) { built[2] = -1.0; m3Rev++ }
     // the ferries on their lines, from a little further off than the street life
     LaunchedEffect(style, idleTick, threeD, life, rail, pure, sourceId, navigating) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
@@ -1796,6 +1797,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },
                     { m -> MapTile("leaf", tr("Ground, green", "Zemin, yeşillik"), greens, T.accent, T.text, T.sub, m) { greens = !greens; save() } },
                 ))
+                if (threeD) HeritageRow { built[2] = -1.0; m3Rev++ }
                 if (traffic && MapKeys.ids.none { it != "yandex" && it != "apple" && MapKeys.get(ctx, it).isNotBlank() })
                     Text(tr("Live traffic needs a Google, Mapbox or TomTom key (Keys below).", "Canlı trafik için Google, Mapbox veya TomTom anahtarı gerekir (aşağıda Anahtarlar)."), color = T.sub, fontSize = 12.sp)
                 // the person's own marker, seen as it is on the map

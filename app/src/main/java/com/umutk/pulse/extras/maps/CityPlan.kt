@@ -26,6 +26,10 @@ internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<D
     var touch = 0
     var part = false
     var holy = false
+    /** A house of the 19th century that gets its stone front (see [MapHeritage]), a church in brick, and what the map's data knows of it. */
+    var old = false
+    var church = false
+    var tag: OldTag? = null
     var kind = ""
     var taken = false
     /** Too far for its model: the model's wall and roof colours, so it is the same building from afar. */
@@ -130,6 +134,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         all.sortBy { it.dist }
         while (all.size > most) all.removeAt(all.size - 1)
         grid.clear(); all.forEach { put(it) }
+        for (b in all) for (o in holy) if (o.size > 3 && o[3] > 0 && b.min < .5 && (hypot(o[0] - b.cx, o[1] - b.cy) < o[2] || b.has(o[0], o[1]))) b.church = true
         for (b in all) b.holy = holy.any { hypot(it[0] - b.cx, it[1] - b.cy) < it[2] || b.has(it[0], it[1]) }
         study()
     }
@@ -263,6 +268,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         for (r in roads) { val n = maxOf(1, (hypot(r[2] - r[0], r[3] - r[1]) / 30).toInt()); var was = 0L
             for (i in 0..n) { val q = key(r[0] + (r[2] - r[0]) * i / n, r[1] + (r[3] - r[1]) * i / n); if (i == 0 || q != was) near.getOrPut(q) { ArrayList() }.add(r); was = q } }
         for (b in all) {
+            if (b.church && church(b)) continue
+            if (b.old && dress(b, near, budget)) continue
             val mine = b.kind == "" || (b.kind == "big" && b.h < 14)
             val type = if (b.kind == "tower") "tower" else if (minOf(b.len, b.wid) < 13.5 && b.touch != 0) "row" else if (b.h >= 15 || b.area > 380) "block" else "flat"
             // the user's own models keep their share; the rest are the houses of the street game
@@ -316,6 +323,114 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- the stone houses of the old quarters
+
+    /**
+     * Finds the old houses: those the map's data calls old ([tags]), most of a quarter that is known to be old, and anywhere the narrow houses
+     * that stand shoulder to shoulder on a street for walkers ([walks]: x, y, x, y).
+     */
+    fun mark(walks: List<DoubleArray>, tags: List<OldTag>) {
+        for (t in tags) { val x = xOf(t.lon); val y = yOf(t.lat); (at(x, y) ?: continue).let { b -> if (b.tag == null || t.age > b.tag!!.age) b.tag = t } }
+        val near = HashMap<Long, ArrayList<DoubleArray>>()
+        for (r in walks) { val n = maxOf(1, (hypot(r[2] - r[0], r[3] - r[1]) / 30).toInt()); var was = 0L
+            for (i in 0..n) { val q = key(r[0] + (r[2] - r[0]) * i / n, r[1] + (r[3] - r[1]) * i / n); if (i == 0 || q != was) near.getOrPut(q) { ArrayList() }.add(r); was = q } }
+        for (b in all) {
+            val t = b.tag; if (t != null && t.church && b.min < .5) { b.church = true; continue }
+            if (b.holy || b.part || b.min > .5 || b.area < 28) continue
+            if (t != null && t.age != 0) { b.old = t.age > 0 && b.h < 45; continue }
+            if (b.h > 27 || b.area > 3200) continue
+            val la = latOf(b.cy); val lo = lonOf(b.cx); val s = StreetFronts.seed(la, lo); val share = MapHeritage.core(la, lo); val roll = s / 13 % 100
+            b.old = if (share > 0) roll < share else {
+                val tall = StreetFronts.quarter(la, lo)
+                if (tall > 0 && !StreetFronts.abroad(la, lo) && b.area < 1600 && StreetFronts.old(s, tall, false)) true
+                else if (StreetFronts.abroad(la, lo)) false   // these towns have the fronts of their own country
+                else { val a = b.touch; val rows = (a and 5) == 5 || (a and 10) == 10
+                    rows && minOf(b.len, b.wid) < 13 && b.area < 420 && b.h < 22 && roll < 70 && (-1..1).any { i -> (-1..1).any { j -> near[key(b.cx + i * CELL, b.cy + j * CELL)]?.any { away(b.cx, b.cy, it) < maxOf(b.len, b.wid) / 2 + 7 } == true } } } }
+        }
+    }
+
+    /** The outline without its needless corners, the inside on its left. */
+    private fun outline(b: CityBuilding): Array<DoubleArray> { val r = StreetMansard.plain(FloatArray(b.pts.size * 2) { b.pts[it / 2][it % 2].toFloat() }); val p = Array(r.size / 2) { doubleArrayOf(r[it * 2].toDouble(), r[it * 2 + 1].toDouble()) }; if (CityBuilding.ringArea(p) < 0) p.reverse(); return p }
+
+    /** The colour of a piece of an old house as the light has it now, on a side that looks to ([nx], [ny]). */
+    private fun lit(c: Int, pane: Int, tint: Double, nx: Double, ny: Double): Int = when {
+        pane == MapHeritage.WALL -> calm(c, tint)
+        !night -> mirror(tone(if (pane == MapHeritage.LIT) 0x4A5970 else if (pane == MapHeritage.SHOP) 0x2E3A48 else c, 1.0, false, false), nx, ny)
+        glow && pane == MapHeritage.LIT -> 0xE8B45C
+        glow && pane == MapHeritage.SHOP -> 0xD9A050
+        else -> 0x141B24
+    }
+
+    /** Stone, tiles and plaster of an old house: softer than the painted houses. */
+    private fun calm(c: Int, tint: Double): Int { if (night) return tone(c, tint, false, false); val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; val m = (r + g + b) / 3.0; return rgb((m + (r - m) * 1.06) * tint, (m + (g - m) * 1.06) * tint, (m + (b - m) * 1.06) * tint) }
+
+    /** Writes what [make] draws, or what it drew the last time for the same [key]. */
+    private fun once(key: String, make: () -> Unit) {
+        val k = MapHeritage.kept(key)
+        if (k != null) { if (k.first.isNotEmpty()) { if (main.isNotEmpty()) main.append(','); main.append(k.first) }; shapes += k.second; return }
+        val from = main.length; val had = shapes; make()
+        MapHeritage.keep(key, if (main.length > from) main.substring(if (from == 0) 0 else from + 1) else "", shapes - had)
+    }
+
+    /** The old house [b] with its stone front to the street; from far off it is a plain body in the same colours. */
+    private fun dress(b: CityBuilding, near: HashMap<Long, ArrayList<DoubleArray>>, budget: Int): Boolean {
+        val la = latOf(b.cy); val lo = lonOf(b.cx); val tall = StreetFronts.quarter(la, lo); val s = StreetFronts.seed(la, lo)
+        if (!b.known) { if (tall == 2 && b.area >= 45) b.h = maxOf(b.h, 12.9 + b.hash / 9 % 3 * 3.1) else if (tall != 2 && b.area < 150) b.h = minOf(b.h, if (b.hash / 9 % 3 == 0) 6.9 else 10.1) }
+        val h = b.h; if (h < 5.0) return false
+        val k = MapHeritage.look(s, h, minOf(b.len, b.wid), b.tag); val tint = .96 + (s / 31 % 9) / 100.0
+        b.plainDay = k.wall; b.plainWall = calm(k.wall, tint); b.plainRoof = calm(k.cover, tint)
+        if (shapes > budget || b.dist > 440) return true
+        b.taken = true; models++
+        val lod = if (b.dist < 60 && shapes < budget * 4 / 10) 0 else if (b.dist < 110 && shapes < budget * 6 / 10) 1 else if (b.dist < 180 && shapes < budget * 8 / 10) 2 else 3
+        once("${b.hash} ${b.area.toInt()} ${(h * 10).toInt()} ${b.touch} $lod $night$glow ${(sunX * 4).roundToInt()} ${(sunY * 4).roundToInt()} ${b.tag?.let { "${it.style} ${it.roof} ${it.wall}" }}") {
+            val p = outline(b); val n = p.size; val whole = b.holes.isEmpty()
+            slab(b, 0.0, k.ground, calm(k.stone, tint), if (whole) p else b.pts); slab(b, k.ground, h, b.plainWall, if (whole) p else b.pts)
+            // each wall: 0 against a neighbour, 1 to a yard, 2 to the street
+            val state = IntArray(n); val walk = BooleanArray(n); var best = -1; var bl = 0.0
+            for (i in 0 until n) { val a = p[i]; val c = p[(i + 1) % n]; val l = hypot(c[0] - a[0], c[1] - a[1]); if (l < .5) continue; val nx = (c[1] - a[1]) / l; val ny = -(c[0] - a[0]) / l
+                var hit = 0; var close = 0; for (t in doubleArrayOf(.2, .5, .8)) { val x = a[0] + (c[0] - a[0]) * t; val y = a[1] + (c[1] - a[1]) * t; val o = at(x + nx, y + ny); if (o != null && o !== b) hit++ else { val f = at(x + nx * 3.2, y + ny * 3.2); if (f != null && f !== b) close++ } }
+                if (hit >= 2) continue
+                val x = (a[0] + c[0]) / 2 + nx * 2; val y = (a[1] + c[1]) / 2 + ny * 2; var d = 45.0; for (q in -1..1) for (w in -1..1) near[key(x + q * CELL, y + w * CELL)]?.forEach { r -> val e = away(x, y, r); if (e < d) d = e; if (r[4] == 0.0 && e < 12) walk[i] = true }
+                state[i] = if (d < 14 && close < 2) 2 else 1; if (l > bl) { bl = l; best = i } }
+            if (state.none { it == 2 } && best >= 0) state[best] = 2
+            for (i in 0 until n) { if (state[i] == 0) continue; val a = p[i]; val c = p[(i + 1) % n]; val l = hypot(c[0] - a[0], c[1] - a[1]); if (l < 2.2) continue; val yard = state[i] == 1; if (yard && lod == 3 || lod == 3 && l < bl * .6) continue
+                val nx = (c[1] - a[1]) / l; val ny = -(c[0] - a[0]) / l
+                fun round(j: Int, e: Int): Boolean { val q = p[(j + n) % n]; val m = p[(j + 1 + n) % n]; val z = p[(j + 2 + n) % n]; return state[(e + n) % n] != 0 && (m[0] - q[0]) * (z[1] - m[1]) - (m[1] - q[1]) * (z[0] - m[0]) > 0 }
+                val shop = !yard && (walk[i] || (tall == 2 || k.kind != 4) && s / 37 % 10 < 6 || s / 37 % 10 < 2)
+                MapHeritage.front(a[0], a[1], c[0], c[1], h, k, s, if (yard) 2 else if (lod == 0 && (l > 40 || l > 26 && b.dist > 45)) 1 else lod, shop, round(i - 1, i - 1), round(i, i + 1), yard, glow) { r, lo2, hi, col, pane -> many(r, lo2, hi, lit(col, pane, tint, nx, ny)) }
+                if (k.roof == MapHeritage.MANSARD && whole && lod < 2 && !yard) MapHeritage.dormers(a[0], a[1], c[0], c[1], h, k, s, lod) { r, lo2, hi, col, pane -> many(r, lo2, hi, lit(col, pane, tint, nx, ny)) } }
+            val flat = FloatArray(n * 2) { p[it / 2][it % 2].toFloat() }
+            val roofed = whole && MapHeritage.roof(flat, h, k, minOf(b.len, b.wid), lod) { r, lo2, hi, col, _ -> many(r, lo2, hi, calm(col, tint)) }
+            if (!roofed) { slab(b, h, h + .1, b.plainRoof, if (whole) p else b.pts); if (lod < 2 && k.roof == MapHeritage.FLAT) roofBits(b) }
+            // chimneys on the walls to the neighbours
+            if (lod < 2 && roofed) for (e in doubleArrayOf(.12, .88)) { val u = b.u0 + b.len * e; val v = b.v0 + b.wid * (if (s % 2 == 0) .36 else .64); if (!b.has(b.x(u, v), b.y(u, v))) continue; val z = h + (if (k.roof == MapHeritage.MANSARD) 3.9 else 2.1)
+                fun stack(x: Double, y: Double, z0: Double, z1: Double, c: Int) = quad(b.x(u - x, v - y), b.y(u - x, v - y), b.x(u + x, v - y), b.y(u + x, v - y), b.x(u + x, v + y), b.y(u + x, v + y), b.x(u - x, v + y), b.y(u - x, v + y), z0, z1, calm(c, tint))
+                stack(.3, .7, h, z, 0xA25C44); stack(.38, .78, z, z + .16, 0xCFC4AE); stack(.12, .5, z + .16, z + .5, 0xB5654A) }
+        }
+        return true
+    }
+
+    /** A church in brick: its walls; the roof and the tower of a known one come from [MapRoofs]. */
+    private fun church(b: CityBuilding): Boolean {
+        if (b.area < 40 || b.dist > 700) return false
+        b.h = MapHeritage.churchHeight(b.h0, b.area); b.taken = true; models++; val lod = if (b.dist < 120) 0 else if (b.dist < 260) 1 else 2; val s = b.hash; val brick = MapHeritage.brick(s)
+        once("c ${b.hash} ${b.area.toInt()} ${b.touch} $lod $night$glow ${(sunX * 4).roundToInt()} ${(sunY * 4).roundToInt()} ${b.holy}") {
+            val p = outline(b); val n = p.size; slab(b, 0.0, b.h, calm(brick, 1.0), if (b.holes.isEmpty()) p else b.pts)
+            for (i in 0 until n) { val a = p[i]; val c = p[(i + 1) % n]; val l = hypot(c[0] - a[0], c[1] - a[1]); if (l < 2.4) continue; val nx = (c[1] - a[1]) / l; val ny = -(c[0] - a[0]) / l; val o = at((a[0] + c[0]) / 2 + nx, (a[1] + c[1]) / 2 + ny); if (o != null && o !== b && o.h > b.h * .6) continue
+                MapHeritage.church(a[0], a[1], c[0], c[1], b.h, s, lod, brick) { r, lo2, hi, col, pane -> many(r, lo2, hi, lit(col, if (pane == MapHeritage.PANE) MapHeritage.LIT else pane, 1.0, nx, ny)) } }
+            if (!b.holy) { val k = MapHeritage.look(s, b.h, minOf(b.len, b.wid), OldTag(0.0, 0.0, 1, "gothic", "gabled", brick, true)); val flat = FloatArray(n * 2) { p[it / 2][it % 2].toFloat() }
+                if (b.holes.isNotEmpty() || !MapHeritage.roof(flat, b.h, k, minOf(b.len, b.wid), lod) { r, lo2, hi, col, _ -> many(r, lo2, hi, calm(col, 1.0)) }) slab(b, b.h, b.h + .3, calm(k.cover, 1.0)) }
+        }
+        return true
+    }
+    /** Several blocks of one colour as one shape. */
+    private fun many(r: List<DoubleArray>, b: Double, h: Double, c: Int) {
+        main.append(if (main.isEmpty()) "" else ",").append("{\"type\":\"Feature\",\"properties\":{\"b\":"); num(main, b, 2); main.append(",\"h\":"); num(main, h, 2); main.append(",\"c\":\"#")
+        for (i in 20 downTo 0 step 4) main.append("0123456789ABCDEF"[c shr i and 15]); main.append("\"},\"geometry\":{\"type\":\"MultiPolygon\",\"coordinates\":[")
+        for ((j, q) in r.withIndex()) { if (j > 0) main.append(','); main.append("[["); val n = q.size / 2; for (i in 0..n) point(q[i % n * 2], q[i % n * 2 + 1], i == 0); main.append("]]") }
+        main.append("]}}"); shapes += r.size
     }
 
     // ---------------------------------------------------------------- the houses as they stand in the walk through the streets
@@ -486,7 +601,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     /** Glass along the ground and a coloured band under the roof on the building's own outline, then the roof and what is on it. */
     fun bigRoofs(people: List<Map3d.Model>, cars: List<Map3d.Model>, budget: Int) {
         for (b in all) {
-            if (b.kind != "big" || b.holy || shapes > budget || b.h >= 14 && StreetFronts.quarter(latOf(b.cy), lonOf(b.cx)) > 0) continue
+            if (b.kind != "big" || b.holy || b.old || b.church || shapes > budget || b.h >= 14 && StreetFronts.quarter(latOf(b.cy), lonOf(b.cx)) > 0) continue
             val h = b.h; val sign = intArrayOf(0xC8372D, 0x2F6FB5, 0x2E8B57, 0xE08A1E, 0x7A3E8E)[b.hash % 5]
             if (h > 6) grown(b, .1)?.let { p -> slab(b, h - 1.3, h - .6, day(sign), p) }
             if (h > 6 && b.dist < 420) shopWindows(b)
