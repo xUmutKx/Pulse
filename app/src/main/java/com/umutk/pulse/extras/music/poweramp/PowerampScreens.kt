@@ -311,7 +311,7 @@ fun NowPlayingScreen(
         value = false
         value = track?.let { t ->
             withContext(Dispatchers.IO) {
-                val artist = t.artist.orEmpty(); val title = t.songName()
+                val artist = t.shownArtist(); val title = t.songName()
                 com.umutk.pulse.extras.lyrics.Lyrics.localRecord(t.path, title, artist) != null ||
                     com.umutk.pulse.extras.lyrics.LyricsStore(ctx).load(t.path, artist, title) != null ||
                     // found online before (or now, once): the button belongs to every song that has lyrics somewhere
@@ -332,7 +332,7 @@ fun NowPlayingScreen(
         Box(Modifier.fillMaxSize().zIndex(20f)) {
             if (fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                 visible = fullLyrics && lyricsOpen && track != null,
-                title = track?.songName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
+                title = track?.songName().orEmpty(), artist = track?.shownArtist().orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
                 localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                 onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                 modifier = Modifier.fillMaxSize(), full = true, art = art, playing = playing, onTogglePlay = onPlayPause,
@@ -407,7 +407,7 @@ fun NowPlayingScreen(
                 Box(Modifier.fillMaxSize().zIndex(10f)) {
                     if (!fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                         visible = lyricsOpen && track != null && !fullLyrics,
-                        title = track?.songName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
+                        title = track?.songName().orEmpty(), artist = track?.shownArtist().orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
                         localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                         onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                         modifier = Modifier.clip(RoundedCornerShape(style.artCorner.coerceAtMost(4.dp))), art = art, playing = playing, onTogglePlay = onPlayPause,
@@ -1070,7 +1070,7 @@ private fun LyricsButtonRow(c: Context) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun LyricsIcon(track: Track?, onClick: () -> Unit, modifier: Modifier) {
     var ask by remember { mutableStateOf(false) }
-    if (ask && track != null) com.umutk.pulse.extras.lyrics.ForgetLyricsDialog(track.path.takeIf { !it.contains("://") }, track.songName(), track.artist.orEmpty()) { ask = false }
+    if (ask && track != null) com.umutk.pulse.extras.lyrics.ForgetLyricsDialog(track.path.takeIf { !it.contains("://") }, track.songName(), track.shownArtist()) { ask = false }
     Box(modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)).combinedClickable(onLongClick = { ask = true }, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.Subject, tr("Lyrics", "Sözler"), tint = Color.White, modifier = Modifier.size(20.dp))
     }

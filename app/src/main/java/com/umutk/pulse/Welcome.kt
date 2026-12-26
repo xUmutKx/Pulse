@@ -360,26 +360,18 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Street game: people with modelled bodies, faces, hair and clothes; old, new or mixed.", "Sokak oyunu: gerçek bedenli, yüzlü, saçlı ve kıyafetli insanlar; eski, yeni ya da karışık."),
-        tr("Bought clothes are put on the new bodies too.", "Satın alınan kıyafet yeni karakterlere de giyiliyor."),
-        tr("A view from above, with picture styles.", "Yukarıdan görünüm ve görüntü tarzları."),
-        tr("44 new buildings, eight Paris fronts, faculties with halls of their own.", "44 yeni bina, sekiz Paris cephesi, kendi salonları olan fakülteler."),
-        tr("Tower cranes that work, scooters for hire.", "Çalışan kule vinçler, kiralık scooterlar."),
-        tr("Transit: more ways to choose from.", "Toplu taşıma: daha çok yol seçeneği."),
+        tr("Street game: people move again, with a calmer walk and run.", "Sokak oyunu: insanlar yeniden hareket ediyor, yürüyüş ve koşu daha sakin."),
+        tr("The further the stick, the faster: a stroll, a walk, a run.", "Joystick ne kadar itilirse o kadar hızlı: gezinti, yürüyüş, koşu."),
+        tr("Smoother on phones that fall behind.", "Zorlanan telefonlarda daha akıcı."),
+        tr("Real workrooms behind the windows of tattooists, hairdressers and banks.", "Dövmeci, kuaför ve banka camlarının ardında gerçek çalışma odaları."),
+        tr("Snow gathers while it snows.", "Kar yağdıkça birikiyor."),
+        tr("Cleaner hair and thin edges, and an opening of its own.", "Daha temiz saç ve ince kenarlar, kendine ait bir açılış."),
     )),
     Triple("games", "Game Hub", listOf(
-        tr("Twelve new web games of our own, seven of them in 3D.", "Kendi yaptığımız on iki yeni web oyunu, yedisi 3B."),
-        tr("Every game has an opening screen of its own.", "Her oyunun kendine ait bir açılış ekranı var."),
+        tr("The 3D web games run lighter on phones.", "3B web oyunları telefonda daha hafif çalışıyor."),
     )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Converter: files of any kind, many at once.", "Dönüştürücü: her tür dosya, toplu olarak."),
-        tr("Recent shows what came to the phone.", "Son dosyalar, telefona gelenleri gösteriyor."),
-    )),
-    Triple("laptop", "Launcher", listOf(
-        tr("Apps move as the look's own windows with Shizuku or root.", "Shizuku ya da root ile uygulamalar görünümün kendi pencerelerinde açılıyor."),
-    )),
-    Triple("code", tr("Terminal", "Uçbirim"), listOf(
-        tr("The color command, and colour blocks that can be tapped.", "color komutu ve dokunulabilen renk kutuları."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Lyrics are looked for by the real artist, not the video's channel.", "Şarkı sözü videonun kanalıyla değil, gerçek sanatçıyla aranıyor."),
     )),
 )
 
