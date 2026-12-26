@@ -10,10 +10,11 @@ import kotlin.math.sin
 /** Somewhere to be in a room: standing, sitting (pose 1), dancing (2) or busy with the hands (3). */
 internal class SSpot(val x: Float, val y: Float, val head: Float, val pose: Int = 0, val z: Float = 0f)
 /** Who lives or works there and where they go. [who] 0-7 is a person, 20 a cat, 21 a dog. */
-internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f }
+internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f; /** Dances on the spot. */ var beat = false }
 internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor>, val w: Float, val d: Float, val floor: Int, val floors: Int, val event: Int, val panes: FloatArray, /** Where along the front wall the lift stands. */ val lx: Float, /** How high one sees inside. */ val high: Float = StreetRooms.HIGH,
     /** Moving stairs: where they stand along x, from which y to which, from which height to which. */ val rides: List<FloatArray> = emptyList(), val storey: Float = 0f, /** Cones of light under the lamps, drawn over the rest. */ val air: SMesh? = null,
     /** What is written within, on a picture of its own, four in a row. */ val signs: List<SSign> = emptyList(), /** Pieces of the mesh one may leave out when they are behind: x, y, height, reach, first corner, corners; what comes before the first of them is always drawn. */ val pieces: List<FloatArray> = emptyList()) {
+    /** One of the big halls (StreetVenues): lit by its lamps although it is high; and how dark it is kept, whatever the hour. */ var grand = false; var dusk = 0f
     /** Where one may sit, and where beds stand. */ var seats: List<SSpot> = emptyList(); var beds: List<FloatArray> = emptyList()
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
     /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
@@ -37,7 +38,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
 internal object StreetRooms {
     /** How many corners a shop may have before it is built plainer; less on weak phones. */
     @Volatile var budget = 110_000
-    const val HIGH = 2.75f
+    const val HIGH = 2.75f; /** The event of a room where they dance. */ const val PARTY = 90
     private val ABOVE = listOf("tailor", "dance", "photo", "beauty", "hair", "tattoo", "nails", "vet", "driving", "print", "netcafe", "games", "bookcafe", "bowl", "gym", "hear", "optic", "fabric", "bridal", "antique", "music", "insur", "estate"); private val DESKS = listOf("insur", "travel", "estate", "print", "hear", "driving", "bank", "computer")
     private val mix = StreetShapes::mix
     val TOPS = intArrayOf(0x4A617E, 0x9A5650, 0x5F7D66, 0xE0D8C8, 0x2E3440, 0xB8895A, 0x77658C, 0x9CB2C2, 0xD3A9AC, 0x66715A, 0xF0F0EC, 0x55807E, 0x26304A, 0x6B3440, 0xB8A58A, 0x7E8184, 0x23262A, 0xC4B7C8, 0x65755F, 0x8E6248, 0xCDBB88, 0x566B80, 0xA8B3A0, 0x7E4A60, 0xECE2D0, 0x3E5A52, 0x5E4A3C, 0xB9C4CC, 0x17181B, 0xD8C7B0, 0xC98F9C, 0xA9BBD2, 0x4A3A34, 0xE6CFC4, 0x8C2F3A, 0xCFC6DC)
@@ -47,6 +48,7 @@ internal object StreetRooms {
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
         if (door.b.kind == "mall" && (door.name.isBlank() || door.name == door.b.name)) return StreetMall.make(door, floor, night, luck)
         val food = door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy")
+        StreetVenues.kind(door, floor)?.let { return StreetVenues.room(door, it, night) }
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
