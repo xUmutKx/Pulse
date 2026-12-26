@@ -366,23 +366,44 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Real workrooms behind the windows of tattooists, hairdressers and banks.", "Dövmeci, kuaför ve banka camlarının ardında gerçek çalışma odaları."),
         tr("Snow gathers while it snows.", "Kar yağdıkça birikiyor."),
         tr("Cleaner hair and thin edges, and an opening of its own.", "Daha temiz saç ve ince kenarlar, kendine ait bir açılış."),
+        tr("A sharper, calmer picture with shade in corners and a glow round lights.", "Köşelerde gölgeli, ışıkların çevresi parlayan daha net ve sakin görüntü."),
+        tr("A character maker, straight legs, home clothes at home and eight dances.", "Karakter tasarlayıcı, düzgün bacaklar, evde ev kıyafeti ve sekiz dans."),
+        tr("Homes that all differ, two storeys, doors, lamps and food you can eat.", "Birbirinden farklı evler, iki kat, kapılar, lambalar ve yenebilen yemekler."),
+        tr("Great stores, shopping centres, pubs, clubs, hotels and 39 new kinds of places.", "Büyük mağazalar, AVM'ler, publar, kulüpler, oteller ve 39 yeni mekân türü."),
+        tr("İstiklal, a theatre of 1885, Dolmabahçe from inside, churches and canals.", "İstiklal, 1885'ten bir tiyatro, Dolmabahçe'nin içi, kiliseler ve kanallar."),
+        tr("Races, chases, goals, messages, quests, live TV and radio, street sellers.", "Yarışlar, kovalamacalar, hedefler, mesajlar, görevler, canlı TV ve radyo, seyyar satıcılar."),
+        tr("Frame rate setting and a cooler phone.", "Kare hızı ayarı ve daha az ısınan telefon."),
+        tr("Every stop can be tapped: what is coming and all its lines.", "Her durağa dokunulabiliyor: gelecekler ve bütün hatları."),
+        tr("Transit from the moment you choose, short walks first.", "Seçtiğin saate göre toplu taşıma, önce az yürüyüş."),
+        tr("Stops of a route change places; a route can be sent as a picture.", "Rotadaki duraklar yer değiştiriyor; rota resim olarak gönderilebiliyor."),
+        tr("Old quarters stand in stone on the 3D map.", "Tarihi semtler 3B haritada taş binalarıyla duruyor."),
     )),
     Triple("games", "Game Hub", listOf(
+        tr("New games: 101 Okey, Pişti, Batak, Twenty-One, Last Spoon, Steady Tray.", "Yeni oyunlar: 101 Okey, Pişti, Batak, Yirmi Bir, Son Kaşık, Tepsi."),
         tr("The 3D web games run lighter on phones.", "3B web oyunları telefonda daha hafif çalışıyor."),
     )),
     Triple("music", tr("Music", "Müzik"), listOf(
         tr("Lyrics are looked for by the real artist, not the video's channel.", "Şarkı sözü videonun kanalıyla değil, gerçek sanatçıyla aranıyor."),
+        tr("The player fits a phone on its side.", "Oynatıcı yan çevrilmiş telefona oturuyor."),
+        tr("Karaoke takes the voice out more cleanly.", "Karaoke sesi daha temiz ayırıyor."),
     )),
     Triple("search", "Circle to Search", listOf(
         tr("Reads Cyrillic, Arabic, Chinese, Japanese, Korean, Greek and Thai too.", "Kiril, Arapça, Çince, Japonca, Korece, Yunanca ve Tayca da okuyor."),
     )),
     Triple("video", "YTXTube", listOf(
         tr("Links and times in comments and descriptions work.", "Yorum ve açıklamalardaki bağlantılar ve dakikalar çalışıyor."),
+        tr("No squeezed picture while turning.", "Telefon dönerken görüntü ezilmiyor."),
     )),
     Triple("home", "Launcher", listOf(
         tr("Linux desktops: a smoked glass ring taskbar you can shape yourself.", "Linux masaüstleri: kendin ayarlayabildiğin füme cam halka görev çubuğu."),
         tr("A switch for each part of the live weather.", "Canlı havanın her parçasına ayrı anahtar."),
         tr("Two new desktop friends: Shandu and Gendu.", "İki yeni masaüstü arkadaşı: Shandu ve Gendu."),
+    )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("Misspelt words are mended again.", "Yanlış yazılan kelimeler yeniden düzeltiliyor."),
+    )),
+    Triple("file", "Office", listOf(
+        tr("PDF: select, highlight and share text; dark pages.", "PDF: yazı seçme, işaretleme ve paylaşma; koyu sayfalar."),
     )),
 )
 

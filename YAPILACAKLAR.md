@@ -2738,3 +2738,10 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Müzik: şarkı menüsünde 5 satır ilk açılışta gizli (altta, gözle geri gelir), Çeşitli ayarlarında 'Şarkı menüsü' anahtarları (derlenmedi)
 - Haritalar: Marmaray saatleri (istasyonda iki yöne gelecek trenler, paylaşın yanında saat tuşu; marmaray.istanbul tablosundan hesap, canlı değil) (derlenmedi)
 - 2.8.43: sokak görünümünün kapanması, Güvenli Klasör kaldırma/geri yükleme/fabrika sürümü, sonuç yazısı çizgiye iner, terminal bildirimi düğme yeri, BlackOut çökmesi (derlenmedi)
+
+## 2.8.47 (derlenmedi)
+- Sokak oyunu: büyük mağazalar (7 tür) ve haritadaki yerlerinde dükkânlı AVM'ler, kare hızı ayarı + pil ısısına göre yavaşlama, düz bacaklar, evde ev kıyafeti, hızlı zıplayınca kazara uçma düzeldi ve iniş düğmesi, canlı TV/radyo, 13 seyyar satıcı, İstiklal + 1885 tiyatrosu, Dolmabahçe içi, kiliseler, mesaj ve görevler, 39 mekân, 32 bina
+- Haritalar: dokunulabilen duraklar, kalkış saatine göre toplu taşıma, rota resmi, tarihi semtler 3B
+- Game Hub: 101 Okey, Pişti, Batak, Yirmi Bir, Son Kaşık, Tepsi; Klavye düzeltmesi %60; Office PDF yazı seçme; karaoke
+- 🟡 Telefonda denenmedi: hepsi
+- Açık: thearcadeshelf oyunları (izin yok, sahibinin kararı), Voxel köylerinde gizli bodrum
