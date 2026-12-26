@@ -117,6 +117,10 @@ internal object StreetSound {
                 14 -> { o.a += (n - o.a) * .32f; if (t > .7f) return false; o.a * exp(-t * 11f) * .95f + (n - o.a) * exp(-t * 6f) * (if (n > .55f) .16f else .03f) + sin(t * 62f * TAU.toFloat()) * exp(-t * 18f) * .4f }
                 15 -> { if (t > .8f) return false; val f = if (t < .25f) 330f else 233f; sq(t * f) * .05f * exp(-(if (t < .25f) t else t - .25f) * 5f) }
                 16 -> { o.a += (n - o.a) * .12f; if (t > .22f) return false; o.a * exp(-t * 30f) * .9f + sin(t * 85f * TAU.toFloat()) * exp(-t * 34f) * .3f }
+                // something on the fire, a sip, a bite
+                17 -> { o.a += (n - o.a) * .7f; if (t > 1.5f) return false; (n - o.a) * min(1f, t * 5f) * min(1f, (1.5f - t) * 2f) * .07f + (if (t > 1f) sin(t * 5200f) * exp(-(t - 1f) * 9f) * .08f else 0f) }
+                18 -> { if (t > .75f) return false; val q = t % .25f; sin(q * (1500f + 2600f * q * 4)) * exp(-q * 22f) * min(1f, q * 200f) * .16f }
+                19 -> { o.a += (n - o.a) * .5f; if (t > .7f) return false; val q = t % .23f; (n - o.a) * exp(-q * 34f) * (if (n > .1f) 1f else .3f) * .22f }
                 20 -> { if (t > .62f) return false; val q = if (t > .34f) t - .34f else t; o.p += (420f - 900f * q).coerceAtLeast(150f) * o.pitch / RATE; o.a += (((o.p % 1) * 2 - 1).toFloat() + n * .5f - o.a) * .3f; o.a * exp(-q * 17f) * min(1f, q * 120f) * .5f }
                 21 -> { if (t > .75f) return false; val u = t / .75f; o.p += (560f + 330f * sin(u * PI.toFloat())) * o.pitch / RATE; val x = o.p * TAU; (sin(x) * .5 + sin(x * 2) * .3 + sin(x * 3) * .2 * (1 - u)).toFloat() * sin(u * PI.toFloat()) * .17f }
                 else -> return false }

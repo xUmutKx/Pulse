@@ -83,6 +83,8 @@ internal class StreetThrill(private val sp: android.content.SharedPreferences) {
     fun show() { on = !on; if (!on) { calm(); dares = emptyList(); gold = emptyList(); offer = null; breakUp() } else of = null; save() }
     private fun save() { sp.edit().putInt("sg_xp", xp).putBoolean("sg_cops", cops).putBoolean("sg_thrill", on).putString("sg_medals", medals.entries.joinToString(",") { it.key + "=" + it.value }).putInt("sg_day", day).putString("sg_stars", got.toList().takeLast(900).joinToString(",")).putString("sg_counts", counts.entries.joinToString(",") { it.key + "=" + it.value }).putString("sg_paid", paid.joinToString(",")).apply() }
 
+    /** Something eaten or drunk gives new strength. */
+    fun eat(text: String, much: Float) { fuel = min(1f, fuel + much); say(text, 0, false) }
     private fun say(text: String, points: Int, bad: Boolean) { val t = System.currentTimeMillis(); pops = (pops.filter { t - it.at < 2600 } + SPop(text, points, bad, t)).takeLast(4) }
 
     // ================================================================ points for daring

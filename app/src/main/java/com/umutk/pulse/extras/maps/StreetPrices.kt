@@ -5,9 +5,9 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** One thing on a shelf: where its middle is, half its width and height, and what it is. */
-internal class SWare(val x: Float, val y: Float, val z: Float, val hw: Float, val hh: Float, val item: StreetMarket.Item?, val id: String, val n: Int)
+internal class SWare(val x: Float, val y: Float, val z: Float, val hw: Float, val hh: Float, val item: StreetMarket.Item?, val id: String, val n: Int, /** Its corners in the mesh. */ val from: Int = 0) { var to = from }
 /** What one looks at on a shelf: where it stands on the glass (its top), its name and price. */
-internal class SPrice(val u: Float, val v: Float, val name: String, val price: String)
+internal class SPrice(val u: Float, val v: Float, val name: String, val price: String, /** What can be done with it, as [StreetTake.sign] has it. */ val sign: String = "")
 
 /** Names and going rates of the goods of StreetGoods, for shops whose real prices are not known. */
 internal object StreetPrices {
@@ -25,13 +25,15 @@ internal object StreetPrices {
     private val all by lazy { TABLE.split(';').associate { l -> val p = l.split(','); p[0] to Triple(p[1], p[2], p[3].toInt()) } }
 
     /** A thing put on a shelf is remembered while a room is made that keeps count of its goods. */
-    fun note(k: SKit, a: Float, e: Float, h: Float, w: Float, t: Float, item: StreetMarket.Item?, id: String, n: Int) { val l = k.m.wares ?: return; if (l.size < 6000 && w > .02f) l += SWare(k.x(a, e), k.y(a, e), k.z + h + t / 2, w / 2, t / 2, item, id, n) }
+    fun note(k: SKit, a: Float, e: Float, h: Float, w: Float, t: Float, item: StreetMarket.Item?, id: String, n: Int) { val l = k.m.wares ?: return; if (l.size < 6000 && w > .02f) l += SWare(k.x(a, e), k.y(a, e), k.z + h + t / 2, w / 2, t / 2, item, id, n, k.m.corners) }
+    /** All that was built since belongs to the thing last put down. */
+    fun done(k: SKit) { k.m.wares?.lastOrNull()?.let { if (it.to == it.from) it.to = k.m.corners } }
 
     /** The thing one looks at from [eye] along [dx],[dy],[dz] within arm's reach and a step more; the nearest whose outline the look goes through. */
-    fun seen(l: List<SWare>, eye: FloatArray, x: Float, y: Float, dx: Float, dy: Float, dz: Float, far: Float): SWare? {
+    fun seen(l: List<SWare>, eye: FloatArray, x: Float, y: Float, dx: Float, dy: Float, dz: Float, far: Float, up: (SWare) -> Float = { 0f }): SWare? {
         var best: SWare? = null; var bd = far
         for (q in l) { val vx = q.x - x; val vy = q.y - y; if (abs(vx) > 3.4f || abs(vy) > 3.4f) continue
-            val ex = q.x - eye[0]; val ey = q.y - eye[1]; val ez = q.z - eye[2]; val t = ex * dx + ey * dy + ez * dz; if (t < .25f || t >= bd) continue
+            val ex = q.x - eye[0]; val ey = q.y - eye[1]; val ez = q.z + up(q) - eye[2]; val t = ex * dx + ey * dy + ez * dz; if (t < .25f || t >= bd) continue
             val ox = ex - dx * t; val oy = ey - dy * t; val oz = ez - dz * t; val side = kotlin.math.sqrt(ox * ox + oy * oy); if (side < max(q.hw, .035f) && abs(oz) < max(q.hh, .035f)) { best = q; bd = t } }
         return best }
     /** Its name and what it costs. */

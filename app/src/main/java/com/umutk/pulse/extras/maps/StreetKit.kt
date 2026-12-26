@@ -134,7 +134,8 @@ crutch stick .08 .08 1.2 s;chair4 wheelchair .66 .9 .95 d;walker ladder .56 .4 .
     private fun shade(c: Int, f: Float) = StreetWorld.shade(c, f)
 
     /** One of them, standing on [h] (or hanging down from it) with its middle at [a],[e]; [n] chooses the colour. */
-    fun put(k: SKit, g: SGood, a: Float, e: Float, h: Float, n: Int, s: Float = 1f) { if (k.m.wares != null) StreetPrices.note(k, a, e, if (hangs(g)) h - g.h * s else h, g.w * s, g.h * s, null, g.id, mix(n, 11) % g.cols.size)
+    fun put(k: SKit, g: SGood, a: Float, e: Float, h: Float, n: Int, s: Float = 1f) { if (k.m.wares == null) { lay(k, g, a, e, h, n, s); return }; StreetPrices.note(k, a, e, if (hangs(g)) h - g.h * s else h, g.w * s, g.h * s, null, g.id, mix(n, 11) % g.cols.size); lay(k, g, a, e, h, n, s); StreetPrices.done(k) }
+    private fun lay(k: SKit, g: SGood, a: Float, e: Float, h: Float, n: Int, s: Float) {
         val c = g.cols[mix(n, 11) % g.cols.size]; val c2 = g.cols[(mix(n, 11) + 1 + mix(n, 5) % (g.cols.size - 1)) % g.cols.size]; val w = g.w * s * .92f; val d = g.d * s * .92f; val t = g.h * s; val m = k.m; val pale = if ((c shr 8 and 255) > 170) 0x3A3E46 else 0xF6F2E8
         if (k.fine >= .6f || k.fine >= .3f && (g.id == "cake" || g.id == "bigcake" || g.id == "croiss")) when (g.id) { // what was scanned from the real thing
             "cake" -> if (StreetScans.fit(k, if (n % 2 == 0) "cake1" else "cake2", w, a, e, h)) return

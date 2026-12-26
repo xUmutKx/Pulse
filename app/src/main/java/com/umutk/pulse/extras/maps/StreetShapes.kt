@@ -39,7 +39,7 @@ internal class SMesh(size: Int = 1 shl 12) {
     fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n; it.doll = doll }
     /** The part (limb, wing) and the style byte of what is added next. */
     /** Set for a shop one is in: what stands on its shelves, for the price of what one looks at. */
-    var wares: ArrayList<SWare>? = null
+    var wares: ArrayList<SWare>? = null; /** They are a household's, not for sale. */ var lived = false
     /** Set for a modelled body: hip and what is to the knee, shoulder and what is to the elbow, how far before the middle both are; then the paint for the shader, four numbers a colour. */
     var doll: FloatArray? = null
     var part = 0; var style = 255

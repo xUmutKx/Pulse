@@ -38,9 +38,9 @@ internal object StreetMarket {
             if (shape in ROUND && k.fine >= .6f) k.rod(a, e + body, h + tall * .02f, w * .33f, h + tall * .9f, w * .16f, StreetWorld.shade(i.c, .8f), K.PANEL, 7, false); back = e + body * 1.1f }
         else { card(-w / 2, e, w / 2, e, 0xFFFFFF); if (box) { k.box(a, e + body / 2 + .003f, w * .96f, body, h, h + tall * .97f, i.c, K.PANEL); back = e + body } }
         for (j in 1 until deep) { val y = if (box || near) back + .02f + (j - 1) * .075f else e + j * .075f; card(-w / 2, y, w / 2, y, if (j == 1) 0xB4B4B4 else 0x7C7C7C) }
-        return w }
+        StreetPrices.done(k); return w }
     /** Its price on the edge of the shelf, [w] wide. */
     fun tag(k: SKit, i: Item, a: Float, e: Float, h: Float, w: Float) { val t = w * (TALL - PIC - 2) / CELL; val s = SIDE.toFloat(); k.m.wall(k.x(a - w / 2, e), k.y(a - w / 2, e), k.x(a + w / 2, e), k.y(a + w / 2, e), k.z + h - t, k.z + h, 0xFFFFFF, K.PRINT, u(i), u(i) + CELL / s, v(i) + (TALL - 1) / s, v(i) + (PIC + 1) / s) }
     /** Its picture and price as printed or lit on a board, [w] wide, its foot at [h]. */
-    fun print(k: SKit, i: Item, a: Float, e: Float, h: Float, w: Float): Float { val t = w * TALL / CELL; val s = SIDE.toFloat(); StreetPrices.note(k, a, e, h, w, t, i, "", 0); k.m.wall(k.x(a - w / 2, e), k.y(a - w / 2, e), k.x(a + w / 2, e), k.y(a + w / 2, e), k.z + h, k.z + h + t, 0xFFFFFF, K.PRINT, u(i) + .5f / s, u(i) + (CELL - .5f) / s, v(i) + (TALL - .5f) / s, v(i) + .5f / s); return t }
+    fun print(k: SKit, i: Item, a: Float, e: Float, h: Float, w: Float): Float { val t = w * TALL / CELL; val s = SIDE.toFloat(); StreetPrices.note(k, a, e, h, w, t, i, "", 0); k.m.wall(k.x(a - w / 2, e), k.y(a - w / 2, e), k.x(a + w / 2, e), k.y(a + w / 2, e), k.z + h, k.z + h + t, 0xFFFFFF, K.PRINT, u(i) + .5f / s, u(i) + (CELL - .5f) / s, v(i) + (TALL - .5f) / s, v(i) + .5f / s); StreetPrices.done(k); return t }
 }
