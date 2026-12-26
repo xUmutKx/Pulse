@@ -359,36 +359,27 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Root folders open again, with every app's data folder.", "Root klasörleri yine açılıyor, her uygulamanın veri klasörü görünüyor."),
-        tr("A warning before system files are deleted.", "Sistem dosyası silinmeden önce uyarı çıkıyor."),
-        tr("HTML pages stay open when the phone is turned, no empty bottom.", "HTML sayfaları telefon dönünce kapanmıyor, altta boşluk kalmıyor."),
-        tr("Every file of a torrent comes and is seen.", "Torrentin bütün dosyaları iniyor ve görünüyor."),
-    )),
-    Triple("laptop", tr("Launcher", "Launcher"), listOf(
-        tr("Linux Mix: fifteen working features for each distribution.", "Linux Mix: her dağıtıma çalışan on beş özellik."),
-        tr("Low, Medium and High graphics, a 3D tab, a space cursor.", "Düşük, Orta ve Yüksek grafik, 3B sekmesi, uzay imleci."),
-        tr("Ring taskbar, floating menu, a walking 3D Tux.", "Halka görev çubuğu, yüzen menü, yürüyen 3B Tux."),
-        tr("White Sheru Bhai with his golden phone and money rain.", "Altın telefonu ve para yağmuruyla White Sheru Bhai."),
-        tr("Glass windows in depth and a floating glass computer.", "Derinlikte cam pencereler ve yüzen cam bilgisayar."),
-        tr("Weather and space in 3D, without a box.", "Hava ve uzay 3B, kutusuz."),
-    )),
-    Triple("code", "Linux", listOf(
-        tr("pacman, dnf, zypper, yay and nix-env work in the terminal.", "Uçbirimde pacman, dnf, zypper, yay ve nix-env çalışıyor."),
-        tr("Linux can be removed.", "Linux kaldırılabiliyor."),
+    Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Street game: people with modelled bodies, faces, hair and clothes; old, new or mixed.", "Sokak oyunu: gerçek bedenli, yüzlü, saçlı ve kıyafetli insanlar; eski, yeni ya da karışık."),
+        tr("Bought clothes are put on the new bodies too.", "Satın alınan kıyafet yeni karakterlere de giyiliyor."),
+        tr("A view from above, with picture styles.", "Yukarıdan görünüm ve görüntü tarzları."),
+        tr("44 new buildings, eight Paris fronts, faculties with halls of their own.", "44 yeni bina, sekiz Paris cephesi, kendi salonları olan fakülteler."),
+        tr("Tower cranes that work, scooters for hire.", "Çalışan kule vinçler, kiralık scooterlar."),
+        tr("Transit: more ways to choose from.", "Toplu taşıma: daha çok yol seçeneği."),
     )),
     Triple("games", "Game Hub", listOf(
-        tr("3D shelf: a white and black console the disc slides into.", "3B raf: diskin içine girdiği siyah beyaz konsol."),
+        tr("Twelve new web games of our own, seven of them in 3D.", "Kendi yaptığımız on iki yeni web oyunu, yedisi 3B."),
+        tr("Every game has an opening screen of its own.", "Her oyunun kendine ait bir açılış ekranı var."),
     )),
-    Triple("play", "YTXTube", listOf(
-        tr("Chapters: a black panel at the right when the screen lies on its side.", "Bölümler: ekran yatayken sağda siyah panel."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Converter: files of any kind, many at once.", "Dönüştürücü: her tür dosya, toplu olarak."),
+        tr("Recent shows what came to the phone.", "Son dosyalar, telefona gelenleri gösteriyor."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("The card follows the song that is on.", "Kart, çalan şarkıyı izliyor."),
+    Triple("laptop", "Launcher", listOf(
+        tr("Apps move as the look's own windows with Shizuku or root.", "Shizuku ya da root ile uygulamalar görünümün kendi pencerelerinde açılıyor."),
     )),
-    Triple("storage", "Pulse", listOf(
-        tr("Large parts are fetched when first used.", "Büyük parçalar ilk kullanımda iniyor."),
-        tr("One button cleans what can be made again.", "Yeniden oluşabilen dosyalar tek düğmeyle temizleniyor."),
+    Triple("code", tr("Terminal", "Uçbirim"), listOf(
+        tr("The color command, and colour blocks that can be tapped.", "color komutu ve dokunulabilen renk kutuları."),
     )),
 )
 

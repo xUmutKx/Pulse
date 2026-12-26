@@ -59,3 +59,5 @@ Bakılanlar: karakter gardıropta çizdirildi (iyi), 40 sokak insanı küçük r
 
 ## Uyulan sınırlar
 Mağaza sitelerinden ürün fotoğrafı kopyalanmaz; marka/logo ve korunan karakter kullanılmaz; gizli anahtar gömülmez; gerçek kişilerin fotoğrafları depoya konmaz; karakterler kurmaca yetişkindir ve her zaman giyiniktir. Alt ajan kullanılmaz, commit'ler sahibin adıyla ve ek satırsız atılır.
+## Durum (26 Aralık 2026, dal `ccr-bb265349-4k1qwr`)
+Sürüm 2.8.46 hazırlandı: `streetart` 1.1.0, `arcade` 1.2.0, notlar ve WHATS_NEW yazıldı. Kıyafet alma yeni karaktere giyiliyor. Yayım için sahibin onayı gerekir. Telefonda denenmedi.
