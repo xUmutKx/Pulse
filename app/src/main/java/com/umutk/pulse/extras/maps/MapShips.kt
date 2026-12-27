@@ -32,7 +32,7 @@ internal fun ShipsMap(lat: Double, lon: Double, zoom: Int, onBack: () -> Unit) {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 webViewClient = WebViewClient()
                 val page = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>html,body{margin:0;height:100%;background:#000}iframe{border:0}</style></head><body>" +
-                    "<script>var width='100%';var height=window.innerHeight;var latitude='%.4f';var longitude='%.4f';var zoom='%d';var names=true;</script>".format(Locale.US, lat, lon, zoom.coerceIn(3, 14)) +
+                    "<script>var width='100%%';var height=window.innerHeight;var latitude='%.4f';var longitude='%.4f';var zoom='%d';var names=true;</script>".format(Locale.US, lat, lon, zoom.coerceIn(3, 14)) +
                     "<script src='https://www.vesselfinder.com/aismap.js'></script></body></html>"
                 loadDataWithBaseURL("https://appassets.androidplatform.net/", page, "text/html", "utf-8", null)
             }
