@@ -45,6 +45,7 @@ object RouteWays {
     private val asking = HashMap<String, kotlinx.coroutines.sync.Mutex>()
     val all = listOf("car", "transit", "foot", "bike")
     private var found by mutableStateOf<Map<String, Found>>(emptyMap())
+    /** What was found is asked for again: its sentences are in another language now. */ fun forget() { found = emptyMap() }
 
     private fun key(t: Trip, way: String): String {
         fun r(v: Double) = Math.round(v * 1000)

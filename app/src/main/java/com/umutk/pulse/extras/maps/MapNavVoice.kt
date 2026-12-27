@@ -3,14 +3,17 @@ package com.umutk.pulse.extras.maps
 import android.content.Context
 
 /**
- * The language of the navigation voice, apart from the app's: Turkish unless the person picks English (the ⋮ menu).
+ * The language of the navigation voice: the app's own unless Turkish or English is picked for it (the ⋮ menu and the voice window).
  * The banner keeps the app's own language; only what is spoken follows this.
  */
 object NavVoice {
-    @Volatile var lang: String = "tr"
+    /** What is picked: "auto" (as the app), "tr" or "en". */
+    @Volatile var picked: String = "auto"; private set
+    val lang: String get() = if (picked == "auto") com.umutk.pulse.tr("en", "tr") else picked
+    val name: String get() = if (lang == "en") "English" else "Türkçe"
 
-    fun load(c: Context) { lang = c.getSharedPreferences("maps", Context.MODE_PRIVATE).getString("voice_lang", "tr") ?: "tr" }
-    fun set(c: Context, l: String) { lang = l; c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putString("voice_lang", l).apply() }
+    fun load(c: Context) { picked = c.getSharedPreferences("maps", Context.MODE_PRIVATE).getString("voice_lang", "auto") ?: "auto" }
+    fun set(c: Context, l: String) { picked = l; c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putString("voice_lang", l).apply() }
 
     /** A spoken sentence in the voice's language. */
     fun t(en: String, tr: String) = if (lang == "en") en else tr

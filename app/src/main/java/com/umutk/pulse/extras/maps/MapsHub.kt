@@ -304,7 +304,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     remember { MapOffline.roadsDir(ctx); 0 }
     remember { NavVoice.load(ctx); 0 }
-    var voiceLang by remember { mutableStateOf(NavVoice.lang) }
+    var voiceLang by remember { mutableStateOf(NavVoice.picked) }; var langOpen by remember { mutableStateOf(false) }
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
     // ended on the notification: said at once, also while Maps is not in sight (the page itself follows when it is seen again)
     DisposableEffect(pipAct) {
@@ -1235,10 +1235,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
                             tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
                         }
-                        Box(Modifier.size(40.dp).clip(shape).clickable {
-                            voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
-                            tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
-                        }, contentAlignment = Alignment.Center) { Text(voiceLang.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                        Box(Modifier.size(40.dp).clip(shape).clickable { menu = false; langOpen = true; voiceDialog = true }, contentAlignment = Alignment.Center) { Text(remember(voiceLang) { NavVoice.lang }.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
@@ -2030,7 +2027,7 @@ private fun MapsHubBody(back: () -> Unit) {
         MapStreet.Carried(map)
         street?.let { at -> MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
-        if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false }) {
+        if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false; langOpen = false }) {
             Column(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp)) {
             NavSoundRows(ctx, ink, muted) { muted = it; NavExtras.setMuted(ctx, it); if (it) tts[0]?.stop() }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2038,11 +2035,16 @@ private fun MapsHubBody(back: () -> Unit) {
                 PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
                 }
-                Box(Modifier.size(40.dp).clip(shape).clickable {
-                    voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
-                    tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
-                }, contentAlignment = Alignment.Center) { Text(voiceLang.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
+            // the language the turns are spoken in, apart from the app's own
+            Row(Modifier.fillMaxWidth().clip(shape).clickable { langOpen = !langOpen }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("globe", ink, 22.dp); Text(tr("Voice language", "Ses dili"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp)); Text(remember(voiceLang) { NavVoice.name }, color = T.accent, fontSize = 14.sp) }
+            if (langOpen) for ((k, n) in listOf("auto" to tr("As the app", "Uygulama dili"), "tr" to "Türkçe", "en" to "English")) { val choose = {
+                    voiceLang = k; NavVoice.set(ctx, k); RouteWays.forget(); tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale); if (!muted) it.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol") }
+                    // the sentences of a way already found are made anew
+                    if (route != null) hold.place?.let { again -> replan = again } }
+                Row(Modifier.fillMaxWidth().clip(shape).clickable(onClick = choose).padding(start = 34.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PRadio(voiceLang == k, choose); Text(n, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp)) } }
             }
         }
         }
