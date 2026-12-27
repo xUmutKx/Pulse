@@ -81,27 +81,43 @@ fn spot(x: f32, z: f32) -> Spot {
     // the first steps of a world are on land
     let near = (-(x * x + z * z) / 90_000.0).exp();
     let cont = 1.25 * nz(0).f2(wx / 640.0, wz / 640.0, 4) + 0.10 + 0.42 * near;
-    let worn = 1.2 * nz(1).f2(wx / 470.0, wz / 470.0, 3) + 0.25 * near;
+    let worn = 1.2 * nz(1).f2(wx / 350.0, wz / 350.0, 3) + 0.25 * near;
     let fold = nz(2).f2(wx / 300.0, wz / 300.0, 3);
-    let temp = 1.25 * nz(3).f2(x / 780.0, z / 780.0, 2); let wet = 1.25 * nz(4).f2(x / 640.0, z / 640.0, 2);
+    let temp = 1.25 * nz(3).f2(x / 430.0, z / 430.0, 2); let wet = 1.25 * nz(4).f2(x / 350.0, z / 350.0, 2);
     let base = spline(cont, &[(-1.0, 24.0), (-0.62, 34.0), (-0.36, 47.0), (-0.24, 57.0), (-0.17, 63.0), (-0.06, 66.0), (0.18, 70.0), (0.5, 76.0), (1.0, 82.0)]);
     let inland = smooth(-0.2, 0.06, cont);
     // mountains where the land is young: long ridges (the noise folded over) with side ridges on them
-    let mount = smooth(0.02, -0.42, worn) * inland;
+    let mount = smooth(0.14, -0.26, worn) * inland;
     let ridge = 1.0 - (fold.abs() * 2.6).min(1.0); let side = 1.0 - (nz(5).f2(wx / 92.0, wz / 92.0, 3).abs() * 2.2).min(1.0);
-    let mut h = base + mount * (ridge * ridge * 46.0 + side * side * 15.0 * (0.35 + ridge) - 3.0);
+    let mut h = base + mount * (ridge * ridge * 54.0 + side * side * 17.0 * (0.35 + ridge) - 3.0);
     // hills between, and plains where it is worn flat
     let hill = smooth(0.42, 0.0, worn) * inland * (1.0 - 0.75 * mount);
     h += hill * (11.0 * nz(5).f2(x / 74.0 + 5.0, z / 74.0, 3) + 3.5) + (0.6 + 1.2 * hill) * nz(5).d2(x / 23.0, z / 23.0) * inland;
     // tablelands: some highlands end in steps
     let table = smooth(0.18, 0.42, nz(11).f2(x / 260.0, z / 260.0, 2)) * inland * (1.0 - mount * 0.6) * (1.0 - near);
     if table > 0.0 { let t = h + 15.0 * table; let step = 9.0; let k = (t / step).floor(); let f = t / step - k; h = lerp(h, (k + smooth(0.62, 0.95, f)) * step, table); }
+    // sand blown into dunes
+    let dune = smooth(0.30, 0.40, temp) * smooth(0.16, 0.06, wet) * inland * (1.0 - mount);
+    if dune > 0.0 { let k = 1.0 - (nz(5).f2(x / 52.0 + 0.6 * nz(5).d2(x / 60.0, z / 60.0), z / 27.0, 2).abs() * 2.4).min(1.0); h += dune * k * k * 9.0; }
+    // broken land: the rock stands in overhangs, arches and holes
+    let broken = smooth(0.20, 0.42, nz(1).f2(x / 190.0 + 400.0, z / 190.0 - 400.0, 2)) * inland * (1.0 - near);
+    h += broken * 9.0;
+    // stone towers with trees on their heads, in their own country, one to a square of 26
+    let towers = smooth(0.24, 0.34, nz(3).f2(x / 170.0 - 500.0, z / 170.0 + 300.0, 2)) * inland * (1.0 - near);
+    if towers > 0.0 { let (cx, cz) = ((x / 26.0).floor() as i32, (z / 26.0).floor() as i32); let mut add = 0f32;
+        for a in -1..=1 { for b in -1..=1 { let q = hash(seed() ^ 0x70, cx + a, 3, cz + b); if q & 3 == 0 { continue }
+            let (px, pz) = ((cx + a) as f32 * 26.0 + 5.0 + (q >> 4 & 15) as f32, (cz + b) as f32 * 26.0 + 5.0 + (q >> 8 & 15) as f32); let rad = 3.2 + (q >> 12 & 7) as f32 * 0.75; let tall = 14.0 + (q >> 16 & 31) as f32 * 0.8;
+            let d = ((x - px).powi(2) + (z - pz).powi(2)).sqrt() + 1.6 * nz(5).d2(x / 7.0, z / 7.0); add = add.max(tall * smooth(rad + 2.2, rad - 0.6, d)); } }
+        h += towers * add; }
+    // still lakes in low land
+    let lake = smooth(0.30, 0.42, nz(4).f2(x / 120.0 + 700.0, z / 120.0 - 200.0, 2)) * inland * smooth(80.0, 72.0, h) * (1.0 - near);
+    if lake > 0.0 { h = lerp(h, 56.5 + 2.0 * nz(5).d2(x / 15.0, z / 15.0), lake); }
     // rivers: a thin line of a slow noise, with a valley round it that cuts through the mountains too
     let rv = nz(11).f2(wx / 520.0 + 90.0, wz / 520.0 - 90.0, 3).abs();
     let valley = smooth(0.17, 0.03, rv) * inland; let bed = smooth(0.034, 0.012, rv) * smooth(-0.22, -0.12, cont);
     if h > 66.0 { h = lerp(h, 65.0 + (h - 65.0) * 0.22, valley * 0.9); }
     h = lerp(h, 56.0 + 1.5 * nz(5).d2(x / 17.0, z / 17.0), bed);
-    let wild = (0.8 + 3.0 * hill + 15.0 * mount * (0.35 + 0.65 * ridge) + 9.0 * table) * (1.0 - 0.94 * bed) * (1.0 - 0.7 * valley) * smooth(-0.24, -0.1, cont);
+    let wild = (0.8 + 3.0 * hill + 15.0 * mount * (0.35 + 0.65 * ridge) + 9.0 * table + 17.0 * broken) * (1.0 - 0.94 * bed.max(lake)) * (1.0 - 0.7 * valley) * smooth(-0.24, -0.1, cont);
     Spot { h, wild, river: bed, mount, temp, wet }
 }
 
@@ -184,9 +200,9 @@ pub extern "C" fn chunk(cx: i32, cz: i32) {
         let (ux, uz) = (x as usize, z as usize); let o = *s(x, z); let (wx, wz) = (x0 + x, z0 + z); let (fx, fz) = (wx as f32, wz as f32); let r = hash(seed() ^ 77, wx, 0, wz);
         let mut top = 0i32;
         for y in 0..SH { let yf = y as f32; let d = o.h - yf + if o.wild > 1.0 { o.wild * cell(&g[0], ux, y, uz) } else { 0.0 }; if d > 0.0 && y < SH - 6 { c[at(ux, y, uz)] = STONE; top = y as i32; } else if y as i32 <= SEA { c[at(ux, y, uz)] = WATER; } }
-        let bio = biome(&o, fx, fz, top); heat[ux + uz * 16] = o.temp;
+        let mut e = o; let j = ((r >> 16 & 255) as f32 / 255.0 - 0.5) * 0.02; e.temp += j; e.wet += j; let bio = biome(&e, fx, fz, top); heat[ux + uz * 16] = o.temp;
         let slope = ((s(x + 2, z).h - s(x - 2, z).h).abs()).max((s(x, z + 2).h - s(x, z - 2).h).abs()) / 4.0;
-        let rough = nz(5).d2(fx / 11.0 + 60.0, fz / 11.0);
+        let rough = nz(5).d2(fx / 11.0 + 60.0, fz / 11.0); let litter = 0.6 * nz(5).d2(fx / 5.0 + 20.0, fz / 5.0) + ((r >> 8 & 255) as f32 / 255.0 - 0.5) * 0.7;
         // each floor under open air gets its soil, ledges under an overhang too; steep and high rock stays bare
         let mut depth = 0i32; let mut y = SH as i32 - 1;
         while y > 24 {
@@ -204,7 +220,7 @@ pub extern "C" fn chunk(cx: i32, cz: i32) {
             } else if bare { if o.temp < 0.1 && first && y > 103 && slope < 2.3 { SNOW } else { STONE } }
             else if bio == 1 { if depth <= soil + 1 { SAND } else if depth <= soil + 7 { 41 } else { STONE } }
             else if depth > soil + 1 { STONE }
-            else if first { if bio == 2 { if o.wild > 7.0 && y > 96 { SNOW } else { SNOWY } } else if (bio == 5 || bio == 9) && rough > (if bio == 9 { -0.3 } else { 0.1 }) { 172 } else if o.mount > 0.4 && rough > 0.45 { GRAVEL } else { GRASS } }
+            else if first { if bio == 2 { if o.wild > 7.0 && y > 96 { SNOW } else { SNOWY } } else if (bio == 5 || bio == 9) && litter > (if bio == 9 { -0.12 } else { 0.2 }) { 172 } else if o.mount > 0.4 && rough > 0.45 { GRAVEL } else { GRASS } }
             else if bio == 2 && o.wild > 7.0 && y > 96 { if depth < 3 { SNOW } else { STONE } } else { DIRT };
             c[i] = t; y -= 1;
         }
@@ -231,10 +247,10 @@ pub extern "C" fn chunk(cx: i32, cz: i32) {
         let (ux, uz) = (x as usize, z as usize); let (wx, wz) = (x0 + x, z0 + z); let (fx, fz) = (wx as f32, wz as f32); let o = s(x, z);
         // the lowest ground near by: nothing is opened beside a sea or a river, their water would stand in the hole's wall
         let mut low = o.h; for (a, b) in [(-4, 0), (4, 0), (0, -4), (0, 4), (-3, -3), (3, 3), (-3, 3), (3, -3)] { low = low.min(s(x + a, z + b).h); }
-        let wetland = low < SEA as f32 + 2.5; let roof = if wetland { low - 7.0 } else { 999.0 };
+        let dryness = low - SEA as f32 - 2.5; let wetland = dryness < 0.0; let roof = low - 7.0 + dryness.max(0.0) * 7.0;
         let open = nz(11).f2(fx / 120.0 + 40.0, fz / 120.0 + 7.0, 2) > -0.02; // here tunnels come out into the daylight
         // a gorge: a long crack, wide above and narrow below
-        let gl = nz(11).f2(fx / 210.0 - 55.0, fz / 210.0 + 21.0, 2).abs(); let gm = smooth(0.20, 0.34, nz(0).f2(fx / 330.0 + 70.0, fz / 330.0 - 70.0, 2)); let gfloor = 20.0 + 9.0 * nz(5).d2(fx / 40.0, fz / 40.0 + 9.0);
+        let gl = nz(11).f2(fx / 210.0 - 55.0, fz / 210.0 + 21.0, 2).abs(); let gm = smooth(0.25, 0.40, nz(0).f2(fx / 330.0 + 70.0, fz / 330.0 - 70.0, 2)); let gfloor = 20.0 + 9.0 * nz(5).d2(fx / 40.0, fz / 40.0 + 9.0);
         // water under the ground, level over its whole stretch, with a wall of rock left round it
         let aq = nz(10).f2(fx / 96.0 + 17.0, fz / 96.0, 2); let level = 38;
         let deep = 27.0 + 5.0 * nz(5).d2(fx / 21.0 + 3.0, fz / 21.0);
@@ -248,7 +264,7 @@ pub extern "C" fn chunk(cx: i32, cz: i32) {
             if !air && yf < 58.0 && cover > 9.0 { air = cell(&g[1], ux, y, uz) > 0.50 - 0.12 * dn + 0.25 * smooth(44.0, 58.0, yf); }
             if !air && gm > 0.0 && !wetland && yf > gfloor { let k = ((yf - gfloor) / (o.h - gfloor).max(8.0)).clamp(0.0, 1.0); air = gl < (0.007 + 0.021 * k.sqrt()) * gm * (1.0 + 0.35 * nz(5).d2(yf / 6.0, fx / 9.0 + fz / 9.0)); }
             if !air { continue }
-            if y as i32 <= level + 1 && aq > 0.17 && aq < 0.205 && cover > 14.0 { continue }
+            if y as i32 <= level + 1 && aq > 0.155 && aq < 0.205 && cover > 14.0 { continue }
             if y < 3 { continue }
             c[i] = if y <= 9 { LAVA } else if aq >= 0.205 && y as i32 <= level && cover > 14.0 { WATER } else { 0 };
         }
@@ -270,7 +286,7 @@ pub extern "C" fn chunk(cx: i32, cz: i32) {
             let h = hash(seed() ^ 31, wx, y as i32, wz); let p = (h & 1023) as f32 / 1023.0; let q = (h >> 12 & 1023) as f32 / 1023.0; let k = cell(&g[4], x, y, z); let dry = up == 0;
             let hang = |c: &mut [u16; N], id: u16, n: usize| for j in 1..=n { if y < j + 3 || c[i - 256 * j] != 0 { break } c[i - 256 * j] = id; };
             if y < 30 && k > 0.12 && drip.abs() < 0.45 { // the deep dark: black growth with a few lights
-                if p < 0.6 { c[i] = 94 } else if p < 0.75 { c[i] = 1133 } if floor && dry && q < 0.012 { c[i + 256] = 161 }
+                if p < 0.12 { c[i] = 94 } else if p < 0.45 { c[i] = 1133 } if floor && dry && q < 0.012 { c[i + 256] = 161 }
             } else if y >= 26 && k > 0.24 { // green caves: moss, vines, azaleas, clay by the water
                 if floor { c[i] = if !dry && p < 0.5 { CLAY } else { 99 }; if dry { if q < 0.05 { c[i + 256] = 150 } else if q < 0.20 { c[i + 256] = 31 } else if q < 0.24 { c[i + 256] = 202 } } }
                 else { if p < 0.7 { c[i] = 99 } if q < 0.17 { hang(c, 152, 1 + (h >> 24) as usize % 5) } else if q < 0.185 { hang(c, 194, 1) } else if q < 0.24 { hang(c, 205, 1) } }
