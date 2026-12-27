@@ -158,6 +158,17 @@ internal object MapStops {
     private val LAYERS = listOf("$SRC-few", "$SRC-dot", "$SRC-sign", "$SRC-name")
     private fun off(s: Style) { runCatching { LAYERS.forEach { id -> s.getLayer(id)?.let { s.removeLayer(it) } }; s.getSource(SRC)?.let { s.removeSource(it) } } }
 
+    /** The map's own bus signs (a blue square and a second name under ours) are left out while ours are on; each layer gets its own filter back afterwards. */
+    private val own = java.util.WeakHashMap<Style, HashMap<String, Expression?>>()
+    private fun hideOwn(s: Style, hide: Boolean) { runCatching {
+        val kept = own.getOrPut(s) { HashMap() }
+        for (l in s.layers) { if (l !is SymbolLayer || runCatching { l.sourceLayer }.getOrNull() != "poi") continue
+            if (hide) { if (l.id in kept) continue
+                val f = l.filter; kept[l.id] = f; val no = Expression.neq(Expression.get("class"), Expression.literal("bus")); l.setFilter(if (f == null) no else Expression.all(f, no)) }
+            else if (l.id in kept) l.setFilter(kept[l.id] ?: Expression.literal(true)) }
+        if (!hide) kept.clear()
+    } }
+
     /** The stop that is open: larger, with a ring round it; null takes the ring away. */
     fun mark(s: Style?, p: MStop?, dens: Float) { if (s == null) return; runCatching {
         if (!s.isFullyLoaded && p == null) return
@@ -204,7 +215,8 @@ internal object MapStops {
         val ctx = LocalContext.current; val last = remember(style, on, dark) { arrayOf("") }
         LaunchedEffect(style, on, dark, tick, rev) {
             val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
-            if (!on) { off(s); shown = emptyList(); return@LaunchedEffect }
+            if (!on) { off(s); hideOwn(s, false); shown = emptyList(); return@LaunchedEffect }
+            hideOwn(s, true)
             // several squares coming in one after another are drawn together
             delay(if (last[0].isEmpty()) 60 else 260)
             val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect; if (c.zoom < FEW - .4) return@LaunchedEffect
