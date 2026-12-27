@@ -138,7 +138,7 @@ internal class CamX(private val p: SharedPreferences) {
     var vfps by i("vfps", if (p.getBoolean("v60", false)) 60 else 30)
     var autoFps by b("autofps", true)
     var highBit by b("highbit", false)
-    var hdr by b("hdr", false)
+    var hdr by b("hdr", false); var glow by b("glow", true)
     var steady by b("steady", false)
     var framing by b("framing", false)
     var mic by i("mic", 0)
@@ -154,7 +154,7 @@ internal class CamX(private val p: SharedPreferences) {
     var dualLayout by i("duallayout", 0); var dualApart by b("dualapart", false); var dualPair by i("dualpair", 0)
 
     fun reset() {
-        codes = true; docs = true; smart = true; guide = false; voice = false; palm = false; floating = false; haptic = true; swipeFlip = true; swipeShutter = 0; holdVideo = true; track = false; metering = 1
+        glow = true; codes = true; docs = true; smart = true; guide = false; voice = false; palm = false; floating = false; haptic = true; swipeFlip = true; swipeShutter = 0; holdVideo = true; track = false; metering = 1
         heif = false; lensFix = true; card = false; vres = 0; vfps = 30; autoFps = true; highBit = false; hdr = false; steady = false; framing = false; mic = 0; zoomMic = false; meterSound = true; aid = 0
         markModel = true; markDate = true; markText = ""; markPlace = 0; keepFilter = false; keepFront = false; tune = FilterTune(); beauty = Beauty(); dualLayout = 0; dualApart = false; dualPair = 0
     }

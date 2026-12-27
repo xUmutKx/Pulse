@@ -209,7 +209,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var nightFrames by remember { mutableIntStateOf(8) }
     var portraitFx by remember { mutableIntStateOf(prefs.getInt("portrait_fx", Portrait.BLUR)) }
     var portraitLevel by remember { mutableIntStateOf(prefs.getInt("portrait_level", 4)) }
-    var screenLight by remember { mutableStateOf(false) }
+    var screenLight by remember { mutableStateOf(false) }; var blackout by remember { mutableStateOf(false) }   // the selfie flash; a black screen while a video goes on
     var rawFrames by remember { mutableIntStateOf(4) }
     var astroMin by remember { mutableIntStateOf(prefs.getInt("astro_min", 0)) }      // 0: the darkness decides
     var starMin by remember { mutableIntStateOf(prefs.getInt("star_min", 60)) }
@@ -992,6 +992,10 @@ private fun CameraHubBody(back: () -> Unit) {
         if (x.floating && !dual && sheet == null) CamFloat(x, mode.video) { shutter() }
         // the selfie flash: the whole screen warm white
         if (screenLight) Box(Modifier.fillMaxSize().background(Color(0xFFFFF3E0)))
+        CamGlow(x.glow && cam?.front == true && !dual && busy == null && sheet == null && !screenLight && !blackout, screenLight || blackout, act, { engine.autoIso }, { engine.autoExp })
+        if (running && mode.video && !blackout) CamDim(turn) { blackout = true }
+        if (blackout && running) CamBlack(act, { (if (paused > 0) paused else System.currentTimeMillis()) - recStart - pausedSum }) { blackout = false }
+        LaunchedEffect(running) { if (!running) blackout = false }
 
         // More modes, the camera settings and the filters
         when (sheet) {
@@ -1009,6 +1013,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         CamSet.Toggle(tr("Enhance", "İyileştirme"), null, enhance) { enhance = it; saveSettings() },
                         if (enhance) CamSet.Toggle(tr("Far zoom detail", "Uzak yakınlaştırma ayrıntısı"), null, x.farDetail) { x.farDetail = it } else null,
                         if (Build.VERSION.SDK_INT >= 28) CamSet.Toggle(tr("High efficiency pictures", "Yüksek verimli fotoğraflar"), "HEIF", x.heif) { x.heif = it } else null,
+                        CamSet.Toggle(camGlowName(), null, x.glow) { x.glow = it },
                         CamSet.Toggle(tr("Scene optimiser", "Sahne iyileştirici"), null, x.smart) { x.smart = it },
                         CamSet.Toggle(tr("Composition guide", "Kompozisyon kılavuzu"), null, x.guide) { x.guide = it },
                         CamSet.Toggle(tr("Scan QR codes", "QR kodlarını tara"), null, x.codes) { x.codes = it },
