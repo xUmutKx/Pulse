@@ -67,20 +67,19 @@ internal class SheetScroll(private val room: () -> Float, private val now: () ->
  * how much of it on foot). A row opens in place: its steps, one under the other. Nothing scrolls inside anything else, and the start button stays below it all.
  */
 @Composable
-internal fun ColumnScope.TripSheet(r: Route?, busy: Boolean, leaveAt: Calendar?, zone: TimeZone, ink: Color, scroll: NestedScrollConnection, leave: (Calendar?) -> Unit, again: () -> Unit, pick: (Route) -> Unit,
+internal fun ColumnScope.TripSheet(r: Route?, busy: Boolean, leaveAt: Calendar?, zone: TimeZone, ink: Color, scroll: NestedScrollConnection, again: () -> Unit, pick: (Route) -> Unit,
     options: (@Composable () -> Unit)?, other: @Composable (Route) -> Unit, head: @Composable () -> Unit) {
     // while a new time is planned the old answer is not left standing under it
     val all = if (busy || r == null) emptyList() else r.choices.ifEmpty { if (r.profile == "transit" && r.legs.any { it.mode != "walk" }) listOf(r) else emptyList() }
     val marks = remember(all) { TripRank.marks(all.map { it.facts(leaveAt?.timeInMillis ?: it.leaves) }) }
     var open by remember(all) { mutableStateOf(all.singleOrNull()) }
-    val list = rememberLazyListState(); val first = 2 + (if (options != null) 1 else 0)
+    val list = rememberLazyListState(); val first = 1 + (if (options != null) 1 else 0)
     // what was opened is brought to the top, whole
     LaunchedEffect(open) { val i = all.indexOfFirst { it === open }; if (i >= 0 && all.size > 1) list.animateScrollToItem(first + i) }
     LaunchedEffect(all) { if (all.size > 1 && list.firstVisibleItemIndex >= first) list.scrollToItem(0) }
     LazyColumn(Modifier.fillMaxWidth().weight(1f).nestedScroll(scroll), list, contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { head() } }
         if (options != null) item("options") { options() }
-        item("leave") { LeaveRow(leaveAt, zone, ink, leave) }
         if (busy) items(3) { Box(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .06f)), contentAlignment = Alignment.Center) { if (it == 0) Text("…", color = ink.copy(alpha = .6f), fontSize = 18.sp) } }
         else if (all.isEmpty()) item("none") { if (r != null) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { other(r) }
             else Row(Modifier.fillMaxWidth().clickable { again() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("refresh", ink, 18.dp); Text(tr("No connection found", "Bağlantı bulunamadı"), color = ink.copy(alpha = .75f), fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp)) } }

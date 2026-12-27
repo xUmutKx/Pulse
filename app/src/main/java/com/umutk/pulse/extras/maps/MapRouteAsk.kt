@@ -129,31 +129,3 @@ private fun Keep(name: String, on: Boolean, ink: Color, set: (Boolean) -> Unit) 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(name, color = ink.copy(alpha = .85f), fontSize = 13.sp, modifier = Modifier.weight(1f)); PSwitch(on, set)
     }
-
-/**
- * Transit: when to leave (now, a little later, or any day and hour), read in the clock of the place where the trip starts ([zone]). A chosen time is written whole
- * and scrolled to; "Leave now" takes it away.
- */
-@Composable
-internal fun LeaveRow(at: Calendar?, zone: java.util.TimeZone, ink: Color, set: (Calendar?) -> Unit) {
-    val ctx = LocalContext.current; val scroll = rememberScrollState()
-    val fmt = remember(zone) { java.text.SimpleDateFormat("EEE d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()).apply { timeZone = zone } }
-    var later by remember { mutableStateOf(0) }   // which of the two quick ones it was
-    LaunchedEffect(at) { if (at == null) later = 0 else if (later == 0) { kotlinx.coroutines.delay(60); scroll.animateScrollTo(scroll.maxValue) } }
-    fun soon(min: Int) { later = min; set(Calendar.getInstance(zone).apply { add(Calendar.MINUTE, min) }) }
-    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("stopwatch", ink.copy(alpha = .7f), 18.dp)
-        PChip(at == null, tr("Leave now", "Şimdi çık")) { later = 0; set(null) }
-        PChip(at != null && later == 30, "+30 " + tr("min", "dk")) { soon(30) }
-        PChip(at != null && later == 60, "+1 " + tr("h", "sa")) { soon(60) }
-        PChip(at != null && later == 0, at?.let { fmt.format(it.time) } ?: tr("Pick a time", "Saat seç")) {
-            val c = Calendar.getInstance(zone).apply { if (at != null) timeInMillis = at.timeInMillis }
-            val days = android.app.DatePickerDialog(ctx, { _, y, mo, d ->
-                // a moment that is over already is now
-                android.app.TimePickerDialog(ctx, { _, h, mi -> later = 0; set(Calendar.getInstance(zone).apply { clear(); set(y, mo, d, h, mi, 0) }.takeIf { it.timeInMillis > System.currentTimeMillis() }) },
-                    c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(ctx)).show()
-            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
-            days.datePicker.minDate = System.currentTimeMillis() - 1000L; days.show()
-        }
-    }
-}

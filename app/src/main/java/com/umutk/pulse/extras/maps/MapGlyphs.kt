@@ -117,6 +117,8 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "dance5" -> { circle(11f, 3.9f, 1.9f, true); line(5.8f, 9.4f, 8.4f, 11.4f, 11.2f, 8.6f, 14.6f, 11.4f, 17.4f, 9f); line(11.2f, 8.6f, 10.8f, 13.6f); line(7.6f, 20.8f, 9f, 17.2f, 10.8f, 13.6f, 15f, 15.6f, 19.6f, 18f) }
             "dance6" -> { circle(12f, 3.9f, 1.9f, true); line(7f, 13.6f, 7f, 9f, 12f, 9f, 17f, 9f, 17f, 4.6f); line(12f, 9f, 12f, 14f); line(9f, 21f, 9f, 14f, 15f, 14f, 15f, 21f) }
             "dance7" -> { circle(12f, 5.4f, 1.9f, true); line(9.4f, 2f, 5.4f, 5.6f, 9f, 9.4f, 12f, 9.8f, 15f, 9.4f, 18.6f, 5.6f, 14.8f, 2f); line(12f, 9.8f, 13.4f, 14.4f); line(9.4f, 21f, 10f, 17.4f, 13.4f, 14.4f, 14.4f, 17.6f, 13.6f, 21f) }
+            "swap" -> { line(8f, 19.5f, 8f, 4.5f); line(4.6f, 8f, 8f, 4.5f, 11.4f, 8f); line(16f, 4.5f, 16f, 19.5f); line(12.6f, 16f, 16f, 19.5f, 19.4f, 16f) }
+            "grip" -> { line(5f, 9f, 19f, 9f); line(5f, 15f, 19f, 15f) }
             "jump" -> { circle(12f, 3.9f, 1.9f, true); line(6.5f, 4.5f, 9.2f, 8.4f, 14.8f, 8.4f, 17.5f, 4.5f); line(12f, 8.4f, 12f, 12.6f); line(8.2f, 17.2f, 8.4f, 13.4f, 12f, 12.6f, 15.6f, 13.4f, 15.8f, 17.2f); line(7f, 21f, 17f, 21f) }
             "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
             "wheelchair" -> { circle(10f, 4f, 1.8f, true); line(10f, 7f, 10f, 13f, 16f, 13f, 18.5f, 19f, 20.5f, 18.2f); line(10f, 10f, 14.5f, 10f); circle(10f, 16f, 5f) }

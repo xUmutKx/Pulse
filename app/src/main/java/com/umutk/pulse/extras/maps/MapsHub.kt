@@ -857,7 +857,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
                 // the sheet covers the lower half: the route is fitted into the map above it
                 val pad = (60 * dens).toInt(); val below = (ctx.resources.displayMetrics.heightPixels * 0.56f).toInt() + pad / 2
-                runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 2, pad, below), 900) }
+                runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(via.size, 3) * 44 * dens).toInt(), pad, below), 900) }
             }
         }
     }
@@ -887,7 +887,10 @@ private fun MapsHubBody(back: () -> Unit) {
         val t = target ?: return@LaunchedEffect
         val k = picking ?: return@LaunchedEffect
         if (p === t) return@LaunchedEffect
-        if (k == "start") startPlace = p else stops += p
+        // the end itself was changed
+        if (k == "end") { picking = null; target = null; askFor = p; routeTo(p); return@LaunchedEffect }
+        val at = k.removePrefix("at:").toIntOrNull()
+        if (k == "start") startPlace = p else if (at != null && at in stops.indices) stops[at] = p else stops += p
         picking = null; target = null; place = t; routeTo(t)
     }
     fun pick(kind: String, dest: Place) { askFor = dest; picking = kind; target = dest; place = null; route = null }
@@ -897,6 +900,11 @@ private fun MapsHubBody(back: () -> Unit) {
         if (me != null || startPlace != null || picking != null) return@LaunchedEffect
         if (hasLoc || denied == 0) delay(if (hasLoc) 14_000 else 60_000)
         if (me == null && startPlace == null && askFor === a && place === a) { busy = false; saveMsg = tr("Pick where to start", "Başlangıcı seç"); pick("start", a) }
+    }
+    // start, stops and end in a new order
+    fun reroute(l: List<Place?>) {
+        val o = RoutePoints.split(l, me) ?: run { saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
+        startPlace = o.first; stops.clear(); stops.addAll(o.second); askFor = o.third; route = null; place = o.third; routeTo(o.third)
     }
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
@@ -1156,7 +1164,9 @@ private fun MapsHubBody(back: () -> Unit) {
                     val said = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
                     if (!said.isNullOrBlank()) { query = said; search() }
                 }
-                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
+                val aim = place?.takeIf { picking == null && (askFor === it || route != null) }
+                if (aim != null) RouteCard(startPlace, stops, aim, ink, glass, shape, { i -> pick(if (i == 0) "start" else if (i > stops.size) "end" else "at:${i - 1}", aim) }, { pick("stop", aim) }) { reroute(it) }
+                else Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = search)
                     Box(Modifier.size(40.dp).clickable {
                         runCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -1485,7 +1495,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 var tall by remember(p) { PlaceLayout.load(ctx); mutableStateOf(PlaceLayout.height) }
                 // how to go there: the sheet holds that alone (the ways, the plan), the place's own texts and buttons step aside
                 val going = askFor === p || route != null
-                LaunchedEffect(going, profile) { if (going) tall = 1 }   // the map with the way stays in view above the plan
+                LaunchedEffect(going, profile, p) { if (going) tall = 1 }   // the map with the way stays in view above the plan
                 var options by remember(p) { mutableStateOf(false) }
                 // the sheet follows the finger on its bar and rests at one of the three heights; a transit plan keeps exactly that height, whatever its lists hold
                 var pull by remember(p) { mutableStateOf(0f) }
@@ -1504,12 +1514,18 @@ private fun MapsHubBody(back: () -> Unit) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
                     // the name has the whole width: beside the buttons only its first letters were left to read
+                    val tLat = startPlace?.lat ?: me?.latitude ?: p.lat; val tLon = startPlace?.lon ?: me?.longitude ?: p.lon
+                    var zone by remember { mutableStateOf(TripZone.at(tLat, tLon)) }
+                    if (steady) LaunchedEffect((tLat * 4).toInt(), (tLon * 4).toInt()) { zone = TripZone.learn(tLat, tLon) }
                     val ways: @Composable () -> Unit = {
                         val set = (if (profile == "car") listOf(avoidTolls, avoidFerry, avoidHwy).count { it } else 0)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(p.name, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (r != null) Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink.copy(alpha = .8f), fontSize = 14.sp, maxLines = 1)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (r != null) Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink.copy(alpha = .8f), fontSize = 14.sp, maxLines = 1, softWrap = false)
+                                    if (steady) LeaveChip(leaveAt, zone, ink) { leaveAt = it; askFor = p; route = null; routeTo(p) }
+                                }
                             }
                             if (r != null) Box(Modifier.size(40.dp).clickable {
                                 val part = 1f - (when (tall) { 0 -> .47f; 1 -> .58f; else -> .92f }); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList(); val tint = T.accent.toArgb()
@@ -1524,7 +1540,6 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                         RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
                             avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; if (id != profile) route = null; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
-                        RouteEnds(startPlace, stops, ink, { pick("start", p) }, { pick("stop", p) }, { startPlace = null; routeTo(p) }, { i -> if (i > 0) { stops.add(i - 1, stops.removeAt(i)); routeTo(p) } }) { i -> stops.removeAt(i); routeTo(p) }
                     }
                     val choices: @Composable () -> Unit = {
                     RouteOptions(profile, ink, avoidTolls, avoidFerry, avoidHwy,
@@ -1535,13 +1550,10 @@ private fun MapsHubBody(back: () -> Unit) {
                     }
                     if (steady) {
                         // public transport: everything in one scrolling sheet, which the finger also pulls up and down
-                        val lat = startPlace?.lat ?: me?.latitude ?: p.lat; val lon = startPlace?.lon ?: me?.longitude ?: p.lon
-                        var zone by remember { mutableStateOf(TripZone.at(lat, lon)) }
-                        LaunchedEffect((lat * 4).toInt(), (lon * 4).toInt()) { zone = TripZone.learn(lat, lon) }
                         val full = with(LocalDensity.current) { screenH.dp.toPx() }; val tallNow by androidx.compose.runtime.rememberUpdatedState(tall)
                         val finger = remember(p, full) { SheetScroll({ (full * (.92f - when (tallNow) { 0 -> .47f; 1 -> .58f; else -> .92f }) + pull).coerceAtLeast(0f) }, { pull }, { pull += it }) {
                             val far = 110 * dens; tall = if (pull < -12 * dens) minOf(2, tall + if (pull < -far) 2 else 1) else if (pull > 12 * dens) maxOf(0, tall - if (pull > far) 2 else 1) else tall; pull = 0f } }
-                        TripSheet(r, busy, leaveAt, zone, ink, finger, leave = { leaveAt = it; askFor = p; route = null; routeTo(p) }, again = { routeTo(p) }, pick = { route = it; map?.let { m -> val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .58f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 2, pad, below), 700) } } },
+                        TripSheet(r, busy, leaveAt, zone, ink, finger, again = { routeTo(p) }, pick = { route = it; map?.let { m -> val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .58f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(stops.size, 3) * 44 * dens).toInt(), pad, below), 700) } } },
                             options = null, other = { RouteHeights.Card(it, ink, T.accent); RouteSteps(it, ink) }, head = ways)
                     } else {
                     if (going) ways() else {
@@ -2293,34 +2305,13 @@ private fun zoomGlide(m: MapLibreMap) {
     }
 }
 
-/** The route's start (the person's location unless another place was picked) and its stops on the way, each removable. */
-@Composable
-internal fun RouteEnds(start: Place?, stops: List<Place>, ink: Color, pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, up: (Int) -> Unit, removeStop: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("myLocation", ink.copy(alpha = .7f), 18.dp)
-            PChip(start != null, start?.name ?: tr("My location", "Konumum")) { pickStart() }
-            if (start != null) PChip(false, tr("My location", "Konumum")) { resetStart() }
-            PChip(false, "+ " + tr("Stop", "Durak")) { addStop() }
-        }
-        stops.forEachIndexed { i, st ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${i + 1}", color = ink.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(st.name, color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (i > 0) Box(Modifier.size(30.dp).clickable { up(i) }, contentAlignment = Alignment.Center) { PIcon("up", ink.copy(alpha = .7f), 16.dp) }
-                Box(Modifier.size(30.dp).clickable { removeStop(i) }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .7f), 16.dp) }
-            }
-        }
-    }
-}
-
 /** Shown while a start or a stop is being picked: which one, the person's own location (for a start), and a way back. */
 @Composable
 private fun PickBar(kind: String, ink: Color, glass: Color, shape: androidx.compose.ui.graphics.Shape, mine: () -> Unit, cancel: () -> Unit) {
     Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(glass).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PIcon(if (kind == "start") "myLocation" else "location", T.accent, 20.dp)
-        Text(if (kind == "start") tr("Start", "Başlangıç") else tr("Stop", "Durak"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(if (kind == "start") tr("Start", "Başlangıç") else if (kind == "end") tr("Destination", "Varış") else tr("Stop", "Durak"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (kind == "start") PChip(false, tr("My location", "Konumum")) { mine() }
         Box(Modifier.size(32.dp).clickable { cancel() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
     }
