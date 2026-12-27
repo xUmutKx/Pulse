@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -447,7 +448,6 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         Switch("scale", tr("Thin border", "İnce kenarlık"), PanelsCfg.border) { PanelsCfg.border = it }
         NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), PanelsCfg.MIN_W.toFloat()..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
         NumRow(tr("Position (upright)", "Konum (dikey)"), PanelsCfg.panelY * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelY = it / 100f }
-        NumRow(tr("Position (landscape)", "Konum (yatay)"), PanelsCfg.panelYLand * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelYLand = it / 100f }
         NumRow(tr("Height", "Yükseklik"), PanelsCfg.panelHeight, 0.3f..0.95f, { "${(it * 100).toInt()}%" }) { PanelsCfg.panelHeight = it }
         PickRow("motion", tr("Opening animation", "Açılış animasyonu"), listOf("slide", "fade", "scale", "rotation", "book", "none").map { it to animName(it) }, PanelsCfg.anim) { PanelsCfg.anim = it }
         if (PanelsCfg.anim != "none") NumRow(tr("Animation speed", "Animasyon hızı"), PanelsCfg.animMs.toFloat(), 80f..800f, { "${it.toInt()} ms" }) { PanelsCfg.animMs = it.toInt() }
@@ -466,6 +466,24 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         Switch("settings", tr("Settings button under the panel", "Panelin altında ayarlar düğmesi"), PanelsCfg.showEdit) { PanelsCfg.showEdit = it }
     }
 
+    // ---- lying on its side ----
+    SettingsSection(tr("Landscape", "Yatay ekran")) {
+        LandPreview()
+        Switch("rotate", tr("Its own sizes in landscape", "Yatayda ayrı boyutlar"), PanelsCfg.landOwn) { PanelsCfg.landOwn = it }
+        if (PanelsCfg.landOwn) {
+            NumRow(tr("Panel width", "Panel genişliği"), PanelsCfg.landWidth.toFloat(), PanelsCfg.MIN_W.toFloat()..420f, { "${it.toInt()} dp" }) { PanelsCfg.landWidth = it.toInt() }
+            NumRow(tr("Panel height", "Panel yüksekliği"), PanelsCfg.landHeight, 0.3f..0.95f, { "${(it * 100).toInt()}%" }) { PanelsCfg.landHeight = it }
+        }
+        NumRow(tr("Panel position", "Panel konumu"), PanelsCfg.panelYLand * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelYLand = it / 100f }
+        Switch("rotate", tr("Hide the handles in landscape", "Yatayda tutamaçları gizle"), PanelsCfg.hideLandscape) { PanelsCfg.hideLandscape = it }
+        if (PanelsCfg.landOwn && !PanelsCfg.hideLandscape) {
+            NumRow(tr("Handle length", "Tutamaç uzunluğu"), PanelsCfg.landLen.toFloat(), 30f..300f, { "${it.toInt()} dp" }) { PanelsCfg.landLen = it.toInt() }
+            NumRow(tr("Handle touch width", "Tutamaç dokunma genişliği"), PanelsCfg.landTouch.toFloat(), 4f..48f, { "${it.toInt()} dp" }) { PanelsCfg.landTouch = it.toInt() }
+            NumRow(tr("Handle position", "Tutamaç konumu"), PanelsCfg.landPos * 100f, 0f..100f, { "${it.toInt()}%" }) { PanelsCfg.landPos = it / 100f }
+            NumRow(tr("Shortest swipe", "En kısa kaydırma"), PanelsCfg.landSwipe.toFloat(), 8f..80f, { "${it.toInt()} dp" }) { PanelsCfg.landSwipe = it.toInt() }
+        }
+    }
+
     // ---- behaviour ----
     SettingsSection(tr("Behaviour", "Davranış")) {
         Switch("check", tr("Close after opening something", "Bir şey açınca kapat"), PanelsCfg.autoClose) { PanelsCfg.autoClose = it }
@@ -476,7 +494,6 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
             "updated" to tr("Recently updated first", "Son güncellenen önce"), "used" to tr("Most used first", "En çok kullanılan önce")), PanelsCfg.appSort) { PanelsCfg.appSort = it }
         ButtonRow("eyeOff", tr("Apps left out of All apps", "Tüm uygulamalar'dan çıkarılanlar"), "${PanelsCfg.hiddenApps.size}") { go("hidden") }
         PickRow("call", tr("A tap on a contact", "Kişiye dokununca"), listOf("call" to tr("Call", "Ara"), "message" to tr("Message", "Mesaj"), "open" to tr("Open the contact", "Kişiyi aç")), PanelsCfg.contactTap) { PanelsCfg.contactTap = it }
-        Switch("rotate", tr("Hide the handles in landscape", "Yatayda tutamaçları gizle"), PanelsCfg.hideLandscape) { PanelsCfg.hideLandscape = it }
         Switch("keyboard", tr("Hide the handles while typing", "Yazarken tutamaçları gizle"), PanelsCfg.hideKeyboard) { PanelsCfg.hideKeyboard = it }
         Switch("lock", tr("Hide on the lock screen", "Kilit ekranında gizle"), PanelsCfg.hideLock) { PanelsCfg.hideLock = it }
         ButtonRow("block", tr("Hidden in these apps", "Bu uygulamalarda gizli"), "${PanelsCfg.blacklist.size}") { go("blacklist") }
@@ -653,6 +670,27 @@ private fun DotSettings() {
     ActionRow(tr("Touch and hold", "Basılı tut"), c.dotHold) { c.dotHold = it }
     Switch("move", tr("Rest at the edge", "Kenarda dursun"), c.dotSnap) { c.dotSnap = it }
     if (c.dotSnap) Switch("eyeOff", tr("Half behind the edge", "Yarısı kenarın arkasında"), c.dotHide) { c.dotHide = it }
+}
+
+/** The phone lying on its side, to scale: the panel, and in the accent the strips that take the finger. */
+@Composable
+private fun LandPreview() {
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current; val lw = maxOf(conf.screenWidthDp, conf.screenHeightDp).toFloat(); val lh = minOf(conf.screenWidthDp, conf.screenHeightDp).toFloat()
+    val c = PanelsCfg; val on = c.handles.filter { it.on }; val side = on.firstOrNull { it.inward == "panel" }?.side ?: "right"; val shown = c.panels.firstOrNull { it.on }
+    val pw = c.widthOf(shown, true).toFloat(); val part = if (c.landOwn) c.landHeight else c.panelHeight; val ink = T.text; val accent = Look.accent
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(vertical = 8.dp).aspectRatio(lw / lh)) {
+        val k = size.width / lw; val r = { v: Float -> androidx.compose.ui.geometry.CornerRadius(v * k, v * k) }; val at = { x: Float, y: Float -> androidx.compose.ui.geometry.Offset(x * k, y * k) }; val of = { w: Float, h: Float -> androidx.compose.ui.geometry.Size(w * k, h * k) }
+        drawRoundRect(ink.copy(alpha = .08f), cornerRadius = r(26f)); drawRoundRect(ink.copy(alpha = .35f), cornerRadius = r(26f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        // the panel where it opens, with as many icons across as go in
+        val bottom = side == "bottom"; val w = if (bottom) lw * .94f else pw.coerceAtMost(lw - 24f); val h = (lh * part.coerceIn(.3f, .95f)).coerceAtMost(lh - 24f)
+        val x = if (bottom) (lw - w) / 2 else if (side == "left") 10f else lw - 10f - w; val y = if (bottom) lh - 28f - h else 12f + (lh - 24f - h) * c.panelYLand.coerceIn(0f, 1f)
+        drawRoundRect(ink.copy(alpha = .22f), at(x, y), of(w, h), r(c.corner.toFloat()))
+        val cell = c.iconSize + 18f; val n = ((w - 20f) / cell).toInt().coerceIn(1, c.cols.coerceAtLeast(1)); val step = (w - 20f) / n
+        for (j in 0 until ((h - 20f) / cell).toInt()) for (i in 0 until n) drawRoundRect(ink.copy(alpha = .35f), at(x + 10f + step * i + (step - c.iconSize) / 2, y + 14f + cell * j), of(c.iconSize.toFloat(), c.iconSize.toFloat()), r(c.iconSize * .3f))
+        if (!c.hideLandscape) for (q in on) { val e = c.lying(q); val l = e.length.toFloat().coerceAtMost(if (e.side == "bottom") lw else lh); val t = (if (!c.landOwn && c.edgeGuard && e.side != "bottom") e.touch.coerceAtLeast(24) else e.touch).toFloat()
+            if (e.side == "bottom") drawRoundRect(accent, at((e.pos * lw - l / 2).coerceIn(0f, lw - l), lh - t), of(l, t), r(3f))
+            else drawRoundRect(accent, at(if (e.side == "left") 0f else lw - t, (e.pos * lh - l / 2).coerceIn(0f, lh - l)), of(t, l), r(3f)) }
+    }
 }
 
 /** Every setting of one handle. */

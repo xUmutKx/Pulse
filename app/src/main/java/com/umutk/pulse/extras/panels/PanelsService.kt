@@ -224,10 +224,11 @@ class PanelsService : AccessibilityService() {
             if (runCatching { wm.addView(v, v.place(baseLp(v.box, v.box))) }.isSuccess) dotView = v
         }
         val (sw, sh) = screenSize()
-        for (h in PanelsCfg.handles) {
+        val lies = landscape(); val small = lies && PanelsCfg.landOwn
+        for (up in PanelsCfg.handles) { val h = if (lies) PanelsCfg.lying(up) else up
             if (!h.on || (PanelsCfg.dotOn && PanelsCfg.dotOnly)) continue
             // a strip narrower than the phone's back-gesture edge lost the pulls that landed just inside it (the back arrow came): with the guard on it is at least 24 dp
-            val len = dp(h.length).toInt(); val touch = dp(if (PanelsCfg.edgeGuard && h.side != "bottom") h.touch.coerceAtLeast(24) else h.touch).toInt()
+            val len = dp(h.length).toInt(); val touch = dp(if (!small && PanelsCfg.edgeGuard && h.side != "bottom") h.touch.coerceAtLeast(24) else h.touch).toInt()
             val lp = when (h.side) {
                 "left" -> baseLp(touch, len).apply { x = 0; y = (h.pos * sh - len / 2f).toInt().coerceIn(0, (sh - len).coerceAtLeast(0)) }
                 "bottom" -> baseLp(len, touch).apply { gravity = Gravity.BOTTOM or Gravity.START; x = (h.pos * sw - len / 2f).toInt().coerceIn(0, (sw - len).coerceAtLeast(0)); y = 0 }
@@ -463,7 +464,8 @@ class PanelsService : AccessibilityService() {
             val (sw, sh) = screenSize()
             val p = if (h.side == "bottom") e.rawX / sw else e.rawY / sh
             val ctx = this@PanelsService
-            PanelsCfg.handles = PanelsCfg.handles.map { if (it.side == h.side) it.copy(pos = p.coerceIn(.05f, .95f)) else it }
+            if (h.side != "bottom" && landscape() && PanelsCfg.landOwn) PanelsCfg.landPos = p.coerceIn(.05f, .95f)
+            else PanelsCfg.handles = PanelsCfg.handles.map { if (it.side == h.side) it.copy(pos = p.coerceIn(.05f, .95f)) else it }
             PanelsCfg.save(ctx)
         }
 
@@ -490,7 +492,7 @@ class PanelsService : AccessibilityService() {
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            val min = dp(PanelsCfg.minSwipe)
+            val small = PanelsCfg.landOwn && landscape(); val min = dp(if (small) PanelsCfg.landSwipe else PanelsCfg.minSwipe)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false; vt?.clear(); track(e)
                     if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else if (PanelsCfg.holdMove && h.alpha > .05f) postDelayed(dragRun, 900) }
@@ -504,7 +506,7 @@ class PanelsService : AccessibilityService() {
                     val alongNow = if (h.side == "bottom") abs(dx) else abs(dy)
                     // like One UI: a pull straight in starts moving the panel almost at once (8 dp), a pull along the edge still needs the full swipe
                     // 12 dp: a resting finger's wobble (about 8 dp) no longer opens the panel and shuts it again on lift
-                    val early = PanelsCfg.instantPull && h.inward == "panel" && inwardNow >= dp(12) && inwardNow * 1.8f >= alongNow
+                    val early = !small && PanelsCfg.instantPull && h.inward == "panel" && inwardNow >= dp(12) && inwardNow * 1.8f >= alongNow
                     if (!done && (hypot(dx, dy) >= min || early)) {
                         done = true
                         val a = when (h.side) {

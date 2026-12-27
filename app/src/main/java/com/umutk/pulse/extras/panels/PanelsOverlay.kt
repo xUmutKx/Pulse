@@ -230,13 +230,13 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val start = if (PanelsCfg.rememberLast) PanelsCfg.lastPanel.coerceIn(0, panels.lastIndex) else 0
         val pager = rememberPagerState(start) { panels.size }
         LaunchedEffect(pager.currentPage) { if (PanelsCfg.rememberLast) PanelsCfg.saveLast(c, pager.currentPage) }
-        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else androidx.compose.animation.core.animateDpAsState(PanelsCfg.widthOf(panels.getOrNull(pager.currentPage)).dp, label = "pw").value.coerceAtMost((conf.screenWidthDp - 24).dp)
+        val land = conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else androidx.compose.animation.core.animateDpAsState(PanelsCfg.widthOf(panels.getOrNull(pager.currentPage), land).dp, label = "pw").value.coerceAtMost((conf.screenWidthDp - 24).dp)
         // a narrow panel shows fewer columns, down to one icon across (each cell needs the icon and a little room)
         val fit = (((w - 20.dp) / (PanelsCfg.iconSize.dp + 18.dp)).toInt()).coerceAtLeast(1)
-        val land = conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // a gap kept free at the top and the bottom (the status bar, the camera hole): in landscape the top of a tall panel was under them
         val edge = if (land) 12.dp else 32.dp
-        val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f)).coerceAtMost(screenH - edge * 2)
+        val h = (screenH * (if (land && PanelsCfg.landOwn) PanelsCfg.landHeight else PanelsCfg.panelHeight).coerceIn(.3f, .95f)).coerceAtMost(screenH - edge * 2)
         // top by default; the upright and the landscape place are set apart
         val bias = -1f + 2f * (if (land) PanelsCfg.panelYLand else PanelsCfg.panelY).coerceIn(0f, 1f)
         val align = when (side) { "left" -> androidx.compose.ui.BiasAlignment(-1f, bias); "bottom" -> Alignment.BottomCenter; else -> androidx.compose.ui.BiasAlignment(1f, bias) }

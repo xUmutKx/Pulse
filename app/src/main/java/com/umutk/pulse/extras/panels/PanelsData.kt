@@ -130,6 +130,14 @@ object PanelsCfg {
     var border by mutableStateOf(true)
     var panelY by mutableFloatStateOf(0f)         // where the panel stands, 0 top … 1 bottom (upright)
     var panelYLand by mutableFloatStateOf(0f)     // the same in landscape, set apart
+    // ---- lying on its side the panel and its handles have sizes of their own, small by default (a long handle took the taps of games and videos) ----
+    var landOwn by mutableStateOf(true)
+    var landWidth by mutableIntStateOf(170)       // dp
+    var landHeight by mutableFloatStateOf(.75f)   // part of the screen's height
+    var landLen by mutableIntStateOf(72)          // the handle, dp
+    var landTouch by mutableIntStateOf(10)        // its touch strip, dp
+    var landPos by mutableFloatStateOf(.5f)       // its middle, 0 top … 1 bottom
+    var landSwipe by mutableIntStateOf(30)        // dp a finger must pull before it opens
     const val MIN_W = 96                         // dp: the old 80 was too narrow to use
     /** The width of one panel: its own, else the default of its kind (widgets 109, clipboard 140), else the shared width. */
     fun widthOf(p: Panel?): Int = when {
@@ -139,6 +147,10 @@ object PanelsCfg {
         p.type == "clipboard" -> 140
         else -> panelWidth
     }
+    /** The same lying on its side: the narrow kinds stay as narrow as they are. */
+    fun widthOf(p: Panel?, land: Boolean): Int { val w = widthOf(p); return if (!land || !landOwn) w else if (p != null && (p.width > 0 || p.type == "widgets" || p.type == "clipboard")) minOf(w, landWidth) else landWidth }
+    /** How a handle is with the phone on its side. */
+    fun lying(h: Handle): Handle = if (!landOwn) h else h.copy(length = landLen, touch = landTouch, pos = if (h.side == "bottom") h.pos else landPos)
     var panelWidth by mutableIntStateOf(220)     // dp (narrower by default: the owner found 300 far too wide)
     var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
@@ -204,6 +216,7 @@ object PanelsCfg {
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
         dim = p.getFloat("dim2", 0f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220).coerceAtLeast(MIN_W); panelY = p.getFloat("panelY", 0f); panelYLand = p.getFloat("panelYLand", 0f)
+        landOwn = p.getBoolean("landOwn", true); landWidth = p.getInt("landWidth", 170).coerceAtLeast(MIN_W); landHeight = p.getFloat("landHeight", .75f); landLen = p.getInt("landLen", 72); landTouch = p.getInt("landTouch", 10); landPos = p.getFloat("landPos", .5f); landSwipe = p.getInt("landSwipe", 30)
         panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 5)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
@@ -253,6 +266,7 @@ object PanelsCfg {
             .putString("contactTap", contactTap)
             .putString("theme", theme).putInt("bgColor", bgColor).putFloat("bgAlpha", bgAlpha).putInt("textColor", textColor).putInt("accentColor", accentColor)
             .putInt("blur", blur).putFloat("dim2", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth2", panelWidth).putFloat("panelY", panelY).putFloat("panelYLand", panelYLand)
+            .putBoolean("landOwn", landOwn).putInt("landWidth", landWidth).putFloat("landHeight", landHeight).putInt("landLen", landLen).putInt("landTouch", landTouch).putFloat("landPos", landPos).putInt("landSwipe", landSwipe)
             .putFloat("panelHeight", panelHeight).putString("anim", anim).putInt("animMs", animMs).putInt("cols", cols).putInt("iconSize", iconSize)
             .putString("iconShape", iconShape).putString("iconPack", iconPack).putBoolean("themedIcons", themedIcons).putBoolean("labels", labels)
             .putInt("labelSize", labelSize).putInt("labelLines", labelLines).putInt("spacing", spacing)
