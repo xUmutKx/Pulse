@@ -23,7 +23,7 @@ private val NAME_EN = mapOf(
 )
 private val NOTE_EN = mapOf(
     "gf" to "All airlines, no commission", "enuygun" to "May add a service fee", "pgs" to "Student / promo with your account", "kiwi" to "Its own connection guarantee",
-    "wizz" to "Wizz routes only", "ryan" to "Ryanair routes only", "thy" to "Student fare with your account", "obilet" to "Lists today's departures", "flix" to "Abroad",
+    "wizz" to "Wizz routes only", "ryan" to "Ryanair routes only", "thy" to "Student fare with your account", "obilet" to "Lists today's departures", "flix" to "Abroad", "tcdd" to "High-speed and main line trains",
     "hostelworld" to "Hostels, female dorms", "etstur" to "In Turkey", "jolly" to "In Turkey", "otelz" to "In Turkey", "tatilsepeti" to "In Turkey"
 )
 
@@ -137,6 +137,7 @@ object Sources {
         Source("metro", "Metro Turizm", Mode.BUS, -1, true) { _ -> "https://www.metroturizm.com.tr/" },
         Source("varan", "Varan", Mode.BUS, -1, true) { _ -> "https://www.varan.com.tr/" },
         Source("flix", "FlixBus", Mode.BUS, -1, true, "Yurt dışı") { _ -> "https://www.flixbus.com.tr/" },
+        Source("tcdd", "TCDD", Mode.BUS, -1, true, "YHT ve ana hat trenleri") { q -> Rail.link(q) ?: Rail.HOME },
 
         // ---------------- HOTEL ----------------
         Source("booking", "Booking.com", Mode.HOTEL, 0, true) { q ->

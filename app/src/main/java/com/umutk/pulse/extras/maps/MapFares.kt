@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
+import com.umutk.pulse.extras.rotabul.Places
+import com.umutk.pulse.extras.rotabul.Rail
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,7 +64,7 @@ internal object Fares {
     private var read = false
     private var cityOn by mutableStateOf(false); private var farOn by mutableStateOf(true)
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences("maps", Context.MODE_PRIVATE)
-    private fun init(c: Context) { if (!read) { read = true; cityOn = sp(c).getBoolean("fares_city", false); farOn = sp(c).getBoolean("fares_far", true) } }
+    private fun init(c: Context) { if (!read) { read = true; Rail.warm(c); cityOn = sp(c).getBoolean("fares_city", false); farOn = sp(c).getBoolean("fares_far", true) } }
     fun city(c: Context): Boolean { init(c); return cityOn }
     fun far(c: Context): Boolean { init(c); return farOn }
     fun setCity(c: Context, on: Boolean) { init(c); cityOn = on; sp(c).edit().putBoolean("fares_city", on).apply() }
@@ -106,7 +108,12 @@ internal object Fares {
         fun both(a: ClosedFloatingPointRange<Double>, o: ClosedFloatingPointRange<Double>) = e[0] in a && e[2] in a && e[1] in o && e[3] in o
         if (l.mode == "train") { if (!l.line.contains("YHT", true) && !l.headsign.contains("YHT", true) && !l.line.contains("hızlı", true)) return null
             val a = l.from.lowercase(TURKISH); val b = l.to.lowercase(TURKISH); fun at(s: String, town: String) = if (town == "istanbul") IST_HALTS.any { it in s } else town in s
-            return YHT.firstOrNull { (x, y, _) -> at(a, x) && at(b, y) || at(a, y) && at(b, x) }?.let { RideFare(it.third, null, null, "TRY", "TCDD", "17.08.2026", TCDD, note = tr("Economy", "Ekonomi")) } }
+            val page = Rail.link(e[0], e[1], e[2], e[3]) ?: TCDD
+            // what TCDD's own page last showed in Rota Bul is newer than the tariff written here
+            fun plain(s: String) = Places.norm(s)
+            fun by(s: String, town: String) = if (town == "istanbul") IST_HALTS.any { plain(it) in plain(s) } else town in plain(s)
+            Rail.fastTowns().firstOrNull { (x, y) -> by(a, x) && by(b, y) || by(a, y) && by(b, x) }?.let { (x, y) -> Rail.fast(x, y) }?.let { return RideFare(it.price, null, null, "TRY", "TCDD", it.day, page, average = 0.0) }
+            return YHT.firstOrNull { (x, y, _) -> at(a, x) && at(b, y) || at(a, y) && at(b, x) }?.let { RideFare(it.third, null, null, "TRY", "TCDD", "17.08.2026", page, note = tr("Economy", "Ekonomi")) } }
         return when {
             both(40.80..41.45, 28.30..29.40) -> when { plain(l) -> lira(CHANGES[0], "İstanbulkart", IST)
                 l.mode == "metrobus" && l.stops > 0 -> held(METROBUS.first { l.stops <= it.upTo }, METROBUS.last()); l.mode == "marmaray" && l.stops > 0 -> held(MARMARAY.first { l.stops <= it.upTo }, longest(l)); else -> null }
@@ -172,7 +179,7 @@ internal object Fares {
             RideFare(number(found?.groupValues?.get(1)), null, null, "TRY", "Enuygun", if (found == null) "" else day, url, number(found?.groupValues?.getOrNull(2)) ?: 0.0).also { synchronized(coaches) { coaches[way] = Kept(it, System.currentTimeMillis()) } } }.getOrNull() }
 
     /** Where a ride between towns is sold when its price is not known: the operator's own page. */
-    fun shop(l: Leg): String { if (!between(l)) return ""; if (l.tickets.isNotEmpty()) return l.tickets; val e = ends(l) ?: return ""; return if (l.mode == "train" && turkey(e[0], e[1]) && turkey(e[2], e[3])) TCDD else "" }
+    fun shop(l: Leg): String { if (!between(l)) return ""; if (l.tickets.isNotEmpty()) return l.tickets; val e = ends(l) ?: return ""; return if (l.mode == "train" && turkey(e[0], e[1]) && turkey(e[2], e[3])) Rail.link(e[0], e[1], e[2], e[3]) ?: TCDD else "" }
 
     fun money(v: Double, currency: String): String { val whole = v == Math.floor(v); val turkish = tr("en", "tr") == "tr"; val n = String.format(if (turkish) TURKISH else Locale.US, if (whole) "%,.0f" else "%,.2f", v)
         val s = when (currency) { "TRY" -> "₺"; "EUR" -> "€"; "USD" -> "$"; "GBP" -> "£"; "JPY" -> "¥"; else -> "" }; return if (v == 0.0) tr("Free", "Ücretsiz") else if (s.isEmpty()) "$n $currency" else s + n }
