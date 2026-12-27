@@ -74,22 +74,26 @@ internal fun ColumnScope.TripSheet(r: Route?, busy: Boolean, leaveAt: Calendar?,
     val marks = remember(all) { TripRank.marks(all.map { it.facts(leaveAt?.timeInMillis ?: it.leaves) }) }
     var open by remember(all) { mutableStateOf(all.singleOrNull()) }
     val list = rememberLazyListState(); val first = 1 + (if (options != null) 1 else 0)
-    // what was opened is brought to the top, whole
-    LaunchedEffect(open) { val i = all.indexOfFirst { it === open }; if (i >= 0 && all.size > 1) list.animateScrollToItem(first + i) }
+    // what was opened begins at its top
+    LaunchedEffect(open) { if (open != null && all.size > 1) list.scrollToItem(0) }
     LaunchedEffect(all) { if (all.size > 1 && list.firstVisibleItemIndex >= first) list.scrollToItem(0) }
+    // one way chosen out of several: it stands alone in the sheet until it is closed again
+    val alone = open != null && all.size > 1
+    androidx.activity.compose.BackHandler(alone) { open = null }
     LazyColumn(Modifier.fillMaxWidth().weight(1f).nestedScroll(scroll), list, contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { head() } }
-        if (options != null) item("options") { options() }
+        if (!alone) item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { head() } }
+        if (options != null && !alone) item("options") { options() }
         if (busy) items(3) { Box(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .06f)), contentAlignment = Alignment.Center) { if (it == 0) Text("…", color = ink.copy(alpha = .6f), fontSize = 18.sp) } }
         else if (all.isEmpty()) item("none") { if (r != null) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { other(r) }
             else Row(Modifier.fillMaxWidth().clickable { again() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("refresh", ink, 18.dp); Text(tr("No connection found", "Bağlantı bulunamadı"), color = ink.copy(alpha = .75f), fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp)) } }
         itemsIndexed(all) { i, c ->
+            if (alone && c !== open) return@itemsIndexed
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (c === r) T.accent.copy(alpha = .16f) else ink.copy(alpha = .06f))) {
-                TripRow(c, marks.getOrNull(i).orEmpty(), c === r, open === c, ink, zone) { if (c !== r) pick(c); open = if (open === c && all.size > 1) null else c }
+                TripRow(c, if (alone) emptySet() else marks.getOrNull(i).orEmpty(), c === r, open === c, ink, zone) { if (c !== r) pick(c); open = if (open === c && all.size > 1) null else c }
                 if (open === c) Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 10.dp)) { FareBlock(c, ink); TripSteps(c, ink) }
             }
         }
-        if (all.isNotEmpty()) item("fares") { FareSetting(ink) }
+        if (all.isNotEmpty() && !alone) item("fares") { FareSetting(ink) }
     }
 }
 
@@ -108,7 +112,7 @@ private fun TripRow(c: Route, best: Set<String>, on: Boolean, open: Boolean, ink
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (c.leaves > 0) Text(day(c.leaves, zone) + (if (c.about) "~" else "") + c.clock(c.leaves) + " – " + c.clock(c.arrives), color = soft, fontSize = 13.sp, maxLines = 1)
             Spacer(Modifier.width(12.dp)); MapGlyph("walk", soft, 15.dp); Spacer(Modifier.width(3.dp)); Text(MapNav.timeText(walk), color = soft, fontSize = 13.sp, maxLines = 1)
-            FareTag(c, ink); Spacer(Modifier.weight(1f)); PIcon(if (open) "up" else "down", ink.copy(alpha = .55f), 15.dp)
+            FareTag(c, ink); Spacer(Modifier.weight(1f)); PIcon(if (open) "close" else "down", ink.copy(alpha = .55f), 15.dp)
         }
         if (best.isNotEmpty()) Text(best.joinToString(" · ") { when (it) { "fast" -> tr("Fastest", "En hızlı"); "direct" -> tr("Fewest changes", "En az aktarma"); else -> tr("Least walking", "En az yürüme") } }, color = T.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }

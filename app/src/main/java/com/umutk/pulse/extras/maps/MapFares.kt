@@ -8,8 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +65,14 @@ internal object Fares {
     fun far(c: Context): Boolean { init(c); return farOn }
     fun setCity(c: Context, on: Boolean) { init(c); cityOn = on; sp(c).edit().putBoolean("fares_city", on).apply() }
     fun setFar(c: Context, on: Boolean) { init(c); farOn = on; sp(c).edit().putBoolean("fares_far", on).apply() }
+
+    /** Whose price is shown: full, student or reduced. */
+    private var card by mutableStateOf("")
+    fun who(c: Context): String { if (card.isEmpty()) card = sp(c).getString("fares_who", "full") ?: "full"; return card }
+    fun setWho(c: Context, w: String) { card = w; sp(c).edit().putString("fares_who", w).apply() }
+    fun whoName(w: String) = when (w) { "student" -> tr("Student", "Öğrenci"); "reduced" -> tr("Reduced", "İndirimli"); else -> tr("Full", "Tam") }
+    /** The price for that card; the full one where no other is known. */
+    fun mine(c: Context, f: RideFare): Double? = when (who(c)) { "student" -> f.student; "reduced" -> f.reduced; else -> null } ?: f.full
 
     // ---------------------------------------------------------------- which ride is which
     fun turkey(lat: Double, lon: Double) = lat in 35.8..42.2 && lon in 25.6..44.9
@@ -181,20 +187,19 @@ internal object Fares {
 /** The price beside a way in the list, when all of it is known. */
 @Composable
 internal fun FareTag(r: Route, ink: Color) { val c = LocalContext.current; if (!Fares.city(c) && !Fares.far(c)) return
-    val f = remember(r, Fares.city(c), Fares.far(c)) { Fares.sum(r, Fares.of(c, r)) } ?: return; val v = f.full ?: return
+    val f = remember(r, Fares.city(c), Fares.far(c)) { Fares.sum(r, Fares.of(c, r)) } ?: return; val v = Fares.mine(c, f) ?: return
     Spacer(Modifier.width(12.dp)); Text(Fares.money(v, f.currency), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 
-/** What a way costs, above its steps: each ride's prices, and all of them together when there is more than one. */
+/** What a way costs, above its steps, in one line: the total for the person's own card, or each ride's price when there is no total. */
 @Composable
 internal fun FareBlock(r: Route, ink: Color) { val c = LocalContext.current; val city = Fares.city(c); val far = Fares.far(c); if (!city && !far) return
-    val l = remember(r, city, far) { Fares.of(c, r) }; val sum = remember(l) { if (l.size > 1) Fares.sum(r, l) else null }
-    val rides = remember(r, city, far) { r.legs.filter { Fares.wanted(c, it) } }
-    val whole = l.firstOrNull { it.second.whole }?.second
+    val l = remember(r, city, far) { Fares.of(c, r) }; val sum = remember(l) { Fares.sum(r, l) }
+    val rides = remember(r, city, far) { r.legs.filter { Fares.wanted(c, it) } }; val who = Fares.who(c)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (whole != null) FareLine(null, whole, ink) else {
-            for (q in rides) { val f = l.firstOrNull { it.first === q }?.second
-                if (f != null) FareLine(q, f, ink) else if (Fares.between(q)) CoachLine(q, ink) }
-            if (sum != null) FareLine(null, sum, ink) } } }
+        val text = if (sum != null) Fares.mine(c, sum)?.let { Fares.money(it, sum.currency) } else l.filter { it.second.average == null && it.second.url.isEmpty() }.mapNotNull { (q, f) -> Fares.mine(c, f)?.let { (q.line.ifBlank { MapProviders.kindName(q.mode) }) + " " + Fares.money(it, f.currency) } }.joinToString(" + ").takeIf { it.isNotEmpty() }
+        if (text != null) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("money", ink, 18.dp); Text(Fares.whoName(who), color = ink.copy(alpha = .7f), fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 8.dp)); Text(text, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // a journey between towns keeps its own row: it opens the page it is sold on
+        for (q in rides) { val f = l.firstOrNull { it.first === q }?.second; if (f == null) { if (Fares.between(q)) CoachLine(q, ink) } else if (f.url.isNotEmpty()) FareLine(q, f, ink) } } }
 
 /** A ride between towns whose price is not in any tariff: the coaches' of today, or the page it is sold on. */
 @Composable
@@ -202,22 +207,14 @@ private fun CoachLine(l: Leg, ink: Color) { val c = LocalContext.current; var f 
     if (l.mode == "coach" || l.mode == "bus") LaunchedEffect(l) { f = Fares.coach(c, l) }
     val q = f; if (q != null) FareLine(l, q, ink) else { val u = Fares.shop(l); if (u.isNotEmpty()) FareLine(l, RideFare(null, null, null, "", l.agency, "", u), ink) } }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FareLine(l: Leg?, f: RideFare, ink: Color) { val c = LocalContext.current; val soft = ink.copy(alpha = .7f)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (f.url.isNotEmpty()) Modifier.clickable { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(f.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } else Modifier).padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (l == null) PIcon("money", ink, 18.dp) else MapGlyph(glyphOf(l.mode), ink, 18.dp)
         Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                @Composable fun one(name: String, v: Double?) { if (v != null) Row(verticalAlignment = Alignment.CenterVertically) { Text(name, color = soft, fontSize = 12.sp, maxLines = 1); Spacer(Modifier.width(4.dp)); Text(Fares.money(v, f.currency), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) } }
-                if (l == null && !f.whole) Text(tr("Total", "Toplam"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (f.average != null) { one(tr("From", "En ucuz"), f.full); one(tr("Average", "Ortalama"), f.average.takeIf { it > 0.0 }) } else { one(tr("Full", "Tam"), f.full); one(tr("Student", "Öğrenci"), f.student); one(tr("Reduced", "İndirimli"), f.reduced) }
-                if (f.full == null) Text(tr("Tickets", "Biletler"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-            // charged on the way in, given back at the machine; what stands above is the total
-            f.held?.let { h ->
-                @Composable fun taken(name: String, most: Double?, last: Double?) { if (most != null && last != null && most > last) Text("$name  " + tr("charged ", "çekilen ") + Fares.money(most, f.currency) + "  −  " + tr("refund ", "iade ") + Fares.money(most - last, f.currency) + "  =  " + Fares.money(last, f.currency), color = soft, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                taken(tr("Full", "Tam"), h.full, f.full); taken(tr("Student", "Öğrenci"), h.student, f.student); taken(tr("Reduced", "İndirimli"), h.reduced, f.reduced) }
-            val under = listOf(l?.line.orEmpty(), f.note, f.source, f.date).filter { it.isNotBlank() }.distinct().joinToString(" · "); if (under.isNotEmpty()) Text(under, color = soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val v = Fares.mine(c, f); val name = l?.line?.takeIf { it.isNotBlank() } ?: l?.agency?.takeIf { it.isNotBlank() }; if (name != null) Text(name, color = soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+                Text(if (v == null) tr("Tickets", "Biletler") else Fares.money(v, f.currency) + if (f.average != null) "+" else "", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) } }
         if (f.url.isNotEmpty()) PIcon("open", ink.copy(alpha = .6f), 16.dp) } }
 
 /** The two switches: what a ride in the city costs, what one between cities costs. */
@@ -226,6 +223,7 @@ internal fun FareRows(ink: Color) { val c = LocalContext.current
     @Composable fun row(glyph: String, name: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         MapGlyph(glyph, ink, 22.dp); Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp).weight(1f)); PSwitch(on, set) }
     row("bus", tr("City fares", "Şehir içi ücretler"), Fares.city(c)) { Fares.setCity(c, it) }
+    if (Fares.city(c) || Fares.far(c)) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { listOf("full", "student", "reduced").forEach { w -> Row(Modifier.clickable { Fares.setWho(c, w) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { com.umutk.pulse.PRadio(Fares.who(c) == w) { Fares.setWho(c, w) }; Text(Fares.whoName(w), color = ink, fontSize = 13.5.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) } } }
     row("ticket", tr("Intercity fares", "Şehirler arası ücretler"), Fares.far(c)) { Fares.setFar(c, it) }
     FuelSwitch(ink) }
 

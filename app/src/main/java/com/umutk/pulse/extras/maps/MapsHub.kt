@@ -1109,6 +1109,8 @@ private fun MapsHubBody(back: () -> Unit) {
                 Text(tr("You have arrived", "Vardınız"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
                 Text(tr("OK", "Tamam"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White).clickable { arrived = false }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
+            // by public transport: "on this one?" at the stop, then the ride itself
+            RideWatch(route, navigating, me, ink, glass, shape) { route?.let { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) } } }
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape, lanesTick) { i -> stepIdx = i; spoken = 2 }
                 NavStopsRow(stops, place, amoled, { i -> stops.add(0, stops.removeAt(i)); place?.let { routeTo(it) } }) { i -> stops.removeAt(i); place?.let { routeTo(it) } }
@@ -1505,15 +1507,18 @@ private fun MapsHubBody(back: () -> Unit) {
                 // the sheet follows the finger on its bar and rests at one of the three heights; a transit plan keeps exactly that height, whatever its lists hold
                 var pull by remember(p) { mutableStateOf(0f) }
                 val steady = going && profile == "transit"
-                val sheetH = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> if (going) 0.92f else 0.86f }).dp - with(LocalDensity.current) { pull.toDp() }
-                val sheetNow by androidx.compose.animation.core.animateDpAsState(sheetH.coerceIn(120.dp, (screenH * (if (going) .92f else .9f)).dp), if (pull != 0f) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "sheet")
+                // a way by public transport never covers more than 45 % of the screen: the map with the way is what is looked at, its steps scroll inside
+                val part: (Int) -> Float = { t -> if (steady) (if (t == 0) .25f else .45f) else when (t) { 0 -> if (going) .3f else .47f; 1 -> if (going) .45f else .66f; else -> if (going) .92f else .86f } }
+                val most = if (steady) 1 else 2
+                val sheetH = (screenH * part(tall)).dp - with(LocalDensity.current) { pull.toDp() }
+                val sheetNow by androidx.compose.animation.core.animateDpAsState(sheetH.coerceIn(120.dp, (screenH * (if (steady) .45f else if (going) .92f else .9f)).dp), if (pull != 0f) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "sheet")
                 Column(Modifier.fillMaxWidth().then(if (steady) Modifier.height(sheetNow) else Modifier.heightIn(max = sheetNow)).clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {
+                    Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % (most + 1) }.pointerInput(p, steady) {
                         var dy = 0f
                         detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragCancel = { pull = 0f }, onDragEnd = {
                             pull = 0f
-                            if (dy < -30) tall = minOf(2, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { if (going) endRoute() else { place = null; route = null } } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
+                            if (dy < -30) tall = minOf(most, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { if (going) endRoute() else { place = null; route = null } } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
                         }) { c, d -> c.consume(); dy += d; pull = dy }
                     }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
@@ -1533,9 +1538,9 @@ private fun MapsHubBody(back: () -> Unit) {
                                 }
                             }
                             if (r != null) Box(Modifier.size(40.dp).clickable {
-                                val part = 1f - (when (tall) { 0 -> .47f; 1 -> .58f; else -> .92f }); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList(); val tint = T.accent.toArgb()
+                                val seen = 1f - part(tall); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList(); val tint = T.accent.toArgb()
                                 val link = "https://www.google.com/maps/dir/?api=1&destination=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
-                                fun go(b: android.graphics.Bitmap?) { scope.launch { val pic = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { MapShare.picture(b, if (tall == 2) .42f else part, r, start, on, p, tint) }.getOrNull() }; if (pic != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapShare.send(ctx, pic, p.name + "\n" + link) } } }
+                                fun go(b: android.graphics.Bitmap?) { scope.launch { val pic = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { MapShare.picture(b, if (tall == 2) .42f else seen, r, start, on, p, tint) }.getOrNull() }; if (pic != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapShare.send(ctx, pic, p.name + "\n" + link) } } }
                                 val m = map; if (m == null) go(null) else runCatching { m.snapshot { shot -> go(shot) } }.onFailure { go(null) }
                             }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
                             // when it leaves, what is kept off
@@ -1556,9 +1561,9 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (steady) {
                         // public transport: everything in one scrolling sheet, which the finger also pulls up and down
                         val full = with(LocalDensity.current) { screenH.dp.toPx() }; val tallNow by androidx.compose.runtime.rememberUpdatedState(tall)
-                        val finger = remember(p, full) { SheetScroll({ (full * (.92f - when (tallNow) { 0 -> .47f; 1 -> .58f; else -> .92f }) + pull).coerceAtLeast(0f) }, { pull }, { pull += it }) {
-                            val far = 110 * dens; tall = if (pull < -12 * dens) minOf(2, tall + if (pull < -far) 2 else 1) else if (pull > 12 * dens) maxOf(0, tall - if (pull > far) 2 else 1) else tall; pull = 0f } }
-                        TripSheet(r, busy, leaveAt, zone, ink, finger, again = { routeTo(p) }, pick = { route = it; map?.let { m -> val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .58f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(stops.size, 3) * 44 * dens).toInt(), pad, below), 700) } } },
+                        val finger = remember(p, full) { SheetScroll({ (full * (.45f - part(tallNow)) + pull).coerceAtLeast(0f) }, { pull }, { pull += it }) {
+                            val far = 110 * dens; tall = if (pull < -12 * dens) minOf(1, tall + 1) else if (pull > 12 * dens) maxOf(0, tall - if (pull > far) 2 else 1) else tall; pull = 0f } }
+                        TripSheet(r, busy, leaveAt, zone, ink, finger, again = { routeTo(p) }, pick = { route = it; map?.let { m -> val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .45f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(stops.size, 3) * 44 * dens).toInt(), pad, below), 700) } } },
                             options = null, other = { RouteHeights.Card(it, ink, T.accent); RouteSteps(it, ink) }, head = ways)
                     } else {
                     if (going) ways() else {
