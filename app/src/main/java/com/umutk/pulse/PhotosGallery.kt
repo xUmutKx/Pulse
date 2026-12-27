@@ -108,6 +108,7 @@ internal object PhotosPrefs {
     var tiles by mutableStateOf("flat")        // the grid's tiles: flat (thin gaps) | spaced | round | mosaic (some twice as wide)
     var albumView by mutableStateOf("two")     // albums: two | three in a row | list
     var albumSort by mutableStateOf("new")     // albums: new (latest picture first) | name | count
+    var smart by mutableStateOf(true)          // smart search is on by itself: its recogniser is fetched on a free network (off once the person has removed it)
     private fun sp(c: Context) = ownPrefs(c, "photos_prefs") { it.startsWith("ph_") }
     fun load(c: Context) {
         val p = sp(c)
@@ -121,7 +122,7 @@ internal object PhotosPrefs {
         liveAuto = p.getBoolean("ph_liveauto", false); zoomLevel = p.getFloat("ph_zoom", 2.5f); confirmDelete = p.getBoolean("ph_confirm", true)
         keepOn = p.getBoolean("ph_keepon", false); exifDefault = p.getBoolean("ph_exif", false)
         videoInPulse = p.getBoolean("ph_videoin", true); mergeAlbums = p.getBoolean("ph_merge", true); swipeInfo = p.getBoolean("ph_swipeinfo", true)
-        codes = p.getBoolean("ph_codes", true); tiles = p.getString("ph_tiles", "flat") ?: "flat"; albumView = p.getString("ph_albumview", "two") ?: "two"; albumSort = p.getString("ph_albumsort", "new") ?: "new"
+        codes = p.getBoolean("ph_codes", true); smart = p.getBoolean("ph_smart", true); tiles = p.getString("ph_tiles", "flat") ?: "flat"; albumView = p.getString("ph_albumview", "two") ?: "two"; albumSort = p.getString("ph_albumsort", "new") ?: "new"
     }
     fun save(c: Context) {
         sp(c).edit().putString("ph_look", look).putBoolean("ph_amoled", amoled).putString("ph_lang", lang).putBoolean("ph_dynamic", dynamic)
@@ -130,7 +131,7 @@ internal object PhotosPrefs {
             .putString("ph_sort", sortBy).putBoolean("ph_asc", sortAsc).putString("ph_group", group).putInt("ph_slide", slideSec).putBoolean("ph_film", filmstrip)
             .putBoolean("ph_loop", loopVideos).putBoolean("ph_liveauto", liveAuto).putFloat("ph_zoom", zoomLevel).putBoolean("ph_confirm", confirmDelete)
             .putBoolean("ph_keepon", keepOn).putBoolean("ph_exif", exifDefault).putBoolean("ph_videoin", videoInPulse).putBoolean("ph_merge", mergeAlbums).putBoolean("ph_swipeinfo", swipeInfo)
-            .putBoolean("ph_codes", codes).putString("ph_tiles", tiles).putString("ph_albumview", albumView).putString("ph_albumsort", albumSort).apply()
+            .putBoolean("ph_codes", codes).putBoolean("ph_smart", smart).putString("ph_tiles", tiles).putString("ph_albumview", albumView).putString("ph_albumsort", albumSort).apply()
     }
     /** Pushes the choices into the app-wide look; called at start and after every change. */
     fun apply() {
@@ -284,7 +285,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     }
     LaunchedEffect(ok, PhotosPrefs.tick, PhotosPrefs.showVideos) { if (ok) { val l = withContext(Dispatchers.IO) { queryPhotos(ctx).also { if (it.isNotEmpty()) { PhotosCache.list = it; PhotosCache.save(ctx, it) } } }; PhotosPrefs.sync(ctx, l); if (!PhotosCache.same(all, l)) all = l } }
 
-    LaunchedEffect(all) { all?.let { if (it.isNotEmpty()) PhotoIndex.start(ctx, it) } }
+    LaunchedEffect(all) { all?.let { if (it.isNotEmpty()) { PhotoIndex.start(ctx, it); withContext(Dispatchers.IO) { PhotoIndex.auto(ctx, it) } } } }
     var tab by rememberSaveable { mutableIntStateOf(PhotosPrefs.startTab) }
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -300,7 +301,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     val cols = PhotosPrefs.cols
 
     val src = all ?: emptyList()
-    val base = remember(all, PhotosPrefs.sortBy, PhotosPrefs.sortAsc, PhotosPrefs.showHidden, PhotosPrefs.hiddenAlbums) { arrangePhotos(src) }
+    val base = remember(all, PhotosPrefs.sortBy, PhotosPrefs.sortAsc, PhotosPrefs.showHidden, PhotosPrefs.hiddenAlbums, PhotosPrefs.mergeAlbums) { arrangePhotos(src) }
     val loc = if (Opt.lang == "tr" || (Opt.lang == "auto" && Locale.getDefault().language == "tr")) Locale("tr") else Locale.ENGLISH
     val fmtDay = remember(loc) { SimpleDateFormat("EEE, d MMM yyyy", loc) }
     val fmtMon = remember(loc) { SimpleDateFormat("MMMM yyyy", loc) }
@@ -534,12 +535,12 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             }
         }
         // floating bottom tabs (icons only)
-        if (sel.isEmpty() && !results && !settings) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).height(60.dp).clip(RoundedCornerShape(30.dp))
+        if (sel.isEmpty() && !results && !settings) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).heightIn(min = 60.dp).clip(RoundedCornerShape(30.dp))
             .background(T.panel).border(1.dp, T.line, RoundedCornerShape(30.dp)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             // (Albums is a folder: the photos and albums pictures of Material are nearly the same)
             listOf(Icons.Outlined.PhotoLibrary to tr("Pictures", "Resimler"), Icons.Outlined.Folder to tr("Albums", "Albümler"), Icons.Outlined.FavoriteBorder to tr("Favorites", "Favoriler"), Icons.Outlined.Slideshow to tr("Stories", "Hikâyeler")).forEachIndexed { i, (ic, name) ->
                 val on = tab == i
-                Column(Modifier.padding(horizontal = 3.dp).width(74.dp).height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Look.accent.copy(alpha = .22f) else Color.Transparent)
+                Column(Modifier.padding(horizontal = 3.dp).width(74.dp).heightIn(min = 50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Look.accent.copy(alpha = .22f) else Color.Transparent)
                     .clickable { tab = i; album = null }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     LIc(ic, if (on) T.text else T.sub, 21.dp)
                     Text(name, color = if (on) T.text else T.sub, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
@@ -651,8 +652,8 @@ private fun PhotosSettings(onClose: () -> Unit) {
                 LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PhotoIndex.hasModel(ctx) } }
                 when {
                     aiGetting -> SetRow(ic(Icons.Outlined.Download), tr("Downloading…", "İndiriliyor…"), "5 MB")
-                    aiReady == true -> SetRow(ic(Icons.Outlined.Delete), tr("Remove smart search", "Akıllı aramayı kaldır"), "5 MB", { PhotoIndex.remove(ctx) })
-                    else -> SetRow(ic(Icons.Outlined.Download), tr("Download smart search", "Akıllı aramayı indir"), "5 MB", { (PhotosCache.list ?: PhotosCache.load(ctx))?.let { PhotoIndex.fetch(ctx, it) } })
+                    aiReady == true -> SetRow(ic(Icons.Outlined.Delete), tr("Remove smart search", "Akıllı aramayı kaldır"), "5 MB", { PhotosPrefs.smart = false; PhotosPrefs.save(ctx); PhotoIndex.remove(ctx) })
+                    else -> SetRow(ic(Icons.Outlined.Download), tr("Download smart search", "Akıllı aramayı indir"), "5 MB", { PhotosPrefs.smart = true; PhotosPrefs.save(ctx); (PhotosCache.list ?: PhotosCache.load(ctx))?.let { PhotoIndex.fetch(ctx, it) } })
                 }
             }
             GallerySection(tr("Viewer", "Görüntüleyici"), ic(Icons.Outlined.Image)) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -120,7 +121,7 @@ internal fun PhotoTimeline(items: List<Ph>, span: Int, loc: Locale, scrollTo: Lo
 @Composable
 internal fun PhotoSpanBar(span: Int, onSpan: (Int) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(if (T.material) 20.dp else T.radius.coerceAtLeast(4.dp))
-    Row(modifier.height(40.dp).clip(shape).background(T.panel).border(1.dp, T.line, shape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 40.dp).clip(shape).background(T.panel).border(1.dp, T.line, shape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
         listOf(tr("Years", "Yıllar"), tr("Months", "Aylar"), tr("Days", "Günler"), tr("All", "Tümü")).forEachIndexed { i, n ->
             val on = i == span
             Box(Modifier.clip(shape).background(if (on) Look.accent.copy(alpha = .25f) else Color.Transparent).clickable { onSpan(i) }.padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {

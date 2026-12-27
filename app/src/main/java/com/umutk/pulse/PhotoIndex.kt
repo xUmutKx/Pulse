@@ -133,7 +133,15 @@ internal object PhotoIndex {
 
     fun hasModel(ctx: Context): Boolean = modelFile(ctx).let { it.isFile && it.length() > 1_000_000 }.also { modelReady.value = it }
 
-    /** Fetches the recogniser (only when the person asks for it), then reads the pictures of [list]. */
+    /** Smart search is on by itself: the recogniser is fetched without being asked for, on a network that costs nothing, unless the person has removed it. */
+    fun auto(ctx: Context, list: List<Ph>) {
+        if (!PhotosPrefs.smart || fetchFailed.value || hasModel(ctx)) return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return
+        if (runCatching { cm.isActiveNetworkMetered }.getOrDefault(true)) return
+        fetch(ctx, list)
+    }
+
+    /** Fetches the recogniser, then reads the pictures of [list]. */
     fun fetch(ctx: Context, list: List<Ph>) {
         val app = ctx.applicationContext
         if (fetching.value) return
@@ -154,7 +162,7 @@ internal object PhotoIndex {
         }
     }
 
-    // the recogniser (5 MB) is not inside the app: it is fetched once, when the person asks for smart search, from Google's MediaPipe models (checked by its SHA-256)
+    // the recogniser (5 MB) is not inside the app: it is fetched once from Google's MediaPipe models (checked by its SHA-256)
     private const val MODEL_URL = "https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite"
     private const val MODEL_SHA = "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16"
     private fun modelFile(ctx: Context) = File(ctx.filesDir, "photoai/efficientnet_lite0_int8.tflite")
