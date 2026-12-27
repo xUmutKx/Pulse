@@ -360,6 +360,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("bolt", tr("Routines", "Rutinler"), listOf(
+        tr("New app: does things on its own by time, place, app, notification, battery and more.", "Yeni uygulama: saat, yer, uygulama, bildirim, pil ve daha fazlasına göre kendisi iş yapıyor."),
+        tr("71 ready routines in its store.", "Mağazasında 71 hazır rutin."),
+    )),
     Triple("music", "YTXTube", listOf(
         tr("Downloads work again and at full speed.", "İndirmeler yeniden ve tam hızda çalışıyor."),
         tr("They go on in the background and carry on after a cut.", "Arka planda sürüyor, kesilirse kaldığı yerden devam ediyor."),
@@ -374,11 +378,23 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("High-speed train fares follow the last price seen at TCDD.", "YHT ücreti TCDD'de en son görülen fiyatı izliyor."),
+        tr("Public transport: a smaller panel, the chosen way alone, one fare line for your card.", "Toplu taşıma: küçük panel, yalnız seçilen yol, kartına göre tek satır ücret."),
+        tr("On the bus or metro: its number, the next stop and what the card was charged.", "Otobüste, metroda: numarası, sonraki durak ve karttan çekilen ücret."),
+        tr("A tap opens a place, holding a stop or a name shows the way.", "Dokununca yer açılıyor, durağa ya da ada basılı tutunca yol."),
+        tr("The voice has its own language.", "Seslendirmenin kendi dili var."),
+        tr("Street game: opens sooner, in a process and memory of its own.", "Sokak oyunu: daha çabuk açılıyor, kendi süreci ve belleği var."),
         tr("Street game: missions on foot, friends who talk, passers-by to ask.", "Sokak oyunu: yürüyerek görevler, konuşan arkadaşlar, yol sorulan insanlar."),
     )),
     Triple("search", tr("Circle to Search", "Çevrele ve ara"), listOf(
         tr("Opens more surely when the system refuses a screenshot.", "Sistem ekran görüntüsünü reddedince de açılıyor."),
         tr("Results appear as each source answers.", "Sonuçlar geldikçe görünüyor."),
+    )),
+    Triple("clock", tr("Clock", "Saat"), listOf(
+        tr("One alarm can ring at any interval between two times and say its label.", "Tek alarm iki saat arasında istediğin aralıkla çalıp etiketini okuyor."),
+    )),
+    Triple("delete", "Debloat", listOf(
+        tr("Right sizes, left-over data too.", "Doğru boyutlar, kalan veriler de."),
+        tr("The factory version asks first and says what it frees.", "Fabrika sürümü önce soruyor, ne kadar boşalacağını söylüyor."),
     )),
 )
 
