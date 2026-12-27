@@ -136,7 +136,7 @@ private fun measureNow(ctx: Context): List<AppEntry> {
             if ((a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 && hidden.size < 30) hidden += a
             continue
         }
-        out += AppEntry(a.packageName, label(a), maxOf(if (st != null) st.appBytes + st.dataBytes + st.cacheBytes else 0L, apkBytes(a)), false, (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
+        out += AppEntry(a.packageName, label(a), maxOf(if (st != null) st.appBytes + st.dataBytes else 0L, apkBytes(a)), false, (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
     }
     // games hidden in Game Hub that the package list does not return at all: counted too, by their folders
     val known = out.map { it.pkg }.toSet() + hidden.map { it.packageName }

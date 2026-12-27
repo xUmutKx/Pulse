@@ -1507,7 +1507,7 @@ private fun appSize(c: Context, pkg: String): Long {
     if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
         val ssm = c.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
         val st = ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
-        best = maxOf(best, st.appBytes + st.dataBytes + st.cacheBytes)
+        best = maxOf(best, st.appBytes + st.dataBytes)
     }
     // root or Shizuku: the folders of the game, hidden or not (program, data, the OBB and the media folder)
     if (Privilege.mode != Privilege.Mode.None) runCatching {

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -257,22 +258,39 @@ private fun toFactory(ctx: Context, pkg: String): String? {
  * [toFactory] for any app, removed ones too, and each stays as it was: Android takes the updates only off an app that is installed, so a removed one is put back for a moment
  * and removed again at once when the direct way is refused. Null when it worked.
  */
-private fun factoryOf(ctx: Context, pkg: String): String? {
+private fun factoryOf(ctx: Context, pkg: String, wipe: Boolean = false): String? {
     fun there() = runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_INSTALLED != 0 }.getOrDefault(false)
     val was = there(); var err = toFactory(ctx, pkg)
+    // the data a removed app left behind goes when it is there for a moment and removed whole
+    if (!was && wipe && err == null) priv("cmd package install-existing --user 0 $pkg")
     if (!was) {
         if (err != null) { priv("cmd package install-existing --user 0 $pkg"); err = toFactory(ctx, pkg) }
-        if (there()) { val out = priv("pm uninstall -k --user 0 $pkg"); if (there()) err = out.trim().take(120).ifEmpty { tr("Not removed again", "Yeniden kaldırılamadı") } }
+        if (there()) { val out = priv("pm uninstall ${if (wipe) "" else "-k "}--user 0 $pkg"); if (there()) err = out.trim().take(120).ifEmpty { tr("Not removed again", "Yeniden kaldırılamadı") } }
     }
     return err
 }
 
-/** The files of an app, removed or not: all of them, and the part that is an update over the version the phone came with. */
-private fun filesOf(ctx: Context, pkg: String): Pair<Long, Long> = runCatching {
-    val ai = ctx.packageManager.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
-    val all = (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { File(it).length() }
-    all to if (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) all else 0L
-}.getOrDefault(0L to 0L)
+/** What a removed app still takes: the copy it came with (in the phone's system, never free again), the update over it, and the data it left. */
+private class GoneSize(val system: Long, val update: Long, val data: Long) { val free get() = update + data }
+
+/**
+ * The sizes of [pkgs], read with one command: the update's whole folder (with its libraries and compiled code, which are often larger than the app file) and the data left behind.
+ * Without root only the app's files can be read.
+ */
+private fun goneSizes(ctx: Context, pkgs: List<String>): Map<String, GoneSize> {
+    if (pkgs.isEmpty()) return emptyMap()
+    val pm = ctx.packageManager; val out = HashMap<String, GoneSize>(); val dirs = HashMap<String, String>()
+    for (pkg in pkgs) { val ai = runCatching { pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES) }.getOrNull() ?: continue
+        val files = (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { File(it).length() }; val own = ai.sourceDir.orEmpty().startsWith("/data/")
+        if (own) dirs[pkg] = File(ai.sourceDir).parent.orEmpty(); out[pkg] = if (own) GoneSize(0L, files, 0L) else GoneSize(files, 0L, 0L) }
+    val ask = pkgs.filter { it in out && PKG_NAME.matches(it) }
+    for (part in ask.chunked(60)) { val said = runCatching { priv(part.joinToString("; ") { p -> val d = dirs[p]?.takeIf { "'" !in it }
+            (if (d != null) "echo \"u $p \$(du -sk '$d' 2>/dev/null | cut -f1)\"; " else "") + "echo \"d $p \$(du -sk /data/user/0/$p /data/user_de/0/$p /data/media/0/Android/data/$p /data/media/0/Android/obb/$p 2>/dev/null | cut -f1 | tr '\\n' ' ')\"" }) }.getOrDefault("")
+        for (l in said.lines()) { val w = l.trim().split(' ').filter { it.isNotEmpty() }; if (w.size < 3) continue; val g = out[w[1]] ?: continue; val n = w.drop(2).sumOf { it.toLongOrNull() ?: 0L } * 1024
+            // (an empty folder of a few kilobytes is nothing left)
+            if (w[0] == "u" && n > 0) out[w[1]] = GoneSize(g.system, n, g.data) else if (w[0] == "d" && n > 64 * 1024) out[w[1]] = GoneSize(g.system, g.update, n) } }
+    return out
+}
 
 /** Removes [pkg] for this user. A system app keeps its data (unless it goes back to the factory version first); a downloaded one leaves with it. Null when it worked. */
 private fun removeOne(ctx: Context, pkg: String, system: Boolean, factory: Boolean): String? {
@@ -363,7 +381,6 @@ fun DebloatScreen(onBack: () -> Unit) {
     // the ticked ones of the reinstall list
     var back by remember { mutableStateOf<Set<String>>(emptySet()) }
     var askBack by remember { mutableStateOf(false) }
-    var askFactory by remember { mutableStateOf(false) }
     var factory by remember { mutableStateOf(false) }
     val opt = remember { ctx.getSharedPreferences("p", Context.MODE_PRIVATE) }
     var allowUnsafe by remember { mutableStateOf(opt.getBoolean("debloat_unsafe", false)) }
@@ -447,22 +464,24 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
     fun act(pkg: String, restore: Boolean) = operate(listOf(pkg), restore)
     // the removed apps: their size, how much of it is an update, and their order (the biggest first)
-    val goneSize = remember { androidx.compose.runtime.mutableStateMapOf<String, Pair<Long, Long>>() }
+    val goneSize = remember { androidx.compose.runtime.mutableStateMapOf<String, GoneSize>() }
     var backBy by remember { mutableStateOf(opt.getString("debloat_back_by", "size") ?: "size") }
     var backDown by remember { mutableStateOf(opt.getBoolean("debloat_back_down", true)) }
-    LaunchedEffect(tab, removedShown) { if (tab == "reinstall") { val m = withContext(Dispatchers.IO) { removedShown.filter { it !in goneSize }.associateWith { filesOf(ctx, it) } }; goneSize.putAll(m) } }
+    LaunchedEffect(tab, removedShown) { if (tab == "reinstall") { val m = withContext(Dispatchers.IO) { goneSizes(ctx, removedShown.filter { it !in goneSize }) }; goneSize.putAll(m) } }
     /** The apps go back to the version the phone came with, one after another; a removed one stays removed. */
-    fun factoryAll(asked: List<String>) {
-        val pkgs = asked.filter { it in updated }
+    fun factoryAll(asked: List<String>, wipe: Boolean) {
+        val pkgs = asked.filter { it in updated || wipe && it in removedShown && (goneSize[it]?.data ?: 0L) > 0 }
         if (pkgs.isEmpty()) { note = tr("Already the factory version", "Zaten fabrika sürümü"); return }
         guarded {
             busy = true
             scope.launch {
                 var done = 0; var last = ""; var freed = 0L
                 pkgs.forEachIndexed { i, pkg ->
-                    note = "${i + 1}/${pkgs.size}  ${labels[pkg] ?: pkg}"
-                    val err = withContext(Dispatchers.IO) { val had = filesOf(ctx, pkg).second; factoryOf(ctx, pkg).also { if (it == null) freed += had } }
-                    if (err == null) { done++; goneSize[pkg] = withContext(Dispatchers.IO) { filesOf(ctx, pkg) }; sizes.remove(pkg) } else last = (labels[pkg] ?: pkg) + ": " + err
+                    note = "${i + 1}/${pkgs.size}  ${labels[pkg] ?: pkg}"; val out = pkg in removedShown
+                    val err = withContext(Dispatchers.IO) { val had = goneSizes(ctx, listOf(pkg))[pkg]; val e = factoryOf(ctx, pkg, wipe && out); val now = goneSizes(ctx, listOf(pkg))[pkg]
+                        if (had != null && now != null) freed += (had.free - now.free).coerceAtLeast(0L); if (now != null) withContext(Dispatchers.Main) { goneSize[pkg] = now }; e }
+                    if (err == null) done++ else last = (labels[pkg] ?: pkg) + ": " + err
+                    sizes.remove(pkg)
                 }
                 data = withContext(Dispatchers.IO) { warmDebloat(ctx); debloatData }
                 installed = withContext(Dispatchers.IO) { installedPkgs() }
@@ -471,16 +490,27 @@ fun DebloatScreen(onBack: () -> Unit) {
             }
         }
     }
-    fun factoryOnly(pkg: String) = guarded {
-        busy = true
-        scope.launch {
-            val before = sizes[pkg] ?: 0L
-            val err = withContext(Dispatchers.IO) { toFactory(ctx, pkg) }
-            val now = withContext(Dispatchers.IO) { warmDebloat(ctx); appSizeOf(ctx, pkg) }
-            data = debloatData; sizes[pkg] = now
-            note = err ?: ((labels[pkg] ?: pkg) + ": " + tr("factory version", "fabrika sürümü") + if (before > now) " · " + sizeText(before - now) + tr(" freed", " boşaldı") else "")
-            busy = false
-        }
+    // the apps asked about for the factory version, and what each gives back
+    var toReset by remember { mutableStateOf<List<String>?>(null) }
+    fun askReset(l: List<String>) { val q = l.filter { it in updated || it in removedShown && (goneSize[it]?.data ?: 0L) > 0 }; if (q.isEmpty()) note = tr("Already the factory version", "Zaten fabrika sürümü") else toReset = q }
+    toReset?.let { l ->
+        var wipe by remember(l) { mutableStateOf(false) }
+        LaunchedEffect(l) { val m = withContext(Dispatchers.IO) { goneSizes(ctx, l) }; goneSize.putAll(m) }
+        val rows = l.sortedByDescending { goneSize[it]?.update ?: 0L }; val left = l.filter { it in removedShown }.sumOf { goneSize[it]?.data ?: 0L }
+        WinAlert(
+            onDismissRequest = { toReset = null },
+            title = { Text(if (l.size == 1) (labels[l[0]] ?: l[0]) + ": " + tr("factory version?", "fabrika sürümüne dönsün mü?") else tr("${l.size} apps to the factory version?", "${l.size} uygulama fabrika sürümüne dönsün mü?"), color = T.text) },
+            text = { Column {
+                Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) { rows.forEach { p -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(p, 24.dp); Text(labels[p] ?: p, Modifier.weight(1f).padding(horizontal = 10.dp), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    val n = (goneSize[p]?.update ?: 0L) + if (wipe && p in removedShown) goneSize[p]?.data ?: 0L else 0L; Text(if (n > 0) sizeText(n) else "-", color = T.sub, fontSize = 12.sp) } } }
+                if (left > 0) Row(Modifier.fillMaxWidth().clickable { wipe = !wipe }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { PCheck(wipe, { wipe = it }); Spacer(Modifier.width(10.dp))
+                    Text(tr("Left-over data too", "Kalan veriler de silinsin"), Modifier.weight(1f), color = T.text, fontSize = 13.sp); Text(sizeText(left), color = T.sub, fontSize = 12.sp) }
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(tr("Frees", "Boşalacak"), Modifier.weight(1f), color = T.text, fontSize = 14.sp); Text(sizeText(l.sumOf { goneSize[it]?.update ?: 0L } + if (wipe) left else 0L), color = T.accent, fontSize = 14.sp) }
+            } },
+            confirmButton = { PButton(tr("Factory version", "Fabrika sürümü")) { toReset = null; factoryAll(l, wipe) } },
+            dismissButton = { PButton(tr("Cancel", "Vazgeç")) { toReset = null } },
+        )
     }
 
     // every app pm says is installed for this user; the chips pick which ones show
@@ -545,7 +575,7 @@ fun DebloatScreen(onBack: () -> Unit) {
                 else PButton(tr("Uninstall", "Kaldır"), danger = true) { detail = null; factory = false; if (u != 0) askSecure = listOf(u to pkg) else ask = pkg }
             },
             dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (pkg in updated && detailUser == 0) PButton(tr("Factory version", "Fabrika sürümü")) { detail = null; factoryOnly(pkg) }
+                if (pkg in updated && detailUser == 0) PButton(tr("Factory version", "Fabrika sürümü")) { detail = null; askReset(listOf(pkg)) }
                 PButton(tr("Close", "Kapat")) { detail = null }
             } },
         )
@@ -573,15 +603,6 @@ fun DebloatScreen(onBack: () -> Unit) {
         confirmButton = { PButton(tr("Reinstall", "Geri yükle")) { askBack = false; operate(back.toList(), true) } },
         dismissButton = { PButton(tr("Cancel", "Vazgeç")) { askBack = false } },
     )
-    if (askFactory) { val l = picked.filter { it in updated }
-        WinAlert(
-            onDismissRequest = { askFactory = false },
-            title = { Text(tr("${l.size} apps to the factory version?", "${l.size} uygulama fabrika sürümüne dönsün mü?"), color = T.text) },
-            text = { Text(l.joinToString("\n") { labels[it] ?: it }.take(600), color = T.sub, fontSize = 13.sp) },
-            confirmButton = { PButton(tr("Factory version", "Fabrika sürümü")) { askFactory = false; factoryAll(l) } },
-            dismissButton = { PButton(tr("Cancel", "Vazgeç")) { askFactory = false } },
-        )
-    }
     if (setOpen) WinAlert(
         onDismissRequest = { setOpen = false },
         title = { Text(tr("Settings", "Ayarlar"), color = T.text) },
@@ -851,7 +872,7 @@ fun DebloatScreen(onBack: () -> Unit) {
                 PChip(backDown, if (backDown) "↓" else "↑") { backDown = !backDown; opt.edit().putBoolean("debloat_back_down", backDown).apply() }
             } }
             val shown = removedShown.filter { matchesQuery(it, labels, query) }.let { l -> val name = { p: String -> labels[p]?.lowercase() ?: p }
-                when (backBy) { "name" -> l.sortedBy(name); "date" -> l; "update" -> l.sortedWith(compareBy<String>({ goneSize[it]?.second ?: 0L }, { goneSize[it]?.first ?: 0L })); else -> l.sortedBy { goneSize[it]?.first ?: 0L } } }.let { if (backDown) it.reversed() else it }
+                when (backBy) { "name" -> l.sortedBy(name); "date" -> l; "update" -> l.sortedWith(compareBy<String>({ goneSize[it]?.update ?: 0L }, { goneSize[it]?.system ?: 0L })); else -> l.sortedWith(compareBy<String>({ goneSize[it]?.free ?: 0L }, { goneSize[it]?.system ?: 0L })) } }.let { if (backDown) it.reversed() else it }
             items(shown, key = { "r_$it" }) { pkg ->
                 PCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -862,14 +883,13 @@ fun DebloatScreen(onBack: () -> Unit) {
                             Text(pkg, color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 LevelBadge(safetyOf(list[pkg]?.removal.orEmpty()))
-                                val (all, more) = goneSize[pkg] ?: (0L to 0L)
-                                if (all > 0) Text(sizeText(all), color = T.text, fontSize = 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.border(1.dp, T.line, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
-                                // an update still on the phone: this much is free again with the factory version
-                                if (more > 0) Text(tr("Update", "Güncelleme"), color = T.accent, fontSize = 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.border(1.dp, T.accent, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
+                                // what can be free again: the update still on the phone and the data left behind; the copy in the phone's system only when there is neither
+                                @Composable fun Tag(t: String, c: Color, l: Color) = Text(t, color = c, fontSize = 10.sp, maxLines = 1, softWrap = false, modifier = Modifier.border(1.dp, l, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
+                                goneSize[pkg]?.let { g -> if (g.update > 0) Tag(tr("Update ", "Güncelleme ") + sizeText(g.update), T.accent, T.accent); if (g.data > 0) Tag(tr("Data ", "Veri ") + sizeText(g.data), T.text, T.line); if (g.free == 0L && g.system > 0) Tag(tr("System ", "Sistem ") + sizeText(g.system), T.sub, T.line) }
                             }
                         }
                         // held: back to the factory version, and it stays removed
-                        Box(Modifier.size(40.dp).combinedClickable(enabled = !busy, onLongClick = { factoryAll(listOf(pkg)) }) { act(pkg, true) }, contentAlignment = Alignment.Center) { BackGlyph(T.accent, 22.dp) }
+                        Box(Modifier.size(40.dp).combinedClickable(enabled = !busy, onLongClick = { askReset(listOf(pkg)) }) { act(pkg, true) }, contentAlignment = Alignment.Center) { BackGlyph(T.accent, 22.dp) }
                         PCheck(pkg in back, { back = if (pkg in back) back - pkg else back + pkg })
                     }
                 }
@@ -887,12 +907,16 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
     if (back.isNotEmpty() && tab == "reinstall") {
         val fab = Look.accent
-        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).background(fab, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).combinedClickable(enabled = !busy, onLongClick = { factoryAll(back.toList()) }) { askBack = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackGlyph(onAccent(fab), 22.dp); Spacer(Modifier.width(8.dp)); Text("${back.size}" + back.sumOf { goneSize[it]?.first ?: 0L }.let { if (it > 0) " · " + sizeText(it) else "" }, color = onAccent(fab), fontSize = 15.sp)
+        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).background(fab, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).combinedClickable(enabled = !busy, onLongClick = { askReset(back.toList()) }) { askBack = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackGlyph(onAccent(fab), 22.dp); Spacer(Modifier.width(8.dp)); Text("${back.size}" + back.sumOf { goneSize[it]?.free ?: 0L }.let { if (it > 0) " · " + sizeText(it) else "" }, color = onAccent(fab), fontSize = 15.sp)
         }
     }
+    // the ticked removed ones to the factory version, over the button that brings them back
+    if (tab == "reinstall" && back.any { it in updated || (goneSize[it]?.data ?: 0L) > 0 }) Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 76.dp).size(50.dp).background(Look.accent, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).clickable(enabled = !busy) { askReset(back.toList()) }, contentAlignment = Alignment.Center) {
+        PIcon("history", onAccent(Look.accent), 22.dp)
+    }
     // the ticked ones to the factory version without removing them, beside the bin
-    if (tab == "uninstall" && picked.any { it in updated }) Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 76.dp).size(50.dp).background(Look.accent, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).clickable(enabled = !busy) { askFactory = true }, contentAlignment = Alignment.Center) {
+    if (tab == "uninstall" && picked.any { it in updated }) Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 76.dp).size(50.dp).background(Look.accent, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).clickable(enabled = !busy) { askReset(picked.toList()) }, contentAlignment = Alignment.Center) {
         BackGlyph(onAccent(Look.accent), 22.dp)
     }
     if (picked.isNotEmpty() && tab == "uninstall") {
@@ -967,7 +991,10 @@ internal fun appSizeOf(ctx: Context, pkg: String): Long {
     if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
         val ssm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
         val st = ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
-        val n = st.appBytes + st.dataBytes + st.cacheBytes
+        // the data has the cache in it already; an app's copy in the phone's own system is not in the app's part, so it is added
+        val ai = ctx.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        val own = if (ai.sourceDir.orEmpty().startsWith("/data/")) 0L else (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { File(it).length() }
+        val n = st.appBytes + st.dataBytes + own
         if (n > 0) return n
     }
     return runCatching {

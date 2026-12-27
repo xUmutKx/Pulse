@@ -479,13 +479,19 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (hitPlace != null && st == null && !navigating && picking == null && hitPlace.detail in setOf("bus stop", "bus station", "tram stop")) {
                         place = null; route = null; follow = false; stopHold.at = MapStops.near(hitPlace.name, hitPlace.lat, hitPlace.lon, if (hitPlace.detail == "tram stop") "tram" else "bus"); return@addOnMapClickListener true }
                     if (line != null && !navigating) { place = null; route = null; follow = false; stopHold.at = null; true }
-                    // a neighbourhood's, a district's or a town's name: straight to how to go there
-                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; if (!navigating && picking == null && MapLayers.isArea(hitPlace)) askFor = hitPlace; true }
+                    // a place's, a neighbourhood's or a town's name: its card; the way there only when it is held or asked for
+                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; true }
                     // under way a building without a name tells its address
                     else if (navigating && m.cameraPosition.zoom >= 15) { scope.launch { MapNav.reverse(p.latitude, p.longitude)?.let { if (navigating) hold.peek = it } }; true } else false
                 }
             }
             m.addOnMapLongClickListener { p ->
+                // a stop, a station or a name held: how to go there
+                val at = m.projection.toScreenLocation(p); val z = m.cameraPosition.zoom
+                val held = if (navigating || measuring || picking != null) null else (if (stopHold.on) runCatching { MapStops.at(m, p, at.x, at.y, 22 * dens) }.getOrNull()?.first?.let { Place(it.name, "", it.lat, it.lon) } else null)
+                    ?: (if (rail && z >= 11) runCatching { IstRail.stationAt(m, at.x, at.y, 16 * dens) }.getOrNull()?.let { Place(it.name, "", it.lat, it.lon) } else null)
+                    ?: (if (z >= 14) MapLayers.placeAt(m, at.x, at.y, 16 * dens) else null) ?: MapLayers.areaAt(m, at.x, at.y, 12 * dens)
+                if (held != null) { railLine = null; stopHold.at = null; route = null; follow = false; place = held; askFor = held; return@addOnMapLongClickListener true }
                 scope.launch {
                     place = MapNav.reverse(p.latitude, p.longitude) ?: Place(tr("Dropped pin", "İşaretlenen yer"), "", p.latitude, p.longitude)
                     route = null
