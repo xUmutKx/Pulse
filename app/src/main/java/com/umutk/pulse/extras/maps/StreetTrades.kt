@@ -21,7 +21,7 @@ butcher|Butcher|Kasap|food|market|tile white strip|case:meat,chicken,sausage,mea
 fish|Fishmonger|Balıkçı|food|market|tile blue strip|ice:fish,prawn,fish|tilew:+shel:tin,lemon|tank:+ice:fish,fish|ice:fish,prawn|ice:fish
 bakery|Bakery|Fırın|bread|cafe|tile cream pend|case:croiss,simit,borek,cake|oven:+tilt:loaf,bagu,loaf|tilt:loaf,simit,bun+shel:jar,flour|tabl:loaf,bun,simit|tilt:loaf,bagu
 pastry|Pastry shop|Pastane|cake|cafe|chek pink pend|case:slice,cake,cookie,slice|shel:bigcake,cake+shel:choc,candy|glas:cake,slice+shel:cookie,choc|tabl:cookie,cake|tier:bigcake,cake
-baklava|Baklava|Baklavacı|cake|cafe|ston gold pend|case:baklava,borek,baklava|shel:choc,lokum,baklava|shel:lokum,honey+glas:baklava|tabl:lokum,baklava|tier:baklava
+baklava|Baklava|Baklavacı|cake|cafe|ston gold pend|case:baklava,borek,baklava|shel:choc,lokum,baklava|dine4:marble+glas:baklava|dine:marble|tier:baklava
 choco|Chocolate|Çikolatacı|gift|cafe|dark dark spot|case:choc,slice,choc|shel:choc,candy,gifts|shel:candy,choc+glas:choc,candy|tier:choc,gifts,candy|tier:choc,bigcake
 nuts|Dried fruit & nuts|Kuruyemiş|leaf|market|wood warm pend|case:nuts,lokum,nuts|jars:candy,coffeej|bins:nuts,beansb,olives+shel:candy,choc|bins:nuts,lokum,beansb|bins:nuts,spice
 spice|Herbs & spices|Aktar|leaf|market|wood brick pend|till|jars:spicej,honey,pickle|draw:spicej,honey+bins:spice,herbs|bins:spice,herbs,tealeaf,beansb|bins:spice,herbs
@@ -37,7 +37,7 @@ organic|Organic market|Organik market|leaf|market|wood green spot|till|shel:jar,
 frozen|Frozen food|Donuk gıda|cart|market|tile white strip|cash|frid:juice,feta,milk|frid:feta,milk+frid:juice,egg|free:parcel,feta,chicken+free:prawn,fish,chicken|free:chicken
 eggs|Egg & village goods|Köy ürünleri|leaf|market|wood warm pend|till|shel:egg,pickle,honey|shel:olive,flour,pickle+shel:egg,jar|tabl:egg,cheese,loaf+bins:beansb,olives|tier:egg,honey
 sweets|Sweets & candy|Şekerleme|cake|cafe|chek pink ring|case:lokum,candy,choc|jars:candy,candy|jars:candy+shel:choc,lokum|bins:lokum,candy,cookie|tier:candy,lokum
-kebab|Kebab house|Kebapçı|food|restaurant|ston warm pend|grill:|hood:+tilew:|dine4:wood+shel:pickle|dine:wood|plan:
+kebab|Kebab house|Kebapçı|food|restaurant|ston warm pend|grill:|hood:+tilew:|dine4:wood+shel:plate,jar,glass,pickle|dine:wood|plan:
 doner|Döner|Dönerci|food|restaurant|tile red strip|spit:|hood:|dine4:steel|dine:steel|post:
 pide|Pide & lahmacun|Pideci|pizza|restaurant|tile brick pend|case:pide,borek|oven:+hood:|dine4:wood|dine:wood|plan:
 kofte|Meatballs|Köfteci|food|restaurant|chek white pend|grill:|hood:+shel:pickle,plate|dine4:marble|dine:marble|plan:

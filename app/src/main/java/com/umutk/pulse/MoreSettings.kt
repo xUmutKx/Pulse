@@ -1103,8 +1103,8 @@ internal fun ExtraDefaultRow(alias: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Default app", "Varsayılan uygulama"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(if (isDef) tr("Yes", "Evet") else tr("No", "Hayır"), color = T.sub, fontSize = 13.sp)
-        Spacer(Modifier.width(10.dp))
-        PButton(tr("Make default", "Varsayılan yap")) { extraSetDefault(ctx, alias) { rev++ } }
+        // nothing to press once it is the default
+        if (!isDef) { Spacer(Modifier.width(10.dp)); PButton(tr("Make default", "Varsayılan yap")) { extraSetDefault(ctx, alias) { rev++ } } }
     }
 }
 

@@ -1691,6 +1691,7 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_ai" />
         </service>
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".CtWaService" android:process=":contacts" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.features.SongFloatService" android:exported="false" android:foregroundServiceType="microphone" />

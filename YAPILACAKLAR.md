@@ -2745,3 +2745,8 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Game Hub: 101 Okey, Pişti, Batak, Yirmi Bir, Son Kaşık, Tepsi; Klavye düzeltmesi %60; Office PDF yazı seçme; karaoke
 - 🟡 Telefonda denenmedi: hepsi
 - Açık: thearcadeshelf oyunları (izin yok, sahibinin kararı)
+
+## 2.8.48 (derlenmedi)
+- Haritalar: rota kartı üstte, gün/saat seçimi, konum atlaması düzeltildi; sokak oyununda çubuk telefonda, dans yalnız yerinde, dükkân içleri, şehir resimleri
+- Kişiler: WhatsApp fotoğrafları arka planda + seçme ekranı + yeniden kaydet, ayar grupları
+- 🟡 Telefonda denenmedi: hepsi

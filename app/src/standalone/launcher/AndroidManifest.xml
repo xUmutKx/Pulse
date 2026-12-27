@@ -60,7 +60,6 @@
         <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FramedToolActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.SaveToActivity" tools:node="remove" />
-        <activity android:name="com.umutk.pulse.extras.convert.ConvertActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.colorpick.ColorPickActivity" tools:node="remove" />
@@ -547,6 +546,7 @@
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiRunService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.CtWaService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.SongFloatService" tools:node="remove" />

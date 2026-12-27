@@ -37,6 +37,8 @@ internal object StreetDecor {
                 1 -> { face(0f, l, 0f, top * .75f, 0x6E6A6C, K.ASHLAR); face(0f, l, top * .75f, top * .75f + .12f, 0x4C494C, K.FLAT, .09f) }
                 2 -> face(0f, l, 0f, top, 0xA9533A, K.BRICK)
                 3 -> { face(0f, l, 0f, top, intArrayOf(0xC9C2B4, 0xB9B6AE, 0xD8CDB8)[s / 9 % 3], K.PLASTER); face(0f, l, top, top + .1f, 0x9A948A, K.PLASTER, .09f); graffiti(m, { a, o -> floatArrayOf(px(a, o), py(a, o)) }, l, s) }
+                // a picture of the town the whole length of the wall
+                4 -> if (l > 4.5f) { val w = min(l - .8f, 8.5f); val a = (l - w) / 2; face(0f, l, 0f, top, 0xE4DED0, K.PLASTER); StreetMurals.put(m, px(a, .06f), py(a, .06f), .3f, ux, uy, w, top - .5f, s) }
                 else -> {}
             }
             // posters pasted side by side

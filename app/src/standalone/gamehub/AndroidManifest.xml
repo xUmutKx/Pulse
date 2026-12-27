@@ -557,6 +557,7 @@
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiRunService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.CtWaService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.SongFloatService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.voice.VoiceRecService" tools:node="remove" />

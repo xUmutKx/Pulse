@@ -111,7 +111,7 @@ for i in [a[0] for a in apps]:
     for part in SRC.get(i, "").split(","):
         m = re.search(r"/extras/([a-z0-9]+)$", part)
         if m: PKG_OWNER[m.group(1)] = i
-CLASS_OWNER = {"CalendarActivity": "calendar", "ContactsActivity": "contacts", "CtCallActivity": "contacts", "CtCallService": "contacts", "ImageViewActivity": "photos", "FilesActivity": "files",
+CLASS_OWNER = {"CalendarActivity": "calendar", "ContactsActivity": "contacts", "CtCallActivity": "contacts", "CtCallService": "contacts", "CtWaService": "contacts", "ImageViewActivity": "photos", "FilesActivity": "files",
                "KeyboardSettingsActivity": "keyboard", "OfficeTextActivity": "office", "OfficeViewActivity": "office", "CodeOpenActivity": "code", "PlayLinkActivity": "video",
                "PhotoWidgetConfig": "photos", "MusicWidgetConfig": "music", "WinampWidgetConfig": "music", "VideoWidgetConfig": "video",
                "MusicWidget": "music", "MusicWidgetSquare": "music", "MusicWidgetBig": "music", "MusicWidgetSlim": "music", "WinampWidget": "music", "WinampWidgetCompact": "music",

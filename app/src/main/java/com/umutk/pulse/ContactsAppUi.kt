@@ -99,6 +99,7 @@ internal var ctInTab by mutableStateOf(-1)
 internal fun ctHandle(i: Intent?) {
     ctPick = false
     i ?: return
+    if (i.getBooleanExtra("wa", false)) { i.removeExtra("wa"); CtWaJob.asked = true; return }
     if (i.action == Intent.ACTION_MAIN && i.component?.className?.endsWith("PhoneLauncher") == true) ctInTab = CtPhone.start
     if (i.action == Intent.ACTION_VIEW && i.type == android.provider.CallLog.Calls.CONTENT_TYPE) { ctInTab = 4; return }
     if (i.action == Intent.ACTION_VIEW && i.data?.scheme == "tel") { ctInDial = i.data?.schemeSpecificPart?.let { Uri.decode(it) } ?: ""; return }
@@ -398,6 +399,7 @@ fun CtRoot() {
             }
         }
         }
+        CtWaHost { tick++ }
     } }
 }
 
@@ -1271,26 +1273,18 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
     fun save() = CtPrefs.save(ctx)
     val matYou = CtPrefs.look == "material" && Build.VERSION.SDK_INT >= 31
     var dlg by remember { mutableStateOf("") }
-    // WhatsApp pictures: null idle; running shows done/total; the result replaces it
-    var waBusy by remember { mutableStateOf(false) }
-    var waDone by remember { mutableStateOf(CtWaStep(0, -1)) }
-    val waLog = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, Int>>() }
-    var waRes by remember { mutableStateOf<CtWaResult?>(null) }
-    fun waRun(replace: Boolean) {
-        waBusy = true; waDone = CtWaStep(0, -1); waRes = null; waLog.clear()
-        scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                ctWaPhotos(ctx, replace) { st -> scope.launch { waDone = st; if (st.state >= 0) waLog.add(0, st.name to st.state) } }
-            }
-            waRes = r; waBusy = false
-            if (r.added + r.replaced > 0) onChanged()
-        }
+    var waWho by remember { mutableStateOf(0) }
+    val noteAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { CtWaJob.find(ctx, waWho) }
+    fun waRun(who: Int) {
+        waWho = who
+        // the progress is shown in a notice once the window is hidden
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) noteAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else CtWaJob.find(ctx, who)
     }
     Column(Modifier.fillMaxSize()) {
         CtTopBar(ctr("Settings", "Ayarlar"), onBack)
         val setSc = rememberScrollState()
         Column(Modifier.weight(1f).verticalScroll(setSc).navigationBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            com.umutk.pulse.ExtraDefaultRow("ContactsLauncher")
             val lookNames = mapOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
             val nameOpts = listOf(true to "Ada Lovelace", false to "Lovelace Ada")
             val sortOpts = listOf("first" to ctr("First name", "Ad"), "last" to ctr("Surname", "Soyad"))
@@ -1305,13 +1299,6 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 }
                 if (T.material) CtSwitch("listView", ctr("Floating bar", "Yüzen çubuk"), CtPhone.three) { CtPhone.three = it; CtPhone.save(ctx) }
                 CtSwitch("flash", ctr("Fade", "Solma"), CtPrefs.fade) { CtPrefs.fade = it; save() }
-                CtGo("globe", ctr("Language", "Dil"), if (CtPrefs.lang == "tr") "Türkçe" else "English") { dlg = "lang" }
-            }
-            CtSetGroup(ctr("Backup and photos", "Yedek ve fotoğraflar"), "save", true) {
-                if (ctWaInstalled(ctx)) CtGo("chat", ctr("WhatsApp photos", "WhatsApp fotoğrafları"), "Root") { if (!waBusy) dlg = "wa" }
-                CtGo("download", ctr("Import .vcf", "İçe aktar .vcf"), null) { onImport() }
-                CtGo("upload", ctr("Export .vcf", "Dışa aktar .vcf"), null) { onExport() }
-                onDrive?.let { d -> CtGo("cloud", ctr("Save to Google Drive", "Google Drive'a kaydet"), null) { d() } }
             }
             CtSetGroup(ctr("Contacts", "Kişiler"), "person", false) {
                 CtGo("person", ctr("Name order", "Ad sırası"), nameOpts.first { it.first == CtPrefs.firstFirst }.second) { dlg = "order" }
@@ -1321,6 +1308,19 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 val pre = ctr("Prefix", "Ön ek"); val mid = ctr("Middle name", "İkinci ad"); val suf = ctr("Suffix", "Son ek"); val nick = ctr("Nickname", "Takma ad")
                 CtGo("edit", ctr("Extra fields when editing", "Düzenlerken ek alanlar"), on(CtPrefs.showPrefix to pre, CtPrefs.showMiddle to mid, CtPrefs.showSuffix to suf, CtPrefs.showNick to nick)) { dlg = "nmEdit" }
                 CtGo("eyeOn", ctr("Shown in names", "Adlarda gösterilen"), on(CtPrefs.dispPrefix to pre, CtPrefs.dispMiddle to mid, CtPrefs.dispSuffix to suf)) { dlg = "nmShow" }
+            }
+            if (ctWaInstalled(ctx)) CtSetGroup(ctr("Photos", "Fotoğraflar"), "image", false) {
+                val st = CtWaJob.step
+                CtGo("chat", ctr("WhatsApp photos", "WhatsApp fotoğrafları"), when {
+                    CtWaJob.busy -> if (st.total > 0) "${st.done} / ${st.total}" else "…"
+                    CtWaJob.phase == CtWaJob.PICK -> ctr("${CtWaJob.picks.size} found", "${CtWaJob.picks.size} bulundu")
+                    else -> "Root"
+                }) { if (CtWaJob.phase == CtWaJob.IDLE) dlg = "wa" else CtWaJob.hidden = false }
+            }
+            CtSetGroup(ctr("Import and export", "İçe ve dışa aktarma"), "save", false) {
+                CtGo("download", ctr("Import .vcf", "İçe aktar .vcf"), null) { onImport() }
+                CtGo("upload", ctr("Export .vcf", "Dışa aktar .vcf"), null) { onExport() }
+                onDrive?.let { d -> CtGo("cloud", ctr("Save to Google Drive", "Google Drive'a kaydet"), null) { d() } }
             }
             if (Build.VERSION.SDK_INT >= 23) CtPhoneRows { dlg = it }
             CtSetGroup(ctr("Call backgrounds", "Arama arka planları"), "image", false) {
@@ -1342,9 +1342,12 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
             editBg?.let { k -> com.umutk.pulse.WinAlert({ editBg = null; bgRev++ }, containerColor = T.panel, text = { CtBgRow(k) { bgRev++ } },
                 confirmButton = { IconButton({ editBg = null; bgRev++ }) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } }) }
             }
+            CtSetGroup(ctr("App", "Uygulama"), "apps", false) {
+                CtGo("globe", ctr("Language", "Dil"), if (CtPrefs.lang == "tr") "Türkçe" else "English") { dlg = "lang" }
+                com.umutk.pulse.ExtraDefaultRow("ContactsLauncher")
+            }
         }
     }
-    CtWaDialog(waBusy, waDone, waLog, waRes) { waRes = null }
     when (dlg) {
         "look" -> SetLookDialog(ctr("Look", "Görünüm"), CtPrefs.looks, CtPrefs.look, { lookNames0[it] ?: it }, { CtPrefs.look = it; save() }) { dlg = "" }
         "accent" -> SetColorDialog(ctr("Accent", "Vurgu"), accentsFor(T.material), CtPrefs.accent, { CtPrefs.accent = it; save() }) { dlg = "" }
@@ -1352,8 +1355,8 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
         "order" -> SetPickDialog(ctr("Name order", "Ad sırası"), listOf(true to "Ada Lovelace", false to "Lovelace Ada"), CtPrefs.firstFirst, { CtPrefs.firstFirst = it; save() }, { dlg = "" })
         "sort" -> SetPickDialog(ctr("Sort by", "Sırala"), listOf("first" to ctr("First name", "Ad"), "last" to ctr("Surname", "Soyad")), CtPrefs.sortBy, { CtPrefs.sortBy = it; save() }, { dlg = "" })
         "wa" -> SetPickDialog(ctr("WhatsApp photos", "WhatsApp fotoğrafları"),
-            listOf(false to ctr("Contacts without a photo", "Fotoğrafı olmayan kişiler"), true to ctr("All matched contacts (replace photos)", "Eşleşen tüm kişiler (fotoğrafları değiştir)")),
-            null as Boolean?, { waRun(it == true) }, { dlg = "" })
+            listOf(0 to ctr("Contacts without a photo", "Fotoğrafı olmayan kişiler"), 1 to ctr("Contacts with a photo (save again)", "Fotoğrafı olan kişiler (yeniden kaydet)"), 2 to ctr("All contacts", "Tüm kişiler")),
+            null as Int?, { waRun(it ?: 0) }, { dlg = "" })
         "nmEdit" -> CtChecks(ctr("Extra fields when editing", "Düzenlerken ek alanlar"), listOf(
             Triple(ctr("Prefix", "Ön ek"), CtPrefs.showPrefix) { v: Boolean -> CtPrefs.showPrefix = v }, Triple(ctr("Middle name", "İkinci ad"), CtPrefs.showMiddle) { v: Boolean -> CtPrefs.showMiddle = v },
             Triple(ctr("Suffix", "Son ek"), CtPrefs.showSuffix) { v: Boolean -> CtPrefs.showSuffix = v }, Triple(ctr("Nickname", "Takma ad"), CtPrefs.showNick) { v: Boolean -> CtPrefs.showNick = v }), { save() }) { dlg = "" }
@@ -1372,11 +1375,11 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
 }
 
 @Composable
-private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int>>, res: CtWaResult?, onClose: () -> Unit) {
+internal fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int>>, res: CtWaResult?, onStop: () -> Unit, onHide: () -> Unit, onClose: () -> Unit) {
     if (!busy && res == null) return
     val stateName = { st: Int -> when (st) { 0 -> ctr("added", "eklendi"); 1 -> ctr("replaced", "değiştirildi"); 2 -> ctr("had a photo", "fotoğrafı vardı"); else -> ctr("failed", "yazılamadı") } }
     val stateCol = { st: Int -> when (st) { 0, 1 -> ctAcc; 2 -> T.sub; else -> Color(0xFFE5534B) } }
-    com.umutk.pulse.WinAlert({ if (!busy) onClose() }, containerColor = T.panel, title = { Text(ctr("WhatsApp photos", "WhatsApp fotoğrafları")) },
+    com.umutk.pulse.WinAlert({ if (busy) onHide() else onClose() }, containerColor = T.panel, title = { Text(ctr("WhatsApp photos", "WhatsApp fotoğrafları")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (busy) {
@@ -1422,7 +1425,8 @@ private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int
                 }
             }
         },
-        confirmButton = { if (!busy) IconButton(onClose) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } })
+        confirmButton = { if (busy) com.umutk.pulse.PButton(ctr("Hide", "Gizle")) { onHide() } else IconButton(onClose) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } },
+        dismissButton = { if (busy) IconButton(onStop) { CtGlyph(Icons.Outlined.Close, null, tint = T.sub) } })
 }
 
 private val lookNames0 = mapOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")

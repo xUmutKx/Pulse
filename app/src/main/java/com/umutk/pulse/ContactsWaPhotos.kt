@@ -208,17 +208,55 @@ private fun waPhotoJpeg(b: ByteArray): ByteArray? = runCatching {
 internal fun ctWaInstalled(ctx: Context): Boolean = waApps.any { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
 
 /**
- * Puts WhatsApp profile pictures on the matching contacts. [replace] false: only contacts without a photo get one;
- * true: matched contacts get WhatsApp's picture even when they had a photo. [progress] gets (done, total) while writing.
+ * Looks up WhatsApp's profile pictures for the contacts and puts them ready in the cache, without touching a contact yet. [who] 0: only contacts without a photo,
+ * 1: only those that have one, 2: all. [progress] throwing stops the run. A query that fails on some phone must show an error, not close the app.
  */
-/** A query that fails on some phone must show an error, not close the app. */
-internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit = {}): CtWaResult =
-    try { ctWaPhotosRun(ctx, replace, progress) } catch (e: Throwable) { CtWaResult(error = "fail") }
+internal fun ctWaFind(ctx: Context, who: Int, progress: (CtWaStep) -> Unit = {}): Pair<CtWaResult, List<CtWaPick>> =
+    try { ctWaFindRun(ctx, who, progress) } catch (e: Throwable) { CtWaResult(error = "fail") to emptyList() }
 
-private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit): CtWaResult {
+/** Writes the chosen pictures onto their contacts; stopped half way, what was written stays and is counted. */
+internal fun ctWaSave(ctx: Context, picks: List<CtWaPick>, progress: (CtWaStep) -> Unit = {}): CtWaResult {
+    var added = 0; var replaced = 0; var failed = 0
+    val log = ArrayList<Pair<String, Int>>()
+    try {
+        progress(CtWaStep(0, picks.size))
+        val raws = ctWaRaws(ctx).first
+        for (p in picks) {
+            val to = raws[p.id].orEmpty()
+            val ok = to.isNotEmpty() && runCatching { ctSetPhoto(ctx, to, p.file.readBytes()) }.getOrDefault(false)
+            val st = if (!ok) 3 else if (p.had) 1 else 0
+            when (st) { 0 -> added++; 1 -> replaced++; else -> failed++ }
+            log += p.name to st
+            progress(CtWaStep(log.size, picks.size, p.name, st))
+        }
+    } catch (e: Throwable) { if (log.isEmpty()) return CtWaResult(error = if (CtWaJob.stop) null else "fail") }
+    return CtWaResult(picks.size, added, replaced, 0, failed, 0, names = log)
+}
+
+/** Contact -> the raw contacts a photo may go into (not another app's copy; the phone's own account first, a SIM last), and raw contact -> contact. */
+private fun ctWaRaws(ctx: Context): Pair<Map<Long, List<Long>>, Map<Long, Long>> {
+    class Raw(val id: Long, val type: String)
+    val raws = HashMap<Long, MutableList<Raw>>(); val rawToContact = HashMap<Long, Long>()
+    ctx.contentResolver.query(CC.RawContacts.CONTENT_URI, arrayOf(CC.RawContacts._ID, CC.RawContacts.CONTACT_ID, CC.RawContacts.ACCOUNT_TYPE),
+        "${CC.RawContacts.DELETED}=0", null, null)?.use { c ->
+        while (c.moveToNext()) {
+            val id = c.getLong(0); val cid = c.getLong(1); val t = (c.getString(2) ?: "").lowercase(Locale.ROOT)
+            rawToContact[id] = cid
+            // (RAW_CONTACT_IS_READ_ONLY is a column of the data view, not of raw contacts: asking raw contacts for it crashed with "Invalid column")
+            if (ctMessengerAccounts.any { t.contains(it) }) continue
+            raws.getOrPut(cid) { ArrayList() }.add(Raw(id, t))
+        }
+    }
+    val local = ctLocalAccount(ctx)?.first?.lowercase(Locale.ROOT)
+    fun rank(t: String) = when { local != null && t == local -> 0; t.isEmpty() -> 1; t == "com.google" -> 2; t.contains("sim") -> 9; else -> 5 }
+    return raws.mapValues { (_, l) -> l.sortedBy { rank(it.type) }.map { it.id } } to rawToContact
+}
+
+private fun ctWaFindRun(ctx: Context, who: Int, progress: (CtWaStep) -> Unit): Pair<CtWaResult, List<CtWaPick>> {
+    fun err(e: String) = CtWaResult(error = e) to emptyList<CtWaPick>()
     val apps = waApps.filter { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
-    if (apps.isEmpty()) return CtWaResult(error = "whatsapp")
-    if (Shell.root != true && !Shell.detectRoot()) return CtWaResult(error = "root")
+    if (apps.isEmpty()) return err("whatsapp")
+    if (Shell.root != true && !Shell.detectRoot()) return err("root")
 
     val pics = HashMap<String, WaPic>(); val lidPics = HashMap<String, WaPic>()
     val lidNumbers = HashMap<String, String>(); val waRaw = HashMap<String, Long>()
@@ -235,7 +273,7 @@ private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -
     for ((lid, p) in lidPics) { val num = lidNumbers[lid] ?: continue; if ((pics[num]?.edge ?: -1) < p.edge) pics[num] = WaPic(num, p.bytes) }
     val lidRawPics = lidPics.filterKeys { it !in lidNumbers }.mapNotNull { (u, p) -> waRaw["$u@lid"]?.let { it to p } }.toMap()
     val found = pics.size + lidPics.size
-    if (found == 0 && people.isEmpty()) return CtWaResult(error = "none")
+    if (found == 0 && people.isEmpty()) return err("none")
 
     // numbers keyed by their last 9 digits; a match must also end the same way (national 0... numbers against 90...)
     val byTail = HashMap<String, MutableList<String>>()
@@ -247,25 +285,11 @@ private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -
     }
 
     val r = ctx.contentResolver
-    val hasPhoto = HashMap<Long, Boolean>()
-    r.query(CC.Contacts.CONTENT_URI, arrayOf(CC.Contacts._ID, CC.Contacts.PHOTO_ID), null, null, null)?.use { c ->
-        while (c.moveToNext()) hasPhoto[c.getLong(0)] = !c.isNull(1) && c.getLong(1) > 0
+    val hasPhoto = HashMap<Long, Boolean>(); val oldPhoto = HashMap<Long, String>()
+    r.query(CC.Contacts.CONTENT_URI, arrayOf(CC.Contacts._ID, CC.Contacts.PHOTO_ID, CC.Contacts.PHOTO_THUMBNAIL_URI), null, null, null)?.use { c ->
+        while (c.moveToNext()) { val id = c.getLong(0); val had = !c.isNull(1) && c.getLong(1) > 0; hasPhoto[id] = had; if (had) c.getString(2)?.let { oldPhoto[id] = it } }
     }
-    // raw contacts a photo may go into: not another app's copy, not read-only; the phone's own account first, a SIM last
-    class Raw(val id: Long, val type: String)
-    val raws = HashMap<Long, MutableList<Raw>>(); val rawToContact = HashMap<Long, Long>()
-    r.query(CC.RawContacts.CONTENT_URI, arrayOf(CC.RawContacts._ID, CC.RawContacts.CONTACT_ID, CC.RawContacts.ACCOUNT_TYPE),
-        "${CC.RawContacts.DELETED}=0", null, null)?.use { c ->
-        while (c.moveToNext()) {
-            val id = c.getLong(0); val cid = c.getLong(1); val t = (c.getString(2) ?: "").lowercase(Locale.ROOT)
-            rawToContact[id] = cid
-            // (RAW_CONTACT_IS_READ_ONLY is a column of the data view, not of raw contacts: asking raw contacts for it crashed with "Invalid column")
-            if (ctMessengerAccounts.any { t.contains(it) }) continue
-            raws.getOrPut(cid) { ArrayList() }.add(Raw(id, t))
-        }
-    }
-    val local = ctLocalAccount(ctx)?.first?.lowercase(Locale.ROOT)
-    fun rank(t: String) = when { local != null && t == local -> 0; t.isEmpty() -> 1; t == "com.google" -> 2; t.contains("sim") -> 9; else -> 5 }
+    val rawToContact = ctWaRaws(ctx).second
 
     // contact -> picture: phone numbers first, then WhatsApp's own link to the contact
     val plan = LinkedHashMap<Long, WaPic>(); val used = HashSet<String>()
@@ -282,6 +306,7 @@ private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -
         if (p != null) { plan[cid] = p; used += p.user }
     }
     for ((rid, p) in lidRawPics) { val cid = rawToContact[rid] ?: continue; if (cid !in plan) { plan[cid] = p; used += p.user } }
+    fun wanted(cid: Long) = when (who) { 0 -> hasPhoto[cid] != true; 1 -> hasPhoto[cid] == true; else -> true }
     val unmatched = (pics.keys + lidPics.keys.filter { it !in lidNumbers }).count { it !in used }
 
     val names = HashMap<Long, String>()
@@ -290,7 +315,7 @@ private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -
     }
     // the small pictures (and the people WhatsApp has no picture of yet) are fetched in full, only for contacts that will get one
     for (w in places) {
-        val need = plan.filter { (cid, p) -> p.edge < WA_FULL && (replace || hasPhoto[cid] != true) }.values.distinctBy { it.user }
+        val need = plan.filter { (cid, p) -> p.edge < WA_FULL && wanted(cid) }.values.distinctBy { it.user }
             .mapNotNull { p -> (if (p.user in w.people || p.user in pics) p.user + "@s.whatsapp.net" else if (p.user in lidPics) p.user + "@lid" else null)?.let { it to (p.edge > 0) } }.sortedByDescending { it.second }
         if (need.isEmpty()) continue
         progress(CtWaStep(0, need.size, full = true))
@@ -299,24 +324,18 @@ private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -
             for ((cid, o) in plan.entries.map { it.key to it.value }) if (o.user == np.user && np.edge > o.edge) plan[cid] = np
         }
     }
-    plan.entries.removeAll { it.value.edge <= 0 && hasPhoto[it.key] != true }
-    var added = 0; var replaced = 0; var kept = 0; var failed = 0; var done = 0
-    val log = ArrayList<Pair<String, Int>>()
-    progress(CtWaStep(0, plan.size))
-    for ((cid, pic) in plan) {
-        val had = hasPhoto[cid] == true
-        val st = when {
-            had && (!replace || pic.edge <= 0) -> 2
-            else -> {
-                val targets = raws[cid]?.sortedBy { rank(it.type) }?.map { it.id }
-                val jpeg = if (targets.isNullOrEmpty()) null else waPhotoJpeg(pic.bytes)
-                if (jpeg == null || !runCatching { ctSetPhoto(ctx, targets!!, jpeg) }.getOrDefault(false)) 3 else if (had) 1 else 0
-            }
+    val kept = if (who == 0) plan.keys.count { hasPhoto[it] == true } else 0
+    val todo = plan.filter { (cid, p) -> wanted(cid) && p.edge > 0 }
+    val dir = CtWaJob.dir(ctx).apply { deleteRecursively(); mkdirs() }
+    val out = ArrayList<CtWaPick>(); var failed = 0
+    progress(CtWaStep(0, todo.size))
+    for ((cid, pic) in todo) {
+        val jpeg = waPhotoJpeg(pic.bytes)
+        if (jpeg == null) failed++ else {
+            val f = File(dir, "$cid.jpg").apply { writeBytes(jpeg) }; val small = File(dir, "${cid}t.jpg"); CtWaJob.thumb(jpeg, small)
+            out += CtWaPick(cid, names[cid].orEmpty().ifBlank { "+" + pic.user }, hasPhoto[cid] == true, oldPhoto[cid], f, small)
         }
-        when (st) { 0 -> added++; 1 -> replaced++; 2 -> kept++; else -> failed++ }
-        val n = names[cid].orEmpty().ifBlank { "+" + pic.user }
-        log += n to st
-        progress(CtWaStep(++done, plan.size, n, st))
+        progress(CtWaStep(out.size + failed, todo.size))
     }
-    return CtWaResult(found, added, replaced, kept, failed, unmatched, names = log)
+    return CtWaResult(found, 0, 0, kept, failed, unmatched) to out.sortedBy { it.name.lowercase() }
 }
