@@ -197,6 +197,8 @@ private fun MapsHubBody(back: () -> Unit) {
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
     var follow by remember { mutableStateOf(false) }
+    // the map turns the way the person looks (a second press on the location button)
+    var facing by remember { mutableStateOf(false) }
     // while navigating, a hand on the map lets go of the camera: it stays where the person put it until the centre button is pressed
     var navFree by remember { mutableStateOf(false) }
     var navGest by remember { mutableIntStateOf(0) }
@@ -419,7 +421,7 @@ private fun MapsHubBody(back: () -> Unit) {
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; navFree = true; navGest++ } }
+            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; facing = false; navFree = true; navGest++ } }
             m.addOnCameraMoveListener { m.cameraPosition.let { c -> c.target?.let { globe.follow(it.latitude, it.longitude, c.zoom) } } }
             m.addOnCameraIdleListener {
                 moving[0] = false
@@ -564,7 +566,7 @@ private fun MapsHubBody(back: () -> Unit) {
             s.addLayer(CircleLayer("pulse-pin", "pulse-pin").withProperties(PropertyFactory.circleColor("#E5484D"),
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
-                PropertyFactory.circleOpacity(0.18f), PropertyFactory.circleRadius(22f)))
+                PropertyFactory.circleOpacity(0.16f), PropertyFactory.circleRadius(MapTurn.radius())))
             MeMarker.install(s, dens, meModel)
             style = s
         }
@@ -781,7 +783,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (fix.hasBearing() && (!fix.hasSpeed() || fix.speed > 0.7f)) meHeading[0] = fix.bearing
         fun draw(lat: Double, lon: Double, b: Double) {
             meShown[0] = lat; meShown[1] = lon; meShown[2] = b
-            runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b)).toString()) }
+            runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b).put("r", MapTurn.ring(fix.accuracy, lat))).toString()) }
         }
         val lat0 = meShown[0]; val lon0 = meShown[1]; val b0 = meShown[2]
         val turn = ((meHeading[0] - b0 + 540.0) % 360.0) - 180.0
@@ -795,7 +797,7 @@ private fun MapsHubBody(back: () -> Unit) {
             // thirty times a second is smooth enough and leaves the map its frames
             if (now - drawn < (if (navigating) 48 else 32) && k < 1.0) continue
             drawn = now
-            draw(lat0 + (fix.latitude - lat0) * k, lon0 + (fix.longitude - lon0) * k, (b0 + turn * k + 360.0) % 360.0)
+            draw(lat0 + (fix.latitude - lat0) * k, lon0 + (fix.longitude - lon0) * k, if (fix.hasSpeed() && fix.speed > 1.5f) (b0 + turn * k + 360.0) % 360.0 else meHeading[0].toDouble())
             if (k >= 1.0) break
         }
     }
@@ -807,6 +809,13 @@ private fun MapsHubBody(back: () -> Unit) {
     val front = com.umutk.pulse.rememberInFront()
     // a route only drawn on the map (not followed) does not keep the GPS running once Maps is left
     val live = front || navigating
+    Apart {
+    HeadingWatch(live && me != null && style != null && !navigating) { h ->
+        val at = me ?: return@HeadingWatch; if (at.provider != Tube.RAILS && !(at.hasSpeed() && at.speed > 1.5f && at.hasBearing())) { meHeading[0] = h; meShown[2] = h.toDouble()
+            if (!meShown[0].isNaN()) runCatching { (style?.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(meShown[0], meShown[1], org.json.JSONObject().put("b", h.toDouble()).put("r", MapTurn.ring(at.accuracy, at.latitude))).toString()) } }
+        if (facing && follow) map?.let { MapTurn.camera(it, meShown[0], meShown[1], h) }
+    }
+    }
     val heard = remember { longArrayOf(0L) }; var listen by remember { mutableIntStateOf(0) }
     DisposableEffect(hasLoc, locOn, live, listen) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -979,7 +988,7 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(me, follow, navigating, inPip, navFree, fitTick) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        if (follow || inPip || (navigating && !navFree)) {
+        if ((follow && !(facing && !navigating)) || inPip || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
                 .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) .6 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
@@ -1401,9 +1410,11 @@ private fun MapsHubBody(back: () -> Unit) {
             }, contentAlignment = Alignment.Center) { PIcon("open", ink, 22.dp) }
             }
             // north up: only while the map is turned
-            if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
-            Fab("myLocation", null, follow) {
-                if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            if (bearing != 0f && !(follow && facing)) Fab("compass", null, true) { facing = false; map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
+            Fab(if (follow && facing) "compass" else "myLocation", null, follow) {
+                // like the map apps one knows: first to the person and along with them, then turned the way they look, then north up again
+                if (hasLoc && follow && me != null && !navigating) { facing = !facing; if (!facing) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
+                else if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     follow = true; navFree = false
                     val at = me ?: lastFix(ctx) ?: savedFix(ctx)
