@@ -72,9 +72,12 @@ object MapCustom3d {
     internal val turn = kotlinx.coroutines.sync.Mutex()
 
     /** The map's data round the view, the same at every zoom; null without a network where nothing is kept yet. */
-    internal suspend fun city(ctx: Context, at: LatLng): CityTiles.City? = withContext(Dispatchers.IO) {
+    /** Begins to fetch the data of a place one is about to look at closely; nobody waits for it. */
+    internal suspend fun ahead(ctx: Context, at: LatLng) { withContext(Dispatchers.IO) { runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, 700.0, 1L) } } }
+
+    internal suspend fun city(ctx: Context, at: LatLng, waitMs: Long = 30_000L): CityTiles.City? = withContext(Dispatchers.IO) {
         MapHeritage.on = detailed(ctx)
-        runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, if (small(ctx)) 700.0 else 1500.0) }.getOrNull()
+        runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, if (small(ctx)) 700.0 else 1500.0, waitMs) }.getOrNull()
     }
 
     /** Every polygon of a building shape as its rings. */

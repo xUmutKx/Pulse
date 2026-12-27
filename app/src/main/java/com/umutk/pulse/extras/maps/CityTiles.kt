@@ -72,7 +72,7 @@ internal object CityTiles {
     private const val ROOM = 12_000_000
     /** The phone runs short of memory: the tiles go (they are still on the phone). */
     fun forget() = synchronized(memory) { memory.clear(); sizes.clear(); held = 0 }
-    private val pool by lazy { Executors.newFixedThreadPool(4) { r -> Thread(r, "city-tiles").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true } } }
+    private val pool by lazy { Executors.newFixedThreadPool(4) { r -> Thread(r, "city-tiles").apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true } } }
     @Volatile private var template: String? = null
 
     private fun get(u: String): ByteArray {

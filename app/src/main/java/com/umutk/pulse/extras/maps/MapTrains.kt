@@ -29,11 +29,11 @@ import kotlin.math.sin
 /**
  * Small model trains on the map, wherever there are rails: in Türkiye those of map3d/lines.txt, elsewhere the metros and trams OpenStreetMap knows round the place ([StreetRails]). Marmaray stands where its own
  * timetable puts each train this minute, with TCDD's fast trains on the same track; all others go as the clock would have them. None of these is a live position. From afar a train is a toy larger than life, from
- * close by it has its real size; in a tunnel it is a flat shadow. Where the bus lines are drawn a few buses drive along them too.
+ * close by it has its real size; in a tunnel it is a flat shadow. A few buses drive along the bus lines where those are drawn, else along the bigger streets, and the metrobüs keeps to its own road.
  */
 internal object MiniTrains {
     private const val SRC = "pulse-trains"; private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""; private const val KY = 110540.0
-    const val FROM = 12.2; private const val MAX = 16; private const val FAST = 9; private const val BUS = 10; private const val BUSES = 5
+    const val FROM = 12.2; private const val MAX = 16; private const val FAST = 9; private const val BUS = 10; private const val BUSES = 10; private const val METROBUS = 11; private const val MANY = 14
     @Volatile private var shown = false
 
     fun install(s: Style) {
@@ -60,7 +60,7 @@ internal object MiniTrains {
         if (t == null) { synchronized(dry) { dry[key] = System.currentTimeMillis() }; return@withContext }
         synchronized(this@MiniTrains) { take(t, lat, lon) } }
     private fun take(t: String, lat: Double, lon: Double) {
-        val l = SLines(t, lat, lon); lines = l; lat0 = lat; lon0 = lon; kx = 111320.0 * cos(Math.toRadians(lat)); mar = arrayOf(null, null); busOf = null; buses = emptyList()
+        val l = SLines(t, lat, lon); lines = l; lat0 = lat; lon0 = lon; kx = 111320.0 * cos(Math.toRadians(lat)); mar = arrayOf(null, null); busOf = null; buses = emptyList(); road = emptyList(); fast = null; if (IstRail.inArea(lat, lon)) fast = IstRail.base.firstOrNull { it.kind == "metrobus" }?.dirs?.take(2)?.map { track(it) }
         marWay = l.ways.firstOrNull { it.kind == SWay.TRAIN && it.ref == "Marmaray" && home(lat, lon) }
         marWay?.let { w -> for (d in 0..1) { val q = w.dir(d); val east = if (q.names.last().contains("Gebze")) 1 else 0; val o = FloatArray(1)
             mar[east] = Mar(q, FloatArray(IstRail.marmarayStops.size) { i -> val s = IstRail.marmarayStops[i]; q.near(((s.lon - lon0) * kx).toFloat(), ((s.lat - lat0) * KY).toFloat(), o); o[0] }) } } }
@@ -85,6 +85,22 @@ internal object MiniTrains {
             close(); if (most < 500f || best.size < 2) continue; val h = StreetShapes.mix(q.getJSONObject("properties").optString("r").hashCode(), 3) and 0xFFFF
             out += Line(STrack(FloatArray(best.size * 2) { best[it / 2][it % 2] }, floatArrayOf(0f, most), listOf("", ""), FloatArray(0)), q.getJSONObject("properties").optString("c", "#1E88E5"), if (british()) 2 else intArrayOf(0, 1, 0, 2)[h % 4], h) }
         buses = out }
+    private fun track(d: Tekulas.TDir): STrack = STrack(FloatArray(d.path.size * 2) { i -> val p = d.path[i / 2]; if (i % 2 == 0) ((p[0] - lon0) * kx).toFloat() else ((p[1] - lat0) * KY).toFloat() }, FloatArray(d.stops.size) { d.cum[d.at[it]].toFloat() }, d.stops.map { it.name }, FloatArray(0))
+    /** The metrobüs from end to end on its own road, each way; null away from İstanbul. */
+    private var fast: List<STrack>? = null
+    /** Where a metrobüs is [t] seconds after it left the first stop: it stands a while at each. */
+    private fun along(q: STrack, t: Double): Float { var u = t; for (i in 1 until q.stops.size) { val l = q.stops[i] - q.stops[i - 1]; if (u < 18) return q.stops[i - 1]; u -= 18; val run = l / 13.0; if (u < run) { val x = u / run; return (q.stops[i - 1] + l * (x * .7 + x * x * (3 - 2 * x) * .3)).toFloat() }; u -= run }; return q.len }
+
+    /** The bigger streets round a place, for the buses where no lines are drawn: from the data the city itself was built of, so nothing is asked for. */
+    private var road: List<Line> = emptyList()
+    suspend fun streets(city: CityTiles.City, at: LatLng) { withContext(Dispatchers.Default) { synchronized(this@MiniTrains) { if (lines == null) return@withContext; val mx = (at.longitude - lon0) * kx; val my = (at.latitude - lat0) * KY; val out = ArrayList<Line>()
+        for (f in city.layer("transportation")) { if (f.kind != 2 || f.text("class") !in setOf("primary", "secondary", "tertiary") || f.text("brunnel") == "tunnel") continue
+            for (r in f.parts) { val l = r[0]; if (l.size < 4) continue; val p = FloatArray(l.size) { if (it % 2 == 0) ((l[it] - lon0) * kx).toFloat() else ((l[it] - lat0) * KY).toFloat() }; var n = 0f; for (i in 1 until p.size / 2) n += kotlin.math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1])
+                val k = p.size / 4 * 2; if (n < 350f || kotlin.math.hypot(p[k] - mx, p[k + 1] - my) > 1300) continue; val h = StreetShapes.mix(p[0].toInt(), p[1].toInt()) and 0xFFFF
+                out += Line(STrack(p, floatArrayOf(0f, n), listOf("", ""), FloatArray(0)), COLOURS[h % COLOURS.size], if (british()) 2 else intArrayOf(0, 1, 0, 2)[h / 7 % 4], h) } }
+        road = out.sortedByDescending { it.track.len }.take(24) } } }
+    private val COLOURS = arrayOf("#2E6FC7", "#C8342B", "#2E8B57", "#E0A21B", "#7A4BB0")
+
     private fun british() = lat0 in 49.8..61.0 && lon0 in -11.0..1.8
     /** Where traffic keeps to the left. */
     private fun left() = british() || lat0 in 30.0..46.0 && lon0 in 129.0..146.5 || lat0 < -9 && lon0 > 110 || lat0 in -35.0..-15.0 && lon0 in 11.0..41.0 || lat0 in 5.0..31.0 && lon0 in 68.0..89.0 || lat0 in -9.0..21.0 && lon0 in 97.0..119.0 && !(lat0 > 21 || lat0 in 8.0..21.0 && lon0 > 104.5)
@@ -111,8 +127,12 @@ internal object MiniTrains {
         if (marWay != null && hour in 6..22) for (d in 0..1) mar[d]?.track?.let { q -> val round = 3000.0; val s = ((sec + d * 1400) % round) * 25.0; if (s < q.len) out += Run(q, s.toFloat(), FAST, "#1C9BB0") }
         if (!asleep) for (w in l.ways) if (w !== marWay && w.rail) { w.step(sec); val look = StreetShapes.mix((w.ref + w.name).hashCode(), 11) and 0xFF; for (r in w.runs2) out += Run(r.track, r.s, w.kind, hex(w.color), look % 3) }
         val o = FloatArray(3); fun seen(r: Run): Boolean { r.track.at(r.s, o); return o[0] in box[0]..box[2] && o[1] in box[1]..box[3] }
-        val road = ArrayList<Run>(); if (hour !in 2..4) for (b in buses) { if (road.size >= BUSES) break; val q = Run(b.track, ((sec * 8 + b.seed * 37.0) % b.track.len).toFloat(), BUS, b.color, b.look); if (seen(q)) road += q }
-        return out.filter { seen(it) } + road }
+        val road = ArrayList<Run>(); if (hour !in 2..4) for (b in buses.ifEmpty { this.road }) { if (road.size >= BUSES) break; val q = Run(b.track, ((sec * 8 + b.seed * 37.0) % b.track.len).toFloat(), BUS, b.color, b.look); if (seen(q)) road += q }
+        // the metrobüs, day and night, about every minute and a half (every six in the small hours)
+        val gap = if (hour in 1..5) 360.0 else 100.0; val quick = ArrayList<Run>()
+        fast?.forEachIndexed { d, q -> val all = q.stops.size * 18 + q.len / 13.0; var k = Math.ceil((sec - all) / gap).toLong(); while (k * gap <= sec && quick.size < MANY) { val h = StreetShapes.mix(k.toInt(), 17 + d); val r = Run(q, along(q, sec - k * gap), METROBUS, METRO[h % METRO.size], h / 5 % 2); if (seen(r)) quick += r; k++ } }
+        return quick + out.filter { seen(it) } + road }
+    private val METRO = arrayOf("#D9DEE2", "#F0C22E", "#B3261E")
 
     suspend fun tick(c: Context, s: Style, mid: LatLng, on: LatLngBounds, zoom: Double, night: Boolean, roads: String?) {
         val got = withContext(Dispatchers.Default) { runCatching { prepare(c, mid.latitude, mid.longitude, zoom); buses(if (zoom >= 13.5) roads else null); frame(mid, on, zoom, night) }.getOrNull() }
@@ -126,8 +146,8 @@ internal object MiniTrains {
         val big = 2.0.pow(16.4 - zoom).coerceIn(1.0, 11.0); val near = big < 1.3; val rim = 130 * big
         val box = floatArrayOf(((on.longitudeWest - lon0) * kx - rim).toFloat(), ((on.latitudeSouth - lat0) * KY - rim).toFloat(), ((on.longitudeEast - lon0) * kx + rim).toFloat(), ((on.latitudeNorth - lat0) * KY + rim).toFloat())
         val mx = ((mid.longitude - lon0) * kx).toFloat(); val my = ((mid.latitude - lat0) * KY).toFloat(); val o = FloatArray(3)
-        val all = runs(minute, now.night, box, sec).sortedBy { it.track.at(it.s, o); (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my) }.take(MAX)
-        for (r in all) { val fast = r.kind == FAST; val bus = r.kind == BUS; val f = if (bus) doubleArrayOf(if (r.look == 1) 9.0 else 11.5, 2.5, if (r.look == 1) 2.0 else 1.0) else StreetHulls.form(if (fast) SWay.TRAIN else r.kind).let { doubleArrayOf(it.l.toDouble(), it.w.toDouble(), it.cars.toDouble()) }; val sunk = r.track.sunk(r.s)
+        val all = runs(minute, now.night, box, sec).sortedBy { it.track.at(it.s, o); (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my) }.let { l -> l.filter { it.kind < BUS }.take(MAX) + l.filter { it.kind >= BUS } }
+        for (r in all) { val fast = r.kind == FAST; val long = r.kind == METROBUS; val bus = r.kind == BUS || long; val f = if (bus) doubleArrayOf(if (long) 8.8 else if (r.look == 1) 9.0 else 11.5, 2.5, if (long) 2.0 + r.look else if (r.look == 1) 2.0 else 1.0) else StreetHulls.form(if (fast) SWay.TRAIN else r.kind).let { doubleArrayOf(it.l.toDouble(), it.w.toDouble(), it.cars.toDouble()) }; val sunk = r.track.sunk(r.s)
             // a toy train has fewer and shorter cars, else it would fill a whole district
             val len = (if (near) f[0] else minOf(f[0], if (bus) 7.0 else 12.0)) * big; val n = if (near) (if (fast) 6 else f[2].toInt()) else minOf(f[2].toInt(), if (fast) 4 else 3).coerceAtLeast(if (fast) 4 else 1); val half = f[1] / 2 * big * (if (near) 1.0 else 1.25); val up = if (near) 1.0 else big * .9
             for (i in 0 until n) { val s = r.s + ((n - 1) / 2.0 - i) * (len + .7 * big); r.track.at(s.toFloat(), o)
@@ -137,7 +157,7 @@ internal object MiniTrains {
                     out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b * up).put("h", h * up).put("c", if (dark) dim(col) else col)).put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring)))) }
                 val h = len / 2; val nose = if (i == 0) (if (fast) 4.2 else 1.3) * (if (near) 1.0 else big * .7) else 0.0; val tail = if (i == n - 1) (if (fast) 4.2 else 1.3) * (if (near) 1.0 else big * .7) else 0.0
                 fun shell(w: Double, slant: Double) = listOf(h - nose * (1 + slant) to -w, h - nose * slant to -w * .5, h - nose * slant to w * .5, h - nose * (1 + slant) to w, -h + tail * (1 + slant) to w, -h + tail * slant to w * .5, -h + tail * slant to -w * .5, -h + tail * (1 + slant) to -w)
-                if (bus) { road(::put, r, near, h, half, i == 0, i == n - 1); continue }
+                if (bus) { bus(::put, r, near, h, half, i == 0, i == n - 1); continue }
                 if (sunk) { put(shell(half, 0.0), 0.0, .15, r.color); continue }
                 body(::put, r, fast, near, h, half, nose, tail, i == 0, i == n - 1, big) { w, k -> shell(w, k) } } }
         return out }
@@ -164,14 +184,14 @@ internal object MiniTrains {
         if (near && head) for (e in listOf(-w * .45, w * .45 - .3)) put(rect(h - .1, h + .05, e, e + .3), 1.05, 1.3, "#FFF7DC")
         if (near && rear) for (e in listOf(-w * .45, w * .45 - .3)) put(rect(-h - .05, -h + .1, e, e + .3), 1.05, 1.3, "#E02B2B")
     }
-    /** A bus: one body, two with a joint between them (look 1), or two decks (look 2). */
-    private fun road(put: (List<Pair<Double, Double>>, Double, Double, String) -> Unit, r: Run, near: Boolean, h: Double, w: Double, head: Boolean, rear: Boolean) {
+    /** A bus: one body, two with a joint between them (look 1), or two decks (look 2); a metrobüs has one joint or two. */
+    private fun bus(put: (List<Pair<Double, Double>>, Double, Double, String) -> Unit, r: Run, near: Boolean, h: Double, w: Double, head: Boolean, rear: Boolean) {
         fun rect(a: Double, b: Double, c: Double, d: Double) = listOf(a to c, b to c, b to d, a to d)
-        val glass = "#16202A"; val pale = "#F1F3F5"
+        val glass = "#16202A"; val pale = if (r.kind == METROBUS) "#B3261E" else "#F1F3F5"
         for (q in listOf(h * .6, -h * .55)) put(rect(q - h * .09, q + h * .09, -w * 1.02, w * 1.02), 0.0, .9, "#15181B")
         put(rect(-h, h, -w, w), .35, 1.15, r.color); put(rect(-h * .99, h * .99, -w * .97, w * .97), 1.15, 2.2, glass)
         if (near) for (k in 0..4) { val y = -h * .9 + h * 1.7 * k / 4; put(rect(y - .08, y + .08, -w, w), 1.15, 2.2, r.color) }
-        if (r.look == 2) { put(rect(-h, h, -w, w), 2.2, 2.7, r.color); put(rect(-h * .99, h * .99, -w * .97, w * .97), 2.7, 3.7, glass); put(rect(-h, h, -w, w), 3.7, 4.0, r.color); put(rect(-h * .95, h * .95, -w * .85, w * .85), 4.0, 4.15, pale) }
+        if (r.kind == BUS && r.look == 2) { put(rect(-h, h, -w, w), 2.2, 2.7, r.color); put(rect(-h * .99, h * .99, -w * .97, w * .97), 2.7, 3.7, glass); put(rect(-h, h, -w, w), 3.7, 4.0, r.color); put(rect(-h * .95, h * .95, -w * .85, w * .85), 4.0, 4.15, pale) }
         else { put(rect(-h, h, -w, w), 2.2, 2.7, r.color); put(rect(-h * .95, h * .95, -w * .85, w * .85), 2.7, 2.9, pale) }
         if (!rear) put(rect(-h - h * .2, -h, -w * .85, w * .85), .5, 2.6, "#3A4046")
         if (near && head) for (e in listOf(-w + .15, w - .45)) put(rect(h - .02, h + .05, e, e + .3), .6, .85, "#FFF7DC")

@@ -44,7 +44,38 @@ object IstRail {
     private const val DAY = 24 * 3600_000L
     private val TZ: TimeZone = TimeZone.getTimeZone("Europe/Istanbul")
     @Volatile private var dir: File? = null
-    fun init(c: Context) { if (dir == null) dir = File(c.applicationContext.filesDir, "rail").apply { mkdirs() } }
+    @Volatile private var app: Context? = null
+    fun init(c: Context) { app = c.applicationContext; if (dir == null) dir = File(c.applicationContext.filesDir, "rail").apply { mkdirs() } }
+
+    /**
+     * İstanbul's metros, trams, funiculars and the metrobüs as they came with the app (map3d/lines.txt): there from the first moment and whenever OpenStreetMap does not answer.
+     * Before, a line was only as good as that answer, and the metrobüs was missing from the map and from every trip on a day its servers were busy.
+     */
+    @Volatile private var baseMem: List<RLine>? = null
+    internal val base: List<RLine> get() = baseMem ?: app?.let { c -> built(c).also { baseMem = it } }.orEmpty()
+    private fun built(c: Context): List<RLine> = runCatching {
+        class Got(val kind: String, val ref: String, val name: String, val color: String, val dirs: List<Tekulas.TDir>)
+        val got = ArrayList<Got>()
+        c.assets.open("map3d/lines.txt").bufferedReader().useLines { all -> for (l in all) { val f = l.split('\t'); if (f.size < 7) continue
+            val kind = when (f[0]) { "metro" -> "subway"; "tram", "nostalgic" -> "tram"; "funicular" -> "funicular"; "metrobus" -> "metrobus"; else -> continue }; if (f[1].isBlank()) continue
+            fun dir(i: Int): Tekulas.TDir? { val o = SLines.open(f[i + 1]); if (o.size < 4 || !inArea(o[0], o[1])) return null
+                val p = List(o.size / 2) { doubleArrayOf(o[it * 2 + 1], o[it * 2]) }; val cum = DoubleArray(p.size); for (k in 1 until p.size) cum[k] = cum[k - 1] + Tekulas.m(p[k - 1][1], p[k - 1][0], p[k][1], p[k][0])
+                val named = f[i].split(';').map { it.substringBefore(',').toDouble() to it.substringAfter(',') }; val scale = cum.last() / named.last().first.coerceAtLeast(1.0)
+                val st = named.map { (m, n) -> val at = m * scale; val k = (1 until cum.size).firstOrNull { cum[it] >= at } ?: cum.lastIndex; val t = ((at - cum[k - 1]) / (cum[k] - cum[k - 1]).coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+                    Tekulas.TStop(n, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * t, p[k - 1][0] + (p[k][0] - p[k - 1][0]) * t) }
+                // the stops are points of the track themselves: a ride begins and ends at its stop
+                val full = (p.indices.map { cum[it] to p[it] } + named.indices.map { named[it].first * scale to doubleArrayOf(st[it].lon, st[it].lat) }).sortedBy { it.first }.map { it.second }
+                return Tekulas.TDir(st.first().name + " → " + st.last().name, st, full) }
+            val go = dir(4) ?: continue; val back = (if (f.size >= 10) dir(7) else null) ?: Tekulas.TDir(go.stops.last().name + " → " + go.stops.first().name, go.stops.reversed(), go.path.reversed())
+            got += Got(kind, f[1], f[2], "#" + f[3], listOf(go, back)) } }
+        got.groupBy { it.kind + "|" + it.ref }.map { (k, g) -> RLine(if (g[0].kind == "metrobus") "metrobus|main" else k, if (g[0].kind == "metrobus") "34" else g[0].ref, g[0].name, g[0].kind, g[0].color, g.flatMap { it.dirs }) }
+    }.getOrDefault(emptyList())
+    private val behind by lazy { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO) }
+    /** What is known of the network within a moment: a slow server goes on answering behind it and never holds a trip back. */
+    private suspend fun soonest(): List<RLine> { mem?.let { if (full) return it }; val j = behind.async { runCatching { load() }.getOrNull() }
+        return kotlinx.coroutines.withTimeoutOrNull(2_000) { j.await() } ?: mem ?: withContext(Dispatchers.IO) { base + builtInMarmaray() } }
+    /** Puts the built-in lines in place at once; true when nothing was there before. */
+    internal suspend fun first(): Boolean = withContext(Dispatchers.IO) { if (mem != null) return@withContext false; val l = (base + builtInMarmaray()).sortedBy { order(it.kind) }; val st = buildStations(l); if (mem != null) return@withContext false; mem = l; stationsMem = st; true }
 
     /** Istanbul, both sides, with Gebze (Marmaray's end). */
     fun inArea(lat: Double, lon: Double) = lat in 40.70..41.45 && lon in 28.30..29.60
@@ -253,6 +284,7 @@ object IstRail {
 
     /** The network: kept a month on the phone; with no network the kept copy (or Marmaray alone) is used. */
     suspend fun load(): List<RLine> = withContext(Dispatchers.IO) {
+        first()
         mem?.let { m -> if (full || System.currentTimeMillis() - triedAt < 90_000) return@withContext m }
         triedAt = System.currentTimeMillis()
         // the metrobüs is asked by its network: by name, any bus that ends at a metrobüs stop (36AS) came as the metrobüs itself; so a new file, "network3".
@@ -287,6 +319,10 @@ object IstRail {
             lines.removeAll { it.kind == "metrobus" }
             lines += RLine("metrobus|main", main.ref.ifBlank { "34" }, go.stops.first().name + " – " + go.stops.last().name, "metrobus", main.color, listOf(go, back))
         }
+        val whole = lines.any { it.kind == "subway" }
+        // what the answer left out is taken from the lines that came with the app; the metrobüs too when it came cut short
+        for (b in base) if (b.kind == "metrobus") { val m = lines.firstOrNull { it.kind == "metrobus" }; if (m == null || m.dirs.minOf { it.stops.size } < b.dirs[0].stops.size - 4) { lines.removeAll { it.kind == "metrobus" }; lines += b } }
+            else if (lines.none { it.ref.equals(b.ref, true) }) lines += b
         // a line being built whose code already runs (an extension) keeps only its new track; one that runs already in full is left out
         val running = lines.filter { it.ref.isNotBlank() }.associateBy { it.ref.uppercase(Locale.US) }
         soonMem = soon.mapNotNull { s ->
@@ -302,7 +338,7 @@ object IstRail {
         // the ferries come on their own: a slow answer about them never holds the metro back
         val withSea = sorted + runCatching { Ferries.load(dir) }.getOrDefault(emptyList())
         mem = withSea; stationsMem = buildStations(withSea)
-        full = sorted.any { it.kind == "subway" } && withSea.size > sorted.size
+        full = whole && withSea.size > sorted.size
         withSea
     }
 
@@ -593,7 +629,7 @@ object IstRail {
 
     /** Pulse's own plan on its network and the buses near both ends (no timetables: waits are each line's usual gap). When most of it sleeps at the hour asked for, the first ways of the morning are planned too. */
     private suspend fun own(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, reach: Double, withBuses: Boolean = true): List<Route> = coroutineScope {
-        val net = load()
+        val net = soonest()
         val busA = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(fLat, fLon, 650) }.getOrDefault(emptyList()) }
         val busB = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(tLat, tLon, 650) }.getOrDefault(emptyList()) }
         val buses = (busA.await() + busB.await()).filter { it.kind !in setOf("subway", "light_rail", "train", "monorail", "funicular") && (it.kind != "ferry" || net.none { n -> n.kind == "ferry" }) }
@@ -626,9 +662,9 @@ object IstRail {
         val near = HashMap<Int, List<Pair<Int, Double>>>()
         fun changes(v: Int): List<Pair<Int, Double>> = near.getOrPut(v) {
             val s = stop(v); val out = ArrayList<Pair<Int, Double>>()
-            for (dx in -1..1) for (dy in -1..1) grid[cell(s.lat, s.lon, dx, dy)]?.forEach { u ->
+            for (dx in -2..2) for (dy in -2..2) grid[cell(s.lat, s.lon, dx, dy)]?.forEach { u ->
                 if (pOf[u] == pOf[v]) return@forEach
-                val d = Tekulas.m(s.lat, s.lon, stop(u).lat, stop(u).lon); if (d <= 380) out += u to d
+                val d = Tekulas.m(s.lat, s.lon, stop(u).lat, stop(u).lon); if (d <= (if (pats[pOf[u]].kind == "metrobus" || pats[pOf[v]].kind == "metrobus") 520 else 380)) out += u to d
             }
             out
         }

@@ -519,7 +519,8 @@ private fun MapsHubBody(back: () -> Unit) {
             // İstanbul's rail network under the route and the pins (kept a month on the phone)
             IstRail.init(ctx); IstRail.install(s, night || black || sourceId == "dark")
             if (rail) scope.launch {
-                // until the whole network has come (only the built-in Marmaray so far), ask again a few times
+                // the lines that came with the app at once; until the whole network has come, ask again a few times
+                runCatching { IstRail.first(); IstRail.show(s, true) }
                 for (k in 0 until 4) {
                     runCatching { IstRail.load() }; runCatching { IstRail.show(s, true) }
                     if (IstRail.full()) break
@@ -577,14 +578,15 @@ private fun MapsHubBody(back: () -> Unit) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
         // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
-        delay(350)
+        delay(160)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
         if (!threeD || bare) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapMarks.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
         // the famous buildings show from farther out than the rest of the city, and need no map data of their own
         if (cam.zoom >= MapMarks.FROM) cam.target?.let { at -> runCatching { MapMarks.update(s, at, night || black) }; kotlin.coroutines.coroutineContext.ensureActive() }
         // zoomed out the city only goes out of sight: back in, the very same one stands there at once
-        if (cam.zoom < MapCustom3d.FROM) { MapLife.clear(s); return@LaunchedEffect }
+        // on the way in its data is fetched already
+        if (cam.zoom < MapCustom3d.FROM) { MapLife.clear(s); if (cam.zoom >= 13.2) cam.target?.let { MapCustom3d.ahead(ctx, it) }; return@LaunchedEffect }
         val bounds = m.projection.visibleRegion.latLngBounds
         val t = cam.target
         // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
@@ -592,9 +594,9 @@ private fun MapsHubBody(back: () -> Unit) {
         val far = built[2] < 0 || builtOn[0] !== s || gone > (if (navigating || inPip) 420.0 else if (cam.zoom >= 16.3) 230.0 else 420.0)
         if (far) {
             val mid = t ?: bounds.center
-            val city = MapCustom3d.turn.withLock {
-            val city = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive()
-            if (city != null) {
+            // where nothing of the city stands yet the map's own plain houses do, from the first moment
+            if (builtOn[0] !== s || gone > 1300.0) runCatching { MapSources.boxes(s, true) }
+            suspend fun build(city: CityTiles.City) {
                 // a fixed square round the middle, whatever the zoom
                 val la = (if (navigating || inPip) 260 else 420) / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
                 val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
@@ -602,7 +604,13 @@ private fun MapsHubBody(back: () -> Unit) {
                 runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
                 runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night, navigating || inPip) }; kotlin.coroutines.coroutineContext.ensureActive()
                 runCatching { MapProps.update(s, area, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
-            } else {
+                runCatching { MiniTrains.streets(city, mid) }
+            }
+            val city = MapCustom3d.turn.withLock {
+            // what is on the phone or comes at once is built at once; the squares still on their way follow
+            var city = MapCustom3d.city(ctx, mid, 700L); kotlin.coroutines.coroutineContext.ensureActive()
+            if (city == null || !city.whole) { if (city != null) build(city); val more = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive(); if (more != null) { build(more); city = more } } else build(city)
+            if (city == null) {
                 // no data of its own (no network, never been here): what the map itself has
                 runCatching { MapProps.update(s, bounds, night || black, night) }
                 runCatching { MapRoofs.update(s, bounds, night || black) }
@@ -637,6 +645,7 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
     TrainsOnMap(map, style, idleTick, threeD && !bare && life && rail && !navigating, night || black, busLines) { moving[0] }
+    RoadLanes.Effects(map, style, idleTick, !bare && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite, night || black || sourceId == "dark" || sourceId == "mb_dark")
     // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
     LaunchedEffect(hasLoc) {
         if (!hasLoc || android.os.Build.VERSION.SDK_INT < 28) return@LaunchedEffect
@@ -1785,6 +1794,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
                     { m -> MapTile("ferry", tr("Ships", "Gemiler"), ships, T.accent, T.text, T.sub, m) { ships = true } },
                     { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
+                    { m -> MapTile("road", tr("Lanes", "Şeritler"), RoadLanes.on, T.accent, T.text, T.sub, m) { RoadLanes.set(ctx, !RoadLanes.on) } },
                     { m -> MapTile("stop", tr("Stops", "Duraklar"), stopHold.on, T.accent, T.text, T.sub, m) { stopHold.on = !stopHold.on } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },

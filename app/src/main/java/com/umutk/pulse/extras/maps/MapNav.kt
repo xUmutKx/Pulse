@@ -162,7 +162,7 @@ object MapNav {
         val gs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
         if (gs.isEmpty()) return null
         // it gives three or four ways at most: in Istanbul the other metro, Marmaray and boat ways join them
-        val more = if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) emptyList() else runCatching { IstRail.load(); IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
+        val more = if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) emptyList() else runCatching { IstRail.first(); IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
         val had = gs.mapTo(HashSet()) { IstRail.rideKey(it) }
         return offer(gs + more.filter { IstRail.rideKey(it) !in had }, at)
     }
@@ -170,7 +170,7 @@ object MapNav {
     /** İstanbul: trips with transfers between metro, Marmaray, tram, funicular and metrobüs (Transitous, then Pulse's own planner). */
     private suspend fun istanbul(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
         if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) return null
-        runCatching { IstRail.load() }
+        runCatching { IstRail.first() }
         val rs = runCatching { IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
         return offer(rs, at)
     }

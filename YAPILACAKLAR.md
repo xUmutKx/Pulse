@@ -2758,3 +2758,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 🟡 Telefonda denenmedi: hepsi
 - Haritalar: MapFuel.kt yakıt ücreti (doviz.com il il, AB haftalık bülteni, GOV.UK, kendi fiyatı), Marmaray/metrobüs çekilen-iade-toplam
 - Haritalar: MapTrains.kt minik trenler (Marmaray tarifeden, YHT, metro, tramvay; yurt dışı StreetRails), otobüs hatları açıkken en çok 5 otobüs
+- Haritalar: metrobüs hattı uygulamanın içinde (scripts/metrobusline.py), MapRoadLanes.kt şeritler, 3B binalar iki aşamada + önceden indirme, ana yollarda minik otobüs
