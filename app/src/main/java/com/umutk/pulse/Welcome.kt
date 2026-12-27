@@ -384,6 +384,10 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("camera", tr("Camera", "Kamera"), listOf(
         tr("Better tone and opened shadows, several frames in dim light, a calmer sky in far zoom.", "Daha iyi ton ve açılan gölgeler, loş ışıkta birden çok kare, uzak yakınlaştırmada daha temiz gökyüzü."),
     )),
+    Triple("apps", tr("Debloat", "Uygulama kaldırma"), listOf(
+        tr("Removed apps with their size, biggest first.", "Kaldırılan uygulamalar boyutlarıyla, en büyüğü önce."),
+        tr("Factory version for the ticked apps: hold the restore button; removed ones stay removed.", "İşaretlilere fabrika sürümü: geri yükleme düğmesini basılı tut; kaldırılmış olan kaldırılmış kalır."),
+    )),
     Triple("games", "Game Hub", listOf(
         tr("All added games show again, on racks of their own.", "Eklenen oyunların hepsi yeniden görünüyor, her tür kendi rafında."),
         tr("A Table rack: 101 Okey, Batak, Pişti, Twenty-One, Last Spoon, Steady Tray.", "Masa rafı: 101 Okey, Batak, Pişti, Yirmi Bir, Son Kaşık, Tepsi."),

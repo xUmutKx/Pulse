@@ -2761,3 +2761,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: metrobüs hattı uygulamanın içinde (scripts/metrobusline.py), MapRoadLanes.kt şeritler, 3B binalar iki aşamada + önceden indirme, ana yollarda minik otobüs
 - Dosyalar: menüde Karşılaştır yerine Dönüştür (eski menülere de gelir), kalkan basılı = karşılaştır; klasör dönüştürme; son seçim hatırlanır
 - Resim görüntüleyici: serbest zoom (ImageSharp.kt), silme sorusu çöp tuşunun yanında (BinAsk), + resmin üstünden kalktı; Kamera: ton + gölge, loş ışıkta çoklu kare, geniş kumlanma bantları
+- Debloat: kaldırılanlarda boyut + sıralama (varsayılan boyut), geri yükleme basılı = fabrika sürümü (kaldırılmış kalır), yüklülerde silmeden fabrika sürümü
