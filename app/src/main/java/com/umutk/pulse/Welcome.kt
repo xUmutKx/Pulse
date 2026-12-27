@@ -366,12 +366,25 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Street game: the bar below moved into the telephone; dancing only where people dance.", "Sokak oyunu: alttaki çubuk telefona taşındı; dans yalnızca dans edilen yerlerde."),
         tr("Street game: real shop interiors behind the windows, and food that fits each place.", "Sokak oyunu: camların ardında gerçek dükkân içleri, her yere uygun yemekler."),
         tr("Street game: painted city scenes on metro and shop walls.", "Sokak oyunu: metro ve dükkân duvarlarında şehir resimleri."),
+        tr("Street game: true wall and roof colours, towers where they stand.", "Sokak oyunu: gerçek duvar ve çatı renkleri, gökdelenler yerli yerinde."),
+        tr("Street game: real bus lines that never leap, and a bag to eat and dress from.", "Sokak oyunu: ışınlanmayan gerçek otobüs hatları; yiyip giyinebileceğin bir çanta."),
+        tr("Dark map with black ground and hills, clearer bus signs.", "Koyu haritada siyah zemin ve tepeler, daha açık otobüs işaretleri."),
+        tr("Approximate location is off until you switch it on.", "Yaklaşık konum sen açana kadar kapalı."),
     )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("WhatsApp photos run in the background with a progress notice.", "WhatsApp fotoğrafları arka planda, ilerleme bildirimiyle çalışıyor."),
         tr("Choose which photos to save, by name.", "Hangi fotoğrafların kaydedileceğini isme göre seç."),
         tr("Save again for contacts that already have a photo.", "Fotoğrafı olan kişiler için yeniden kaydet."),
         tr("Settings in clearer groups.", "Daha düzenli ayarlar."),
+    )),
+    Triple("settings", tr("Edge panel", "Kenar paneli"), listOf(
+        tr("Its own small sizes in landscape, with a preview.", "Yatayda ayrı ve küçük boyutlar, ön izlemeyle."),
+    )),
+    Triple("launcher", tr("Kali launcher", "Kali başlatıcı"), listOf(
+        tr("Kali's icons from the first start, a tidier Windows PC, the Enlightenment desktop.", "İlk açılıştan Kali simgeleri, daha düzgün Windows bilgisayarı, Enlightenment masaüstü."),
+    )),
+    Triple("games", "VoxelCraft", listOf(
+        tr("New land, caves, trees and villages in newly made worlds; better arm and tools.", "Yeni dünyalarda yeni arazi, mağara, ağaç ve köyler; daha iyi kol ve aletler."),
     )),
 )
 

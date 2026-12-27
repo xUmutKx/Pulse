@@ -2749,4 +2749,7 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 ## 2.8.48 (derlenmedi)
 - Haritalar: rota kartı üstte, gün/saat seçimi, konum atlaması düzeltildi; sokak oyununda çubuk telefonda, dans yalnız yerinde, dükkân içleri, şehir resimleri
 - Kişiler: WhatsApp fotoğrafları arka planda + seçme ekranı + yeniden kaydet, ayar grupları
+- Sokak oyunu: gerçek otobüs hatları (StreetBuses.kt), telefondan çanta (StreetBag.kt), haritadaki renk/parça/kaplama (StreetTrue.kt), gökdelen bölgeleri (StreetTowers.kt)
+- Haritalar: siyah zemin + tepeler, otobüs işaretleri, ünlü yapıya dokununca doğrudan mekân, Gemiler çökmesi, yaklaşık konum kapalı
+- Kenar paneli: yatayda ayrı boyut + ön izleme; Kali başlatıcı düzeltmeleri; VoxelCraft yeni arazi (1.6.0)
 - 🟡 Telefonda denenmedi: hepsi
