@@ -18,7 +18,14 @@ internal object StreetTaleCity {
 = *Dede: You are the one who studies now. Find out.|Okuyan sensin artık. Bul bakalım.
 ? Keep it to yourself for now|Şimdilik kendine sakla|sir+1
 = .: You put it back carefully. Some questions want a better moment.|Dikkatle yerine koyuyorsun. Bazı soruların zamanı var.
-> walk|Along the shore towards Kadıköy|Sahilden Kadıköy'e doğru yürü|350
+> ask:3|Ask people the way to the house|Eve giden yolu sokaktakilere sor
+~.: "Straight on, then ask again. Everybody here gives directions, nobody gives distances."|"Dümdüz git, sonra yine sor. Burada herkes yol tarif eder, kimse mesafe söylemez."
+? Is it far?|Uzak mı?|akil+1
+= .: "Far? Five minutes." He thinks. "Fifteen, with that suitcase."|"Uzak mı? Beş dakika." Düşünüyor. "O bavulla on beş."
+? Thank you, neighbour|Sağ ol komşu|nermin+1
+= .: "Look at that, already a neighbour! Which house? Ah. Mind the cat."|"Bak sen, komşu olmuş bile! Hangi ev? Ha. Kediye dikkat et."
+~.: "Nermin's house? Take your shoes off before you ring."|"Nermin'in evi mi? Zile basmadan ayakkabını çıkar."
+~.: "You are holding the address upside down, dear. There. Now you live on the other side of the street."|"Adresi ters tutuyorsun evladım. Hah. Bak, şimdi karşı kaldırımda oturuyorsun."
 .: Simit, diesel, seaweed. Everybody walks as if they were late, and nobody is angry about it.|Simit, mazot, yosun. Herkes geç kalmış gibi yürüyor ama kimse buna kızmıyor.
 .: Somebody bumps into your suitcase, says "sorry, neighbour" and is gone. Neighbour! You have been here eleven minutes.|Biri bavuluna çarpıp "kusura bakma komşu" diyor ve kayboluyor. Komşu! Geleli on bir dakika oldu.
 > meet:Nermin:home|The landlady waits at the door|Ev sahibi kapıda bekliyor
@@ -42,8 +49,16 @@ Deniz: Third year, architecture. So I know why this ceiling will fall on us, and
 """, """
 ## The wrong bus|Yanlış otobüs
 *Deniz: Enrolment closes at five. Beyazıt gate. Do NOT take the first bus you see.|Kayıt beşte kapanıyor. Beyazıt kapısı. Gördüğün ilk otobüse BİNME.
-> ride|Take the first bus you see|Gördüğün ilk otobüse bin|120
-.: It goes the wrong way. Of course it does. It goes the wrong way with great confidence.|Ters yöne gidiyor. Tabii ki. Hem de büyük bir özgüvenle.
+> with:Mert|Somebody else is lost here too: find the way together|Burada kaybolan biri daha var: yolu birlikte bulun|350
+~Mert: Excuse me, do you know where Beyazıt is? No? Then you are walking in the right direction: mine.|Affedersin, Beyazıt nerede biliyor musun? Hayır mı? O zaman doğru yöndesin: benimkinde.
+~Mert: The driver put me off and said "it's just there". He pointed at the sky.|Şoför beni indirip "şurası işte" dedi. Gökyüzünü gösterdi.
+? What are you going to study?|Ne okuyacaksın?|mert+1
+= Mert: Marine engineering. My father says the sea needs no diploma. I say I do.|Gemi makineleri. Babam denizin diploması olmaz diyor. Benim olsun diyorum.
+? Shall we ask somebody?|Birine soralım mı?|akil+1
+= Mert: We have asked eleven people. I now have eleven Beyazıts.|On bir kişiye sorduk. Elimde on bir tane Beyazıt var.
+~Mert: Wait. That shop. We have passed that shop. The man waves by now.|Dur. Şu dükkân. O dükkânı geçtik. Adam artık el sallıyor.
+~Mert: My aunt says: who gets lost with somebody has found somebody.|Halam der ki: biriyle kaybolan, birini bulmuştur.
+.: You have come out at the wrong end of everything. Of course. But you did it with great confidence.|Her şeyin yanlış ucuna çıktınız. Tabii ki. Hem de büyük bir özgüvenle.
 Mert: You also want Beyazıt? You too have the face of somebody who wants Beyazıt.|Sen de mi Beyazıt? Sende de Beyazıt'a gitmek isteyen birinin yüzü var.
 Mert: Mert, from Rize. Two hours I have been going round. I have seen that stadium three times.|Mert ben, Rize'den. İki saattir dönüyorum. Şu stadı üç kere gördüm.
 ? Let's get lost together, then|O zaman beraber kaybolalım|mert+1
@@ -129,7 +144,15 @@ Elif: So she sang on the ferry. Which ferry? There are more ferries than people 
 = Elif: Then we go where the photograph wants to go.|O zaman fotoğraf nereye gitmek istiyorsa oraya.
 ? Any. Let's just ride|Fark etmez, binelim|deniz+0
 = Elif: You are learning to live here.|Burada yaşamayı öğreniyorsun.
-> ride|On the water, or any line that comes|Vapura ya da gelen ilk hatta bin|150
+> with:Elif|Along the quays with Elif, from pier to pier|Elif'le iskele iskele rıhtım boyunca|400
+~Elif: We ask at every pier. Somebody must be old enough to remember a girl who sang.|Her iskelede soracağız. Şarkı söyleyen bir kızı hatırlayacak kadar yaşlı biri vardır.
+~Elif: Tell me something true about your grandfather. Not something nice. Something true.|Bana dedenle ilgili gerçek bir şey söyle. Güzel olmasın. Gerçek olsun.
+? He never sings|Hiç şarkı söylemez|elif+1
+= Elif: Somebody who never sings has a reason. Write that down.|Hiç söylemeyenin bir sebebi vardır. Bunu yaz.
+? He looks at the timetable when he is sad|Üzülünce vapur tarifesine bakar|dede+1
+= Elif: There are no ferries in his village! ... Oh. Oh, that is good.|Köyünde vapur yok ki! ... Ha. Ah, bu çok iyi.
+~Elif: That man sells tickets since before I was born. Look at him: he counts change without looking.|Şu adam ben doğmadan beri bilet satıyor. Baksana, bozuğu bakmadan sayıyor.
+~Elif: He says: "The singing one? Wednesdays. We held the ferry for her two minutes, every week."|Diyor ki: "Şarkı söyleyen mi? Çarşambaları. Her hafta vapuru onun için iki dakika bekletirdik."
 .: The palace, the mosques, the cranes, all in one slow turn, like a page somebody lets you read twice.|Saray, camiler, vinçler, tek bir ağır dönüşte. İki kere okumana izin verilen bir sayfa gibi.
 Elif: An old captain told me: in the sixties students rode for free if they sang. So everybody sang. Badly.|Eski bir kaptan anlattı: altmışlarda şarkı söyleyen öğrenciden para almazlarmış. Herkes söylermiş. Kötü kötü.
 Elif: And one of them did not sing badly.|Ama biri kötü söylemezmiş.

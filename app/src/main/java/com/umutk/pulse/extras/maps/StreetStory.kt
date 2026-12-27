@@ -18,7 +18,7 @@ import kotlin.math.sin
 internal class StreetStory(private val sp: android.content.SharedPreferences) {
     class Opt(val en: String, val tr: String, val gives: String, var reply: Say? = null)
     class Say(val who: String, val en: String, val tr: String, val gives: String, val need: String, val mail: Boolean, val opts: MutableList<Opt> = ArrayList()) { val text get() = tr(en, tr) }
-    class Beat(val goal: String, val en: String, val tr: String, val n: Int, val says: ArrayList<Say> = ArrayList())
+    class Beat(val goal: String, val en: String, val tr: String, val n: Int, /** What is said on the way, while one goes on walking. */ val way: ArrayList<Say> = ArrayList(), val says: ArrayList<Say> = ArrayList())
     class Chapter(val en: String, val tr: String, val beats: ArrayList<Beat> = ArrayList())
     /** One story: where it begins and where it can be played. */
     class Tale(val id: String, val en: String, val tr: String, val lat: Double, val lon: Double, val fits: (Double, Double) -> Boolean, private val parts: () -> List<String>) {
@@ -30,6 +30,7 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
     var chapter by mutableIntStateOf(0); private set
     var beat by mutableIntStateOf(0); private set
     /** What is being said, and what has just been answered to an answer. */ var line by mutableStateOf<Say?>(null); private set
+    /** What is said in passing, while one walks: it stops nobody. */ var chat by mutableStateOf<Say?>(null); private set
     /** What is to be done, and how far it is (metres, seconds) or -1. */ var aim by mutableStateOf(""); private set
     var far by mutableIntStateOf(-1); private set
     var part by mutableIntStateOf(0); private set
@@ -42,6 +43,7 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
     /** Which line of the beat comes next, -1 while its thing is still to be done. */ private var at = -1
     private var spot: DoubleArray? = null; private var spotOf = ""; private var spent = 0f; private var been = 0f; private var lone = 0f; private var titleFor = 0f; private var lx = 0f; private var ly = 0f; private var bought = -1; private var snap = false
     private var man: SWalker? = null; private var reply = false
+    /** Those who go along; how many things have been said on the way, and how long the last one still stands. */ private val mates = ArrayList<SWalker>(); private var said = 0; private var chatFor = 0f; private var asked: SWalker? = null; private val askedAll = HashSet<SWalker>(); private var leftX = Float.NaN; private var leftY = 0f; private var leftWho = ""; private var manWho = ""
     init { tale?.let { load(it) } }
 
     fun now(): Beat? = tale?.chapters?.getOrNull(chapter)?.beats?.getOrNull(beat)
@@ -56,12 +58,12 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
         fresh() }
     private fun save() { val t = tale; val e = sp.edit().putString("st_tale", t?.id ?: "").putBoolean("st_paused", paused).putString("st_done", done.joinToString(","))
         if (t != null) e.putString("st_${t.id}", "$chapter,$beat,$at").putString("sm_${t.id}", marks.entries.joinToString(",") { "${it.key}=${it.value}" }).putString("sh_${t.id}", homes.entries.joinToString(";") { "${it.key}=${it.value[0]},${it.value[1]}" }); e.apply() }
-    private fun fresh() { line = null; reply = false; spot = null; spotOf = ""; spent = 0f; been = 0f; lone = 0f; bought = -1; snap = false; part = 0; far = -1; aim = now()?.let { tr(it.en, it.tr) } ?: "" }
+    private fun fresh() { line = null; chat = null; said = 0; asked = null; askedAll.clear(); reply = false; spot = null; spotOf = ""; spent = 0f; been = 0f; lone = 0f; bought = -1; snap = false; part = 0; far = -1; aim = now()?.let { tr(it.en, it.tr) } ?: "" }
 
     // ---------------------------------------------------------------- told by the telephone
     /** Begins [t], or takes it up where it was left; [again] from the very start. */
     fun begin(t: Tale, again: Boolean = false) { save(); if (again) sp.edit().putString("st_${t.id}", "").putString("sm_${t.id}", "").putString("sh_${t.id}", "").apply(); tale = t; paused = false; load(t); if (beat == 0 && at < 0) head(); save() }
-    fun pause() { paused = !paused; line = null; if (at >= 0) at = max0(at - 1); reply = false; save() }
+    fun pause() { paused = !paused; line = null; chat = null; if (at >= 0) at = max0(at - 1); reply = false; save() }
     private fun max0(n: Int) = if (n < 0) 0 else n
     private fun head() { val c = tale?.chapters?.getOrNull(chapter) ?: return; title = tr(c.en, c.tr); titleFor = 5f }
     /** Where the next thing is on the earth. */ fun place(): DoubleArray? = if (line != null) null else spot ?: now()?.goal?.let { fixed(it) }
@@ -78,7 +80,9 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
     fun choose(g: StreetPlay, i: Int) { val o = line?.opts?.getOrNull(i) ?: return; if (reply) return; give(g, o.gives); val r = o.reply; if (r == null) { save(); say(g) } else { give(g, r.gives); if (r.mail) { g.set.errands.write(called(r.who), r.text); save(); say(g) } else { reply = true; line = r; save() } } }
     private fun say(g: StreetPlay) { val b = now() ?: return
         while (true) { val s = b.says.getOrNull(at); if (s == null) { on(g); return }; at++; if (!met(s.need)) continue; give(g, s.gives); if (s.mail) { g.set.errands.write(called(s.who), s.text); continue }; line = s; save(); return } }
-    private fun on(g: StreetPlay) { val t = tale ?: return; line = null; at = -1; man?.let { g.life.men.remove(it) }; man = null; beat++
+    private fun on(g: StreetPlay) { val t = tale ?: return; line = null; at = -1; val m0 = man; val old = mates.toList() + listOfNotNull(m0); m0?.let { leftX = it.x; leftY = it.y; leftWho = manWho }; clear(g); beat++; val coming = t.chapters.getOrNull(chapter)?.beats?.getOrNull(beat)?.goal ?: ""
+        // they go their own way, unless they are wanted again at once
+        if (!g.indoors && !coming.startsWith("with:") && !coming.startsWith("meet:")) for (m in old) { m.along = 0; m.fixed = false; m.speed = 1.3f; if (g.life.join(m)) g.life.men += m }
         if (beat >= t.chapters[chapter].beats.size) { beat = 0; chapter++; g.set.thrill.jobDone(g)
             if (chapter >= t.chapters.size) { done = done + t.id; sp.edit().putString("st_${t.id}", "").putString("sm_${t.id}", "").putString("sh_${t.id}", "").apply(); title = tr("The end", "Son") + "  ·  " + tr(t.en, t.tr); titleFor = 8f; tale = null; fresh(); save(); return }
             head() }
@@ -87,19 +91,46 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
     // ---------------------------------------------------------------- as time goes by
     /** A tenth of a second or so on. [door] is the door of the house one is in; [under] while one is below the ground. */
     fun step(g: StreetPlay, dt: Float, door: SDoor?, under: Boolean = false) { if (titleFor > 0f) { titleFor -= dt; if (titleFor <= 0f) title = "" }
-        val t = tale; if (t == null || paused) { man?.let { g.life.men.remove(it) }; man = null; snap = false; return }
+        val t = tale; if (t == null || paused) { clear(g); snap = false; return }
         val b = now() ?: return; val dx = g.x - lx; val dy = g.y - ly; lx = g.x; ly = g.y; val moved = hypot(dx, dy).let { if (it > 6f) 0f else it }
         if (at >= 0) { if (line == null) say(g); man?.let { face(g, it) }; snap = false; return }
         val foot = !under && g.life.drive == null && g.life.ride == null && !g.flying && !g.riding; val shut = under || door != null || g.indoors
         val goal = b.goal; var ok = false
         when {
             goal == "ride" -> { if (g.riding || g.driving || under && g.riding) spent += dt; been += moved; val n = b.n.coerceAtLeast(20); /* where nothing runs, a long walk does as well */ val k = spent / n + (if (foot && !shut) been / (n * 6f) else 0f); part = (k * 100).toInt(); ok = k >= 1f }
-            goal == "walk" -> { if (foot && !shut) been += moved; part = (been / b.n.coerceAtLeast(20) * 100).toInt(); ok = part >= 100 }
+            goal == "walk" -> { if (foot && !shut) been += moved; val k = been / b.n.coerceAtLeast(20); part = (k * 100).toInt().coerceAtMost(99); ok = talk(g, b, k, dt, foot && !shut) && k >= 1f }
+            goal.startsWith("with:") -> { val near = foot && !shut && company(g, goal.substring(5).split('+')); if (near) been += moved; val k = been / b.n.coerceAtLeast(20); part = (k * 100).toInt().coerceAtMost(99); ok = talk(g, b, k, dt, near) && k >= 1f }
+            goal.startsWith("ask:") -> ok = asking(g, b, goal.substring(4).toIntOrNull() ?: b.way.size, dt, foot && !shut, moved)
             goal == "dance" -> { if (g.groove >= 0) spent += dt; part = (spent / b.n.coerceAtLeast(5) * 100).toInt(); ok = part >= 100 }
             goal == "photo" -> ok = snap
             goal == "buy" -> { val n = g.set.errands.bought; if (bought < 0) bought = n; ok = n > bought }
             else -> ok = reach(g, b, dt, door, foot, shut, moved) }
         snap = false; if (ok) { at = 0; part = 0; far = -1; save(); say(g) } }
+
+    private fun clear(g: StreetPlay) { man?.let { g.life.men.remove(it) }; man = null; if (mates.isNotEmpty()) { g.life.men.removeAll(mates.toSet()); mates.clear() }; asked = null }
+    /** Shows [s] in passing for as long as it takes to read; one with answers stands longer. */
+    private fun utter(g: StreetPlay, s: Say) { give(g, s.gives); if (s.mail) { g.set.errands.write(called(s.who), s.text); return }; chat = s; chatFor = 2.4f + s.text.length * .055f + (if (s.opts.isNotEmpty()) 11f else 0f) }
+    /** Takes away what has stood long enough; true while something still stands. */
+    private fun stands(dt: Float): Boolean { if (chat == null) return false; chatFor -= dt; if (chatFor > 0f) return true; chat = null; chatFor = .9f; return false }
+    /** What is said on the way, spread over it: [k] of it is behind one. True once all of it has been said. */
+    private fun talk(g: StreetPlay, b: Beat, k: Float, dt: Float, near: Boolean): Boolean { if (stands(dt)) return false; while (said < b.way.size && !met(b.way[said].need)) said++; if (said >= b.way.size) return true
+        if (chatFor > 0f) { chatFor -= dt; return false }; if (near && k >= (said + .12f) / (b.way.size + .2f)) utter(g, b.way[said++]); return false }
+    /** The answer number [i] to what was said in passing. */
+    fun pick(g: StreetPlay, i: Int) { val o = chat?.opts?.getOrNull(i) ?: return; give(g, o.gives); val r = o.reply; if (r == null) { chat = null; chatFor = .6f } else { chat = null; utter(g, r) }; save() }
+    /** Whether those named are here and near; they come up from behind, or go on from where they stood. */
+    private fun company(g: StreetPlay, who: List<String>): Boolean { val w = g.world ?: return false; if (w.rough) return false
+        for ((i, q) in who.withIndex()) { val old = mates.getOrNull(i); if (old != null && old in g.life.men) continue; val a = Math.toRadians(g.yaw + 180.0 + i * 24); val here = q == leftWho && !leftX.isNaN() && hypot(leftX - g.x, leftY - g.y) < 25f
+            val f = if (here) floatArrayOf(leftX, leftY) else free(w, g.x + sin(a).toFloat() * 7f, g.y + cos(a).toFloat() * 7f) ?: floatArrayOf(g.x, g.y); val m = dress(q, f[0], f[1]); face(g, m); m.along = if (i % 2 == 0) 1 else -1; g.life.men += m; if (i < mates.size) mates[i] = m else mates += m }
+        leftX = Float.NaN; return mates.isNotEmpty() && mates.any { hypot(it.x - g.x, it.y - g.y) < 9f } }
+    /** Goes from one passer-by to the next until [n] have been asked; where nobody is about, somebody comes by after a while. */
+    private fun asking(g: StreetPlay, b: Beat, n: Int, dt: Float, out: Boolean, moved: Float): Boolean { fun d(m: SWalker): Float { return hypot(m.x - g.x, m.y - g.y) }
+        val a = asked; if (stands(dt)) { if (a != null && d(a) < 7f) { a.wait = 1.2f; if (!a.seated && !a.fixed) face(g, a) }; if (a != null && d(a) > 12f && out) chat = null; return false }
+        if (chatFor > 0f) chatFor -= dt; if (said >= n || said >= b.way.size) return true; part = said * 100 / n; if (!out) { spot = null; far = -1; return false }
+        var m = a; if (m == null || m in askedAll || m !in g.life.men || d(m) > 75f || m.bus != null) { m = g.life.men.filter { it !in askedAll && it.who < 7 && !it.wild && it.bus == null && it.job != StreetJobs.RIDER && it.along == 0 && it.z < 1f && d(it) < 60f }.minByOrNull { d(it) }; asked = m }
+        if (m == null) { spot = null; far = -1; lone += moved; if (lone > 70f) { lone = 0f; utter(g, b.way[said++]) }; return false }
+        spot = earth(g, m.x, m.y); far = d(m).toInt(); if (far < 9 && !m.seated && !m.fixed && d(m) > 2.2f) m.wait = max(m.wait, .5f)
+        if (d(m) < 2.4f && chatFor <= 0f) { askedAll += m; m.hail = 1.2f; m.wait = 3f; if (!m.seated && !m.fixed) face(g, m); utter(g, b.way[said++]); lone = 0f }; return false }
+    private fun max(a: Float, b: Float) = if (a > b) a else b
 
     private fun reach(g: StreetPlay, b: Beat, dt: Float, door: SDoor?, foot: Boolean, shut: Boolean, moved: Float): Boolean { val p = b.goal.split(':'); val key = "$chapter/$beat"; val w = g.world
         val who = if (p[0] == "meet") p.getOrElse(1) { "" } else if (p[0] == "spot") p.getOrElse(2) { "" } else ""
@@ -129,15 +160,16 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
             return l.filter { d(it) in 45f..230f }.ifEmpty { l }.sortedBy { if (it.name.isBlank()) 1 else 0 }.take(8).random() }
         return null }
     private fun free(w: SWorld, x: Float, y: Float): FloatArray? { for (r in 0..24) for (i in 0 until if (r == 0) 1 else 12) { val a = i * .5236f; val px = x + cos(a) * r * 2f; val py = y + sin(a) * r * 2f; if (w.free(px, py) && !w.wet(px, py) && w.roads.none { it.cars && StreetShapes.near(it.p, px, py) < it.w / 2 + .4f }) return floatArrayOf(px, py) }; return null }
-    private fun stand(g: StreetPlay, who: String, x: Float, y: Float) { val l = LOOKS[who] ?: intArrayOf(StreetShapes.mix(who.hashCode(), 5) % 5, 0x6A7F9A, 0x2C3340)
-        man = SWalker(l[0], l[1], l[2], 1f, x, y, 0f).also { it.fixed = true; it.dressed = true; face(g, it); g.life.men += it } }
+    private fun dress(who: String, x: Float, y: Float): SWalker { val l = LOOKS[who] ?: intArrayOf(StreetShapes.mix(who.hashCode(), 5) % 5, 0x6A7F9A, 0x2C3340); return SWalker(l[0], l[1], l[2], 1f, x, y, 0f).also { it.fixed = true; it.dressed = true } }
+    private fun stand(g: StreetPlay, who: String, x: Float, y: Float) { manWho = who; man = dress(who, x, y).also { face(g, it); g.life.men += it } }
     private fun face(g: StreetPlay, m: SWalker) { m.head = Math.toDegrees(atan2(g.x - m.x, g.y - m.y).toDouble()).toFloat() }
 
     companion object {
         private val KEEP = setOf("home", "school")
         private val ELSE = mapOf("school" to listOf("office", "shop"), "market" to listOf("shop", "cafe"), "cafe" to listOf("restaurant", "shop"), "restaurant" to listOf("cafe", "shop"), "office" to listOf("school", "shop"), "shop" to listOf("market", "cafe"), "pharmacy" to listOf("market", "shop"), "hospital" to listOf("pharmacy", "office"), "hotel" to listOf("home"), "home" to listOf("hotel"))
         /** Body, top and trousers of those one meets; anybody else gets theirs by the name. */
-        private val LOOKS = mapOf("Nermin" to intArrayOf(3, 0x7A4A62, 0x3A3440), "Mert" to intArrayOf(1, 0x2F6A4A, 0x2A3140), "Elif" to intArrayOf(4, 0xC9A24A, 0x2B2E38), "Cemil" to intArrayOf(2, 0x5A4A3A, 0x33302C), "Deniz" to intArrayOf(0, 0x3E6E9A, 0x30343C), "Aylin" to intArrayOf(6, 0x31343E, 0x24262C))
+        private val LOOKS = mapOf("Nermin" to intArrayOf(3, 0x7A4A62, 0x3A3440), "Mert" to intArrayOf(1, 0x2F6A4A, 0x2A3140), "Elif" to intArrayOf(4, 0xC9A24A, 0x2B2E38), "Cemil" to intArrayOf(2, 0x5A4A3A, 0x33302C), "Deniz" to intArrayOf(0, 0x3E6E9A, 0x30343C), "Aylin" to intArrayOf(6, 0x31343E, 0x24262C),
+            "Dede" to intArrayOf(2, 0x3C4048, 0x4A4238), "Suna" to intArrayOf(3, 0xA8323A, 0x2C2E36), "Naz" to intArrayOf(5, 0x8A9A6A, 0x3A3630), "Yuki" to intArrayOf(4, 0xE4DCD0, 0x2E3440), "Kenji" to intArrayOf(1, 0x2A2E3A, 0x22252C), "Femke" to intArrayOf(5, 0x2F5A78, 0x3A4450), "Dolores" to intArrayOf(6, 0x7A2F4A, 0x26242C), "Ada" to intArrayOf(4, 0xD08A4A, 0x36506A), "Viktor" to intArrayOf(2, 0x6A5A48, 0x3A3834))
         /** Those whose friendship is shown. */ private val FRIENDS = setOf("mert", "elif", "deniz", "cemil", "nermin", "dede", "suna")
         fun called(who: String) = when (who) { "Anne" -> tr("Mum", "Annem"); "Dede" -> tr("Grandfather", "Dedem"); "Dinleyen" -> tr("Listener", "Dinleyen"); "Nermin" -> tr("Aunt Nermin", "Nermin Teyze"); "Cemil" -> "Cemil Usta"; "Aylin" -> tr("Prof. Aylin Soylu", "Aylin Hoca"); else -> who }
 
@@ -153,16 +185,17 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
         fun read(parts: List<String>): List<Chapter> { val o = ArrayList<Chapter>(); var opt: Opt? = null
             fun line(raw: String): Say? { var s = raw; var need = ""; if (s.startsWith("[")) { val e = s.indexOf(']'); if (e < 0) return null; need = s.substring(1, e); s = s.substring(e + 1).trim() }
                 val mail = s.startsWith("*"); if (mail) s = s.substring(1); val k = s.indexOf(": "); if (k < 0) return null; val f = s.substring(k + 2).split('|'); if (f.size < 2) return null; return Say(s.substring(0, k).trim().let { if (it == ".") "" else it }, f[0].trim(), f[1].trim(), f.getOrElse(2) { "" }.trim(), need, mail) }
+            var onWay = false
             for (p in parts) for (r in p.lineSequence()) { val s = r.trim(); if (s.isEmpty()) continue
                 if (s.startsWith("##")) { val f = s.substring(2).split('|'); o += Chapter(f[0].trim(), f.getOrElse(1) { f[0] }.trim()); opt = null; continue }
                 val c = o.lastOrNull() ?: continue
-                if (s.startsWith(">")) { val f = s.substring(1).split('|'); if (f.size >= 3) c.beats += Beat(f[0].trim(), f[1].trim(), f[2].trim(), f.getOrNull(3)?.trim()?.toIntOrNull() ?: 0); opt = null; continue }
+                if (s.startsWith(">")) { val f = s.substring(1).split('|'); if (f.size >= 3) c.beats += Beat(f[0].trim(), f[1].trim(), f[2].trim(), f.getOrNull(3)?.trim()?.toIntOrNull() ?: 0); opt = null; onWay = false; continue }
                 // what comes before the first thing to do is said at once
                 if (c.beats.isEmpty()) c.beats += Beat("walk", "Look around", "Çevrene bak", 20)
-                val b = c.beats.last()
-                if (s.startsWith("?")) { val f = s.substring(1).split('|'); if (f.size < 2) continue; val q = Opt(f[0].trim(), f[1].trim(), f.getOrElse(2) { "" }.trim()); val l = b.says.lastOrNull(); val host = if (l == null || l.mail || l.need.isNotEmpty() && l.opts.isEmpty()) Say("", "", "", "", "", false).also { b.says += it } else l; host.opts += q; opt = q; continue }
+                val b = c.beats.last(); val into = if (onWay) b.way else b.says
+                if (s.startsWith("?")) { val f = s.substring(1).split('|'); if (f.size < 2) continue; val q = Opt(f[0].trim(), f[1].trim(), f.getOrElse(2) { "" }.trim()); val l = into.lastOrNull(); val host = if (l == null || l.mail || l.need.isNotEmpty() && l.opts.isEmpty()) Say("", "", "", "", "", false).also { into += it } else l; host.opts += q; opt = q; continue }
                 if (s.startsWith("=")) { opt?.reply = line(s.substring(1).trim()); opt = null; continue }
-                line(s)?.let { b.says += it }; opt = null }
+                onWay = s.startsWith("~"); if (onWay) line(s.substring(1).trim())?.let { b.way += it } else line(s)?.let { b.says += it }; opt = null }
             return o.filter { it.beats.isNotEmpty() } }
     }
 }

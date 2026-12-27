@@ -107,7 +107,14 @@ Nermin: Suna used to say: snow is the city's day off. You two would have got on.
 .: A little girl asks who swept here in all that time. You don't know. Nobody in the lecture asked. You write it on your hand.|Küçük bir kız, bunca zaman burayı kim süpürdü diye soruyor. Bilmiyorsun. Derste kimse sormamıştı. Eline not ediyorsun.
 > photo|All forty in one picture|Kırkı da tek karede
 .: Thirty-nine. Count again. Thirty-nine.|Otuz dokuz. Bir daha say. Otuz dokuz.
-> walk|Look for the fortieth|Kırkıncıyı ara|350
+> ask:3|Ask whether anybody has seen the fortieth|Kırkıncıyı gören var mı, sor
+~.: "Sun hat? Child, I have seen nothing but sun hats since April."|"Güneş şapkalı mı? Evladım, nisandan beri güneş şapkasından başka bir şey görmedim."
+~.: "Tall, laughs a lot, no word of the language? He bought a simit and paid with a joke."|"Uzun boylu, çok gülen, dil bilmeyen biri mi? Simit aldı, parasını şakayla ödedi."
+? Which way did he go?|Ne tarafa gitti?|akil+1
+= .: "Towards the noise. People like that always go towards the noise."|"Sesin geldiği yere. Öyleleri hep sesin geldiği yere gider."
+? Was it a good joke?|Şaka iyi miydi?|cemil+1
+= .: "I did not understand it. I am still laughing."|"Anlamadım. Hâlâ gülüyorum."
+~.: "Behind the wall, with the old men. And tell them the tea is getting cold."|"Duvarın arkasında, ihtiyarların yanında. Söyle onlara, çay soğuyor."
 .: He sits on a wall with three old men, plays backgammon, speaks no word of their language, and is winning.|Üç ihtiyarla bir duvarda oturmuş, tavla oynuyor, dillerinden tek kelime bilmiyor ve kazanıyor.
 ? Let him finish the game|Oyunu bitirsin|cemil+1
 = .: He says it was the best hour of the whole journey. You were not even guiding.|Bütün gezinin en güzel saatiydi diyor. O sırada rehberlik bile yapmıyordun.
@@ -140,7 +147,15 @@ Elif: I take pictures of people who dance. That is my way of dancing.|Ben oynaya
 .: Forty people, one line, one very small kemençe that is louder than all of them. At the third turn you stop thinking. There it is.|Kırk kişi, tek sıra, hepsinden gürültülü minicik bir kemençe. Üçüncü dönüşte düşünmeyi bırakıyorsun. İşte bu.
 [elif>3]Elif: Don't look at your feet. Look at me and walk backwards through your whole life.|Ayaklarına bakma. Bana bak ve bütün hayatının içinden geri geri yürü.
 Deniz: I calculated the load on this floor. I decided not to tell anybody until the end of the song.|Bu döşemenin yükünü hesapladım. Şarkı bitene kadar kimseye söylememeye karar verdim.
-> walk|Home through the sleeping streets|Uyuyan sokaklardan eve|250
+> with:Mert|Home through the sleeping streets with Mert|Mert'le uyuyan sokaklardan eve|350
+~Mert: My ears are still dancing. The rest of me died at midnight.|Kulaklarım hâlâ oynuyor. Geri kalanım gece yarısı öldü.
+~Mert: Did you see? Even Elif. Two songs! I counted.|Gördün mü? Elif bile. İki şarkı! Saydım.
+? She said one|Bir demişti|elif+1
+= Mert: That is what I mean. Something is happening there, cousin.|Ben de onu diyorum. Orada bir şeyler oluyor kuzen.
+? You count everybody's songs?|Herkesin şarkısını mı sayıyorsun?|mert+1
+= Mert: Somebody has to. At a dance nobody looks after the arithmetic.|Biri saymalı. Oyunda hesabı tutan olmuyor.
+~Mert: At home you can hear the sea at this hour. Here you hear fridges. One gets used to it.|Bizim orada bu saatte denizi duyarsın. Burada buzdolabını. İnsan alışıyor.
+~Mert: Slower. I have to tell you something, and it isn't one of my jokes.|Yavaş. Sana bir şey diyeceğim, şakalarımdan biri değil.
 Mert: Tonight I played your song. The half one, from the drawer. Nobody noticed that it stops. They clapped into the silence.|Bu gece senin şarkıyı çaldım. Çekmecedeki yarım olanı. Durduğunu kimse anlamadı. Sessizliği alkışladılar.
 Mert: An old woman by the door did notice. She said: "It goes up there, my boy, not down." Then her taxi came.|Kapıdaki yaşlı bir kadın anladı. "Orada yukarı çıkar evladım, aşağı değil" dedi. Sonra taksisi geldi.
 ? What did she look like?|Nasıl biriydi?|sir+1
@@ -184,7 +199,14 @@ Elif: On the poster. Two metres. "The letter that never came." I have already to
 ? It is not ours to hang up|Asmak bize düşmez|akil+1
 = Elif: Then whose? Everybody in it has been silent for fifty years. Is that better?|Kime düşer o zaman? İçindeki herkes elli yıldır susuyor. Bu daha mı iyi?
 Elif: You know what? Do it alone.|Biliyor musun? Tek başına yap.
-> walk|Walk it off|Yürü de geçsin|500
+> walk|Walk it off|Yürü de geçsin|400
+~.: "I should have said..." No. That's worse.|"Şöyle demeliydim..." Yok. O daha kötü.
+~.: A couple is quarrelling over a map. They are holding the same end of it.|Bir çift harita yüzünden kavga ediyor. İkisi de aynı ucundan tutuyor.
+~.: You have taken out the telephone. You put it away again.|Telefonu çıkardın. Yeniden cebine koydun.
+? Write to her: are you all right?|Ona yaz: iyi misin?|elif+1
+= *Elif: No. But thank you for asking first.|Hayır. Ama ilk soran sen olduğun için sağ ol.
+? Not yet|Daha değil|sir+1
+= .: It weighs more in the pocket than in the hand.|Cepte, elde olduğundan daha ağır.
 .: Everything you should have said comes to you now, in good order, at the wrong corner.|Söylemen gereken her şey şimdi, düzgün sırayla, yanlış köşede aklına geliyor.
 > spot:41.0473,29.0270|Ortaköy, the mosque by the water|Ortaköy, su kıyısındaki cami
 .: The little mosque stands with its feet almost in the waves, and the bridge goes over it like a sentence that doesn't care.|Küçük cami ayakları neredeyse dalgada duruyor, köprü de üstünden hiç umursamayan bir cümle gibi geçiyor.
@@ -231,7 +253,18 @@ Elif: Paris. I have four hundred lira and a student card. You?|Paris. Dört yüz
 = Elif: It is always nineteen days. We shall need work.|Hep on dokuz gün oluyor zaten. Bize iş lazım.
 ? There are grants, I'll ask|Burs vardır, sorarım|akil+1
 = Elif: Look at you. In autumn you couldn't find a bus.|Şuna bak. Sonbaharda otobüs bulamıyordun.
-> ride|Home on whatever runs|Ne gelirse onunla eve|120
+> with:Elif|Walk Elif home and make a plan|Elif'i evine bırak, yolda plan yapın|400
+~Elif: List. One: tickets. Two: somewhere to sleep. Three: what one says to a woman of seventy-five whose letters one has read.|Liste. Bir: bilet. İki: yatacak yer. Üç: mektuplarını okuduğun yetmiş beş yaşında bir kadına ne denir.
+? We didn't read them|Biz okumadık ki|akil+1
+= Elif: You read the first line. I saw your lips move.|İlk satırı okudun. Dudakların oynuyordu.
+? One says: sorry we are late|Geciktik, kusura bakmayın, denir|sir+1
+= Elif: That is good. That is really good. Four: write that on your hand.|Bu iyi. Gerçekten iyi. Dört: bunu eline yaz.
+~Elif: What if she is happy? What if we turn up and break it?|Ya mutluysa? Ya gidip bozarsak?
+~Elif: My mother left without a letter. I'd have liked one. Even fifty years late.|Annem mektup bırakmadan gitti. Ben bir tane isterdim. Elli yıl geç bile olsa.
+? Say nothing, walk beside her|Bir şey deme, yanında yürü|elif+2
+= Elif: ... Thanks. Most people start to repair me at that point.|... Sağ ol. Çoğu insan tam burada beni tamire başlar.
+? I didn't know that|Bilmiyordum|elif+1
+= Elif: I hadn't told anybody. Now you're holding two secrets. Mind you don't mix them up.|Kimseye söylemedim ki. Artık elinde iki sır var. Karıştırma sakın.
 .: You draw the route on the fogged window: Istanbul, Paris. It looks quite short, on glass.|Buğulu cama yolu çiziyorsun: İstanbul, Paris. Camda epey kısa görünüyor.
 """, """
 ## Two palaces|İki saray
@@ -245,8 +278,16 @@ Deniz: Two hundred and eighty-five rooms and not one place to put your coat. Tha
 = Deniz: Eleven point four. Eleven point four. Eleven point three! Somebody was tired that day. I like him.|On bir nokta dört. On bir nokta dört. On bir nokta üç! Biri o gün yorgunmuş. Sevdim onu.
 > photo|The gate, for the professor|Hoca için kapının fotoğrafı
 Deniz: The guard asks if we are "the ones with the handles". We have a reputation now.|Bekçi "kol ölçenler siz misiniz" diye soruyor. Artık namımız var.
-> ride|Across to the other shore|Karşı kıyıya geç|140
-.: You both fall asleep and wake at the last stop with the same crease in your cheek.|İkiniz de uyuyup son durakta yanağınızda aynı çizgiyle uyanıyorsunuz.
+> with:Deniz|With Deniz, looking at every house|Deniz'le, her eve baka baka|400
+~Deniz: Rule: nobody may walk past a house without saying what's wrong with it. You begin.|Kural: kusurunu söylemeden evin önünden geçmek yok. Sen başla.
+? That balcony is afraid|Şu balkon korkuyor|deniz+1
+= Deniz: YES. It is holding on to the wall! You've got the eye.|EVET. Duvara tutunuyor! Sende göz var.
+? They all look all right to me|Bana hepsi iyi görünüyor|akil+1
+= Deniz: That's how it starts. First everything's all right, then you live in a hospital corridor.|Böyle başlar. Önce her şey iyidir, sonra bir hastane koridorunda yaşarsın.
+~Deniz: See the bricked-up window? Somebody once wanted less light. Imagine that conversation.|Örülmüş pencereyi görüyor musun? Biri bir gün daha az ışık istemiş. O konuşmayı düşünsene.
+~Deniz: The old builders walked round a place for a year before they drew a line. We get a week and a computer.|Eski ustalar çizgi çekmeden önce bir yerin çevresinde bir yıl dolaşırmış. Bize bir hafta, bir de bilgisayar veriyorlar.
+~Deniz: I am talking a lot today. That's because there's something I'm not saying.|Bugün çok konuşuyorum. Söylemediğim bir şey olduğu için.
+.: Then for a while neither of you says anything, and your steps fall in with each other.|Sonra bir süre ikiniz de susuyorsunuz ve adımlarınız birbirine uyuyor.
 > spot:41.0430,29.0405|The palace at Beylerbeyi|Beylerbeyi Sarayı
 .: Smaller, gentler, a palace for summer guests. The bridge roars above it; the magnolias do not listen.|Daha küçük, daha yumuşak; yaz konukları için bir saray. Üstünde köprü uğulduyor, manolyalar dinlemiyor.
 Deniz: May I tell you something? I may not finish this year. My project is bad. I draw houses nobody could be sad in, and he says they look like dentists'.|Bir şey söyleyebilir miyim? Bu yıl bitiremeyebilirim. Projem kötü. İçinde kimsenin üzülemeyeceği evler çiziyorum, hoca dişçiye benziyor diyor.
@@ -298,7 +339,15 @@ Elif: It's lace. They all say iron. It is lace made of iron.|Dantel bu. Herkes d
 > hotel|The cheapest room in the city|Şehrin en ucuz odası|20
 .: The room is so narrow that you have to go out to change your mind. But if you lean out far enough...|Oda o kadar dar ki fikir değiştirmek için dışarı çıkman gerekiyor. Ama yeterince sarkarsan...
 Elif: ...a finger's width of river. I don't believe it. She'd have taken this one too.|...parmak kadar nehir. İnanmıyorum. O da burayı tutardı.
-> ride|Up to Montmartre|Montmartre'a çık|140
+> with:Elif|Through the city with Elif, on foot|Elif'le şehrin içinden, yürüyerek|400
+~Elif: No underground today. She had no money for it either, and I want to see what she saw.|Bugün metro yok. Onun da parası yoktu, ne gördüyse onu görmek istiyorum.
+~Elif: Every shop window she passed, she'd have looked at the seams first.|Önünden geçtiği her vitrinde önce dikişlere bakmıştır.
+? Ask me in French where we are|Bana Fransızca nerede olduğumuzu sor|mert+1
+= Elif: Où sommes-nous? - You see, now we are lost in two languages.|Où sommes-nous? - Bak, şimdi iki dilde kaybolduk.
+? Were you ever this far from home?|Hiç bu kadar uzağa gittin mi?|elif+1
+= Elif: Once, on a school trip, forty kilometres. I cried on the coach. Tell nobody.|Bir kere, okul gezisiyle, kırk kilometre. Otobüste ağladım. Kimseye söyleme.
+~Elif: Stop. Smell that. Bread, rain, metal. If I could photograph one smell it would be this.|Dur. Kokla. Ekmek, yağmur, demir. Bir kokunun fotoğrafını çekebilsem bu olurdu.
+~Elif: If we don't find anything, I shall still have had this street. I want that noted.|Hiçbir şey bulamasak da bu sokak bana kaldı. Tutanağa geçsin.
 .: A man plays the accordion for two stops and collects for one. Everybody looks out of the window with great interest.|Bir adam iki durak akordeon çalıp bir durak para topluyor. Herkes büyük bir ilgiyle camdan dışarı bakıyor.
 > spot:48.8867,2.3431|The hill of the painters|Ressamların tepesi
 .: White domes, steps, and below them the whole city like a grey sea. She went from one hill to another. People choose what they know.|Beyaz kubbeler, merdivenler, altta gri bir deniz gibi bütün şehir. Bir tepeden bir tepeye gitmiş. İnsan bildiğini seçiyor.
@@ -327,7 +376,15 @@ Odette: Here. A box of hers. Programmes, buttons, one glove. And this: "The Blue
 = Elif: Then he has known the end of it for fifty years and never sang it. Your family is impossible.|O zaman adam elli yıldır şarkının sonunu biliyor ve hiç söylememiş. Aileniz çekilmez.
 ? Write it down exactly|Kelimesi kelimesine yaz|akil+1
 = Elif: Underline "a friend". Not "a man". A friend.|"Arkadaş"ın altını çiz. "Bir adam" dememiş. Arkadaş.
-> walk|Along the river, talking|Nehir boyunca, konuşarak|450
+> with:Elif|Along the river with Elif, talking|Elif'le nehir boyunca, konuşarak|450
+~Elif: So the song has two halves, and each of them thinks the other has thrown theirs away.|Demek şarkının iki yarısı var ve ikisi de öbürünün kendi yarısını attığını sanıyor.
+~Elif: Would you have waited? Honestly?|Sen olsan bekler miydin? Dürüstçe?
+? A week. Then I'd have written|Bir hafta. Sonra yazardım|akil+1
+= Elif: He did write. Eleven times. It was somebody else who didn't post them.|O da yazmış. On bir kere. Göndermeyen başkasıymış.
+? As long as it took|Ne kadar sürerse|elif+2
+= Elif: ... You say such things while looking at the ducks. It's quite clever.|... Böyle şeyleri ördeklere bakarak söylüyorsun. Epey kurnazca.
+~Elif: Ask him. Now. Write: is it true about the song?|Sor ona. Şimdi. Yaz: Şarkı meselesi doğru mu?
+~Elif: He's typing. He's stopped. He's typing. He's exactly like you.|Yazıyor. Durdu. Yazıyor. Tıpkı senin gibi.
 *Dede: Is it true about the song? Yes. It goes up at the end. I taught it to the goats.|Şarkı doğru mu? Doğru. Sonunda yukarı çıkar. Keçilere öğretmiştim.
 [dede>4]*Dede: I was going to tell her the end on the Wednesday. Then the telegram came on the Tuesday.|Sonunu ona çarşamba günü söyleyecektim. Telgraf salı geldi.
 > spot:48.8534,2.3488:Odette|Odette has remembered something|Odette bir şey hatırlamış
