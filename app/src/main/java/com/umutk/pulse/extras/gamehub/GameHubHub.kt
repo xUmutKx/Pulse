@@ -533,7 +533,7 @@ private fun rehideLaunched(c: Context) {
     prefs(c).edit().putStringSet("pendingHide", left).apply()
 }
 
-private fun toast(c: Context, s: String) = Toast.makeText(c, s, Toast.LENGTH_SHORT).show()
+internal fun toast(c: Context, s: String) = Toast.makeText(c, s, Toast.LENGTH_SHORT).show()
 
 /** Decoded pictures of the games, kept in memory: each picture is decoded once, at the size it is drawn (no decode on every scroll or return). */
 internal object GameArt {
@@ -992,9 +992,9 @@ fun GameHubHub(onBack: () -> Unit) {
         if (!p.getBoolean("startFix", false)) p.edit().putInt("start", 1).putBoolean("startFix", true).apply()
         mutableStateOf(p.getInt("start", 1))
     }
+    var games by remember { mutableStateOf(GameHubState.games ?: emptyList()) }
     var kind by WebRacks.chosen(games)
     var filter by remember { mutableStateOf(0) }                              // library: 0 all, 1 installed, 2 hidden
-    var games by remember { mutableStateOf(GameHubState.games ?: emptyList()) }
     var hidden by remember { mutableStateOf(hiddenSet(ctx)) }
     var mode by remember { mutableStateOf(Privilege.mode) }
     var profile by remember { mutableStateOf<GameRow?>(null) }

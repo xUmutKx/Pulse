@@ -64,12 +64,12 @@ internal fun RoEditor(first: Routine, isNew: Boolean, close: () -> Unit) {
     var r by rememberSaveable(stateSaver = keepRoutine) { mutableStateOf(first) }
     var adding by remember { mutableStateOf<Part?>(null) }; var at by remember { mutableStateOf<Pair<Part, Int>?>(null) }; var look by remember { mutableStateOf(false) }; var leave by remember { mutableStateOf(false) }
     fun listOf(p: Part) = when (p) { Part.START -> r.starts; Part.COND -> r.conds; Part.STEP -> r.steps }
+    // blocks (if, repeat) whose inside is folded away
+    var shut by remember { mutableStateOf(setOf<Int>()) }
     fun put(p: Part, l: List<Block>) { if (p == Part.STEP && l.size != r.steps.size) shut = emptySet(); r = when (p) { Part.START -> r.copy(starts = l); Part.COND -> r.copy(conds = l); Part.STEP -> r.copy(steps = l) } }
     fun kind(p: Part, b: Block) = when (p) { Part.START -> Kinds.start(b.kind); Part.COND -> Kinds.cond(b.kind); Part.STEP -> Kinds.step(b.kind) }
     fun out() { if (r != first) leave = true else close() }
     val tick = resumed()
-    // blocks (if, repeat) whose inside is folded away
-    var shut by remember { mutableStateOf(setOf<Int>()) }
 
     adding?.let { p -> PickBlock(when (p) { Part.START -> tr("When", "Ne zaman"); Part.COND -> tr("Only if", "Yalnız şu durumda"); Part.STEP -> tr("Do", "Yap") }, when (p) { Part.START -> Kinds.starts; Part.COND -> Kinds.conds; Part.STEP -> Kinds.steps }, { adding = null }) { k ->
         val l = listOf(p) + k.fresh(); put(p, if (p == Part.STEP && Flow.opens(k.fresh())) l + Block("end") else l); adding = null; if (k.fields.isNotEmpty() || p == Part.COND) at = p to l.lastIndex }; return }
