@@ -197,7 +197,7 @@ object MapStreet {
         }
         // over everything the map draws (the search bar and the bus lines stood on top of the street)
         Box(Modifier.fillMaxSize().zIndex(30f).background(Color.Black)) {
-            if (src == "game") StreetGame.View(at) else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
+            if (src == "game") StreetGame.View(at) { id -> if (id == "open") openApp(c, at.first, at.second) else { src = id; sp.edit().putString("street_view", id).apply() } } else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
                 WebView(ctx).apply {
                     // without a size of its own the web view lays pages out with no height at all: Google's frame (100% high) stood black and Mapillary never came
                     layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
@@ -237,8 +237,8 @@ object MapStreet {
             // the way out, in the very top right corner (the game's own buttons sit under it)
             val clear = src != "game" || !StreetGame.covered
             if (clear) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
-            // one bar at the bottom: the three pictures of the street, the Google Maps app
-            if (clear) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            // one bar at the bottom: the three pictures of the street, the Google Maps app (in the game they are on its telephone)
+            if (src != "game" || StreetGame.broken) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
                     val on = src == id
                     Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; sp.edit().putString("street_view", id).apply() }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

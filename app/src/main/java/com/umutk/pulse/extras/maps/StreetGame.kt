@@ -82,11 +82,15 @@ object StreetGame {
     private val glass = Color(0xD9101214); private val dim = Color(0xB3FFFFFF)
 
     /** Something of the game lies over its lower edge: the telephone, the wardrobe, a shop, a cupboard. Whatever stands round the game then makes room. */
-    var covered by mutableStateOf(false); private set
+    var covered by mutableStateOf(false); private set; /** The street could not be put up: the other pictures of it are offered on the screen, there is no telephone to choose them on. */ var broken by mutableStateOf(false); private set
 
     /** The street, once its surfaces are on the phone (they come by themselves the first time); without a connection it starts bare. */
     @Composable
-    fun View(from: Pair<Double, Double>) {
+    fun View(from: Pair<Double, Double>, turn: (String) -> Unit) = androidx.compose.runtime.CompositionLocalProvider(Ways provides turn) { Whole(from) }
+    /** To the other pictures of the street ("google", "mapillary") or out to the Google Maps app ("open"); they stand on the telephone. */
+    val Ways = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+    @Composable
+    private fun Whole(from: Pair<Double, Double>) {
         val app = LocalContext.current.applicationContext; var go by remember { mutableStateOf(PackAssets.ready(app, PackAssets.STREET)) }
         if (go) return Street(from)
         val done by StoreInstaller.progress.collectAsState(); LaunchedEffect(Unit) { PackAssets.fetch(app, PackAssets.STREET); var n = 0; while (!PackAssets.ready(app, PackAssets.STREET) && n < 240 && StoreInstaller.errors.value[PackAssets.STREET] == null) { delay(500); if (StoreInstaller.progress.value[PackAssets.STREET] == null) n += 4 else n++ }; go = true }
@@ -153,7 +157,7 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
-        androidx.compose.runtime.SideEffect { covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
+        androidx.compose.runtime.SideEffect { broken = g.failed; covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
@@ -244,7 +248,7 @@ object StreetGame {
         (g.airs as? StreetAir)?.let { airs -> var on by remember { mutableStateOf(false) }; LaunchedEffect(airs.turns) { if (airs.turns > 0) { on = true; delay(2_600); on = false } }
             if (on) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { PIcon(if (airs.tv) "video" else "music", Color.White, 18.dp); Text(airs.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         // ---- what can be done here
-        Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             var pick by remember(g.floorNow) { mutableStateOf(false) }
             if (g.lift != 0 && g.floors > 2) { if (pick) Column(Modifier.heightIn(max = 260.dp).clip(RoundedCornerShape(22.dp)).background(glass).verticalScroll(rememberScrollState()).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) { for (n in g.floors - 1 downTo 0) Box(Modifier.size(42.dp).clip(CircleShape).background(if (n == g.floorNow) Color.White else Color.Transparent).clickable { pick = false; g.ask { g.rideTo(n) } }, contentAlignment = Alignment.Center) { Text(if (n == 0) tr("G", "Z") else "$n", color = if (n == g.floorNow) Color(0xFF15181B) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
                 Round(on = { pick = !pick }) { Text(if (g.floorNow == 0) tr("G", "Z") else "${g.floorNow}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) } }
@@ -253,8 +257,8 @@ object StreetGame {
             if (g.flying) Round(on = { g.ask { g.touchdown() } }) { PIcon("down", Color.White, 23.dp) }
             if (!g.driving && g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
             // dancing: the eight ways as little figures, the one that goes on is white; the button itself ends it
-            if (!g.driving && !g.riding && g.lift == 0) { var moves by remember { mutableStateOf(false) }; var now by remember { mutableIntStateOf(-1) }; LaunchedEffect(moves) { while (true) { now = g.groove; kotlinx.coroutines.delay(300) } }
-                Box { if (moves) Column(Modifier.offset(x = (-112).dp).clip(RoundedCornerShape(24.dp)).background(glass).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (k in r * 2..r * 2 + 1) Box(Modifier.size(46.dp).clip(CircleShape).background(if (now == k) Color.White else Color.Transparent).clickable { val on = now != k; now = if (on) k else -1; g.ask { g.dance(if (on) k else -1) } }, contentAlignment = Alignment.Center) { MapGlyph("dance$k", if (now == k) Color(0xFF15181B) else Color.White, 28.dp) } } }
+            if (!g.driving && !g.riding && g.lift == 0) { var moves by remember { mutableStateOf(false) }; var now by remember { mutableIntStateOf(-1) }; var floor by remember { mutableStateOf(false) }; LaunchedEffect(moves) { while (true) { now = g.groove; floor = g.dancing; if (!floor && now < 0) moves = false; kotlinx.coroutines.delay(300) } }
+                if (floor || now >= 0) Box { if (moves) Column(Modifier.offset(x = (-112).dp).clip(RoundedCornerShape(24.dp)).background(glass).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (k in r * 2..r * 2 + 1) Box(Modifier.size(46.dp).clip(CircleShape).background(if (now == k) Color.White else Color.Transparent).clickable { val on = now != k; now = if (on) k else -1; g.ask { g.dance(if (on) k else -1) } }, contentAlignment = Alignment.Center) { MapGlyph("dance$k", if (now == k) Color(0xFF15181B) else Color.White, 28.dp) } } }
                     Round(54, { if (now >= 0) { now = -1; moves = false; g.ask { g.dance(-1) } } else moves = !moves }) { if (now >= 0) PIcon("stop", Color(0xFFFFD27A), 25.dp) else MapGlyph("dance", Color.White, 28.dp) } } }
             if (g.riding && g.kind != "bus" && g.kind != "ferry" && !g.indoors) Round(54, { g.ask { g.hatch() } }) { PIcon("up", Color.White, 25.dp) }
             if (g.driving) Round(54, { g.ask { g.station() } }) { PIcon("music", if (g.airs?.radio == true) Color(0xFFFFD27A) else Color.White, 25.dp) }
@@ -316,7 +320,7 @@ object StreetGame {
         LaunchedEffect(open) { more = null; val l = open ?: return@LaunchedEffect; more = withContext(Dispatchers.IO) { runCatching { val r = Tekulas.route(l) ?: return@runCatching null
             // the direction that stops here
             fun near(d: Tekulas.TDir): Double { return d.stops.minOfOrNull { Tekulas.m(lat, lon, it.lat, it.lon) } ?: 1e9 }; val i = if (near(r.go) <= near(r.back)) 0 else 1; val d = r.dir(i); val k = d.stops.indices.minByOrNull { Tekulas.m(lat, lon, d.stops[it].lat, d.stops[it].lon) } ?: 0; Line(d.label, Tekulas.nextTimes(Tekulas.detail(l), i, 5), d.stops.drop(k).map { it.name }) }.getOrNull() } }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 88.dp).widthIn(max = 460.dp).fillMaxWidth().heightIn(max = 380.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101214)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 22.dp).widthIn(max = 460.dp).fillMaxWidth().heightIn(max = 380.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101214)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0FB5B8)), contentAlignment = Alignment.Center) { MapGlyph("bus", Color.White, 22.dp) }
                 Text(s.name.ifBlank { tr("Bus stop", "Otobüs durağı") }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Box(Modifier.size(34.dp).clip(CircleShape).clickable { g.stop = null }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 19.dp) } }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) { val c = coming; val l = lines

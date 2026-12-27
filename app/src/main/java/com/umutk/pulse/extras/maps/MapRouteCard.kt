@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,11 +43,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.T
-import com.umutk.pulse.ThemedMenu
-import com.umutk.pulse.ThemedMenuItem
 import com.umutk.pulse.tr
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** The points of a route in their order: null is the person's own place. Kept apart from the drawing, so that turning and moving is one thing. */
 internal object RoutePoints {
@@ -105,33 +103,66 @@ internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color
     }
 }
 
-/** When to leave, as one small button beside the trip's length; its menu has now, half an hour, an hour and any other moment. */
+/** When to leave, as one small button beside the trip's length; it opens the day and the hour at once. */
 @Composable
 internal fun LeaveChip(at: Calendar?, zone: java.util.TimeZone, ink: Color, set: (Calendar?) -> Unit) {
-    val ctx = LocalContext.current; var open by remember { mutableStateOf(false) }
-    val fmt = remember(zone) { java.text.SimpleDateFormat("EEE d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()).apply { timeZone = zone } }
-    fun soon(min: Int) { set(Calendar.getInstance(zone).apply { add(Calendar.MINUTE, min) }) }
-    fun other() {
-        val c = Calendar.getInstance(zone).apply { if (at != null) timeInMillis = at.timeInMillis }
-        val days = android.app.DatePickerDialog(ctx, { _, y, mo, d ->
-            // a moment that is over already is now
-            android.app.TimePickerDialog(ctx, { _, h, mi -> set(Calendar.getInstance(zone).apply { clear(); set(y, mo, d, h, mi, 0) }.takeIf { it.timeInMillis > System.currentTimeMillis() }) },
-                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(ctx)).show()
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
-        days.datePicker.minDate = System.currentTimeMillis() - 1000L; days.show()
+    var open by remember { mutableStateOf(false) }
+    val fmt = remember(zone) { java.text.SimpleDateFormat("EEE d MMM HH:mm", dateTongue()).apply { timeZone = zone } }
+    Row(Modifier.clip(RoundedCornerShape(minOf(10.dp, T.radius))).background(if (at != null) T.accent.copy(alpha = .18f) else ink.copy(alpha = .08f)).clickable { open = true }.padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        PIcon("stopwatch", ink.copy(alpha = .8f), 15.dp)
+        Text(at?.let { fmt.format(it.time) } ?: tr("Leave now", "Şimdi çık"), color = ink, fontSize = 13.sp, maxLines = 1, softWrap = false)
     }
-    Box {
-        Row(Modifier.clip(RoundedCornerShape(if (T.radius > 10.dp) 10.dp else T.radius)).background(if (at != null) T.accent.copy(alpha = .18f) else ink.copy(alpha = .08f)).clickable { open = true }.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            PIcon("stopwatch", ink.copy(alpha = .8f), 15.dp)
-            Text(at?.let { fmt.format(it.time) } ?: tr("Leave now", "Şimdi çık"), color = ink, fontSize = 13.sp, maxLines = 1, softWrap = false)
-            PIcon("down", ink.copy(alpha = .7f), 12.dp)
+    if (open) LeaveDialog(at, zone, { open = false }) { open = false; set(it) }
+}
+private fun dateTongue(): Locale = if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()
+
+/** The days to come in a row, the hour and the minute on two wheels under them. */
+@Composable
+private fun LeaveDialog(at: Calendar?, zone: java.util.TimeZone, close: () -> Unit, set: (Calendar?) -> Unit) {
+    val first = remember { Calendar.getInstance(zone).apply { if (at != null && at.timeInMillis > timeInMillis) timeInMillis = at.timeInMillis } }
+    val days = remember { List(30) { i -> Calendar.getInstance(zone).apply { add(Calendar.DAY_OF_MONTH, i) } } }
+    var day by remember { mutableIntStateOf(days.indexOfFirst { it.get(Calendar.DAY_OF_YEAR) == first.get(Calendar.DAY_OF_YEAR) }.coerceAtLeast(0)) }
+    var hour by remember { mutableIntStateOf(first.get(Calendar.HOUR_OF_DAY)) }; var min by remember { mutableIntStateOf(first.get(Calendar.MINUTE)) }
+    val name = remember(zone) { java.text.SimpleDateFormat("EEE", dateTongue()).apply { timeZone = zone } }; val month = remember(zone) { java.text.SimpleDateFormat("MMM", dateTongue()).apply { timeZone = zone } }
+    val box = RoundedCornerShape(minOf(T.radius, 22.dp)); val cell = RoundedCornerShape(minOf(T.radius, 12.dp)); val on = com.umutk.pulse.onAccent(T.accent)
+    androidx.compose.ui.window.Dialog(close) {
+        Column(Modifier.fillMaxWidth().clip(box).background(T.panel.copy(alpha = 1f)).border(1.dp, T.line, box).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val row = androidx.compose.foundation.lazy.rememberLazyListState((day - 1).coerceAtLeast(0))
+            androidx.compose.foundation.lazy.LazyRow(state = row, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(days.size) { i -> val d = days[i]; val lit = i == day
+                    Column(Modifier.size(58.dp, 66.dp).clip(cell).background(if (lit) T.accent else T.text.copy(alpha = .06f)).clickable { day = i }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        val c = if (lit) on else T.text
+                        Text(if (i == 0) tr("Today", "Bugün") else name.format(d.time), color = c.copy(alpha = .85f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1)
+                        Text("${d.get(Calendar.DAY_OF_MONTH)}", color = c, fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(month.format(d.time), color = c.copy(alpha = .75f), fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(170.dp, 46.dp).clip(cell).background(T.accent.copy(alpha = .16f)))
+                Row(verticalAlignment = Alignment.CenterVertically) { Wheel(24, hour) { hour = it }; Text(":", color = T.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold); Wheel(60, min) { min = it } }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                com.umutk.pulse.PButton(tr("Now", "Şimdi")) { set(null) }
+                com.umutk.pulse.PButton(tr("OK", "Tamam")) { set((days[day].clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, min); set(Calendar.SECOND, 0) }.takeIf { it.timeInMillis > System.currentTimeMillis() }) }
+            }
         }
-        ThemedMenu(open, { open = false }) {
-            ThemedMenuItem(tr("Leave now", "Şimdi çık"), { open = false; set(null) }, checked = at == null)
-            ThemedMenuItem("+30 " + tr("min", "dk"), { open = false; soon(30) })
-            ThemedMenuItem("+1 " + tr("h", "sa"), { open = false; soon(60) })
-            ThemedMenuItem(tr("Pick a time", "Saat seç"), { open = false; other() }, iconKey = "stopwatch")
+    }
+}
+
+/** Numbers from 0 to [n] - 1 that go round without an end; the one in the middle is the choice. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Wheel(n: Int, start: Int, pick: (Int) -> Unit) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(n * 500 + start - 1); val now by rememberUpdatedState(pick); val go = androidx.compose.runtime.rememberCoroutineScope()
+    val mid by remember { androidx.compose.runtime.derivedStateOf { val l = list.layoutInfo; val m = (l.viewportStartOffset + l.viewportEndOffset) / 2; l.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - m) }?.index ?: (n * 500 + start) } }
+    androidx.compose.runtime.LaunchedEffect(mid) { now(mid % n) }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.size(78.dp, 138.dp), list, flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(list)) {
+        items(n * 1000) { i ->
+            Box(Modifier.fillMaxWidth().height(46.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { go.launch { list.animateScrollToItem((i - 1).coerceAtLeast(0)) } }, contentAlignment = Alignment.Center) {
+                Text("%02d".format(i % n), color = T.text.copy(alpha = if (i == mid) 1f else .38f), fontSize = if (i == mid) 26.sp else 20.sp, fontWeight = if (i == mid) FontWeight.SemiBold else FontWeight.Normal)
+            }
         }
     }
 }

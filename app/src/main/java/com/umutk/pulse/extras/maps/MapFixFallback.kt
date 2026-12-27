@@ -105,7 +105,7 @@ internal suspend fun networkFix(c: Context, town: Boolean = false): Location? = 
 }
 
 /** Only about where the phone is: where Maps last saw it, or the town its connection is in. Shown at once, and given up for the first real fix. */
-internal val Location.rough: Boolean get() = provider == "saved" || provider == "town"
+internal val Location.rough: Boolean get() = provider == "saved" || provider == "town" || provider == "beacons" && accuracy > 800f
 /** Where Maps last saw the phone, kept by itself (the phone forgets its own last fix when it is restarted or its location is switched off). */
 internal fun savedFix(c: Context): Location? = runCatching {
     val p = c.getSharedPreferences("maps", 0).getString("me_last", null)?.split(',') ?: return@runCatching null

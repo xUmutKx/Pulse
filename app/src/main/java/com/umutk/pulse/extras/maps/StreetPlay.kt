@@ -225,6 +225,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun stand() { sat = null; pose = 0 }
     /** Which way one dances oneself, or -1: it goes on until one walks away. People near stop to watch, some join in. */
     @Volatile var groove = -1; private set
+    /** Whether they dance in this room; only there is there a button for it. */ val dancing get() = room?.event == StreetRooms.PARTY
     fun dance(k: Int) { groove = if (k < 0 || room == null && !stood || life.drive != null || life.ride != null || crew != null || flying || sunk > .1f || sea != null) -1 else k.coerceIn(0, 7); if (groove >= 0) { if (sat != null) stand(); goal = null; tackle?.let { reelIn() } } }
     private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
     fun getIn(c: SCar) { set.errands.took(this, c); thrill.took(this, c); c.drift = 0f; life.mine(c); driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }

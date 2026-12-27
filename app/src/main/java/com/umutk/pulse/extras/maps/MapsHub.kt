@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Arrangement
@@ -800,7 +801,7 @@ private fun MapsHubBody(back: () -> Unit) {
     DisposableEffect(hasLoc, locOn, live) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
-            override fun onLocationChanged(loc: Location) { if (betterFix(loc, me)) me = loc }
+            override fun onLocationChanged(loc: Location) { if (FixJudge.better(loc, me)) me = loc }
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
@@ -810,10 +811,10 @@ private fun MapsHubBody(back: () -> Unit) {
             // each provider on its own: with only the approximate permission GPS refuses, and that used to stop the others too.
             // A provider that is off now is asked as well: it delivers once the location is switched on (from the quick settings).
             fixProviders(lm).forEach { p ->
-                runCatching { lm.getLastKnownLocation(p)?.let { if (betterFix(it, me)) me = it } }
+                runCatching { lm.getLastKnownLocation(p)?.let { if (FixJudge.better(it, me)) me = it } }
                 runCatching { lm.requestLocationUpdates(p, 1000L, 0f, l, Looper.getMainLooper()) }
                 // a fix now, not at the provider's next turn
-                if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { lm.getCurrentLocation(p, stop, ctx.mainExecutor) { got -> if (got != null && betterFix(got, me)) me = got } }
+                if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { lm.getCurrentLocation(p, stop, ctx.mainExecutor) { got -> if (got != null && FixJudge.better(got, me)) me = got } }
             }
         }
         onDispose { runCatching { stop.cancel() }; runCatching { lm.removeUpdates(l) } }
@@ -821,8 +822,8 @@ private fun MapsHubBody(back: () -> Unit) {
     // the permission may have been given in the phone's settings meanwhile
     LaunchedEffect(live) { if (live && !hasLoc && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) hasLoc = true }
     // until there is a real fix; a rough one is shown meanwhile, and never put in place of a better one
-    val located by remember { androidx.compose.runtime.derivedStateOf { me != null } }; val vague by remember { androidx.compose.runtime.derivedStateOf { me?.rough == true } }
-    KeepFinding(hasLoc && live && (!located || vague), locOn, { me?.rough == false }, { locOn++ }) { if (me == null || !it.rough || me?.provider == "saved" && System.currentTimeMillis() - (me?.time ?: 0L) > 3_600_000L) me = it }
+    val located by remember { androidx.compose.runtime.derivedStateOf { me != null && me?.provider != "town" } }; val vague by remember { androidx.compose.runtime.derivedStateOf { me?.rough == true } }
+    KeepFinding(hasLoc && live && (!located || vague), locOn, { me?.rough == false }, { locOn++ }) { if (FixJudge.stands(it, me)) me = it }
     Apart {
     LaunchedEffect(me) { me?.let { keepFix(ctx, it) } }
     }
@@ -831,9 +832,9 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(vague) { if (vague) wasVague = true else if (wasVague && me != null) { wasVague = false; if (route != null && startPlace == null) hold.place?.let { again -> replan = again } } }
 
     fun routeTo(p: Place) {
-        if (startPlace == null && me?.provider == "town") saveMsg = tr("Approximate location", "Yaklaşık konum")
         val sp0 = startPlace
-        val from = me
+        // the town the connection is in is no place to start from: it can be a wrong one altogether
+        val from = me?.takeUnless { it.provider == "town" }
         // not known yet where the phone is: the sheet waits with its busy sign, and the route comes with the first fix
         if (sp0 == null && from == null) { askFor = p; busy = true; if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
         busy = true
@@ -897,13 +898,13 @@ private fun MapsHubBody(back: () -> Unit) {
     // no location to be had (refused, or nothing after a good while): the start is picked by hand, a tap on Car or Transit never ends in nothing
     LaunchedEffect(askFor, denied, !located, startPlace == null) {
         val a = askFor ?: return@LaunchedEffect
-        if (me != null || startPlace != null || picking != null) return@LaunchedEffect
+        if (located || startPlace != null || picking != null) return@LaunchedEffect
         if (hasLoc || denied == 0) delay(if (hasLoc) 14_000 else 60_000)
-        if (me == null && startPlace == null && askFor === a && place === a) { busy = false; saveMsg = tr("Pick where to start", "Başlangıcı seç"); pick("start", a) }
+        if (!located && startPlace == null && askFor === a && place === a) { busy = false; saveMsg = tr("Pick where to start", "Başlangıcı seç"); pick("start", a) }
     }
     // start, stops and end in a new order
     fun reroute(l: List<Place?>) {
-        val o = RoutePoints.split(l, me) ?: run { saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
+        val o = RoutePoints.split(l, me?.takeUnless { it.provider == "town" }) ?: run { saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
         startPlace = o.first; stops.clear(); stops.addAll(o.second); askFor = o.third; route = null; place = o.third; routeTo(o.third)
     }
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
@@ -1167,7 +1168,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 val aim = place?.takeIf { picking == null && (askFor === it || route != null) }
                 if (aim != null) RouteCard(startPlace, stops, aim, ink, glass, shape, { i -> pick(if (i == 0) "start" else if (i > stops.size) "end" else "at:${i - 1}", aim) }, { pick("stop", aim) }) { reroute(it) }
                 else Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
-                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = search)
+                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f).writeWhile(picking), icon = "search", onDone = search)
                     Box(Modifier.size(40.dp).clickable {
                         runCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -2052,25 +2053,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composab
 private fun fixProviders(lm: LocationManager): List<String> =
     listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { it in lm.allProviders }
 
-/**
- * Whether [new] should replace [old]: clearly newer wins; at about the same moment the more exact one. (A remembered GPS fix from hours ago used to stay
- * for good, every later Wi-Fi fix being turned down for not being GPS.)
- */
-private fun betterFix(new: Location, old: Location?): Boolean {
-    if (old == null) return true
-    val dt = (new.elapsedRealtimeNanos - old.elapsedRealtimeNanos) / 1_000_000L
-    if (dt > 8_000L) return true
-    if (dt < -2_000L) return false
-    return new.accuracy <= old.accuracy * 1.5f
-}
-
-/** The phone's freshest saved fix from any provider, without waiting for a new one. */
-@SuppressLint("MissingPermission")
-internal fun lastFix(c: Context): Location? = runCatching {
-    val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
-}.getOrNull()
-
 /** Switches the phone's location on with root or Shizuku; true when it is on afterwards. */
 internal suspend fun locationOnWithPrivilege(ctx: Context): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -2306,6 +2288,12 @@ private fun zoomGlide(m: MapLibreMap) {
 }
 
 /** Shown while a start or a stop is being picked: which one, the person's own location (for a start), and a way back. */
+@Composable
+private fun Modifier.writeWhile(picking: String?): Modifier {
+    val f = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(picking) { if (picking != null) { delay(120); runCatching { f.requestFocus() } } }
+    return this.focusRequester(f)
+}
 @Composable
 private fun PickBar(kind: String, ink: Color, glass: Color, shape: androidx.compose.ui.graphics.Shape, mine: () -> Unit, cancel: () -> Unit) {
     Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(glass).padding(horizontal = 12.dp, vertical = 8.dp),

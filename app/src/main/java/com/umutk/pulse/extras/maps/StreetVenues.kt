@@ -58,6 +58,7 @@ private class Venue(val door: SDoor, val kind: String, val night: Float, val fin
 
     private fun head(q: SKit, back: Boolean): Float { val f = if (back) -1f else 1f; return Math.toDegrees(atan2(q.ix * f, q.iy * f).toDouble()).toFloat() }
     private var folk = 0
+    private val sells = StreetTrades.door(door).id.takeIf { StreetMeals.has(it) } ?: ""
     private fun man(vararg p: SSpot, top: Int = -1, low: Int = -1): SActor { val i = folk++; return SActor(r(200 + i, 7), if (top >= 0) top else StreetRooms.TOPS[r(400 + i, StreetRooms.TOPS.size)], if (low >= 0) low else StreetRooms.LOWS[r(600 + i, StreetRooms.LOWS.size)], p.toList()).also { it.wait = 2f + r(800 + i, 14); who += it } }
     private fun spot(q: SKit, a: Float, e: Float, back: Boolean, pose: Int = 0, z: Float = 0f) = SSpot(q.x(a, e), q.y(a, e), head(q, back), pose, z)
     /** A seat: often somebody sits there, else one may sit down oneself. */
@@ -103,9 +104,9 @@ private class Venue(val door: SDoor, val kind: String, val night: Float, val fin
     private fun mug(q: SKit, a: Float, e: Float, z: Float) { q.rod(a, e, z, .038f, z + .11f, .038f, 0xE0A030, K.GLASS, 9); q.rod(a, e, z + .11f, .04f, z + .145f, .043f, 0xFBF6E8, K.PLASTER, 9); q.ring(a + .05f, e, z + .065f, .03f, .007f, 0xE8EEF0, true, 8, K.GLASS) }
     private fun candle(q: SKit, a: Float, e: Float, z: Float) { q.rod(a, e, z, .035f, z + .07f, .04f, 0xD8743A, K.GLASS, 8, false); q.ball(a, e, z + .055f, .014f, 0xFFC860, K.GLOW, .026f, 6, 4) }
     /** Something to eat or drink before each of those at a table. */
-    private fun lay(q: SKit, a: Float, e: Float, z: Float, n: Int) { when (kind) { "pub" -> { mug(q, a, e, z); if (n % 3 == 0) StreetGoods.put(q, StreetGoods.of("plate"), a + .16f, e, z, n, .8f) }; "club", "lounge" -> glass(q, a, e, z, n); "coffee" -> StreetGoods.put(q, StreetGoods.of("cup"), a, e, z, n)
-            "grill" -> { q.box(a, e, .36f, .26f, z, z + .018f, if (n % 2 == 0) seat else dark, K.PANEL); StreetGoods.put(q, StreetGoods.of("bun"), a - .07f, e, z + .018f, n, 1.1f); q.rod(a + .1f, e + .04f, z + .018f, .03f, z + .15f, .042f, 0xF4F0E6, 0f, 9); q.box(a + .08f, e - .07f, .09f, .06f, z + .018f, z + .07f, seat, K.PAPER); for (i in 0 until 4) q.item(a + .055f + i * .017f, e - .07f, .008f, .008f, z + .05f, z + .11f + i % 2 * .015f, 0xF0C050) }
-            "tavern" -> { StreetGoods.put(q, StreetGoods.of("plate"), a, e, z, n, .9f); q.rod(a + .16f, e, z, .024f, z + .13f, .026f, 0xF2F6F6, K.GLASS, 7) }; "divan" -> StreetGoods.put(q, StreetGoods.of("teaset"), a, e, z, n); else -> StreetGoods.put(q, StreetGoods.of("cup"), a, e, z, n) } }
+    private fun lay(q: SKit, a: Float, e: Float, z: Float, n: Int) { when (kind) { "pub" -> { mug(q, a, e, z); if (n % 3 == 0) StreetGoods.put(q, StreetGoods.of("plate"), a + .16f, e, z, n, .8f) }; "club", "lounge" -> glass(q, a, e, z, n); "coffee" -> StreetMeals.lay(q, sells.ifEmpty { "cafe" }, a, e, z, n)
+            "grill" -> { q.box(a, e, .36f, .26f, z, z + .018f, if (n % 2 == 0) seat else dark, K.PANEL); StreetMeals.lay(q, sells.ifEmpty { "burger" }, a - .04f, e, z + .018f, n); q.rod(a + .14f, e + .04f, z + .018f, .03f, z + .15f, .042f, 0xF4F0E6, 0f, 9) }
+            "tavern" -> { StreetMeals.lay(q, "tavern", a, e, z, n); q.rod(a + .16f, e, z, .024f, z + .13f, .026f, 0xF2F6F6, K.GLASS, 7) }; "divan" -> StreetMeals.lay(q, "hookah", a, e, z, n); else -> StreetGoods.put(q, StreetGoods.of("cup"), a, e, z, n) } }
     /** A table with [n] chairs on each long side. */
     private fun dine(x: Float, y: Float, turn: Int, n: Int = 1, lamp: Int = 0, cloth: Int = -1): Boolean { val q = k.at(x, y, turn); val l = .75f * n + .15f; if (!free(q, l + .3f, 2f, .3f)) return false; claim(q, 0f, 0f, l + .2f, 1.9f); StreetSeats.table(q, 0f, 0f, l, .78f, r(41, StreetSeats.TABLES), wood, K.WOOD, if (r(42, 2) == 0) dark else wood)
         if (cloth >= 0) { q.item(0f, 0f, l + .06f, .84f, .48f, .752f, cloth, K.CLOTH); q.item(0f, .3f, l + .06f, .26f, .48f, .752f, cloth, K.CLOTH) }; val g = taken.size
