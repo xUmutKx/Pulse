@@ -108,7 +108,7 @@ internal object Fares {
                 l.mode == "metrobus" && l.stops > 0 -> lira(METROBUS.first { l.stops <= it.upTo }, "İstanbulkart", IST); l.mode == "marmaray" && l.stops > 0 -> lira(MARMARAY.first { l.stops <= it.upTo }, "İstanbulkart", IST); else -> null }
             both(39.78..40.08, 32.48..33.02) && l.mode in setOf("bus", "subway") -> flat(40.0, 20.0, 30.0, "EGO", "23.08.2026")
             both(38.30..38.56, 26.95..27.28) && l.mode in setOf("bus", "subway", "tram") -> flat(35.0, 17.5, 23.5, "ESHOT", "01.04.2026")
-            both(40.15..40.27, 28.80..29.20) && l.mode == "subway" -> flat(50.0, 12.5, 44.5, "BursaRay", "01.10.2026")
+            both(40.15..40.27, 28.80..29.20) && l.mode == "subway" -> flat(50.0, 12.5, 44.5, "BursaRay", "09.2026")
             else -> null } }
 
     /** The rides of a trip with what each costs; İstanbul's changes are cheaper than the first boarding when the whole trip is by the ordinary tariff. */

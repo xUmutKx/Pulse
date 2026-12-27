@@ -2750,6 +2750,7 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: rota kartı üstte, gün/saat seçimi, konum atlaması düzeltildi; sokak oyununda çubuk telefonda, dans yalnız yerinde, dükkân içleri, şehir resimleri
 - Kişiler: WhatsApp fotoğrafları arka planda + seçme ekranı + yeniden kaydet, ayar grupları
 - Sokak oyunu: gerçek otobüs hatları (StreetBuses.kt), telefondan çanta (StreetBag.kt), haritadaki renk/parça/kaplama (StreetTrue.kt), gökdelen bölgeleri (StreetTowers.kt)
+- Haritalar: ulaşım ücretleri (MapFares.kt), şehir içi kapalı, şehirler arası açık; sabit tarifeler zamda elle yenilenir
 - Sokak oyunu: hikâye motoru (StreetStory.kt, StreetStoryUi.kt), metinler StreetTale*.kt
 - Game Hub: 120 oyun sınırı yüzünden görünmeyen web oyunları, dört raf (WebRacks.kt), tables.zip paketi, paketler kendiliğinden + ayarlarda satırları
 - Haritalar: siyah zemin + tepeler, otobüs işaretleri, ünlü yapıya dokununca doğrudan mekân, Gemiler çökmesi, yaklaşık konum kapalı
