@@ -115,15 +115,19 @@ internal object MapStops {
     private fun below(s: Style) = listOf("pulse-route-casing", "pulse-tline-casing", "pulse-pin").firstOrNull { s.getLayer(it) != null }
     private fun add(s: Style, l: Layer) { val b = below(s); if (b != null) s.addLayerBelow(l, b) else s.addLayer(l) }
 
+    /** The stops lie quietly on the map: grey and half seen through; only the one that is open has its colour. */
+    private const val SEEN = .5f
+    private fun grey(dark: Boolean) = if (dark) "#8E939C" else "#7A808A"
+
     private fun install(s: Style, json: String, dark: Boolean, dens: Float) {
         s.addSource(GeoJsonSource(SRC, json))
-        for (k in listOf("bus", "tram", "rail", "ferry")) s.addImage("$SRC-$k", sign(k, dens))
-        val col = Expression.toColor(Expression.get("c")); val edge = if (dark) "#000000" else "#FFFFFF"
-        fun dot(id: String, few: Boolean) = CircleLayer(id, SRC).withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleStrokeColor(edge), PropertyFactory.circleStrokeWidth(1.4f),
-            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(13, 2.6f), Expression.stop(16, 5.4f))))
+        for (k in listOf("bus", "tram", "rail", "ferry")) s.addImage("$SRC-$k", sign(k, dens, grey(dark)))
+        val edge = if (dark) "#000000" else "#FFFFFF"
+        fun dot(id: String, few: Boolean) = CircleLayer(id, SRC).withProperties(PropertyFactory.circleColor(grey(dark)), PropertyFactory.circleOpacity(SEEN), PropertyFactory.circleStrokeColor(edge), PropertyFactory.circleStrokeOpacity(SEEN), PropertyFactory.circleStrokeWidth(1f),
+            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(13, 2.2f), Expression.stop(16, 4.6f))))
             .apply { if (few) setFilter(Expression.eq(Expression.get("f"), Expression.literal(1))) }
         add(s, dot("$SRC-few", true).apply { minZoom = FEW; maxZoom = ALL }); add(s, dot("$SRC-dot", false).apply { minZoom = ALL; maxZoom = SIGN })
-        add(s, SymbolLayer("$SRC-sign", SRC).withProperties(PropertyFactory.iconImage(Expression.concat(Expression.literal("$SRC-"), Expression.get("k"))), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+        add(s, SymbolLayer("$SRC-sign", SRC).withProperties(PropertyFactory.iconImage(Expression.concat(Expression.literal("$SRC-"), Expression.get("k"))), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconOpacity(SEEN + .1f),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(16, .62f), Expression.stop(18, 1f)))).apply { minZoom = SIGN })
         add(s, SymbolLayer("$SRC-name", SRC).withProperties(PropertyFactory.textField(Expression.get("n")), PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f),
             PropertyFactory.textOffset(arrayOf(0f, 1.2f)), PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP), PropertyFactory.textMaxWidth(8f),
@@ -131,10 +135,10 @@ internal object MapStops {
     }
 
     /** The sign of a stop: its vehicle in white on the kind's colour. */
-    private fun sign(kind: String, dens: Float): Bitmap {
+    private fun sign(kind: String, dens: Float, tint: String = hex(kind)): Bitmap {
         val n = (22 * dens).toInt().coerceAtLeast(22); val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val c = Canvas(b); val u = n / 24f; val p = Paint(Paint.ANTI_ALIAS_FLAG)
         fun box(l: Float, t: Float, r: Float, bo: Float, rad: Float, col: Int) { p.color = col; c.drawRoundRect(RectF(l * u, t * u, r * u, bo * u), rad * u, rad * u, p) }
-        val body = Color.parseColor(hex(kind))
+        val body = Color.parseColor(tint)
         box(0f, 0f, 24f, 24f, 6.5f, Color.WHITE); box(1.4f, 1.4f, 22.6f, 22.6f, 5.4f, body)
         when (kind) {
             "ferry" -> { val w = android.graphics.Path().apply { moveTo(4.5f * u, 13f * u); lineTo(19.5f * u, 13f * u); lineTo(17f * u, 18.5f * u); lineTo(7f * u, 18.5f * u); close() }; p.color = Color.WHITE; c.drawPath(w, p); box(7f, 8.5f, 16.5f, 12.2f, .8f, Color.WHITE); box(10.5f, 5f, 13.5f, 8.5f, .5f, Color.WHITE) }
@@ -169,9 +173,9 @@ internal object MapStops {
     } }
 
     /** While a line is drawn the other stops step back. */
-    fun faint(s: Style?, on: Boolean) { if (s == null) return; runCatching { val o = if (on) .25f else 1f
+    fun faint(s: Style?, on: Boolean) { if (s == null) return; runCatching { val o = if (on) .2f else SEEN
         for (id in listOf("$SRC-few", "$SRC-dot")) s.getLayer(id)?.setProperties(PropertyFactory.circleOpacity(o), PropertyFactory.circleStrokeOpacity(o))
-        s.getLayer("$SRC-sign")?.setProperties(PropertyFactory.iconOpacity(o)); s.getLayer("$SRC-name")?.setProperties(PropertyFactory.textOpacity(if (on) 0f else 1f)) } }
+        s.getLayer("$SRC-sign")?.setProperties(PropertyFactory.iconOpacity(if (on) o else SEEN + .1f)); s.getLayer("$SRC-name")?.setProperties(PropertyFactory.textOpacity(if (on) 0f else 1f)) } }
 
     // ---------------------------------------------------------------- the finger
 

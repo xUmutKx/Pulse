@@ -127,7 +127,7 @@ internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedO
     androidx.compose.runtime.LaunchedEffect(on, tick) {
         if (!on) return@LaunchedEffect
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", true)
+        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", false)
         // at once: the place it was last seen at, the masts and networks round it at the same time as the satellites
         savedFix(c)?.let { if (!known()) found(it) }
         hurryGps(c)
@@ -157,13 +157,13 @@ internal fun locationState(c: Context): String = runCatching {
         " · " + if (precise) tr("precise", "kesin izin") else tr("approximate", "yaklaşık izin")
 }.getOrDefault(tr("No fix", "Konum yok"))
 
-/** The switch for finding the phone by Wi-Fi and masts (what is round it is asked of beacondb.net, and only while the phone itself gives no location). */
+/** The switch for finding the phone by Wi-Fi and masts, off until it is asked for (what is round it is asked of beacondb.net, and only while the phone itself gives no location). */
 @androidx.compose.runtime.Composable
 internal fun BeaconRow(c: Context) {
     val sp = c.getSharedPreferences("maps", 0)
-    val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sp.getBoolean("beacons", true)) }
+    val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sp.getBoolean("beacons", false)) }
     androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        androidx.compose.material3.Text(tr("Wi-Fi location (BeaconDB)", "Wi-Fi ile konum (BeaconDB)"), color = com.umutk.pulse.T.text, fontSize = 15.sp, modifier = androidx.compose.ui.Modifier.weight(1f))
+        androidx.compose.material3.Text(tr("Approximate location (Wi-Fi, phone masts)", "Tahmini konum (Wi-Fi, baz istasyonu)"), color = com.umutk.pulse.T.text, fontSize = 15.sp, modifier = androidx.compose.ui.Modifier.weight(1f))
         com.umutk.pulse.PSwitch(on.value, { on.value = it; sp.edit().putBoolean("beacons", it).apply() })
     }
 }
