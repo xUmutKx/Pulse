@@ -1076,6 +1076,7 @@ private fun NextAlarmHeader(
 }
 
 private fun nextTriggerMillis(ctx: android.content.Context, alarm: AlarmEntity, now: Calendar): Long {
+    if (com.umutk.pulse.extras.lucid.receiver.AlarmSpan.on(alarm)) return com.umutk.pulse.extras.lucid.receiver.AlarmSpan.nextRing(alarm).let { if (it > 0L) it else Long.MAX_VALUE }
     val target = (now.clone() as Calendar).apply {
         set(Calendar.HOUR_OF_DAY, alarm.hour.coerceIn(0, 23))
         set(Calendar.MINUTE, alarm.minute.coerceIn(0, 59))

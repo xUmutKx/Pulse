@@ -124,6 +124,9 @@ fun AlarmEditSheet(
     var groupName by remember { mutableStateOf(initialAlarm?.groupName ?: AlarmEntity.DEFAULT_GROUP) }
     var selectedDays by remember { mutableStateOf(initialAlarm?.daysOfWeek ?: emptySet()) }
     var pickedDate by remember { mutableStateOf(initialAlarm?.onDate?.takeIf { it > 0L && (initialAlarm.daysOfWeek.isEmpty()) } ?: 0L) }
+    var every by remember { mutableIntStateOf(initialAlarm?.everyMinutes ?: 0) }
+    var until by remember { mutableIntStateOf(initialAlarm?.untilMinute?.takeIf { it >= 0 } ?: (23 * 60 + 30)) }
+    var speak by remember { mutableStateOf(initialAlarm?.speakLabel ?: false) }
     var soundUri by remember { mutableStateOf(initialAlarm?.soundUri ?: "") }
     var soundTitle by remember { mutableStateOf(initialAlarm?.soundTitle ?: "Default Ringtone") }
     val defaultSoundTitle by settingsDataStore.defaultAlarmRingtoneTitleFlow.collectAsState(
@@ -449,6 +452,50 @@ fun AlarmEditSheet(
                             }
                         }
                     }
+                }
+
+                Column {
+                    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(com.umutk.pulse.tr("Ring every", "Çalma aralığı"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (every > 0) Text("${com.umutk.pulse.extras.lucid.receiver.AlarmSpan.rings(hour * 60 + minute, until, every)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        (com.umutk.pulse.extras.lucid.receiver.AlarmSpan.STEPS + every).distinct().sorted().forEach { m ->
+                            FilterChip(
+                                selected = every == m,
+                                onClick = {
+                                    // a span is meant for every day unless days or a date were chosen
+                                    if (every == 0 && m > 0 && selectedDays.isEmpty() && pickedDate == 0L) selectedDays = REPEAT_DAYS.map { it.calendarConstant }.toSet()
+                                    every = m
+                                },
+                                shape = SelectionChipShape,
+                                colors = selectedChipColors(),
+                                label = { Text(if (m == 0) com.umutk.pulse.tr("Once", "Tek") else everyText(m)) }
+                            )
+                        }
+                    }
+                    if (every > 0) {
+                        var picking by remember { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(com.umutk.pulse.tr("Until", "Bitiş"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { picking = true }) { Text(com.umutk.pulse.extras.lucid.ui.formatNotificationTime(until / 60, until % 60, is24Hour)) }
+                        }
+                        if (picking) {
+                            var at by remember { mutableIntStateOf(until) }
+                            AlertDialog(
+                                onDismissRequest = { picking = false },
+                                containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
+                                text = { VerticalWheelTimePicker(initialHour = until / 60, initialMinute = until % 60, is24Hour = is24Hour, onTimeChanged = { h, m -> at = h * 60 + m }) },
+                                confirmButton = { TextButton(onClick = { until = at; picking = false }) { Text(com.umutk.pulse.tr("OK", "Tamam")) } },
+                                dismissButton = { TextButton(onClick = { picking = false }) { Text(com.umutk.pulse.tr("Cancel", "İptal")) } }
+                            )
+                        }
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(com.umutk.pulse.tr("Say the label aloud", "Başlığı sesli söyle"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = speak, onCheckedChange = { speak = it })
                 }
 
                 Column {
@@ -837,6 +884,9 @@ fun AlarmEditSheet(
                             isEnabled = true,
                             repeatDays = repeatDays,
                             onDate = if (selectedDays.isEmpty()) pickedDate else 0L,
+                            everyMinutes = every,
+                            untilMinute = if (every > 0) until else -1,
+                            speakLabel = speak,
                             groupName = resolvedGroup,
                             soundUri = soundUri,
                             soundTitle = soundTitle,

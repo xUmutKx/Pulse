@@ -133,7 +133,14 @@ data class AlarmEntity(
     val skipRingAt: Long = 0L,
 
     /** A one-time alarm set for a chosen day (any moment of that day), 0 for the next time the clock shows it. Ignored when the alarm repeats. */
-    val onDate: Long = 0L
+    val onDate: Long = 0L,
+
+    /** Rings every so many minutes from its time on until [untilMinute] (a minute of the day); 0 for a single ring. */
+    val everyMinutes: Int = 0,
+    val untilMinute: Int = -1,
+
+    /** Says the label aloud while it rings (the time when there is no label). */
+    val speakLabel: Boolean = false
 ) {
     val daysOfWeek: Set<Int>
         get() = if (repeatDays.isBlank()) {

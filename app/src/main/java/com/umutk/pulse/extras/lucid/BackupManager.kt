@@ -298,6 +298,9 @@ object BackupManager {
         put("trashedGroup", a.trashedGroup)
         put("skipRingAt", a.skipRingAt)
         put("onDate", a.onDate)
+        put("everyMinutes", a.everyMinutes)
+        put("untilMinute", a.untilMinute)
+        put("speakLabel", a.speakLabel)
     }
 
     internal fun parseAlarms(arr: JSONArray): List<AlarmEntity> {
@@ -387,7 +390,10 @@ object BackupManager {
                 deletedAt = o.optLong("deletedAt", 0L),
                 trashedGroup = o.optString("trashedGroup", ""),
                 skipRingAt = o.optLong("skipRingAt", 0L),
-                onDate = o.optLong("onDate", 0L)
+                onDate = o.optLong("onDate", 0L),
+                everyMinutes = o.optInt("everyMinutes", 0).coerceIn(0, 1439),
+                untilMinute = o.optInt("untilMinute", -1).coerceIn(-1, 1439),
+                speakLabel = o.optBoolean("speakLabel", false)
             )
         }
         return out

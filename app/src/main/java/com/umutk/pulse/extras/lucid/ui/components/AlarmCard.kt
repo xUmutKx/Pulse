@@ -57,7 +57,8 @@ fun AlarmRow(
     modifier: Modifier = Modifier
 ) {
     val formattedTime = formatHourMinute(alarm.hour, alarm.minute, is24Hour, removeLeadingZero)
-    val repeatSummary = if (alarm.onDate > 0L && alarm.daysOfWeek.isEmpty()) java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date(alarm.onDate)) else repeatSummary(alarm.daysOfWeek)
+    val daySummary = if (alarm.onDate > 0L && alarm.daysOfWeek.isEmpty()) java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date(alarm.onDate)) else repeatSummary(alarm.daysOfWeek)
+    val repeatSummary = if (alarm.everyMinutes <= 0) daySummary else "\u2013 " + formatHourMinute(alarm.untilMinute.coerceAtLeast(0) / 60, alarm.untilMinute.coerceAtLeast(0) % 60, is24Hour, removeLeadingZero) + (if (is24Hour) "" else " " + amPmSuffix(alarm.untilMinute.coerceAtLeast(0) / 60, is24Hour)) + " \u00B7 " + everyText(alarm.everyMinutes) + " \u00B7 " + daySummary
 
     val selectedNow = selectionMode && isSelected
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -155,7 +156,7 @@ fun AlarmRow(
                 }
             }
 
-            if (showReenablePill && !alarm.isEnabled && alarm.daysOfWeek.isNotEmpty()) {
+            if (showReenablePill && !alarm.isEnabled && alarm.daysOfWeek.isNotEmpty() && alarm.everyMinutes <= 0) {
                 Surface(
                     onClick = onReenable,
                     modifier = Modifier
@@ -282,6 +283,9 @@ private val WEEKDAYS = setOf(
     Calendar.FRIDAY
 )
 private val WEEKENDS = setOf(Calendar.SATURDAY, Calendar.SUNDAY)
+
+/** "30 min", "1 h", "1 h 30 min". */
+internal fun everyText(m: Int): String { val h = com.umutk.pulse.tr("h", "sa"); val n = com.umutk.pulse.tr("min", "dk"); return if (m < 60) "$m $n" else if (m % 60 == 0) "${m / 60} $h" else "${m / 60} $h ${m % 60} $n" }
 
 private fun repeatSummary(days: Set<Int>): String = when {
     days.isEmpty() -> "Once"

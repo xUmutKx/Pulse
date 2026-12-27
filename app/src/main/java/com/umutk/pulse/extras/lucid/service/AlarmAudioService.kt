@@ -86,6 +86,10 @@ class AlarmAudioService : Service() {
 
     private var isSnoozed: Boolean = false
 
+    private var speech: android.speech.tts.TextToSpeech? = null
+    private var speechJob: Job? = null
+    private var ringVolume: Float = 1f
+
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -264,8 +268,11 @@ class AlarmAudioService : Service() {
             val is24Hour = storedFormat?.is24Hour ?: currentIs24Hour
             val formatChanged = is24Hour != currentIs24Hour
             if (stored != null) {
-                currentHour = stored.hour
-                currentMinute = stored.minute
+                // a span's ring keeps the time it came with; the stored one is the day's first
+                if (stored.everyMinutes <= 0) {
+                    currentHour = stored.hour
+                    currentMinute = stored.minute
+                }
                 if (stored.label.isNotBlank()) currentLabel = stored.label
             }
             currentIs24Hour = is24Hour
@@ -314,7 +321,8 @@ class AlarmAudioService : Service() {
 
         audioManager?.let { am ->
             val maxStreamVolume = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            previousStreamVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            // a ring that comes while the last one still sounds keeps the level from before both
+            if (previousStreamVolume == null) previousStreamVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
 
             // a forced full volume (the awake check ringing again) no longer jumps there at once: it rises step by step from the level that was set
             val targetStreamVolume = if (forceMaxVolume) {
@@ -361,6 +369,7 @@ class AlarmAudioService : Service() {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
+        ringVolume = targetNormalizedVolume
         try {
             mediaPlayer?.release()
             mediaPlayer = MediaPlayer().apply {
@@ -384,6 +393,44 @@ class AlarmAudioService : Service() {
         if (currentVibrate) {
             startAlarmVibration()
         }
+        startSpeaking(audioAttributes)
+    }
+
+    /** Says the alarm's label at once and again every few seconds; the ring goes quiet under the voice. Without a working speech engine the ring simply goes on. */
+    private suspend fun startSpeaking(attributes: AudioAttributes) {
+        stopSpeaking()
+        val id = currentAlarmId
+        val stored = withContext(Dispatchers.IO) { runCatching { AppDatabase.getDatabase(applicationContext).alarmDao().getAlarmById(id) }.getOrNull() }
+        // dismissed or snoozed while this was read
+        if (stored?.speakLabel != true || isSnoozed || mediaPlayer == null || id != currentAlarmId) return
+        val words = currentLabel.ifBlank { formatNotificationTime(currentHour, currentMinute, currentIs24Hour) }
+        fun ring(k: Float) { serviceScope.launch { runCatching { mediaPlayer?.setVolume(ringVolume * k, ringVolume * k) } } }
+        val ready = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val t = runCatching { com.umutk.pulse.Voice.make(this) { ready.complete(it == android.speech.tts.TextToSpeech.SUCCESS) } }.getOrNull() ?: return
+        speech = t
+        speechJob = serviceScope.launch {
+            if (kotlinx.coroutines.withTimeoutOrNull(10_000L) { ready.await() } != true) return@launch
+            com.umutk.pulse.Voice.prepare(applicationContext, t, com.umutk.pulse.Voice.localeOf(words))
+            runCatching { t.setAudioAttributes(attributes) }
+            while (isActive) {
+                val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+                t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = ring(.12f)
+                    override fun onDone(utteranceId: String?) { ring(1f); done.complete(Unit) }
+                    @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { ring(1f); done.complete(Unit) }
+                    override fun onError(utteranceId: String?, errorCode: Int) { ring(1f); done.complete(Unit) }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) { ring(1f); done.complete(Unit) }
+                })
+                if (runCatching { t.speak(words, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "alarm") }.getOrNull() != android.speech.tts.TextToSpeech.SUCCESS) return@launch
+                kotlinx.coroutines.withTimeoutOrNull(60_000L) { done.await() }
+                delay(6_000L)
+            }
+        }
+    }
+
+    private fun stopSpeaking() {
+        speechJob?.cancel(); speechJob = null
+        speech?.let { t -> runCatching { t.stop() }; runCatching { t.shutdown() } }; speech = null
     }
 
     private fun startAlarmVibration() {
@@ -754,7 +801,7 @@ class AlarmAudioService : Service() {
         }
         val settingsDataStore = SettingsDataStore(applicationContext)
         val globalEnabled = settingsDataStore.awakeCheckEnabledFlow.first()
-        val shouldCheck = isAwakeCheckActive || (storedAlarm != null && storedAlarm.effectiveAreYouAwake(globalEnabled))
+        val shouldCheck = isAwakeCheckActive || (storedAlarm != null && storedAlarm.effectiveAreYouAwake(globalEnabled && storedAlarm.everyMinutes <= 0))
         if (!shouldCheck) return
         val minutes = if (storedAlarm != null && storedAlarm.areYouAwakeMinutes > 0) {
             storedAlarm.areYouAwakeMinutes.coerceIn(1, 15)
@@ -857,6 +904,7 @@ class AlarmAudioService : Service() {
     }
 
     private fun stopOngoingPlayback() {
+        stopSpeaking()
         try {
             mediaPlayer?.let { player ->
                 runCatching { player.setVolume(0f, 0f) }; if (player.isPlaying) player.stop()
@@ -948,6 +996,7 @@ class AlarmAudioService : Service() {
     }
 
     override fun onDestroy() {
+        stopSpeaking()
         snoozeTickerJob?.cancel()
         snoozeTickerJob = null
         serviceScope.cancel()

@@ -114,9 +114,12 @@ class AlarmScheduler(private val context: Context) {
         return target.timeInMillis
     }
 
+    /** When [alarm] rings next: its own time, or the next step of its span. */
+    fun nextTrigger(alarm: AlarmEntity): Long = if (AlarmSpan.on(alarm)) AlarmSpan.next(alarm) else calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek, alarm.onDate)
+
     /** The next ring of [alarm] is skipped when it is switched on again ("Turn back on for Friday"); [clearSkip] forgets that. */
     fun skipNextRing(alarm: AlarmEntity) {
-        AlarmSkip.set(context, alarm.id, calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek, alarm.onDate))
+        AlarmSkip.set(context, alarm.id, nextTrigger(alarm))
     }
     fun clearSkip(id: Int) = AlarmSkip.clear(context, id)
 
@@ -127,20 +130,26 @@ class AlarmScheduler(private val context: Context) {
         }
 
         runCatching {
-            val triggerAtMillis = AlarmSkip.adjust(context, alarm.id, alarm.hour, alarm.minute, alarm.daysOfWeek, calculateTriggerTimeMillis(
+            val span = AlarmSpan.on(alarm)
+            val triggerAtMillis = if (span) AlarmSpan.nextRing(alarm.copy(skipRingAt = AlarmSkip.get(context, alarm.id))) else AlarmSkip.adjust(context, alarm.id, alarm.hour, alarm.minute, alarm.daysOfWeek, calculateTriggerTimeMillis(
                 onDate = alarm.onDate,
                 hour24 = alarm.hour,
                 minute = alarm.minute,
                 daysOfWeek = alarm.daysOfWeek
             ))
 
+            if (triggerAtMillis <= 0L) { cancelAlarm(alarm.id); return }
+
+            // the ring carries its own time, not the first one of the span
+            val ring = if (!span) alarm else Calendar.getInstance().apply { timeInMillis = triggerAtMillis }.let { alarm.copy(hour = it.get(Calendar.HOUR_OF_DAY), minute = it.get(Calendar.MINUTE)) }
             setAlarmClockExact(
                 RETURN_CODE_FIRE_BASE + alarm.id,
-                buildFirePendingIntent(alarm),
+                buildFirePendingIntent(ring),
                 triggerAtMillis
             )
 
-            if (upcomingLeadMinutes > 0) {
+            // the notice beforehand comes once a day, not before every step of a span
+            if (upcomingLeadMinutes > 0 && (!span || AlarmSpan.first(alarm, triggerAtMillis))) {
                 scheduleUpcoming(alarm, triggerAtMillis, upcomingLeadMinutes)
             } else {
                 cancelUpcoming(alarm.id)

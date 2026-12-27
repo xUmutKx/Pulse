@@ -177,7 +177,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
                         val alarm = AppDatabase.getDatabase(context).alarmDao().getAlarmById(alarmId)
-                        if (alarm != null && alarm.isEnabled && alarm.daysOfWeek.isNotEmpty()) {
+                        if (alarm != null && alarm.isEnabled && (alarm.daysOfWeek.isNotEmpty() || AlarmSpan.on(alarm))) {
                             // the skip is still in place, so the scheduling moves past the skipped ring (or clears it once its moment is over)
                             AlarmScheduler(context).scheduleAlarm(alarm, effectiveUpcomingLead(alarm, SettingsDataStore(context)))
                             Log.d(TAG, "Skipped ring of alarm $alarmId ignored")
@@ -239,7 +239,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val alarmDao = db.alarmDao()
                 val alarm = alarmDao.getAlarmById(alarmId) ?: return@launch
                 val scheduler = AlarmScheduler(context)
-                if (alarm.daysOfWeek.isEmpty()) {
+                if (if (AlarmSpan.on(alarm)) AlarmSpan.over(alarm) else alarm.daysOfWeek.isEmpty()) {
 
                     alarmDao.update(alarm.copy(isEnabled = false, onDate = 0L))
                     scheduler.cancelAlarm(alarmId)
@@ -344,17 +344,18 @@ class AlarmReceiver : BroadcastReceiver() {
                 val alarmDao = db.alarmDao()
                 val alarm = alarmDao.getAlarmById(alarmId) ?: return@launch
 
-                if (alarm.daysOfWeek.isEmpty()) {
+                if (alarm.daysOfWeek.isEmpty() && !AlarmSpan.on(alarm)) {
 
                     alarmDao.update(alarm.copy(isEnabled = false, onDate = 0L))
                 } else {
+                    // the ring that was dismissed beforehand stays silent; setting the alarm again without this chose the very same ring
+                    scheduler.skipNextRing(alarm)
 
                     val settings = SettingsDataStore(context)
                     val leadMinutes = effectiveUpcomingLead(alarm, settings)
-                    val next = nextValidTrigger(alarm.hour, alarm.minute, alarm.daysOfWeek)
                     scheduler.scheduleAlarm(alarm, leadMinutes)
 
-                    android.util.Log.d(TAG, "Rescheduled repeating alarm $alarmId for $next")
+                    android.util.Log.d(TAG, "Rescheduled repeating alarm $alarmId")
                 }
             } finally {
                 pendingResult.finish()
@@ -372,23 +373,6 @@ class AlarmReceiver : BroadcastReceiver() {
             return alarm.upcomingNotificationLeadMinutes
         }
         return settings.rawUpcomingAlarmMinutesFlow.first()
-    }
-
-    private fun nextValidTrigger(hour: Int, minute: Int, days: Set<Int>): Long {
-        val now = Calendar.getInstance()
-        val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
-        }
-        var guard = 0
-        while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
-            target.add(Calendar.DAY_OF_YEAR, 1)
-            guard++
-        }
-        return target.timeInMillis
     }
 
     private fun postUpcomingAlarmNotification(
