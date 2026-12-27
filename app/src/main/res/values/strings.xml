@@ -4,6 +4,7 @@
     <string name="files_name">Files</string>
     <!-- the name in other apps' "Open from" list: the phone has a Files of its own, so Pulse's is named in full -->
     <string name="files_pick_name">Pulse Files</string>
+    <string name="routines_name">Routines</string>
     <string name="contacts_name">Contacts</string>
     <string name="phone_name">Phone</string>
     <string name="ai_hands_desc">Lets Pulse AI read the screen and tap, type and scroll for you, only while you let it use the phone in a chat. It asks before it sends, pays or deletes anything.</string>

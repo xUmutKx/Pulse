@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.LocalOffer
@@ -252,6 +253,7 @@ object AppPlace {
         // the owner's own apps, ported into Pulse
         App("UcuzBulLauncher", "Ucuz Bul", "Ucuz Bul", "tag", Icons.Outlined.LocalOffer) { c, _ -> launchExtra(c, TOOL, "ucuzbul") },
         App("RotaBulLauncher", "Rota Bul", "Rota Bul", "compass", Icons.Outlined.Explore) { c, _ -> launchExtra(c, TOOL, "rotabul") },
+        App("RoutineLauncher", "Routines", "Rutinler", "bolt", Icons.Outlined.Bolt) { c, _ -> launchExtra(c, TOOL, "routines") },
         App("TtLiteLauncher", "TT Lite", "TT Lite", "speed", Icons.Outlined.Speed) { c, _ -> launchExtra(c, TOOL, "ttlite") },
         App("TcMiniLauncher", "TC mini", "TC mini", "flag", Icons.Outlined.Flag) { c, _ -> launchExtra(c, TOOL, "tcmini") },
         // Punk Store (extras/punk): F-Droid, Google Play and Steam in one store, its own process and task
@@ -267,7 +269,7 @@ object AppPlace {
     /** Every app from the calculator on only lives in the Extra apps list at first; Settings > Apps puts them in the ⋮ menu. */
     private val quiet = setOf("PhoneLauncher", "CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
         "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
-        "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher", "WidgetsLauncher", "ToolkitLauncher")
+        "UcuzBulLauncher", "RotaBulLauncher", "RoutineLauncher", "TtLiteLauncher", "TcMiniLauncher", "WidgetsLauncher", "ToolkitLauncher")
     fun load(c: Context) {
         // Game Hub lives in the Extra apps list (once, for everyone: a place chosen before this stays only in Settings > Apps)
         if (!sp(c).getBoolean("gamehub_extra", false)) { sp(c).edit().putString("GameHubLauncher", "hidden").putBoolean("gamehub_extra", true).apply() }

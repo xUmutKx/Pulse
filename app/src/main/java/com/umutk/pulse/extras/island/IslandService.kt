@@ -65,6 +65,8 @@ class IslandListenerService : NotificationListenerService() {
             com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn)
             com.umutk.pulse.extras.notifhist.NotifHist.onPosted(this, sbn)
             if (sbn.packageName != packageName && !sbn.isOngoing) com.umutk.pulse.features.NoteCount.add(this)
+            if (com.umutk.pulse.BuildConfig.APP_CORE && sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0) { val x = sbn.notification.extras
+                com.umutk.pulse.extras.routine.RoEngine.note(this, sbn.packageName, x.getCharSequence("android.title")?.toString().orEmpty(), (x.getCharSequence("android.bigText") ?: x.getCharSequence("android.text"))?.toString().orEmpty(), sbn.notification.category, sbn.isOngoing) }
         }
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
         IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn, imp) }

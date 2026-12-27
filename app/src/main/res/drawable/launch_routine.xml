@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AMOLED launcher icon, drawn as lines and curves: sharp at every size -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:pathData="M54,0C94.5,0 108,13.5 108,54C108,94.5 94.5,108 54,108C13.5,108 0,94.5 0,54C0,13.5 13.5,0 54,0Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M57.5,33L41,56.5H52L49.5,75L67,50.5H55.5ZM54,24A30,30 0 0 1 84,54H79.5A25.5,25.5 0 0 0 54,28.5ZM54,84A30,30 0 0 1 24,54H28.5A25.5,25.5 0 0 0 54,79.5Z" />
+</vector>

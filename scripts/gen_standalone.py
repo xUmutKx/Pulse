@@ -21,7 +21,7 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
 CORELIKE = ("core", "widgets", "toolkit")
 NAMES = {"ucuzbul": "Ucuz Bul", "ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"phone", "rotabul", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
+SKIP = {"phone", "rotabul", "routine", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
@@ -130,7 +130,7 @@ def owner_of(tag, name):
             if base.endswith(alias): return i
         if base == "ArtCraftLauncher" or base.endswith("ArtCraftLauncher"): return "artcraft"
         if base.endswith("PunkLauncher"): return "punk"
-        for x in ("RotaBul", "TtLite", "TcMini"):
+        for x in ("RotaBul", "Routine", "TtLite", "TcMini"):
             if base.endswith(x + "Launcher"): return x.lower()
         if base == "CodeOpenActivity": return "code"
         # any other alias belongs to the app that owns its target (the Messages compose aliases): removed where the target is removed, or the package cannot be installed
@@ -139,7 +139,7 @@ def owner_of(tag, name):
     # Punk Store (extras/punk, tools/port_punkstore.py) lives only in Pulse itself
     if name.startswith("com.umutk.pulse.extras.punk."): return "punk"
     # the owner's other ported apps live only in Pulse itself
-    for x in ("rotabul", "ttlite", "tcmini"):
+    for x in ("rotabul", "routine", "ttlite", "tcmini"):
         if name.startswith("com.umutk.pulse.extras." + x + "."): return x
     m = re.match(r"com\.umutk\.pulse\.extras\.([a-z0-9]+)\.", name)
     if m and m.group(1) in PKG_OWNER: return PKG_OWNER[m.group(1)]

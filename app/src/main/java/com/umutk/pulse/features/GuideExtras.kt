@@ -192,6 +192,11 @@ internal fun guideExtraWork() = listOf(
         .can("One search in many shops|Follows a product and tells when its price falls", "Tek aramada birçok mağaza|Ürünü izler, fiyat düşünce haber verir")
         .needs("Internet.", "İnternet.")
         .where("⋮ menu > Extra apps > TR apps (a row hidden at first; the eye button shows hidden rows)", "⋮ menü > Ekstra uygulamalar > TR apps (başta gizli bir satır; göz düğmesi gizlileri gösterir)"),
+    guide("routines", "bolt", "Routines", "Rutinler", "app:RoutineLauncher")
+        .does("When something happens, the phone does the steps you chose.", "Bir şey olunca telefon seçtiğin adımları yapar.")
+        .can("Triggers, conditions, steps, variables, repeats|A store of ready routines|Home screen shortcuts, share and backup", "Tetikleyici, koşul, adım, değişken, tekrar|Hazır rutin mağazası|Ana ekran kısayolu, paylaşma ve yedek")
+        .needs("Each routine asks only for the access it uses; a few steps need root or Shizuku.", "Her rutin yalnız kullandığı izni ister; birkaç adım root ya da Shizuku ister.")
+        .where("⋮ menu > Extra apps", "⋮ menü > Ekstra uygulamalar"),
     guide("rotabul", "compass", "Rota Bul", "Rota Bul", "app:RotaBulLauncher")
         .does("Searches flights, buses and hotels together.", "Uçak, otobüs ve oteli birlikte arar.")
         .can("Price calendar and price alarms|Tickets and passengers", "Fiyat takvimi ve fiyat alarmı|Biletler ve yolcular")

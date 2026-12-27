@@ -120,6 +120,7 @@
         <activity android:name="com.umutk.pulse.extras.ai.AiFloatChatActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CameraActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.KeyboardSettingsActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.routine.RoTap" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.ttlite.TtWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyLoginActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyAuthActivity" tools:node="remove" />
@@ -343,6 +344,15 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanRotaBulLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenRotaBulLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.RoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenRoutineLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberRoutineLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.TtLiteLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassTtLiteLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyTtLiteLauncher" tools:node="remove" />
@@ -662,6 +672,7 @@
         <service android:name="com.umutk.pulse.DinkTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.messages.MsgRespondService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.keyboard.PulseKeyboardService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.routine.RoService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.palette.wallpaper.LivePaletteWallpaperService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.launcher.SpaceWallService" tools:node="remove" />
@@ -834,6 +845,8 @@
         <receiver android:name="com.umutk.pulse.extras.music.widgets.WinampVisWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.MsgSentReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.MsgActionReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.routine.RoAlarm" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.routine.RoBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Rings" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Bars" tools:node="remove" />

@@ -36,7 +36,7 @@ object LauncherGlass {
         "EbookLauncher", "TempMailLauncher", "KeyboardLauncher", "AiLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher",
         "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher", "PanelsLauncher", "WidgetsLauncher", "ToolkitLauncher",
         "YtxLauncher", "CtsLauncher", "TerminalLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
-        "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher",
+        "UcuzBulLauncher", "RotaBulLauncher", "RoutineLauncher", "TtLiteLauncher", "TcMiniLauncher",
     ).filter { (it != "ArtCraftLauncher" && it != "PunkLauncher") || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && (it != "PunkLauncher" || android.os.Build.VERSION.SDK_INT >= 26)) } // the Play build has no ArtCraft (its icons are not in its manifest)
 
     /** Pulse's other icons (the Windows looks): they are off while a default or glass icon is applied. */

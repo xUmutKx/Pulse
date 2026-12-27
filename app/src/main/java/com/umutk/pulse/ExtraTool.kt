@@ -397,6 +397,7 @@ open class ExtraToolActivity : ComponentActivity() {
             "tempmail" -> "launch_tempmail" to "TempMail"
             "ucuzbul" -> "launch_ucuzbul" to "Ucuz Bul"
             "rotabul" -> "launch_rotabul" to "Rota Bul"
+            "routines" -> "launch_routine" to tr("Routines", "Rutinler")
             "ttlite" -> "launch_ttlite" to "TT Lite"
             "tcmini" -> "launch_tcmini" to "TC mini"
             "bookmarks" -> "launch_bookmarks" to tr("Bookmarks", "Yer imleri")
@@ -470,6 +471,7 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("ClockLauncher") -> "clock"
             n.endsWith("UcuzBulLauncher") -> "ucuzbul"
             n.endsWith("RotaBulLauncher") -> "rotabul"
+            n.endsWith("RoutineLauncher") -> "routines"
             n.endsWith("TtLiteLauncher") -> "ttlite"
             n.endsWith("TcMiniLauncher") -> "tcmini"
             n.endsWith("TempMailLauncher") -> "tempmail"

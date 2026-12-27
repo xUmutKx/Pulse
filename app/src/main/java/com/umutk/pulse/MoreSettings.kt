@@ -822,6 +822,7 @@ private fun ExtraAppsCard() {
         Triple("MapsLauncher", R.drawable.launch_maps, tr("Maps", "Haritalar")),
         Triple("UcuzBulLauncher", R.drawable.launch_ucuzbul, "Ucuz Bul"),
         Triple("RotaBulLauncher", R.drawable.launch_rotabul, "Rota Bul"),
+        Triple("RoutineLauncher", R.drawable.launch_routine, tr("Routines", "Rutinler")),
         Triple("TtLiteLauncher", R.drawable.launch_ttlite, "TT Lite"),
         Triple("TcMiniLauncher", R.drawable.launch_tcmini, "TC mini"),
         Triple("CtsLauncher", R.drawable.launch_cts, "Circle to Search"),
@@ -841,9 +842,9 @@ private fun ExtraAppsCard() {
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher", "CameraLauncher"),
         (tr("Tools and life", "Araçlar ve günlük")) to listOf("ToolkitLauncher", "WidgetsLauncher", "GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
         "TR apps" to listOf("UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher"),
-        (tr("Communication and system", "İletişim ve sistem")) to listOf("PhoneLauncher", "MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
+        (tr("Communication and system", "İletişim ve sistem")) to listOf("PhoneLauncher", "MessagesLauncher", "NotifHistLauncher", "RoutineLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
-    val routeOf = mapOf("UcuzBulLauncher" to "ucuzbul", "RotaBulLauncher" to "rotabul", "TtLiteLauncher" to "ttlite", "TcMiniLauncher" to "tcmini",
+    val routeOf = mapOf("UcuzBulLauncher" to "ucuzbul", "RotaBulLauncher" to "rotabul", "RoutineLauncher" to "routines", "TtLiteLauncher" to "ttlite", "TcMiniLauncher" to "tcmini",
         "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
         "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps", "SetEditLauncher" to "setedit", "WidgetsLauncher" to "widgets", "ToolkitLauncher" to "toolkit")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "MapsLauncher" to "MapsActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "PunkLauncher" to "extras.punk.PunkActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
@@ -866,7 +867,7 @@ private fun ExtraAppsCard() {
         sm.requestPinShortcut(android.content.pm.ShortcutInfo.Builder(ctx, "app_$alias").setShortLabel(label).setIcon(ic).setIntent(i).build(), null)
     }
     // Windows 11 glyph per app (FluentPaths keys; Fluent UI System Icons, MIT License, Microsoft)
-    val fluent = mapOf("UcuzBulLauncher" to "tag", "RotaBulLauncher" to "compass", "TtLiteLauncher" to "speed", "TcMiniLauncher" to "flag",
+    val fluent = mapOf("UcuzBulLauncher" to "tag", "RotaBulLauncher" to "compass", "RoutineLauncher" to "bolt", "TtLiteLauncher" to "speed", "TcMiniLauncher" to "flag",
         "YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts", "PhoneLauncher" to "dialpad",
         "PaintLauncher" to "extraPaint", "ClockLauncher" to "extraClock", "CalculatorLauncher" to "extraCalculator", "ArtCraftLauncher" to "extraArtCraft", "MusicLauncher" to "extraMusic", "VideoLauncher" to "extraVideo", "WhiteNoiseLauncher" to "extraWhiteNoise",
         "VoiceLauncher" to "extraVoice", "NotesLauncher" to "extraNotes", "EbookLauncher" to "book", "WeatherLauncher" to "extraWeather", "MessagesLauncher" to "extraMessages",
@@ -923,7 +924,7 @@ private fun ExtraAppsCard() {
                             }
                             if (glass != null) Image(glass, null, Modifier.size(36.dp))
                             // Punk Store's picture is a whole black squircle already: drawn as it is (scaled up it was cut and ran into the next rows)
-                            else if (alias == "PunkLauncher" || routeOf[alias] in setOf("ucuzbul", "rotabul", "ttlite", "tcmini")) Image(painterResource(icon), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+                            else if (alias == "PunkLauncher" || routeOf[alias] in setOf("ucuzbul", "rotabul", "routines", "ttlite", "tcmini")) Image(painterResource(icon), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
                             else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
                                 Image(painterResource(icon), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
                             }

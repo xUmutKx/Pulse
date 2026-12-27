@@ -162,7 +162,7 @@ private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to
     "layers" to "gridView", "navigation" to "compass", "quick" to "tune", "widgets" to "gridView",
     // the extra apps and tools named by their own key (Settings, the ⋮ menu): the glyph of what they are, never the "info" circle
     "tool_setedit" to "tune", "extraSetEdit" to "tune", "setedit" to "tune", "tool_studio" to "video", "extraStudio" to "video", "studio" to "video",
-    "extraUcuzBul" to "tag", "extraRotaBul" to "compass", "extraTtLite" to "speed", "extraTcMini" to "flag", "extraTrApps" to "flag",
+    "extraUcuzBul" to "tag", "extraRotaBul" to "compass", "extraRoutine" to "bolt", "extraTtLite" to "speed", "extraTcMini" to "flag", "extraTrApps" to "flag",
     "tool_maps" to "location", "extraMaps" to "location", "maps" to "location", "tool_camera" to "camera", "extraCamera" to "camera", "myLocation" to "location", "panorama" to "fullscreen", "hyperlapse" to "forward")
 
 /** An icon of the left menu: the look's own icon. */

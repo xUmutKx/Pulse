@@ -3895,6 +3895,60 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".RoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine" android:roundIcon="@drawable/launch_routine" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass" android:roundIcon="@drawable/launch_routine_glass" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_navy" android:roundIcon="@drawable/launch_routine_glass_navy" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_sky" android:roundIcon="@drawable/launch_routine_glass_sky" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_purple" android:roundIcon="@drawable/launch_routine_glass_purple" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_pink" android:roundIcon="@drawable/launch_routine_glass_pink" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_cyan" android:roundIcon="@drawable/launch_routine_glass_cyan" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_green" android:roundIcon="@drawable/launch_routine_glass_green" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberRoutineLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_routine_glass_amber" android:roundIcon="@drawable/launch_routine_glass_amber" android:label="@string/routines_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".TtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite" android:roundIcon="@drawable/launch_ttlite" android:label="TT Lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -4004,6 +4058,20 @@
             </intent-filter>
         </activity-alias>
         <!-- Rota Bul: the price alarms -->
+        <!-- Routines (extras/routine): the watching service runs only while a routine that is on needs it -->
+        <service android:name="com.umutk.pulse.extras.routine.RoService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="runs the automations the user made when their trigger happens" />
+        </service>
+        <receiver android:name="com.umutk.pulse.extras.routine.RoAlarm" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.routine.RoBoot" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <activity android:name="com.umutk.pulse.extras.routine.RoTap" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
         <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <!-- TT Lite: its widgets -->
         <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget" android:exported="false" android:label="TT Lite · List">

@@ -276,6 +276,7 @@ private val SETUP_APPS = listOf(
     SetupApp("PaintLauncher", "extraPaint", "Paint", "Paint"),
     SetupApp("UcuzBulLauncher", "tag", "Ucuz Bul", "Ucuz Bul"),
     SetupApp("RotaBulLauncher", "compass", "Rota Bul", "Rota Bul"),
+    SetupApp("RoutineLauncher", "bolt", "Routines", "Rutinler"),
 )
 
 /** Step 2 of the setup: the apps to use. A picked app's icon is put in Android's launcher; the others stay inside Pulse (they can be switched on later in Settings). */
