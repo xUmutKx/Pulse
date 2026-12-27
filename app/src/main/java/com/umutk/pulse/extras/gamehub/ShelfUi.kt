@@ -436,13 +436,23 @@ internal fun ShelfSetup(pal: Pal, theme: String, onTheme: (String) -> Unit, onAd
 /** Deletes the game (uninstalls the app): the system's own dialog asks first. */
 internal fun uninstallGame(c: Context, pkg: String) {
     val app = c.applicationContext
+    // Pulse's own games and web games are no apps of the phone: they only leave the shelf (Android's window opened for them and closed at once)
+    if (MegaGames.isMega(pkg)) { MegaGames.remove(app, pkg); ShelfSync.bump(); return }
+    if (HtmlGames.isHtml(pkg)) { HtmlGames.remove(app, pkg); ShelfSync.bump(); return }
     // with root (or Shizuku) the app is removed straight away, without Android's second question; without them Android asks
     Thread {
         var mode = com.umutk.pulse.extras.blackout.Privilege.mode
         if (mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) mode = com.umutk.pulse.extras.blackout.Privilege.detect()
-        val ok = mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None && com.umutk.pulse.extras.blackout.Privilege.run("pm uninstall $pkg").text.contains("Success", true)
+        val shell = mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None
+        fun sh(cmd: String) = com.umutk.pulse.extras.blackout.Privilege.run(cmd).text.contains("Success", true)
+        // a hidden game is shown first: Android does not delete what is hidden, its window came up and went away again
+        if (shell && !visibleTo(app, pkg) && !notThere(app, pkg)) com.umutk.pulse.extras.blackout.Privilege.run("pm unhide $pkg")
+        val ok = shell && (sh("pm uninstall $pkg") || sh("pm uninstall --user 0 $pkg"))
+        val shut = !ok && !visibleTo(app, pkg) && !notThere(app, pkg)
         // a game that is no longer on the phone could not be removed again, so its case stayed on the shelf for good
-        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok || notThere(app, pkg)) { forgetGame(app, pkg); ShelfSync.bump() } else systemUninstall(app, pkg) }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok || notThere(app, pkg)) { forgetGame(app, pkg); ShelfSync.bump() }
+            else if (shut) toast(app, tr("Hidden on the phone: deleting it needs root or Shizuku", "Telefonda gizli: silmek için root ya da Shizuku gerekir"))
+            else systemUninstall(app, pkg) }
     }.start()
 }
 

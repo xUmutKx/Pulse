@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Table Football</title>
+<meta name="description" content="Table Football: eight rods, twenty-two men and one ball, against the house or a friend on the same screen.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script>
+<script id="rules">
+/* Table football. u runs along the table (own goal at -L, theirs at +L), v across it. Side 0 plays towards +u. Steps of 1/240 s. */
+const Rules=(()=>{const L=10.2,W=5.4,BR=.33,FR=.3,GOAL=1.75,MAX=34,REACH=1.05,H=1.5;
+  const LINE=[[-8.95,0,1],[-6.4,0,2],[-3.83,1,3],[-1.28,0,5],[1.28,1,5],[3.83,0,3],[6.4,1,2],[8.95,1,1]],GAP=[0,0,4.4,3.1,0,1.95];
+  const rods=()=>LINE.map(([u,j,n])=>{const base=[...Array(n)].map((_,i)=>(i-(n-1)/2)*GAP[n]);return{u,j,n,base,lim:n===1?GOAL+.5:W-FR-.12-(n-1)/2*GAP[n],s:0,vs:0,a:0,va:0,kick:-1,man:0,lift:0,wait:0}});
+  const make=(goal,two)=>({goal,two:!!two,score:[0,0],wait:.8,to:0,b:{u:0,v:0,a:0,b:0},r:rods(),tv:[0,0],still:0,over:false});
+  function serve(S,j,r=Math.random){S.to=j;S.wait=.9;Object.assign(S.b,{u:0,v:0,a:(j?1:-1)*2.6,b:(r()-.5)*7});S.still=0}
+  /** Which man of rod [q] goes to [v], and the shift that takes them there. The same man stays on it as long as they reach. */
+  function shift(q,v){let s=v-q.base[q.man];if(Math.abs(s)>q.lim+.25){let best=1e9;q.base.forEach((b,i)=>{const d=Math.max(0,Math.abs(v-b)-q.lim)*4+Math.abs(v-b-q.s);if(d<best){best=d;q.man=i}});s=v-q.base[q.man]}return Math.max(-q.lim,Math.min(q.lim,s))}
+  const kick=(S,j,only)=>{for(const q of S.r)if(q.j===j&&q.kick<0&&(!only||q===only))q.kick=0};
+  function step(S,dt){const o=[],p=S.b;
+    for(const q of S.r){const d=q.j?-1:1,s0=q.s,a0=q.a,want=shift(q,q.tv??S.tv[q.j]),lim=(q.top||34)*dt,ds=want-q.s;q.s+=Math.abs(ds)>lim?Math.sign(ds)*lim:ds;q.vs+=((q.s-s0)/dt-q.vs)*.3;
+      // the swing: a little back, through, and home. A rod whose ball lies behind it lifts its men out of the way
+      let t=0;if(q.kick>=0){q.kick+=dt;const k=q.kick;t=k<.05?-.7*k/.05:k<.13?-.7+(k-.05)/.08*2:k<.2?1.3:1.3*(1-(k-.2)/.1);if(k>.3){q.kick=-1;t=0}q.a=t}else{const beh=(p.u-q.u)*d<-.55&&(p.u-q.u)*d>-7&&p.a*d>-1.5;t=beh?1.45:0;q.a+=(t-q.a)*Math.min(1,dt*22)}q.va=(q.a-a0)/dt}
+    if(S.wait>0){S.wait-=dt;return o}p.u+=p.a*dt;p.v+=p.b*dt;const f=Math.exp(-.34*dt);p.a*=f;p.b*=f;
+    if(Math.abs(p.v)>W-BR){p.v=Math.sign(p.v)*(W-BR);if(p.b*p.v>0){if(Math.abs(p.b)>2)o.push('wall');p.b*=-.8}}
+    if(Math.abs(p.u)>L-BR){if(Math.abs(p.v)<GOAL-BR*.3||Math.abs(p.u)>L+.05){if(Math.abs(p.u)>L+BR){const j=p.u>0?0:1;S.score[j]++;o.push('goal'+j);if(S.score[j]>=S.goal)S.over=true;serve(S,1-j);return o}if(Math.abs(p.v)>GOAL-BR)p.v=Math.sign(p.v)*(GOAL-BR)}else{p.u=Math.sign(p.u)*(L-BR);if(p.a*p.u>0){if(Math.abs(p.a)>2)o.push('wall');p.a*=-.8}}}
+    for(const q of S.r){if(Math.abs(p.u-q.u)>REACH+.8||Math.cos(q.a)<.36)continue;const d=q.j?-1:1,fu=q.u+Math.sin(q.a)*REACH*d,wu=q.va*Math.cos(q.a)*REACH*d;for(const b of q.base){const du=p.u-fu,dv=p.v-(b+q.s),l=Math.hypot(du,dv)||.001;if(l>=BR+FR)continue;const x=du/l,y=dv/l;p.u=fu+x*(BR+FR);p.v=b+q.s+y*(BR+FR);const n=(p.a-wu)*x+(p.b-q.vs*.6)*y;if(n<0){const e=1+(Math.abs(q.va)>4?.62:.34);p.a-=n*e*x;p.b-=n*e*y;if(n<-2)o.push(Math.abs(q.va)>4?'kick':'hit')}}}
+    p.v=Math.max(BR-W,Math.min(W-BR,p.v));const s=Math.hypot(p.a,p.b);if(s>MAX){p.a*=MAX/s;p.b*=MAX/s}
+    if(s<1.1){S.still+=dt;if(S.still>1.6){p.a+=(Math.random()<.5?-1:1)*4;p.b+=(p.v>0?-1:1)*(2+Math.random()*3);S.still=0}}else S.still=Math.max(0,S.still-dt);return o}
+  /** Side [j] played by the house. [lv] 0..2: how late it sees the ball, how fast its hands are, how well it aims. */
+  function mind(S,j,lv,dt,r=Math.random){const M=S.mind||(S.mind=[{},{}]),m=M[j],Q=m.seen||(m.seen=[]),d=j?-1:1;Q.push([S.b.u,S.b.v,S.b.a,S.b.b]);while(Q.length>Math.max(1,Math.round([.28,.11,.09][lv]/dt)))Q.shift();const[bu,bv,ba,bb]=Q[0];m.t=(m.t||0)-dt;if(m.t<=0){m.t=.3+r()*.4;m.err=(r()-.5)*[1.6,.9,.8][lv];m.goal=(r()-.5)*[4.6,2.8,2.4][lv]}
+    for(const q of S.r){if(q.j!==j)continue;q.top=[5,12,15][lv];const far=(q.u-bu)/(Math.abs(ba)>1?ba:1e9),t=Math.max(0,Math.min([.05,.3,.6][lv],far));let v=bv+bb*t;const w=W-BR;for(let i=0;i<3;i++){if(v>w)v=2*w-v;else if(v<-w)v=-2*w-v}const f=(S.b.u-q.u)*d;if(q.n===1&&f>3)v*=.55;const near=f>-.2&&f<1.7,aim=near?-Math.max(-.33,Math.min(.33,(m.goal-S.b.v)/Math.max(1.5,(d*L-S.b.u)*d)*.63)):0;q.tv=v+m.err*(near?.3:1)+aim;
+      q.wait-=dt;if(f>.1&&f<1.25&&q.kick<0&&q.wait<=0&&q.base.some(b=>Math.abs(S.b.v-b-q.s)<.55)){if(r()<[.14,.45,.95][lv])kick(S,j,q);q.wait=[.5,.2,.15][lv]}}}
+  return{make,serve,step,mind,kick,L,W,BR,FR,GOAL,REACH,H}})();
+</script>
+<script>
+'use strict';
+let S=null,trail=[],flash=0,shake=0,fin=new Map(),busy=0;const {L,W,BR,GOAL,REACH,H}=Rules,TWO=[0x1257d8,0xd0182c],who=j=>S&&S.two?t('Player ','Oyuncu ')+(j+1):j?FOLK[3].name:t('You','Sen');
+const at=(u,v)=>T.tall?{x:v,z:-u}:{x:u,z:v},un=(x,z)=>T.tall?[-z,x]:[x,z];
+function words(){Kit.hud([[S.score[0],who(0)],[S.score[1],who(1)],[S.goal,t('to win','hedef')]])}
+const save=()=>{Kit.keep.g=S.over?null:{score:S.score,goal:S.goal,two:S.two,mode:S.mode};Kit.save()};
+function fresh(m,g){S=Rules.make([5,10,5][m],m===2);S.mode=m;if(g)S.score=g.score;Rules.serve(S,Math.random()<.5?0:1);trail=[];fin.clear();T.people=[null,S.two?null:{who:0}];T.laid=()=>{};T.hold=1;words()}
+function end(){const w=S.score[0]>S.score[1]?0:1;if(!S.two){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(w?0:1),v[1]+1]}save();Kit.tune(w&&!S.two?[440,392,330]:[523,659,784,1047],.1);const m=S.mode,h=S.two?who(w)+t(' wins',' kazandı'):w?who(1)+t(' wins',' kazandı'):t('You win','Kazandın');T.hold=null;Kit.over(h,S.score.join(' : '),()=>{T.begin();fresh(m)})}
+function sim(dt){if(busy>0){busy-=dt;if(busy<=0&&S.over){end();return}}if(S.over)return;if(!S.two)Rules.mind(S,1,Kit.keep.lv??1,dt);const n=Math.max(1,Math.ceil(dt*240));for(let i=0;i<n;i++)for(const e of Rules.step(S,dt/n)){const p=at(S.b.u,S.b.v);if(e==='wall')Kit.tone(any(620,700),.05,'square',.035,300);else if(e==='hit')Kit.tone(any(820,940),.04,'triangle',.07,400);else if(e==='kick'){Kit.tone(any(420,500),.06,'triangle',.16,180);Kit.hiss(.05,1800,.14,700,'bandpass');Bits.burst(4,p.x,.5,p.z,{c:0xffffff,v:3,s:.06,l:.25,g:6})}
+    else{const j=+e[4],g=at(j?-L:L,0);flash=1;shake=j?-1:1;Bits.burst(60,g.x,.6,g.z,{c:TWO[j],v:8,s:.16,l:1,g:14});Kit.tune(j&&!S.two?[330,262]:[659,784,1047],.08,.1);if(navigator.vibrate)navigator.vibrate(30);words();save();trail=[];if(!S.two)T.speak(1,j?t('Goal!','Gol!'):t('Nice one','Güzel attın'),1.2);if(S.over)busy=1.1;return}}
+  trail.unshift([S.b.u,S.b.v]);if(trail.length>9)trail.pop()}
+/** A finger slides the rods of the half it came down on; a flick forward, or a tap (with a second finger too), makes the men kick. */
+function touch(k,e){if(!S)return;const[x,z]=T.floor(e.clientX,e.clientY,.6),[u,v]=un(x,z),now=performance.now();if(k==='down'){const j=S.two&&u>0?1:0,busy=[...fin.values()].some(f=>f.j===j&&f.lead);fin.set(e.pointerId,{j,lead:!busy,u,t:now,at:now,u0:u,v0:v,off:busy?0:S.tv[j]-v});if(busy)Rules.kick(S,j);return}const f=fin.get(e.pointerId);if(!f)return;if(k==='tap'||k==='up'){fin.delete(e.pointerId);if(f.lead&&now-f.at<230&&Math.hypot(u-f.u0,v-f.v0)<.8)Rules.kick(S,f.j);return}
+  if(!f.lead)return;const d=f.j?-1:1,dt=Math.max(8,now-f.t),sp=(u-f.u)*d/dt*1000;if(sp>16)Rules.kick(S,f.j);f.u=u;f.t=now;S.tv[f.j]=Math.max(-W,Math.min(W,v+f.off));f.off*=.9}
+T.kit({id:'langirt',name:t('Table Football','Langırt'),about:t('Slide the rods, strike the ball.','Çubukları sür, topa vur.'),accent:'#7be07a',dark:'#062a0c',back:'#0c140e',levels:[t('Easy','Kolay'),t('Normal','Orta'),t('Hard','Zor')],bird:tall=>tall?{z:0}:{z:0,y:25},
+  table:()=>({cols:1,rows:1,cw:8,ch:8,back:-1,atlas(){},id:22,people:[FOLK[3]],felt:0x5a3216,line:0xe0b060,rim:0x4a2812,wall:0x8a7a58,dado:0x3a2a1c,floor:0x5a4030,rugA:0x1f4a2a,rugB:0xe8c45a,rugC:0x5a1c1c,dusk:0x3c4a8a,tea:[],
+    size:tall=>tall?[7.1,11.8]:[12.4,7.1],round:()=>2.2,seats:tall=>[null,tall?{x:0,z:-15.4,a:PI,s:.86}:{x:17.4,z:0,a:PI/2,s:1}],eye:(tall,as,k)=>tall?{y:26*k,z:12.5*k,pitch:-1.13,fov:.94}:{y:18.6*k,z:11.6*k,pitch:-1.03,fov:.84},
+    models(M){const U=[0,1,0],q=(m,a,b,c,d,y)=>m.quad([a,y,d],[b,y,d],[b,y,c],[a,y,c],[U,U,U,U]),ring=(m,x,z,r,w,y,a0=0,a1=TAU)=>{const n=40;for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,P=(a,r)=>[x+Math.cos(a)*r,y,z+Math.sin(a)*r];m.quad(P(b,r),P(a,r),P(a,r+w),P(b,r+w),[U,U,U,U])}};
+      const m=new Mesh(),dot=(x,z,r,y)=>{const n=20;for(let i=0;i<n;i++){const a=TAU*i/n,b=TAU*(i+1)/n;m.quad([x,y,z],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x,y,z],[U,U,U,U])}};
+      for(let i=0;i<12;i++){m.ink(i&1?0x1f7a36:0x25883f);q(m,-L+i*L/6,-L+(i+1)*L/6,-W,W,.1)}m.ink(0xf2f6ee);const l=.05;q(m,-l,l,-W,W,.11);ring(m,0,0,1.7,.1,.11);dot(0,0,.17,.112);for(const s of[-1,1]){const a=s<0?-L:L-2.5,b=s<0?-L+2.5:L;q(m,a,b,-3.1-l,-3.1+l,.11);q(m,a,b,3.1-l,3.1+l,.11);const e=s*(L-2.5);q(m,e-l,e+l,-3.1,3.1,.11);dot(s*(L-1.7),0,.12,.112);ring(m,s*(L-1.7),0,1.35,.1,.108,s<0?-.93:PI-.93,s<0?.93:PI+.93)}
+      // the cabinet, its goals with nets, and the score beads on each end
+      const box=(x,y,z,a,b,c,ink,kind=GLOSS)=>m.ink(ink,kind).push().move(x,y,z).box(a,b,c).pop();for(const w of[-1,1]){box(0,.55,w*(W+.24),L*2+1,1,.48,0x7a4420);box(0,1.08,w*(W+.24),L*2+1,.07,.52,0xb8793a);for(const s of[-1,1]){box(s*(L+.24),.55,w*(W+GOAL)/2,.48,1,W-GOAL+.02,0x7a4420);box(s*(L+.24),1.08,w*(W+GOAL)/2,.52,.07,W-GOAL+.5,0xb8793a);box(s*(L+.04),.55,w*GOAL,.1,1,.12,0xf4f4f0)}}
+      for(const s of[-1,1]){box(s*(L+.6),.05,0,1.2,.03,GOAL*2,0x0a140c);box(s*(L+.3),1.05,0,.5,.12,GOAL*2+.2,0xf4f4f0);m.ink(0xdfe6e0);for(let i=-6;i<=6;i++)m.push().move(s*(L+1.1),.5,i*.28).box(.03,.95,.03).pop();for(let i=0;i<4;i++)m.push().move(s*(L+1.1),.15+i*.26,0).box(.03,.03,GOAL*2).pop()}M.rink=m.done();
+      const man=c=>{const g=new Mesh();g.ink(c,GLOSS).push().box(.42,.5,.62).pop().push().move(0,.02,.38).box(.24,.24,.16).pop().push().move(0,.02,-.38).box(.24,.24,.16).pop();g.push().move(0,-.36,0).box(.36,.3,.5).pop();g.ink(0xf2c79a,GLOSS).push().move(0,.42,0).ball(.23,.26,.23,14,9).pop();g.ink(0x33241a).push().move(-.03,.52,0).ball(.24,.19,.245,12,6).pop();g.ink(0xf6f6f2,GLOSS).push().move(0,-.7,0).box(.28,.44,.38).pop();g.ink(0x17191d,GLOSS).push().move(.07,-1.02,0).box(.46,.26,.42).pop();return g.done()};M.man0=man(TWO[0]);M.man1=man(TWO[1]);
+      const ro=new Mesh().ink(0xdfe5ea,GLOSS);ro.limb([0,0,-1],[0,0,1],.085,.085,10);M.rod=ro.done();const gr=new Mesh().ink(0x1c1f24,GLOSS);gr.limb([0,0,0],[0,0,1.35],.24,.27,12);M.grip=gr.done();M.ball=new Mesh().ink(0xfafaf5,GLOSS).ball(BR,BR,BR,18,12).done();M.dot=new Mesh().ink(0xffffff,GLOW).post(1,1,.01,18).done({shade:false})}}),
+  light:{power:1.35,sunC:0xf4f8ff},
+  show(){S=null;T.hold=null;T.people=[null,{who:0}]},
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,cup=i=>s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8',14)+' '+s[i][0]+' / '+s[i][1]:'',l=[[t('To ','Hedef ')+5,cup(0),g?1:2],[t('To ','Hedef ')+10,cup(1),1],[t('Two players','İki kişi'),'',1]];if(g)l.unshift([t('Go on','Devam'),g.score.join(' : '),2]);return l},
+  start(i){T.begin();const g=Kit.keep.g;if(g){if(i===0){fresh(g.mode,g);return}i--}fresh(i)},leave(){S=null;T.hold=null;T.over()},touch});
+const idle=Rules.make(5);T.more=(st,dt)=>{const M=T.M,on=S&&T.playing;if(on){T.calm=0;if(Kit.on)sim(Math.min(dt,.05));if(!S)return;flash=Math.max(0,flash-dt*2)}const G=on?S:idle;st.push();if(T.tall)st.ry(PI/2);G3.draw(M.rink);const b=G.b,v=on?Math.hypot(b.a,b.b):0;if(v>10)trail.forEach(([u,w],i)=>{if(i){const k=BR*(1-i/trail.length)*.8;st.push().move(u,.125,w).size(k,1,k);G3.draw(M.dot);st.pop()}});if(!on||!S.over){st.push().move(b.u,.1+BR,b.v);G3.draw(M.ball);st.pop()}
+  // each rod runs through the cabinet: the grip sticks out on the side of the one who holds it
+  for(const q of G.r){const d=q.j?-1:1,w=W+1.5;st.push().move(q.u,H,q.s*.9).size(1,1,w+.6);G3.draw(M.rod);st.pop();st.push().move(q.u,H,q.s*.9+(q.j?-1:1)*(w+.4));if(q.j)st.ry(PI);G3.draw(M.grip,TWO[q.j]);st.pop();for(const p of q.base){st.push().move(q.u,H,p+q.s);if(q.j)st.ry(PI);st.rz(q.a);G3.draw(q.j?M.man1:M.man0);st.pop()}}st.pop()};
+</script>
+</body>
+</html>

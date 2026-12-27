@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,12 +62,13 @@ object MapStreet {
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
 
-    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch only makes it hop, and brought back to its button nothing opens. */
+    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch goes on to the next picture of the street (game, Google, Mapillary), shown in its corner, and brought back to its button nothing opens. */
     @Composable
     fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit) {
         val root = remember { arrayOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop)
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val hop = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = androidx.compose.runtime.rememberCoroutineScope()
         val away by remember { androidx.compose.runtime.derivedStateOf { held != null } }
+        val sp = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) } }; var src by remember(away) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
         Box(Modifier.size(46.dp).onGloballyPositioned { root[0] = it.positionInRoot() }.clip(shape).background(glass)
             .pointerInput(Unit) { awaitEachGesture {
                 val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false
@@ -76,7 +78,9 @@ object MapStreet {
                 held = null; if (taken) m?.let { q -> cover(q, false)
                     val home = at.x > -size.width * .5f && at.x < size.width * 1.5f && at.y > -size.height * .5f && at.y < size.height * 1.5f
                     if (up && !home) { val f = root[0] + at - base; val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } }
-                else if (up) scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) } }
+                else if (up) { src = when (sp.getString("street_view", "google")) { "google" -> "game"; "game" -> "mapillary"; else -> "google" }; sp.edit().putString("street_view", src).apply(); scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+            // which street view it opens: Google's, our own streets as a game, or Mapillary
+            if (!away) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(17.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ink), contentAlignment = Alignment.Center) { MapGlyph(if (src == "google" || src == "game") src else "road", if (ink.luminance() > .5f) Color.Black else Color.White, 12.dp) } }
     }
     /** Where the map starts on the screen. */
     private var base = Offset.Zero

@@ -452,6 +452,37 @@ internal fun freeName(f: File): File {
     while (true) { val n = File(f.parentFile, "$base ($i)$ext"); if (!n.exists()) return n; i++ }
 }
 
+/** The round (or, in the Windows looks, square) button at the bottom right of a place picker: it asks for a name and makes the folder inside [dir]. */
+@Composable
+private fun NewFolderButton(dir: File, modifier: Modifier, onMade: (File) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ask by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    val w = LocalWindowLook.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(if (w.id == "oneui" || w.id == "coloros") 28.dp else if (T.material) 16.dp else T.radius)
+    Box(
+        modifier.size(56.dp).clip(shape).background(T.panel).border(1.dp, T.sub.copy(alpha = .35f), shape)
+            .clickable(onClickLabel = tr("New folder", "Yeni klasör")) { name = ""; ask = true },
+        contentAlignment = Alignment.Center,
+    ) { PIcon("newfolder", T.accent, 26.dp) }
+    if (ask) {
+        val clean = name.trim().replace(Regex("[/\\\\:*?\"<>|]"), "_")
+        WinAlert(
+            onDismissRequest = { ask = false },
+            title = { Text(tr("New folder", "Yeni klasör")) },
+            text = { PField(name, { name = it }, tr("Name", "Ad"), Modifier.fillMaxWidth(), icon = null) },
+            confirmButton = { PButton(tr("Create", "Oluştur")) {
+                if (clean.isEmpty() || clean == "." || clean == "..") return@PButton
+                val f = File(dir, clean)
+                ask = false
+                if (f.isDirectory || runCatching { f.mkdirs() }.getOrDefault(false)) onMade(f)
+                else android.widget.Toast.makeText(ctx, tr("The folder could not be made here", "Klasör burada oluşturulamadı"), android.widget.Toast.LENGTH_SHORT).show()
+            } },
+            dismissButton = { PButton(tr("Cancel", "İptal")) { ask = false } },
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, onCancel: () -> Unit, direct: ((Intent) -> Unit)? = null, onPicked: (List<File>) -> Unit) {
@@ -778,6 +809,8 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
             }
             } }
         }
+        // a place is being chosen: a new folder can be made here, and opens at once
+        if (mode != "open" && mode != "multi" && !recents && search == null) NewFolderButton(cur, Modifier.align(Alignment.BottomEnd).padding(18.dp)) { go(it); tick++ }
         look?.let { f -> PickView(f, takes(f), onClose = { look = null }) { look = null; if (mode == "multi") { if (f !in ticked) ticked.add(f) } else open(f) } }
         // the side panel of the three-line button: where to go
         if (drawer) {

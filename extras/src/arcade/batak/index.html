@@ -84,7 +84,7 @@ function fresh(m){S=Rules.make(LEN[m]);S.mode=m;go()}
 function go(){T.people=[null,{who:0},{who:1},{who:2}];table();T.laid=()=>{lay(.01);words();by()};if(S.phase!=='end')lay(.01);words();run()}
 const may=i=>S.phase==='play'&&S.turn===0&&Rules.legal(S.hands[0],S.trick,S.trump,S.broken).includes(i.face);
 const touch=holder({cards:()=>ask&&S.hands[0].map(c=>IT[c]),may,no:()=>Kit.tone(150,.1,'square',.04,110),play:i=>ask(i.face),back:()=>lay(.2)});
-T.kit({id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
+T.kit({bird:true,id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
   table:()=>({...Deck.sheet(),id:11,people:FOLK.slice(2,5),felt:0x1f4a7a,line:0xd8c48a,rim:0x5a3018,wall:0x7f8a86,dado:0x3a2a20,rugA:0x24344e,rugC:0x6e2a30,backA:'#24507a',backB:'#122a48',shadeC:0x2a5a4a,tea:[[10.4,4.4,6.6,5.8,0],[-10.4,-5.2,-6.2,-7.4,1]]}),
   show(){T.people=[null,{who:0},{who:1},{who:2}];for(let j=1;j<4;j++)held(Array.from({length:9},()=>T.add(52)),j,{d:.01});[[13,1],[24,2],[21,3],[14,0]].forEach(([c,j],k)=>T.add(c,onTable(j,k,c)));[0,12,11,10,9,8].forEach((c,i)=>T.add(c,{x:-3.2+i*1.15+(T.tall?0:2),y:.06+i*.036,z:(T.tall?6:4.4)+Math.abs(i-2.5)**2*.09,ry:-.12*(i-2.5),rz:0}))},
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.total.join(' · '),2]);return l},

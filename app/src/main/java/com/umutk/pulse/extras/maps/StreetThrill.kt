@@ -187,7 +187,7 @@ internal class StreetThrill(private val sp: android.content.SharedPreferences) {
     // ================================================================ the patrol
     private var heat = 0f; private var blind = 0f; private var close = 0f; private var busted = false; /** Whether they have had the player in sight at all. */ private var met = false; private var hunt: SWays.Tree? = null; private var huntAge = 0f; private var next = 0f
     /** Something the patrol does not like. */
-    private fun wanted(n: Float) { if (cops && on) heat = min(5f, heat + n) }
+    private fun wanted(n: Float) { if (!cops || !on || now?.of?.kind == RACE) return; val was = heat; heat = min(5f, heat + n * .6f); if (was < 1f && heat >= 1f) next = 14f }
     private fun calm() { heat = 0f; met = false; blind = 0f; close = 0f; stars = 0; lost = false; nearly = 0f; StreetSound.heard.siren = 0f }
     private fun patrol(g: StreetPlay, dt: Float) { val life = g.life; val cars = life.cars.filter { it.tag == "police" }; val n = heat.toInt()
         if (n < 1) { heat = max(0f, heat - dt * .02f); for (c in cars) { c.pilot = false; c.tag = "gone" }; StreetSound.heard.siren = 0f; return }

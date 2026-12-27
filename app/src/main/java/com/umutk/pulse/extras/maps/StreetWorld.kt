@@ -16,6 +16,7 @@ import kotlin.math.sqrt
 /** What stops whoever walks: pieces of wall in a grid of 8 m squares, so only the ones at hand are asked. */
 internal class SWalls {
     val plates = SPlates()
+    /** Cash machines: x, y of the ground before them. */ val tills = ArrayList<FloatArray>()
     var a = FloatArray(4096); var n = 0; private val grid = SCells(8f)
     fun add(x0: Float, y0: Float, x1: Float, y1: Float) { if (n + 4 > a.size) a = a.copyOf(a.size * 2); val i = n; a[n++] = x0; a[n++] = y0; a[n++] = x1; a[n++] = y1
         for (gx in floor((min(x0, x1) - .4f) / 8).toInt()..floor((max(x0, x1) + .4f) / 8).toInt()) for (gy in floor((min(y0, y1) - .4f) / 8).toInt()..floor((max(y0, y1) + .4f) / 8).toInt()) grid.add(gx, gy, i) }
