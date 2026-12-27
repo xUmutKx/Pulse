@@ -167,14 +167,14 @@ internal object HtmlGames {
         File(dir(c, id), COVER_MARK).writeText("")
     }
 
-    fun open(c: Context, pkg: String) {
+    fun open(c: Context, pkg: String, /** What the game is told as it starts, as in an address. */ say: String = "") {
         val id = idOf(pkg)
         Online.of(id)?.let { g ->
             runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("url", g.url).putExtra("gpu", g.needsGpu).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
             return
         }
         if (!File(dir(c, id), "index.html").isFile) return
-        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("say", say).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
 }
 
@@ -270,7 +270,7 @@ class HtmlGameActivity : Activity() {
         if (ArcadePack.table(id)) link = GameLink(this, w, id, base).also { w.addJavascriptInterface(it, "PulseLink") }
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
-        w.loadUrl("https://$id$suffix/index.html")
+        w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: ""))
     }
 
     /**
@@ -332,7 +332,7 @@ internal object ArcadePack {
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
     fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
-    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "yasak", "tepsi")
+    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "yasak", "tepsi", "yumurcak", "oba")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }

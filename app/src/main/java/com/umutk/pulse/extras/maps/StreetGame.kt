@@ -200,7 +200,7 @@ object StreetGame {
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (shop && g.indoors) with(StreetBuy) { Counter(g) { shop = false } } else if (shop) shop = false
             if (g.teller) with(StreetTellerUi) { Machine(set.errands) { g.teller = false } }
-            if (g.playing.isNotEmpty()) StreetArcadeUi.Shelf(g.playing == "cards") { g.playing = "" }
+            if (g.playing.startsWith("imp")) StreetArcadeUi.Hunt(g.playing.drop(3)) { g.playing = "" } else if (g.playing.isNotEmpty()) StreetArcadeUi.Shelf(g.playing == "cards") { g.playing = "" }
             g.opened?.let { p -> if (!g.loading) key(p) { with(StreetUseUi) { Inside(g, p) } } }
             if (phone && !g.loading) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
         }
@@ -277,7 +277,7 @@ object StreetGame {
             }
             Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
-            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "play" -> PIcon("games", Color.White, 26.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
+            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "play" -> PIcon("games", Color.White, 26.dp); "imp" -> PIcon("paw", Color(0xFFFFC83D), 27.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out", "inside" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "ride" -> MapGlyph("kick", ink, 30.dp); "crane" -> MapGlyph("crane", ink, 30.dp); "bank" -> PIcon("coin", ink, 28.dp); "lower" -> PIcon("down", ink, 28.dp); "hoist" -> PIcon("up", ink, 28.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "sleep" -> MapGlyph("hotel", ink, 31.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
@@ -310,6 +310,7 @@ object StreetGame {
                     if (run == null) for (d in th.dares) { val q = o(d.x, d.y); drawCircle(Color.White, 4.6.dp.toPx(), q); drawCircle(StreetThrillUi.colour(d.kind), 3.5.dp.toPx(), q) } else for (q in run.rivals) drawCircle(Color.White, 3.2.dp.toPx(), o(q.car.x, q.car.y))
                     if (big && run == null) for (q in th.gold) drawCircle(Color(0xFFFFC83D), 2.2.dp.toPx(), o(q.x, q.y))
                     if (th.stars > 0) for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "police") drawCircle(if (System.currentTimeMillis() / 260 % 2 == 0L) Color(0xFFFF4238) else Color(0xFF3F7DFF), 4.4.dp.toPx(), o(q.x, q.y)) }
+                for (q in StreetImps.out) drawCircle(Color(0xFFFFE25A), 3.4.dp.toPx(), o(q.x, q.y))
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); if (big) for (q in g.hire.left + w.hires) drawCircle(Color(0xFF35C98A), 3.2.dp.toPx(), o(q[0], q[1])); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
             // where one is wanted: on the edge when it is farther off than the little map shows
             (g.hire.want ?: g.set.thrill.target() ?: g.set.story.target(g) ?: g.set.errands.target(g))?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
@@ -363,6 +364,7 @@ object StreetGame {
             if (set.iso) slide({ PIcon("layers", Color.White, 20.dp) }, tr("Distance from above", "İzometrik uzaklık"), "%.1f×".format(set.isoFar), set.isoFar, .5f..2.8f) { set.isoFar = it }
             slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..3000f) { set.far = Math.round(it / 25f) * 25f }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph("bus", Color.White, 20.dp); Text(tr("Bus button", "Otobüs düğmesi"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.bus, { on -> set.bus = on; set.keep(); touch() }) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { PIcon("paw", Color.White, 20.dp); Text(tr("Imps in the street", "Sokakta yumurcaklar"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.imps, { on -> set.imps = on; set.keep(); touch() }) }
             slide({ PIcon("volume", Color.White, 20.dp) }, tr("Sound", "Ses"), "${(set.sound * 100).toInt()}%", set.sound, 0f..1f) { set.sound = it }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
             val folk = listOf(tr("Old", "Eski"), tr("New", "Yeni"), tr("Mixed", "Karışık")); head({ PIcon("person", Color.White, 20.dp) }, tr("People", "İnsanlar"), folk[set.folk])
