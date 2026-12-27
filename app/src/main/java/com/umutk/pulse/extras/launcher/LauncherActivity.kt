@@ -643,6 +643,13 @@ internal fun startAppNow(ctx: Context, intent: Intent, windowed: Boolean) {
     runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle()) }.onFailure { ctx.startActivity(intent) }
 }
 
+/** Whether [ctx] is the desktop itself (or belongs to no screen), not another screen of Pulse. */
+internal fun onDesktop(ctx: Context): Boolean {
+    var c: Context? = ctx
+    while (c is android.content.ContextWrapper) { if (c is android.app.Activity) return c is LauncherActivity; c = c.baseContext }
+    return true
+}
+
 /** What a desktop shortcut opens: Pulse's own pages and apps. */
 internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     LauncherSounds.click(lookId)
@@ -657,7 +664,8 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
         if (route == "kalitweaks") { KaliBook.kali(ctx, com.umutk.pulse.features.KaliRoot.script("Kali Tweaks", "kali-tweaks", "kali-tweaks", false)); return }
         val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
         if (VirtualPc.take(route, title)) return
-        if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
+        // (asked from another screen, such as Pulse's settings, a window of the desktop would open out of sight)
+        if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps && onDesktop(ctx)) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
         else runCatching { ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", route).putExtra("look", lookId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return

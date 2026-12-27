@@ -394,7 +394,7 @@ private fun FocusChip(look: String, modifier: Modifier) {
 
 @Composable
 internal fun Mix3D(k: LxKit, open: (String, String) -> Unit) {
-    val ctx = LocalContext.current; val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: return
+    val ctx = LocalContext.current; val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali"
     @Composable fun Head(s: String) = Text(s, color = k.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 7.dp))
     @Composable fun Flag(icon: String?, name: String, key: String, def: Boolean) = LxFlip(k, icon, name, LauncherPrefs.lxOn(key, def)) { LauncherPrefs.setLx(ctx, key, it) }
     @Composable fun Pick(key: String, def: String, l: List<Pair<String, String>>) = LxPick(k, l, LauncherPrefs.lxStr(key, def), Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp)) { LauncherPrefs.setLx(ctx, key, it) }
@@ -409,7 +409,7 @@ internal fun Mix3D(k: LxKit, open: (String, String) -> Unit) {
             LxSlide(k, tr("Transparency", "Saydamlık"), Glass3d.clear() / .9f) { LauncherPrefs.setLx(ctx, "g3.clear", it * .9f) }
             LxSlide(k, tr("Glow", "Parıltı"), Glass3d.glow()) { LauncherPrefs.setLx(ctx, "g3.glow", it) }
         }
-        LxGo(k, "laptop", tr("Glass computer", "Cam bilgisayar")) { open("win:pc", "Windows 11 PC") }
+        LxGo(k, "laptop", tr("Glass computer", "Cam bilgisayar")) { LauncherPrefs.setLx(ctx, "pc.glass", true); open("win:pc", "Windows 11 PC") }
         Head(tr("Taskbar", "Görev çubuğu"))
         Flag("ring", tr("Ring taskbar", "Halka görev çubuğu"), "ring.on", false)
         if (RingBar.on(look)) {

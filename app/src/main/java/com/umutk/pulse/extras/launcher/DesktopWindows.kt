@@ -236,7 +236,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     val blurred = skin.kind == "11" || skin.kind == "7"
     val linux = skin.kind in LINUX_KINDS
     // the floating computer is all glass itself; the glass room's panes let the desktop through
-    val crystal = w.start == "win:pc" && linux; val g3 = !crystal && Glass3d.on(lookId); val pane = 1f - Glass3d.clear()
+    val crystal = w.start == "win:pc" && linux && VirtualPc.glass(); val g3 = !crystal && Glass3d.on(lookId); val pane = 1f - Glass3d.clear()
     var titleAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     // the real blur: the desktop picture, blurred, sits behind the see-through frame at the spot where the window is (Mica / Aero)
     val wall = remember(lookId, land, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, LauncherPrefs.wallIndex(lookId)) {

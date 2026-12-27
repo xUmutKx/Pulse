@@ -136,6 +136,9 @@ internal object VirtualPc {
     fun first() = LauncherPrefs.lxOn("pc.front", true)
     fun raise() { DesktopWindows.list.firstOrNull { it.start == "win:pc" }?.above = first() }
 
+    /** The computer as a slab of glass; else it stands in an ordinary window of the desktop. */
+    fun glass() = LauncherPrefs.lxOn("pc.glass", false)
+
     /** Whether everything the Linux desktop opens goes into the computer. */
     fun all() = LauncherPrefs.lxOn("pc.all", false)
     /** Puts [route] into the computer and brings its monitor up; false when it has to stay outside. */
@@ -196,8 +199,9 @@ private val dimInk = Color(0xFFB4B9C1)
 @Composable
 fun VirtualPcScreen() {
     val ctx = LocalContext.current; LaunchedEffect(Unit) { VirtualPc.restore() }; LaunchedEffect(VirtualPc.first()) { VirtualPc.raise() }; DisposableEffect(Unit) { onDispose { VirtualPc.keep(ctx); VirtualPc.place = null } }
-    val neon = SatSys.colour() ?: PcLook.accent(); val bare = LocalDensity.current.density * 34f; val glow = PcLook.glow(); val clear = PcLook.clear()
+    val neon = SatSys.colour() ?: PcLook.accent(); val bare = LocalDensity.current.density * 34f; val glass = VirtualPc.glass() && LauncherPrefs.look in LINUX_LOOKS; val glow = PcLook.glow(); val clear = if (glass) PcLook.clear() else 0f
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { val r = it.boundsInRoot(); VirtualPc.place = if (r.isEmpty || clear > .45f) null else androidx.compose.ui.geometry.Rect(r.left, r.top - bare, r.right, r.bottom) }) { val foot = maxHeight > 460.dp && maxWidth > 420.dp; val lite = LauncherPrefs.lxOn("lite", false) || SatSys.small(ctx); val wide = if (maxWidth > 420.dp) 9.dp else 5.dp
+        if (!glass) { LookHost(lookId = "win11") { _ -> PcDesktop(lite, 0f) }; return@BoxWithConstraints }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Canvas(Modifier.fillMaxSize()) { val r = 15.dp.toPx(); val cr = androidx.compose.ui.geometry.CornerRadius(r); val st = { w: Float -> androidx.compose.ui.graphics.drawscope.Stroke(w) }
@@ -315,7 +319,7 @@ private fun battery(c: Context): Pair<Int, Boolean> { val i = c.registerReceiver
 @Composable
 private fun PcBar(modifier: Modifier, w: Dp, pop: Pop, flip: (Pop) -> Unit, menu: (String) -> Unit, onApp: (String) -> Unit) {
     val ctx = LocalContext.current; val ac = PcLook.accent(); var now by remember { mutableLongStateOf(System.currentTimeMillis()) }; var bat by remember { mutableStateOf(100 to false) }; com.umutk.pulse.LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); bat = battery(ctx); delay(15_000) } }
-    val small = w < 430.dp; val room = ((w - if (small) 176.dp else 330.dp) / 40.dp).toInt().coerceIn(2, 14); val mine = VirtualPc.bar(); val list = (mine + VirtualPc.wins.map { it.start }).distinct().let { l -> if (l.size <= room) l else (VirtualPc.wins.map { it.start } + mine).distinct().take(room) }; val soft = Color(0x24FFFFFF); val f = DeskWeather.now
+    val small = w < 430.dp; val room = ((w - if (small) 200.dp else if (w > 560.dp) 500.dp else 400.dp) / 40.dp).toInt().coerceIn(1, 14); val mine = VirtualPc.bar(); val list = (mine + VirtualPc.wins.map { it.start }).distinct().let { l -> if (l.size <= room) l else (VirtualPc.wins.map { it.start } + mine).distinct().take(room) }; val soft = Color(0x24FFFFFF); val f = DeskWeather.now
     Box(modifier.fillMaxWidth().height(44.dp).pane(0.dp, Color(0xBF1C1F24), false)) {
         Box(Modifier.fillMaxWidth().height(.7.dp).background(Color(0x33FFFFFF)))
         @Composable fun Btn(on: Boolean, click: () -> Unit, long: (() -> Unit)? = null, body: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) { val press = remember { MutableInteractionSource() }; val down by press.collectIsPressedAsState(); val z by androidx.compose.animation.core.animateFloatAsState(if (down) .82f else 1f, label = "press")
@@ -323,7 +327,7 @@ private fun PcBar(modifier: Modifier, w: Dp, pop: Pop, flip: (Pop) -> Unit, menu
         if (!small) Row(Modifier.align(Alignment.CenterStart).padding(start = 5.dp).clip(RoundedCornerShape(5.dp)).background(if (pop == Pop.WIDGETS) soft else Color.Transparent).clickable { flip(Pop.WIDGETS) }.padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { if (f != null) { com.umutk.pulse.extras.weather.WeatherGlyph(f.code, 22.dp, day = f.isDay); Column(Modifier.padding(start = 7.dp).width(66.dp)) { Label(com.umutk.pulse.extras.weather.WeatherFmt.temp(f.temp, com.umutk.pulse.extras.weather.WeatherStore.units(ctx) == "f"), 11f); Label(com.umutk.pulse.extras.weather.WeatherApi.condition(f.code), 10f, dimInk) } } else PcPic("weather", 21.dp) }
         Row(Modifier.align(if (small) Alignment.CenterStart else Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
             Btn(pop == Pop.START, { flip(Pop.START) }) { Canvas(Modifier.size(20.dp)) { val g = size.width * .07f; val s = (size.width - g) / 2; for (i in 0..1) for (j in 0..1) drawRoundRect(Brush.linearGradient(listOf(Color(0xFF7FE6FF), Color(0xFF1484E0)), Offset.Zero, Offset(size.width, size.height)), Offset(i * (s + g), j * (s + g)), Size(s, s), androidx.compose.ui.geometry.CornerRadius(1.5f)) } }
-            if (w > 560.dp) Row(Modifier.padding(horizontal = 4.dp).width(130.dp).height(29.dp).clip(CircleShape).background(Color(0x33FFFFFF)).border(.7.dp, Color(0x33FFFFFF), CircleShape).clickable { flip(Pop.SEARCH) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("search", Color.White, 14.dp); Label(tr("Search", "Ara"), 12f, dimInk, Modifier.padding(start = 8.dp)) } else Btn(pop == Pop.SEARCH, { flip(Pop.SEARCH) }) { PIcon("search", Color.White, 18.dp) }
+            if (w > 560.dp) Row(Modifier.padding(horizontal = 4.dp).width(130.dp).height(29.dp).clip(CircleShape).background(Color(0x33FFFFFF)).border(.7.dp, Color(0x33FFFFFF), CircleShape).clickable { flip(Pop.SEARCH) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("search", Color.White, 14.dp); Label(tr("Search", "Ara"), 12f, dimInk, Modifier.padding(start = 8.dp)) } else if (!small) Btn(pop == Pop.SEARCH, { flip(Pop.SEARCH) }) { PIcon("search", Color.White, 18.dp) }
             Btn(pop == Pop.TASKS, { flip(Pop.TASKS) }) { Canvas(Modifier.size(18.dp)) { val r = androidx.compose.ui.geometry.CornerRadius(2.5f * density); drawRoundRect(Color(0x99FFFFFF), Offset(size.width * .3f, 0f), Size(size.width * .7f, size.height * .72f), r); drawRoundRect(Color.White, Offset(0f, size.height * .28f), Size(size.width * .7f, size.height * .72f), r) } }
             list.forEach { r -> val x = VirtualPc.wins.firstOrNull { it.start == r }; val on = x != null && !x.min && VirtualPc.inFront() === x; val wide by androidx.compose.animation.core.animateDpAsState(if (on) 16.dp else 6.dp, label = "mark")
                 Btn(on, { onApp(r) }, { menu(r) }) { PcPic(r, 23.dp); if (x != null) Box(Modifier.align(Alignment.BottomCenter).size(wide, 2.6.dp).clip(CircleShape).background(if (on) ac else Color(0xFF9DA3AB))) } } }
@@ -451,7 +455,9 @@ private fun PcPersonal(w: Dp, h: Dp) = Rising { val ctx = LocalContext.current; 
             Box(Modifier.size(74.dp, 48.dp).clip(RoundedCornerShape(5.dp)).background(Brush.linearGradient(listOf(Color(0xFF0A1B3D), Color(0xFF1E6BF0)))).border(if (sel == i) 2.dp else 0.dp, if (sel == i) ac else Color.Transparent, RoundedCornerShape(5.dp)).clickable { LauncherPrefs.setLx(ctx, "pc.wall", i) }) { pic?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().padding(if (sel == i) 2.dp else 0.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } } } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PcLook.ACCENTS.forEachIndexed { i, c -> Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c)).border(2.dp, if (LauncherPrefs.lxInt("pc.accent", 0) == i) Color.White else Color.Transparent, CircleShape).clickable { LauncherPrefs.setLx(ctx, "pc.accent", i) }) } }
         @Composable fun S(name: String, k: String, d: Float) { var v by remember { mutableFloatStateOf(PcLook.f(k, d)) }; Row(verticalAlignment = Alignment.CenterVertically) { Label(name, 12.5f, modifier = Modifier.width(92.dp)); Box(Modifier.weight(1f)) { com.umutk.pulse.PSlider(v, { v = it; LauncherPrefs.setLx(ctx, k, "%.2f".format(java.util.Locale.US, it)) }, 0f..1f) {} } } }
-        S(tr("Transparency", "Saydamlık"), "pc.clear", .12f); S(tr("Glow", "Parıltı"), "pc.glow", .5f)
-        val drops = LauncherPrefs.lxOn("pc.drops", true); Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, "pc.drops", !drops) }, verticalAlignment = Alignment.CenterVertically) { Label(tr("Raindrops on the glass", "Camda yağmur damlaları"), 12.5f, modifier = Modifier.weight(1f)); com.umutk.pulse.PSwitch(drops, { LauncherPrefs.setLx(ctx, "pc.drops", it) }) }
+        @Composable fun Flip(name: String, on: Boolean, k: String) = Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, k, !on) }, verticalAlignment = Alignment.CenterVertically) { Label(name, 12.5f, modifier = Modifier.weight(1f)); com.umutk.pulse.PSwitch(on, { LauncherPrefs.setLx(ctx, k, it) }) }
+        val glass = VirtualPc.glass(); if (LauncherPrefs.look in LINUX_LOOKS) Flip(tr("Glass computer", "Cam bilgisayar"), glass, "pc.glass")
+        if (glass) { S(tr("Transparency", "Saydamlık"), "pc.clear", .12f); S(tr("Glow", "Parıltı"), "pc.glow", .5f)
+        val drops = LauncherPrefs.lxOn("pc.drops", true); Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, "pc.drops", !drops) }, verticalAlignment = Alignment.CenterVertically) { Label(tr("Raindrops on the glass", "Camda yağmur damlaları"), 12.5f, modifier = Modifier.weight(1f)); com.umutk.pulse.PSwitch(drops, { LauncherPrefs.setLx(ctx, "pc.drops", it) }) } }
     }
 }

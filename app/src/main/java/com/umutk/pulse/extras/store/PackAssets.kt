@@ -46,7 +46,12 @@ object PackAssets {
             if (ready(app, pack)) return@launch
             val m = HdWalls.fallback(pack) ?: return@launch
             runCatching { if (StoreInstaller.state(app, m) != ModuleState.DOWNLOADING) StoreInstaller.download(app, m) }
-            repeat(600) { delay(500); if (ready(app, pack)) { came.intValue++; return@launch }; if (StoreInstaller.errors.value[pack] != null) return@launch }
+            // a dropped connection is not the end of it: tried again, further apart each time
+            for (n in 1..6) {
+                for (i in 0 until 600) { delay(500); if (ready(app, pack)) { came.intValue++; return@launch }; if (StoreInstaller.errors.value[pack] != null) break }
+                delay(30_000L * n); asked[pack] = SystemClock.elapsedRealtime()
+                runCatching { if (StoreInstaller.state(app, m) != ModuleState.DOWNLOADING) StoreInstaller.download(app, m) }
+            }
         }
     }
 
@@ -55,6 +60,8 @@ object PackAssets {
         came.intValue
         file(c, pack, rel)?.let { f -> if (!ready(c, pack)) fetch(c, pack); return f.inputStream() }
         fetch(c, pack)
+        // the icons a Linux desktop cannot do without are in the app too (assets/linuxcore): without them the desktop fell back to the Fluent ones until the pack came
+        if (pack == LINUX && rel.endsWith(".png")) runCatching { c.assets.open("linuxcore/" + rel.removeSuffix(".png") + ".webp") }.getOrNull()?.let { return it }
         throw FileNotFoundException("$pack/$rel")
     }
 }

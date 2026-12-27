@@ -195,7 +195,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.win(m: LinuxMix.Mix
 @Composable
 fun LinuxMixCenter(start: Int = 0) {
     val k = lxKit(); val ctx = LocalContext.current; var tab by remember { mutableIntStateOf(start) }
-    fun open(route: String, title: String) { if (LauncherPrefs.windowedApps && LauncherPrefs.look in LINUX_LOOKS) DesktopWindows.open(route, title) else openDesktopItem(ctx, "pulse:x:$route", LauncherPrefs.look) }
+    fun open(route: String, title: String) { if (LauncherPrefs.windowedApps && LauncherPrefs.look in LINUX_LOOKS && onDesktop(ctx)) DesktopWindows.open(route, title) else openDesktopItem(ctx, "pulse:x:$route", LauncherPrefs.look) }
     LxBody(k) {
         LxTabs(k, listOf(tr("Desktops", "Masaüstleri"), tr("Dress", "Giysi"), tr("3D", "3B"), tr("Tools", "Araçlar"), tr("Library", "Kitaplık")), tab) { tab = it }
         when (tab) {
@@ -220,7 +220,7 @@ fun LinuxMixCenter(start: Int = 0) {
 }
 
 @Composable
-private fun MixDress(k: LxKit, open: (String, String) -> Unit) { val ctx = LocalContext.current; val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: return; val m = LinuxMix.of(look)
+private fun MixDress(k: LxKit, open: (String, String) -> Unit) { val ctx = LocalContext.current; val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali"; val m = LinuxMix.of(look)
     @Composable fun Head(s: String) = Text(s, color = k.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 7.dp))
     @Composable fun Pick(l: List<Pair<String, String>>, sel: String, set: (String) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { l.forEach { (id, n) -> LxButton(k, n, primary = id == sel) { set(id) } } }
     @Composable fun Flip(name: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text(name, color = k.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Box(Modifier.size(38.dp, 20.dp).clip(CircleShape).background(if (on) k.accent else k.line), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(3.dp).size(14.dp).clip(CircleShape).background(Color.White)) } }
