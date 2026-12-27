@@ -62,10 +62,13 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     /** What was bought in the shops, the newest first: its name and what it cost. */
     var things by mutableStateOf((sp.getString("sg_things", "") ?: "").split('\n').filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }); private set
     fun take(name: String, price: Int): Boolean { if (money < price) return false; money -= price; things = (listOf(name.replace('\t', ' ').replace('\n', ' ') to "₺%,d".format(price)) + things).take(120); sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply(); save(); return true }
+    /** What the things are good for. */ val sack = StreetBag(sp)
     /** What stands in the player's houses. */ val rooms = SHouse(sp)
     private fun keepThings() = sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply()
     /** One thing out of the bag; false when it is not there. */
     fun lose(name: String): Boolean { val i = things.indexOfFirst { it.first == name }; if (i < 0) return false; things = things.filterIndexed { k, _ -> k != i }; keepThings(); return true }
+    /** Something was put on or off: the lists look again. */ var stamp by mutableIntStateOf(0); private set
+    fun touched() { stamp++ }
     /** Things that come back into the bag. */
     fun back(l: List<String>) { if (l.isEmpty()) return; things = l.map { it to "" } + things; keepThings() }
     fun pay(n: Int): Boolean { if (money < n) return false; money -= n; save(); return true }

@@ -8,6 +8,8 @@ internal object StreetTake {
     private val EAT = set("maron corn cotton mussel cereal choc candy chips loaf bagu bun simit pide borek baklava slice cake bigcake cookie lokum nuts snack croiss pome kiwi avocado olives apple orange tomato banana grape melon cheese feta ham sausage chicken egg icecream jar honey pickle fridge")
     private val DRINK = set("salep milk juice bottle water soda cup glass"); private val BREW = set("kettle teaset tea coffeej"); private val COOK = set("pot pan pasta beans meat fish prawn"); private val SWEEP = set("hoover broom")
 
+    fun eaten(s: String) = s != "fridge" && (s in EAT || s in COOK); fun drunk(s: String) = s in DRINK && s != "cup" && s != "glass" || s == "coffeej" || s == "tea"
+    fun strength(s: String) = if (s in COOK) .5f else if (s in EAT) .3f else .25f
     /** What a thing is: its own name in the list of goods, or the shelf its picture belongs to. */
     fun sort(w: SWare): String = if (w.item == null) w.id else StreetMarket.stock.entries.firstOrNull { e -> !e.key.startsWith("*") && w.item in e.value }?.key ?: ""
     /** "food", "cafe", "shirt" or "market" where it is for sale; at home "" for what only stands there. The word is the picture on its label. */

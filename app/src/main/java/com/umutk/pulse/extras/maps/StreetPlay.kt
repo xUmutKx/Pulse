@@ -1047,9 +1047,14 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun unmark() { marked = null; if (price != null) price = null }
     /** The thing whose name stands over it now, and the one a finger was put on. */ private var marked: SWare? = null; private var touched: SWare? = null; private var touchedAt = 0f
     private fun touch(l: List<SWare>?, ux: Float, uy: Float, uz: Float, r: SRoom?): Boolean { val w = StreetPrices.seen(l ?: return false, eye, x, y, ux, uy, uz, if (r == null) 14f else 60f) { q -> if (r == null) floorAt(q.x, q.y) else 0f } ?: return false; if (StreetTake.sign(w, r == null || !r.mesh.lived).isEmpty()) return false; touched = w; touchedAt = time; shelfAt = -9f; return true }
+    /** Puts a thing of the bag on, or takes it off. */
+    private fun dressIn(name: String) { set.errands.sack.wear(set.wear, name)?.let { set.wear = it; set.keep() } }
+    /** A thing of the bag is used: eaten, drunk, put on or taken off. */
+    fun useThing(name: String) { asks += { val e = set.errands; when (e.sack.use(name)) { StreetBag.Use.FOOD, StreetBag.Use.DRINK -> { val s = e.sack.sort(name); if (e.lose(name)) { thrill.eat(name, StreetTake.strength(s)); StreetSound.hit(if (StreetTake.drunk(s)) 18 else 19, .9f) } }
+        StreetBag.Use.WEAR -> { dressIn(name); e.touched() }; else -> {} } } }
     /** Takes what is marked: from a shop for its price, and puts it on when it can be worn; at home it is eaten, drunk or used. */
     fun grab() { asks += { marked?.let { w -> val r = room; val t = StreetPrices.of(w); if (t != null) { if (r != null && r.mesh.lived) { thrill.eat(StreetTake.word(w, t.first), StreetTake.feeds(w)); StreetSound.hit(StreetTake.sound(w), .9f) }
-            else { val p = StreetBuy.lira(t.second); if (!set.errands.take(t.first, p)) { StreetSound.hit(15, .6f); return@let }; StreetSound.hit(9, .8f); thrill.eat(t.first, StreetTake.feeds(w)); w.item?.let { i -> StreetBuy.worn(set.wear, StreetTake.sort(w), i) }?.let { o -> set.wear = o; set.keep() } }
+            else { val p = StreetBuy.lira(t.second); if (!set.errands.take(t.first, p)) { StreetSound.hit(15, .6f); return@let }; StreetSound.hit(9, .8f); thrill.eat(t.first, 0f); val sack = set.errands.sack; val kind = StreetTake.sort(w); sack.note(t.first, kind, w.item?.c ?: -1); if (w.item != null && sack.use(t.first) == StreetBag.Use.WEAR && !sack.worn(t.first)) dressIn(t.first) }
             if (r != null && (!r.mesh.lived || StreetTake.gone(w))) { (r.mesh.wares ?: return@let).remove(w); roomBuf?.let { wipe(it, w.from / 3, w.to / 3) }; touched = null; unmark() } } } } }
     /** The triangles from [a] to [b] of a mesh are gone; those one sees through lie at its end. */
     private fun wipe(b: Buf, a: Int, c: Int) { fun before(t: Int): Int { return b.glass?.let { g -> val i = g.binarySearch(t); if (i < 0) -i - 1 else i } ?: 0 }; val g0 = before(a); val g1 = before(c); bind(b); none(a - g0, c - g1); val end = (b.n - b.see) / 3; none(end + g0, end + g1) }

@@ -144,7 +144,7 @@ object StreetGame {
         LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SRidge.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
         // the real aeroplanes over the place, only while the game is before one's eyes
         LaunchedEffect(g) { while (true) { if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { delay(3_000); continue }; withContext(Dispatchers.IO) { StreetPlanes.fetch(at.first, at.second) }?.let { g.fliers.got(it) }; delay(StreetPlanes.WAIT) } }
-        LaunchedEffect(g) { if (!Tekulas.inArea(at.first, at.second)) return@LaunchedEffect
+        LaunchedEffect(g) { if (!Tekulas.inArea(at.first, at.second)) { StreetBuses.follow(app, g, at.first, at.second, ::off); return@LaunchedEffect }
             var known = "-"; var ways: List<SLine> = emptyList()
             while (true) { val w = g.world
                 if (w != null) withContext(Dispatchers.IO) { runCatching { Tekulas.init(app); val la = at.first + w.cy / g.ky; val lo = at.second + w.cx / g.kx
@@ -154,7 +154,7 @@ object StreetGame {
                                 out += SLine("${l.id}|$d", l.short, t.stops.lastOrNull()?.name ?: t.label, FloatArray(t.path.size * 2) { i -> val p = t.path[i / 2]; if (i % 2 == 0) ((p[0] - at.second) * g.kx).toFloat() else ((p[1] - at.first) * g.ky).toFloat() }, FloatArray(t.stops.size * 2) { i -> val p = t.stops[i / 2]; if (i % 2 == 0) ((p.lon - at.second) * g.kx).toFloat() else ((p.lat - at.first) * g.ky).toFloat() }, t.stops.map { it.name }).also { it.board = out.size % 8 } } }
                         if (out.isNotEmpty() || near.isEmpty()) { known = key; ways = out; g.lines = out } }
                     val seen = HashSet<String>(); val out = ArrayList<SLive>()
-                    for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
+                    for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > StreetBuses.OLD || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
         androidx.compose.runtime.SideEffect { broken = g.failed; covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }

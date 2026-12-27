@@ -24,6 +24,9 @@ internal object StreetPrices {
         "dumb,Dumbbell,Dambıl,620;yoga,Yoga mat,Yoga matı,390;racket,Racket,Raket,1500;boxing,Boxing gloves,Boks eldiveni,1100;tent,Tent,Çadır,3300;pack,Rucksack,Sırt çantası,1800;flask,Flask,Termos,850;rod,Fishing rod,Olta,1300;ski,Skis,Kayak,7500;bat,Bat,Sopa,450;crutch,Crutches,Koltuk değneği,520;chair4,Wheelchair,Tekerlekli sandalye,6800;walker,Walker,Yürüteç,1700;scale,Scales,Tartı,780;mask,Mask,Maske,80;gown2,Evening dress,Abiye,2700;urn,Urn,Küp,1900;quilt,Quilt set,Nevresim takımı,1300;basket,Basket,Sepet,210;broom,Broom,Süpürge,130"
     private val all by lazy { TABLE.split(';').associate { l -> val p = l.split(','); p[0] to Triple(p[1], p[2], p[3].toInt()) } }
 
+    /** The kind of goods with this name, in either language; "" when there is none. */
+    fun idOf(name: String): String = all.entries.firstOrNull { it.value.first == name || it.value.second == name }?.key ?: ""
+
     /** A thing put on a shelf is remembered while a room is made that keeps count of its goods. */
     fun note(k: SKit, a: Float, e: Float, h: Float, w: Float, t: Float, item: StreetMarket.Item?, id: String, n: Int) { val l = k.m.wares ?: return; if (l.size < 6000 && w > .02f) l += SWare(k.x(a, e), k.y(a, e), k.z + h + t / 2, w / 2, t / 2, item, id, n, k.m.corners) }
     /** All that was built since belongs to the thing last put down. */
