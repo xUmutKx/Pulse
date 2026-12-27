@@ -64,6 +64,14 @@ internal object StreetStoryUi {
                     Text(tr(o.en, o.tr), color = Color.White, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF)).clickable { g.ask { if (s.line === l) s.choose(g, i) } }.padding(horizontal = 16.dp, vertical = 12.dp)) } }
                 else Box(Modifier.align(Alignment.End).size(22.dp), contentAlignment = Alignment.Center) { if (full) PIcon("down", dim, 16.dp) } } } }
 
+    /** What is said in passing, low on the left beside the buttons: one goes on walking, and may answer or not. */
+    @Composable fun BoxScope.Passing(g: StreetPlay) { val s = g.set.story; val l = s.chat; var last by remember { mutableStateOf(l) }; if (l != null) last = l
+        AnimatedVisibility(l != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 14.dp, end = 96.dp, bottom = 26.dp), enter = fadeIn(androidx.compose.animation.core.tween(180)), exit = fadeOut(androidx.compose.animation.core.tween(260))) { val q = last ?: return@AnimatedVisibility
+            Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xB3101216)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { if (q.who.isNotEmpty()) Text(StreetStory.called(q.who), color = ink(q.who), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(q.text, color = Color.White, fontSize = 14.5.sp, lineHeight = 20.sp, fontStyle = if (q.who.isEmpty()) FontStyle.Italic else FontStyle.Normal) }
+                q.opts.forEachIndexed { i, o -> Text(tr(o.en, o.tr), color = Color.White, fontSize = 13.5.sp, modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xCC3A4350)).clickable { g.ask { if (s.chat === q) s.pick(g, i) } }.padding(horizontal = 14.dp, vertical = 11.dp)) } } } }
+
     /** What is to be done now, small, beside the map; the title of a chapter as it begins. */
     @Composable fun Aim(g: StreetPlay) { val s = g.set.story; if (!s.on || s.aim.isEmpty()) return
         Row(Modifier.widthIn(max = 210.dp).clip(RoundedCornerShape(14.dp)).background(glass).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { PIcon("book", gold, 15.dp)

@@ -2762,3 +2762,9 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Dosyalar: menüde Karşılaştır yerine Dönüştür (eski menülere de gelir), kalkan basılı = karşılaştır; klasör dönüştürme; son seçim hatırlanır
 - Resim görüntüleyici: serbest zoom (ImageSharp.kt), silme sorusu çöp tuşunun yanında (BinAsk), + resmin üstünden kalktı; Kamera: ton + gölge, loş ışıkta çoklu kare, geniş kumlanma bantları
 - Debloat: kaldırılanlarda boyut + sıralama (varsayılan boyut), geri yükleme basılı = fabrika sürümü (kaldırılmış kalır), yüklülerde silmeden fabrika sürümü
+
+## 2.8.49 (derlenmedi)
+- CTS: reddedilen ekran görüntüsü yeniden denenir (kök + asistan), sonuçlar geldikçe görünür
+- Sokak oyunu: hikâye görevleri yürüyerek; yanında yürüyen konuşur, yoldan geçene sorulur (ask/with/~)
+- YTXTube indirme: 2 MB parçalar, YtxDownloadService, hata nedeni, Pulse İndirilenler sayfasında da görünür
+- RotaBul: TCDD satırı (RotaRail.kt), istasyonlar haftalık; sitenin araması insan doğrulamalı, o yüzden fiyat açılan sayfadan okunur; Haritalar YHT ücreti bunu kullanır

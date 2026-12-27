@@ -42,8 +42,16 @@ Naz: Are you open? I'm Naz. I used to do the polishing. He said I had the right 
 > shop|First lesson|İlk ders|60
 .: You ruin one, two, three. The fourth looks like a potato. Naz puts it into the window.|Bir, iki, üç tane bozuyorsun. Dördüncüsü patatese benziyor. Naz onu vitrine koyuyor.
 Naz: So that people see we are working again.|Yeniden çalıştığımızı görsünler diye.
-> ride|Out to the villages where the stone is dug|Taşın çıktığı köylere doğru|120
-.: Plain, sky, one tree. The driver knew him. Every driver knew him. He never learnt to drive, he said it made one arrive too soon.|Ova, gök, tek bir ağaç. Şoför onu tanırmış. Bütün şoförler tanırmış. Araba kullanmayı hiç öğrenmemiş, insan fazla erken varıyor dermiş.
+> with:Naz|To the stone men, on foot, as he used to go|Taşçılara, onun gittiği gibi yürüyerek|400
+~Naz: He always walked it. He said on the way there you are a buyer, on the way back a carver.|Hep yürürdü. Giderken alıcısındır, dönerken ustasındır derdi.
+~Naz: Look for white dust on the doorsteps. Where it is, somebody still works.|Eşiklerde beyaz toz ara. Nerede varsa orada hâlâ çalışan vardır.
+? How did you end up with him?|Sen onun yanına nasıl geldin?|usta+1
+= Naz: I came in out of the rain. He gave me a cloth and a pipe instead of a towel. It took me four years to notice.|Yağmurdan kaçıp girdim. Bana havlu yerine bir bez, bir de pipo verdi. Fark etmem dört yıl sürdü.
+? Is there any money in it?|Bu işte para var mı?|sat+1
+= Naz: No. But nobody has ever fallen asleep over it either.|Yok. Ama başında uyuyakalan da olmadı.
+~Naz: Everybody greets you. It's the walk. You put your feet down like him.|Herkes sana selam veriyor. Yürüyüşünden. Ayağını onun gibi basıyorsun.
+~Naz: If you sell on Friday, sell me the bench. Not the shop. Just the bench.|Cuma satacaksan tezgâhı bana sat. Dükkânı değil. Yalnızca tezgâhı.
+.: Doors, cats, one mulberry tree. Everybody on the way knew him. He never learnt to drive, he said it made one arrive too soon.|Kapılar, kediler, tek bir dut ağacı. Yol üstündeki herkes onu tanırmış. Araba kullanmayı hiç öğrenmemiş, insan fazla erken varıyor dermiş.
 > meet:Bekir:any|The digger's son|Taşçının oğlu
 Bekir: Seventy metres down it lies, soft as cheese. Up here it hardens. Like people from the village in the town.|Yetmiş metre aşağıda peynir gibi yumuşak durur. Yukarı çıkınca sertleşir. Şehre inen köylü gibi.
 ? Buy a sack|Bir çuval al|para-80
@@ -62,7 +70,14 @@ Naz: Craft market by the river. We've got forty pipes, nobody smokes any more, a
 = Naz: To each one its card! "This one has waited since 1983 for somebody who can whistle."|Her birine kartını koyarız! "Bu, 1983'ten beri ıslık çalabilen birini bekliyor."
 ? Lower the prices|Fiyatı kırarız|sat+1
 = Naz: Then they'll be cheap pipes that nobody smokes.|O zaman kimsenin içmediği ucuz pipolar olur.
-> walk|Carry it all to the river|Hepsini nehre taşı|350
+> with:Naz|Carry it all to the river with Naz|Naz'la hepsini nehre taşıyın|350
+~Naz: Forty pipes weigh nothing. It's the names that are heavy.|Kırk piponun ağırlığı yok. Ağır olan isimler.
+~Naz: Practise on me. I'm a tourist, I don't smoke, I'm in a hurry.|Üstümde alıştırma yap. Turistim, sigara içmem, acelem var.
+? This one floats|Bu, suda yüzer|usta+1
+= Naz: It ... what? See, I've stopped. You have eight seconds now. That's all one ever gets.|Suda... ne? Bak, durdum. Şimdi sekiz saniyen var. İnsana hep o kadar verilir.
+? It's very cheap today|Bugün çok ucuz|sat+1
+= Naz: And I've walked on. Did you see? I didn't even turn my head.|Yürüdüm gittim. Gördün mü? Başımı bile çevirmedim.
+~Naz: The potato goes in front. Everybody will ask about the potato.|Patates öne. Herkes patatesi soracak.
 .: Gondolas on the river, students on the grass. It is a town that has decided to be cheerful and sticks to it.|Nehirde gondollar, çimende öğrenciler. Neşeli olmaya karar vermiş ve sözünde duran bir şehir.
 > any|A day behind the table|Masanın arkasında bir gün|60
 .: You sell nine. One to a man who can whistle. He is not allowed to go until he has done it twice.|Dokuz tane satıyorsun. Birini ıslık çalabilen bir adama. İki kere çalmadan bırakmıyorsunuz.|para+450
@@ -116,7 +131,15 @@ Kenji: I drove about with it for a month and asked every guest: are you Sora? Th
 ? Thank you for passing it on|Elden ele geçirdiğiniz için teşekkürler|nazik+1
 = Kenji: Open it. No, inside, on the cloth. One must see it before one thanks anybody.|Açın onu. Yok, içini, kumaşını. İnsan teşekkür etmeden önce görmeli.
 .: On the inside small names are written in ink, thirty or more, each in a different hand. It is a guest book.|İçinde mürekkeple küçük isimler yazılı, otuzdan fazla, her biri ayrı el yazısı. Bir ziyaretçi defteri bu.
-> ride|Two stations in the evening crowd|Akşam kalabalığında iki durak|120
+> ask:4|Ask whether anybody knows the umbrella|Şemsiyeyi tanıyan var mı, sor
+~.: She bows, you bow, she bows. Neither of you gets round to the umbrella.|O eğiliyor, sen eğiliyorsun, o eğiliyor. Şemsiyeye sıra gelmiyor.
+~.: "I had it for one night," says a man with a trumpet case. "I got home dry. It was the only thing that went right that week."|"Bir gece bendeydi" diyor trompet kutulu bir adam. "Eve ıslanmadan vardım. O hafta düzgün giden tek şey oydu."
+? Did you write your name in it?|İçine adınızı yazdınız mı?|merak+1
+= .: "Small. By the third rib. Is it still there?" It is. He looks at it for a long time.|"Küçücük. Üçüncü telin yanına. Duruyor mu?" Duruyor. Uzun uzun bakıyor.
+? What went wrong that week?|O hafta ne ters gitti?|nazik+1
+= .: "Everything. That's when one notices umbrellas." He asks how YOU are. You had not expected that.|"Her şey. İnsan şemsiyeyi öyle zamanda fark ediyor." Sonra SENİN nasıl olduğunu soruyor. Bunu beklemiyordun.
+~.: A schoolboy reads the label aloud twice, very seriously, and salutes the umbrella.|Bir öğrenci etiketi iki kere, büyük bir ciddiyetle okuyup şemsiyeye selam veriyor.
+~.: "The cook at the counter. Ask the cook. He looks at everybody's umbrella."|"Tezgâhtaki aşçı. Aşçıya sorun. Herkesin şemsiyesine bakar."
 .: Nobody speaks. A schoolboy is asleep on the shoulder of a stranger, who has been missing his stop for some time now rather than move.|Kimse konuşmuyor. Bir öğrenci bir yabancının omzunda uyuyor, adam kıpırdamamak için epeydir ineceği durağı kaçırıyor.
 > restaurant|Noodles at the counter|Tezgâhta erişte|30
 .: The cook reads the names by the light of the stove. "This one," he says, "that's my handwriting. I was nineteen."|Aşçı isimleri ocağın ışığında okuyor. "Bu" diyor, "benim yazım. On dokuzumdaydım."
@@ -144,7 +167,14 @@ Yuki: The sky! And I asked at the town hall! ... You have to go somewhere high. 
 """, """
 ## Sky|Gökyüzü
 *Yuki: Weather report: clear from eleven. The cook has closed his shop. HE HAS NEVER CLOSED HIS SHOP.|Hava durumu: on birden sonra açık. Aşçı dükkânını kapattı. DÜKKÂNINI HİÇ KAPATMAZDI.
-> walk|To the meeting point, all together|Buluşma yerine, hep birlikte|350
+> with:Yuki|To the meeting point with Yuki and the others|Yuki ve ötekilerle buluşma yerine|350
+~Yuki: The cook has put on a tie. I didn't know he had a neck.|Aşçı kravat takmış. Boynu olduğunu bilmiyordum.
+~Yuki: We have all walked past each other for years. It took an umbrella.|Hepimiz yıllarca birbirimizin yanından geçmişiz. Bir şemsiye gerekti.
+? Who had it first?|İlk kimdeydi?|merak+1
+= Yuki: Everybody says: the one before me. If you follow that long enough you come out at the weather.|Herkes "benden önceki" diyor. Yeterince geri gidersen sonunda havaya çıkıyorsun.
+? Will you miss it?|Özleyecek misiniz?|nazik+1
+= Yuki: You can't miss a thing that is always with somebody.|Hep birinin elinde olan şey özlenmez.
+~Yuki: Slower, please. The taxi driver isn't used to walking.|Yavaş lütfen. Taksici yürümeye alışık değil.
 .: Taxi driver, cook, Yuki, the teacher, a man with a violin case whom nobody knows, but whose name is on the cloth.|Taksici, aşçı, Yuki, öğretmen ve kimsenin tanımadığı ama adı kumaşta yazan keman kutulu bir adam.
 > spot:35.6595,139.7005:Kenji|The crossing, just before eleven|Kavşak, on bire az kala
 .: The last drops. All over the crossing the umbrellas go down, one after another, like flowers closing. Only one stays open.|Son damlalar. Bütün kavşakta şemsiyeler çiçek kapanır gibi birer birer iniyor. Bir tanesi açık kalıyor.
@@ -208,7 +238,15 @@ Femke: I was a rude girl of twelve who stole bread from her kitchen. She said: i
 ? May I see the other half?|Öbür yarısını görebilir miyim?|iz+1
 = Femke: You're direct. She'd have liked you. Here. I never understood it.|Doğrudan konuya giriyorsun. Seni severdi. Al. Ben hiç anlamadım.
 .: "...and set one place too many."|"...ve sofraya bir fazla tabak koy."
-> ride|Along the canals, thinking|Kanallar boyunca, düşünerek|130
+> with:Femke|Along the canals with Femke|Femke'yle kanallar boyunca|400
+~Femke: Walk on the house side. The bicycles are not going to stop. They have never stopped.|Ev tarafından yürü. Bisikletler durmaz. Hiç durmadılar.
+~Femke: She taught me to cook without a recipe. "Read the people," she said, "the pot can't tell you anything."|Bana tarifsiz pişirmeyi öğretti. "İnsanları oku" derdi, "tencere sana bir şey söyleyemez."
+? Read me, then|O zaman beni oku|kalp+1
+= Femke: You've eaten standing up for a week, and you talk to a notebook. Salt.|Bir haftadır ayakta yiyorsun ve bir defterle konuşuyorsun. Tuz.
+? What was her best dish?|En iyi yemeği neydi?|tat+1
+= Femke: Leftovers. She cooked too much on purpose, I only understood that later.|Artanlar. Bile bile fazla pişirirdi, sonradan anladım.
+~Femke: That was her window. New people now. They've kept the hook where she hung the bread. They don't know what it's for.|Şu onun penceresiydi. Şimdi yeni birileri var. Ekmeği astığı kancayı söktürmemişler. Neye yaradığını bilmiyorlar.
+~Femke: One place too many. I've been laying it for twenty years, just in case. Never knew why.|Bir fazla tabak. Ne olur ne olmaz diye yirmi yıldır koyarım. Sebebini hiç bilmedim.
 .: Everybody asks what the secret ingredient is. Nobody ever asked who it is.|Herkes gizli malzemenin ne olduğunu soruyor. Kim olduğunu hiç kimse sormamış.
 > cafe|Work it out on paper|Kâğıt üstünde çöz|25
 ? It's a person|Bu bir insan|kalp+2
@@ -260,9 +298,19 @@ Dolores: From two to five. Nobody listens. Be nice to them.|İkiden beşe. Kimse
 = *Dinleyen: Windows. Eleven are always lit. I've given them names. Do you want to hear them?|Pencereler. On bir tanesi hep yanık. Onlara isim verdim. Duymak ister misin?
 ? Tell him a joke|Ona bir fıkra anlat|ses+1
 = *Dinleyen: That was terrible. I told it to the whole train.|Berbattı. Bütün trene anlattım.
-> ride|Take his line in the daytime|Hattına gündüz bin|140
+> with:Dolores|Look for the eleven windows with Dolores|Dolores'le on bir pencereyi arayın|400
+~Dolores: I haven't been out in daylight since March. Is it always this loud?|Marttan beri gün ışığına çıkmadım. Hep bu kadar gürültülü mü?
+~Dolores: Third floor, green lamp. There. In the daytime it's just a lamp. Poor thing.|Üçüncü kat, yeşil lamba. İşte. Gündüz yalnızca lamba. Zavallı.
+? Shall we ring?|Zili çalalım mı?|kulak+1
+= Dolores: Never. They let us in at night because we can't see them.|Asla. Bizi gece içeri alıyorlar, çünkü onları göremiyoruz.
+? Wave|El salla|ses+1
+= Dolores: Somebody waved back! Or cleaned the window. I'm taking it as a wave.|Biri el salladı! Ya da cam sildi. Ben el salladı sayıyorum.
+~Dolores: I began because I couldn't sleep. Then I couldn't sleep because I'd begun.|Uyuyamadığım için başlamıştım. Sonra başladığım için uyuyamadım.
+~Dolores: You've a good voice for four o'clock. It doesn't want anything from anybody.|Saat dört için iyi bir sesin var. Kimseden bir şey istemiyor.
 .: You count windows. In one an old man is waving a duster, or waving. You wave back, to be on the safe side.|Pencereleri sayıyorsun. Birinde yaşlı bir adam toz bezi sallıyor ya da el sallıyor. Ne olur ne olmaz, sen de sallıyorsun.
-> walk|At the end of the line|Hattın sonunda|350
+> walk|Alone to the end of the street|Tek başına sokağın sonuna|250
+~.: You try out sentences for tonight, half aloud. A dog turns its head.|Bu geceki cümleleri yarı sesli deniyorsun. Bir köpek başını çeviriyor.
+~.: "Good morning to whoever can't sleep." No. "Good morning." Yes.|"Uyuyamayan herkese günaydın." Yok. "Günaydın." Evet.
 .: Sea. Nobody had told you that the city stops somewhere, and so quietly.|Deniz. Şehrin bir yerde, hem de bu kadar sessizce bittiğini kimse söylememişti.
 > photo|Where the city stops|Şehrin bittiği yer
 *Dolores: Eleven listeners last night. I had the counter repaired because I thought it was broken.|Dün gece on bir dinleyici. Sayacı bozuk sanıp tamir ettirdim.
@@ -305,7 +353,13 @@ Dolores: At five they turn the switch. Till then it belongs to us. What have you
     /** Any town on earth: a postcard that was written to nobody. */
     val WORLD = listOf("""
 ## New in town|Şehirde yeni
-> walk|Have a look round|Etrafa bir bak|250
+> ask:2|Say hello to somebody|Birine selam ver
+~.: "New? You'll want to know which bakery." He tells you. It takes nine minutes.|"Yeni misin? Hangi fırın iyi, bilmek istersin." Anlatıyor. Dokuz dakika sürüyor.
+? And which one do YOU go to?|Peki siz hangisine gidiyorsunuz?|yol+1
+= .: He looks round, bends down to you and whispers the other one.|Sağına soluna bakıp eğiliyor ve fısıltıyla ötekini söylüyor.
+? Thanks, I'll find it|Sağ olun, bulurum|ev+1
+= .: "You will. Follow whoever is smiling."|"Bulursun. Gülümseyenin peşinden git."
+~.: "Number nine? Lovely house. There's always somebody in number nine."|"Dokuz numara mı? Güzel ev. Dokuz numarada hep biri vardır."
 .: A new town. You don't yet know which corner is the windy one and which dog is only pretending.|Yeni bir şehir. Hangi köşe rüzgârlı, hangi köpek yalnızca numara yapıyor, daha bilmiyorsun.
 > home|Your room|Odan|12
 .: Behind the mirror somebody has left a postcard. The picture shows this very street. On the back: "To the next one. Begin with the bread."|Aynanın arkasında biri bir kartpostal bırakmış. Resimde tam da bu sokak var. Arkasında: "Senden sonrakine. Ekmekle başla."
@@ -356,7 +410,14 @@ Ada: One of the cards? Are you allowed to?|Kartlardan biri mi? Yapabilir misin b
 = Ada: Who writes them, do you think? ... Don't look at me. My writing is dreadful.|Sence bunları kim yazıyor? ... Bana bakma. Benim yazım berbat.
 """, """
 ## The bench|Bank
-> walk|Carry it through the town|Onu şehrin içinden taşı|300
+> with:Ada|Carry it through the town with Ada|Ada'yla onu şehrin içinden taşıyın|350
+~Ada: Lift with the knees. I read that. I don't know what it means.|Dizlerinle kaldır. Öyle okumuştum. Ne demek bilmiyorum.
+~Ada: Break! Let's sit on it. It's a bench, it can't mind.|Mola! Üstüne oturalım. Bank bu, alınmaz.
+? Who's going to sit here?|Buraya kim oturacak?|yol+1
+= Ada: The one who's tired, the one who's early, and the two who aren't talking to each other.|Yorulan, erken gelen, bir de birbiriyle konuşmayan iki kişi.
+? It wobbles|Sallanıyor|ev+1
+= Ada: So do I. Nobody screws me tight either.|Ben de sallanıyorum. Beni de sıkan yok.
+~Ada: People are holding doors open for us. Doors we don't even want to go through.|İnsanlar bize kapı tutuyor. Girmek bile istemediğimiz kapıları.
 .: At each crossing somebody else takes a corner. By the time you get there it is being carried by six people, and you're only walking beside it.|Her kavşakta başka biri bir ucundan tutuyor. Vardığınızda onu altı kişi taşıyor, sen yalnızca yanında yürüyorsun.
 > meet:Viktor:pharmacy|Viktor tries it first|İlk Viktor deniyor
 Viktor: Too high. Too hard. Exactly like the old one.|Fazla yüksek. Fazla sert. Tıpkı eskisi gibi.
@@ -380,7 +441,14 @@ Viktor: I'm going to live with my daughter, by the sea. The shop is to have a ne
 = .: One doesn't change a thing like that. One only writes it a bit more legibly.|Böyle bir şey değiştirilmez. Yalnızca biraz daha okunaklı yazılır.
 ? "Sit down first. I made it"|"Önce otur. Bankı ben yaptım"|yol+1
 = .: It's a little boastful. You leave it in.|Biraz övünme var. Öyle bırakıyorsun.
-> walk|See Viktor off|Viktor'u uğurla|300
+> with:Viktor|See Viktor off|Viktor'u uğurla|350
+~Viktor: Leave the suitcase to me. It's nearly empty. I've given it all away except the pen.|Bavul bende kalsın. Neredeyse boş. Kalem dışında her şeyi dağıttım.
+~Viktor: That tree was as tall as I am. Neither of us noticed when that changed.|Şu ağaç benim boyumdaydı. Ne zaman değişti, ikimiz de fark etmedik.
+? What should I know about the street?|Bu sokak hakkında ne bilmeliyim?|yol+1
+= Viktor: That it has never once been finished. That's the good thing about it.|Hiçbir zaman bitmediğini. İyi tarafı da bu.
+? Will you write to us?|Bize yazar mısınız?|ev+1
+= Viktor: To number nine. And you, to whoever comes after.|Dokuz numaraya. Sen de senden sonrakine.
+~Viktor: Not so sad. You can't be the first one and the last one at the same time. I've tried it.|Üzülme öyle. İnsan aynı anda hem ilk hem son olamıyor. Denedim.
 .: He sits down on the bench once more, looks at his watch, and does something you've never seen him do: he stops it.|Bir kez daha banka oturuyor, saatine bakıyor ve hiç görmediğin bir şey yapıyor: Onu durduruyor.
 Viktor: So. Now I'm in no hurry.|Tamam. Şimdi acelem yok.
 > home|Behind the mirror|Aynanın arkası|12

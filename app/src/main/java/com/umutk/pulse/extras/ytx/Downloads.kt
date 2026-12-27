@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -86,6 +87,7 @@ class DownloadTask(
 
     val file: File get() = Downloads.fileFor(fileName)
     val localUri: String get() = Uri.fromFile(file).toString()
+    val active: Boolean get() = status == DownloadStatus.Downloading || status == DownloadStatus.Queued || status == DownloadStatus.Processing
     val played: Boolean get() = status == DownloadStatus.Complete && file.exists()
 }
 
@@ -137,6 +139,9 @@ object Downloads {
             return if (active.isEmpty()) 0f else active.map { it.progress }.average().toFloat()
         }
 
+    /** The list belongs to YTXTube's own process; another one (the music player's) only reads it and sends its wishes there. */
+    private val owner: Boolean by lazy { (if (Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName() else runCatching { File("/proc/self/cmdline").readText().trim { it <= ' ' || it == '\u0000' } }.getOrNull()).orEmpty().endsWith(":ytx") }
+
     private lateinit var dir: File
     private lateinit var prefs: android.content.SharedPreferences
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -175,6 +180,8 @@ object Downloads {
         initialized = true
         restore()
         persist()
+        // what was still coming down when the process ended goes on by itself
+        if (tasks.any { it.status == DownloadStatus.Queued }) scope.launch { pump() }
     }
 
     fun setCustomDownloadDir(newDir: File) {
@@ -334,6 +341,7 @@ object Downloads {
     fun enqueueAudio(video: VideoItem): Boolean {
         if (!initialized) runCatching { YTXTubeApplication.appContext }.getOrNull()?.let { init(it) }
         if (!initialized) return false
+        if (!owner) return runCatching { YtxDownloadReceiver.send(YTXTubeApplication.appContext, video.id, video.title, video.channel, video.thumbnail, video.durationSec) }.isSuccess
         val key = "${video.id}@0"
         // a download that failed (or finished and its file was deleted) is started again; only one still running blocks a second
         tasks.filter { it.key == key && (it.status == DownloadStatus.Failed || (it.status == DownloadStatus.Complete && !it.file.exists())) }.forEach { tasks.remove(it) }
@@ -366,6 +374,7 @@ object Downloads {
     fun enqueueClip(video: VideoItem, option: DownloadOption, startMs: Long, endMs: Long): Boolean {
         if (!initialized) return false
         val key = "${video.id}@${option.height}"
+        forgetLost(key)
         if (tasks.any { it.key == key }) return false
         val s = startMs.coerceAtLeast(0L)
         val e = if (endMs <= 0L) -1L else endMs
@@ -462,9 +471,13 @@ object Downloads {
         task.downloaded = task.total
     }
 
+    /** One that failed, or whose file is gone, does not stand in the way of a new try. */
+    private fun forgetLost(key: String) { tasks.filter { it.key == key && (it.status == DownloadStatus.Failed || it.status == DownloadStatus.Complete && !it.file.exists()) }.forEach { tasks.remove(it) } }
+
     fun enqueue(video: VideoItem, option: DownloadOption, tag: String = ""): Boolean {
         if (!initialized) return false
         val key = "${video.id}@${option.height}"
+        forgetLost(key)
         if (tasks.any { it.key == key }) return false
         val name = fileNameFor(video, option.height, option.container, option.hdr).let { n ->
             if (tag.isEmpty()) n else n.substringBeforeLast('.') + tag + "." + n.substringAfterLast('.')
@@ -548,57 +561,68 @@ object Downloads {
         }
     }
 
-    // the status bar: one notification (asks to be a live update on Android 16, the percent in the chip) while a download runs; it goes when none is left
+    /** Those that have run since the list was last quiet: what the last notification tells about. */
+    private val ran = java.util.Collections.synchronizedSet(LinkedHashSet<DownloadTask>())
     private const val NOTE_ID = 4710
     private const val NOTE_CH = "ytx_downloads"
     private var noteJob: kotlinx.coroutines.Job? = null
-    private fun watchNote() {
-        if (noteJob?.isActive == true) return
+
+    internal fun noteId() = NOTE_ID
+    private fun channel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= 26) runCatching { androidx.core.app.NotificationManagerCompat.from(ctx).createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(NOTE_CH, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName(com.umutk.pulse.tr("Downloads", "İndirmeler")).setShowBadge(false).build()) }
+    }
+    private fun opens(ctx: Context) = android.app.PendingIntent.getActivity(ctx, NOTE_ID, android.content.Intent(ctx, YtxActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0))
+
+    /** The one notification while downloads run (asks to be a live update on Android 16, the percent in the chip). */
+    internal fun note(ctx: Context): android.app.Notification {
+        channel(ctx)
+        val act = tasks.toList().filter { it.active }
+        val first = act.firstOrNull { it.status != DownloadStatus.Queued } ?: act.firstOrNull()
+        val pct = (progress * 100).toInt().coerceIn(0, 100)
+        return androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
+            .setContentTitle(if (first == null) com.umutk.pulse.tr("Downloads", "İndirmeler") else if (act.size > 1) "${first.title} +${act.size - 1}" else first.title)
+            .setContentText(if (first == null || first.status == DownloadStatus.Processing) "…" else "$pct%")
+            .setProgress(100, pct, first == null || first.total <= 0L && first.status == DownloadStatus.Downloading)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).setContentIntent(opens(ctx))
+            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") })
+            .build()
+    }
+
+    /** All is over: says what came down (a short word that goes by itself) and what did not, with the reason (that one stays). */
+    internal fun tellEnd(ctx: Context) {
+        channel(ctx)
+        val l = synchronized(ran) { ran.toList().also { ran.clear() } }
+        val good = l.filter { it.status == DownloadStatus.Complete }; val bad = l.filter { it.status == DownloadStatus.Failed }
+        val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
+        fun base() = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download).setAutoCancel(true).setSilent(true).setContentIntent(opens(ctx)).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
+        @Suppress("MissingPermission")
+        if (good.isNotEmpty()) runCatching { nm.notify(NOTE_ID + 1, base().setContentTitle(if (good.size > 1) com.umutk.pulse.tr("${good.size} downloaded", "${good.size} indirildi") else com.umutk.pulse.tr("Downloaded", "İndirildi")).setContentText(good.first().title).setTimeoutAfter(4000L).build()) }
+        @Suppress("MissingPermission")
+        if (bad.isNotEmpty()) runCatching { nm.notify(NOTE_ID + 2, base().setContentTitle(if (bad.size > 1) com.umutk.pulse.tr("${bad.size} could not be downloaded", "${bad.size} indirme olmadı") else com.umutk.pulse.tr("Could not be downloaded", "İndirilemedi") + "  ·  " + bad.first().title).setContentText(bad.first().error.orEmpty()).build()) }
+    }
+
+    /** Keeps the process alive while something comes down: the service does it, and where the phone does not let it start, only the notification runs. */
+    private fun watch() {
+        val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
+        if (YtxDownloadService.running) return
+        val started = runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, YtxDownloadService::class.java)) }.isSuccess
+        if (started || noteJob?.isActive == true) return
         noteJob = scope.launch {
-            val ctx = YTXTubeApplication.appContext
             val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
-            runCatching {
-                if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(NOTE_CH, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName(com.umutk.pulse.tr("Downloads", "İndirmeler")).setShowBadge(false).build())
-            }
-            var shownTitle: String? = null; var shownCount = 0
-            while (true) {
-                val act = tasks.filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued || it.status == DownloadStatus.Processing }
-                if (act.isEmpty()) {
-                    runCatching { nm.cancel(NOTE_ID) }
-                    // done: a short notification that goes away by itself
-                    shownTitle?.let { t -> runCatching {
-                        val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
-                            .setContentTitle(if (shownCount > 1) com.umutk.pulse.tr("$shownCount downloaded", "$shownCount indirildi") else com.umutk.pulse.tr("Downloaded", "İndirildi")).setContentText(t)
-                            .setAutoCancel(true).setTimeoutAfter(4000L).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).build()
-                        @Suppress("MissingPermission") nm.notify(NOTE_ID + 1, n)
-                    } }
-                    break
-                }
-                shownTitle = act.first().title; shownCount = maxOf(shownCount, act.size)
-                val pct = (progress * 100).toInt().coerceIn(0, 100)
-                val first = act.first()
-                runCatching {
-                    val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
-                        .setContentTitle(if (act.size > 1) "${first.title} +${act.size - 1}" else first.title)
-                        .setContentText(if (first.status == DownloadStatus.Processing) "…" else "$pct%")
-                        .setProgress(100, pct, first.total <= 0L && first.status == DownloadStatus.Downloading)
-                        .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
-                        .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") })
-                        .build()
-                    @Suppress("MissingPermission") nm.notify(NOTE_ID, n)
-                }
-                kotlinx.coroutines.delay(1000)
-            }
-            noteJob = null
+            while (busy && !YtxDownloadService.running) { @Suppress("MissingPermission") runCatching { nm.notify(NOTE_ID, note(ctx)) }; kotlinx.coroutines.delay(1000) }
+            if (!YtxDownloadService.running) { runCatching { nm.cancel(NOTE_ID) }; tellEnd(ctx) }
         }
     }
 
     private fun pump() {
-        watchNote()
+        if (!owner) return
+        if (tasks.any { it.status == DownloadStatus.Queued }) watch()
         synchronized(pumpLock) {
             while (jobs.size < MAX_ACTIVE) {
                 val next = tasks.firstOrNull { it.status == DownloadStatus.Queued } ?: return
                 next.status = DownloadStatus.Downloading
+                ran.add(next)
                 val job = scope.launch(start = CoroutineStart.LAZY) { execute(next) }
                 jobs[next.key] = job
                 job.start()
@@ -608,6 +632,7 @@ object Downloads {
 
     private suspend fun execute(task: DownloadTask) {
         var attempt = 0
+        val had = SourceFallback.step(task.videoId)
         try {
             while (true) {
                 try {
@@ -616,8 +641,11 @@ object Downloads {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
-                    if (attempt < 2) {
+                    if (attempt < 3 && !SourceFallback.isPermanent(t)) {
                         attempt++
+                        Log.w(TAG, "download ${task.key}: try $attempt after ${t.message}")
+                        // refused addresses: from the second new try on the other kinds of YouTube app are asked, as the player does
+                        if (attempt >= 2 && SourceFallback.step(task.videoId) < SourceFallback.OTHER_CLIENTS) SourceFallback.moveTo(task.videoId, SourceFallback.OTHER_CLIENTS)
                         StreamCache.invalidate(task.videoId)
                         deleteWork(task)
                         task.downloaded = 0L
@@ -633,13 +661,27 @@ object Downloads {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "download ${task.key} failed", t)
-            task.error = t.message ?: "Download failed"
+            task.error = reason(t)
             task.status = DownloadStatus.Failed
             deleteWork(task)
         } finally {
+            if (had == 0 && attempt >= 2) SourceFallback.reset(task.videoId)
             jobs.remove(task.key)
             persist()
             pump()
+        }
+    }
+
+    private fun reason(t: Throwable): String {
+        val code = (t as? HttpStatusException ?: t.cause as? HttpStatusException)?.code
+        val m = t.message.orEmpty() + t.cause?.message.orEmpty()
+        return when {
+            "ENOSPC" in m || "No space" in m -> com.umutk.pulse.tr("No space left on the phone", "Telefonda yer kalmadı")
+            "EACCES" in m || "EPERM" in m -> com.umutk.pulse.tr("The folder cannot be written to", "Klasöre yazılamıyor")
+            code == 403 || code == 429 -> com.umutk.pulse.tr("YouTube refused it", "YouTube izin vermedi") + " ($code)"
+            t is java.net.UnknownHostException || t is java.net.ConnectException || t is java.net.SocketTimeoutException -> com.umutk.pulse.tr("No connection", "Bağlantı yok")
+            t is org.schabi.newpipe.extractor.exceptions.ExtractionException -> YouTube.friendlyError(t)
+            else -> t.message ?: com.umutk.pulse.tr("Download failed", "İndirilemedi")
         }
     }
 
@@ -654,7 +696,7 @@ object Downloads {
             val work = workFile(task, "audio")
             val remote = probe(audio.content)
             task.total = remote.total
-            val aDone = AtomicLong(if (work.exists()) work.length() else 0L)
+            val aDone = AtomicLong(0L)
             val received = transfer(audio.content, work, remote) { n -> report(task, aDone.addAndGet(n)) }
             if (received != remote.total || work.length() != remote.total) {
                 throw IOException("Audio download incomplete (${work.length()} of ${remote.total} bytes)")
@@ -682,7 +724,7 @@ object Downloads {
             val work = workFile(task, "video")
             val remote = probe(muxed.content)
             task.total = remote.total
-            val mDone = AtomicLong(if (work.exists()) work.length() else 0L)
+            val mDone = AtomicLong(0L)
             val received = transfer(muxed.content, work, remote) { n -> report(task, mDone.addAndGet(n)) }
             if (received != remote.total || work.length() != remote.total) {
                 throw IOException("Download incomplete (${work.length()} of ${remote.total} bytes)")
@@ -801,6 +843,9 @@ object Downloads {
         remote: Remote,
         onProgress: (Long) -> Unit,
     ): Long {
+        file.parentFile?.mkdirs()
+        if (remote.ranges && remote.total > 0) return pieces(url, file, remote.total, onProgress)
+        file.delete()
         var downloaded = if (file.exists()) file.length() else 0L
         if (remote.total > 0 && downloaded >= remote.total) return downloaded
 
@@ -866,6 +911,49 @@ object Downloads {
             throw IOException("Incomplete download: received $downloaded of ${remote.total} bytes")
         }
         return downloaded
+    }
+
+    private const val PIECE = 2L * 1024 * 1024
+    /** Piece by piece, four at a time: YouTube slows one long request down to the playing speed or refuses it, short ones come at full speed. */
+    private suspend fun pieces(url: String, file: File, total: Long, onProgress: (Long) -> Unit): Long = coroutineScope {
+        file.delete()
+        val next = AtomicLong(0L); val got = AtomicLong(0L)
+        val count = (total + PIECE - 1) / PIECE
+        RandomAccessFile(file, "rw").use { it.setLength(total) }
+        (0 until min(4L, count).toInt()).map {
+            async {
+                val buffer = ByteArray(64 * 1024)
+                RandomAccessFile(file, "rw").use { raf ->
+                    while (true) {
+                        val i = next.getAndIncrement(); if (i >= count) break
+                        val end = min(total, (i + 1) * PIECE); var at = i * PIECE; var tries = 0
+                        while (at < end) {
+                            kotlin.coroutines.coroutineContext.ensureActive()
+                            try {
+                                Net.longClient.newCall(Request.Builder().url(url).header("User-Agent", Net.USER_AGENT).header("Referer", "https://www.youtube.com/").header("Range", "bytes=$at-${end - 1}").build()).execute().use { r ->
+                                    if (r.code != 206) throw HttpStatusException(r.code)
+                                    val source = r.body?.source() ?: throw IOException("Empty response body")
+                                    raf.seek(at)
+                                    while (at < end) {
+                                        kotlin.coroutines.coroutineContext.ensureActive()
+                                        val n = source.read(buffer, 0, min(buffer.size.toLong(), end - at).toInt()); if (n <= 0) break
+                                        raf.write(buffer, 0, n); at += n; got.addAndGet(n.toLong()); onProgress(n.toLong()); tries = 0
+                                    }
+                                }
+                                if (at < end) throw IOException("Cut off at $at")
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (t: Throwable) {
+                                // a refused address does not get better by asking again
+                                if (t is HttpStatusException && t.code in 400..499 && t.code != 429 || ++tries >= 6) throw t
+                                kotlinx.coroutines.delay(800L * tries)
+                            }
+                        }
+                    }
+                }
+            }
+        }.awaitAll()
+        got.get()
     }
 
     private fun withRange(url: String, start: Long, end: Long): String {
@@ -983,10 +1071,11 @@ object Downloads {
     }
 
     private fun persist() {
-        if (!initialized) return
+        if (!initialized || !owner) return
         runCatching {
             val array = JSONArray()
-            tasks.forEach { task ->
+            val now = tasks.toList()
+            now.forEach { task ->
                 array.put(
                     JSONObject()
                         .put("id", task.videoId)
@@ -1000,10 +1089,22 @@ object Downloads {
                         .put("hdr", task.hdr)
                         .put("downloaded", task.downloaded)
                         .put("total", task.total)
+                        .put("error", task.error)
                         .put("status", task.status.name),
                 )
             }
             prefs.edit().putString(PERSIST_KEY, array.toString()).apply()
+            copyOut(now)
+        }
+    }
+
+    /** A copy for Pulse's own Downloads page, which lives in another process. */
+    private fun copyOut(now: List<DownloadTask>) {
+        val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
+        synchronized(pumpLock) {
+            val tmp = File(ctx.filesDir, "ytx_dl.tsv.tmp")
+            tmp.writeText(now.take(60).joinToString("\n") { t -> listOf(t.title, t.status.name, t.downloaded, t.total, t.file.path, t.error.orEmpty()).joinToString("\t") { it.toString().replace(Regex("[\\t\\r\\n]"), " ") } })
+            tmp.renameTo(File(ctx.filesDir, "ytx_dl.tsv"))
         }
     }
 
@@ -1034,8 +1135,13 @@ object Downloads {
                     hdr = json.optBoolean("hdr", name.contains(" HDR]")),
                     downloaded = json.optLong("downloaded"),
                     total = json.optLong("total", -1L),
-                    status = if (status == DownloadStatus.Complete) status else DownloadStatus.Paused,
+                    status = when (status) {
+                        DownloadStatus.Complete, DownloadStatus.Failed -> status
+                        DownloadStatus.Downloading, DownloadStatus.Queued -> if (owner) DownloadStatus.Queued else DownloadStatus.Paused
+                        else -> DownloadStatus.Paused
+                    },
                 )
+                task.error = json.optString("error").takeIf { it.isNotBlank() && it != "null" }
                 if (status == DownloadStatus.Complete && !task.file.exists()) continue
                 if (tasks.any { it.fileName == name }) continue
                 tasks.add(task)

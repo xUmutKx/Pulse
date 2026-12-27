@@ -86,8 +86,8 @@ internal object CtsWebAi {
         runCatching { w.onResume(); w.resumeTimers(); w.visibility = android.view.View.VISIBLE }
         w.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en"))
         val js = script("google", prompt, true)
-        repeat(45) { n ->
-            delay(if (n == 0) 1500 else 700)
+        repeat(130) { n ->
+            delay(if (n == 0) 350 else 250)
             // the page before this one is still up for a moment: nothing is typed into it
             if (w.url?.contains("udm=50") != true && w.url?.contains("/sorry/") != true) return@repeat
             val got = kotlinx.coroutines.withTimeoutOrNull(3000) { suspendCancellableCoroutine<String> { cont ->
@@ -135,7 +135,7 @@ if(!S.typed){if(S.base<0)S.base=qa(C.ans).length;b.focus();
 if(b.tagName=='TEXTAREA'){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(b,P);b.dispatchEvent(new Event('input',{bubbles:true}))}
 else{document.execCommand('selectAll',false,null);document.execCommand('insertText',false,P);if(!(b.innerText||'').trim()){b.textContent=P}b.dispatchEvent(new InputEvent('input',{bubbles:true,data:P,inputType:'insertText'}))}
 S.typed=Date.now();return say({s:'typed'})}
-if(Date.now()-S.typed<(PIC?2500:900))return say({s:'typed'});
+if(Date.now()-S.typed<(PIC?1300:500))return say({s:'typed'});
 var sb=send();
 if(PIC&&(!sb||qa('[role=progressbar]').some(seen))&&Date.now()-S.typed<20000)return say({s:'typed'});
 if(sb)sb.click();else enter(b);
@@ -173,15 +173,17 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int, pic: S
         if (!CtsWebAi.isWeb(src) || prompt.isBlank() || wait) return@LaunchedEffect
         runCatching { w.onResume(); w.resumeTimers() }
         val js = CtsWebAi.script(site, prompt, pic != null)
-        var same = 0; var last = ""; var seenAny = false
+        var last = ""; var seenAny = false
         // the next site that works signed out, or the end (then Pulse's own answer is shown)
         fun giveUp() {
             runCatching { w.stopLoading(); w.onPause() }
             val n = CtsWebAi.next(tried)
             if (n != null && !seenAny) { tried = tried + n; view = null; site = n } else { failed = text.isEmpty(); done = true }
         }
-        repeat(150) { n ->
-            delay(if (n == 0) 2500 else 1000)
+        val t0 = android.os.SystemClock.uptimeMillis(); var stable = 0L
+        repeat(400) { n ->
+            delay(if (n == 0) 700 else 400)
+            val now = android.os.SystemClock.uptimeMillis()
             // a page that was let go (the source changed) never answers its script: the wait ends after 3 s instead of hanging
             val got = kotlinx.coroutines.withTimeoutOrNull(3000) { suspendCancellableCoroutine<String> { cont ->
                 runCatching { w.evaluateJavascript(js) { raw -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
@@ -193,12 +195,12 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int, pic: S
                 "login", "nopic" -> { giveUp(); return@LaunchedEffect }
                 "read" -> {
                     val t = o.optString("t")
-                    if (t.isNotEmpty()) { seenAny = true; if (t != text) text = t; if (t == last && !o.optBoolean("busy")) same++ else same = 0; last = t }
-                    if (same >= 3) { done = true; runCatching { w.stopLoading(); w.onPause() }; return@LaunchedEffect }
+                    if (t.isNotEmpty()) { seenAny = true; if (t != text) text = t; if (t != last || o.optBoolean("busy")) stable = now; last = t }
+                    if (seenAny && now - stable >= 3000) { done = true; runCatching { w.stopLoading(); w.onPause() }; return@LaunchedEffect }
                 }
             }
             // a slow site: after 15 s (45 with a picture to upload) with no word of an answer the next source is asked
-            if (n >= (if (pic != null) 45 else 15) && !seenAny) { giveUp(); return@LaunchedEffect }
+            if (now - t0 >= (if (pic != null) 45_000 else 16_000) && !seenAny) { giveUp(); return@LaunchedEffect }
         }
         failed = text.isEmpty()
         done = true

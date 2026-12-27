@@ -104,22 +104,46 @@ internal object CtsOwnData {
     /** The sources the page can show alone (with their logos); "All" weaves them together. Google is the default. */
     val SOURCES = listOf("Google" to "google.com", "DuckDuckGo" to "duckduckgo.com", "Brave" to "search.brave.com", "Mojeek" to "mojeek.com")
 
-    suspend fun load(q0: String): Page = CtsLinkFix.fix(q0).let { q -> cache[q] ?: withContext(Dispatchers.IO) {
-        coroutineScope {
-            val tr = isTurkish(q)
-            val enc = URLEncoder.encode(q, "UTF-8")
-            // every source at once: Google, DuckDuckGo, Brave and Mojeek; the lists are woven together by rank, a page found by several is shown once with all their marks
-            val g = async { googleHits(enc, tr) }
-            val web = async { webHits(enc, tr) }
-            val br = async { braveHits(enc) }
-            val mj = async { mojeekHits(enc) }
-            val pics = async { pictures(enc, tr) }
-            val abs = async { instant(enc) }
-            val (a, src) = abs.await()
-            val lists = listOf("Google" to g.await(), "DuckDuckGo" to web.await(), "Brave" to br.await(), "Mojeek" to mj.await())
-            Page(weave(lists), pics.await(), a, src, lists.associate { (n, l) -> n to l.onEach { it.src += n } }).also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
+    /**
+     * Every source at once: Google, DuckDuckGo, Brave and Mojeek; the lists are woven together by rank, a page found by several is shown once with all
+     * their marks. [part] gets the page as it fills (it used to wait for the slowest source, up to twelve seconds): from Google's answer on, or from
+     * 700 ms on with whatever is there; what is shown keeps its place and later finds go under it.
+     */
+    suspend fun load(q0: String, part: ((Page) -> Unit)? = null): Page {
+        val q = CtsLinkFix.fix(q0)
+        cache[q]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            coroutineScope {
+                val scope = this
+                val tr = isTurkish(q)
+                val enc = URLEncoder.encode(q, "UTF-8")
+                val lock = Any()
+                val got = HashMap<String, List<Hit>>()
+                var pics = emptyList<Pic>(); var abs = "" to ""; var shown = emptyList<Hit>(); var open = false
+                fun build(): Page {
+                    val lists = listOf("Google", "DuckDuckGo", "Brave", "Mojeek").map { it to got[it].orEmpty() }
+                    val all = weave(lists)
+                    val now = all.associateBy { key(it.url) }
+                    val have = shown.map { key(it.url) }.toHashSet()
+                    shown = shown.map { now[key(it.url)] ?: it } + all.filter { key(it.url) !in have }
+                    return Page(shown, pics, abs.first, abs.second, lists.associate { (n, l) -> n to l.onEach { it.src += n } })
+                }
+                fun show() { if (part != null && open && scope.coroutineContext[kotlinx.coroutines.Job]?.isActive != false && got.values.any { it.isNotEmpty() }) part(build()) }
+                fun put(name: String, l: List<Hit>) = synchronized(lock) { got[name] = l; if (name == "Google" && l.isNotEmpty()) open = true; show() }
+                val timer = launch { kotlinx.coroutines.delay(700); synchronized(lock) { if (!open) { open = true; show() } } }
+                listOf(
+                    async { put("Google", googleHits(enc, tr)) },
+                    async { put("DuckDuckGo", webHits(enc, tr)) },
+                    async { put("Brave", braveHits(enc)) },
+                    async { put("Mojeek", mojeekHits(enc)) },
+                    async { val p = pictures(enc, tr); synchronized(lock) { pics = p; show() } },
+                    async { val a = instant(enc); synchronized(lock) { abs = a; show() } },
+                ).forEach { it.await() }
+                timer.cancel()
+                synchronized(lock) { build() }.also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
+            }
         }
-    } }
+    }
 
     /** The page made again with Bing and Yahoo too, for a search the other sources gave nothing for. */
     suspend fun more(q0: String, base: Page): Page = withContext(Dispatchers.IO) {
@@ -334,11 +358,12 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     // a source that answered with nothing (blocked for a moment, a slow line) is asked once more before the page gives up
     var retryN by remember(cur) { mutableStateOf(0) }
     LaunchedEffect(cur, retryN) {
-        var p = CtsOwnData.load(cur)
+        val grow: (CtsOwnData.Page) -> Unit = { if (pageNo == 0) page = it }
+        var p = CtsOwnData.load(cur, grow)
         // nothing read: asked again (the sources often answer the second time), then Bing and Yahoo are added
-        if (p.hits.isEmpty() && p.pics.isEmpty()) { kotlinx.coroutines.delay(900); p = CtsOwnData.load(cur) }
+        if (p.hits.isEmpty() && p.pics.isEmpty()) { kotlinx.coroutines.delay(300); p = CtsOwnData.load(cur, grow) }
         if (p.hits.isEmpty()) p = CtsOwnData.more(cur, p)
-        page = p
+        if (pageNo == 0) page = p
     }
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
@@ -632,8 +657,9 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!(l.length>30&&qn.indexOf(l.replace(/\\s+/g,' ').replace(/(\u2026|\\.\\.\\.)$/,'').slice(0,40))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|tekrar yazma|do not repeat|^(Resimdeki yazı|Text (read from|in) the picture)|^First work out what this picture shows|^AI Mod(e|u) (Sohbeti|conversation|chat)$|^Yapay Zeka Modu Sohbeti$|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
-        repeat(50) { n ->
-            kotlinx.coroutines.delay(if (n == 0) 1500 else 900)
+        // looked at twice a second (the same patience as before, counted in looks)
+        repeat(110) { n ->
+            kotlinx.coroutines.delay(if (n == 0) 500 else 420)
             val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                 runCatching { wv.evaluateJavascript(js) { raw -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
                     .onFailure { cont.resumeWith(Result.success("")) }
@@ -660,12 +686,12 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
             // that stays the same for a few reads is the answer
             if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
-            val real = got.split('\n').any { it.length >= 60 } || rawSame >= 3
+            val real = got.split('\n').any { it.length >= 60 } || rawSame >= 7
             // an answer already shown is only ever grown: when the page swaps it for something else (web results, a different text for a
             // random photo) the first answer stays and the reading stops
             if (text.length >= 40 && got.length >= 40 && !got.startsWith(text.take(40)) && !text.startsWith(got.take(40))) { finish(); return@LaunchedEffect }
-            if (got.length >= 40 && real) { if (text != got) text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
-            if (n >= 28 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
+            if (got.length >= 40 && real) { if (text != got) text = got; if (got == last) same++ else same = 0; last = got; if (same >= 9) { finish(); return@LaunchedEffect } }
+            if (n >= 62 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
         }
         finish()
     }

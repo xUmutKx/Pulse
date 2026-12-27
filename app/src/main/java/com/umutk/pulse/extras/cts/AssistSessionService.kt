@@ -158,7 +158,7 @@ class AssistSessionService : VoiceInteractionSessionService() {
             // a chat bubble is open: its picture is taken at once, before the phone folds it
             if (CircleToSearchAccessibilityService.instance?.let { CtsBubble.look(it) } == true) { captureLaunched = true; CircleToSearchAccessibilityService.triggerCapture(); return }
             val a11yAvailable = CircleToSearchAccessibilityService.instance != null
-            val fallbackDelayMs = if (a11yAvailable) 200L else 650L
+            val fallbackDelayMs = if (a11yAvailable) 120L else 1200L
             sessionHandler.postDelayed({
                 if (captureLaunched) return@postDelayed
                 captureLaunched = true
@@ -182,10 +182,13 @@ class AssistSessionService : VoiceInteractionSessionService() {
             android.util.Log.d("AssistSessionService", "onHandleScreenshot received, bitmap null? ${screenshot == null}")
 
             if (captureLaunched) {
-                android.util.Log.d("AssistSessionService", "Screenshot arrived after fallback already launched; ignoring")
+                android.util.Log.d("AssistSessionService", "Screenshot arrived after fallback already launched; offered to it")
+                screenshot?.let { CircleToSearchAccessibilityService.offerShot(it) }
                 return
             }
             captureLaunched = true
+            // the system had no picture to give: Pulse's own service takes it
+            if (screenshot == null && CircleToSearchAccessibilityService.instance != null) { CircleToSearchAccessibilityService.triggerCapture(); return }
 
             // 1. Save screenshot to repository
             BitmapRepository.setScreenshot(screenshot)

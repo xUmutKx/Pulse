@@ -360,54 +360,25 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("music", "YTXTube", listOf(
+        tr("Downloads work again and at full speed.", "İndirmeler yeniden ve tam hızda çalışıyor."),
+        tr("They go on in the background and carry on after a cut.", "Arka planda sürüyor, kesilirse kaldığı yerden devam ediyor."),
+        tr("A failed one stays in the list and says why.", "İnemeyen listede kalıyor ve nedenini söylüyor."),
+    )),
+    Triple("download", tr("Downloads", "İndirilenler"), listOf(
+        tr("YTXTube's songs and videos are here too, with progress.", "YTXTube'un şarkıları ve videoları da ilerlemesiyle burada."),
+    )),
+    Triple("ticket", "RotaBul", listOf(
+        tr("TCDD trains below the results, high-speed ones too: the ticket page opens with route and day.", "Sonuçların altında YHT dahil TCDD trenleri: bilet sayfası yol ve günle açılıyor."),
+        tr("Prices seen there join the results.", "Orada görünen fiyatlar sonuçlara ekleniyor."),
+    )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Start, stops and destination on top of the map: change, swap, add, reorder.", "Başlangıç, duraklar ve varış haritanın üstünde: değiştir, ters çevir, ekle, sırala."),
-        tr("Leaving day and hour picked directly.", "Kalkış günü ve saati doğrudan seçiliyor."),
-        tr("Your location no longer leaps far away.", "Konumun artık uzak bir yere atlamıyor."),
-        tr("Street game: the bar below moved into the telephone; dancing only where people dance.", "Sokak oyunu: alttaki çubuk telefona taşındı; dans yalnızca dans edilen yerlerde."),
-        tr("Street game: real shop interiors behind the windows, and food that fits each place.", "Sokak oyunu: camların ardında gerçek dükkân içleri, her yere uygun yemekler."),
-        tr("Street game: painted city scenes on metro and shop walls.", "Sokak oyunu: metro ve dükkân duvarlarında şehir resimleri."),
-        tr("Street game: true wall and roof colours, towers where they stand.", "Sokak oyunu: gerçek duvar ve çatı renkleri, gökdelenler yerli yerinde."),
-        tr("Street game: real bus lines that never leap, and a bag to eat and dress from.", "Sokak oyunu: ışınlanmayan gerçek otobüs hatları; yiyip giyinebileceğin bir çanta."),
-        tr("Dark map with black ground and hills, clearer bus signs.", "Koyu haritada siyah zemin ve tepeler, daha açık otobüs işaretleri."),
-        tr("Approximate location is off until you switch it on.", "Yaklaşık konum sen açana kadar kapalı."),
-        tr("Fares: full, student and reduced; intercity coach prices of today.", "Ücretler: tam, öğrenci, indirimli; şehirler arası otobüsün bugünkü fiyatı."),
-        tr("Marmaray and metrobus: charged, refunded and total. Drives show their fuel cost.", "Marmaray ve metrobüs: çekilen, iade ve toplam. Araba yolunda yakıt ücreti."),
-        tr("Small model trains, metros and trams move on the 3D map.", "3B haritada minik trenler, metrolar ve tramvaylar geziyor."),
-        tr("The metrobüs has its line and its trips; roads show their lanes; 3D buildings come sooner.", "Metrobüsün hattı ve yol tarifi geldi; yollar şeritlerini gösteriyor; 3B binalar daha erken çıkıyor."),
-        tr("Street game: long stories by country, begun from the telephone if you like.", "Sokak oyunu: ülkeye göre uzun hikâyeler; istersen telefondan başlat."),
+        tr("High-speed train fares follow the last price seen at TCDD.", "YHT ücreti TCDD'de en son görülen fiyatı izliyor."),
+        tr("Street game: missions on foot, friends who talk, passers-by to ask.", "Sokak oyunu: yürüyerek görevler, konuşan arkadaşlar, yol sorulan insanlar."),
     )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Convert in the file menu, for folders too; hold the shield for Compare and checksums.", "Dosya menüsünde Dönüştür, klasörler için de; Karşılaştır ve doğrula kalkanı basılı tutunca."),
-        tr("The converter remembers your last choice for each kind.", "Dönüştürücü her tür için son seçimini hatırlıyor."),
-        tr("Pictures: free zoom from 10% past 1000%, and a delete is confirmed by a second tap on the bin.", "Resimler: %10'dan %1000 ve üstüne serbest yakınlaştırma; silmeyi çöp tuşuna ikinci dokunuş onaylıyor."),
-    )),
-    Triple("camera", tr("Camera", "Kamera"), listOf(
-        tr("Better tone and opened shadows, several frames in dim light, a calmer sky in far zoom.", "Daha iyi ton ve açılan gölgeler, loş ışıkta birden çok kare, uzak yakınlaştırmada daha temiz gökyüzü."),
-    )),
-    Triple("apps", tr("Debloat", "Uygulama kaldırma"), listOf(
-        tr("Removed apps with their size, biggest first.", "Kaldırılan uygulamalar boyutlarıyla, en büyüğü önce."),
-        tr("Factory version for the ticked apps: hold the restore button; removed ones stay removed.", "İşaretlilere fabrika sürümü: geri yükleme düğmesini basılı tut; kaldırılmış olan kaldırılmış kalır."),
-    )),
-    Triple("games", "Game Hub", listOf(
-        tr("All added games show again, on racks of their own.", "Eklenen oyunların hepsi yeniden görünüyor, her tür kendi rafında."),
-        tr("A Table rack: 101 Okey, Batak, Pişti, Twenty-One, Last Spoon, Steady Tray.", "Masa rafı: 101 Okey, Batak, Pişti, Yirmi Bir, Son Kaşık, Tepsi."),
-        tr("Game packs arrive by themselves.", "Oyun paketleri kendiliğinden iniyor."),
-    )),
-    Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("WhatsApp photos run in the background with a progress notice.", "WhatsApp fotoğrafları arka planda, ilerleme bildirimiyle çalışıyor."),
-        tr("Choose which photos to save, by name.", "Hangi fotoğrafların kaydedileceğini isme göre seç."),
-        tr("Save again for contacts that already have a photo.", "Fotoğrafı olan kişiler için yeniden kaydet."),
-        tr("Settings in clearer groups.", "Daha düzenli ayarlar."),
-    )),
-    Triple("settings", tr("Edge panel", "Kenar paneli"), listOf(
-        tr("Its own small sizes in landscape, with a preview.", "Yatayda ayrı ve küçük boyutlar, ön izlemeyle."),
-    )),
-    Triple("apps", tr("Kali launcher", "Kali başlatıcı"), listOf(
-        tr("Kali's icons from the first start, a tidier Windows PC, the Enlightenment desktop.", "İlk açılıştan Kali simgeleri, daha düzgün Windows bilgisayarı, Enlightenment masaüstü."),
-    )),
-    Triple("games", "VoxelCraft", listOf(
-        tr("New land, caves, trees and villages in newly made worlds; better arm and tools.", "Yeni dünyalarda yeni arazi, mağara, ağaç ve köyler; daha iyi kol ve aletler."),
+    Triple("search", tr("Circle to Search", "Çevrele ve ara"), listOf(
+        tr("Opens more surely when the system refuses a screenshot.", "Sistem ekran görüntüsünü reddedince de açılıyor."),
+        tr("Results appear as each source answers.", "Sonuçlar geldikçe görünüyor."),
     )),
 )
 

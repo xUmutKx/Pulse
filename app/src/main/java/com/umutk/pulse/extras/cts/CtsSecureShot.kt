@@ -32,12 +32,25 @@ internal object CtsSecureShot {
     fun viaRoot(): Bitmap? {
         if (!com.umutk.pulse.BuildConfig.ROOT_ALLOWED) return null
         return runCatching {
-            val p = ProcessBuilder(com.umutk.pulse.Shell.su, "-c", "screencap -p").redirectErrorStream(false).start()
-            val bytes = p.inputStream.use { it.readBytes() }
-            val done = p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
-            if (!done) { p.destroy(); return null }
-            if (bytes.size < 64) return null
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { if (looksBlank(it)) { it.recycle(); null } else it }
+            // the raw pixels: making a PNG of them takes a loaded phone longer than the capture itself
+            val p = ProcessBuilder(com.umutk.pulse.Shell.su, "-c", "screencap").redirectErrorStream(false).start()
+            // a root question nobody answers would hold the reading for good
+            val stop = java.util.Timer(true).apply { schedule(object : java.util.TimerTask() { override fun run() { p.destroy() } }, 4_000L) }
+            val bytes = try { p.inputStream.use { it.readBytes() } } finally { stop.cancel() }
+            decode(bytes)?.let { if (looksBlank(it)) { it.recycle(); null } else it }
         }.getOrNull()
+    }
+
+    /** screencap's plain output: width, height, pixel format (and, on newer phones, the colour space), then four bytes a pixel. A PNG is read as one. */
+    private fun decode(d: ByteArray): Bitmap? {
+        if (d.size < 64) return null
+        val b = java.nio.ByteBuffer.wrap(d).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val w = b.getInt(0); val h = b.getInt(4); val f = b.getInt(8)
+        if (w !in 1..20_000 || h !in 1..20_000) return BitmapFactory.decodeByteArray(d, 0, d.size)
+        val need = w.toLong() * h * 4
+        val head = d.size - need
+        if (f !in 1..2 || head !in 12L..64L) return null
+        b.position(head.toInt())
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(b) }
     }
 }

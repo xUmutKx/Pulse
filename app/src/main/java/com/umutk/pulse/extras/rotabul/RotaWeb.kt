@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +46,7 @@ import com.umutk.pulse.T
 import com.umutk.pulse.ThemedMenu
 import com.umutk.pulse.ThemedMenuItem
 import com.umutk.pulse.tr
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -182,6 +184,20 @@ internal fun WebScreen(url: String, title: String) {
         w.evaluateJavascript(SiteGuard.bound(now, js(now))) { r -> if (r == "-1") say("The page changed", "Sayfa değişti") else done(r) }
     }
 
+    // TCDD's own page of a trip: the fares standing on it are kept
+    if (Rail.site(url)) LaunchedEffect(wv) {
+        val w = wv ?: return@LaunchedEffect
+        Rail.warm(ctx)
+        var done = false
+        while (!done) {
+            delay(1500)
+            val now = w.url.orEmpty()
+            // the front page: another trip is being asked for there
+            if (Rail.site(now) && Uri.parse(now).path.orEmpty().trim('/').isEmpty()) break
+            if (now.contains("/sefer-listesi")) w.evaluateJavascript(Rail.READ) { r -> if (!done) done = Rail.take(ctx, url, r) }
+        }
+    }
+
     RPage(pageTitle, SiteGuard.host(cur), actions = {
         RIconBtn("personAdd", tr("Fill a passenger", "Yolcu doldur"), box = 38.dp) { pop = "pax" }
         RIconBtn("tag", tr("Promo code", "Promosyon kodu"), box = 38.dp) { pop = "code" }
@@ -214,7 +230,8 @@ internal fun WebScreen(url: String, title: String) {
                     settings.useWideViewPort = true
                     settings.allowFileAccess = false; settings.allowContentAccess = false
                     settings.setSupportMultipleWindows(false)
-                    settings.userAgentString = WebEngine.UA
+                    // TCDD checks that the browser is what it says it is
+                    if (!Rail.site(url)) settings.userAgentString = WebEngine.UA
                     setBackgroundColor(if (lookDark) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
                     if (lookDark) {
                         if (Build.VERSION.SDK_INT >= 33) settings.isAlgorithmicDarkeningAllowed = true

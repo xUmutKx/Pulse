@@ -27,7 +27,15 @@ Elif: I can see her. There, in the haze. She is greener than on the magnets.|Gö
 = Elif: With her there is always one more bridge.|Onda hep bir köprü daha var.
 """, """
 ## The other bank|Karşı kıyı
-> ride|Over to Brooklyn|Brooklyn'e geç|150
+> ask:4|Ask for Miss Suna, who sang|Şarkı söyleyen Suna Hanım'ı sor
+~.: "Sorry, I'm not from here." Nobody is from here. It's a good sign.|"Kusura bakma, buralı değilim." Kimse buralı değil. İyiye işaret.
+~.: "A singer? Friend, everybody you stopped today is a singer."|"Şarkıcı mı? Dostum, bugün durdurduğun herkes şarkıcı."
+? She sang about a ferry|Bir vapuru söylerdi|sir+1
+= .: "The ferry lady! My mother took me. I was so bored. I still know every word."|"Vapurlu kadın! Annem götürürdü. Ne sıkılırdım. Hâlâ her kelimesini bilirim."
+? Then sing something|O zaman bir şey söyle|mert+1
+= .: They do. They are, in fact, a singer. It costs you ten minutes and it is worth it.|Söylüyor. Gerçekten şarkıcıymış. On dakikana mal oluyor, değiyor da.
+~.: "Try across the river, by the bridge. People who miss a sea go and stand there."|"Nehrin karşısına, köprünün oraya bak. Deniz özleyenler gidip orada durur."
+~.: "There's a children's choir down there. The teacher tells them odd things. Go and listen."|"Orada bir çocuk korosu var. Hocası onlara tuhaf şeyler anlatır. Git dinle."
 .: Opposite you sits a man with a cake on his knees, in a crowded carriage. All the strangers round him have silently become its guards.|Karşında, kalabalık vagonda dizinde pastayla bir adam oturuyor. Çevresindeki bütün yabancılar sessizce pastanın muhafızı olmuş.
 > spot:40.7030,-73.9950|The bank under the great bridge|Büyük köprünün altındaki kıyı
 .: Ropes, stone, wind, and a small ferry crossing. You both stop talking at the same moment. It is not the Bosphorus. But one could make do with it for thirty years.|Halatlar, taş, rüzgâr ve karşıya geçen küçük bir vapur. İkiniz aynı anda susuyorsunuz. Boğaz değil. Ama insan otuz yıl idare edebilir.
@@ -87,7 +95,15 @@ Deniz: Two days. She hasn't sat on anything of mine for two days.|İki gün oldu
 = Deniz: That's what one says of everybody.|Bunu herkes için söylerler.
 ? Come, we'll look for her|Gel, arayalım|deniz+2
 = Deniz: Thank you for not saying "it's only a cat".|"Alt tarafı kedi" demediğin için sağ ol.
-> walk|Through the back streets, calling|Arka sokaklarda seslenerek|400
+> with:Deniz|Through the back streets with Deniz, calling|Deniz'le arka sokaklarda seslenerek|400
+~Deniz: Pspsps! ... That was a bag. I've just spoken lovingly to a bag.|Pisi pisi! ... Poşetmiş. Az önce bir poşetle sevgiyle konuştum.
+~Deniz: If I were a cat, I'd be somewhere warm, high, and annoying to somebody.|Kedi olsaydım sıcak, yüksek ve birini sinir edecek bir yerde olurdum.
+? What did you call her?|Sen ona ne derdin?|deniz+1
+= Deniz: "Load-bearing." Because she slept on whatever was holding everything else up.|"Taşıyıcı." Çünkü hep her şeyi ayakta tutan şeyin üstünde uyurdu.
+? Under the cars?|Arabaların altı?|akil+1
+= Deniz: You look left, I look right. If anybody asks, we're from the council.|Sen sola bak, ben sağa. Soran olursa belediyedeniz.
+~Deniz: I never told you: my first week here, she was the only one who came into my room.|Sana hiç söylemedim: İlk haftamda odama gelen tek kişi oydu.
+~Deniz: And then you. In that order, sorry.|Sonra da sen. Bu sırayla, kusura bakma.
 .: What does one call, when nobody has ever given her a name? On each floor she had a different one. You try all five. Four strange cats come.|Kimse ad vermemişse nasıl çağırılır? Her katta başka bir adı vardı. Beşini de deniyorsun. Dört yabancı kedi geliyor.
 > market|Ask where the fish is|Balığın olduğu yere sor|8
 .: "Grey, one white foot? Pays with her eyes? She was here on Monday. She went towards the school with a sardine and a plan."|"Gri, tek ayağı beyaz mı? Gözleriyle ödeyen mi? Pazartesi buradaydı. Bir sardalya ve bir planla okula doğru gitti."
@@ -108,7 +124,15 @@ Mert: She'll live among cheese. There are kings who had it worse.|Peynirlerin ar
 *Deniz: Everybody out! Fortress, ten o'clock. Whoever studies today will be reported.|Herkes dışarı! Hisar, saat on. Bugün ders çalışan ihbar edilir.
 > market|Something for the picnic|Piknik için bir şeyler al|10
 .: You buy olives. Everybody will have bought olives. There will be five kinds of olives and no bread.|Zeytin alıyorsun. Herkes zeytin almış olacak. Beş çeşit zeytin olacak, ekmek olmayacak.
-> ride|Up the Bosphorus|Boğaz'dan yukarı|150
+> with:Mert|Along the water with Mert and the olives|Mert ve zeytinlerle su boyunca|400
+~Mert: Carry the bag. No, I'll carry it. No, you. It's the olives, they have a personality.|Torbayı sen taşı. Yok, ben taşırım. Yok, sen. Zeytinler yüzünden, bunların kişiliği var.
+~Mert: See that yalı? Eleven rooms and nobody opens the shutters. Give it to my aunt for one summer.|Şu yalıyı görüyor musun? On bir oda, kepengi açan yok. Bir yazlığına halama ver.
+? What would she do with it?|Ne yapardı onunla?|mert+1
+= Mert: Cheese in the bath, cousins in the salon, and a queue at the gate by August.|Küvete peynir, salona kuzenler, ağustosta da kapıda kuyruk.
+? Do you want to go back home after?|Bitince memlekete dönecek misin?|akil+1
+= Mert: Every evening yes, every morning no. What's that called?|Her akşam evet, her sabah hayır. Bunun adı ne?
+~Mert: Angler! Any luck, uncle? ... He says the fish are at the picnic already.|Balıkçı! Rastgele amca! ... Balıklar çoktan piknikteymiş.
+~Mert: You were in that wrong street with me on the first day. I tell everybody it was a bus. It sounds better.|İlk gün o yanlış sokakta yanımda sen vardın. Herkese otobüstü diyorum. Daha iyi duruyor.
 .: Wooden houses, fishermen, a boy asleep on his father's toolbox. At each stop someone brings the spring in on their coat.|Ahşap yalılar, balıkçılar, babasının alet çantasında uyuyan bir çocuk. Her durakta biri paltosunda baharı içeri getiriyor.
 > spot:41.0847,29.0560:Deniz|The fortress of Rumeli|Rumeli Hisarı
 Deniz: Built in four months. FOUR. Our staircase has been under repair for two years.|Dört ayda yapılmış. DÖRT. Bizim merdiven iki yıldır tamirde.
@@ -121,7 +145,14 @@ Mert: Olives, anybody?|Zeytin isteyen?
 > photo|All of them against the pink hill|Pembe tepenin önünde hepsi
 [elif>5]Elif: Give me the camera. No, stay in it. I can do it with the timer. I practised for this, all right?|Makineyi ver. Yok, sen kadrajda kal. Zamanlayıcıyla yapacağım. Bunun için çalıştım, tamam mı?
 [elif<6]Elif: Nice. You are always the one who isn't in it. Now you know how it is.|Güzel. Karede olmayan hep sensin. Şimdi anladın nasıl bir şey olduğunu.
-> walk|Along the water with whoever comes|Kim gelirse onunla su boyunca|450
+> with:Elif|Along the water with Elif|Elif'le su boyunca|450
+~Elif: The others are pretending to look at boats. They are not looking at boats.|Ötekiler teknelere bakıyormuş gibi yapıyor. Teknelere bakmıyorlar.
+~Elif: These trees flower for two weeks. The rest of the year nobody knows which ones they are.|Bu ağaçlar iki hafta çiçek açıyor. Yılın geri kalanında hangileri olduğunu kimse bilmiyor.
+? I'd know|Ben bilirdim|elif+1
+= Elif: You didn't know the bus.|Sen otobüsü bilememiştin.
+? Take a picture, then|O zaman fotoğrafını çek|akil+1
+= Elif: Some things I only look at. It's a short list. It's getting longer.|Bazı şeylere yalnızca bakıyorum. Liste kısa. Uzuyor.
+~Elif: I've been asked what I'm doing in summer. By two people today. You weren't one of them.|Yazın ne yapacağımı sordular. Bugün iki kişi. Sen onlardan biri değildin.
 ? Talk with Elif about the summer|Elif'le yazı konuş|elif+2
 = Elif: I could stay. There is a job at the darkroom. Or I could go. It depends a bit on whether anybody would mind.|Kalabilirim. Karanlık odada iş var. Gidebilirim de. Biraz da birinin umurunda olup olmamasına bağlı.
 ? Talk with Deniz about the project|Deniz'le projeyi konuş|deniz+2
@@ -138,8 +169,16 @@ Mert: Olives, anybody?|Zeytin isteyen?
 = Deniz: Eleven point three! You cut it eleven point three. I like it. It stays.|On bir nokta üç! On bir nokta üç kesmişsin. Sevdim. Böyle kalsın.
 ? Leave the dent the cat made|Kedinin yaptığı çukuru bırak|deniz+2
 = Deniz: ... A roof terrace. For one. My God. It was what was missing.|... Çatı terası. Tek kişilik. Aman Tanrım. Eksik olan buymuş.
-> ride|Get it there in one piece, on public transport|Toplu taşımayla tek parça hâlinde götür|130
-.: A whole busful of strangers makes room for a cardboard house. Somebody's grandmother holds the chimney.|Bir otobüs dolusu yabancı, karton bir eve yer açıyor. Birinin ninesi bacayı tutuyor.
+> with:Deniz|Carry it there with Deniz, in one piece|Deniz'le birlikte, tek parça hâlinde taşıyın|350
+~Deniz: Left foot together. LEFT. The other left.|Sol ayak birlikte. SOL. Öbür sol.
+~Deniz: Wind. Turn your back to it. You are now a wall. Think like a wall.|Rüzgâr. Sırtını dön. Artık bir duvarsın. Duvar gibi düşün.
+? What does a wall think?|Duvar ne düşünür?|deniz+1
+= Deniz: "I hope they knew what they were doing."|"İnşallah ne yaptıklarını biliyorlardı."
+? Rest a moment|Biraz dinlenelim|akil+1
+= Deniz: If I stop I shall see everything that is wrong with it. Walk!|Durursam bütün kusurlarını görürüm. Yürü!
+~Deniz: A child just asked whether it's for sale. I said four million. He is going to ask his mother.|Bir çocuk satılık mı diye sordu. Dört milyon dedim. Annesine soracakmış.
+~Deniz: If they hate it, we carry it back the same way. If they like it too. I hadn't thought of that.|Beğenmezlerse aynı yoldan geri taşıyacağız. Beğenirlerse de. Bunu düşünmemiştim.
+.: A whole pavement of strangers makes room for a cardboard house. Somebody's grandmother holds the chimney at the crossing.|Bir kaldırım dolusu yabancı, karton bir eve yol açıyor. Karşıya geçerken birinin ninesi bacayı tutuyor.
 > school|The jury|Jüri|45
 .: Five people in black look at it and are silent. One of them bends down and looks through the window the size of a tray.|Siyah giyinmiş beş kişi bakıp susuyor. Biri eğilip tepsi kadar pencereden içeri bakıyor.
 .: "Who would live here?" he asks. Deniz looks round to you.|"Burada kim yaşar?" diye soruyor. Deniz dönüp sana bakıyor.
@@ -188,7 +227,14 @@ Nermin: Who moved my flowerpot? ... Leave it. It's better there. Come, there is 
 = .: "For the teacher take one too. She says she doesn't want any. Then she eats half."|"Hocaya da bir tane götür. İstemem der. Sonra yarısını yer."
 ? Run up the slope|Yokuşu koşarak çık|akil+1
 = .: At the top you understand what she meant about these hills.|Tepede, bu yokuşlar için ne demek istediğini anlıyorsun.
-> walk|Follow the singing|Şarkının peşinden git|300
+> ask:3|Ask where the singing comes from|Şarkının nereden geldiğini sor
+~.: "What singing? Ah, THAT singing. After thirty years I hear it only when it stops."|"Ne şarkısı? Ha, O şarkı. Otuz yıldır yalnızca susunca duyuyorum."
+~.: "My daughter is in it. Front row." He is very proud. You remember that it's those who can't sing who sit in front.|"Benim kız orada. En önde." Çok gururlu. Söyleyemeyenlerin öne oturduğunu sonra öğreneceksin.
+? Is the teacher strict?|Hoca sert mi?|suna+1
+= .: "She once stopped a whole choir because one boy was sad. Is that strict?"|"Bir keresinde bir çocuk üzgün diye bütün koroyu durdurdu. Sertlik mi bu?"
+? What's her name?|Adı ne?|sir+1
+= .: "Hoca. What else would a teacher be called?"|"Hoca. Hocanın adı başka ne olur?"
+~.: "Blue door, no, the other blue door. Go up until you run out of breath, then one more house."|"Mavi kapı, yok, öbür mavi kapı. Nefesin bitene kadar çık, sonra bir ev daha."
 .: First you think it's a radio. Then it stops, somebody laughs, and it begins again at the same place. Radios do not do that.|Önce radyo sanıyorsun. Sonra duruyor, biri gülüyor ve aynı yerden yeniden başlıyor. Radyo öyle yapmaz.
 > photo|The door behind which they sing|Arkasında şarkı söylenen kapı
 .: A piece of paper on it: "Children's choir. Tuesday and Wednesday. Those who can't sing sit in front."|Üstünde bir kâğıt: "Çocuk korosu. Salı ve çarşamba. Söyleyemeyenler öne otursun."
@@ -229,7 +275,15 @@ Cemil: Suna abla. I ...|Suna abla. Ben...
 Suna: One tea, Cemil. No sugar. And sit down, for heaven's sake, you've been standing since 1969.|Bir çay Cemil. Şekersiz. Otur da Allah aşkına, 1969'dan beri ayaktasın.
 [af>2]Cemil: The child told me I could put it down one day. I did not believe it. Look, my hands.|Bu çocuk bana bir gün bu yükü bırakabileceğimi söylemişti. İnanmamıştım. Bak, ellerime bak.
 [af<3]Cemil: The child was angry with me and was right. Somebody had to be, before anybody could stop.|Bu çocuk bana kızdı, haklıydı. Birinin kızması lazımdı ki sonra biri kızmayı bırakabilsin.
-> walk|See her to the pier|Onu iskeleye kadar geçir|350
+> with:Suna|See her to the pier|Onu iskeleye kadar geçir|400
+~Suna: Not so fast. I have walked these streets in my head for thirty years and I was slower.|Yavaş. Bu sokakları otuz yıl kafamın içinde yürüdüm, orada daha yavaştım.
+~Suna: Here was a sweet shop. The owner paid me in Turkish delight to sing in front of the shop next door.|Burada bir şekerci vardı. Yandaki dükkânın önünde söyleyeyim diye bana lokumla para verirdi.
+? What did you sing?|Ne söylerdiniz?|suna+1
+= Suna: Whatever was slow. People don't buy when it's quick, they dance.|Ağır ne varsa. Hızlı olunca almazlar, oynarlar.
+? Were you never angry with him?|Ona hiç kızmadınız mı?|dede+1
+= Suna: For eleven years, daily. It keeps one warm. Then I forgot to one morning, and that was much worse.|On bir yıl, her gün. İnsanı sıcak tutuyor. Sonra bir sabah kızmayı unuttum, asıl kötüsü oydu.
+~Suna: How is his knee? He had a bad knee. He'll have told you it's the weather.|Dizi nasıl? Kötü bir dizi vardı. Havadan demiştir sana.
+~Suna: You listen like somebody who writes things down afterwards. Leave the knee out.|Sonradan yazacak biri gibi dinliyorsun. Dizi yazma.
 ? Will you see him?|Onu görecek misiniz?|dede+1
 = Suna: At my age one doesn't "see" people. One has tea with them and tells them what they did wrong. Yes.|Benim yaşımda insan "görüşmez". Çay içer, neyi yanlış yaptığını yüzüne söyler. Evet.
 ? Not until you want to|Siz isteyene kadar olmaz|suna+2
@@ -288,7 +342,14 @@ Elif: I've been offered the darkroom. Yakup says I have the patience. He's never
 """, """
 ## Wednesday|Çarşamba
 *Dede: The trains don't go to the old station any more. I got off one before and am walking. Don't come to meet me. Wait on the steps.|Trenler artık eski gara gitmiyormuş. Bir önceki durakta indim, yürüyorum. Karşılamaya gelme. Merdivende bekle.
-> walk|To the station, by the shore|Sahilden gara|350
+> with:Mert|To the station by the shore, Mert comes along|Sahilden gara, Mert de geliyor|350
+~Mert: I'm only coming as far as the corner. I said that three corners ago.|Köşeye kadar geliyorum. Üç köşe önce de öyle demiştim.
+~Mert: What if they don't like each other? Fifty years! I don't even like my own photographs from last year.|Ya birbirlerini sevmezlerse? Elli yıl! Ben geçen seneki fotoğraflarımı bile sevmiyorum.
+? Then they'll have tea|O zaman çay içerler|mert+1
+= Mert: True. There is nothing in this country that ends without tea.|Doğru. Bu memlekette çaysız biten bir şey yok.
+? I'm nervous too|Ben de heyecanlıyım|deniz+1
+= Mert: Give me your hand. There. Black Sea handshake. It breaks two fingers and one fear.|Ver elini. Hah. Karadeniz usulü. İki parmak, bir korku kırar.
+~Mert: Here I stop. This bit is yours. Go. GO.|Ben burada duruyorum. Burası senin. Yürü. YÜRÜ hadi.
 .: Simit, diesel, seaweed. A student with a suitcase bumps into you. "Sorry," they say. "No harm done, neighbour," you say, and walk on, and only then notice it.|Simit, mazot, yosun. Bavullu bir öğrenci sana çarpıyor. "Pardon" diyor. "Zararı yok komşu" deyip yürüyorsun ve ancak o zaman farkına varıyorsun.
 > spot:40.9972,29.0190:Dede|The steps of Haydarpaşa|Haydarpaşa'nın merdivenleri
 Dede: You have got thinner. No. Taller. No. What is it?|Zayıflamışsın. Yok. Uzamışsın. Yok. Neyin değişti?
@@ -303,7 +364,15 @@ Dede: The post.|Posta.
 > photo|The same steps, the same two|Aynı merdiven, aynı iki kişi
 Elif: Don't move. No, move. Be as you are.|Kıpırdamayın. Yok, kıpırdayın. Nasılsanız öyle durun.
 .: And at the edge, because he doesn't know where to put himself, the sleeve of Cemil Usta. "Leave it in," say both of them together.|Kenarda da, kendini nereye koyacağını bilemediği için, Cemil Usta'nın kolu. İkisi bir ağızdan "kalsın" diyor.
-> ride|The Wednesday ferry, or whatever line comes|Çarşamba vapuru ya da gelen ilk hat|180
+> with:Dede+Suna|To the ferry with the two of them|İkisiyle birlikte vapura|400
+~Dede: Everything has got bigger except the gulls. The gulls are the same gulls.|Martılar dışında her şey büyümüş. Martılar aynı martı.
+~Suna: He walks on the outside, look. He always walked on the outside, so that the cars get him first.|Bak, dış taraftan yürüyor. Hep dıştan yürürdü, araba önce ona çarpsın diye.
+? Ask him what he did with his half|Kendi yarısını ne yaptığını sor|dede+1
+= Dede: I sang it to the goats. They are a difficult audience. They left at the good part.|Keçilere söyledim. Zor seyirci. En güzel yerinde giderlerdi.
+? Fall a few steps behind|Birkaç adım geride kal|suna+1
+= .: From behind they are nineteen and twenty-one. It is only their coats that are old.|Arkadan bakınca on dokuz ve yirmi bir yaşındalar. Yaşlı olan yalnızca paltoları.
+~Dede: She used to hold up two fingers when she wanted me to come in with the second voice.|İkinci sesle gireyim diye iki parmağını kaldırırdı.
+~.: Suna says nothing. She is holding up two fingers.|Suna bir şey demiyor. İki parmağını kaldırmış.
 .: Suna begins, not loudly. At the place where it always stopped, she stops. Everybody aboard waits without knowing what for.|Suna başlıyor, yüksek sesle değil. Hep durduğu yerde duruyor. Vapurdaki herkes neyi beklediğini bilmeden bekliyor.
 .: And grandfather, who has only ever sung to goats, sings the end. It goes up.|Ve yalnızca keçilere şarkı söylemiş olan deden, sonunu söylüyor. Yukarı çıkıyor.
 .: The captain has not taken any money from anybody.|Kaptan kimseden para almamış.

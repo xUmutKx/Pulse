@@ -147,7 +147,8 @@ internal fun ResultsScreen(q: Query, run: Int) {
     var srcF by rememberSaveable { mutableStateOf<String?>(null) }
     var alarm by rememberSaveable { mutableStateOf(false) }
     var mapView by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runExtras(ctx, q, st) }
+    LaunchedEffect(Unit) { runExtras(ctx, q, st); Rail.warm(ctx) }
+    LaunchedEffect(Rail.reads) { val l = Rail.offers(q); if (l.isNotEmpty()) { st.offers.removeAll { it.src == "tcdd" }; st.offers.addAll(l); st.states["tcdd"] = SrcState(2, l.size, l.minOf { it.price }) } }
     fun open(o: Offer) = Nav.go(Screen.OfferS(o, q))
     fun retry(id: String) {
         val src = Sources.byId(id)
@@ -239,9 +240,27 @@ internal fun ResultsScreen(q: Query, run: Int) {
                 item(key = "h$h") { Tx(if (h < 0) tr("Time unknown", "Saat bilinmiyor") else "${two(h)}:00 – ${two(h)}:59", Modifier.animateItem().padding(start = 6.dp, top = 6.dp), size = 13, color = T.sub, bold = true) }
                 items(list, key = { okey(it) }) { o -> OfferCard(o, q, also[okey(o)] ?: 0, Modifier.animateItem()) { open(o) } }
             } else items(shown, key = { okey(it) }) { o -> OfferCard(o, q, also[okey(o)] ?: 0, Modifier.animateItem()) { open(o) } }
+            val rail = if (Store.sourceOn["tcdd"] != false) Rail.link(q) else null
+            if (rail != null) item(key = "rail") { RailRow(q, rail) }
         }
     }
     if (alarm) AlarmDialog(q, best?.price ?: 0.0) { alarm = false }
+}
+
+/** The trains between the two towns, on TCDD's own page; the cheapest seen there before stands beside it with its day. */
+@Composable
+private fun RailRow(q: Query, link: String) {
+    val last = Rail.last(q)
+    RCard(onClick = { Nav.web(link, "TCDD") }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RIcon("train", T.text, 24.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Tx(tr("TCDD trains", "TCDD trenleri"), size = 15, bold = true, lines = 1)
+                Tx(listOf(longDate(q.date), if (last != null) tr("price of ${last.day}", "${last.day} fiyatı") else "").filter { it.isNotEmpty() }.joinToString(" · "), size = 12, color = T.sub, lines = 1)
+            }
+            if (last != null) Tx(money(last.price), size = 18, bold = true) else RIcon("openNew", T.sub, 18.dp)
+        }
+    }
 }
 
 private fun srcName(id: String): String = Sources.byId(id)?.name ?: when (id) {
