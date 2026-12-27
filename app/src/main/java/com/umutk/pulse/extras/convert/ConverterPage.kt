@@ -111,7 +111,9 @@ fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
     var onePdf by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val add = rememberLauncherForActivityResult(PulsePick.OpenMultipleDocuments()) { l -> scope.launch { all.addAll(withContext(Dispatchers.IO) { l.map { convItem(ctx, it) } }) } }
-    fun goalOf(type: String) = target[type] ?: Converter.targetsOf(type).first()
+    // what a kind was last turned into is offered first the next time
+    val kept = remember { ctx.getSharedPreferences("converter", android.content.Context.MODE_PRIVATE) }
+    fun goalOf(type: String): String { val can = Converter.targetsOf(type); return target[type] ?: kept.getString("to_$type", null)?.takeIf { it in can } ?: can.first() }
     fun merges(type: String, n: Int) = onePdf && n > 1 && Converter.isPicture(type) && goalOf(type) == "pdf"
     val groups = all.groupBy { it.type }
     val left = all.any { it.state == "" || it.state == "bad" }
@@ -149,7 +151,7 @@ fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
             items(groups.keys.toList(), key = { it }) { type ->
                 val list = groups[type].orEmpty()
                 Column(Modifier.fillMaxWidth()) {
-                    GroupHead(type, goalOf(type), !busy) { t -> target[type] = t; list.forEach { it.state = ""; it.made = emptyList() } }
+                    GroupHead(type, goalOf(type), !busy) { t -> target[type] = t; kept.edit().putString("to_$type", t).apply(); list.forEach { it.state = ""; it.made = emptyList() } }
                     if (Converter.isPicture(type) && goalOf(type) == "pdf" && list.size > 1)
                         Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { onePdf = !onePdf; list.forEach { it.state = "" } }.padding(start = 14.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             PIcon("document", T.sub, 20.dp)

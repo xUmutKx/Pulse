@@ -1651,6 +1651,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         byLabel["Properties"]?.let { put("info", it.third) }; byLabel["Create shortcut"]?.let { put("shortcut", it.third) }
                         (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { put("bookmark", it.third) }
                         byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }; byLabel["Convert"]?.let { put("convert", it.third) }
+                        // a folder: the converter opens with the files in it
+                        if (f.isDirectory && canConvert(ctx)) put("convert") { scope.launch {
+                            val inside = withContext(Dispatchers.IO) { f.listFiles().orEmpty().filter { it.isFile && !it.name.startsWith(".") }.sortedBy { it.name.lowercase() }.take(500) }
+                            if (inside.isEmpty()) note = tr("No files here", "Burada dosya yok") else com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, inside)
+                        } }
                         byLabel["Move to Secure Folder"]?.let { put("secure", it.third) }; byLabel["Code editor"]?.let { put("code", it.third) }
                         put("copyPath") { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }
                         put("copyName") { exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }
@@ -1732,8 +1737,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                             if (k == "copy") copyAsk = true
                                             // Delete held: lock this one against deletion (or unlock it)
                                             else if (k == "delete") { menuOf = null; askKeep(listOf(f)) }
-                                            // the shield held: the converter opens with this file
-                                            else if (k == "private" && acts["convert"] != null) { menuOf = null; acts.getValue("convert")() }
+                                            // the shield held: Compare and checksums
+                                            else if (k == "private" && acts["verify"] != null) { menuOf = null; acts.getValue("verify")() }
                                             else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {

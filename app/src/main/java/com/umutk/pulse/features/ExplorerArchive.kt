@@ -1403,7 +1403,7 @@ object FilesPrefs {
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
     // three rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,convert,code,hide,moveLocked,private,lock,verify,shortcut,bookmark,secure,newTab:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,convert,code,hide,moveLocked,private,lock,shortcut,bookmark,secure,newTab:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "convert", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private",
@@ -1516,6 +1516,14 @@ object FilesPrefs {
             if (p.getBoolean("ex_menu_v8", false)) m else m.split(',').filter { it.isNotBlank() && it.substringBefore(':') !in setOf("verify", "chmod", "never") }.toMutableList()
                 .also { l -> l.add((l.indexOfFirst { it.substringBefore(':') == "private" } + 1).takeIf { it > 0 } ?: l.indexOfFirst { it.endsWith(":w") }.takeIf { it >= 0 } ?: l.size, "verify") }.joinToString(",")
                 .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v8", true).apply() }
+        }.let { m ->
+            // once: Convert takes the place of Compare and checksums, which opens by holding the shield from here on (it stays an icon where there is no shield)
+            if (p.getBoolean("ex_menu_v9", false)) m else {
+                val l = m.split(',').filter { it.isNotBlank() }.toMutableList(); fun at(k: String) = l.indexOfFirst { it.substringBefore(':') == k }
+                if (at("convert") < 0) { val i = at("verify"); if (i >= 0) l.add(i, "convert") else l.add((at("openWith") + 1).takeIf { it > 0 } ?: l.size.coerceAtMost(8), "convert") }
+                if (at("private").let { it >= 0 && !l[it].endsWith(":w") } && at("verify") >= 0) l.removeAt(at("verify"))
+                l.joinToString(",").also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v9", true).apply() }
+            }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)

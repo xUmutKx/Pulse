@@ -376,6 +376,10 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The metrobüs has its line and its trips; roads show their lanes; 3D buildings come sooner.", "Metrobüsün hattı ve yol tarifi geldi; yollar şeritlerini gösteriyor; 3B binalar daha erken çıkıyor."),
         tr("Street game: long stories by country, begun from the telephone if you like.", "Sokak oyunu: ülkeye göre uzun hikâyeler; istersen telefondan başlat."),
     )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Convert in the file menu, for folders too; hold the shield for Compare and checksums.", "Dosya menüsünde Dönüştür, klasörler için de; Karşılaştır ve doğrula kalkanı basılı tutunca."),
+        tr("The converter remembers your last choice for each kind.", "Dönüştürücü her tür için son seçimini hatırlıyor."),
+    )),
     Triple("games", "Game Hub", listOf(
         tr("All added games show again, on racks of their own.", "Eklenen oyunların hepsi yeniden görünüyor, her tür kendi rafında."),
         tr("A Table rack: 101 Okey, Batak, Pişti, Twenty-One, Last Spoon, Steady Tray.", "Masa rafı: 101 Okey, Batak, Pişti, Yirmi Bir, Son Kaşık, Tepsi."),
