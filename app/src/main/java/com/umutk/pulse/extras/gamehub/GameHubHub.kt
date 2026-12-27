@@ -564,6 +564,10 @@ internal object GameArt {
         return cached("c/$pkg/${f.path.takeLast(14)}/${f.lastModified()}/$px") { decodeFile(f.path, px) }
     }
 
+    /** The drawn box of a game that is a web page or built in. */
+    fun webCover(c: Context, pkg: String): ImageBitmap? = CdArt.cache[pkg] ?: runCatching { (if (MegaGames.isMega(pkg)) MegaGames.cover(c, pkg.removePrefix(MegaGames.PREFIX))
+        else HtmlGames.coverFile(c, HtmlGames.idOf(pkg)).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) })?.asImageBitmap() }.getOrNull()?.also { CdArt.cache[pkg] = it }
+
     /** The game's own banner from its APK (the art its developer made for the store), when the APK has one. */
     fun banner(c: Context, pkg: String, px: Int): ImageBitmap? = cached("b/$pkg/$px") {
         val pm = c.packageManager
@@ -641,10 +645,10 @@ internal fun GameCover(pkg: String, pal: Pal, wide: Boolean = true, title: Strin
     val px = if (wide) 960 else 600
     val ver = GameArt.version.intValue
     val art by produceState<ImageBitmap?>(null, pkg, apkOnly, wide, ver) {
-        value = withContext(Dispatchers.IO) { (if (apkOnly) null else GameArt.cover(ctx, pkg, px)) ?: GameArt.banner(ctx, pkg, px) }
+        value = withContext(Dispatchers.IO) { if (isWebGame(pkg)) GameArt.webCover(ctx, pkg) else (if (apkOnly) null else GameArt.cover(ctx, pkg, px)) ?: GameArt.banner(ctx, pkg, px) }
     }
     val icon by produceState<ImageBitmap?>(null, pkg) {
-        value = withContext(Dispatchers.IO) { GameArt.icon(ctx, pkg, 256) }
+        value = if (isWebGame(pkg)) null else withContext(Dispatchers.IO) { GameArt.icon(ctx, pkg, 256) }
     }
     val bg = if (pal.flat) Modifier.background(pal.card) else Modifier.background(Brush.verticalGradient(listOf(pal.card, pal.bg)))
     Box(Modifier.fillMaxSize().then(bg), contentAlignment = Alignment.Center) {
@@ -988,6 +992,7 @@ fun GameHubHub(onBack: () -> Unit) {
         if (!p.getBoolean("startFix", false)) p.edit().putInt("start", 1).putBoolean("startFix", true).apply()
         mutableStateOf(p.getInt("start", 1))
     }
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WebRacks.ALL) }
     var filter by remember { mutableStateOf(0) }                              // library: 0 all, 1 installed, 2 hidden
     var games by remember { mutableStateOf(GameHubState.games ?: emptyList()) }
     var hidden by remember { mutableStateOf(hiddenSet(ctx)) }
@@ -1207,8 +1212,10 @@ fun GameHubHub(onBack: () -> Unit) {
                 }
                 1 -> Box(Modifier.fillMaxSize()) {
                     // a new order starts at the top, so the list does not jump to a row that moved
-                    LaunchedEffect(sort, filter) { gridState.scrollToItem(0) }
-                    val shown = games.filter { g ->
+                    LaunchedEffect(sort, filter, kind) { gridState.scrollToItem(0) }
+                    // the classic page holds every game too, one kind of them at a time when asked for
+                    val classic = ghLook == "classic"; val more by WebRacks.extras(); val everything = WebRacks.pick(if (classic) kind else WebRacks.ALL, games, if (classic && filter == 0) more else emptyList())
+                    val shown = everything.filter { g ->
                         (libQuery.isBlank() || ghLook == "cdrack" || g.name.contains(libQuery, true)) && when (filter) {
                             1 -> g.pkg !in hidden
                             2 -> g.pkg in hidden
@@ -1216,7 +1223,7 @@ fun GameHubHub(onBack: () -> Unit) {
                         }
                     }
                     // (nothing says "no games" while the list is still being read: it is only said once the list is there and is empty)
-                    if (shown.isEmpty()) { if (GameHubState.games != null || games.isNotEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (shown.isEmpty() && (classic || filter != 0 || more.isEmpty())) { if (GameHubState.games != null || games.isNotEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(tr("No games here yet", "Burada henüz oyun yok"), color = pal.sub, fontSize = 15.sp, modifier = Modifier.padding(top = 40.dp))
                         Text(tr("Add a game in Boxshelf's settings", "Boxshelf ayarlarında oyun ekle"), color = pal.sub, fontSize = 13.sp)
                     } } else if (ghLook == "cdrack") CdShelf(
@@ -1243,17 +1250,17 @@ fun GameHubHub(onBack: () -> Unit) {
                         onPlay = { g -> openGame(ctx, g.pkg) }, onDetails = { g -> profile = g },
                     ) else if (viewMode == 1) androidx.compose.foundation.lazy.LazyColumn(
                         Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 56.dp, bottom = 90.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (classic && filter == 0) 100.dp else 56.dp, bottom = 90.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameBanner(g, pal, g.pkg in hidden, g.pkg in favs, infoLine(g, usage, sizes)) { profile = g } }
+                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameBanner(g, pal, g.pkg in hidden, g.pkg in favs, infoLine(g, usage, sizes)) { if (isWebGame(g.pkg)) openGame(ctx, g.pkg) else profile = g } }
                     } else LazyVerticalGrid(
                         GridCells.Adaptive(gridDpOf(tileSize).dp),
                         Modifier.fillMaxSize().padding(horizontal = 10.dp),
                         state = gridState,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 56.dp, bottom = 90.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (classic && filter == 0) 100.dp else 56.dp, bottom = 90.dp),
                     ) {
-                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameTile(g, pal, g.pkg in hidden, infoLine(g, usage, sizes)) { profile = g } }
+                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameTile(g, pal, g.pkg in hidden, infoLine(g, usage, sizes)) { if (isWebGame(g.pkg)) openGame(ctx, g.pkg) else profile = g } }
                     }
                     // Boxshelf's own screen has its own sort and search: Game Hub's bar and search are for the other shelves
                     val webShelf = theme == "shelf" && boxOn
@@ -1266,10 +1273,11 @@ fun GameHubHub(onBack: () -> Unit) {
                         Spacer(Modifier.weight(1f))
                         Chip(pal, if (viewMode == 0) tr("Banners", "Bannerlar") else tr("Tiles", "Kartlar")) { viewMode = 1 - viewMode; prefs(ctx).edit().putInt("view", viewMode).apply() }
                     }
+                    if (classic && filter == 0) WebRacks.Switch(kind, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = 52.dp)) { kind = it }
                     // the search: a round button on the right; the field opens under the sort row
                     val caseOut = ghLook == "cdrack" && CdShelfUi.inspecting.value
                     if (libSearch && !webShelf && !caseOut) PField(libQuery, { libQuery = it }, tr("Search games", "Oyun ara"),
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 56.dp).focusRequester(libFocus))
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (classic && filter == 0) 98.dp else 56.dp).focusRequester(libFocus))
                     // AMOLED black round buttons with a thin line and line icons
                     val lineFab = androidx.compose.foundation.shape.CircleShape
                     if (!webShelf && !caseOut) FloatingActionButton(

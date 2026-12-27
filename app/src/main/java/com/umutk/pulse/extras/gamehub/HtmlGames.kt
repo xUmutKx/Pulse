@@ -328,7 +328,7 @@ internal object ArcadePack {
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
     fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
-    private val TABLES = listOf("okey101", "batak", "pisti", "yirmibir", "lastspoon", "tepsi")
+    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "tapu", "dama", "yirmibir", "lastspoon", "tepsi")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }

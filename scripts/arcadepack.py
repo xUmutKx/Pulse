@@ -48,7 +48,7 @@ def build(src, dst):
         n += 1
     print(n, 'games', file=sys.stderr)
 
-TABLES = ('okey101', 'batak', 'pisti', 'yirmibir', 'lastspoon', 'tepsi')
+TABLES = ('okey101', 'batak', 'pisti', 'yirmibir', 'lastspoon', 'tepsi', 'tavla', 'dama', 'tapu')
 
 def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)

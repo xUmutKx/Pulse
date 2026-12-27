@@ -15,6 +15,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -29,27 +30,56 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** The racks of Game Hub: the phone's own games, the built-in ones, the small web games (with those one added oneself) and the card and tile games. One rack for all of them had
- *  more cases than are drawn, and whatever came last in it was never seen. */
+/** Every game of Game Hub stands on one shelf (the phone's own, the built-in ones, the small web games and the card and tile games), and a kind can be picked from it beside "All". */
 internal object WebRacks {
-    const val PHONE = 0; const val BUILT = 1; const val WEB = 2; const val TABLE = 3
-    fun name(k: Int) = when (k) { PHONE -> tr("Games", "Oyunlar"); BUILT -> tr("Built-in", "Yerleşik"); WEB -> tr("Web games", "Web oyunları"); else -> tr("Table", "Masa") }
-    /** The rack [pkg] stands on. */
-    fun of(pkg: String?): Int = when { pkg == null -> PHONE; MegaGames.isMega(pkg) -> BUILT; HtmlGames.isHtml(pkg) -> if (ArcadePack.table(HtmlGames.idOf(pkg))) TABLE else WEB; else -> PHONE }
+    const val ALL = 0; const val PHONE = 1; const val TABLE = 2; const val ACTION = 3; const val ARCADE = 4; const val PUZZLE = 5; const val SPORT = 6; const val STRATEGY = 7; const val ADVENTURE = 8; const val WORDS = 9; const val KIDS = 10; const val CALM = 11
+    fun name(k: Int) = when (k) { ALL -> tr("All", "Tümü"); PHONE -> tr("On this phone", "Telefondaki"); TABLE -> tr("Table", "Masa"); ACTION -> tr("Action", "Aksiyon"); ARCADE -> tr("Arcade", "Atari"); PUZZLE -> tr("Puzzle", "Bulmaca")
+        SPORT -> tr("Sport and racing", "Spor ve yarış"); STRATEGY -> tr("Strategy and building", "Strateji ve kurma"); ADVENTURE -> tr("Adventure", "Macera"); WORDS -> tr("Words and quiz", "Kelime ve bilgi"); KIDS -> tr("Kids", "Çocuk"); else -> tr("Calm", "Sakin") }
 
-    fun games(c: Context, k: Int): List<GameRow> = runCatching { when (k) {
-        BUILT -> if (MegaGames.enabled(c)) MegaGames.LIST.filter { it.id !in MegaGames.removed(c) }.map { GameRow(MegaGames.PREFIX + it.id, it.name) } else emptyList()
-        WEB -> HtmlGames.list(c).filter { !ArcadePack.table(it.id) }.map { GameRow(HtmlGames.PREFIX + it.id, it.name) }
-        TABLE -> ArcadePack.games(c).filter { ArcadePack.table(it.id) }.map { GameRow(HtmlGames.PREFIX + it.id, it.name) }
-        else -> emptyList() } }.getOrDefault(emptyList())
+    private fun ids(s: String) = s.trim().split(' ').toSet()
+    /** The arcade pack's games by kind (their folders); one that is not named here is an arcade game. */
+    private val WEB: Map<Int, Set<String>> = mapOf(
+        TABLE to ids("gamenight dicebag"),
+        ACTION to ids("alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
+        PUZZLE to ids("dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
+        SPORT to ids("backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
+        STRATEGY to ids("castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
+        ADVENTURE to ids("blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
+        WORDS to ids("tricktype mathtricks stitchandscript"),
+        KIDS to ids("barncount critterpuzzles glowtrace minipainters paintgarage pizzashop popquiz unicornmeadow"),
+        CALM to ids("aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
+    private val WEB_OF: Map<String, Int> = WEB.flatMap { (k, l) -> l.map { it to k } }.toMap()
+    /** The built-in games that carry no kind of their own. */
+    private val BUILT: Map<String, Int> = mapOf(
+        ACTION to ids("blade nebula fighter horde p4fps asteroid invaders"), ADVENTURE to ids("lostpath voxel calradia spellmerge dungeon"), TABLE to ids("checkers othello connect4 battleship mancala blackjack ttt shutbox p13_bj_classic"),
+        PUZZLE to ids("2048 tetris sudoku minesweeper sokoban bubble samegame pipes"), SPORT to ids("drift3d hillclimb golf pool bowling racing p4marble sim_drive sim_hpipe sim_hoops sim_glide"),
+        STRATEGY to ids("bastion td village p3empire p3roads idle p14_idle_cookie farm factory siege tinyrts endzone")).flatMap { (k, l) -> l.map { it to k } }.toMap()
+    private val CAT: Map<String, Int> by lazy { MegaGames.LIST.associate { m -> m.id to (BUILT[m.id] ?: when (m.cat) { "ACTION" -> ACTION; "PUZZLE" -> PUZZLE; "SPORT", "SPORTS", "RACING" -> SPORT; "STRATEGY", "SIMULATION" -> STRATEGY; "RPG", "3D" -> ADVENTURE; "WORD", "WORDS", "QUIZ" -> WORDS; "CARDS" -> TABLE; "STRESS" -> CALM; else -> ARCADE }) } }
 
-    /** The games of rack [k], read again when a pack has come in; a pack that is missing is asked for until it is there. */
-    @Composable fun of(k: Int): State<List<GameRow>> { val ctx = LocalContext.current; val rev by StoreInstaller.rev.collectAsState()
-        LaunchedEffect(k) { val pack = if (k == TABLE) ArcadePack.TABLE else if (k == WEB) ArcadePack.ID else return@LaunchedEffect; while (!withContext(Dispatchers.IO) { ArcadePack.current(ctx, pack) }) { ArcadePack.ensure(ctx, pack); delay(5_000) } }
-        return produceState(emptyList(), k, rev, ShelfSync.rev.intValue) { value = withContext(Dispatchers.IO) { games(ctx, k) } } }
+    /** The kind of the game [pkg]. */
+    fun of(pkg: String): Int = when {
+        MegaGames.isMega(pkg) -> CAT[pkg.removePrefix(MegaGames.PREFIX)] ?: ARCADE
+        HtmlGames.isHtml(pkg) -> HtmlGames.idOf(pkg).let { id -> if (ArcadePack.table(id)) TABLE else if (ArcadePack.owns(id)) WEB_OF[id.removePrefix("arc")] ?: ARCADE else if (HtmlGames.Online.owns(id)) ADVENTURE else ARCADE }
+        else -> PHONE }
+
+    /** Everything that is not an app of the phone: our card and tile games, the big built-in ones, the web games, the small built-in ones. */
+    private fun games(c: Context): List<GameRow> { fun row(m: MegaGames.Item) = GameRow(MegaGames.PREFIX + m.id, m.name)
+        val built = runCatching { if (MegaGames.enabled(c)) MegaGames.LIST.filter { it.id !in MegaGames.removed(c) } else emptyList() }.getOrDefault(emptyList())
+        val (table, web) = runCatching { HtmlGames.list(c) }.getOrDefault(emptyList()).partition { ArcadePack.table(it.id) }; fun row(m: HtmlGames.Item) = GameRow(HtmlGames.PREFIX + m.id, m.name)
+        return (table.map { row(it) } + built.filter { it.big }.map { row(it) } + web.map { row(it) } + built.filter { !it.big }.map { row(it) }).distinctBy { it.pkg } }
+
+    /** Those games, read again when a pack has come in; a pack that is missing is asked for until it is there. */
+    @Composable fun extras(): State<List<GameRow>> { val ctx = LocalContext.current; val rev by StoreInstaller.rev.collectAsState()
+        LaunchedEffect(Unit) { while (true) { val miss = withContext(Dispatchers.IO) { listOf(ArcadePack.TABLE, ArcadePack.ID).filter { !ArcadePack.current(ctx, it) } }; if (miss.isEmpty()) break; miss.forEach { ArcadePack.ensure(ctx, it) }; delay(5_000) } }
+        return produceState(kept, rev, ShelfSync.rev.intValue) { value = withContext(Dispatchers.IO) { games(ctx) }; kept = value } }
+    /** What was read last: a shelf opened again is full at once. */
+    private var kept: List<GameRow> = emptyList()
+
+    /** The games of kind [k]. */
+    @Composable fun pick(k: Int, own: List<GameRow>, extras: List<GameRow>): List<GameRow> = remember(k, own, extras) { when (k) { ALL -> own + extras; PHONE -> own; else -> extras.filter { of(it.pkg) == k } } }
 
     @Composable fun Switch(now: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) = Row(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)).horizontalScroll(rememberScrollState())) {
-        for (k in PHONE..TABLE) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 13.dp, vertical = 8.dp)) }
+        for (k in ALL..CALM) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 13.dp, vertical = 8.dp)) }
 
     /** What Game Hub fetches: shown in its settings with how far it is. */
     val packs: List<ExtraModule> get() = listOf(ArcadePack.TABLE, ArcadePack.ID, "megagames", "voxelcraft").mapNotNull { HdWalls.fallback(it) }

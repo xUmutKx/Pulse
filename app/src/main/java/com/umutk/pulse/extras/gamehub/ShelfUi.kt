@@ -653,12 +653,11 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // the list is keyed by what is in it (the packages), not by the list objects: the caller can hand over a new list each time the screen is drawn, and everything below
     // that was remembered on the old one began again each time (the covers came in, the screen redrew, the rack was emptied again: it stayed on "Loading" for good with many games)
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
-    // two racks: the games on the phone, and the web games (the built-in Mega HTML games and the HTML games added in Boxshelf)
-    // it opens on the rack of the game played last
-    var rack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(WebRacks.of(lastGame(ctx))) }
-    val web = rack != WebRacks.PHONE
-    val webGames by WebRacks.of(rack)
-    val shownGames = (if (web) webGames.filter { query.isBlank() || it.name.contains(query, true) } else games).take(if (web) 240 else 120)
+    // one rack with every game on it, or one kind of them; it opens on the game played last
+    var rack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(WebRacks.ALL) }
+    val more by WebRacks.extras()
+    val picked = WebRacks.pick(rack, games, more)
+    val shownGames = picked.filter { query.isBlank() || !isWebGame(it.pkg) || it.name.contains(query, true) }.take(240)
     val listKey = shownGames.map { it.pkg }
     val list = remember(listKey) { shownGames }
     // the games with no cover are looked for in the background, once
@@ -687,7 +686,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
             // the covers around the case the rack opens on are read first (they are the ones on the screen), and they are handed over as soon as the first two groups are in:
             // the covers used to come only at the very end of the search, so a long shelf showed blotches for a long time
             val n0 = list.size
-            val startAt = (lastGame(ctx, web)?.let { p -> list.indexOfFirst { it.pkg == p } }?.takeIf { it >= 0 } ?: prefs(ctx).getInt(if (rack == WebRacks.BUILT) "cdrackAtWeb" else if (web) "cdrackAt$rack" else "cdrackAt", 0)).let { if (n0 > 0) ((it % n0) + n0) % n0 else 0 }
+            val startAt = (lastGame(ctx)?.let { p -> list.indexOfFirst { it.pkg == p } }?.takeIf { it >= 0 } ?: prefs(ctx).getInt("cdkind$rack", 0)).let { if (n0 > 0) ((it % n0) + n0) % n0 else 0 }
             fun ring(i: Int) = minOf(((i - startAt) % n0 + n0) % n0, ((startAt - i) % n0 + n0) % n0)
             val todo = list.withIndex().filter { (_, g) -> !CdArt.cache.containsKey(g.pkg) || g.pkg in CdArt.fallback }.sortedBy { ring(it.index) }.map { it.value }
             var groups = 0
@@ -726,12 +725,13 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     val state = com.umutk.pulse.extras.gamehub.cdshelf.rememberCdRackScrollState()
     // back on the shelf (from a game, the settings, another page or a new start) it is where it was left, not at the start
     // each rack (games, web games) opens on its game played last, else where it was left
-    val restored = remember(web) { mutableStateOf(false) }
-    val atKey = if (rack == WebRacks.BUILT) "cdrackAtWeb" else if (web) "cdrackAt$rack" else "cdrackAt"
-    androidx.compose.runtime.LaunchedEffect(loaded.size, web) {
+    val restored = remember(rack) { mutableStateOf(false) }
+    val atKey = "cdkind$rack"
+    androidx.compose.runtime.LaunchedEffect(loaded.size, rack) {
         if (restored.value || loaded.isEmpty()) return@LaunchedEffect
-        if (loaded.none { isWebGame(it.first.pkg) == web }) return@LaunchedEffect
-        val last = lastGame(ctx, web)?.let { p -> loaded.indexOfFirst { it.first.pkg == p } } ?: -1
+        // the games that are not apps are still being read
+        if (rack != WebRacks.PHONE && more.isEmpty()) return@LaunchedEffect
+        val last = lastGame(ctx)?.let { p -> loaded.indexOfFirst { it.first.pkg == p } } ?: -1
         val saved = if (last >= 0) last else prefs(ctx).getInt(atKey, -1)
         state.jumpTo(if (saved >= 0) saved % loaded.size else 0)
         restored.value = true
@@ -787,7 +787,6 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 androidx.compose.material3.LinearProgressIndicator(progress = { looked.intValue / list.size.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), color = Color(0xFFEDEDF2), trackColor = Color(0x33FFFFFF))
                 Text("${looked.intValue} / ${list.size}", color = pal.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
             }
-            // the two racks: the games on the phone and the web games
             if (!state.inspecting) WebRacks.Switch(rack, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 12.dp, end = 12.dp)) { rack = it }
             val curPair = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))
             val cur = curPair?.first

@@ -340,8 +340,8 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
 internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onBroken: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
     remember { ShelfRoom.ready(ctx0) }
-    // the phone's games, or one of the racks of web games
-    var rack by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(WebRacks.PHONE) }; val live by WebRacks.of(rack); val games = if (rack == WebRacks.PHONE) own else live
+    // every game, or one kind of them
+    var rack by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(WebRacks.ALL) }; val more by WebRacks.extras(); val games = WebRacks.pick(rack, own, more)
     // opens on the game played last
     val first = remember { lastGame(ctx0)?.let { p -> games.indexOfFirst { it.pkg == p } }?.coerceAtLeast(0) ?: 0 }
     var sel by remember { mutableIntStateOf(first) }
@@ -351,7 +351,10 @@ internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier
     LaunchedEffect(ShelfRoom.rev.intValue) { if (ShelfRoom.rev.intValue > 0) view?.room() }
     var query by remember { mutableStateOf("") }
     val shown = remember(games, query) { if (query.isBlank()) games else games.filter { it.name.contains(query, true) } }
-    LaunchedEffect(shown) { view?.setGames(shown) }
+    // the games that are not apps are read a moment later: the shelf then goes to the one played last, once
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { val v = view ?: return@LaunchedEffect; v.setGames(shown); if (query.isNotBlank()) return@LaunchedEffect
+        val at = if (placed) -1 else lastGame(ctx0).let { p -> shown.indexOfFirst { it.pkg == p } }; if (at > 0) { v.select(at); sel = at }; if (at >= 0 || more.isNotEmpty()) placed = true }
     val g = shown.getOrNull(sel)
     val clock by androidx.compose.runtime.produceState("") {
         while (true) {
@@ -367,8 +370,8 @@ internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("GAMES", "OYUNLAR"), color = Color.White, fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.sp)
-                    Text(if (rack == WebRacks.PHONE) tr("ON THIS PHONE", "BU TELEFONDA") else WebRacks.name(rack).uppercase(), color = Color(0xB3FFFFFF), fontSize = 12.sp, letterSpacing = 3.sp)
-                    Text("${shown.size} " + tr("APPS", "UYGULAMA"), color = Color(0x99FFFFFF), fontSize = 12.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(WebRacks.name(rack).uppercase(), color = Color(0xB3FFFFFF), fontSize = 12.sp, letterSpacing = 3.sp)
+                    Text("${shown.size} " + tr("GAMES", "OYUN"), color = Color(0x99FFFFFF), fontSize = 12.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(clock, color = Color.White, fontSize = 14.sp)
@@ -387,7 +390,7 @@ internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier
                 pill("palette", dressing) { dressing = !dressing }
                 pill("menu") { onSettings() }
             }
-            WebRacks.Switch(rack, Modifier.padding(top = 10.dp)) { rack = it; sel = 0 }
+            WebRacks.Switch(rack, Modifier.padding(top = 10.dp)) { rack = it; sel = 0; placed = true }
             if (searching) androidx.compose.foundation.text.BasicTextField(query, { query = it; sel = 0 }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 17.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp).background(Color(0x33000000), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).border(1.dp, Color(0x55FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp))
