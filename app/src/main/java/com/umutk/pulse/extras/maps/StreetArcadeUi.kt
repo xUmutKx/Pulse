@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
 /** The games of Game Hub played from within the street: at an arcade machine, a computer or a console all of them, at the table of a tea house the card and tile games. */
 internal object StreetArcadeUi {
     private class Row1(val pkg: String, val name: String)
-    private val CARDS = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "tepsi")
+    private val CARDS = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "yasak", "tepsi")
 
     @Composable fun Shelf(cards: Boolean, close: () -> Unit) { val ctx = LocalContext.current; var all by remember { mutableStateOf<List<Row1>?>(null) }; var tries by remember { mutableIntStateOf(0) }
         // the pack of small games fetches itself the first time: it is looked for again until it is there
