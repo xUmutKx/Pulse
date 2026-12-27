@@ -2,6 +2,7 @@
 
 package com.umutk.pulse.extras.launcher
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
