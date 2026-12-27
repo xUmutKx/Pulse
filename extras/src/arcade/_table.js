@@ -188,7 +188,7 @@ const Link={on:false,host:false,far:2,peer:'',q:[],w:null,sock:null,live:null,r:
   tell(j,v){if(this.on&&!this.hear(j))this.send({k:'m',v})},
   next(){if(this.q.length)return Promise.resolve(this.q.shift());return new Promise(ok=>this.w=ok)},
   /** Turns a game round: what belongs to chair [far] comes to chair 0. */
-  turned(S){const f=this.far,c=JSON.parse(JSON.stringify(S)),n=c.hands?c.hands.length:2,rot=a=>a.map((_,i)=>a[(i+f)%a.length]);for(const k of['hands','total','won','took','void','said','piles','opened','fresh','fines','shy','score','n','pin','off','lost','bonus','toss'])if(Array.isArray(c[k]))c[k]=rot(c[k]);for(const k of['dealer','turn','by','lead','win','last','quiet','first'])if(c[k]>=0)c[k]=(c[k]+n-f)%n;
+  turned(S){const f=this.far,c=JSON.parse(JSON.stringify(S)),n=c.hands?c.hands.length:2,rot=a=>a.map((_,i)=>a[(i+f)%a.length]);for(const k of['hands','total','won','took','void','said','piles','opened','fresh','fines','shy','pw','score','n','pin','off','lost','bonus','toss'])if(Array.isArray(c[k]))c[k]=rot(c[k]);for(const k of['dealer','turn','by','lead','win','last','quiet','first'])if(c[k]>=0)c[k]=(c[k]+n-f)%n;
     if(c.rounds)c.rounds=c.rounds.map(r=>Array.isArray(r)?rot(r):{...r,v:rot(r.v),won:rot(r.won),by:(r.by+n-f)%n});return c},
   /** The host deals, the other gets the same deal turned round. */
   async deal(S,f,fix){if(!this.on){f();return}if(this.host){S.seed=Math.random()*1e9|0;f();const c=this.turned(S);if(fix)fix(c);this.send({k:'m',v:{S:c}})}else{const v=(await this.next()).S;if(!v)throw Error('deal');for(const k in S)delete S[k];Object.assign(S,v)}let a=S.seed|1;this.r=()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}},
