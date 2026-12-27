@@ -364,6 +364,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("New app: does things on its own by time, place, app, notification, battery and more.", "Yeni uygulama: saat, yer, uygulama, bildirim, pil ve daha fazlasına göre kendisi iş yapıyor."),
         tr("71 ready routines in its store.", "Mağazasında 71 hazır rutin."),
     )),
+    Triple("games", "Game Hub", listOf(
+        tr("Every game on one shelf, with kinds to pick beside All.", "Bütün oyunlar tek rafta, Tümü'nün yanında türler."),
+        tr("New in 3D: Tavla, Dama and Tapu, the game of buying up a city.", "3D yeni oyunlar: Tavla, Dama ve şehir satın alma oyunu Tapu."),
+        tr("101, Batak and the others: players sit opposite, a two-row rack, sharper cards, six rooms.", "101, Batak ve diğerleri: oyuncular karşılıklı, iki sıralı ıstaka, net kartlar, altı oda."),
+        tr("A tap that slips a little still plays the card.", "Biraz kayan dokunuş da kartı atıyor."),
+    )),
     Triple("music", "YTXTube", listOf(
         tr("Downloads work again and at full speed.", "İndirmeler yeniden ve tam hızda çalışıyor."),
         tr("They go on in the background and carry on after a cut.", "Arka planda sürüyor, kesilirse kaldığı yerden devam ediyor."),
@@ -377,6 +383,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Prices seen there join the results.", "Orada görünen fiyatlar sonuçlara ekleniyor."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("In the metro your place goes on from station to station, without satellites.", "Metroda konumun uydu olmadan istasyon istasyon ilerliyor."),
+        tr("The location button goes along with you, then turns the map the way you look.", "Konum düğmesi seninle geliyor, sonra haritayı baktığın yöne çeviriyor."),
         tr("High-speed train fares follow the last price seen at TCDD.", "YHT ücreti TCDD'de en son görülen fiyatı izliyor."),
         tr("Public transport: a smaller panel, the chosen way alone, one fare line for your card.", "Toplu taşıma: küçük panel, yalnız seçilen yol, kartına göre tek satır ücret."),
         tr("On the bus or metro: its number, the next stop and what the card was charged.", "Otobüste, metroda: numarası, sonraki durak ve karttan çekilen ücret."),

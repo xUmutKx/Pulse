@@ -2768,3 +2768,8 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Sokak oyunu: hikâye görevleri yürüyerek; yanında yürüyen konuşur, yoldan geçene sorulur (ask/with/~)
 - YTXTube indirme: 2 MB parçalar, YtxDownloadService, hata nedeni, Pulse İndirilenler sayfasında da görünür
 - RotaBul: TCDD satırı (RotaRail.kt), istasyonlar haftalık; sitenin araması insan doğrulamalı, o yüzden fiyat açılan sayfadan okunur; Haritalar YHT ücreti bunu kullanır
+
+## 2.8.50 (1026), derlenmedi
+- Game Hub: tek raf + tür süzgeci (WebRacks), klasik sayfada da
+- Masa: Tavla (kendi kendine öğrenen ağ), Dama, Tapu; oturma düzeni, 2 sıralı ıstaka, kayan dokunuş, 6 oda; tables.zip 1.1.0
+- Haritalar: metroda konum (TubeRide/MapTube, simülasyon: rota yokken %90, rotayla hepsi doğru), baz belleği, konum düğmesi 3 hal
