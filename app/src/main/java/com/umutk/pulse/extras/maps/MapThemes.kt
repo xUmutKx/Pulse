@@ -76,15 +76,15 @@ object MapThemes {
                 PropertyFactory.fillOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0f), Expression.stop(11, 1f)))).apply { minZoom = 9f }
             if (below != null) style.addLayerBelow(l, below) else style.addLayer(l) }
         fun c(d: String, l: String) = Expression.color(android.graphics.Color.parseColor(if (dark) d else l))
-        // a dark map gets earth under the town, so that what is not a road or a house is not a hole
-        if (dark) style.layers.filterIsInstance<BackgroundLayer>().forEach { it.setProperties(PropertyFactory.backgroundColor("#0D100D")) }
+        // on a dark map the bare ground, the fields and the town are black; only what is green stays, a deep green (the hills give the empty land its shape: relief)
+        if (dark) style.layers.filterIsInstance<BackgroundLayer>().forEach { it.setProperties(PropertyFactory.backgroundColor("#000000")) }
         add("pulse-green-use", "landuse", Expression.match(Expression.get("class"), Expression.color(0),
-            Expression.stop("residential", c("#131315", "#EEEBE4")), Expression.stop("cemetery", c("#0D1A10", "#D3E2CC")), Expression.stop("pitch", c("#0E2214", "#C8E2BC")),
-            Expression.stop("school", c("#1C1814", "#F1E6D8")), Expression.stop("industrial", c("#17151A", "#E6E2E8"))))
+            Expression.stop("residential", c("#000000", "#EEEBE4")), Expression.stop("cemetery", c("#0D1A10", "#D3E2CC")), Expression.stop("pitch", c("#0E2214", "#C8E2BC")),
+            Expression.stop("school", c("#000000", "#F1E6D8")), Expression.stop("industrial", c("#000000", "#E6E2E8"))))
         add("pulse-green-park", "park", c("#0B1F11", "#D2E8C4"))
         add("pulse-green-cover", "landcover", Expression.match(Expression.get("class"), Expression.color(0),
             Expression.stop("wood", c("#0D2514", "#BBDAAB")), Expression.stop("grass", c("#112510", "#CFE8BC")), Expression.stop("wetland", c("#0B1F1B", "#C6DED0")),
-            Expression.stop("farmland", c("#1F1B0B", "#EFE2B8")), Expression.stop("sand", c("#231F10", "#F1E3B8")), Expression.stop("rock", c("#24242A", "#DAD6CF"))))
+            Expression.stop("farmland", c("#000000", "#EFE2B8")), Expression.stop("sand", c("#000000", "#F1E3B8")), Expression.stop("rock", c("#000000", "#DAD6CF"))))
     }
 
     /**
@@ -230,13 +230,14 @@ object MapThemes {
         runCatching {
             style.addSource(RasterDemSource(RELIEF, ts, 256))
             val layer = HillshadeLayer("pulse-relief", RELIEF).withProperties(
-                PropertyFactory.hillshadeExaggeration(if (dark) 0.42f else 0.35f),
+                if (dark) PropertyFactory.hillshadeExaggeration(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, 0.35f), Expression.stop(10, 0.7f), Expression.stop(14, 0.6f), Expression.stop(17, 0.35f)))
+                    else PropertyFactory.hillshadeExaggeration(0.35f),
                 PropertyFactory.hillshadeShadowColor(arrayOf(if (dark) "#000000" else "#6B5B45")),
-                PropertyFactory.hillshadeHighlightColor(arrayOf(if (dark) "#3A3D44" else "#FFFFFF")),
+                PropertyFactory.hillshadeHighlightColor(arrayOf(if (dark) "#4C525C" else "#FFFFFF")),
                 PropertyFactory.hillshadeAccentColor(if (dark) "#15171B" else "#9C8A6E"),
             )
             // from far away the shading lies over the whole country as a grey veil: a black map keeps its black there
-            if (dark) layer.minZoom = 10f
+            if (dark) layer.minZoom = 8f
             // over the land and water, under roads, buildings and names
             val below = style.layers.firstOrNull { l -> l.id.lowercase().let { it.contains("road") || it.contains("highway") || it.contains("transport") || it.contains("building") } }?.id
                 ?: style.layers.firstOrNull { it is SymbolLayer }?.id

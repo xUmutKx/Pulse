@@ -509,7 +509,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) runCatching { MapThemes.greens(s, greens && !bare, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
             runCatching { MapThemes.apply(s, if (black && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
-            if (terrain && !bare && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
+            if (terrain && !bare && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night)

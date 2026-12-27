@@ -204,7 +204,7 @@ object MapSources {
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("park") || id.contains("wood") || id.contains("grass") || id.contains("forest")) ->
                     l.setProperties(PropertyFactory.fillColor("#0B2012"))
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover")) ->
-                    l.setProperties(PropertyFactory.fillColor("#0A0B0C"))
+                    l.setProperties(PropertyFactory.fillColor("#000000"))
                 l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
                 // squares, pedestrian areas, airports and the rest of the ground: black, not the dark style's grey
                 l is org.maplibre.android.style.layers.FillLayer && !id.startsWith("pulse-") -> l.setProperties(PropertyFactory.fillColor("#000000"))

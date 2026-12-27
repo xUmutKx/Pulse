@@ -554,6 +554,8 @@ object TransitMap {
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
     /** From this zoom on a vehicle is drawn as itself instead of its marker. */
     private const val NEAR = 16.6f
+    /** From here on the marker is a bus sign, before it a dot. */
+    private const val SIGN = 13f
     fun install(s: Style) {
         s.addSource(GeoJsonSource("pulse-tbus", EMPTY))
         s.addSource(GeoJsonSource("pulse-tline", EMPTY)); s.addSource(GeoJsonSource("pulse-tstops", EMPTY)); s.addSource(GeoJsonSource("pulse-tveh", EMPTY))
@@ -577,19 +579,41 @@ object TransitMap {
             drawPath(android.graphics.Path().apply { moveTo(40f, 2f); lineTo(54f, 22f); lineTo(26f, 22f); close() }, pa)
         }
         s.addImage("pulse-tarrow", bmp)
-        s.addLayer(CircleLayer("pulse-tveh-dot", "pulse-tveh").withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleRadius(12f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
-            PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))).apply { maxZoom = NEAR })
-        s.addLayer(SymbolLayer("pulse-tveh-t", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(10f), PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)).apply { maxZoom = NEAR })
+        if (s.getImage("pulse-tbusicon") == null) s.addImage("pulse-tbusicon", busSign())
+        // from far off a small dot; nearer the bus sign with its line's number under it; from close by the vehicle itself in 3D, or its sign where there is no model of it ("m" 0)
+        s.addLayer(CircleLayer("pulse-tveh-far", "pulse-tveh").withProperties(PropertyFactory.circleColor(col),
+            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, 2.5f), Expression.stop(SIGN, 6f))), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.4f),
+            PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))).apply { maxZoom = SIGN })
+        for (near in listOf(false, true)) {
+            val x = if (near) "2" else ""
+            fun <L : org.maplibre.android.style.layers.Layer> L.stage(): L { if (near) minZoom = NEAR else { minZoom = SIGN; maxZoom = NEAR }; return this }
+            val none = Expression.eq(Expression.toNumber(Expression.get("m")), Expression.literal(0))
+            s.addLayer(CircleLayer("pulse-tveh-dot$x", "pulse-tveh").withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleRadius(12f),
+                PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.4f),
+                PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))).stage().apply { if (near) setFilter(none) })
+            s.addLayer(SymbolLayer("pulse-tveh-arrow$x", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tarrow"), PropertyFactory.iconRotate(Expression.toNumber(Expression.get("h"))),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("a")))).stage().apply { if (near) setFilter(none) })
+            s.addLayer(SymbolLayer("pulse-tveh-t$x", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tbusicon"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11f), PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textHaloColor(col), PropertyFactory.textHaloWidth(2.4f), PropertyFactory.textOffset(arrayOf(0f, 2f)), PropertyFactory.textOptional(true),
+                PropertyFactory.textAllowOverlap(false), PropertyFactory.textIgnorePlacement(true)).stage().apply { if (near) setFilter(none) })
+        }
         // over the 3D vehicle: its line's number, in the line's colour
         s.addLayer(SymbolLayer("pulse-tveh-n", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(14f), PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textHaloColor(col), PropertyFactory.textHaloWidth(3f),
-            PropertyFactory.textOffset(arrayOf(0f, -2.2f)), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)).apply { minZoom = NEAR })
-        s.addLayerBelow(SymbolLayer("pulse-tveh-arrow", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tarrow"), PropertyFactory.iconRotate(Expression.toNumber(Expression.get("h"))),
-            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
-            PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("a")))).apply { maxZoom = NEAR }, "pulse-tveh-t")
+            PropertyFactory.textOffset(arrayOf(0f, -2.2f)), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)).apply { minZoom = NEAR; setFilter(Expression.eq(Expression.toNumber(Expression.get("m")), Expression.literal(1))) })
+    }
+
+    /** A bus from the front, white: roof, windscreen, lamps and wheels. */
+    private fun busSign(): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        c.drawRoundRect(android.graphics.RectF(11f, 8f, 37f, 37f), 6f, 6f, p); c.drawRoundRect(android.graphics.RectF(13f, 34f, 19f, 42f), 2f, 2f, p); c.drawRoundRect(android.graphics.RectF(29f, 34f, 35f, 42f), 2f, 2f, p)
+        c.drawRoundRect(android.graphics.RectF(7f, 16f, 10f, 24f), 1.5f, 1.5f, p); c.drawRoundRect(android.graphics.RectF(38f, 16f, 41f, 24f), 1.5f, 1.5f, p)
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        c.drawRoundRect(android.graphics.RectF(14.5f, 13f, 33.5f, 26f), 2.5f, 2.5f, p); c.drawCircle(17f, 31f, 2.2f, p); c.drawCircle(31f, 31f, 2.2f, p)
+        return b
     }
 
     private fun fc(features: List<JSONObject>) = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply { features.forEach { put(it) } }).toString()
@@ -604,8 +628,8 @@ object TransitMap {
 
     private fun faint(v: Tekulas.Vehicle, now: Long) = if (v.at > 0 && now - v.at > 15 * 60_000L) 0.4 else 1.0
     /** The marker's arrow is left out ("a" 0) for a vehicle nobody knows the direction of. */
-    private fun mark(p: OnLine.Spot, c: String, label: String, o: Double) =
-        MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", c).put("t", label).put("h", p.heading.toDouble()).put("o", o).put("a", if (p.sure) o else 0.0))
+    private fun mark(p: OnLine.Spot, c: String, label: String, o: Double, model: Boolean = true) =
+        MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", c).put("t", label).put("h", p.heading.toDouble()).put("o", o).put("a", if (p.sure) o else 0.0).put("m", if (model) 1 else 0))
 
     /** The live vehicles of the lines shown, on their roads: a marker each, and from close by the vehicle itself in 3D (a bus not heard from for a quarter of an hour is faint). */
     fun fleet(s: Style?, l: List<Fleet>) {
@@ -626,7 +650,7 @@ object TransitMap {
     fun allVehicles(s: Style?, v: List<Pair<Tekulas.TLine, Tekulas.Vehicle>>, roads: (Tekulas.TLine) -> List<List<DoubleArray>>) {
         val now = System.currentTimeMillis()
         (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(EMPTY)
-        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) -> mark(OnLine.place(b, roads(l)), hex(transitColor(l.kind)), l.short, faint(b, now)) }))
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) -> mark(OnLine.place(b, roads(l)), hex(transitColor(l.kind)), l.short, faint(b, now), model = false) }))
     }
 
     fun clear(s: Style?) {
