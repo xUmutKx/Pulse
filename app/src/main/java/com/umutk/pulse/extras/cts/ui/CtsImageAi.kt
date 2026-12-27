@@ -61,6 +61,7 @@ import com.umutk.pulse.tr
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -94,11 +95,12 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
         // the reading stops as soon as no new match comes, and the hidden page then stops drawing
         val onlyNew = "(function(){var a=JSON.parse(" + js + ");var s=window.__pseen||(window.__pseen={});var o=[];a.forEach(function(x){if(!s[x.h]){s[x.h]=1;o.push(x)}});return JSON.stringify(o)})()"
         wv.visibility = android.view.View.VISIBLE
-        var best = emptyList<LensMatch>(); var same = 0
+        var best = emptyList<LensMatch>()
         try {
             // a slow line gets time: up to about a minute, and the empty answer only after the page has really loaded for a while
-            for (n in 0 until 70) {
-                delay(if (n == 0) 2000 else 900)
+            val t0 = android.os.SystemClock.uptimeMillis(); var fresh0 = t0
+            while (true) {
+                delay(if (best.isEmpty()) 350 else 600)
                 // the page lists more matches as it is scrolled: the hidden page is scrolled on so they all come
                 runCatching { wv.evaluateJavascript("window.scrollBy(0,2400)", null) }
                 val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
@@ -118,10 +120,11 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
                     } }.filter { it.img.isNotBlank() || it.bmp != null }
                 }
                 val add = fresh.filter { f -> best.none { it.href == f.href } }
-                if (add.isNotEmpty()) { best = best + add; same = 0; out = best } else same++
-                if (best.isNotEmpty() && same >= 7) break
+                if (add.isNotEmpty()) { best = best + add; fresh0 = android.os.SystemClock.uptimeMillis(); out = best }
+                val now = android.os.SystemClock.uptimeMillis()
+                if (best.isNotEmpty() && now - fresh0 >= 5000) break
                 val loaded = wv.progress >= 100 && wv.url?.startsWith("http") == true
-                if (best.isEmpty() && ((loaded && n >= 25) || n >= 60)) break
+                if (best.isEmpty() && ((loaded && now - t0 >= 22_000) || now - t0 >= 55_000) || now - t0 >= 65_000) break
             }
         } finally {
             if (out == null) out = best
@@ -141,6 +144,9 @@ internal object CtsYandexMatches {
     private val http by lazy { okhttp3.OkHttpClient.Builder().callTimeout(20, java.util.concurrent.TimeUnit.SECONDS).followRedirects(true).build() }
     private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
     private val ids = java.util.WeakHashMap<Bitmap, Pair<String, String>>()
+
+    /** The line to the search is opened while the part is still being drawn (nothing of the picture goes): the upload starts at once after it. */
+    fun warm() { Thread { runCatching { http.newCall(okhttp3.Request.Builder().url("https://yandex.com/favicon.ico").header("User-Agent", UA).build()).execute().close() } }.apply { isDaemon = true }.start() }
 
     private fun clean(s: String) = android.text.Html.fromHtml(s, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
     /** utm_* and Yandex's own marks taken off the address. */
@@ -246,6 +252,13 @@ internal object CtsYandexMatches {
     }.getOrNull()
 }
 
+/** [now] with what was already shown kept in its place: a source that answers later adds under it and moves nothing from under a finger. */
+internal fun keepOrder(shown: List<LensMatch>, now: List<LensMatch>): List<LensMatch> {
+    if (shown.isEmpty()) return now
+    val left = now.associateByTo(LinkedHashMap()) { it.href }
+    return shown.mapNotNull { left.remove(it.href) } + left.values
+}
+
 /** Lens's and Bing's matches woven together, one of each in turn, with no page twice. */
 internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMatch>? {
     if (a == null && b == null) return null
@@ -333,10 +346,15 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var yEnd by remember(bmp) { mutableStateOf(false) }
     var yBusy by remember(bmp) { mutableStateOf(false) }
     val scopeY = androidx.compose.runtime.rememberCoroutineScope()
+    var slow by remember(bmp) { mutableStateOf(false) }
     var thing by remember(bmp) { mutableStateOf<String?>(null) }
     LaunchedEffect(bmp, again) {
         yx = null; yFailed = false; yPage = 0; yEnd = false
+        slow = false
+        // a search that does not answer at once is not waited for: Lens and Bing start beside it
+        val timer = launch { delay(1100); slow = true }
         val all = withContext(Dispatchers.IO) { CtsYandexMatches.about(bmp, turkish) }
+        timer.cancel()
         thing = all?.name
         val r = all?.matches?.takeIf { it.isNotEmpty() } ?: withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, 0, turkish) }
         if (r == null) { yFailed = true; yx = emptyList() } else { yx = r; yEnd = r.isEmpty() }
@@ -354,13 +372,15 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
     }
     // Yandex alone often gives only a few sites: Lens and Bing are read too then and woven in
-    val useWeb = yFailed || (yx?.size ?: 99) < 12
+    val useWeb = slow || yFailed || (yx?.size ?: 99) < 12
     LaunchedEffect(bmp) {
+        // the picture is made ready while its words are read for their language; only the AI's question waits for that, and not for long
+        val made = async(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
         if (!turkish) {
-            val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
+            val read = kotlinx.coroutines.withTimeoutOrNull(900) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
             if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) }
         }
-        val enc = withContext(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
+        val enc = made.await()
         shot = enc.base64
         page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, enc, if (turkish) "tr" else "en") }
         // Bing's visual search too: it finds pages Lens leaves out (forums, Reddit and the like)
@@ -383,8 +403,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         if (alt == 0) { if (CtsWebAi.askGoogle(w, q, pic, turkish)) asked = true else alt = 1; return@LaunchedEffect }
         runCatching { w.onResume(); w.visibility = android.view.View.VISIBLE }
         w.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null)
-        repeat(60) {
-            delay(400)
+        repeat(120) {
+            delay(200)
             val to = CtsImageAsk.toAi(w.url, q)
             if (to != null) { w.loadUrl(to); asked = true; return@LaunchedEffect }
             if (w.url?.contains("/sorry/") == true) { asked = true; return@LaunchedEffect }
@@ -395,7 +415,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     val bingMatches = rememberLensMatches(if (useWeb) bingView else null, BING_JS, again)
     val matchesNow = if (!useWeb) yx else weaveMatches(yx?.takeIf { it.isNotEmpty() }, weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches))
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
-    val matches = matchesNow
+    val order = remember(bmp, again) { arrayOf(emptyList<LensMatch>()) }
+    val matches = remember(matchesNow) { matchesNow?.let { m -> keepOrder(order[0], m).also { order[0] = it } } }
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
     // a question typed on CTS's bottom line is asked about this picture at once
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
@@ -411,7 +432,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     }
     // Pulse AI chosen: it starts once the picture's words and the matches are in (it cannot search, so they are what the web found)
     var pulseWaited by remember(bmp) { mutableStateOf(false) }
-    LaunchedEffect(bmp) { delay(7000); pulseWaited = true }
+    LaunchedEffect(bmp) { delay(3500); pulseWaited = true }
     val pulseReady = CtsOpt.pulseAi() && pictureWords != null && (matchesNow != null || pulseWaited)
     val pulseFound = remember(pulseReady) {
         if (!pulseReady) "" else buildString {
@@ -427,7 +448,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     // the thing's own name when the search knows it (searched with "price", so shops come up), else the best match's title
     val about = thing ?: matches?.firstOrNull { it.title.length > 3 }?.title
     var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
-    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(if (thing != null) about + (if (turkish) " fiyat" else " price") else about) }.getOrNull() }
+    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(if (thing != null) about + (if (turkish) " fiyat" else " price") else about) { web = it } }.getOrNull() ?: web }
     val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
 
     // a quick flick back to the top stops there: what is left of the fling never pulls the sheet down (it closed while the options were looked for);

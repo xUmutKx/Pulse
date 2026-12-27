@@ -1253,6 +1253,7 @@ fun CircleToSearchScreen(
     LaunchedEffect(currentPathPoints.isNotEmpty()) {
         if (currentPathPoints.isNotEmpty()) {
             glowPauseMs = 0L
+            if (!visualSearchOff) CtsYandexMatches.warm()
             while (currentPathPoints.isNotEmpty()) {
                 val elapsed = android.os.SystemClock.uptimeMillis() - lastPathMoveAt
                 glowPauseMs = if (elapsed <= 150L) 0L else elapsed - 150L
@@ -1943,6 +1944,11 @@ fun CircleToSearchScreen(
 
             // The tab strip tints itself to the loaded page's background.
             webViewClient = object : android.webkit.WebViewClient() {
+                // its first lines are up: shown now, not when the last advert has loaded
+                override fun onPageCommitVisible(view: WebView?, url: String?) {
+                    super.onPageCommitVisible(view, url)
+                    view?.postDelayed({ view.animate().alpha(1f).setDuration(120).start() }, 120)
+                }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     sampleWebSearchPageBg(view)

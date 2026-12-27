@@ -123,7 +123,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     private val bottomEdgeViews = mutableListOf<BottomEdgeOverlayView>() // Track bottom-edge corner/mid overlays
     private val notchViews = mutableListOf<View>() // One overlay per display-cutout rect (notch double-tap, off by default)
     private var bottomEdgeHidden = false // Suppressed while Circle to Search is in front
-    private val executor: Executor = Executors.newSingleThreadExecutor()
+    private val executor: Executor = Executors.newSingleThreadExecutor { r ->
+        // the picture of the screen comes before the background work of a loaded phone
+        Thread({ runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }; r.run() }, "cts-capture")
+    }
     private lateinit var configManager: OverlayConfigurationManager
 
     
@@ -1221,103 +1224,38 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** The capture on its way, so a second trigger does not ask for another (the system turns the two down together). */
+    @Volatile private var capture: CtsShot? = null
+
     private fun performCapture(searchModeOverride: Boolean? = null) {
         android.util.Log.d("CircleToSearch", "performCapture called. hasWindowManager=${windowManager != null}")
-        
+        if (capture?.busy == true) return
+
         // an open chat bubble is noticed before anything of ours comes up and folds it
         if (!sessionActive || !OverlayActivity.alive) CtsBubble.look(this)
-        // the text model loads while the screenshot is taken and the overlay starts, so the words are not late
         ocrIdle.removeCallbacks(ocrRelease)
-        InstantOcrScanner.warmUp()
         // Clear repository at the source to prevent any "ghost" flash of old data
         BitmapRepository.clear()
+        // the picture is asked for first; everything else waits behind it
+        capture = CtsShot(this, executor) { shot ->
+            // no picture (a protected app without root): the search opens clear, with the app itself under it
+            BitmapRepository.setScreenshot(shot)
+            // Pre-scan: the instant OCR starts NOW, in parallel with the overlay launch — the overlay adopts it through InstantOcrStore when it composes.
+            if (shot != null) {
+                val ocrScanState = InstantOcrStore.beginScan(shot)
+                instantScanJob?.cancel()
+                instantScanJob = instantOcrScope.launch {
+                    val output = InstantOcrScanner.scan(applicationContext, shot) { ocrScanState.regions = it }
+                    ocrScanState.words = output?.words
+                    ocrScanState.done = true
+                }
+            }
+            launchOverlay(searchModeOverride)
+        }.start()
+        // the text model loads while the screenshot is taken and the overlay starts, so the words are not late
+        InstantOcrScanner.warmUp()
         // the addresses of the screen behind, read whole (the picture only has what the app fitted on screen)
         CtsScreenLinks.capture(this)
-
-        takeScreenshotNow(searchModeOverride)
-    }
-
-    private fun takeScreenshotNow(searchModeOverride: Boolean?) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            takeScreenshot(
-                Display.DEFAULT_DISPLAY,
-                executor,
-                object : TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: ScreenshotResult) {
-                         try {
-                            val hardwareBuffer = screenshot.hardwareBuffer
-                            val colorSpace = screenshot.colorSpace
-                            
-                            val bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
-                            if (bitmap == null) {
-                                hardwareBuffer.close()
-                                return
-                            }
-
-                            // Copy to software bitmap
-                            val copy0 = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            hardwareBuffer.close() // Close buffer after copy
-
-                            if (copy0 == null) {
-                                return
-                            }
-                            val copy = com.umutk.pulse.extras.cts.utils.ImageUtils.uprightShot(this@CircleToSearchAccessibilityService, copy0)
-                            // a protected app gave a black picture: root's screencap, or no picture (the app shows under the search)
-                            if (CtsSecureShot.looksBlank(copy)) { secureFallback(searchModeOverride); return }
-                            
-                            // Store in Repository (In-Memory)
-                            BitmapRepository.setScreenshot(copy)
-
-                            // Pre-scan: start the instant OCR NOW, in parallel
-                            // with the overlay launch — the overlay adopts it
-                            // through InstantOcrStore when it composes.
-                            val ocrScanState = InstantOcrStore.beginScan(copy)
-                            instantScanJob?.cancel()
-                            instantScanJob = instantOcrScope.launch {
-                                val output = InstantOcrScanner.scan(
-                                    applicationContext,
-                                    copy,
-                                ) { ocrScanState.regions = it }
-                                ocrScanState.words = output?.words
-                                ocrScanState.done = true
-                            }
-                            // Launch Overlay Immediately
-                            launchOverlay(searchModeOverride)
-                            
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
-
-                    override fun onFailure(errorCode: Int) {
-                        android.util.Log.e("CircleToSearch", "Screenshot failed with error code: $errorCode")
-                        // a secure window (or any refusal): the search still opens, on root's picture or over the live app
-                        secureFallback(searchModeOverride)
-                    }
-                }
-            )
-        }
-    }
-
-    /** No usable capture: root's screencap when there is root, else the search opens with no picture so the app stays visible under it. */
-    private fun secureFallback(searchModeOverride: Boolean?) {
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
-        Thread {
-            val shot = CtsSecureShot.viaRoot()
-            main.post {
-                BitmapRepository.setScreenshot(shot)
-                if (shot != null) {
-                    val ocrScanState = InstantOcrStore.beginScan(shot)
-                    instantScanJob?.cancel()
-                    instantScanJob = instantOcrScope.launch {
-                        val output = InstantOcrScanner.scan(applicationContext, shot) { ocrScanState.regions = it }
-                        ocrScanState.words = output?.words
-                        ocrScanState.done = true
-                    }
-                }
-                launchOverlay(searchModeOverride)
-            }
-        }.start()
     }
 
     fun launchOverlay(searchModeOverride: Boolean? = null) {
@@ -2185,9 +2123,16 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         if (!again) CtsReturn.look(applicationContext, lastForegroundPackage.takeIf { lastForegroundComponent == null })
     }
 
+    /** The app in front. Its window is asked over in that app, and a stuck one answers seconds later: the search does not wait for it (the one seen last stands then). */
+    private fun frontPackage(): String? {
+        val got = java.util.concurrent.ArrayBlockingQueue<String>(1)
+        Thread { got.offer(runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty()) }.apply { isDaemon = true }.start()
+        return got.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS)?.ifEmpty { null }
+    }
+
     private fun seedPackage() {
         sessionActive = true
-        val pkg = rootInActiveWindow?.packageName?.toString() ?: return
+        val pkg = frontPackage() ?: return
         if (pkg == packageName) {
             // Own package (e.g. the translator module screens which ship inside
             // this APK): a package-level value can't name which of our activities
@@ -2565,31 +2510,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             android.util.Log.w("CircleToSearch", "captureScreenThen needs API 30+")
             return
         }
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            executor,
-            object : TakeScreenshotCallback {
-                override fun onSuccess(screenshot: ScreenshotResult) {
-                    try {
-                        val hardwareBuffer = screenshot.hardwareBuffer
-                        val bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
-                        if (bitmap == null) {
-                            hardwareBuffer.close()
-                            return
-                        }
-                        val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                        hardwareBuffer.close()
-                        if (copy != null) onCaptured(com.umutk.pulse.extras.cts.utils.ImageUtils.uprightShot(this@CircleToSearchAccessibilityService, copy))
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    android.util.Log.e("CircleToSearch", "captureScreenThen failed: $errorCode")
-                }
-            },
-        )
+        CtsShot(this, executor) { b -> if (b != null) onCaptured(b) }.start()
     }
 
     private var returnToAppSuppressed = false
@@ -2707,6 +2628,9 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             android.util.Log.d("CircleToSearch", "triggerCapture static called. instance=${instance != null}")
             instance?.performCapture(null)
         }
+
+        /** The assistant's own picture came while the capture is still on its way: used when it is first. */
+        fun offerShot(b: Bitmap) { instance?.capture?.offer(b) }
 
         fun pinArea(bitmap: Bitmap, rect: android.graphics.Rect): Boolean {
             android.util.Log.d("CircleToSearch", "pinArea static called. instance=${instance != null}")
