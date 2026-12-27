@@ -2773,3 +2773,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Game Hub: tek raf + tür süzgeci (WebRacks), klasik sayfada da
 - Masa: Tavla (kendi kendine öğrenen ağ), Dama, Tapu; oturma düzeni, 2 sıralı ıstaka, kayan dokunuş, 6 oda; tables.zip 1.1.0
 - Haritalar: metroda konum (TubeRide/MapTube, simülasyon: rota yokken %90, rotayla hepsi doğru), baz belleği, konum düğmesi 3 hal
+- Kandil: deste kurma oyunu (rules + figs + ui tek sayfada), tables.zip 1.2.0; _table.js fan() k ölçeği

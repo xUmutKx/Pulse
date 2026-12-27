@@ -367,6 +367,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
         tr("Every game on one shelf, with kinds to pick beside All.", "Bütün oyunlar tek rafta, Tümü'nün yanında türler."),
         tr("New in 3D: Tavla, Dama and Tapu, the game of buying up a city.", "3D yeni oyunlar: Tavla, Dama ve şehir satın alma oyunu Tapu."),
+        tr("New: Kandil, climb a tower with a deck that grows, three heroes, 27 creatures.", "Yeni: Kandil, büyüyen desteyle kule tırmanışı, üç kahraman, 27 yaratık."),
         tr("101, Batak and the others: players sit opposite, a two-row rack, sharper cards, six rooms.", "101, Batak ve diğerleri: oyuncular karşılıklı, iki sıralı ıstaka, net kartlar, altı oda."),
         tr("A tap that slips a little still plays the card.", "Biraz kayan dokunuş da kartı atıyor."),
     )),
