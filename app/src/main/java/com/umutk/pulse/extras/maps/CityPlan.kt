@@ -12,7 +12,7 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /** One building as the map gives it: its outline (and yards) as lon, lat, lon, lat..., and its heights. [outline] marks one whose parts are given too. */
-internal class RawBuilding(val ring: DoubleArray, val holes: List<DoubleArray>, val height: Double, val min: Double, val outline: Boolean)
+internal class RawBuilding(val ring: DoubleArray, val holes: List<DoubleArray>, val height: Double, val min: Double, val outline: Boolean, /** Its colour on the map, or nothing. */ val colour: String = "")
 
 /** A building in metres round the middle of the view, with what the plan found out about it. */
 internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<DoubleArray>>, val h0: Double, val min: Double, val hash: Int) {

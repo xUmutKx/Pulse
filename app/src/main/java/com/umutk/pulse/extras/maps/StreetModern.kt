@@ -198,7 +198,7 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
             for (f in 0 until fl) { val z = gf + f * fh; fun one(x0: Double, x1: Double) { if (x1 - x0 < .9) return; box(x0, x1, 0.0, 1.05, z - .14, z + .04, t); if (fine > 0) { box(x0, x1, .99, 1.05, z + .04, z + .98, rail); if (fine > 1) { box(x0, x0 + .06, 0.0, 1.0, z + .04, z + .98, rail); box(x1 - .06, x1, 0.0, 1.0, z + .04, z + .98, rail) } } else box(x0, x1, .8, 1.05, z + .04, z + .9, rail) }
                 when (d.balcony) { 1 -> one(a + .1, w / 2 - .1); 3 -> { one(a + .1, a + min(cw, w / 2) - .1); if (n > 1) one(w / 2 - cw + .1, w / 2 - .1) }; 5 -> if (f % 2 == 0) one(a + .1, a + w * .52) else one(a + w * .48, w / 2 - .1); else -> { var q = if (n > 2) 1 else 0; while (q < n) { one(a + q * cw + .12, a + (q + 1) * cw - .12); q += 2 } } } } }
         return out }
-    fun color(d: Design, s: Int) = d.walls[s % d.walls.size].let { if (d.pattern >= 10 && (it shr 8 and 255) > 0xD4) StreetWorld.shade(it, .87f) else it }
+    fun color(d: Design, s: Int) = StreetTrue.calm(d.walls[s % d.walls.size]).let { if (d.pattern >= 10 && (it shr 8 and 255) > 0xD4) StreetWorld.shade(it, .87f) else it }
     fun style(d: Design) = d.window or (d.panel shl 4) or (d.skin shl 6)
     private fun dark(c: Int, f: Float) = StreetWorld.shade(c, f)
 

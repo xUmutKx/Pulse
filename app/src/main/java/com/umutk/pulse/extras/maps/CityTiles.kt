@@ -27,7 +27,7 @@ internal object CityTiles {
         fun num(k: String, or: Double) = (tags[k] as? Number)?.toDouble() ?: or
     }
     /** The only tags anything reads; a place in Helsinki or Brussels carries its name in dozens of languages. */
-    private val TAGS = setOf("class", "subclass", "brunnel", "name", "render_height", "render_min_height", "hide_3d", "oneway")
+    private val TAGS = setOf("class", "subclass", "brunnel", "name", "render_height", "render_min_height", "hide_3d", "oneway", "colour")
     private val WANTED = setOf("building", "transportation", "poi", "water", "park", "landcover", "landuse", "waterway")
 
     /** Everything within reach of a place. */
@@ -35,7 +35,7 @@ internal object CityTiles {
         fun layer(n: String): List<Shape> = tiles.flatMap { it[n].orEmpty() }
         val buildings: List<RawBuilding> by lazy {
             layer("building").flatMap { f -> val h = f.num("render_height", 5.0); val b = f.num("render_min_height", 0.0); val hide = f.tags["hide_3d"] == true
-                if (f.kind != 3) emptyList() else f.parts.map { p -> RawBuilding(p[0], p.drop(1), h, b, hide) } }
+                if (f.kind != 3) emptyList() else f.parts.map { p -> RawBuilding(p[0], p.drop(1), h, b, hide, f.text("colour")) } }
         }
         private val grid by lazy {
             val g = HashMap<Long, ArrayList<RawBuilding>>()
