@@ -1588,6 +1588,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (going && options) choices()
+                    if (r != null) FuelRow(r, ink)
                     if (r != null && (r.usual > 0 || r.toll.isNotBlank() || r.via.isNotBlank())) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // how much of it is traffic, and the tolls
                         val late = if (r.usual > 0) r.seconds - r.usual else 0.0

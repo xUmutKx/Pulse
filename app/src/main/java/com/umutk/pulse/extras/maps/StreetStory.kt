@@ -139,12 +139,12 @@ internal class StreetStory(private val sp: android.content.SharedPreferences) {
         /** Body, top and trousers of those one meets; anybody else gets theirs by the name. */
         private val LOOKS = mapOf("Nermin" to intArrayOf(3, 0x7A4A62, 0x3A3440), "Mert" to intArrayOf(1, 0x2F6A4A, 0x2A3140), "Elif" to intArrayOf(4, 0xC9A24A, 0x2B2E38), "Cemil" to intArrayOf(2, 0x5A4A3A, 0x33302C), "Deniz" to intArrayOf(0, 0x3E6E9A, 0x30343C), "Aylin" to intArrayOf(6, 0x31343E, 0x24262C))
         /** Those whose friendship is shown. */ private val FRIENDS = setOf("mert", "elif", "deniz", "cemil", "nermin", "dede", "suna")
-        fun called(who: String) = when (who) { "Anne" -> tr("Mum", "Annem"); "Dede" -> tr("Grandfather", "Dedem"); "Nermin" -> tr("Aunt Nermin", "Nermin Teyze"); "Cemil" -> "Cemil Usta"; "Aylin" -> tr("Prof. Aylin Soylu", "Aylin Hoca"); else -> who }
+        fun called(who: String) = when (who) { "Anne" -> tr("Mum", "Annem"); "Dede" -> tr("Grandfather", "Dedem"); "Dinleyen" -> tr("Listener", "Dinleyen"); "Nermin" -> tr("Aunt Nermin", "Nermin Teyze"); "Cemil" -> "Cemil Usta"; "Aylin" -> tr("Prof. Aylin Soylu", "Aylin Hoca"); else -> who }
 
         val TALES: List<Tale> = listOf(
             Tale("istanbul", "The Wednesday ferry", "Çarşamba vapuru", 40.9972, 29.0190, { a, o -> a in 40.80..41.35 && o in 28.45..29.55 }) { StreetTaleCity.PARTS + StreetTaleCity2.PARTS + StreetTaleCity3.PARTS },
             Tale("anatolia", "Grandfather's shop", "Dedenin dükkânı", 39.7650, 30.5255, { a, o -> a in 35.8..42.2 && o in 25.9..44.8 }) { StreetTaleWorld.ANATOLIA },
-            Tale("japan", "The last train", "Son tren", 35.6595, 139.7005, { a, o -> a in 24.0..45.6 && o in 128.0..146.0 }) { StreetTaleWorld.JAPAN },
+            Tale("japan", "The wrong umbrella", "Yanlış şemsiye", 35.6595, 139.7005, { a, o -> a in 24.0..45.6 && o in 128.0..146.0 }) { StreetTaleWorld.JAPAN },
             Tale("europe", "The lost notebook", "Kayıp defter", 48.8566, 2.2968, { a, o -> a in 36.0..71.5 && o in -10.7..25.8 }) { StreetTaleWorld.EUROPE },
             Tale("america", "Night shift", "Gece vardiyası", 40.7580, -73.9855, { a, o -> a in 24.5..72.0 && o in -170.0..-52.0 }) { StreetTaleWorld.AMERICA },
             Tale("world", "New in town", "Mahallede yeni", 0.0, 0.0, { _, _ -> true }) { StreetTaleWorld.WORLD })

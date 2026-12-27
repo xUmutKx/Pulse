@@ -2756,3 +2756,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: siyah zemin + tepeler, otobüs işaretleri, ünlü yapıya dokununca doğrudan mekân, Gemiler çökmesi, yaklaşık konum kapalı
 - Kenar paneli: yatayda ayrı boyut + ön izleme; Kali başlatıcı düzeltmeleri; VoxelCraft yeni arazi (1.6.0)
 - 🟡 Telefonda denenmedi: hepsi
+- Haritalar: MapFuel.kt yakıt ücreti (doviz.com il il, AB haftalık bülteni, GOV.UK, kendi fiyatı), Marmaray/metrobüs çekilen-iade-toplam

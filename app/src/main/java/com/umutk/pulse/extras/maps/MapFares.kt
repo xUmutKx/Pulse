@@ -49,7 +49,8 @@ import java.util.Locale
  * [date]: since when the tariff holds, or the day it was asked for. [whole]: the price of the entire trip, not of this ride alone. [url]: where it is sold.
  */
 internal class RideFare(val full: Double?, val student: Double?, val reduced: Double?, val currency: String, val source: String, val date: String,
-    val url: String = "", val average: Double? = null, val whole: Boolean = false, val note: String = "")
+    val url: String = "", val average: Double? = null, val whole: Boolean = false, val note: String = "",
+    /** What the card is charged on the way in, the rest coming back at the refund machine: the dearest ride from there. */ val held: RideFare? = null)
 
 /**
  * The fares of public transport. Only prices with a source are shown: the agencies' own (they come with Transitous' timetables), Google's with the person's key,
@@ -93,6 +94,9 @@ internal object Fares {
 
     private fun lira(s: Step, source: String, date: String) = RideFare(s.full, s.student, s.reduced, "TRY", source, date)
     private fun flat(full: Double, student: Double, reduced: Double?, source: String, date: String) = RideFare(full, student, reduced, "TRY", source, date)
+    private fun held(s: Step, most: Step?) = RideFare(s.full, s.student, s.reduced, "TRY", "İstanbulkart", IST, held = most?.takeIf { it.full > s.full }?.let { lira(it, "İstanbulkart", IST) })
+    /** Marmaray takes the fare to the station farthest from the one boarded at. */
+    private fun longest(l: Leg): Step? { val a = ends(l) ?: return null; val st = IstRail.marmarayStops; val i = st.indices.minByOrNull { MapNav.meters(a[0], a[1], st[it].lat, st[it].lon) } ?: return null; if (MapNav.meters(a[0], a[1], st[i].lat, st[i].lon) > 900) return null; val n = maxOf(i, st.lastIndex - i); return MARMARAY.first { n <= it.upTo } }
     /** Whether a ride goes by İstanbul's ordinary tariff: no airport, express or night bus, no M11, no minibus. */
     private fun plain(l: Leg): Boolean { val n = l.line.trim().uppercase(Locale.US); return when (l.mode) {
         "bus" -> n.isNotEmpty() && !Regex("^(H-?\\d+|HV.*|SG-?\\d+|E-?(3|10))$").matches(n) && l.dep.substringBefore(':').toIntOrNull() !in 0..5
@@ -105,7 +109,7 @@ internal object Fares {
             return YHT.firstOrNull { (x, y, _) -> at(a, x) && at(b, y) || at(a, y) && at(b, x) }?.let { RideFare(it.third, null, null, "TRY", "TCDD", "17.08.2026", TCDD, note = tr("Economy", "Ekonomi")) } }
         return when {
             both(40.80..41.45, 28.30..29.40) -> when { plain(l) -> lira(CHANGES[0], "İstanbulkart", IST)
-                l.mode == "metrobus" && l.stops > 0 -> lira(METROBUS.first { l.stops <= it.upTo }, "İstanbulkart", IST); l.mode == "marmaray" && l.stops > 0 -> lira(MARMARAY.first { l.stops <= it.upTo }, "İstanbulkart", IST); else -> null }
+                l.mode == "metrobus" && l.stops > 0 -> held(METROBUS.first { l.stops <= it.upTo }, METROBUS.last()); l.mode == "marmaray" && l.stops > 0 -> held(MARMARAY.first { l.stops <= it.upTo }, longest(l)); else -> null }
             both(39.78..40.08, 32.48..33.02) && l.mode in setOf("bus", "subway") -> flat(40.0, 20.0, 30.0, "EGO", "23.08.2026")
             both(38.30..38.56, 26.95..27.28) && l.mode in setOf("bus", "subway", "tram") -> flat(35.0, 17.5, 23.5, "ESHOT", "01.04.2026")
             both(40.15..40.27, 28.80..29.20) && l.mode == "subway" -> flat(50.0, 12.5, 44.5, "BursaRay", "09.2026")
@@ -209,6 +213,10 @@ private fun FareLine(l: Leg?, f: RideFare, ink: Color) { val c = LocalContext.cu
                 if (l == null && !f.whole) Text(tr("Total", "Toplam"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 if (f.average != null) { one(tr("From", "En ucuz"), f.full); one(tr("Average", "Ortalama"), f.average.takeIf { it > 0.0 }) } else { one(tr("Full", "Tam"), f.full); one(tr("Student", "Öğrenci"), f.student); one(tr("Reduced", "İndirimli"), f.reduced) }
                 if (f.full == null) Text(tr("Tickets", "Biletler"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+            // charged on the way in, given back at the machine; what stands above is the total
+            f.held?.let { h ->
+                @Composable fun taken(name: String, most: Double?, last: Double?) { if (most != null && last != null && most > last) Text("$name  " + tr("charged ", "çekilen ") + Fares.money(most, f.currency) + "  −  " + tr("refund ", "iade ") + Fares.money(most - last, f.currency) + "  =  " + Fares.money(last, f.currency), color = soft, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                taken(tr("Full", "Tam"), h.full, f.full); taken(tr("Student", "Öğrenci"), h.student, f.student); taken(tr("Reduced", "İndirimli"), h.reduced, f.reduced) }
             val under = listOf(l?.line.orEmpty(), f.note, f.source, f.date).filter { it.isNotBlank() }.distinct().joinToString(" · "); if (under.isNotEmpty()) Text(under, color = soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (f.url.isNotEmpty()) PIcon("open", ink.copy(alpha = .6f), 16.dp) } }
 
@@ -218,7 +226,8 @@ internal fun FareRows(ink: Color) { val c = LocalContext.current
     @Composable fun row(glyph: String, name: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         MapGlyph(glyph, ink, 22.dp); Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp).weight(1f)); PSwitch(on, set) }
     row("bus", tr("City fares", "Şehir içi ücretler"), Fares.city(c)) { Fares.setCity(c, it) }
-    row("ticket", tr("Intercity fares", "Şehirler arası ücretler"), Fares.far(c)) { Fares.setFar(c, it) } }
+    row("ticket", tr("Intercity fares", "Şehirler arası ücretler"), Fares.far(c)) { Fares.setFar(c, it) }
+    FuelSwitch(ink) }
 
 /** The same two at the end of the list of ways, one row that opens them. */
 @Composable
