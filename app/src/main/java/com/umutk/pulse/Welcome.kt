@@ -372,6 +372,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Approximate location is off until you switch it on.", "Yaklaşık konum sen açana kadar kapalı."),
         tr("Fares: full, student and reduced; intercity coach prices of today.", "Ücretler: tam, öğrenci, indirimli; şehirler arası otobüsün bugünkü fiyatı."),
         tr("Marmaray and metrobus: charged, refunded and total. Drives show their fuel cost.", "Marmaray ve metrobüs: çekilen, iade ve toplam. Araba yolunda yakıt ücreti."),
+        tr("Small model trains, metros and trams move on the 3D map.", "3B haritada minik trenler, metrolar ve tramvaylar geziyor."),
         tr("Street game: long stories by country, begun from the telephone if you like.", "Sokak oyunu: ülkeye göre uzun hikâyeler; istersen telefondan başlat."),
     )),
     Triple("games", "Game Hub", listOf(

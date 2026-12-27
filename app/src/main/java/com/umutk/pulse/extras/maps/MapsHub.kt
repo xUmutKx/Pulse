@@ -513,7 +513,7 @@ private fun MapsHubBody(back: () -> Unit) {
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night)
             Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s); MapMarks.install(s)
-            MapLife.install(s); Boats.install(s)
+            MapLife.install(s); Boats.install(s); MiniTrains.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
             // İstanbul's rail network under the route and the pins (kept a month on the phone)
@@ -636,6 +636,7 @@ private fun MapsHubBody(back: () -> Unit) {
             delay(if (z >= 17.3) 700 else if (z > 15.3) 220 else 450)
         }
     }
+    TrainsOnMap(map, style, idleTick, threeD && !bare && life && rail && !navigating, night || black, busLines) { moving[0] }
     // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
     LaunchedEffect(hasLoc) {
         if (!hasLoc || android.os.Build.VERSION.SDK_INT < 28) return@LaunchedEffect

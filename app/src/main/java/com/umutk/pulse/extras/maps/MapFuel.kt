@@ -133,4 +133,4 @@ private fun FuelSheet(r: Route, p: Pumps?, close: () -> Unit) { val c = LocalCon
 /** Whether the fuel of a drive is shown. */
 @Composable
 internal fun FuelSwitch(ink: Color) { val c = LocalContext.current; Fuel.init(c)
-    Row(Modifier.fillMaxWidth().clickable { Fuel.set(c, on = !Fuel.on) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("fuel", ink, 22.dp); Text(tr("Fuel cost", "Yakıt ücreti"), color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp).weight(1f)); PSwitch(Fuel.on) { Fuel.set(c, on = it) } } }
+    Row(Modifier.fillMaxWidth().clickable { Fuel.set(c, on = !Fuel.on) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("fuel", ink, 22.dp); Text(tr("Fuel cost", "Yakıt ücreti"), color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp).weight(1f)); PSwitch(Fuel.on, { Fuel.set(c, on = it) }) } }

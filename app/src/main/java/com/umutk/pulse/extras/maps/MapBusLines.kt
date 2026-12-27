@@ -68,6 +68,9 @@ object MapBusLines {
         cache[k] = r; r
     }
 
+    /** The lines of a place's area when they have been read already, else null. */
+    internal fun near(lat: Double, lon: Double): String? = cache["%.2f,%.2f".format(Locale.US, Math.floor(lat * 50) / 50, Math.floor(lon * 50) / 50)]?.first
+
     /** puts the layers on (under the route and the pins) or takes them off */
     fun show(s: Style, on: Boolean, data: Pair<String, String>?, dark: Boolean) = runCatching {
         val ids = listOf("$SRC-case", "$SRC-line", "$SRC-ref", "$STOPS-dot", "$STOPS-name")
