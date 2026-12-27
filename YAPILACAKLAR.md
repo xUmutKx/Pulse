@@ -2775,3 +2775,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: metroda konum (TubeRide/MapTube, simülasyon: rota yokken %90, rotayla hepsi doğru), baz belleği, konum düğmesi 3 hal
 - Kandil: deste kurma oyunu (rules + figs + ui tek sayfada), tables.zip 1.2.0; _table.js fan() k ölçeği
 - Katmer (puan x kat, 26 uğur), İksirhane (dalga/renk sıvısı, ot fiziği), Son Fişek (boya fişekli düello); ortak _fig.js; tables.zip 1.3.0 (derlenmedi)
+- 2.8.51: Yumurcak Avı, Oba, Yasak Kelime, kamera ön ışık ve siyah ekran, Değirmenaltı çarşısı, tiyatro anı köşesi, tıp fakültesi (derlenmedi)

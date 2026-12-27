@@ -360,53 +360,42 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("bolt", tr("Routines", "Rutinler"), listOf(
-        tr("New app: does things on its own by time, place, app, notification, battery and more.", "Yeni uygulama: saat, yer, uygulama, bildirim, pil ve daha fazlasına göre kendisi iş yapıyor."),
-        tr("71 ready routines in its store.", "Mağazasında 71 hazır rutin."),
-    )),
     Triple("games", "Game Hub", listOf(
-        tr("Every game on one shelf, with kinds to pick beside All.", "Bütün oyunlar tek rafta, Tümü'nün yanında türler."),
-        tr("New in 3D: Tavla, Dama and Tapu, the game of buying up a city.", "3D yeni oyunlar: Tavla, Dama ve şehir satın alma oyunu Tapu."),
-        tr("New: Kandil, climb a tower with a deck that grows, three heroes, 27 creatures.", "Yeni: Kandil, büyüyen desteyle kule tırmanışı, üç kahraman, 27 yaratık."),
-        tr("New: Katmer, make hands and fold the points with 26 lucky charms.", "Yeni: Katmer, el kur, 26 uğurla puanı katla."),
-        tr("New: Potion House, a cauldron of real waves, a mortar and a bellows.", "Yeni: İksirhane, gerçekten dalgalanan kazan, havan ve körük."),
-        tr("New: Last Shell, a duel over a gun loaded with paint and blanks.", "Yeni: Son Fişek, boya ve boş fişekle sinir düellosu."),
-        tr("101, Batak and the others: players sit opposite, a two-row rack, sharper cards, six rooms.", "101, Batak ve diğerleri: oyuncular karşılıklı, iki sıralı ıstaka, net kartlar, altı oda."),
-        tr("A tap that slips a little still plays the card.", "Biraz kayan dokunuş da kartı atıyor."),
-    )),
-    Triple("music", "YTXTube", listOf(
-        tr("Downloads work again and at full speed.", "İndirmeler yeniden ve tam hızda çalışıyor."),
-        tr("They go on in the background and carry on after a cut.", "Arka planda sürüyor, kesilirse kaldığı yerden devam ediyor."),
-        tr("A failed one stays in the list and says why.", "İnemeyen listede kalıyor ve nedenini söylüyor."),
-    )),
-    Triple("download", tr("Downloads", "İndirilenler"), listOf(
-        tr("YTXTube's songs and videos are here too, with progress.", "YTXTube'un şarkıları ve videoları da ilerlemesiyle burada."),
-    )),
-    Triple("ticket", "RotaBul", listOf(
-        tr("TCDD trains below the results, high-speed ones too: the ticket page opens with route and day.", "Sonuçların altında YHT dahil TCDD trenleri: bilet sayfası yol ve günle açılıyor."),
-        tr("Prices seen there join the results.", "Orada görünen fiyatlar sonuçlara ekleniyor."),
+        tr("Imp Hunt: 116 creatures to find, catch and fight. They walk the street game too.", "Yumurcak Avı: bulunacak, yakalanacak, savaşacak 116 yaratık. Sokak oyununda da geziyorlar."),
+        tr("Oba: a strategy game with villagers, four ages, one to three rivals.", "Oba: köylülü strateji oyunu, dört çağ, bir ile üç arası rakip."),
+        tr("Hush Word: tell the word without the five that are locked.", "Yasak Kelime: beş yasağı söylemeden kelimeyi anlat."),
+        tr("Air hockey and table football.", "Hava hokeyi ve langırt."),
+        tr("Two people at one table over Wi-Fi, a browser or Bluetooth.", "Wi-Fi, tarayıcı ya da Bluetooth ile aynı masada iki kişi."),
+        tr("Deeds: fuller Istanbul, Paris, London, New York, Tokyo and countries.", "Tapu: dolu dolu İstanbul, Paris, Londra, New York, Tokyo ve ülkeler."),
+        tr("Last Spoon: four more ways to play.", "Son Kaşık: dört yeni oynanış."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("In the metro your place goes on from station to station, without satellites.", "Metroda konumun uydu olmadan istasyon istasyon ilerliyor."),
-        tr("The location button goes along with you, then turns the map the way you look.", "Konum düğmesi seninle geliyor, sonra haritayı baktığın yöne çeviriyor."),
-        tr("High-speed train fares follow the last price seen at TCDD.", "YHT ücreti TCDD'de en son görülen fiyatı izliyor."),
-        tr("Public transport: a smaller panel, the chosen way alone, one fare line for your card.", "Toplu taşıma: küçük panel, yalnız seçilen yol, kartına göre tek satır ücret."),
-        tr("On the bus or metro: its number, the next stop and what the card was charged.", "Otobüste, metroda: numarası, sonraki durak ve karttan çekilen ücret."),
-        tr("A tap opens a place, holding a stop or a name shows the way.", "Dokununca yer açılıyor, durağa ya da ada basılı tutunca yol."),
-        tr("The voice has its own language.", "Seslendirmenin kendi dili var."),
-        tr("Street game: opens sooner, in a process and memory of its own.", "Sokak oyunu: daha çabuk açılıyor, kendi süreci ve belleği var."),
-        tr("Street game: missions on foot, friends who talk, passers-by to ask.", "Sokak oyunu: yürüyerek görevler, konuşan arkadaşlar, yol sorulan insanlar."),
+        tr("The location button looks again when the place is old.", "Konum eskiyse düğme yeniden arıyor."),
+        tr("Street game: a bazaar and couriers in Değirmenaltı, a real faculty of medicine.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler, gerçek bir tıp fakültesi."),
+        tr("Street game: a corner for Ferhan Şensoy in the theatre of 1885.", "Sokak oyunu: Ses Tiyatrosu 1885'te Ferhan Şensoy köşesi."),
+        tr("Street game: cash machines, fountains, steps, fuller shops.", "Sokak oyunu: ATM'ler, çeşmeler, merdivenler, dolu dükkânlar."),
     )),
-    Triple("search", tr("Circle to Search", "Çevrele ve ara"), listOf(
-        tr("Opens more surely when the system refuses a screenshot.", "Sistem ekran görüntüsünü reddedince de açılıyor."),
-        tr("Results appear as each source answers.", "Sonuçlar geldikçe görünüyor."),
+    Triple("camera", tr("Camera", "Kamera"), listOf(
+        tr("Front camera: a soft light that grows with the dark.", "Ön kamera: karanlığa göre artan yumuşak ışık."),
+        tr("A black screen while a video is recorded.", "Video çekilirken siyah ekran."),
+        tr("Lighter on the processor.", "İşlemciyi daha az yoruyor."),
     )),
-    Triple("clock", tr("Clock", "Saat"), listOf(
-        tr("One alarm can ring at any interval between two times and say its label.", "Tek alarm iki saat arasında istediğin aralıkla çalıp etiketini okuyor."),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("Far fewer right words are changed.", "Doğru yazılan kelimeler çok daha az değişiyor."),
     )),
-    Triple("delete", "Debloat", listOf(
-        tr("Right sizes, left-over data too.", "Doğru boyutlar, kalan veriler de."),
-        tr("The factory version asks first and says what it frees.", "Fabrika sürümü önce soruyor, ne kadar boşalacağını söylüyor."),
+    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
+        tr("Merging albums takes effect at once.", "Albüm birleştirme hemen görünüyor."),
+        tr("Smart search is on by itself.", "Akıllı arama kendiliğinden açık."),
+    )),
+    Triple("bolt", tr("Routines", "Rutinler"), listOf(
+        tr("Alarm ranges, root, server and Pulse AI steps.", "Alarm aralığı, root, sunucu ve Pulse AI adımları."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("New folder in the place picker.", "Yer seçicide yeni klasör."),
+        tr("APKs of system apps and the SD card open safely.", "Sistem uygulaması ve SD kart APK'ları sorunsuz açılıyor."),
+    )),
+    Triple("convert", tr("Converter", "Dönüştürücü"), listOf(
+        tr("Quality, size and a large preview.", "Kalite, boyut ve büyük önizleme."),
     )),
 )
 

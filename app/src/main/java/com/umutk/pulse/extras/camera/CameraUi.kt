@@ -401,9 +401,13 @@ internal class CamSight {
     fun clear() { page = null; box = null; best = null; tracker = null }
 }
 
+/** The small pictures of the preview are taken into the same few bitmaps again and again, or the phone is busy throwing them away for as long as the camera is open. */
+private class CamCups { private val l = arrayOfNulls<Bitmap>(12)
+    fun of(v: TextureView, i: Int, w: Int, h: Int): Bitmap? { if (!v.isAvailable) return null; val b = l[i]?.takeIf { it.width == w && it.height == h && !it.isRecycled } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { l[i] = it }; return v.getBitmap(b) } }
+
 @Composable
 internal fun CamWatch(x: CamX, s: CamSight, e: CameraEngine, view: () -> TextureView?, mode: CamMode, front: Boolean, idle: Boolean, recording: Boolean, palm: () -> Unit) {
-    val hand by rememberUpdatedState(palm)
+    val hand by rememberUpdatedState(palm); val cups = remember { CamCups() }
     val photo = mode == CamMode.PHOTO
     val codes = x.codes && idle && (photo || mode == CamMode.PRO) && !front; val pages = x.docs && idle && photo && !front; val hands = x.palm && idle && front && !mode.video
     val framing = x.framing && mode == CamMode.VIDEO; val guide = x.guide && idle && photo; val smart = x.smart && idle && photo
@@ -413,7 +417,7 @@ internal fun CamWatch(x: CamX, s: CamSight, e: CameraEngine, view: () -> Texture
     LaunchedEffect(framing, front, mode) { if (!framing) return@LaunchedEffect
         var f = android.graphics.RectF(0f, 0f, 1f, 1f)
         try { while (isActive) {
-            delay(350); val b = view()?.getBitmap(240, 426) ?: continue
+            delay(350); val b = view()?.let { cups.of(it, 0, 240, 426) } ?: continue
             val all = withContext(Dispatchers.Default) { faces(b) }
             // everybody, with room around them; nobody: slowly back to all of it
             val want = if (all.isEmpty()) android.graphics.RectF(0f, 0f, 1f, 1f) else {
@@ -429,7 +433,7 @@ internal fun CamWatch(x: CamX, s: CamSight, e: CameraEngine, view: () -> Texture
     LaunchedEffect(s.tracker) { val t = s.tracker ?: return@LaunchedEffect
         var n = 0
         while (isActive) {
-            val b = view()?.let { it.getBitmap(108, (108f * it.height / it.width.coerceAtLeast(1)).toInt().coerceIn(80, 240)) }
+            val b = view()?.let { cups.of(it, 1, 108, (108f * it.height / it.width.coerceAtLeast(1)).toInt().coerceIn(80, 240)) }
             if (b != null) {
                 if (!withContext(Dispatchers.Default) { t.step(b) }) { s.tracker = null; s.box = null; e.follow(null); return@LaunchedEffect }
                 s.box = Offset(t.x, t.y)
@@ -446,12 +450,12 @@ internal fun CamWatch(x: CamX, s: CamSight, e: CameraEngine, view: () -> Texture
             val v = view() ?: continue; val ar = v.height.toFloat() / v.width.coerceAtLeast(1)
             if (smart) s.dark = e.autoIso.toDouble() * e.autoExp / 1e6 > 26_000
             if (codes && n % 2 == 0) {
-                val b = v.getBitmap(560, (560 * ar).toInt().coerceIn(300, 1200))
+                val b = cups.of(v, 3, 560, (560 * ar).toInt().coerceIn(300, 1200))
                 val t = b?.let { withContext(Dispatchers.Default) { CamCode.read(it) } }
                 if (t != null) { miss = 0; if (t != s.shut && s.code?.raw != t) s.code = CamCode.of(t) } else if (++miss > 8) { s.code = null; if (miss > 24) s.shut = "" }
             }
             if (pages && n % 3 == 0) {
-                val b = v.getBitmap(400, (400 * ar).toInt().coerceIn(400, 900))
+                val b = cups.of(v, 4, 400, (400 * ar).toInt().coerceIn(400, 900))
                 val q = b?.let { withContext(Dispatchers.Default) { runCatching { com.umutk.pulse.docScanCorners(it) }.getOrNull()?.let { c -> FloatArray(8) { i -> c[i] / if (i % 2 == 0) it.width else it.height } } } }
                     // a page fills a good part of the picture and is not the picture itself
                     ?.takeIf { c -> var a = 0f; for (i in 0..3) { val j = (i + 1) % 4; a += c[i * 2] * c[j * 2 + 1] - c[j * 2] * c[i * 2 + 1] }; abs(a) / 2 in .16f..0.93f && s.code == null }
@@ -460,11 +464,11 @@ internal fun CamWatch(x: CamX, s: CamSight, e: CameraEngine, view: () -> Texture
                 seen = q; s.page = if (still) q else if (q == null) null else s.page
             }
             if (hands && n % 2 == 0) {
-                val b = v.getBitmap(120, (120 * ar).toInt().coerceIn(80, 260))
+                val b = cups.of(v, 5, 120, (120 * ar).toInt().coerceIn(80, 260))
                 if (b != null && withContext(Dispatchers.Default) { CamPalm.seen(b) }) { if (++held == 2) hand() } else held = 0
             }
             if (guide && n % 3 == 1) {
-                val b = v.getBitmap(240, (240 * ar).toInt().coerceIn(160, 520))
+                val b = cups.of(v, 6, 240, (240 * ar).toInt().coerceIn(160, 520))
                 val f = b?.let { withContext(Dispatchers.Default) { faces(it) } }.orEmpty().maxByOrNull { it.second }
                 s.best = f?.let { (p, d) ->
                     val at = Offset(p.x / b!!.width, (p.y + d * .3f) / b.height)

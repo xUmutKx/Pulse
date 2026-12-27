@@ -91,8 +91,8 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     fun close() { closed = true }
     /** The channels and stations of this place. */ @Volatile var airs: StreetAirs? = null
     /** "arcade" or "cards" while the games lie open before one. */ var playing by mutableStateOf("")
-    /** What can be played here: at a machine all the games, seated in a tea house those of the table. */
-    private fun games(r: SRoom?): String { if (r == null) return ""; if (r.mesh.games?.any { hypot(it[0] - x, it[1] - y) < 1.15f } == true) return "arcade"; val d = door ?: return ""; if (sat == null || floor != 0 || d.kind != "cafe" && d.kind != "restaurant") return ""; if (tableOf !== d) { tableOf = d; table = StreetTrades.door(d).id in setOf("teahouse", "games", "chess", "hookah") }; return if (table) "cards" else "" }
+    /** What can be played here: at a machine all the games; in a tea house those of the table, seated or standing by somebody who sits there. */
+    private fun games(r: SRoom?): String { if (r == null) return ""; if (r.mesh.games?.any { hypot(it[0] - x, it[1] - y) < 1.15f } == true) return "arcade"; val d = door ?: return ""; if (floor != 0 || d.kind != "cafe" && d.kind != "restaurant" || sat == null && r.actors.none { it.pose == 1 && hypot(it.x - x, it.y - y) < 1.7f }) return ""; if (tableOf !== d) { tableOf = d; table = StreetTrades.door(d).id in setOf("teahouse", "games", "chess", "hookah") }; return if (table) "cards" else "" }
     private var tableOf: SDoor? = null; private var table = false
     /** The nearest television in the room before one's eyes, and how far. */
     private fun telly(r: SRoom?): Float { var b = 99f; for (s in r?.mesh?.screens ?: return b) { val d = hypot((s[0] + s[2]) / 2 - x, (s[1] + s[3]) / 2 - y); if (d < b) b = d }; return b }
