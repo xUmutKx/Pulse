@@ -191,7 +191,8 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             androidx.compose.animation.AnimatedVisibility(g.loading && !g.failed, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(900), targetScale = 1.25f)) { Opening(0f, strait(at)) }
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
+            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed && set.story.line != null && !phone && !shop) with(StreetStoryUi) { Scene(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
+            with(StreetStoryUi) { Title(g) }
             g.sight?.let { s -> Sight(s) }; g.price?.let { s -> Price(s, g::grab) }
             g.lesson?.let { l -> if (g.closet == 0 && !g.loading) key(l) { with(StreetLessonUi) { Said(g, set, l) } } }
             // what was just found or caught, for a few seconds
@@ -224,7 +225,7 @@ object StreetGame {
         // what the shop sells comes a moment after one is in it
         val wares by androidx.compose.runtime.produceState(false, g.indoors) { while (g.indoors) { value = StreetMarket.stock.keys.any { it in StreetMarket.here }; kotlinx.coroutines.delay(600) }; value = false }
         // ---- the street's name, the hour, the settings
-        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) { Radar(g); StreetThrillUi.Purse(g) }
+        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) { Radar(g); StreetThrillUi.Purse(g) }; StreetStoryUi.Aim(g)
             if (g.driving || g.riding || g.rolling) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
         if (!g.indoors) with(StreetThrillUi) { Over(g) }
         if (g.place.isNotEmpty() && (g.indoors || !StreetThrillUi.busy(g))) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +309,7 @@ object StreetGame {
                     if (th.stars > 0) for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "police") drawCircle(if (System.currentTimeMillis() / 260 % 2 == 0L) Color(0xFFFF4238) else Color(0xFF3F7DFF), 4.4.dp.toPx(), o(q.x, q.y)) }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); if (big) for (q in g.hire.left + w.hires) drawCircle(Color(0xFF35C98A), 3.2.dp.toPx(), o(q[0], q[1])); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
             // where one is wanted: on the edge when it is farther off than the little map shows
-            (g.hire.want ?: g.set.thrill.target() ?: g.set.errands.target(g))?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
+            (g.hire.want ?: g.set.thrill.target() ?: g.set.story.target(g) ?: g.set.errands.target(g))?.let { t -> val a = Math.toRadians(-g.yaw.toDouble()); var dx = (t[0] - g.x) * s; var dy = -(t[1] - g.y) * s; val l = hypot(dx, dy); val m = size.width / 2 - 7.dp.toPx(); if (l > m) { dx *= m / l; dy *= m / l }; val q = Offset(c.x + (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), c.y + (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat()); drawCircle(Color.White, 5.4.dp.toPx(), q); drawCircle(Color(0xFFFF7A1A), 4.dp.toPx(), q) }
             p.reset(); val r = 6.5.dp.toPx(); p.moveTo(c.x, c.y - r); p.lineTo(c.x + r * .72f, c.y + r * .8f); p.lineTo(c.x, c.y + r * .4f); p.lineTo(c.x - r * .72f, c.y + r * .8f); p.close(); drawPath(p, Color.White); if (!big) drawCircle(Color(0x66FFFFFF), size.width / 2 - 1.dp.toPx(), c, style = Stroke(1.5.dp.toPx())) } }
 
     /** What one line shows once it is opened. */

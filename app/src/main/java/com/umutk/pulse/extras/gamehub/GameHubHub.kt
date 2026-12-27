@@ -1030,6 +1030,8 @@ fun GameHubHub(onBack: () -> Unit) {
     var tileSize by remember { mutableStateOf(prefs(ctx).getInt("grid", 0)) }
     var showHidden by remember { mutableStateOf(showHiddenInLibrary(ctx)) }
     var selectOpen by remember { mutableStateOf(false) }
+    // the games that come as packs are fetched by themselves
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { WebRacks.fetch(ctx) } } }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { autoHideGames(ctx) }; ShelfSync.bump() }
     // the native shelf marks its first seconds as "being tried" too: a phone whose graphics driver took the app down goes back to the web shelf on the next start
     var nativeShelf by remember {
@@ -1324,6 +1326,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     }
                     ChoiceRow(pal, "photos", tr("Icons", "Simgeler"), listOf(0 to tr("Cover, else APK icon", "Kapak, yoksa APK simgesi"), 1 to tr("APK icon only", "Yalnız APK simgesi")), prefs(ctx).getInt("iconMode", 0)) { k -> prefs(ctx).edit().putInt("iconMode", k).apply(); page = page }
                     ChoiceRow(pal, "home", tr("Start page", "Açılış sayfası"), listOf(0 to tr("Home", "Ana sayfa"), 1 to tr("Library", "Kütüphane")), prefs(ctx).getInt("start", 1)) { k -> prefs(ctx).edit().putInt("start", k).apply(); page = page }
+                    PackRows(pal)
                     SectionTitle(pal, tr("In-game menu", "Oyun içi menü"))
                     var menuOn by remember { mutableStateOf(GameMenuService.enabled(ctx)) }
                     SettingRow(pal, tr("Show the menu over a game", "Oyunun üstünde menüyü göster"), menuOn, true, icon = "more") { on ->
@@ -2286,6 +2289,23 @@ private fun IconRow(pal: Pal, icon: String, label: String, value: String?, onCli
         if (value != null) Text(value, color = pal.sub, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.width(6.dp))
         FluentIcon("right", pal.sub, 14.dp)
+    }
+}
+
+/** The packs of games Game Hub fetches by itself: how far each is, and a tap fetches one that is missing or old. */
+@Composable
+private fun PackRows(pal: Pal) {
+    val ctx = LocalContext.current
+    val moving by com.umutk.pulse.extras.store.StoreInstaller.progress.collectAsState()
+    val rev by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
+    SectionTitle(pal, tr("Game packs", "Oyun paketleri"))
+    WebRacks.packs.forEach { m ->
+        val st = remember(rev, moving.containsKey(m.id)) { com.umutk.pulse.extras.store.StoreInstaller.state(ctx, m) }
+        val size = if (m.boyut >= 1_000_000) "%.1f MB".format(m.boyut / 1e6) else "${m.boyut / 1000} KB"
+        val done = st == com.umutk.pulse.extras.store.ModuleState.INSTALLED
+        IconRow(pal, if (done) "check" else "download", tr(m.adEn, m.adTr), moving[m.id]?.let { "%${(it * 100).toInt()}" } ?: if (done) tr("Installed", "Kurulu") else size) {
+            if (!done && st != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) com.umutk.pulse.extras.store.StoreInstaller.download(ctx, m)
+        }
     }
 }
 

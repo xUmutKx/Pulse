@@ -47,7 +47,7 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     init { // whoever never chose anybody gets the new first one
         if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; if (!sp.contains("sg_folk") && wear.doll != null) { who = FIRST; wear = START }; sp.edit().putBoolean("sg_new", true).putInt("sg_folk", folk).apply() }
     val body get() = StreetBeasts.of(beast)
-    /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp); /** What makes a game of it. */ val thrill = StreetThrill(sp)
+    /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp); /** What makes a game of it. */ val thrill = StreetThrill(sp); /** The story one may live through. */ val story = StreetStory(sp)
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }
     /** How far one sees, in metres; the weather can bring it nearer. */
     @Volatile var far = sp.getFloat("sg_far", 700f)
@@ -225,7 +225,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun stand() { sat = null; pose = 0 }
     /** Which way one dances oneself, or -1: it goes on until one walks away. People near stop to watch, some join in. */
     @Volatile var groove = -1; private set
-    /** Whether they dance in this room; only there is there a button for it. */ val dancing get() = room?.event == StreetRooms.PARTY
+    /** Whether they dance in this room; only there is there a button for it. */ val dancing get() = room != null && (room?.event == StreetRooms.PARTY || set.story.dances)
     fun dance(k: Int) { groove = if (k < 0 || room == null && !stood || life.drive != null || life.ride != null || crew != null || flying || sunk > .1f || sea != null) -1 else k.coerceIn(0, 7); if (groove >= 0) { if (sat != null) stand(); goal = null; tackle?.let { reelIn() } } }
     private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
     fun getIn(c: SCar) { set.errands.took(this, c); thrill.took(this, c); c.drift = 0f; life.mine(c); driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }
@@ -350,7 +350,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         // a new piece of town once the edge comes near
         val w = world; if (w != null && w.rough && StreetWorld.late && r == null && came == null && !busy && stage.isEmpty()) { StreetWorld.late = false; load(w.cx, w.cy) }
         if (w != null && r == null && came == null && !busy && stage.isEmpty() && again <= 0f && hypot(x - w.cx, y - w.cy) > (if (car != null) 62f else if (life.ride != null || crew != null || roof != null) 68f else 75f)) { again = 3f; val on = car ?: life.ride?.car; val cr = crew?.craft ?: roof; val h = on?.head ?: cr?.head ?: head; val f = if (on != null) min(45f, abs(on.v) * 3f) else if (cr != null) min(60f, cr.v * 4f) else 12f; load(x + sn(h) * f, y + cs(h) * f) }
-        said -= dt; if (said <= 0f) { said = .1f; tell(run); if (groove >= 0) set.errands.dancing(.1f); set.errands.step(this, .1f, if (room != null) door else null, wheelLine != null && life.drive != null); while (set.errands.finished > 0) { set.errands.finished--; thrill.jobDone(this) } } }
+        said -= dt; if (said <= 0f) { said = .1f; tell(run); if (groove >= 0) set.errands.dancing(.1f); set.errands.step(this, .1f, if (room != null) door else null, wheelLine != null && life.drive != null); set.story.step(this, .1f, if (room != null) door else null); while (set.errands.finished > 0) { set.errands.finished--; thrill.jobDone(this) } } }
 
     /** Inside a vehicle of the others: one walks up and down in it, sits, and goes along. */
     /** How fast one goes by how far the stick is pushed, as a person does: a stroll, a brisk walk, a jog, and at the very edge a run that comes on within a second and a half. */
@@ -527,7 +527,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
             if (h.at[2] < .5f) for (d in 0..1) { val st = if (d == 0) h.stop else h.other; val (q, t) = h.way.soonest(d, st, f.clock); if (t > 34f + d * 14f && abs(h.place(q)) > h.train.half + 220f) h.way.hurry(q.k, (t - 22f - d * 14f).toDouble()) }
             val q = exit(h); val ready = townAt(q[0], q[1]); if (h.at[1] < StreetSub.back(h.kind) - 5.6f) { if (ready) { if (then == null) through { surface(h) } } else loading = true } else if (loading) loading = false }
         else { val t = r.track; val ahead = r.s + r.v * 14f; if (!t.sunk(r.s)) { t.at(r.s, there); val px = there[0]; val py = there[1]; val h0 = there[2]; if (townAt(px, py)) { x = px; y = py; f.step(x, y, 0f, null); f.crafts.firstOrNull { it.run === r && !it.sunk }?.let { c -> val seat = h.seat[0].toInt(); leaveHall(); crew = SAboard(c, h.at[0], h.at[1]).also { q -> q.seat = seat; c.out(q.at[0], q.at[1], there); q.was = there[2] }; yaw = wrap(yaw + h0 - (if (r.dir == 0) 0f else 180f)) } } } else if (!t.sunk(ahead)) { t.at(ahead, there); townAt(there[0], there[1]) } }
-        said -= dt; if (said <= 0f && hall === h) { said = .1f; tellBelow(h, f) } }
+        said -= dt; if (said <= 0f && hall === h) { said = .1f; tellBelow(h, f); set.story.step(this, .1f, null, true) } }
     private fun tellBelow(h: SHall, f: StreetFleet) { tick++; hourNow = hour(); val r = h.on; riding = r != null; driving = false; lift = 0; kind = kindOf(h.way); place = (h.way.ref + "  " + h.name).trim(); kmh = ((r?.v ?: 0f) * 3.6f).toInt(); act = if (h.seat[0] >= 0) "stand" else if (seatBelow(h) >= 0) "sit" else ""; act2 = if (r == null && h.at[2] > 3f && linesHere(h).size > 1) "line" else ""; leap = r != null && r.stop < 0 && r.eta > 22f
         if (r != null) { routeNames = h.way.dir(r.dir).names; routeAt = if (r.stop >= 0) r.stop else r.next; coming = emptyList() } else { if (routeNames.isNotEmpty()) routeNames = emptyList(); coming = (0..1).mapNotNull { d -> val st = if (d == 0) h.stop else h.other; if (st >= h.way.dir(d).stops.size - 1) null else h.way.dir(d).names.last() to soon(h.way.soonest(d, st, f.clock).second) } } }
 

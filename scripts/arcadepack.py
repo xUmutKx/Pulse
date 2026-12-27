@@ -2,6 +2,7 @@
 """Builds extras/packs/arcade.zip, the Arcade web games of Game Hub.
   arcadepack.py <games-folder>   one folder per game (its .html, art), covers in assets/arcade/<folder>.webp
   arcadepack.py --own            lays our own games (extras/src/arcade/<id>/) over the pack that is there
+  arcadepack.py --tables         extras/packs/tables.zip: only our card and tile games (small, there at once); its size goes in the "tables" entry
   arcadepack.py --zip <built>    only zips an already built folder (<id>/index.html, cover.jpg)
 Prints size and SHA-256: put them in the "arcade" entry of HdWalls.fallback (InlinePack.kt) and raise its version."""
 import base64, hashlib, io, os, re, shutil, sys, tempfile, zipfile
@@ -47,7 +48,9 @@ def build(src, dst):
         n += 1
     print(n, 'games', file=sys.stderr)
 
-def pack(src):
+TABLES = ('okey101', 'batak', 'pisti', 'yirmibir', 'lastspoon', 'tepsi')
+
+def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in files:
@@ -56,9 +59,12 @@ def pack(src):
     data = open(out, 'rb').read(); print(len(data), hashlib.sha256(data).hexdigest())
 
 if sys.argv[1] == '--zip': pack(sys.argv[2])
-elif sys.argv[1] == '--own':
-    src = os.path.join(root, 'extras', 'src', 'arcade')
-    t = tempfile.mkdtemp(); zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*'))
+elif sys.argv[1] in ('--own', '--tables'):
+    src = os.path.join(root, 'extras', 'src', 'arcade'); few = sys.argv[1] == '--tables'
+    t = tempfile.mkdtemp()
+    if few:
+        for d in TABLES: shutil.copytree(os.path.join(src, d), os.path.join(t, d))
+    else: zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*'))
     # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
     for d in os.listdir(src):
         p = os.path.join(t, d, 'index.html')
@@ -66,6 +72,6 @@ elif sys.argv[1] == '--own':
         s = open(p, encoding='utf-8').read()
         s = re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
         open(p, 'w', encoding='utf-8').write(s)
-    pack(t); shutil.rmtree(t)
+    pack(t, os.path.join(root, 'extras', 'packs', 'tables.zip') if few else out); shutil.rmtree(t)
 else:
     t = tempfile.mkdtemp(); build(sys.argv[1], t); pack(t); shutil.rmtree(t)

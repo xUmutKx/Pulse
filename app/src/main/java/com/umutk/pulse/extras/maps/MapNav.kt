@@ -62,7 +62,10 @@ class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = ""
           /** the stops ridden, in order (name, lat, lon): the voice says each one as the bus reaches it */
           val stopPts: List<Triple<String, Double, Double>> = emptyList(),
           /** a walk's own turns, in order ("" none known) */
-          val walk: List<RouteStep> = emptyList())
+          val walk: List<RouteStep> = emptyList()) {
+    /** What the ride costs when its timetable says so, who runs it and where its tickets are sold ("" not known); see [Fares]. */
+    internal var fare: RideFare? = null; internal var agency = ""; internal var tickets = ""
+}
 
 /**
  * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road

@@ -655,13 +655,10 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
     // two racks: the games on the phone, and the web games (the built-in Mega HTML games and the HTML games added in Boxshelf)
     // it opens on the rack of the game played last
-    var web by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(lastGame(ctx)?.let { isWebGame(it) } == true) }
-    val webGames = remember(web) {
-        if (!web) emptyList() else
-            (if (MegaGames.enabled(ctx)) MegaGames.LIST.filter { it.id !in MegaGames.removed(ctx) }.map { GameRow(MegaGames.PREFIX + it.id, it.name) } else emptyList()) +
-                runCatching { HtmlGames.list(ctx).map { GameRow(HtmlGames.PREFIX + it.id, it.name) } }.getOrDefault(emptyList())
-    }
-    val shownGames = (if (web) webGames.filter { query.isBlank() || it.name.contains(query, true) } else games).take(120)
+    var rack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(WebRacks.of(lastGame(ctx))) }
+    val web = rack != WebRacks.PHONE
+    val webGames by WebRacks.of(rack)
+    val shownGames = (if (web) webGames.filter { query.isBlank() || it.name.contains(query, true) } else games).take(if (web) 240 else 120)
     val listKey = shownGames.map { it.pkg }
     val list = remember(listKey) { shownGames }
     // the games with no cover are looked for in the background, once
@@ -690,7 +687,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
             // the covers around the case the rack opens on are read first (they are the ones on the screen), and they are handed over as soon as the first two groups are in:
             // the covers used to come only at the very end of the search, so a long shelf showed blotches for a long time
             val n0 = list.size
-            val startAt = (lastGame(ctx, web)?.let { p -> list.indexOfFirst { it.pkg == p } }?.takeIf { it >= 0 } ?: prefs(ctx).getInt(if (web) "cdrackAtWeb" else "cdrackAt", 0)).let { if (n0 > 0) ((it % n0) + n0) % n0 else 0 }
+            val startAt = (lastGame(ctx, web)?.let { p -> list.indexOfFirst { it.pkg == p } }?.takeIf { it >= 0 } ?: prefs(ctx).getInt(if (rack == WebRacks.BUILT) "cdrackAtWeb" else if (web) "cdrackAt$rack" else "cdrackAt", 0)).let { if (n0 > 0) ((it % n0) + n0) % n0 else 0 }
             fun ring(i: Int) = minOf(((i - startAt) % n0 + n0) % n0, ((startAt - i) % n0 + n0) % n0)
             val todo = list.withIndex().filter { (_, g) -> !CdArt.cache.containsKey(g.pkg) || g.pkg in CdArt.fallback }.sortedBy { ring(it.index) }.map { it.value }
             var groups = 0
@@ -730,7 +727,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // back on the shelf (from a game, the settings, another page or a new start) it is where it was left, not at the start
     // each rack (games, web games) opens on its game played last, else where it was left
     val restored = remember(web) { mutableStateOf(false) }
-    val atKey = if (web) "cdrackAtWeb" else "cdrackAt"
+    val atKey = if (rack == WebRacks.BUILT) "cdrackAtWeb" else if (web) "cdrackAt$rack" else "cdrackAt"
     androidx.compose.runtime.LaunchedEffect(loaded.size, web) {
         if (restored.value || loaded.isEmpty()) return@LaunchedEffect
         if (loaded.none { isWebGame(it.first.pkg) == web }) return@LaunchedEffect
@@ -791,12 +788,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 Text("${looked.intValue} / ${list.size}", color = pal.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
             }
             // the two racks: the games on the phone and the web games
-            if (!state.inspecting) Row(Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF))) {
-                listOf(false to tr("Games", "Oyunlar"), true to tr("Web games", "Web oyunları")).forEach { (w, label) ->
-                    Text(label, color = if (web == w) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                        .background(if (web == w) Color.White else Color.Transparent).clickable { web = w }.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            }
+            if (!state.inspecting) WebRacks.Switch(rack, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 12.dp, end = 12.dp)) { rack = it }
             val curPair = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))
             val cur = curPair?.first
             // (no second disc or console over the open case: the disc stays in its own case)

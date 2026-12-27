@@ -86,9 +86,10 @@ internal fun ColumnScope.TripSheet(r: Route?, busy: Boolean, leaveAt: Calendar?,
         itemsIndexed(all) { i, c ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (c === r) T.accent.copy(alpha = .16f) else ink.copy(alpha = .06f))) {
                 TripRow(c, marks.getOrNull(i).orEmpty(), c === r, open === c, ink, zone) { if (c !== r) pick(c); open = if (open === c && all.size > 1) null else c }
-                if (open === c) Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 10.dp)) { TripSteps(c, ink) }
+                if (open === c) Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 10.dp)) { FareBlock(c, ink); TripSteps(c, ink) }
             }
         }
+        if (all.isNotEmpty()) item("fares") { FareSetting(ink) }
     }
 }
 
@@ -107,7 +108,7 @@ private fun TripRow(c: Route, best: Set<String>, on: Boolean, open: Boolean, ink
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (c.leaves > 0) Text(day(c.leaves, zone) + (if (c.about) "~" else "") + c.clock(c.leaves) + " – " + c.clock(c.arrives), color = soft, fontSize = 13.sp, maxLines = 1)
             Spacer(Modifier.width(12.dp)); MapGlyph("walk", soft, 15.dp); Spacer(Modifier.width(3.dp)); Text(MapNav.timeText(walk), color = soft, fontSize = 13.sp, maxLines = 1)
-            Spacer(Modifier.weight(1f)); PIcon(if (open) "up" else "down", ink.copy(alpha = .55f), 15.dp)
+            FareTag(c, ink); Spacer(Modifier.weight(1f)); PIcon(if (open) "up" else "down", ink.copy(alpha = .55f), 15.dp)
         }
         if (best.isNotEmpty()) Text(best.joinToString(" · ") { when (it) { "fast" -> tr("Fastest", "En hızlı"); "direct" -> tr("Fewest changes", "En az aktarma"); else -> tr("Least walking", "En az yürüme") } }, color = T.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }

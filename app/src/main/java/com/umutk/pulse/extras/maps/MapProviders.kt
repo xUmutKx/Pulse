@@ -328,7 +328,7 @@ object MapProviders {
             body.put("transitPreferences", JSONObject().put("routingPreference", "LESS_WALKING"))
             val o = JSONObject(http("https://routes.googleapis.com/directions/v2:computeRoutes", body.toString(), mapOf(
                 "X-Goog-Api-Key" to MapKeys.of("google"),
-                "X-Goog-FieldMask" to "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.travelMode," +
+                "X-Goog-FieldMask" to "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.transitFare,routes.legs.steps.travelMode," +
                     "routes.legs.steps.staticDuration,routes.legs.steps.distanceMeters,routes.legs.steps.polyline.encodedPolyline," +
                     "routes.legs.steps.startLocation,routes.legs.steps.transitDetails")))
             val a = o.optJSONArray("routes") ?: return@runCatching emptyList<Route>()
@@ -396,6 +396,9 @@ object MapProviders {
                 c.first()[1], c.first()[0], "turn", "", leg = legs.size - 1)
         }
         if (legs.none { it.mode != "walk" }) return null
+        // the whole trip's price, where the agencies tell Google theirs
+        r.optJSONObject("travelAdvisory")?.optJSONObject("transitFare")?.let { m -> val v = (m.optString("units").toDoubleOrNull() ?: 0.0) + m.optLong("nanos") / 1e9
+            if (v > 0.0) legs.first { it.mode != "walk" }.fare = RideFare(v, null, null, m.optString("currencyCode"), "Google", "", whole = true) }
         val after = walkS
         if (walkC.size >= 2) { steps += RouteStep(tr("Walk ${MapNav.timeText(walkS)}", "${MapNav.timeText(walkS)} yürü"), walkC.first()[1], walkC.first()[0], "turn", "", leg = legs.size); flushWalk("") }
         val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)

@@ -325,22 +325,25 @@ class HtmlGameActivity : Activity() {
 internal object ArcadePack {
     const val ID = "arcade"
     private const val P = "arc"
-    private var asked = false
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
-    fun dir(c: Context, id: String) = File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), id.removePrefix(P))
+    fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
+    /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
+    private val TABLES = listOf("okey101", "batak", "pisti", "yirmibir", "lastspoon", "tepsi")
+    fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }
     @Volatile private var cache: Pair<Long, List<HtmlGames.Item>>? = null
     fun games(c: Context): List<HtmlGames.Item> {
-        ensure(c)
+        ensure(c); ensure(c, TABLE)
+        val small = com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE)
         val base = com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID)
-        val stamp = base.lastModified()
-        val all = cache?.takeIf { it.first == stamp }?.second ?: (base.listFiles()?.filter { File(it, "index.html").isFile }?.sortedBy { it.name }?.map { d ->
+        val stamp = base.lastModified() * 31 + small.lastModified()
+        val all = cache?.takeIf { it.first == stamp }?.second ?: ((TABLES.map { dir(c, P + it) } + (base.listFiles()?.sortedBy { it.name }?.filter { it.name !in TABLES } ?: emptyList())).filter { File(it, "index.html").isFile }.map { d ->
             val text = runCatching { File(d, "index.html").bufferedReader().use { r -> CharArray(4000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } } }.getOrDefault("")
             val title = Regex("<title[^>]*>([^<]{1,80})</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
             val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
             HtmlGames.Item(P + d.name, title ?: d.name.replaceFirstChar { it.uppercase() }, desc)
-        } ?: emptyList()).also { cache = stamp to it }
+        }).also { cache = stamp to it }
         val h = hidden(c)
         return all.filter { it.id !in h }
     }
@@ -353,19 +356,19 @@ internal object ArcadePack {
         val app = c.applicationContext
         Thread { try { miss.forEach { runCatching { HtmlGames.makeCover(app, it.id, it.name, it.desc) } } } finally { drawing = false } }.start()
     }
-    fun current(c: Context): Boolean {
-        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return true
+    fun current(c: Context, pack: String = ID): Boolean {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(pack) ?: return true
         val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return false
         return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
     }
-    @Volatile private var askedAt = 0L
+    private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Downloads the pack when it is not there (or is older); a download that failed (a 403 from one of the hosts) is tried again a minute later, so the Arcade shelf never stays empty for the whole run. */
-    fun ensure(c: Context) {
-        if (current(c)) return
+    fun ensure(c: Context, pack: String = ID) {
+        if (current(c, pack)) return
         val now = System.currentTimeMillis()
-        if (asked && now - askedAt < 60_000L) return
-        asked = true; askedAt = now
-        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
+        if (now - (asked[pack] ?: 0L) < 60_000L) return
+        asked[pack] = now
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(pack) ?: return
         if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) runCatching { com.umutk.pulse.extras.store.StoreInstaller.download(c.applicationContext, m) }
     }
 }

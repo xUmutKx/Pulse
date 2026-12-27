@@ -370,6 +370,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Street game: real bus lines that never leap, and a bag to eat and dress from.", "Sokak oyunu: ışınlanmayan gerçek otobüs hatları; yiyip giyinebileceğin bir çanta."),
         tr("Dark map with black ground and hills, clearer bus signs.", "Koyu haritada siyah zemin ve tepeler, daha açık otobüs işaretleri."),
         tr("Approximate location is off until you switch it on.", "Yaklaşık konum sen açana kadar kapalı."),
+        tr("Street game: long stories by country, begun from the telephone if you like.", "Sokak oyunu: ülkeye göre uzun hikâyeler; istersen telefondan başlat."),
+    )),
+    Triple("games", "Game Hub", listOf(
+        tr("All added games show again, on racks of their own.", "Eklenen oyunların hepsi yeniden görünüyor, her tür kendi rafında."),
+        tr("A Table rack: 101 Okey, Batak, Pişti, Twenty-One, Last Spoon, Steady Tray.", "Masa rafı: 101 Okey, Batak, Pişti, Yirmi Bir, Son Kaşık, Tepsi."),
+        tr("Game packs arrive by themselves.", "Oyun paketleri kendiliğinden iniyor."),
     )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("WhatsApp photos run in the background with a progress notice.", "WhatsApp fotoğrafları arka planda, ilerleme bildirimiyle çalışıyor."),

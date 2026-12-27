@@ -55,13 +55,15 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     private fun readHomes(): List<SHome> = runCatching { val a = JSONArray(sp.getString("sg_homes", "[]")); List(a.length()) { i -> a.getJSONObject(i).let { SHome(it.getDouble("a"), it.getDouble("o"), it.getString("n"), it.getInt("p")) } } }.getOrDefault(emptyList())
 
     private fun note(who: String, text: String, mine: Boolean = false) { notes = (notes + SNote(who, text, mine, System.currentTimeMillis())).takeLast(90); if (!mine) unread++; save() }
+    /** Somebody of the story writes. */ fun write(who: String, text: String) = note(who, text)
+    /** So many things were bought since the game began. */ @Volatile var bought = 0; private set
     fun seen() { if (unread != 0) { unread = 0; save() } }
     fun hush() { quiet = !quiet; save() }
     fun hold(id: String) { held = if (held == id) "" else id; save() }
     fun buy(t: STool): Boolean { if (t.id in bag) { hold(t.id); return true }; if (money < t.price) return false; money -= t.price; bag = bag + t.id; held = t.id; save(); return true }
     /** What was bought in the shops, the newest first: its name and what it cost. */
     var things by mutableStateOf((sp.getString("sg_things", "") ?: "").split('\n').filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }); private set
-    fun take(name: String, price: Int): Boolean { if (money < price) return false; money -= price; things = (listOf(name.replace('\t', ' ').replace('\n', ' ') to "₺%,d".format(price)) + things).take(120); sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply(); save(); return true }
+    fun take(name: String, price: Int): Boolean { if (money < price) return false; money -= price; bought++; things = (listOf(name.replace('\t', ' ').replace('\n', ' ') to "₺%,d".format(price)) + things).take(120); sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply(); save(); return true }
     /** What the things are good for. */ val sack = StreetBag(sp)
     /** What stands in the player's houses. */ val rooms = SHouse(sp)
     private fun keepThings() = sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply()

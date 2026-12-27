@@ -181,10 +181,10 @@ object Pharmacy {
         }.filter { it.name.isNotBlank() }
     }
 
-    private fun slug(prov: String) = fold(prov).replace(Regex("[^a-z0-9]+"), "-").trim('-')
+    internal fun slug(prov: String) = fold(prov).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     /** Country code and province of a point: the phone's own geocoder, then Nominatim, then (in Turkey) the nearest province seat. */
-    private fun province(c: Context, lat: Double, lon: Double): Pair<String, String> {
+    internal fun province(c: Context, lat: Double, lon: Double): Pair<String, String> {
         val clean = { s: String? -> s.orEmpty().replace(Regex("(?i)(\\s+(ili|il)|\\s*province)$"), "").trim() }
         runCatching {
             @Suppress("DEPRECATION")

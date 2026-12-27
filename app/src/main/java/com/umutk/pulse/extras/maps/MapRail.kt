@@ -813,13 +813,13 @@ object Transitous {
     suspend fun plan(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, walk: Int = 0): List<Route> = withContext(Dispatchers.IO) {
         // [walk]: seconds on foot to the first stop and from the last at most; without a word of it ten minutes first, the planner's own measure when that finds nothing
         if (walk == 0) return@withContext plan(fLat, fLon, tLat, tLon, at, TripRank.WALK).ifEmpty { plan(fLat, fLon, tLat, tLon, at, 1500) }
-        var u = "$BASE/api/v1/plan?fromPlace=$fLat,$fLon&toPlace=$tLat,$tLon&numItineraries=12&maxPreTransitTime=$walk&maxPostTransitTime=$walk"
+        var u = "$BASE/api/v1/plan?fromPlace=$fLat,$fLon&toPlace=$tLat,$tLon&numItineraries=12&maxPreTransitTime=$walk&maxPostTransitTime=$walk&withFares=true"
         if (at != null) u += "&time=" + iso(at)
         val its = JSONObject(get(u)).optJSONArray("itineraries") ?: return@withContext emptyList()
         val out = ArrayList<Route>()
         for (k in 0 until its.length()) {
             val it = its.getJSONObject(k); val la = it.optJSONArray("legs") ?: continue
-            val legs = ArrayList<Leg>(); val said = ArrayList<Pair<Int, RouteStep>>()
+            val legs = ArrayList<Leg>(); val said = ArrayList<Pair<Int, RouteStep>>(); val rides = ArrayList<Pair<Int, Leg>>()
             // the clock on the wall there, not the phone's: a trip abroad is planned from home too
             val zone = (0 until la.length()).firstNotNullOfOrNull { q -> la.optJSONObject(q)?.optJSONObject("from")?.optString("tz")?.takeIf { it.isNotBlank() } }?.let { TimeZone.getTimeZone(it) }?.also { TripZone.keep(fLat, fLon, it) } ?: TripZone.at(fLat, fLon)
             fun hm(c: Calendar?) = c?.let { x -> x.timeZone = zone; "%02d:%02d".format(x.get(Calendar.HOUR_OF_DAY), x.get(Calendar.MINUTE)) } ?: ""
@@ -849,11 +849,13 @@ object Transitous {
                 legs += Leg(kd, coords, label, fromN, toN, dur, col, hm(st), hm(en), head, stops, listOf(Triple(fromN, from.optDouble("lat"), from.optDouble("lon"))) +
                     (l.optJSONArray("intermediateStops")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> Triple(s.optString("name"), s.optDouble("lat"), s.optDouble("lon")) } } }.orEmpty()) +
                     Triple(toN, to.optDouble("lat"), to.optDouble("lon")))
+                rides += q to legs.last()
                 val name = IstRail.lineText(kd, label)
                 said += (legs.size - 1) to RouteStep(hm(st) + " · " + NavVoice.t("Take $name" + (if (head.isNotBlank()) " towards $head" else "") + "; get off at $toN",
                     "$name'a bin" + (if (head.isNotBlank()) " ($head yönü)" else "") + "; $toN'de in"), coords.first()[1], coords.first()[0], "turn", "", 0, "", legs.size - 1)
             }
             if (legs.none { it.mode != "walk" }) continue
+            Fares.read(it, rides)
             val begin = parse(it.optString("startTime")) ?: continue; val end = parse(it.optString("endTime")) ?: continue
             out += IstRail.assemble(legs, said, hm(end), tLat, tLon, 0.0).timed(begin.timeInMillis, end.timeInMillis, zone, false)
         }

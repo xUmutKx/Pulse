@@ -1437,6 +1437,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         })
                     }
                 }
+                FareRows(ink)
             }
         }
 
