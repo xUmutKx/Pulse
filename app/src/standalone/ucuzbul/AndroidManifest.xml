@@ -128,6 +128,7 @@
         <activity android:name="com.umutk.pulse.extras.ai.AiBubbleActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.ai.AiFloatChatActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CameraActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.StreetActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.MapsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.KeyboardSettingsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.routine.RoTap" tools:node="remove" />

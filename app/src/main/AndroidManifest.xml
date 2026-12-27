@@ -3049,6 +3049,9 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The street game over the map: a process of its own, so all of a process's memory is the game's -->
+        <activity android:name=".StreetActivity" android:process=":street" android:exported="false" android:launchMode="singleTop" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.maps"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density" />
         <!-- Maps as the phone's map app: geo:, navigation and map links. A process and a task of its own: a heavy map neither slows Pulse nor takes it down -->
         <activity android:name=".MapsActivity" android:process=":maps" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.maps"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">

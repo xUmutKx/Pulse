@@ -103,4 +103,5 @@ public class GLES20 {
  public static void glBufferData(int t,int n,Buffer b,int u){ G.rec("glBufferData",t,n,G.blob(b,n),u); }
  public static void glBufferSubData(int t,int o,int n,Buffer b){ G.rec("glBufferSubData",t,o,n,G.blob(b,n)); }
  public static void glTexImage2D(int a,int b,int c,int w,int h,int d,int e,int f,Buffer x){ G.rec("glTexImage2D",w,h,x==null?-1:G.blob(x,w*h*4)); }
+ public static final int GL_EXTENSIONS=7939, GL_DEPTH_COMPONENT=6402, GL_UNSIGNED_INT=5125; public static String glGetString(int a){ return ""; }
 }

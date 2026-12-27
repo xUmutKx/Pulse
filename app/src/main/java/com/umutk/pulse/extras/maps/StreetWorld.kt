@@ -68,6 +68,7 @@ internal class SCanal(val p: FloatArray, val w: Float, val wild: Boolean)
 internal class SWorld(val ground: SMesh, val pools: SMesh, val solid: SMesh, val chunks: List<SChunk>, val far: SMesh, val walls: SWalls, val buildings: List<SBuilding>, val doors: List<SDoor>, val roads: List<SRoad>, val parked: List<SParked>,
     val signs: List<SSign>, val stops: List<SStop>, val seats: List<SSpot>, val posts: List<SSpot>, val cx: Float, val cy: Float, val sea: Boolean, val rough: Boolean, val water: List<FloatArray> = emptyList(), val canals: List<SCanal> = emptyList(),
     val hills: SHills = SHills.NONE, val squares: List<SChunk> = emptyList(), val horizon: SMesh = SMesh(8), val plants: FloatArray = FloatArray(0), val soil: SLay? = null, val fields: SFields? = null, val signals: List<FloatArray> = emptyList(), val zebras: List<FloatArray> = emptyList(), val beacons: List<FloatArray> = emptyList(), val glow: ByteArray? = null, /** 1 where there is water one can fall into. */ val sea0: SLay? = null, /** The roads that go over other roads. */ val decks: SFlyovers = SFlyovers.NONE) {
+    /** Only the quick first piece: all of it is on its way. */ var part = false
     fun wet(x: Float, y: Float) = sea0?.at(x, y) == 1
     /** A brook one wades through. */
     fun brook(x: Float, y: Float) = sea0?.at(x, y) == 2
@@ -159,6 +160,7 @@ internal object StreetWorld {
 
     /** The full map of a place came after the town had to be built without it. */
     /** Little memory to be had: the small things only stand nearer by, the town is seen less far. */
+    /** How much of the usual reach the quick first piece has. */ private const val PART = .5f
     @Volatile var tight = Runtime.getRuntime().maxMemory() < 300L shl 20
     @Volatile var late = false
     // The full map is asked in fixed pieces of about 670 m, each once: whatever way one walks, the same piece gives the same town.
@@ -218,13 +220,13 @@ internal object StreetWorld {
     // ------------------------------------------------------------ building the street
 
     /** The street round [cx0],[cy0] (metres from the start point), seen as far as [far] says; throws when neither map answers. Blocking. */
-    fun load(dir: File?, lat0: Double, lon0: Double, cx0: Float, cy0: Float, first: Boolean = false, far: Int = 1): SWorld {
+    fun load(dir: File?, lat0: Double, lon0: Double, cx0: Float, cy0: Float, first: Boolean = false, far: Int = 1, /** Only what is right round the point, for the quickest start; the caller asks for all of it next. */ part: Boolean = false): SWorld {
         val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; val cx = Math.round(cx0 / 40f) * 40f; val cy = Math.round(cy0 / 40f) * 40f; val lat = lat0 + cy / ky; val lon = lon0 + cx / kx
         // everything is asked at once; the first town waits a little for the slow map, later ones are asked for long before they are needed
-        val need = around(lat, lon, kx, ky, SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (first) 6500L else 10_000L)
+        val need = around(lat, lon, kx, ky, if (part) SView.REACH * PART.toDouble() else SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (part) 4000L else if (first) 6500L else 10_000L)
         val lie = java.util.concurrent.FutureTask { SRelief.of(dir, lat0, lon0).also { it.net(cx, cy) } }; Thread(lie, "street-lie").start()
         val waits = if (dir == null) emptyList() else need.mapNotNull { (i, j) -> val f = file(dir, i, j); if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP) null else fetch(dir, i, j) to f.exists() }
-        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, SView.town[far.coerceIn(0, if (tight) 1 else 5)].toDouble().coerceAtLeast(700.0), if (first) 10_000L else 20_000L) }.getOrNull() }
+        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, if (part) 420.0 else SView.town[far.coerceIn(0, if (tight) 1 else 5)].toDouble().coerceAtLeast(700.0), if (part) 7_000L else if (first) 10_000L else 20_000L) }.getOrNull() }
         for ((w, old) in waits) if (w != null && !old) runCatching { w.get(max(1L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) }
         late = false; missing = if (dir == null) emptySet() else need.map { file(dir, it.first, it.second) }.filter { !it.exists() }.map { it.path }.toSet(); val got = need.map { (i, j) -> dir?.let { piece(it, i, j, kx, ky, lat0, lon0) } }; val rough = got.any { it == null }
         val wide = city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(); if (got.all { it == null } && wide.isEmpty()) throw java.io.IOException("no map")
@@ -233,7 +235,7 @@ internal object StreetWorld {
         if (rough) { val gone = need.indices.filter { got[it] == null }.map { need[it] }.toSet(); for (t in wide) { val i = floor((lat0 + t.p[1] / ky) / CLAT).toInt(); val j = floor((lon0 + t.p[0] / kx) / CLON).toInt(); if (i to j in gone) things += t } }
         // what lies round about is fetched quietly, so the next piece is there before one arrives
         if (dir != null) { trim(dir); for ((i, j) in around(lat, lon, kx, ky, SView.REACH + 420.0)) if (!file(dir, i, j).exists()) fetch(dir, i, j) }
-        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), SView.town[far.coerceIn(0, if (tight) 1 else 5)], city?.whole == true)
+        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(if (part) 4 else 9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), if (part) SView.town[0] else SView.town[far.coerceIn(0, if (tight) 1 else 5)], city?.whole == true, part).also { it.part = part }
     }
     /** The same from given texts, for trying it out. */
     fun of(osm: String, city: CityTiles.City?, lat0: Double, lon0: Double): SWorld { val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; return build(json(kx, ky, lat0, lon0, osm), city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(), false, 0f, 0f, lat0, lon0, SRelief(null, lat0, lon0), 620f) }
@@ -241,7 +243,7 @@ internal object StreetWorld {
     /** What a place is used for, square by square. */
     private object Z { const val OPEN = 0; const val TOWN = 1; const val WOOD = 2; const val PARK = 3; const val GRASS = 4; const val ROWS = 5; const val GRAVES = 6; const val SPORT = 7; const val WORK = 8; const val WATER = 9; const val BEACH = 10; const val SCRUB = 11; const val CARS = 12; const val FARM = 14; const val SITE = 15; const val YARD = 16 }
 
-    private fun build(things: List<Thing>, wide: List<Thing>, rough: Boolean, cx: Float, cy: Float, lat0: Double, lon0: Double, relief: SRelief, seen: Float, /** Whether every tile of the town came. */ whole: Boolean = true): SWorld {
+    private fun build(things: List<Thing>, wide: List<Thing>, rough: Boolean, cx: Float, cy: Float, lat0: Double, lon0: Double, relief: SRelief, seen: Float, /** Whether every tile of the town came. */ whole: Boolean = true, part: Boolean = false): SWorld {
         fumes = ArrayList(); peoples = ArrayList(); zone = mix((lat0 * 50).toInt(), (lon0 * 50).toInt()) % 1000; val ground = SMesh(1 shl 15); val pools = SMesh(); val aprons = SMesh(); val far = SMesh(1 shl 15); val walls = SWalls(); val parked = ArrayList<SParked>(); val signs = ArrayList<SSign>(); val stops = ArrayList<SStop>(); val seats = ArrayList<SSpot>(); val signals = ArrayList<FloatArray>(); val zebras = ArrayList<FloatArray>(); val beacons = ArrayList<FloatArray>()
         val fields = SFields(lat0, lon0); val hills = relief.net(cx, cy); val near = SView.REACH; val fine = SView.FINE + 105f
         val tiers = Array(5) { LinkedHashMap<Long, SMesh>() }; fun cell(t: Int, x: Float, y: Float) = tiers[t].getOrPut((floor(x / 40).toLong() shl 32) xor (floor(y / 40).toLong() and 0xffffffffL)) { SMesh(1 shl 9) }
@@ -249,7 +251,7 @@ internal object StreetWorld {
         fun solid(x: Float, y: Float) = cell(1, x, y)
         fun tall(x: Float, y: Float) = cell(0, x, y)
         fun small(x: Float, y: Float) = cell(2, x, y)
-        val near9 = if (tight) .72f else 1f; fun close(x: Float, y: Float, r: Float) = hypot(x - cx, y - cy) < r * near9
+        val near9 = if (part) PART else if (tight) .72f else 1f; fun close(x: Float, y: Float, r: Float) = hypot(x - cx, y - cy) < r * near9
         val soil = SLay(cx, cy, 2f, 256); val full = SLay(cx, cy, 2f, 256); val use = SLay(cx, cy, 2f, 256); val lay = SLay(cx, cy, 10f, 136)
         fun area(r: FloatArray) = SBuilding(r, "", "", 0f, 1, 0, emptyMap())
         // what stands where a famous building is made by hand is left out: it comes from StreetMarks, once, at its real place
@@ -440,12 +442,13 @@ internal object StreetWorld {
         val grounds = things.filter { !it.node && !it.has("building") && it.s("amenity") in setOf("school", "university", "college", "kindergarten", "hospital") }.mapNotNull { t -> ring(t.p, false)?.let { SBuilding(it, t.s("amenity"), t.s("name"), 0f, 1, 0, t.t) } }
         // a shopping centre is often drawn as a ground or a mere point over a building without a word on it
         val centres = things.filter { it.s("shop") == "mall" && !it.has("building") }.map { t -> t to (if (t.node) null else ring(t.p, false)?.let { SBuilding(it, "", "", 0f, 1, 0, t.t) }) }
+        val whats = setOf("mosque", "church", "school", "hospital", "hotel"); val telling = spots.withIndex().filter { kindOf(it.value.t) in whats }
         fun house(t: Thing, p: FloatArray): SBuilding {
             val s = t.n; var kind = kindOf(t.t); var tags = t.t; val probe = SBuilding(p, kind, "", 0f, 1, s, t.t); var name = t.s("name"); val roofOnly = t.s("building") == "roof"
             if (t.s("shop") == "mall") kind = "mall"
             else if (centres.isNotEmpty() && probe.area > 900f && !roofOnly && kind != "mosque") centres.firstOrNull { (c, q) -> if (q == null) probe.has(c.p[0], c.p[1]) else q.has(probe.mx, probe.my) }?.let { (c, _) -> kind = "mall"; if (name.isBlank()) name = c.s("name") }
             // a building of its own for one thing alone (a mosque, a school) takes its sort from it
-            if (kind == "home") spots.forEachIndexed { k, q -> if (k !in used && kindOf(q.t) in setOf("mosque", "church", "school", "hospital", "hotel") && probe.has(q.p[0], q.p[1])) { used += k; kind = kindOf(q.t); if (name.isBlank()) name = q.s("name") } }
+            if (kind == "home") telling.forEach { (k, q) -> if (k !in used && probe.has(q.p[0], q.p[1])) { used += k; kind = kindOf(q.t); if (name.isBlank()) name = q.s("name") } }
             if (kind == "home" && probe.area > 130f && t.s("building") in setOf("", "yes", "school", "university", "college", "hospital", "public", "civic")) grounds.filter { it.has(probe.mx, probe.my) }.minByOrNull { it.area }?.let { g -> kind = if (g.kind == "hospital") "hospital" else "school"; tags = tags + ("amenity" to g.kind) }
             val old2 = StreetFronts.abroad(lat0 + probe.my / 110540.0, lon0 + probe.mx / mkx); val small = probe.area < (if (old2) 28f else 45f)
             // the tiles say 5 m where nobody measured: in an old town that is a house as high as its neighbours
@@ -495,7 +498,10 @@ internal object StreetWorld {
             doors += SDoor(b, kind, name, i, best, ww, w[0] + ux * best, w[1] + uy * best, uy, -ux); return true }
         /** How far the street is from a wall's middle; far away when the wall looks into a neighbour. */
         val told = java.util.IdentityHashMap<SBuilding, FloatArray>(); val cut4 = java.util.IdentityHashMap<SBuilding, List<FloatArray>>()
-        fun street(w: FloatArray): Float { val l = hypot(w[2] - w[0], w[3] - w[1]); if (l < 1.8f) return 9e3f; val mx = (w[0] + w[2]) / 2 + (w[3] - w[1]) / l * 1.3f; val my = (w[1] + w[3]) / 2 - (w[2] - w[0]) / l * 1.3f; return (walkable.minOfOrNull { StreetShapes.near(it.p, mx, my) } ?: 60f) - min(l, 9f) * .25f + if (free(mx, my)) 0f else 1000f }
+        // (each way's own box first: a wall asked every bend of every street in the quarter)
+        val boxes = FloatArray(walkable.size * 4); for ((i, r) in walkable.withIndex()) { var ax = 1e9f; var ay = 1e9f; var bx = -1e9f; var by = -1e9f; for (k in 0 until r.p.size / 2) { ax = min(ax, r.p[k * 2]); bx = max(bx, r.p[k * 2]); ay = min(ay, r.p[k * 2 + 1]); by = max(by, r.p[k * 2 + 1]) }; boxes[i * 4] = ax; boxes[i * 4 + 1] = ay; boxes[i * 4 + 2] = bx; boxes[i * 4 + 3] = by }
+        fun nearWalk(x: Float, y: Float): Float { if (walkable.isEmpty()) return 60f; var m = Float.MAX_VALUE; for (i in walkable.indices) { val o = i * 4; val dx = max(0f, max(boxes[o] - x, x - boxes[o + 2])); val dy = max(0f, max(boxes[o + 1] - y, y - boxes[o + 3])); if (m < 1e18f && dx * dx + dy * dy >= m * m) continue; m = min(m, StreetShapes.near(walkable[i].p, x, y)) }; return m }
+        fun street(w: FloatArray): Float { val l = hypot(w[2] - w[0], w[3] - w[1]); if (l < 1.8f) return 9e3f; val mx = (w[0] + w[2]) / 2 + (w[3] - w[1]) / l * 1.3f; val my = (w[1] + w[3]) / 2 - (w[2] - w[0]) / l * 1.3f; return nearWalk(mx, my) - min(l, 9f) * .25f + if (free(mx, my)) 0f else 1000f }
         spots.forEachIndexed { k, q -> if (k in used) return@forEachIndexed; val x = q.p[0]; val y = q.p[1]
             val b = buildings.firstOrNull { it.has(x, y) } ?: buildings.filter { x > it.x0 - 9 && x < it.x1 + 9 && y > it.y0 - 9 && y < it.y1 + 9 }.minByOrNull { StreetShapes.edge(it.p, x, y) }?.takeIf { StreetShapes.edge(it.p, x, y) < 8f } ?: return@forEachIndexed
             if (b.kind == "mosque" || b.kind == "roof" || q.s("amenity") in setOf("bench", "parking", "atm", "taxi", "toilets", "drinking_water", "charging_station", "waste_basket", "recycling")) return@forEachIndexed

@@ -116,7 +116,7 @@ CLASS_OWNER = {"CalendarActivity": "calendar", "ContactsActivity": "contacts", "
                "PhotoWidgetConfig": "photos", "MusicWidgetConfig": "music", "WinampWidgetConfig": "music", "VideoWidgetConfig": "video",
                "MusicWidget": "music", "MusicWidgetSquare": "music", "MusicWidgetBig": "music", "MusicWidgetSlim": "music", "WinampWidget": "music", "WinampWidgetCompact": "music",
                "LyricsWidget": "music", "VideoWidget": "video", "NoiseWidget": "whitenoise", "MusicPlaybackService": "music", "VideoPlaybackService": "video",
-               "AmbientPlaybackService": "whitenoise", "CameraActivity": "camera", "MapsActivity": "maps", "LastPlayedToggleTile": "music", "LyricsBatchService": "music", "LyricsListenerService": "music", "PushReceiver": "messages"}
+               "AmbientPlaybackService": "whitenoise", "CameraActivity": "camera", "MapsActivity": "maps", "StreetActivity": "maps", "LastPlayedToggleTile": "music", "LyricsBatchService": "music", "LyricsListenerService": "music", "PushReceiver": "messages"}
 ALIAS_TARGET = {}
 for e in doc.getElementsByTagName("activity-alias"):
     n = e.getAttributeNS(A, "name"); t = e.getAttributeNS(A, "targetActivity")

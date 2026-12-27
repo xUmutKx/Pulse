@@ -533,6 +533,29 @@ class YtxSeriesActivity : ExtraToolActivity() {
  */
 class CameraActivity : ExtraToolActivity()
 
+/**
+ * The street seen from the ground (the game above all) in a process of its own: all the memory a process may have is the street's alone, the map with its tiles
+ * keeps none of it back, and what goes wrong in one does not take the other along.
+ */
+class StreetActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Cfg.load(this); Opt.load(this); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF000000.toInt()))
+        val at = intent.getDoubleExtra("lat", Double.NaN) to intent.getDoubleExtra("lon", Double.NaN); if (at.first.isNaN() || at.second.isNaN()) { finish(); return }
+        runCatching { com.umutk.pulse.extras.maps.Tekulas.init(applicationContext); com.umutk.pulse.extras.maps.MapKeys.init(applicationContext); com.umutk.pulse.extras.maps.Iett.init(applicationContext) }
+        MapsLook.apply(this)
+        setContent { LookHost(lookId = MapsLook.get(this)) {
+            androidx.activity.compose.BackHandler { finish() }
+            com.umutk.pulse.extras.maps.MapStreet.View(at) { finish() }
+        } }
+    }
+    companion object {
+        /** Opens it over the map; false when it could not be. */
+        fun open(c: android.content.Context, at: Pair<Double, Double>): Boolean = runCatching { c.startActivity(Intent(c, StreetActivity::class.java).putExtra("lat", at.first).putExtra("lon", at.second).also { if (c !is android.app.Activity) it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }.isSuccess
+    }
+}
+
 /** Maps as the phone's map app: geo:, navigation and map links open here on their place or route. */
 class MapsActivity : ExtraToolActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

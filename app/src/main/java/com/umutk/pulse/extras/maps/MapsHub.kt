@@ -2025,7 +2025,8 @@ private fun MapsHubBody(back: () -> Unit) {
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
         MapStreet.Carried(map)
-        street?.let { at -> MapStreet.View(at) { street = null } }
+        // the street opens in a window and a process of its own; where that is refused it stands over the map as before
+        street?.let { at -> val away = remember(at) { com.umutk.pulse.StreetActivity.open(ctx, at) }; if (away) LaunchedEffect(at) { street = null } else MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
         if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false; langOpen = false }) {
             Column(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp)) {

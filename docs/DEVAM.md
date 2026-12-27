@@ -61,3 +61,10 @@ Bakılanlar: karakter gardıropta çizdirildi (iyi), 40 sokak insanı küçük r
 Mağaza sitelerinden ürün fotoğrafı kopyalanmaz; marka/logo ve korunan karakter kullanılmaz; gizli anahtar gömülmez; gerçek kişilerin fotoğrafları depoya konmaz; karakterler kurmaca yetişkindir ve her zaman giyiniktir. Alt ajan kullanılmaz, commit'ler sahibin adıyla ve ek satırsız atılır.
 ## Durum (26 Aralık 2026, dal `ccr-bb265349-4k1qwr`)
 Sürüm 2.8.46 hazırlandı: `streetart` 1.1.0, `arcade` 1.2.0, notlar ve WHATS_NEW yazıldı. Kıyafet alma yeni karaktere giyiliyor. Yayım için sahibin onayı gerekir. Telefonda denenmedi.
+
+## Street game speed (done)
+- Own process: `StreetActivity` (`:street`, ExtraTool.kt), opened by MapsHub; `MapStreet.View` over the map only when that is refused.
+- `StreetWorld.load(part = true)` makes a small first piece (half the reach, a third of the corners); `SWorld.part` asks for all of it at once afterwards.
+- The builder thread has a normal rank (the lowest one is kept on the slow cores), the ground is cut by up to 4 threads, `baseline-prof.txt` has the maps package.
+- Buffers, shop boards (`nextSigns`, `signStep`) and shadows (`dimTex`, 4 parts) go over in frames of their own.
+- Time it on the computer: `scripts/street/render/src/time.kt` (`Time lat lon far`), render with `whole=1` to wait for the full town.

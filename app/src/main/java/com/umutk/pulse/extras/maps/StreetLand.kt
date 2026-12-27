@@ -172,11 +172,20 @@ internal object StreetCarpet {
 internal object StreetGround {
     /** The painted ground cut along the net of the hills (and finer where the land twists), in squares that are drawn the far ones first; [base] is how many of its corners lie lowest and cover everything. */
     fun cut(layers: List<SMesh>, h: SHills, sink: Float = 0f): Pair<SMesh, List<SChunk>> { val n = SHills.N - 1; val s = SHills.STEP; val cells = Array(n * n) { SMesh(256) }; val fine = IntArray(n * n) { val i = it % n; val j = it / n; val o = j * SHills.N + i; val t = abs(h.h[o] + h.h[o + SHills.N + 1] - h.h[o + 1] - h.h[o + SHills.N]) / 4; var q = 1; while (q < 16 && t / (q * q) > .02f) q *= 2; q }
-        val base = IntArray(n * n); val v = Array(12) { FloatArray(4) }; val w = Array(12) { FloatArray(4) }; var pv = v; var pw = w; var cnt: Int
+        val base = IntArray(n * n); val hands = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+        // each hand has rows of squares of its own, so none waits for another
+        val rank = runCatching { android.os.Process.getThreadPriority(0) }.getOrDefault(0); val work = (1 until hands).map { k -> java.util.concurrent.FutureTask { runCatching { android.os.Process.setThreadPriority(rank) }; rows(layers, h, sink, cells, fine, base, k, hands) }.also { Thread(it, "street-cut").start() } }
+        rows(layers, h, sink, cells, fine, base, 0, hands); for (t in work) t.get()
+        val out = SMesh(cells.sumOf { it.n } + 8); val l = ArrayList<SChunk>(); val o = cells.indices.filter { cells[it].n > 0 }.sortedBy { SChunk.order(it % n, it / n) }; val at = IntArray(cells.size); for (i in o) { at[i] = out.corners; out.raw(cells[i].a, 0, base[i] * SMesh.STRIDE) }
+        for (i in o) { val m = cells[i]; val b = base[i] * SMesh.STRIDE; l += SChunk(h.ox + (i % n + .5f) * s, h.oy + (i / n + .5f) * s, at[i], m.corners, 0, base[i], out.corners); if (m.n > b) out.raw(m.a, b, m.n - b) }
+        return out to l }
+    private val FAN = Array(12) { intArrayOf(0, it, it + 1) }
+    private fun rows(layers: List<SMesh>, h: SHills, sink: Float, cells: Array<SMesh>, fine: IntArray, base: IntArray, hand: Int, hands: Int) { val n = SHills.N - 1; val s = SHills.STEP
+        val v = Array(12) { FloatArray(4) }; val w = Array(12) { FloatArray(4) }; var pv = v; var pw = w; var cnt: Int
         for ((li, m) in layers.withIndex()) { var o = 0; val a = m.a; val e = m.n; val st = SMesh.STRIDE
             while (o < e) { val ax = Float.fromBits(a[o]); val ay = Float.fromBits(a[o + 1]); val bx = Float.fromBits(a[o + st]); val by = Float.fromBits(a[o + st + 1]); val cx = Float.fromBits(a[o + 2 * st]); val cy = Float.fromBits(a[o + 2 * st + 1])
                 val lx = min(ax, min(bx, cx)); val hx = max(ax, max(bx, cx)); val ly = min(ay, min(by, cy)); val hy = max(ay, max(by, cy)); val i0 = max(0, floor((lx - h.ox) / s).toInt()); val i1 = min(n - 1, floor((hx - h.ox - .0005f) / s).toInt()); val j0 = max(0, floor((ly - h.oy) / s).toInt()); val j1 = min(n - 1, floor((hy - h.oy - .0005f) / s).toInt())
-                for (j in j0..j1) for (i in i0..i1) { val t = cells[j * n + i]; val q = fine[j * n + i]; val z = s / q; val ox = h.ox + i * s; val oy = h.oy + j * s
+                for (j in j0..j1) if (j % hands == hand) for (i in i0..i1) { val t = cells[j * n + i]; val q = fine[j * n + i]; val z = s / q; val ox = h.ox + i * s; val oy = h.oy + j * s
                     if (lx >= ox && hx <= ox + z * q && ly >= oy && hy <= oy + s && (q == 1 || floor((lx - ox) / z) == floor((hx - ox - .0005f) / z) && floor((ly - oy) / z) == floor((hy - oy - .0005f) / z))) { t.raw(a, o, 3 * st); continue }
                     val g0 = max(0, floor((lx - ox) / z).toInt()); val g1 = min(q - 1, floor((hx - ox - .0005f) / z).toInt()); val k0 = max(0, floor((ly - oy) / z).toInt()); val k1 = min(q - 1, floor((hy - oy - .0005f) / z).toInt())
                     for (k in k0..k1) for (g in g0..g1) { pv = v; pw = w; cnt = 3; for (c in 0 until 3) { val p = o + c * st; pv[c][0] = Float.fromBits(a[p]); pv[c][1] = Float.fromBits(a[p + 1]); pv[c][2] = Float.fromBits(a[p + 5]); pv[c][3] = Float.fromBits(a[p + 6]) }
@@ -184,13 +193,10 @@ internal object StreetGround {
                         for (side in 0 until 4) { var m2 = 0; for (c in 0 until cnt) { val d = pv[c]; val f = pv[(c + 1) % cnt]; val da = when (side) { 0 -> d[0] - qx; 1 -> qx + z - d[0]; 2 -> d[1] - qy; else -> qy + z - d[1] }; val db = when (side) { 0 -> f[0] - qx; 1 -> qx + z - f[0]; 2 -> f[1] - qy; else -> qy + z - f[1] }
                                 if (da >= 0) { val r = pw[m2++]; r[0] = d[0]; r[1] = d[1]; r[2] = d[2]; r[3] = d[3] }; if ((da >= 0) != (db >= 0)) { val u = da / (da - db); val r = pw[m2++]; for (y in 0..3) r[y] = d[y] + (f[y] - d[y]) * u } }
                             cnt = m2; val x = pv; pv = pw; pw = x; if (cnt < 3) break }
-                        for (c in 1 until cnt - 1) for (y in intArrayOf(0, c, c + 1)) t.corner(pv[y][0], pv[y][1], pv[y][2], pv[y][3], a, o) } }
+                        for (c in 1 until cnt - 1) for (y in FAN[c]) t.corner(pv[y][0], pv[y][1], pv[y][2], pv[y][3], a, o) } }
                 o += 3 * st }
             // the lowest layer lies a little under the paint: on a slope the two are cut differently, and at one height the grass came through the road as one walked up
-            if (li == 0) for (i in cells.indices) { val c = cells[i]; base[i] = c.corners; if (sink > 0f) { var q = 0; while (q < c.n) { c.a[q + 2] = (Float.fromBits(c.a[q + 2]) - sink).toRawBits(); q += st } } } }
-        val out = SMesh(cells.sumOf { it.n } + 8); val l = ArrayList<SChunk>(); val o = cells.indices.filter { cells[it].n > 0 }.sortedBy { SChunk.order(it % n, it / n) }; val at = IntArray(cells.size); for (i in o) { at[i] = out.corners; out.raw(cells[i].a, 0, base[i] * SMesh.STRIDE) }
-        for (i in o) { val m = cells[i]; val b = base[i] * SMesh.STRIDE; l += SChunk(h.ox + (i % n + .5f) * s, h.oy + (i / n + .5f) * s, at[i], m.corners, 0, base[i], out.corners); if (m.n > b) out.raw(m.a, b, m.n - b) }
-        return out to l }
+            if (li == 0) for (i in cells.indices) if (i / n % hands == hand) { val c = cells[i]; base[i] = c.corners; if (sink > 0f) { var q = 0; while (q < c.n) { c.a[q + 2] = (Float.fromBits(c.a[q + 2]) - sink).toRawBits(); q += st } } } } }
 
     /** The corners from [from] on belong to one building: what is above its ground floor stands level at [top], however the street before it runs. */
     fun level(m: SMesh, from: Int, h: SHills, top: Float) { var o = from; while (o < m.n) { val z = Float.fromBits(m.a[o + 2]); if (z > 2.2f) { val d = (top - h.at(Float.fromBits(m.a[o]), Float.fromBits(m.a[o + 1]))) * ((z - 2.2f) / .8f).coerceIn(0f, 1f); m.a[o + 3] = (m.a[o + 3] and 0xffffff) or ((130 + Math.round(d / .04f).coerceIn(-110, 120)) shl 24) }; o += SMesh.STRIDE } }
