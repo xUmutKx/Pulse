@@ -455,6 +455,23 @@ fun AlarmEditSheet(
                 }
 
                 Column {
+                    // a span is meant for every day unless days or a date were chosen
+                    val setEvery = { m: Int ->
+                        if (every == 0 && m > 0 && selectedDays.isEmpty() && pickedDate == 0L) selectedDays = REPEAT_DAYS.map { it.calendarConstant }.toSet()
+                        every = m
+                    }
+                    var ownStep by remember { mutableStateOf(false) }
+                    if (ownStep) {
+                        var step by remember { mutableIntStateOf(every.takeIf { it > 0 } ?: 30) }
+                        AlertDialog(
+                            onDismissRequest = { ownStep = false },
+                            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
+                            title = { Text(if (step > 0) everyText(step) else "\u2013") },
+                            text = { VerticalWheelTimePicker(initialHour = step / 60, initialMinute = step % 60, is24Hour = true, onTimeChanged = { h, m -> step = h * 60 + m }) },
+                            confirmButton = { TextButton(enabled = step > 0, onClick = { setEvery(step); ownStep = false }) { Text(com.umutk.pulse.tr("OK", "Tamam")) } },
+                            dismissButton = { TextButton(onClick = { ownStep = false }) { Text(com.umutk.pulse.tr("Cancel", "İptal")) } }
+                        )
+                    }
                     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(com.umutk.pulse.tr("Ring every", "Çalma aralığı"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (every > 0) Text("${com.umutk.pulse.extras.lucid.receiver.AlarmSpan.rings(hour * 60 + minute, until, every)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -463,21 +480,18 @@ fun AlarmEditSheet(
                         (com.umutk.pulse.extras.lucid.receiver.AlarmSpan.STEPS + every).distinct().sorted().forEach { m ->
                             FilterChip(
                                 selected = every == m,
-                                onClick = {
-                                    // a span is meant for every day unless days or a date were chosen
-                                    if (every == 0 && m > 0 && selectedDays.isEmpty() && pickedDate == 0L) selectedDays = REPEAT_DAYS.map { it.calendarConstant }.toSet()
-                                    every = m
-                                },
+                                onClick = { setEvery(m) },
                                 shape = SelectionChipShape,
                                 colors = selectedChipColors(),
                                 label = { Text(if (m == 0) com.umutk.pulse.tr("Once", "Tek") else everyText(m)) }
                             )
                         }
+                        FilterChip(selected = false, onClick = { ownStep = true }, shape = SelectionChipShape, colors = selectedChipColors(), label = { com.umutk.pulse.PIcon("add", MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) })
                     }
                     if (every > 0) {
                         var picking by remember { mutableStateOf(false) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(com.umutk.pulse.tr("Until", "Bitiş"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(com.umutk.pulse.extras.lucid.ui.formatNotificationTime(hour, minute, is24Hour) + "  \u2013", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                             TextButton(onClick = { picking = true }) { Text(com.umutk.pulse.extras.lucid.ui.formatNotificationTime(until / 60, until % 60, is24Hour)) }
                         }
                         if (picking) {
