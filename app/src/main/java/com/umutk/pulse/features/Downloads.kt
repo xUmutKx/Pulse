@@ -756,7 +756,7 @@ object Downloads {
 
     /** What opening [f] starts: the installer for an APK, else its app or the phone's chooser. */
     internal fun openIntent(c: Context, f: File): Intent {
-        val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+        val uri = com.umutk.pulse.PulsePick.uriOf(c, f)
         if (f.extension.equals("apk", true))
             return Intent(c, InstallActivity::class.java).setDataAndType(uri, APK_MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, fileMime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

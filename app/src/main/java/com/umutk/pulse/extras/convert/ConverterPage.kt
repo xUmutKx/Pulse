@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PLoader
@@ -104,6 +104,12 @@ private fun wordOf(type: String) = when (type) { "tgz" -> "TAR.GZ"; "tbz2" -> "T
  */
 @Composable
 fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
+    // on a dark page the signs are the plain white Fluent lines, not the coloured pictures
+    if (T.dark && T.id == "win11") androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides "line", com.umutk.pulse.LocalFluentIcons provides false) { ConverterBody(first, onBack) } else ConverterBody(first, onBack)
+}
+
+@Composable
+private fun ConverterBody(first: List<ConvItem>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val all = remember { mutableStateListOf<ConvItem>().apply { addAll(first) } }
@@ -116,6 +122,9 @@ fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
     fun goalOf(type: String): String { val can = Converter.targetsOf(type); return target[type] ?: kept.getString("to_$type", null)?.takeIf { it in can } ?: can.first() }
     fun merges(type: String, n: Int) = onePdf && n > 1 && Converter.isPicture(type) && goalOf(type) == "pdf"
     val groups = all.groupBy { it.type }
+    var good by remember { mutableStateOf(kept.getInt("quality", 92)) }; var side by remember { mutableStateOf(kept.getInt("longest", 0)) }
+    Converter.quality = good; Converter.longest = side
+    fun again(type: String) = all.filter { it.type == type }.forEach { it.state = ""; it.made = emptyList() }
     val left = all.any { it.state == "" || it.state == "bad" }
 
     fun start() {
@@ -158,7 +167,12 @@ fun ConverterPage(first: List<ConvItem>, onBack: () -> Unit) {
                             Text(tr("One PDF", "Tek PDF"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                             PSwitch(onePdf, { onePdf = it; list.forEach { i -> i.state = "" } }, enabled = !busy)
                         }
-                    list.forEach { ItemRow(it, busy) { all.remove(it) } }
+                    if (Converter.isPicture(type)) { val to = goalOf(type)
+                        if (to == "jpg" || to == "webp") PickRow("tune", tr("Quality", "Kalite"), listOf(100 to tr("Highest", "En yüksek"), 92 to tr("High", "Yüksek"), 80 to tr("Medium", "Orta"), 60 to tr("Small file", "Küçük dosya")), good, !busy) { good = it; kept.edit().putInt("quality", it).apply(); again(type) }
+                        if (to in setOf("jpg", "webp", "png", "bmp")) PickRow("resize", tr("Size", "Boyut"), listOf(0 to tr("Original", "Özgün"), 3840 to "4K", 1920 to "1920", 1280 to "1280", 720 to "720"), side, !busy) { side = it; kept.edit().putInt("longest", it).apply(); again(type) } }
+                    // one file alone is shown large, there is room for it
+                    if (all.size == 1) BigPicture(list.first())
+                    list.forEach { ItemRow(it, busy, all.size > 1) { all.remove(it) } }
                 }
             }
         }
@@ -187,9 +201,9 @@ private fun GroupHead(type: String, goal: String, enabled: Boolean, onGoal: (Str
         Row(Modifier.fillMaxWidth().clip(shape).background(T.panel).border(1.dp, T.line, shape).clickable(enabled = enabled) { open = true }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon(signOf(type), T.text, 22.dp)
             Text(wordOf(type), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
-            PIcon("forward", T.sub, 18.dp, Modifier.padding(horizontal = 10.dp))
-            Text(wordOf(goal), color = Look.accent.copy(alpha = 1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            PIcon("chevron", T.sub, 18.dp)
+            PIcon("convert", T.text, 20.dp, Modifier.padding(horizontal = 10.dp))
+            Text(wordOf(goal), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+            PIcon("chevron", T.text, 18.dp)
         }
         ThemedMenu(open, { open = false }) {
             Converter.targetsOf(type).forEach { t -> ThemedMenuItem(wordOf(t), { open = false; if (t != goal) onGoal(t) }, iconKey = signOf(t), checked = t == goal) }
@@ -197,13 +211,47 @@ private fun GroupHead(type: String, goal: String, enabled: Boolean, onGoal: (Str
     }
 }
 
+/** A line with a choice behind it: its sign, its name and what is chosen. */
 @Composable
-private fun ItemRow(item: ConvItem, busy: Boolean, onRemove: () -> Unit) {
+private fun PickRow(icon: String, name: String, list: List<Pair<Int, String>>, now: Int, enabled: Boolean, pick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { open = true }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon(icon, T.text, 20.dp)
+            Text(name, color = T.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
+            Text(list.firstOrNull { it.first == now }?.second ?: "$now", color = T.sub, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+            PIcon("chevron", T.text, 16.dp)
+        }
+        ThemedMenu(open, { open = false }) { list.forEach { (v, n) -> ThemedMenuItem(n, { open = false; if (v != now) pick(v) }, checked = v == now) } }
+    }
+}
+
+/** The file large: a picture as it is, a film's own frame. Nothing for a kind that has no picture. */
+@Composable
+private fun BigPicture(item: ConvItem) {
+    val ctx = LocalContext.current
+    val pic by produceState<ImageBitmap?>(null, item) { value = largeOf(ctx, item) }
+    pic?.let { Image(it, null, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(headRadius())), contentScale = ContentScale.Fit) }
+}
+
+private suspend fun largeOf(c: Context, item: ConvItem): ImageBitmap? = withContext(Dispatchers.IO) {
+    if (!Converter.isPicture(item.type)) return@withContext if (Converter.isVideo(item.type)) thumbOf(c, item) else null
+    runCatching {
+        fun open() = item.file?.inputStream() ?: c.contentResolver.openInputStream(item.uri!!)
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        var step = 1; while (maxOf(o.outWidth, o.outHeight) / (step * 2) >= 1000) step *= 2
+        open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = step }) }?.asImageBitmap()
+    }.getOrNull()
+}
+
+@Composable
+private fun ItemRow(item: ConvItem, busy: Boolean, small: Boolean, onRemove: () -> Unit) {
     val ctx = LocalContext.current
     val pic by produceState<ImageBitmap?>(null, item) { value = thumbOf(ctx, item) }
     val one = item.made.firstOrNull()
     Row(Modifier.fillMaxWidth().clickable(enabled = one != null) { one?.let { com.umutk.pulse.features.exHandOver(ctx, it, false) } }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (T.material) 10.dp else T.radius)).background(T.panel), contentAlignment = Alignment.Center) {
+        if (small || !Converter.isPicture(item.type) && !Converter.isVideo(item.type)) Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (T.material) 10.dp else T.radius)).background(T.panel), contentAlignment = Alignment.Center) {
             val p = pic
             if (p != null) Image(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon(signOf(item.type), T.sub, 22.dp)
         }
@@ -221,8 +269,8 @@ private fun ItemRow(item: ConvItem, busy: Boolean, onRemove: () -> Unit) {
         Box(Modifier.size(44.dp).then(if (busy || item.state == "ok") Modifier else Modifier.clickable { onRemove() }), contentAlignment = Alignment.Center) {
             when (item.state) {
                 "busy" -> PLoader(Modifier.size(20.dp))
-                "ok" -> PIcon("check", Look.accent.copy(alpha = 1f), 20.dp)
-                else -> if (!busy) PIcon("close", T.sub, 18.dp)
+                "ok" -> PIcon("check", T.text, 20.dp)
+                else -> if (!busy) PIcon("close", T.text, 18.dp)
             }
         }
     }

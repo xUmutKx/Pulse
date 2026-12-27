@@ -566,7 +566,7 @@ private fun MapsHubBody(back: () -> Unit) {
             s.addLayer(CircleLayer("pulse-pin", "pulse-pin").withProperties(PropertyFactory.circleColor("#E5484D"),
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
-                PropertyFactory.circleOpacity(0.16f), PropertyFactory.circleRadius(MapTurn.radius())))
+                PropertyFactory.circleOpacity(0.18f), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleStrokeColor("#2F80ED"), PropertyFactory.circleStrokeOpacity(0.35f), PropertyFactory.circleRadius(MapTurn.radius())))
             MeMarker.install(s, dens, meModel)
             style = s
         }
@@ -816,7 +816,8 @@ private fun MapsHubBody(back: () -> Unit) {
         if (facing && follow) map?.let { MapTurn.camera(it, meShown[0], meShown[1], h) }
     }
     }
-    val heard = remember { longArrayOf(0L) }; var listen by remember { mutableIntStateOf(0) }
+    val heard = remember { longArrayOf(0L) }; var listen by remember { mutableIntStateOf(0) }; var seeking by remember { mutableStateOf(0L) }
+    LaunchedEffect(seeking) { if (seeking != 0L) { delay(12_000L); seeking = 0L } }
     DisposableEffect(hasLoc, locOn, live, listen) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
@@ -1411,12 +1412,14 @@ private fun MapsHubBody(back: () -> Unit) {
             }
             // north up: only while the map is turned
             if (bearing != 0f && !(follow && facing)) Fab("compass", null, true) { facing = false; map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
-            Fab(if (follow && facing) "compass" else "myLocation", null, follow) {
+            Seeking(seeking != 0L && me?.rough != false) { Fab(if (follow && facing) "compass" else "myLocation", null, follow) {
                 // like the map apps one knows: first to the person and along with them, then turned the way they look, then north up again
-                if (hasLoc && follow && me != null && !navigating) { facing = !facing; if (!facing) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
+                if (hasLoc && follow && me?.rough == false && !navigating) { facing = !facing; if (!facing) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
                 else if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     follow = true; navFree = false
+                    // pressed again while the place is only about right: every way of finding it starts anew, the one by the networks round it is offered again
+                    if (me?.rough != false) { listen++; seeking = android.os.SystemClock.elapsedRealtime(); Tube.ask(ctx) }
                     val at = me ?: lastFix(ctx) ?: savedFix(ctx)
                     if (at == null) {
                         saveMsg = tr("Looking for your location", "Konumun aranıyor")
@@ -1435,7 +1438,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         else runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
-            }
+            } }
         }
 
         // measuring: the total length, undo and close
@@ -2074,6 +2077,10 @@ private fun Apart(content: @Composable () -> Unit) = content()
 /** Runs [content] as its own composable lambda, so its code is a method of its own and MapsHub stays under the JVM's method size. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = content()
+
+/** The location button while the place is being looked for: a ring runs round it. */
+@Composable
+private fun Seeking(on: Boolean, button: @Composable () -> Unit) { Box(contentAlignment = Alignment.Center) { button(); if (on) androidx.compose.material3.CircularProgressIndicator(Modifier.size(40.dp), color = T.accent, strokeWidth = 2.5.dp) } }
 
 /** The location providers Maps listens to (the phone's own mix of GPS, Wi-Fi and cells first, where it has one). */
 private fun fixProviders(lm: LocationManager): List<String> =

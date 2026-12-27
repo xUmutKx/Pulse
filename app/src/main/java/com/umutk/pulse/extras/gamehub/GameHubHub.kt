@@ -992,7 +992,7 @@ fun GameHubHub(onBack: () -> Unit) {
         if (!p.getBoolean("startFix", false)) p.edit().putInt("start", 1).putBoolean("startFix", true).apply()
         mutableStateOf(p.getInt("start", 1))
     }
-    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WebRacks.ALL) }
+    var kind by WebRacks.chosen(games)
     var filter by remember { mutableStateOf(0) }                              // library: 0 all, 1 installed, 2 hidden
     var games by remember { mutableStateOf(GameHubState.games ?: emptyList()) }
     var hidden by remember { mutableStateOf(hiddenSet(ctx)) }

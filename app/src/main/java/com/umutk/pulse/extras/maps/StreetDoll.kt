@@ -22,7 +22,8 @@ internal data class SDoll(val man: Boolean = false, val top: SCloth = SCloth(1, 
         return listOf(b(man), t(top), t(over), t(low), t(sock), t(shoe), acc, accC, hair, hairC, tipC, tone, eye, lip, lipA, shad, shadA, blush, liner, brow, b(paint), b(ink), freckle, form.joinToString(":")).joinToString(";") }
     fun form(i: Int, v: Float) = copy(form = form.toMutableList().also { it[i] = v })
     companion object {
-        val NONE = List(StreetDoll.FORMS.size) { when (it) { 3 -> .35f; 4 -> -.25f; 5 -> .2f; 20 -> .15f; else -> 0f } }
+        // by the knobs, not StreetDoll.FORMS: asking StreetDoll here while its own SETS are being made left the first dolls without a form (crash in hashCode)
+        val NONE = List(StreetBody.KNOBS.size) { when (it) { 3 -> .35f; 4 -> -.25f; 5 -> .2f; 20 -> .15f; else -> 0f } }
         fun read(s: String?): SDoll? { val p = s?.split(';') ?: return null; if (p.size < 24) return null; return runCatching { fun c(t: String, n: Int): SCloth { val q = t.split(':'); return SCloth(q[0].toInt().coerceIn(0, n), q[1].toInt() and 0xFFFFFF, q[2].toInt().coerceIn(0, StreetDoll.PATS - 1), q[3].toInt() and 0xFFFFFF) }; fun h(i: Int): Int { return p[i].toInt() and 0xFFFFFF }; fun f(i: Int): Float { return p[i].toFloat().coerceIn(0f, 1f) }
             SDoll(p[0] == "1", c(p[1], StreetDoll.TOPS.size).let { if (it.k == 0) it.copy(k = 1) else it }, c(p[2], StreetDoll.OVERS.size), c(p[3], StreetDoll.LOWS.size).let { if (it.k == 0) it.copy(k = 1) else it }, c(p[4], StreetDoll.SOCKS.size), c(p[5], StreetDoll.SHOES.size), p[6].toInt(), h(7), p[8].toInt().coerceIn(0, StreetDoll.HAIRS.size - 1), h(9), h(10), h(11), h(12), h(13), f(14), h(15), f(16), f(17), f(18), h(19), p[20] == "1", p[21] == "1", f(22), p[23].split(':').map { it.toFloat().coerceIn(-1f, 1f) }.let { l -> List(StreetDoll.FORMS.size) { l.getOrElse(it) { 0f } } }) }.getOrNull() }
     }

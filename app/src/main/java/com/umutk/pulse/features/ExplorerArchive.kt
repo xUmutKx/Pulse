@@ -1207,7 +1207,7 @@ internal fun apkDirect(f: File) = com.umutk.pulse.BuildConfig.APK_INSTALL && (co
 internal fun apkInstall(ctx: android.content.Context, f: File) {
     // lite, mini and the apps on their own have no installer of Pulse (its window stayed empty there): the phone's own installer opens the APK
     if (!com.umutk.pulse.BuildConfig.LOCAL_AI) {
-        val sys = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f), "application/vnd.android.package-archive")
+        val sys = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(com.umutk.pulse.PulsePick.uriOf(ctx, f), "application/vnd.android.package-archive")
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         // straight to the phone's own installer: no chooser, and no third-party installer (SAI) picked up instead
         systemInstaller(ctx, sys)?.let { sys.setPackage(it) }
@@ -1220,7 +1220,7 @@ internal fun apkInstall(ctx: android.content.Context, f: File) {
         FilesInstall.file = f
         return
     }
-    val i = android.content.Intent(ctx, com.umutk.pulse.features.InstallActivity::class.java).setDataAndType(androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f), "application/vnd.android.package-archive")
+    val i = android.content.Intent(ctx, com.umutk.pulse.features.InstallActivity::class.java).setDataAndType(com.umutk.pulse.PulsePick.uriOf(ctx, f), "application/vnd.android.package-archive")
         .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     if (ctx is com.umutk.pulse.FilesActivity) i.putExtra("look", FilesLook.theme)
     runCatching { ctx.startActivity(i) }

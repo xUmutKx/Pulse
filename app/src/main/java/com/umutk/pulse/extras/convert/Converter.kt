@@ -209,8 +209,14 @@ object Converter {
 
     // ---- pictures ----
 
+    /** How good a JPG or WEBP is written (1..100), and the longest side a picture may have (0: as it is). */
+    @Volatile var quality = 92
+    @Volatile var longest = 0
+
     private fun picture(src: File, out: File, target: String) {
-        val bmp = decode(src) ?: throw IllegalStateException("picture")
+        val full = decode(src) ?: throw IllegalStateException("picture")
+        val k = if (longest > 0) longest / max(full.width, full.height).toFloat() else 1f
+        val bmp = if (k < 1f) Bitmap.createScaledBitmap(full, (full.width * k).toInt().coerceAtLeast(1), (full.height * k).toInt().coerceAtLeast(1), true).also { if (it !== full) full.recycle() } else full
         try {
             if (target == "bmp") writeBmp(bmp, out) else {
                 val format = when (target) {
@@ -220,7 +226,7 @@ object Converter {
                 }
                 // a JPEG has no transparency: the picture goes on white
                 val flat = if (format == Bitmap.CompressFormat.JPEG) onWhite(bmp) else bmp
-                out.outputStream().use { flat.compress(format, if (format == Bitmap.CompressFormat.PNG) 100 else 92, it) }
+                out.outputStream().use { flat.compress(format, if (format == Bitmap.CompressFormat.PNG) 100 else quality, it) }
                 if (flat !== bmp) flat.recycle()
             }
         } finally {
@@ -279,7 +285,7 @@ object Converter {
                         p.close()
                         val out = free(dir, if (r.pageCount == 1) name else name + "_" + (i + 1).toString().padStart(r.pageCount.toString().length, '0'), target)
                         made += out
-                        out.outputStream().use { b.compress(if (target == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (target == "png") 100 else 92, it) }
+                        out.outputStream().use { b.compress(if (target == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (target == "png") 100 else quality, it) }
                         b.recycle()
                     }
                 } finally { r.close() }

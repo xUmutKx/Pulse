@@ -1683,7 +1683,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             if (if (d.mkdirs() && f.renameTo(File(d, f.name))) { FilesKeep.moved(f, File(d, f.name)); true } else false) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
                         } }
                         if (f.isFile) put("useAs") { runCatching {
-                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                            val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
                             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Use as", "Farklı kullan")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
                         put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
@@ -3286,7 +3286,7 @@ private fun exUndo(u: ExUndo): String {
 
 /** Sends [f] to a chooser: Share sends it, Open with opens it. Returns false when the file cannot be handed over. */
 internal fun exHandOver(ctx: Context, f: File, share: Boolean): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val mime = fileMime(f)
     val i = if (share) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri) else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
     i.clipData = ClipData.newRawUri("", uri)
@@ -3298,7 +3298,7 @@ internal fun exHandOver(ctx: Context, f: File, share: Boolean): Boolean = runCat
 /** Shares several files at once (folders are left out: they have no single file to send). False when none could be handed over. */
 internal fun exShareMany(ctx: Context, files: List<File>): Boolean = runCatching {
     val list = files.filter { it.isFile }
-    val uris = ArrayList<android.net.Uri>(list.map { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", it) })
+    val uris = ArrayList<android.net.Uri>(list.map { com.umutk.pulse.PulsePick.uriOf(ctx, it) })
     val mimes = list.map { fileMime(it) }.distinct()
     val mime = if (mimes.size == 1) mimes[0] else if (mimes.all { it.substringBefore('/') == mimes[0].substringBefore('/') }) mimes[0].substringBefore('/') + "/*" else "*/*"
     val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
@@ -3309,7 +3309,7 @@ internal fun exShareMany(ctx: Context, files: List<File>): Boolean = runCatching
 
 /** Pictures (HEIC included) go straight to Samsung Gallery when it is there, else to whatever the phone opens them with; false when nothing took it. */
 private fun exOpenInGallery(ctx: Context, f: File): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, fileMime(f).takeIf { it != "*/*" } ?: "image/*")
     i.clipData = ClipData.newRawUri("", uri)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3619,7 +3619,7 @@ internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", 
 
 /** Starts Pulse's video player on [f]. False when it cannot be started (the caller then falls back to the other ways). */
 internal fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val i = Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").putExtra("route", "video")
     i.clipData = ClipData.newRawUri("", uri)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -4005,7 +4005,7 @@ private fun ExShareSheet(picks: List<File>, onDismiss: () -> Unit, note: (String
     val folders = picks.any { it.isDirectory }
     fun done(msg: String) { note(msg); onDismiss() }
     fun sendIntent(list: List<File>): Intent {
-        val uris = ArrayList<android.net.Uri>(list.map { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", it) })
+        val uris = ArrayList<android.net.Uri>(list.map { com.umutk.pulse.PulsePick.uriOf(ctx, it) })
         val mimes = list.map { fileMime(it) }.distinct()
         val mime = if (mimes.size == 1) mimes[0] else if (mimes.all { it.substringBefore('/') == mimes[0].substringBefore('/') }) mimes[0].substringBefore('/') + "/*" else "*/*"
         val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uris[0])

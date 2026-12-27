@@ -654,7 +654,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // that was remembered on the old one began again each time (the covers came in, the screen redrew, the rack was emptied again: it stayed on "Loading" for good with many games)
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
     // one rack with every game on it, or one kind of them; it opens on the game played last
-    var rack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(WebRacks.ALL) }
+    var rack by WebRacks.chosen(games)
     val more by WebRacks.extras()
     val picked = WebRacks.pick(rack, games, more)
     val shownGames = picked.filter { query.isBlank() || !isWebGame(it.pkg) || it.name.contains(query, true) }.take(240)

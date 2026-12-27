@@ -156,7 +156,7 @@ object IdleExit {
     private const val HIDDEN_MS = 30L * 60_000L
     private const val QUIET_MS = 60_000L
     /** Screens with nothing to lose: ended also while only hidden. */
-    private val BROWSE = setOf("FilesActivity", "MapsActivity", "PunkActivity")
+    private val BROWSE = setOf("FilesActivity", "MapsActivity", "PunkActivity", "YtxActivity")
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val alive = java.util.IdentityHashMap<Activity, Boolean>()
@@ -182,10 +182,27 @@ object IdleExit {
 
     private val look = Runnable { check() }
 
+    /** Hidden and yet busy without reading or writing anything: a page or a timer that runs on for nobody. After a few such minutes the process ends (Android itself ended it as "excessive CPU"). */
+    private var burnt = -1L
+    private var burntIo = 0L
+    private var hot = 0
+    private val burn: Runnable = Runnable {
+        val a = app ?: return@Runnable
+        if (started > 0 || !Lean.on(a, Lean.IDLEEXIT) || alive.keys.any { it.javaClass.simpleName !in BROWSE }) return@Runnable
+        val info = ActivityManager.RunningAppProcessInfo(); ActivityManager.getMyMemoryState(info)
+        val used = android.os.Process.getElapsedCpuTime(); val moved = moved(); val idle = info.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED && FileJobs.running().isEmpty()
+        hot = if (idle && burnt >= 0 && used - burnt > QUIET_MS * 12 / 100 && moved - burntIo < 4L * 1024 * 1024) hot + 1 else 0
+        burnt = used; burntIo = moved
+        if (hot >= 3) { android.util.Log.w("IdleExit", "busy in the background for nothing, ended"); android.os.Process.killProcess(android.os.Process.myPid()) } else again()
+    }
+    private fun again() { main.postDelayed(burn, QUIET_MS) }
+    private fun moved(): Long = runCatching { File("/proc/self/io").readLines().filter { it.startsWith("rchar") || it.startsWith("wchar") }.sumOf { it.substringAfter(':').trim().toLong() } }.getOrDefault(0L)
+
     private fun plan() {
         cpu = -1L
-        main.removeCallbacks(look)
+        main.removeCallbacks(look); main.removeCallbacks(burn); burnt = -1L; hot = 0
         if (started > 0) return
+        again()
         main.postDelayed(look, if (alive.isEmpty()) CLOSED_MS else HIDDEN_MS)
     }
 
@@ -198,7 +215,7 @@ object IdleExit {
         if (info.importance < ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED || FileJobs.running().isNotEmpty()) { cpu = -1L; main.postDelayed(look, CLOSED_MS); return }
         // work on a plain thread (a copy, a download) shows in the processor time or in the bytes read and written
         val nowCpu = android.os.Process.getElapsedCpuTime()
-        val nowIo = runCatching { File("/proc/self/io").readLines().filter { it.startsWith("rchar") || it.startsWith("wchar") }.sumOf { it.substringAfter(':').trim().toLong() } }.getOrDefault(0L)
+        val nowIo = moved()
         if (cpu < 0 || nowCpu - cpu > 600L || nowIo - io > 256L * 1024) {
             cpu = nowCpu; io = nowIo
             main.postDelayed(look, QUIET_MS)

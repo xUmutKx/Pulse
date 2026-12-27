@@ -16,4 +16,11 @@
     <files-path name="pulseapps" path="apps/" />
     <!-- pictures kept by the keyboard clipboard (pasted into fields that take images) -->
     <files-path name="clips" path="clips/" />
+    <!-- memory cards and USB sticks, and the APKs of the phone's own and the installed apps (Files > Install, Share) -->
+    <root-path name="storage" path="storage/" />
+    <root-path name="product" path="product/" />
+    <root-path name="system" path="system/" />
+    <root-path name="system_ext" path="system_ext/" />
+    <root-path name="vendor" path="vendor/" />
+    <root-path name="dataapp" path="data/app/" />
 </paths>

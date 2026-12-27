@@ -127,19 +127,20 @@ internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedO
     androidx.compose.runtime.LaunchedEffect(on, tick) {
         if (!on) return@LaunchedEffect
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", false)
+        val sp = c.getSharedPreferences("maps", 0); val ask = sp.getBoolean("beacons", false)
         // at once: the place it was last seen at, the masts and networks round it at the same time as the satellites
         savedFix(c)?.let { if (!known()) found(it) }
         hurryGps(c)
         if (ask) launch { networkFix(c, true)?.let { if (!known()) found(it) } }
         var n = 0
         while (true) {
-            kotlinx.coroutines.delay(if (n == 0) 1200L else minOf(4000L * n, 30_000L))
+            kotlinx.coroutines.delay(if (n == 0) 700L else minOf(2000L * n, 12_000L))
             if (known()) return@LaunchedEffect
             if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled && locationOnWithPrivilege(c)) { switchedOn(); return@LaunchedEffect }
             (lastFix(c) ?: rootFix(c))?.let { if (!known()) found(it) }
             if (known()) return@LaunchedEffect
-            if (ask && n > 0) networkFix(c)?.let { if (!known()) found(it) }
+            if (n % 4 == 3) hurryGps(c)
+            if (sp.getBoolean("beacons", false) && n > 0) networkFix(c)?.let { if (!known()) found(it) }
             n++
         }
     }
