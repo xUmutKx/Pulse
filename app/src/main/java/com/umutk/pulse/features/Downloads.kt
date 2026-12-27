@@ -1735,7 +1735,7 @@ private fun DownloadsContent() {
                 } },
                 confirmButton = {}, dismissButton = { PButton(tr("Cancel", "İptal")) { found = foundQueue.removeFirstOrNull() } })
         }
-        if (list.isEmpty()) Text("No downloads", color = T.sub, fontSize = 13.sp)
+        YtxDownloads.Rows(list.isEmpty())
         // long press a row, then slide the finger over the others: every row it passes is picked (as in Files); a tap picks or lets go one row once some are picked
         val shownRows = list.filter { cat == "All" || category(it.file) == cat }.sortedWith(order)
         val hits = remember { HashMap<DlTask, androidx.compose.ui.layout.LayoutCoordinates>() }

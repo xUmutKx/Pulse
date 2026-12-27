@@ -334,7 +334,7 @@ fun DownloadsScreen(
                 val active = shown.filter { it.status != DownloadStatus.Complete }
                 val finished = shown.filter { it.status == DownloadStatus.Complete }
                 if (active.isNotEmpty()) {
-                    item(key = "activeTitle") { SectionTitle("Downloading") }
+                    item(key = "activeTitle") { SectionTitle(com.umutk.pulse.tr("Downloading", "İndiriliyor")) }
                     items(active, key = { "a-" + it.key }) { task ->
                         DownloadRow(task, onOpen = null)
                     }
@@ -497,12 +497,12 @@ private fun DownloadRow(task: DownloadTask, onOpen: (() -> Unit)?) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     when (task.status) {
-                        DownloadStatus.Downloading -> "Downloading"
-                        DownloadStatus.Queued -> "Waiting"
-                        DownloadStatus.Processing -> "Finishing"
-                        DownloadStatus.Paused -> "Paused"
-                        DownloadStatus.Failed -> "Failed"
-                        DownloadStatus.Complete -> "Downloaded"
+                        DownloadStatus.Downloading -> com.umutk.pulse.tr("Downloading", "İndiriliyor")
+                        DownloadStatus.Queued -> com.umutk.pulse.tr("Waiting", "Bekliyor")
+                        DownloadStatus.Processing -> com.umutk.pulse.tr("Finishing", "Bitiriliyor")
+                        DownloadStatus.Paused -> com.umutk.pulse.tr("Paused", "Duraklatıldı")
+                        DownloadStatus.Failed -> com.umutk.pulse.tr("Failed", "Olmadı")
+                        DownloadStatus.Complete -> com.umutk.pulse.tr("Downloaded", "İndirildi")
                     },
                     color = c.onSurfaceVariant,
                     fontSize = 11.sp,
@@ -514,18 +514,18 @@ private fun DownloadRow(task: DownloadTask, onOpen: (() -> Unit)?) {
 }
 
 private fun statusText(task: DownloadTask): String = when (task.status) {
-    DownloadStatus.Complete -> "Downloaded · ${formatBytes(task.file.length())}"
-    DownloadStatus.Downloading -> "Downloading ${(task.progress * 100).toInt()}%"
-    DownloadStatus.Processing -> "Combining video and audio…"
-    DownloadStatus.Queued -> "Waiting to download"
-    DownloadStatus.Paused -> "Paused · ${formatBytes(task.downloaded)} downloaded"
-    DownloadStatus.Failed -> task.error ?: "Download failed"
+    DownloadStatus.Complete -> com.umutk.pulse.tr("Downloaded", "İndirildi") + " · ${formatBytes(task.file.length())}"
+    DownloadStatus.Downloading -> com.umutk.pulse.tr("Downloading", "İndiriliyor") + " ${(task.progress * 100).toInt()}%"
+    DownloadStatus.Processing -> com.umutk.pulse.tr("Combining video and audio…", "Görüntü ve ses birleştiriliyor…")
+    DownloadStatus.Queued -> com.umutk.pulse.tr("Waiting to download", "Sırada bekliyor")
+    DownloadStatus.Paused -> com.umutk.pulse.tr("Paused", "Duraklatıldı") + " · ${formatBytes(task.downloaded)}"
+    DownloadStatus.Failed -> task.error ?: com.umutk.pulse.tr("Download failed", "İndirilemedi")
 }
 
 private fun progressText(task: DownloadTask): String {
     val total = task.total
     return if (total > 0) {
-        "${formatBytes(task.downloaded)} of ${formatBytes(total)}"
+        "${formatBytes(task.downloaded)} / ${formatBytes(total)}"
     } else {
         formatBytes(task.downloaded)
     }
