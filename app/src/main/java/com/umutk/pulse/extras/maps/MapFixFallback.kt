@@ -145,6 +145,31 @@ internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedO
     }
 }
 
+/**
+ * While Maps is live and the phone's own providers have gone quiet (no sky in the metro, no network location without Google's services), the other ways are asked
+ * again and again: [again] listens to the providers anew once a minute, the system's last fix and the masts are read, so the dot goes along with the person.
+ * [heard] is when a provider last spoke (elapsedRealtime).
+ */
+@androidx.compose.runtime.Composable
+internal fun KeepLive(on: Boolean, heard: () -> Long, again: () -> Unit, found: (Location) -> Unit) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(on) {
+        if (!on) return@LaunchedEffect
+        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", false)
+        var seen: Pair<Double, Double>? = null; var n = 0
+        while (true) {
+            kotlinx.coroutines.delay(10_000L)
+            if (SystemClock.elapsedRealtime() - heard() < 20_000L) { n = 0; continue }
+            if (n % 6 == 0) again()
+            lastFix(c)?.let(found)
+            // what was read before is no news: the system keeps saying the same place when it knows no newer one
+            rootFix(c)?.let { l -> val at = l.latitude to l.longitude; val old = seen; seen = at; if (old != null && old != at) { l.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(); found(l) } }
+            if (ask && n % 3 == 0) networkFix(c)?.let { l -> l.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(); found(l) }
+            n++
+        }
+    }
+}
+
 /** What the phone says about location, in one line, for the message shown when no fix comes. */
 internal fun locationState(c: Context): String = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager

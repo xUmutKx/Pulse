@@ -143,10 +143,13 @@ internal object MiniTrains {
         val out = JSONArray(); if (lines == null) return out
         val cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Istanbul")); val now = MarmarayTimes.now(); val sec = System.currentTimeMillis() % 86_400_000L / 1000.0; val minute = now.minute + cal.get(Calendar.SECOND) / 60.0 + cal.get(Calendar.MILLISECOND) / 60_000.0
         // larger than life from afar
-        val big = 2.0.pow(16.4 - zoom).coerceIn(1.0, 11.0); val near = big < 1.3; val rim = 130 * big
+        val big = 2.0.pow(16.4 - zoom).coerceIn(1.0, 6.0); val near = big < 1.3; val rim = 130 * big
         val box = floatArrayOf(((on.longitudeWest - lon0) * kx - rim).toFloat(), ((on.latitudeSouth - lat0) * KY - rim).toFloat(), ((on.longitudeEast - lon0) * kx + rim).toFloat(), ((on.latitudeNorth - lat0) * KY + rim).toFloat())
         val mx = ((mid.longitude - lon0) * kx).toFloat(); val my = ((mid.latitude - lat0) * KY).toFloat(); val o = FloatArray(3)
-        val all = runs(minute, now.night, box, sec).sortedBy { it.track.at(it.s, o); (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my) }.let { l -> l.filter { it.kind < BUS }.take(MAX) + l.filter { it.kind >= BUS } }
+        val all = runs(minute, now.night, box, sec).sortedBy { it.track.at(it.s, o); (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my) }.let { l -> l.filter { it.kind < BUS } + l.filter { it.kind >= BUS } }.let { l ->
+            // from afar no two stand on top of one another: the nearest to the middle of the picture is drawn, the rest wait until one comes closer
+            val put = ArrayList<FloatArray>(); val apart = if (near) 0.0 else 55.0 * big; var rails = 0
+            l.filter { r -> r.track.at(r.s, o); if (r.kind < BUS && rails >= (if (near) MAX else 9) || put.any { kotlin.math.hypot(it[0] - o[0], it[1] - o[1]) < apart }) false else { put += floatArrayOf(o[0], o[1]); if (r.kind < BUS) rails++; true } } }
         for (r in all) { val fast = r.kind == FAST; val long = r.kind == METROBUS; val bus = r.kind == BUS || long; val f = if (bus) doubleArrayOf(if (long) 8.8 else if (r.look == 1) 9.0 else 11.5, 2.5, if (long) 2.0 + r.look else if (r.look == 1) 2.0 else 1.0) else StreetHulls.form(if (fast) SWay.TRAIN else r.kind).let { doubleArrayOf(it.l.toDouble(), it.w.toDouble(), it.cars.toDouble()) }; val sunk = r.track.sunk(r.s)
             // a toy train has fewer and shorter cars, else it would fill a whole district
             val len = (if (near) f[0] else minOf(f[0], if (bus) 7.0 else 12.0)) * big; val n = if (near) (if (fast) 6 else f[2].toInt()) else minOf(f[2].toInt(), if (fast) 4 else 3).coerceAtLeast(if (fast) 4 else 1); val half = f[1] / 2 * big * (if (near) 1.0 else 1.25); val up = if (near) 1.0 else big * .9
@@ -158,7 +161,9 @@ internal object MiniTrains {
                 val h = len / 2; val nose = if (i == 0) (if (fast) 4.2 else 1.3) * (if (near) 1.0 else big * .7) else 0.0; val tail = if (i == n - 1) (if (fast) 4.2 else 1.3) * (if (near) 1.0 else big * .7) else 0.0
                 fun shell(w: Double, slant: Double) = listOf(h - nose * (1 + slant) to -w, h - nose * slant to -w * .5, h - nose * slant to w * .5, h - nose * (1 + slant) to w, -h + tail * (1 + slant) to w, -h + tail * slant to w * .5, -h + tail * slant to -w * .5, -h + tail * (1 + slant) to -w)
                 if (bus) { bus(::put, r, near, h, half, i == 0, i == n - 1); continue }
-                if (sunk) { put(shell(half, 0.0), 0.0, .15, r.color); continue }
+                if (sunk) { put(shell(half * .6, 0.0), 0.0, .15, dim(r.color)); continue }
+                // too small for windows and doors: a coloured body and its roof
+                if (big > 2.4) { put(shell(half, 0.0), .4, 1.5, r.color); put(shell(half * .96, .2), 1.5, 2.6, "#16202A"); put(shell(half, .4), 2.6, 3.2, if (r.kind == SWay.OLD) "#B3261E" else "#F1F3F5"); continue }
                 body(::put, r, fast, near, h, half, nose, tail, i == 0, i == n - 1, big) { w, k -> shell(w, k) } } }
         return out }
 
@@ -205,7 +210,10 @@ internal object MiniTrains {
 @Composable
 internal fun TrainsOnMap(map: MapLibreMap?, style: Style?, idle: Any, on: Boolean, dark: Boolean, buses: Boolean, moving: () -> Boolean) { val c = LocalContext.current; val owner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) { MarmarayTimes.refresh(c) }
-    LaunchedEffect(style, idle, on, dark, buses) { val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect; val z = m.cameraPosition.zoom; val t = m.cameraPosition.target
-        if (!on || z < MiniTrains.FROM || t == null) { runCatching { MiniTrains.clear(s) }; return@LaunchedEffect }
-        val area = m.projection.visibleRegion.latLngBounds
-        while (true) { if (!moving() && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { MiniTrains.tick(c, s, t, area, z, dark, if (buses) MapBusLines.near(t.latitude, t.longitude) else null) }; delay(if (z >= 17.3) 600 else if (z > 15.3) 280 else 500) } } }
+    LaunchedEffect(style, idle, on, dark, buses) { val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        if (!on) { runCatching { MiniTrains.clear(s) }; return@LaunchedEffect }
+        // the size goes by how near the map is now, not when this began: zoomed in on, a train kept the size it had from afar and lay over whole blocks
+        while (true) { val z = m.cameraPosition.zoom; val t = m.cameraPosition.target
+            if (z < MiniTrains.FROM || t == null) { runCatching { MiniTrains.clear(s) }; delay(700); continue }
+            val area = runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull(); if (area == null) { delay(700); continue }
+            if (!moving() && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { MiniTrains.tick(c, s, t, area, z, dark, if (buses) MapBusLines.near(t.latitude, t.longitude) else null) }; delay(if (z >= 17.3) 600 else if (z > 15.3) 300 else 800) } } }

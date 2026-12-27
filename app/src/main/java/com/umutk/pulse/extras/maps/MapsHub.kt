@@ -807,10 +807,11 @@ private fun MapsHubBody(back: () -> Unit) {
     val front = com.umutk.pulse.rememberInFront()
     // a route only drawn on the map (not followed) does not keep the GPS running once Maps is left
     val live = front || navigating
-    DisposableEffect(hasLoc, locOn, live) {
+    val heard = remember { longArrayOf(0L) }; var listen by remember { mutableIntStateOf(0) }
+    DisposableEffect(hasLoc, locOn, live, listen) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
-            override fun onLocationChanged(loc: Location) { if (FixJudge.better(loc, me)) me = loc }
+            override fun onLocationChanged(loc: Location) { heard[0] = android.os.SystemClock.elapsedRealtime(); if (FixJudge.better(loc, me)) me = loc }
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
@@ -833,6 +834,7 @@ private fun MapsHubBody(back: () -> Unit) {
     // until there is a real fix; a rough one is shown meanwhile, and never put in place of a better one
     val located by remember { androidx.compose.runtime.derivedStateOf { me != null && me?.provider != "town" } }; val vague by remember { androidx.compose.runtime.derivedStateOf { me?.rough == true } }
     KeepFinding(hasLoc && live && (!located || vague), locOn, { me?.rough == false }, { locOn++ }) { if (FixJudge.stands(it, me)) me = it }
+    KeepLive(hasLoc && live && located && !vague, { heard[0] }, { listen++ }) { if (FixJudge.better(it, me)) me = it }
     Apart {
     LaunchedEffect(me) { me?.let { keepFix(ctx, it) } }
     }

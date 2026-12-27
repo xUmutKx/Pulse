@@ -21,14 +21,16 @@ internal object FixJudge {
         val far = new.distanceTo(old); val age = dt.coerceAtLeast(0L) / 1000f
         // what one can have moved since: an airliner's 260 m/s once it is seen moving that fast, else a fast car's
         val reach = old.accuracy + new.accuracy + 60f + (if (old.hasSpeed() && old.speed > 45f) 300f else 45f) * age
+        // a good fix is only as good as it is fresh: the phone may have walked, or ridden, away from it since. Kept for a quarter of an hour before, it held the dot in one place
+        val pace = if (old.hasSpeed() && old.speed > 1.5f) old.speed * 1.2f else 1.5f
         if (far <= reach) {
-            if (new.accuracy <= maxOf(old.accuracy * 1.5f, 35f)) { doubt = null; return true }
+            if (new.accuracy <= maxOf(old.accuracy * 1.5f, 35f) || new.accuracy <= old.accuracy + pace * age) { doubt = null; return true }
             // coarser, and it says nothing the better one does not say as well: the dot stays where it is
-            if (far <= new.accuracy && age < 900f) return false
-            if (age > 20f && new.accuracy <= old.accuracy * 6f) { doubt = null; return true }
+            if (far <= new.accuracy && age < 240f) return false
+            if (age > 20f && new.accuracy <= maxOf(old.accuracy * 6f, 25f * age)) { doubt = null; return true }
         }
         // masts often name the same wrong place again and again: while the satellites spoke a moment ago they are not listened to
-        if (new.accuracy > 100f && new.accuracy > old.accuracy * 3f && age < 90f) return false
+        if (new.accuracy > 100f && new.accuracy > old.accuracy * 3f && age < 40f) return false
         // somewhere else altogether: believed once a second one, some seconds later, says the same
         val d = doubt; if (d != null && at(new) - at(d) in 4_000L..180_000L && new.distanceTo(d) < new.accuracy + d.accuracy + 45f * (at(new) - at(d)) / 1000f && new.accuracy < 3000f) { doubt = null; return true }
         if (d == null || at(new) - at(d) > 180_000L || new.distanceTo(d) > new.accuracy + d.accuracy + 2000f) doubt = new
