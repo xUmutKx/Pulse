@@ -180,7 +180,7 @@ internal fun DiscPlayer(look: String) {
         val saved = LauncherPrefs.lxStr("disc.at", "").split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }
         var x by remember(saved, mw, k) { mutableStateOf((saved?.get(0) ?: (mw - w - 14)).coerceIn(0f, (mw - w).coerceAtLeast(0f))) }; var y by remember(saved, mh, k) { mutableStateOf((saved?.get(1) ?: (mh - h - 18 - linuxDockH(look).value)).coerceIn(0f, (mh - h).coerceAtLeast(0f))) }
         Canvas(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).onGloballyPositioned { val p = it.positionInRoot(); val s = Offset(p.x + it.size.width * .5f, p.y + it.size.height * .16f); if (DeskShape.slot != s) DeskShape.slot = s }
-            .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { DeskShape.out() } }
+            .pointerInput(Unit) { detectTapGestures { DeskShape.out() } }
             .pointerInput(mw, mh) { detectDragGestures(onDragEnd = { LauncherPrefs.setLx(ctx, "disc.at", "${x.toInt()},${y.toInt()}") }) { c, d -> c.consume(); x = (x + d.x / den).coerceIn(0f, (mw - w).coerceAtLeast(0f)); y = (y + d.y / den).coerceIn(0f, (mh - h).coerceAtLeast(0f)) } }) {
             val sw = size.width; val sh = size.height; val lid = sh * .26f
             drawOval(Brush.radialGradient(listOf(Color(0xAA000000), Color.Transparent), Offset(sw / 2, sh * .96f), sw * .52f), Offset(0f, sh * .84f), Size(sw, sh * .24f))
