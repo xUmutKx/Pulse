@@ -183,6 +183,7 @@ class HtmlGameActivity : Activity() {
     private var web: WebView? = null
     private val suffix = ".hgame.pulse.local"
     private var runner: ShotRunner? = null
+    private var link: GameLink? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -265,6 +266,8 @@ class HtmlGameActivity : Activity() {
                 return WebResourceResponse(mime, if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) "utf-8" else null, f.inputStream())
             }
         }
+        // our own table games can be played by two people, each on a phone of their own
+        if (ArcadePack.table(id)) link = GameLink(this, w, id, base).also { w.addJavascriptInterface(it, "PulseLink") }
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
         w.loadUrl("https://$id$suffix/index.html")
@@ -314,7 +317,8 @@ class HtmlGameActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
     override fun onPause() { super.onPause(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
-    override fun onDestroy() { runner?.stop(save = true); runner = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, got: IntArray) { super.onRequestPermissionsResult(code, names, got); if (code == GameLink.ASK) link?.allowed() }
+    override fun onDestroy() { runner?.stop(save = true); runner = null; link?.close(); link = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { finish() }
@@ -328,7 +332,7 @@ internal object ArcadePack {
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
     fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
-    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "tepsi")
+    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "tepsi")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }

@@ -125,8 +125,10 @@ private fun toast(c: Context, t: String) = Toast.makeText(c, t, Toast.LENGTH_SHO
 @Composable
 private fun MineTab(back: () -> Unit, go: (RoPage) -> Unit, shop: () -> Unit) {
     val ctx = LocalContext.current; val list by RoStore.list.collectAsState(); val beat by RoEngine.beat.collectAsState()
-    var kill by remember { mutableStateOf<Routine?>(null) }
+    var kill by remember { mutableStateOf<Routine?>(null) }; var ask by remember { mutableStateOf(false) }
+    if (ask) RoAsk({ ask = false }) { ask = false; go(RoPage.Edit(it.copy(color = list.size), true)) }
     RPage(tr("Routines", "Rutinler"), onBack = back, actions = {
+        RIconBtn("wand", tr("Make with Pulse AI", "Pulse AI ile yap")) { ask = true }
         RIconBtn("add", tr("New routine", "Yeni rutin")) { go(RoPage.Edit(Routine(Routine.newId(), "", color = list.size), true)) }
         RIconBtn("settings", tr("Settings", "Ayarlar")) { go(RoPage.Settings) }
     }) {

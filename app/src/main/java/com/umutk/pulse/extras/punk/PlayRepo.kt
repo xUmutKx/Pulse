@@ -231,7 +231,7 @@ object PlayRepo {
         if (web.isNotEmpty()) return web
         return withAuth(c) { au ->
             com.aurora.gplayapi.helpers.ReviewsHelper(au).using(client).getReviews(pkg, com.aurora.gplayapi.data.models.Review.Filter.ALL, com.aurora.gplayapi.helpers.ReviewsHelper.DEFAULT_SIZE).reviewList
-                .map { UserReview(it.userName, it.comment.ifBlank { it.title }, null, it.rating, 0, 0, it.timeStamp * 1000) }.filter { it.text.isNotBlank() }
+                .map { UserReview(it.userName, it.comment.ifBlank { it.title }, null, it.rating, 0, 0, it.timeStamp.let { t -> if (t in 1..99_999_999_999L) t * 1000 else t }) }.filter { it.text.isNotBlank() }
         }
     }
 

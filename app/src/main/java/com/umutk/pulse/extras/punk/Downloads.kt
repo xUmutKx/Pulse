@@ -244,7 +244,7 @@ class DownloadQueue(private val s: Store) {
             val where = withContext(Dispatchers.IO) { exportToDownloads(ctx, a, out) }
             withContext(Dispatchers.IO) { dir.parentFile?.deleteRecursively() }
             tasks[a.pkg]?.let { put(it.copy(state = DlState.DONE, speed = 0)) }
-            s.report(t("${a.name}: Downloads klasörüne kaydedildi ($where)", "${a.name}: saved to Downloads ($where)"))
+            s.tell(t("${a.name}: Downloads klasörüne kaydedildi ($where)", "${a.name}: saved to Downloads ($where)"))
             DownloadService.done(ctx, a.pkg, a.name, null)
             delay(4000)
             if (tasks[a.pkg]?.state == DlState.DONE) tasks.remove(a.pkg)

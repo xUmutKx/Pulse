@@ -69,6 +69,8 @@ internal object When {
     /** 1 Monday … 7 Sunday. */
     fun day(c: Calendar) = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
     fun on(days: String, c: Calendar) = days.isEmpty() || day(c).toString() in days
+    /** The minutes of the day from one time to another, [min] apart; at most 48. */
+    fun steps(b: Block): List<Int> { val from = mins(b.s("from", "07:00")); var till = mins(b.s("till", "07:30")); if (till < from) till += 1440; return (from..till step b.i("min", 10).coerceAtLeast(1)).take(48).map { it % 1440 } }
     fun between(now: Int, from: Int, till: Int) = if (from <= till) now in from..till else now >= from || now <= till
     private fun at(base: Calendar, add: Int, min: Int) = (base.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12); add(Calendar.DAY_OF_YEAR, add); set(Calendar.HOUR_OF_DAY, min / 60); set(Calendar.MINUTE, min % 60); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
 
