@@ -285,7 +285,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var avoidFerry by remember { mutableStateOf(sp.getBoolean("avoid_ferries", false)) }
     var avoidHwy by remember { mutableStateOf(sp.getBoolean("avoid_highways", false)) }
     remember { RouteAvoid.load(ctx) }
-    var egg by remember { mutableStateOf<Landmark?>(null) }
+
     var bearing by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
     var idleTick by remember { mutableIntStateOf(0) }       // the camera stopped: lamps and trees are rebuilt
@@ -429,10 +429,10 @@ private fun MapsHubBody(back: () -> Unit) {
             }
             m.addOnMapClickListener { p ->
                 if (measuring) { measure.add(p); return@addOnMapClickListener true }
-                // a famous building under the finger: it lights up, the camera circles it and it tells a line
+                // a famous building under the finger: it opens as the place
                 val proj = m.projection; val tap = proj.toScreenLocation(p)
                 val hit = Landmarks.all.minByOrNull { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) }
-                    ?.takeIf { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) < 48 * dens && m.cameraPosition.zoom >= 13 }
+                    ?.takeIf { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) < 26 * dens && m.cameraPosition.zoom >= 13 }
                 // an on-duty pharmacy's pin: it opens as the place (its route, its phone)
                 val ph = if (showPharm) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 22 * dens, tap.y - 40 * dens, tap.x + 22 * dens, tap.y + 8 * dens), Pharmacy.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
@@ -458,9 +458,8 @@ private fun MapsHubBody(back: () -> Unit) {
                     true
                 } else if (hit != null && navigating) { hold.peek = Place(tr(hit.en, hit.trName), "", hit.lat, hit.lon); true
                 } else if (hit != null) {
-                    egg = hit
-                    m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(hit.lat, hit.lon))
-                        .zoom(17.0).tilt(60.0).bearing(m.cameraPosition.bearing + 160).build()), 4000)
+                    // the sight itself opens; a museum or a café drawn right there keeps the finger
+                    place = (if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 10 * dens) else null) ?: Place(tr(hit.en, hit.trName), "", hit.lat, hit.lon); route = null; follow = false; stopHold.at = null
                     true
                 } else {
                     results.clear()
@@ -530,7 +529,6 @@ private fun MapsHubBody(back: () -> Unit) {
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))
-            s.addSource(GeoJsonSource("pulse-eggs", Landmarks.geoJson()))
             val accent = String.format("#%06X", 0xFFFFFF and T.accent.toArgb())
             s.addLayer(LineLayer("pulse-route-casing", "pulse-route").withProperties(PropertyFactory.lineColor("#0B3D91"),
                 PropertyFactory.lineWidth(10f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
@@ -556,11 +554,6 @@ private fun MapsHubBody(back: () -> Unit) {
             TransitMap.install(s)
             Pharmacy.install(s, dens, night || black || sourceId == "dark")
             NavExtras.install(s, dens)
-            // the landmarks glow softly from street level, so they can be found
-            s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
-                PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
-                PropertyFactory.circleBlur(1f), PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                    Expression.stop(12, 0), Expression.stop(14, 14), Expression.stop(18, 60)))))
             s.addLayer(CircleLayer("pulse-pin", "pulse-pin").withProperties(PropertyFactory.circleColor("#E5484D"),
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
@@ -1065,7 +1058,6 @@ private fun MapsHubBody(back: () -> Unit) {
             searchFocused -> { searchFocus.clearFocus(true); searchFocused = false; query = ""; results.clear() }
             showBus -> showBus = false
             panel != null -> panel = null
-            egg != null -> egg = null
             hold.peek != null -> hold.peek = null
             navigating -> { navigating = false; tts[0]?.stop() }
             place != null && (askFor === place || route != null) -> endRoute()
@@ -1728,15 +1720,6 @@ private fun MapsHubBody(back: () -> Unit) {
                 }
             }
         }
-        }
-
-        // a landmark's secret
-        egg?.let { e ->
-            Column(Modifier.align(Alignment.Center).padding(32.dp).clip(shape).background(glass).border(2.dp, Color(android.graphics.Color.parseColor(e.colour)), shape)
-                .clickable { egg = null }.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("✨ " + Landmarks.name(e), color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(Landmarks.line(e), color = ink.copy(alpha = .8f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-            }
         }
 
         // the layers panel: map sources, look switches, own source and saved areas
