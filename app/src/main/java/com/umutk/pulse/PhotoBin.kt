@@ -23,7 +23,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -34,19 +53,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The question before a delete: what goes, how much room that makes, and whether it goes to the bin or for good (the bin is off). */
+/**
+ * The question before a delete: what goes, how much room that makes, and whether it goes to the bin or for good (the bin is off). It stands beside the bin's own button and leaves
+ * that button free: a second tap on it is the answer yes.
+ */
 @Composable
-internal fun BinConfirm(list: List<ImgSrc>, onCancel: () -> Unit, onDelete: () -> Unit) {
+internal fun BinAsk(list: List<ImgSrc>, onCancel: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current; val n = list.size; val bin = FilesPrefs.recycle || Opt.recycle
     val films = remember(list) { list.count { it.name.substringAfterLast('.', "").lowercase() in FILMS } }
     val size by produceState(-1L, list) { value = withContext(Dispatchers.IO) { list.sumOf { s -> s.file?.length()?.takeIf { it > 0 } ?: runCatching { ctx.contentResolver.openAssetFileDescriptor(s.uri, "r")?.use { it.length } }.getOrNull()?.coerceAtLeast(0L) ?: 0L } } }
     val en = (if (n == 1) "this " else "$n ") + (if (films == 0) "image" else if (films == n) "video" else "item") + (if (n == 1) "" else "s")
     val tur = (if (n == 1) "Bu " else "$n ") + (if (films == 0) "resim" else if (films == n) "video" else "öğe")
-    WinAlert(onDismissRequest = onCancel,
-        title = { Text(if (bin) tr("Move $en to the Trash?", "$tur çöp kutusuna taşınsın mı?") else tr("Delete $en for good?", "$tur kalıcı olarak silinsin mi?")) },
-        text = { Text(tr("Frees up", "Açılacak alan") + ": " + if (size < 0) "…" else android.text.format.Formatter.formatFileSize(ctx, size), color = T.sub, fontSize = 14.sp) },
-        confirmButton = { TextButton(onClick = onDelete) { Text(if (bin) tr("Move to Trash", "Çöpe taşı") else tr("Delete", "Sil"), color = if (bin) T.text else Color(0xFFD93A40), fontWeight = FontWeight.SemiBold) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Cancel", "İptal"), color = T.text) } })
+    val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+    val place = remember(gap) { object : PopupPositionProvider {
+        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+            val x = (anchorBounds.right - popupContentSize.width).coerceAtMost(windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap)
+            // a button at the bottom has it above itself, one at the top below
+            return IntOffset(x, if (anchorBounds.top + anchorBounds.bottom > windowSize.height) (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(gap) else anchorBounds.bottom + gap) } } }
+    androidx.activity.compose.BackHandler { onCancel() }
+    Popup(popupPositionProvider = place, properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        val shape = RoundedCornerShape(if (T.material) 22.dp else T.radius)
+        Column(Modifier.widthIn(max = 320.dp).clip(shape).background(T.panel).border(1.dp, T.line, shape).padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 8.dp)) {
+            Text(if (bin) tr("Move $en to the Trash?", "$tur çöp kutusuna taşınsın mı?") else tr("Delete $en for good?", "$tur kalıcı olarak silinsin mi?"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (size < 0) "…" else android.text.format.Formatter.formatFileSize(ctx, size), color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f, false).padding(end = 12.dp))
+                TextButton(onClick = onCancel) { Text(tr("Cancel", "İptal"), color = T.text) }
+                TextButton(onClick = onDelete) { Text(if (bin) tr("Move to Trash", "Çöpe taşı") else tr("Delete", "Sil"), color = if (bin) T.text else Color(0xFFD93A40), fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
 }
 private val FILMS = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v", "ts")
 

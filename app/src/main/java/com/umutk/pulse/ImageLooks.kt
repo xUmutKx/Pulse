@@ -66,6 +66,8 @@ internal class ImgActs(
     val onBack: () -> Unit, val onShare: () -> Unit, val onEdit: () -> Unit, val onInfo: () -> Unit, val onDelete: () -> Unit,
     val onGrid: (() -> Unit)?, val onZoom: () -> Unit, val onSlide: () -> Unit, val slideOn: Boolean, val onSetAs: () -> Unit,
     val onLive: (() -> Unit)? = null, val fav: Boolean = false, val onFav: () -> Unit = {}, val onLens: () -> Unit = {}, val onStudio: () -> Unit = {},
+    /** The question a delete asks first, shown beside the bin's button; null while nothing is asked. */
+    val ask: (@Composable () -> Unit)? = null,
 )
 
 private val ImgMatKeys = setOf("back", "delete", "info", "close", "play")
@@ -174,7 +176,7 @@ private fun ImgW11(title: String, pos: String, bars: Boolean, a: ImgActs, items:
                 ImgIcBtn(a.onZoom, 38.dp, shape = s) { ImgIc("zoomIn", Icons.Outlined.ZoomIn, t.text, 20.dp) }
                 ImgIcBtn(a.onEdit, 38.dp, shape = s) { ImgIc("edit", Icons.Outlined.Edit, t.text, 20.dp) }
                 ImgIcBtn(a.onShare, 38.dp, shape = s) { ImgIc("share", Icons.Outlined.Share, t.text, 20.dp) }
-                ImgIcBtn(a.onDelete, 38.dp, shape = s) { ImgIc("delete", Icons.Outlined.Delete, t.text, 20.dp) }
+                Box { ImgIcBtn(a.onDelete, 38.dp, shape = s) { ImgIc("delete", Icons.Outlined.Delete, t.text, 20.dp) }; a.ask?.invoke() }
                 Box {
                     ImgIcBtn({ more = true }, 38.dp, shape = s) { ImgIc("more", Icons.Outlined.MoreHoriz, t.text, 20.dp) }
                     ImgMoreMenu(more, { more = false }, a)
@@ -226,7 +228,7 @@ private fun ImgClassic(title: String, pos: String, bars: Boolean, a: ImgActs, it
                     ImgBevel(a.onInfo) { ImgIc("info", Icons.Outlined.Info, t.text, 20.dp) }
                     ImgBevel(a.onSetAs) { Icon(Icons.Outlined.Wallpaper, null, Modifier.size(20.dp), t.text) }
                     Spacer(Modifier.width(6.dp))
-                    ImgBevel(a.onDelete) { ImgIc("delete", Icons.Outlined.Delete, t.text, 20.dp) }
+                    Box { ImgBevel(a.onDelete) { ImgIc("delete", Icons.Outlined.Delete, t.text, 20.dp) }; a.ask?.invoke() }
                 }
             }
         }
@@ -273,7 +275,7 @@ private fun ImgMaterial(title: String, pos: String, bars: Boolean, a: ImgActs, i
                         ImgIcBtn(a.onFav, 48.dp) { Icon(if (a.fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, null, Modifier.size(24.dp), if (a.fav) Color(0xFFFF5A6E) else Color.White) }
                         ImgIcBtn(a.onEdit, 48.dp) { ImgIc("edit", Icons.Outlined.Edit, Color.White) }
                         ImgIcBtn(a.onShare, 48.dp) { ImgIc("share", Icons.Outlined.Share, Color.White) }
-                        ImgIcBtn(a.onDelete, 48.dp) { ImgIc("delete", Icons.Outlined.Delete, Color.White) }
+                        Box { ImgIcBtn(a.onDelete, 48.dp) { ImgIc("delete", Icons.Outlined.Delete, Color.White) }; a.ask?.invoke() }
                     }
                 }
             }
@@ -312,7 +314,7 @@ private fun ImgOneUi(title: String, pos: String, bars: Boolean, a: ImgActs, item
                     }
                     pill(a.onEdit) { ImgIc("edit", Icons.Outlined.Edit, t.text) }
                     pill(a.onShare) { ImgIc("share", Icons.Outlined.Share, t.text) }
-                    pill(a.onDelete) { ImgIc("delete", Icons.Outlined.Delete, t.text) }
+                    Box { pill(a.onDelete) { ImgIc("delete", Icons.Outlined.Delete, t.text) }; a.ask?.invoke() }
                     Box {
                         pill({ more = true }) { ImgIc("more", Icons.Outlined.MoreVert, t.text) }
                         ImgMoreMenu(more, { more = false }, a)
@@ -350,7 +352,7 @@ private fun ImgColorOs(title: String, pos: String, bars: Boolean, a: ImgActs, it
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     ImgIcBtn(a.onShare, 48.dp) { ImgIc("share", Icons.Outlined.Share, t.text) }
                     ImgIcBtn(a.onEdit, 48.dp, Look.accent.copy(alpha = .16f)) { ImgIc("edit", Icons.Outlined.Edit, Look.accent) }
-                    ImgIcBtn(a.onDelete, 48.dp) { ImgIc("delete", Icons.Outlined.Delete, t.text) }
+                    Box { ImgIcBtn(a.onDelete, 48.dp) { ImgIc("delete", Icons.Outlined.Delete, t.text) }; a.ask?.invoke() }
                     Box {
                         ImgIcBtn({ more = true }, 48.dp) { ImgIc("more", Icons.Outlined.MoreVert, t.text) }
                         ImgMoreMenu(more, { more = false }, a)

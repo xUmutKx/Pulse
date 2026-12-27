@@ -188,7 +188,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var motionLen by remember { mutableIntStateOf(prefs.getInt("motionlen", 1)) }   // 0 short, 1 standard, 2 long
     var quality by remember { mutableIntStateOf(prefs.getInt("quality", 0)) }       // 0 maximum, 1 high, 2 standard
     var hevc by remember { mutableStateOf(prefs.getBoolean("hevc", false)) }
-    val jpegQ = when (quality) { 1 -> 92; 2 -> 85; else -> 97 }
+    val jpegQ = when (quality) { 1 -> 92; 2 -> 85; else -> 95 }
     engine.jpegQuality = jpegQ
     engine.hevc = hevc
     engine.mic = x.mic; engine.zoomMic = x.zoomMic; engine.hdrVideo = x.hdr; CameraStore.card = x.card
@@ -507,14 +507,16 @@ private fun CameraHubBody(back: () -> Unit) {
                             val clip = if (food || ring == null) null else camSaves.async { runCatching { ring.clip(ctx.cacheDir, orient, before, after) }.getOrNull() }
                             pending++
                             val frames = arrayListOf(j)
-                            try { if (far) farFrames(c, frames) } finally {
+                            // little light: some more frames, laid on one another behind it
+                            val dim = if (far || food || lit || !enhance || mode != CamMode.PHOTO || flash != 0 || engine.autoIso < 400) 0 else if (engine.autoIso < 1200) 3 else 5
+                            try { if (far) farFrames(c, frames) else while (frames.size < dim) { busy = tr("Hold still · ${frames.size + 1}/$dim", "Sabit tut · ${frames.size + 1}/$dim"); frames += engine.shoot(deviceDeg) ?: break } } finally {
                                 // not the screen's scope: leaving the camera must not lose the picture
                                 camSaves.launch {
                                     try {
                                         val film = clip?.await()
                                         Detail.turn.withLock { withContext(Dispatchers.Default) {
                                             val done = runCatching {
-                                                val b = (if (frames.size > 1) runCatching { Detail.zoom(frames) }.getOrNull() else null) ?: Merge.decode(frames[0], 60_000_000)
+                                                val b = (if (frames.size > 1) runCatching { if (far) Detail.zoom(frames) else Detail.dim(frames) }.getOrNull() else null) ?: Merge.decode(frames[0], 60_000_000)
                                                 end(b, if (food) "FOOD" else "", if (food) CamFilters.food else null, frames[0], film)
                                             }.getOrNull()
                                             // too big for this phone's memory, or anything else: the picture as the camera gave it is never lost

@@ -2760,3 +2760,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Haritalar: MapTrains.kt minik trenler (Marmaray tarifeden, YHT, metro, tramvay; yurt dışı StreetRails), otobüs hatları açıkken en çok 5 otobüs
 - Haritalar: metrobüs hattı uygulamanın içinde (scripts/metrobusline.py), MapRoadLanes.kt şeritler, 3B binalar iki aşamada + önceden indirme, ana yollarda minik otobüs
 - Dosyalar: menüde Karşılaştır yerine Dönüştür (eski menülere de gelir), kalkan basılı = karşılaştır; klasör dönüştürme; son seçim hatırlanır
+- Resim görüntüleyici: serbest zoom (ImageSharp.kt), silme sorusu çöp tuşunun yanında (BinAsk), + resmin üstünden kalktı; Kamera: ton + gölge, loş ışıkta çoklu kare, geniş kumlanma bantları

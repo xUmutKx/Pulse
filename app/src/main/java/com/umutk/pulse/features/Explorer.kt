@@ -2196,7 +2196,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (arcFile != null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { arcPasteNow() }) { clip = null } }
         // the + steps out of the way: gone while the list moves down and while something is picked (it covered the ⋮ of the rows under it), back on the way up
         // the + stays in its corner while the list moves (it went away on the way down and was missed); it steps aside only while something is picked
-        val fabShown = true
+        // over an opened picture or page it would lie on that one's own buttons
+        val fabShown = imgView == null && binView == null && vcfView == null && codeView == null && treeView == null && moreView == null && lrcView == null && !fsPage && !recentView
         if (arcFile == null && resultsFor == null && sel.isEmpty()) androidx.compose.animation.AnimatedVisibility(fabShown, Modifier.fillMaxSize(),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = .6f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = .6f)) {
             Box(Modifier.fillMaxSize()) { ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } } }
@@ -3449,14 +3450,14 @@ private fun textPreviewRows(text: String): List<String> {
     return rows
 }
 
-/** A picture that zooms with pinch (1x to 5x) and pans while zoomed. */
+/** A picture that zooms with pinch (a tenth to ten times) and pans while zoomed. */
 @Composable
 private fun ZoomPic(img: ImageBitmap) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxWidth().height(380.dp).clipToBounds().pointerInput(Unit) {
         detectTransformGestures { _, pan, zoom, _ ->
-            scale = (scale * zoom).coerceIn(1f, 5f)
+            scale = (scale * zoom).coerceIn(.1f, 10f)
             offset = if (scale > 1f) offset + pan else Offset.Zero
         }
     }) {

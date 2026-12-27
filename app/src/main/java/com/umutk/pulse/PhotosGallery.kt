@@ -390,7 +390,8 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                         TopBtn(Icons.Outlined.Close, { sel = emptySet() })
                         Text(sel.size.toString(), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
                         TopBtn(Icons.Outlined.Share, { shareMany(ctx, src.filter { it.src.uri.toString() in sel }.map { it.src }) })
-                        TopBtn(Icons.Outlined.Delete, { if (PhotosPrefs.confirmDelete) confirmDel = true else runDelete() })
+                        Box { TopBtn(Icons.Outlined.Delete, { if (PhotosPrefs.confirmDelete && !confirmDel) confirmDel = true else { confirmDel = false; runDelete() } })
+                            if (confirmDel) BinAsk(remember(sel, src) { src.filter { it.src.uri.toString() in sel }.map { it.src } }, { confirmDel = false }) { confirmDel = false; runDelete() } }
                     }
                     results -> {
                         TopBtn(Icons.Outlined.ArrowBack, { closeSearch() })
@@ -554,7 +555,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             androidx.activity.compose.BackHandler { playing = null }
             Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.video.VideoPlayerScreen(v.uri, { playing = null }) }
         }
-        if (confirmDel && sel.isNotEmpty()) BinConfirm(remember(sel, src) { src.filter { it.src.uri.toString() in sel }.map { it.src } }, { confirmDel = false }) { confirmDel = false; runDelete() }
+        LaunchedEffect(sel.isEmpty()) { if (sel.isEmpty()) confirmDel = false }
     }
 }
 

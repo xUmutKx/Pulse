@@ -379,6 +379,10 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("Convert in the file menu, for folders too; hold the shield for Compare and checksums.", "Dosya menüsünde Dönüştür, klasörler için de; Karşılaştır ve doğrula kalkanı basılı tutunca."),
         tr("The converter remembers your last choice for each kind.", "Dönüştürücü her tür için son seçimini hatırlıyor."),
+        tr("Pictures: free zoom from 10% past 1000%, and a delete is confirmed by a second tap on the bin.", "Resimler: %10'dan %1000 ve üstüne serbest yakınlaştırma; silmeyi çöp tuşuna ikinci dokunuş onaylıyor."),
+    )),
+    Triple("camera", tr("Camera", "Kamera"), listOf(
+        tr("Better tone and opened shadows, several frames in dim light, a calmer sky in far zoom.", "Daha iyi ton ve açılan gölgeler, loş ışıkta birden çok kare, uzak yakınlaştırmada daha temiz gökyüzü."),
     )),
     Triple("games", "Game Hub", listOf(
         tr("All added games show again, on racks of their own.", "Eklenen oyunların hepsi yeniden görünüyor, her tür kendi rafında."),

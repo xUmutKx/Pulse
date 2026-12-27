@@ -26,13 +26,19 @@ internal object Detail {
         val (t, n) = tiles(b); val (noise, _) = DetailMath.measure(t, n)
         // the noisier the frame, the less is lifted
         val k = 1f / (1f + DetailMath.level(noise) / 6f)
-        return run(b, DetailMath.Tune(floatArrayOf(1f + .45f * k, 1f + .25f * k), noise))
+        val small = Bitmap.createScaledBitmap(b, 128, 128, true); val p = IntArray(128 * 128); small.getPixels(p, 0, 128, 0, 0, 128, 128); if (small !== b) small.recycle()
+        val (tone, lift) = DetailMath.tone(FloatArray(p.size) { DetailMath.luma(p[it]) }, DetailMath.level(noise))
+        // three bands on a noisy frame: its grain is coarser than two pixels
+        val gain = floatArrayOf(1f + .45f * k, 1f + .25f * k).let { if (DetailMath.level(noise) > 3f) it + 1.05f else it }
+        return run(b, DetailMath.Tune(gain, noise, tone = tone, lift = lift))
     }
 
     /** A far subject after [Zoom]: the detail lost to the enlargement is lifted again, as far as the frames taken together carry it. */
     fun far(b: Bitmap): Bitmap {
-        val (t, n) = tiles(b); val (noise, bands) = DetailMath.measure(t, n)
-        return run(b, DetailMath.Tune(DetailMath.gains(bands, 2.6f), noise, local = .14f, sat = .06f, curve = 3f, over = 6f, core = 3.2f))
+        val (t, n) = tiles(b); val wide = n >= 160; val (noise, bands) = DetailMath.measure(t, n, if (wide) 5 else 3)
+        // the two widest bands are only calmed: the coarse grain of an even sky
+        val gain = DetailMath.gains(bands, 2.6f).let { if (wide) it + floatArrayOf(1f, 1f) else it }
+        return run(b, DetailMath.Tune(gain, noise, local = .14f, sat = .06f, curve = 3f, over = 6f, core = 3.2f))
     }
 
     /** In place where the bitmap allows it, a few hundred rows at a time: a 50-megapixel picture needs no second copy of itself. */
@@ -88,12 +94,19 @@ internal object Detail {
         return if (hot > p.size / 1500 && dark > p.size * 6 / 10) .25f else null
     }
 
+    /** The frames of a dim scene as one with less noise, in the size of the frames; null when the phone has no room for that (one frame is used then). */
+    fun dim(frames: List<ByteArray>): Bitmap? {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(frames[0], 0, frames[0].size, o); val size = o.outWidth * o.outHeight
+        val rt = Runtime.getRuntime(); val free = rt.maxMemory() - rt.totalMemory() + rt.freeMemory()
+        return if (size !in 1..16_500_000 || free / 28 < size) null else zoom(frames, size + 1)
+    }
+
     /** The frames of a far subject (JPEGs, one after another) as one picture; null when they cannot be read. */
-    fun zoom(frames: List<ByteArray>, step: (Int) -> Unit = {}): Bitmap? {
+    fun zoom(frames: List<ByteArray>, whole: Int = 0, step: (Int) -> Unit = {}): Bitmap? {
         if (frames.isEmpty()) return null
         // the enlarged part holds far fewer real pixels than the file: 8 megapixels keep all of them, small phones take less
         val rt = Runtime.getRuntime(); val free = rt.maxMemory() - rt.totalMemory() + rt.freeMemory()
-        val most = min(8_300_000L, free / 26).toInt().coerceAtLeast(1_500_000)
+        val most = if (whole > 0) whole else min(8_300_000L, free / 26).toInt().coerceAtLeast(1_500_000)
         fun read(j: ByteArray): Bitmap = Merge.decode(j, most * 4).let { b ->
             val k = sqrt(most.toFloat() / (b.width.toFloat() * b.height)); if (k >= 1f) b else Bitmap.createScaledBitmap(b, (b.width * k).toInt() and 1.inv(), (b.height * k).toInt() and 1.inv(), true).also { if (it !== b) b.recycle() } }
         // the sharpest frame is the one the others are laid on
@@ -112,6 +125,6 @@ internal object Detail {
         pile.result(px)
         val out = if (b0.isMutable) b0 else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.setPixels(px, 0, w, 0, 0, w, h)
-        return far(out)
+        return if (whole > 0) out else far(out)
     }
 }

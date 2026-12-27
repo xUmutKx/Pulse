@@ -12,10 +12,12 @@ import kotlin.math.sqrt
  */
 internal object DetailMath {
     /** [gain] of each band; [noise] the picture's own in each band; [local] the contrast against the surroundings, [sat] the colour, [curve] the tone. */
-    class Tune(val gain: FloatArray, val noise: FloatArray, val local: Float = .10f, val sat: Float = .12f, val curve: Float = 4f, val over: Float = 7f, val core: Float = 1.6f) { val halo get() = (1 shl gain.size) - 1 }
+    class Tune(val gain: FloatArray, val noise: FloatArray, val local: Float = .10f, val sat: Float = .12f, val curve: Float = 4f, val over: Float = 7f, val core: Float = 1.6f,
+        /** [tone]: what each brightness becomes; [lift]: how much a dark corner of the picture is opened. */
+        val tone: FloatArray? = null, val lift: Float = 0f) { val halo get() = (1 shl gain.size) - 1 }
 
     /** What white noise of strength 1 leaves in each band. */
-    private val SHARE = floatArrayOf(.80f, .27f, .12f)
+    private val SHARE = floatArrayOf(.80f, .27f, .12f, .06f, .03f)
 
     fun luma(c: Int) = ((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29) / 256f
 
@@ -36,7 +38,8 @@ internal object DetailMath {
      * The noise in each band (how much the calmest parts of the picture still move: an enlarged picture has its noise in the wider bands) and the strength of the
      * detail over it (root mean square). [tiles] are square pieces of the picture.
      */
-    fun measure(tiles: List<IntArray>, n: Int): Pair<FloatArray, FloatArray> {
+    fun measure(tiles: List<IntArray>, n: Int, many: Int = 3): Pair<FloatArray, FloatArray> {
+        if (many > 3) return wide(tiles, n, many)
         val e = DoubleArray(3); var cnt = 0L; val calm = List(3) { ArrayList<Float>() }
         for (p in tiles) {
             val l = FloatArray(n * n) { luma(p[it]) }
@@ -51,6 +54,33 @@ internal object DetailMath {
         }
         val noise = FloatArray(3) { b -> val c = calm[b]; c.sort(); (if (c.isEmpty()) 0f else c[c.size / 8]).coerceIn(.4f * SHARE[b], 24f * SHARE[0]) }
         return noise to FloatArray(3) { b -> sqrt(max(0.0, (if (cnt == 0L) 0.0 else e[b] / cnt) - noise[b].toDouble() * noise[b])).toFloat() }
+    }
+
+    /** [measure] with bands of 8 and 16 pixels too: a picture blown up by the zoom has its grain that coarse. */
+    private fun wide(tiles: List<IntArray>, n: Int, many: Int): Pair<FloatArray, FloatArray> {
+        val e = DoubleArray(many); var cnt = 0L; val calm = List(many) { ArrayList<Float>() }; val edge = 24; val block = 16
+        for (p in tiles) {
+            val l = FloatArray(n * n) { luma(p[it]) }; val d = Array(many) { l }; var prev = l
+            for (k in 0 until many) { val q = blur(prev, n, n, 1 shl k); val o = prev; d[k] = FloatArray(n * n) { o[it] - q[it] }; prev = q }
+            var y = edge; while (y + block <= n - edge) { var x = edge; while (x + block <= n - edge) { var m = 0f; val s = FloatArray(many)
+                for (v in 0 until block) for (u in 0 until block) { val i = (y + v) * n + x + u; m += l[i]; for (k in 0 until many) s[k] += d[k][i] * d[k][i] }
+                cnt += block * block; for (k in 0 until many) e[k] += s[k].toDouble(); if (m / (block * block) in 6f..246f) for (k in 0 until many) calm[k] += sqrt(s[k] / (block * block)); x += block }; y += block }
+        }
+        val noise = FloatArray(many) { b -> val c = calm[b]; c.sort(); (if (c.isEmpty()) 0f else c[c.size / 8]).coerceIn(.4f * SHARE[b], 24f * SHARE[0]) }
+        return noise to FloatArray(many) { b -> sqrt(max(0.0, (if (cnt == 0L) 0.0 else e[b] / cnt) - noise[b].toDouble() * noise[b])).toFloat() }
+    }
+
+    /**
+     * The tone of a whole picture from the brightness of a small copy of it: a grey, flat one gets its black and its white back, a dark one is opened a little, a bright one is held.
+     * A night sky or a thing alone in the dark stays as dark as it is. With it, how far its shadows are opened; [noisy] pictures less.
+     */
+    fun tone(l: FloatArray, noisy: Float): Pair<FloatArray?, Float> {
+        val c = l.copyOf(); c.sort(); if (c.size < 100) return null to 0f
+        val lo = c[c.size / 200]; val mid = c[c.size / 2]; val hi = c[c.size - 1 - c.size / 200]; if (mid < 30f) return null to 0f
+        val black = min(lo, 16f) * .8f; val white = max(hi, 232f).coerceAtMost(255f); val top = max(white, 248f)
+        val g = (kotlin.math.ln(114.0 / 255) / kotlin.math.ln(((mid - black) / (white - black) * top / 255.0).coerceIn(.05, .95))).toFloat().let { 1f + (it - 1f) * .5f }.coerceIn(.84f, 1.1f)
+        val k = 1f / (1f + noisy / 10f); var dark = 0; for (v in c) if (v < 55f) dark++
+        return FloatArray(256) { v -> 255f * Math.pow((((v - black) / (white - black)).coerceIn(0f, 1f) * top / 255.0), g.toDouble()).toFloat() } to (if (dark > c.size / 8) .42f else .16f) * k
     }
 
     /**
@@ -94,6 +124,11 @@ internal object DetailMath {
                 val s = (base[r0 * bw + c0] * (1 - fx) + base[r0 * bw + c1] * fx) * (1 - fy) + (base[r1 * bw + c0] * (1 - fx) + base[r1 * bw + c1] * fx) * fy
                 v += ((low[i] - s) * t.local).coerceIn(-10f, 10f)
                 if (t.curve != 0f) v -= t.curve * sin(v * 0.024639942f)
+                var glow = 1f
+                if (t.tone != null) { val a = v.coerceIn(0f, 255f); val a0 = min(254, a.toInt()); var z = t.tone[a0] + (t.tone[a0 + 1] - t.tone[a0]) * (a - a0)
+                    // the dark sides of the picture are opened by their surroundings, so what is drawn in them keeps its contrast
+                    if (s < 115f) { val q = 1f - s / 115f; z += z * t.lift * q * (1f - z / 255f) }
+                    glow = ((z + 12f) / (a + 12f)).coerceIn(.85f, 1.5f); v = z }
                 val c = px[i]
                 var cr = (c shr 16 and 255) - y1; var cg = (c shr 8 and 255) - y1; var cb = (c and 255) - y1
                 if (soft > 0f) {
@@ -105,7 +140,7 @@ internal object DetailMath {
                     cr += (sr / ws - cr) * soft; cg += (sg / ws - cg) * soft; cb += (sb / ws - cb) * soft
                 }
                 // pale colours gain most, strong ones stay
-                val m = max(abs(cr), max(abs(cg), abs(cb))); val k = 1f + t.sat * max(0f, 1f - m / 110f)
+                val m = max(abs(cr), max(abs(cg), abs(cb))); val k = (1f + t.sat * max(0f, 1f - m / 110f)) * glow
                 out[(y - from) * w + x] = (0xFF shl 24) or (clip(v + cr * k) shl 16) or (clip(v + cg * k) shl 8) or clip(v + cb * k)
             }
         }
