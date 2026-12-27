@@ -380,7 +380,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("settings", tr("Edge panel", "Kenar paneli"), listOf(
         tr("Its own small sizes in landscape, with a preview.", "Yatayda ayrı ve küçük boyutlar, ön izlemeyle."),
     )),
-    Triple("launcher", tr("Kali launcher", "Kali başlatıcı"), listOf(
+    Triple("apps", tr("Kali launcher", "Kali başlatıcı"), listOf(
         tr("Kali's icons from the first start, a tidier Windows PC, the Enlightenment desktop.", "İlk açılıştan Kali simgeleri, daha düzgün Windows bilgisayarı, Enlightenment masaüstü."),
     )),
     Triple("games", "VoxelCraft", listOf(
