@@ -16,6 +16,9 @@ internal object FixJudge {
 
     fun better(new: Location, old: Location?): Boolean {
         if (old == null) return true
+        // worked out from the train's starts and stops: it goes on from a fix that has fallen silent, and gives way to the first real one
+        if (new.provider == Tube.RAILS) return old.provider == Tube.RAILS || old.rough || at(new) - at(old) > 9_000L
+        if (old.provider == Tube.RAILS && !new.rough) { if (new.accuracy <= 80f) { doubt = null; return true }; if (new.distanceTo(old) <= new.accuracy + old.accuracy + 250f) return false }
         if (old.rough || new.rough) return stands(new, old)
         val dt = at(new) - at(old); if (dt < -2_000L) return false
         val far = new.distanceTo(old); val age = dt.coerceAtLeast(0L) / 1000f

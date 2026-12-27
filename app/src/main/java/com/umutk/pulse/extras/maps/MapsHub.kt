@@ -811,7 +811,7 @@ private fun MapsHubBody(back: () -> Unit) {
     DisposableEffect(hasLoc, locOn, live, listen) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
-            override fun onLocationChanged(loc: Location) { heard[0] = android.os.SystemClock.elapsedRealtime(); if (FixJudge.better(loc, me)) me = loc }
+            override fun onLocationChanged(loc: Location) { if (loc.accuracy < 150f) heard[0] = android.os.SystemClock.elapsedRealtime(); if (FixJudge.better(loc, me)) me = loc }
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
@@ -835,6 +835,7 @@ private fun MapsHubBody(back: () -> Unit) {
     val located by remember { androidx.compose.runtime.derivedStateOf { me != null && me?.provider != "town" } }; val vague by remember { androidx.compose.runtime.derivedStateOf { me?.rough == true } }
     KeepFinding(hasLoc && live && (!located || vague), locOn, { me?.rough == false }, { locOn++ }) { if (FixJudge.stands(it, me)) me = it }
     KeepLive(hasLoc && live && located && !vague, { heard[0] }, { listen++ }) { if (FixJudge.better(it, me)) me = it }
+    TubeWatch(hasLoc && live, me, route) { if (FixJudge.better(it, me)) me = it }
     Apart {
     LaunchedEffect(me) { me?.let { keepFix(ctx, it) } }
     }
@@ -1118,6 +1119,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 Text(tr("OK", "Tamam"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White).clickable { arrived = false }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
             // by public transport: "on this one?" at the stop, then the ride itself
+            TubeCard(route?.profile == "transit", ink, glass, shape) { listen++; locOn++ }
             RideWatch(route, navigating, me, ink, glass, shape) { route?.let { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) } } }
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape, lanesTick) { i -> stepIdx = i; spoken = 2 }

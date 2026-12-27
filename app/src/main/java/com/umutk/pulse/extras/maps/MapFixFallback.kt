@@ -155,7 +155,7 @@ internal fun KeepLive(on: Boolean, heard: () -> Long, again: () -> Unit, found: 
     val c = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(on) {
         if (!on) return@LaunchedEffect
-        val ask = c.getSharedPreferences("maps", 0).getBoolean("beacons", false)
+        val sp = c.getSharedPreferences("maps", 0)
         var seen: Pair<Double, Double>? = null; var n = 0
         while (true) {
             kotlinx.coroutines.delay(10_000L)
@@ -164,7 +164,7 @@ internal fun KeepLive(on: Boolean, heard: () -> Long, again: () -> Unit, found: 
             lastFix(c)?.let(found)
             // what was read before is no news: the system keeps saying the same place when it knows no newer one
             rootFix(c)?.let { l -> val at = l.latitude to l.longitude; val old = seen; seen = at; if (old != null && old != at) { l.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(); found(l) } }
-            if (ask && n % 3 == 0) networkFix(c)?.let { l -> l.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(); found(l) }
+            if (n % 3 == 0 && sp.getBoolean("beacons", false)) networkFix(c)?.let { l -> l.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(); found(l) }
             n++
         }
     }
