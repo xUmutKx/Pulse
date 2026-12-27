@@ -1285,7 +1285,8 @@ private fun MapsHubBody(back: () -> Unit) {
                 // the starred bus and metrobüs lines, right under the search box: one tap opens the line with its buses live
                 if (results.isEmpty() && !searchFocused) {
                     // only the city the map is over: Istanbul's lines are not shown over Adana
-                    var tf by remember(showBus) { mutableStateOf(run { val c = map?.cameraPosition?.target; val all = TransitFavs.all(ctx); if (c == null) all else TransitFavs.of(ctx, TransitCities.group(c.latitude, c.longitude))  }) }
+                    val favCity = rememberFavCity(map) { idleTick }
+                    var tf by remember(showBus, favCity) { mutableStateOf(if (favCity == null) emptyList() else TransitFavs.of(ctx, favCity)) }
     val favW = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     var dragFav by remember { mutableStateOf<String?>(null) }
     var favDx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }

@@ -863,7 +863,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             if (!((desktop || look.id in LINUX_LOOKS) && !LauncherPrefs.homeApps)) { if (LauncherPrefs.widgetPages) LauncherWidgetPages(Modifier.fillMaxWidth()) else LauncherWidgetStrip(Modifier.fillMaxWidth()) }
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
             if (look.taskbarTop && panelShown) {
-                val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
+                val hide = (look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide || E17.hides(look.id)) && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
                 if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d > 4f) LauncherSession.taskbarPeek = true } })
             }
@@ -880,7 +880,8 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 else if (look.id in LINUX_LOOKS && !LauncherPrefs.homeApps) {
                     // a Linux desktop: its icons down the left, and the widgets placed freely, moved and resized like on the Windows desktops
                     if (LauncherPrefs.lxOn("matrix", false) && !LauncherPrefs.lxOn("lite", false)) MatrixRain(distro(look.id).accent.takeIf { look.id != "kali" } ?: Color(0xFF00FF66))
-                    LabelScale { LinuxDesktopIcons(look, iconDp, linkItems, open) }
+                    DiscPlayer(look.id)
+                    LabelScale { LinuxDesktopIcons(look, E17.icon(look.id, iconDp), linkItems, open) }
                     DesktopWidgetLayer()
                 }
                 else if (look.id == "winphone" && LauncherPrefs.phoneTiles) WinPhoneTiles(state, homeVisible, edge)
@@ -894,7 +895,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             }
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
             if (!look.taskbarTop && panelShown) {
-                val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
+                val hide = (look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide || E17.hides(look.id)) && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
                 if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d < -4f) LauncherSession.taskbarPeek = true } })
             }

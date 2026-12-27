@@ -70,7 +70,7 @@ private fun deskKey(d: Distro) = when (d) { Distro.KALI -> "kaliDesk"; Distro.DE
 
 /** The desktops each distribution ships as editions, its own default first: Kali Xfce or KDE Plasma, Debian GNOME or Xfce, Ubuntu GNOME or Xubuntu, Mint Cinnamon or Xfce. */
 internal fun lxDesks(d: Distro): List<Pair<String, String>> = when (d) {
-    Distro.KALI -> listOf("xfce" to "Xfce", "kde" to "KDE Plasma")
+    Distro.KALI -> listOf("xfce" to "Xfce", "kde" to "KDE Plasma", "e17" to "Enlightenment")
     Distro.DEBIAN -> listOf("gnome" to "GNOME", "xfce" to "Xfce", "classic" to tr("Xfce, one panel", "Xfce, tek panel"))
     Distro.UBUNTU -> listOf("gnome" to "GNOME", "xfce" to "Xfce (Xubuntu)")
     Distro.MINT -> listOf("cinnamon" to "Cinnamon", "xfce" to "Xfce")
@@ -261,6 +261,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
     if (ubuntuGnome(lookId)) { UbuntuDesktopMenu(lookId, onClose); return }
     if (isDebGnome(lookId)) { DebianDeskMenu(onClose); return }
     if (Plasma.on(lookId)) { PlasmaDesktopMenu(lookId, onClose); return }
+    if (E17.on(lookId)) { LaunchedEffect(Unit) { onClose(); E17.menu(LauncherSession.pressAt) }; return }
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf("") }
     fun toggle(k: String) { sub = if (sub == k) "" else k }
@@ -339,6 +340,7 @@ internal fun LinuxDeskOverlays(lookId: String) {
     val ctx = LocalContext.current
     PlasmaFlyouts(lookId)
     if (Plasma.on(lookId)) PlasmaRunner(lookId)
+    DiscFlight(lookId)
     if (LinuxDesk.deskMenu) LinuxDesktopMenu(lookId) { LinuxDesk.deskMenu = false }
     LinuxDesk.winMenu?.let { w -> if (w in DesktopWindows.list) LinuxWindowMenu(w) { LinuxDesk.winMenu = null } else LinuxDesk.winMenu = null }
     if (LinuxDesk.wallPick) LinuxWallDialog(lookId, onDismiss = { LinuxDesk.wallPick = false }) { i -> LauncherPrefs.setWallIndex(lookId, i); LauncherPrefs.save(ctx); LinuxDesk.wallPick = false }

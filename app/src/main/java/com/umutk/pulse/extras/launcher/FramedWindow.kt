@@ -59,7 +59,9 @@ private fun plainSkin(look: String): WinSkin = when (look) {
         Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFFE95420), Color.White, Color(0xFFE95420))
     // Kali on Plasma: Kali's own window style (kwin-style-kali, a Breeze with its colours): the program's picture at the left, the title in the middle, a line, a square and the cross on a blue disc
     // Kali on Xfce: xfwm4's Kali-Dark (#23252E bar and border, white title, its own round button pictures), the window menu button at the left, the title and the glyph buttons, Kali's blue for the picked row
-    "kali" -> if (kaliXfce() && KaliConf.light()) WinSkin("xfce", SolidColor(KaliArt.title), KaliArt.activeText, KaliArt.title, 1.dp, 4.dp,
+    "kali" -> if (E17.on("kali")) E17.skin().let { s -> WinSkin("xfce", androidx.compose.ui.graphics.Brush.verticalGradient(listOf(s.up, s.down)), s.ink, s.down, 2.dp, 3.dp,
+        Color(0xFF1B1B1B), Color(0xFF242424), Color(0xFF333333), Color(0xFFEDEDED), Color(0xFFA8A8A8), androidx.compose.ui.graphics.lerp(Color(0xFF242424), s.glow, .4f), Color.White, s.glow) }
+    else if (kaliXfce() && KaliConf.light()) WinSkin("xfce", SolidColor(KaliArt.title), KaliArt.activeText, KaliArt.title, 1.dp, 4.dp,
         Color(0xFFFFFFFF), Color(0xFFFAFAFA), Color(0xFFF0F1F3), Color(0xFF2E3436), Color(0xFF7A7F87), KaliConf.accent, Color.White, KaliConf.accent)
     else if (kaliXfce()) WinSkin("xfce", SolidColor(KaliArt.title), KaliArt.activeText, KaliArt.title, 1.dp, 4.dp,
         Color(0xFF111318), Color(0xFF181A20), Color(0xFF23262E), Color(0xFFE6E8EE), Color(0xFF8A93A6), androidx.compose.ui.graphics.lerp(Color(0xFF181A20), KaliConf.accent, .4f), Color.White, KaliConf.accent)

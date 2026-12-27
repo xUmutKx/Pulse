@@ -78,8 +78,8 @@ internal object LinuxApps {
 
     fun of(look: String): List<App> {
         // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
-        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = lxXfce(look) || (look == "debian" && !debGnome()); val mint = look == "linuxmint"
-        val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; isDebGnome(look) -> "Console"; else -> "Terminal" }
+        val kali = look == "kali"; val plasma = Plasma.on(look); val e17 = E17.on(look); val xfce = lxXfce(look) || (look == "debian" && !debGnome()); val mint = look == "linuxmint"
+        val term = when { e17 -> "Terminology"; kali -> "QTerminal"; xfce -> "Xfce Terminal"; isDebGnome(look) -> "Console"; else -> "Terminal" }
         val files = when { plasma -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
         val edit = when { plasma -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }
         val mon = when { plasma -> "KSysGuard"; xfce -> "Task Manager"; else -> "System Monitor" }
@@ -520,11 +520,14 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<Laun
         ((if (mint) listOf(LaunchApp(tr("Computer", "Bilgisayar"), "mint:computer", null, iconKey = "computer"), LaunchApp(tr("Home", "Ev"), "mint:home", null, iconKey = "folder"),
             LaunchApp(tr("Trash", "Çöp"), "mint:trash", null, iconKey = "delete"))
         else listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) +
+            (if (E17.on(look.id)) listOf(LaunchApp(tr("Root", "Kök"), "file:/", null, iconKey = "folder"), LaunchApp(tr("Temp", "Geçici"), "file:" + ctx.cacheDir.path, null, iconKey = "folder")) else emptyList()) +
             LinuxApps.entries(look.id, deskOnly = true)) + added.mapNotNull { k -> all.firstOrNull { it.pkg == k } } + links)
             .distinctBy { it.pkg }.filter { it.pkg !in hidden }
             .map { a -> LauncherPrefs.lxStr("icon.name." + a.pkg, "").takeIf { it.isNotBlank() }?.let { a.copy(label = it) } ?: a }
     }
-    val run: (LaunchApp) -> Unit = { a -> if (a.pkg.startsWith("mint:")) mintDeskOpen(a.pkg) else if (a.pkg.startsWith("pulse:") && !a.pkg.startsWith("pulse:extra:")) openDesktopItem(ctx, a.pkg, look.id) else open(a) }
+    val runNow: (LaunchApp) -> Unit = { a -> if (a.pkg.startsWith("mint:")) mintDeskOpen(a.pkg) else if (a.pkg.startsWith("pulse:") && !a.pkg.startsWith("pulse:extra:")) openDesktopItem(ctx, a.pkg, look.id) else open(a) }
+    // with the discs the program goes by way of the player
+    val run: (LaunchApp) -> Unit = { a -> if (!DeskShape.take(look.id, a) { runNow(a) }) runNow(a) }
     var renaming by remember { mutableStateOf<LaunchApp?>(null) }
     var adding by remember { mutableStateOf(false) }
     val cellW = iconDp + 40; val cellH = iconDp + 50
@@ -552,7 +555,7 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<Laun
                 }) {
                 // a press and hold gives the icon's right-click menu (as a right click would), a tap opens it
                 val cell = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
-                    .combinedClickable(onLongClick = { LauncherSession.pressAt = origin + Offset(cellW * dens / 2f, iconDp * dens / 2f); menu = true }) { run(a) }
+                    .combinedClickable(onLongClick = { LauncherSession.pressAt = origin + Offset(cellW * dens / 2f, iconDp * dens / 2f); menu = true }) { DeskShape.from = origin + Offset(cellW * dens / 2f, (iconDp + 14) * dens / 2f); run(a) }
                 if (a.pkg.startsWith("mint:")) MintDeskCell(a, iconDp, cell) else look.IconCell(a, iconDp, cell)
                 if (menu) LinuxMenu({ menu = false }, 230.dp) {
                     LxItem("run", tr("Open", "Aç")) { menu = false; run(a) }

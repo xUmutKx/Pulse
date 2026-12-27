@@ -142,6 +142,7 @@ fun LinuxSettingsManager(start: String = "") {
                     Text(tr("Desktop environment", "Masaüstü ortamı"), color = dim, fontSize = 13.sp)
                     Row(Modifier.padding(top = 6.dp)) { lxDesks(d).forEach { (k, n) -> Btn(n, on = lxDesk(d) == k) { setLxDesk(ctx, d, k) } } }
                     if (lxXfce(d)) Toggle(tr("Bottom dock", "Alt dok"), LauncherPrefs.lxOn("dock", true)) { LauncherPrefs.setLx(ctx, "dock", it) }
+                    if (E17.on(look)) E17Settings()
                     if (Plasma.on(look)) PlasmaPanelSettings(d, ink, dim, { n, on, click -> Btn(n, on = on, click = click) }, { n, on, set -> Toggle(n, on, set) })
                 }
                 "ws" -> {

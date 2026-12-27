@@ -98,11 +98,12 @@ internal enum class Distro(val id: String, val en: String, private val bg0: Colo
     /** Kali on Plasma has a colour scheme of its own (KaliDark). */
     private val kde get() = id == "kali" && LauncherPrefs.lxStr("kaliDesk", "xfce") == "kde"
     /** Kali on Xfce wears the theme picked in Appearance: one of nine colours, dark or light. */
-    private val xf get() = id == "kali" && !kde
+    private val e17 get() = id == "kali" && LauncherPrefs.lxStr("kaliDesk", "xfce") == "e17"
+    private val xf get() = id == "kali" && !kde && !e17
     private val mix get() = LinuxMix.of(id)
     val bg get() = mix?.down(.35f) ?: if (kde) Plasma.well else if (xf && KaliConf.light()) Color.White else bg0
-    val panel get() = mix?.let { if (gnome) Color.Black else it.base } ?: if (kde) Plasma.bg else if (xf) KaliConf.title else panel0
-    val accent get() = mix?.let { LinuxMix.accent(it) } ?: if (kde) Plasma.hi else if (xf) KaliConf.accent else accent0
+    val panel get() = mix?.let { if (gnome) Color.Black else it.base } ?: if (kde) Plasma.bg else if (e17) E17.skin().down else if (xf) KaliConf.title else panel0
+    val accent get() = mix?.let { LinuxMix.accent(it) } ?: if (kde) Plasma.hi else if (e17) E17.skin().glow else if (xf) KaliConf.accent else accent0
     val text get() = if (mix != null) Color(0xFFF2F2F2) else if (kde) Color.White else if (xf && KaliConf.light()) Color(0xFF454850) else text0
     val sub get() = mix?.up(.55f) ?: if (xf && KaliConf.light()) Color(0xFF7A7F87) else sub0
 }
@@ -169,6 +170,8 @@ private fun LinuxBackground(d: Distro, modifier: Modifier, content: @Composable 
     if (SpaceKit.wall()) { Box(modifier.fillMaxSize().background(Color(0xFF02040A))) { SpaceBackground(d.id)
         if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f))); DeskWeatherLayer(d.id); content() }; return }
     if (LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()) { LauncherWallpaper(d.id, d.fallback, modifier) { DeskWeatherLayer(d.id); content() }; return }
+    if (E17.on(d.id) && E17.dragon()) { Box(modifier.fillMaxSize()) { E17Wall()
+        if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f))); DeskWeatherLayer(d.id); content() }; return }
     val ctx = LocalContext.current
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val wi = LauncherPrefs.wallIndex(d.id)
@@ -290,11 +293,12 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** Debian on GNOME (its default): GNOME's black top bar and overview, see DebianGnome.kt. */
     private val gnomeDeb get() = d == Distro.DEBIAN && debGnome()
     private val kde get() = Plasma.on(id)
-    private val top get() = d.top || (xfce && (d != Distro.KALI || KaliConf.panelTop())) || gnomeDeb || (kde && Plasma.atTop())
+    private val top get() = d.top || (xfce && (d != Distro.KALI || KaliConf.panelTop())) || gnomeDeb || (kde && Plasma.atTop()) || (e17 && E17.top())
+    private val e17 get() = E17.on(id)
     private val kaliX get() = xfce && d == Distro.KALI
-    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else SpaceKit.barHeight(id, if (kaliX) KaliConf.panelSize() else if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp)
+    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else if (e17) E17.height() else SpaceKit.barHeight(id, if (kaliX) KaliConf.panelSize() else if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp)
     override val taskbarTop get() = top
-    override val navFill: Color? get() = if (kde) (if (top || Plasma.floating()) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else d.panel.copy(alpha = 1f)
+    override val navFill: Color? get() = if (e17) (if (top) null else E17.skin().low.copy(alpha = 1f - E17.clear())) else if (kde) (if (top || Plasma.floating()) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else d.panel.copy(alpha = 1f)
     override val ownSearch = true
 
     @Composable
@@ -307,6 +311,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         val space = SpaceKit.bar(id)
         if (gnomeDeb) { if (space) Box(modifier.spaceGlass(true)) { DebianTopBar(Modifier.fillMaxSize(), edge, clear = true) } else DebianTopBar(modifier, edge); return }
         if (kde) { PlasmaPanel(state, d, modifier, edge); return }
+        if (e17) { E17Shelf(state, d, modifier, edge); return }
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
         Row((if (space) modifier.spaceGlass(top) else modifier.background(d.panel.copy(alpha = if (kaliX && KaliConf.panelAlpha() < 1f) KaliConf.panelAlpha() else if (LauncherPrefs.linuxGlass) .7f else 1f))).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
@@ -362,6 +367,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
         if (xfce) { KaliWhiskerMenu(state, onClose, modifier, if (top) taskbarHeight else 0.dp, d, if (top) 0.dp else taskbarHeight); return }
         if (gnomeDeb) { DebianOverview(state, onClose, modifier); return }
+        if (e17) { E17Menu(state, d, onClose, modifier); return }
         when (d) {
             Distro.UBUNTU -> UbuntuOverview(state, onClose, modifier, if (LauncherPrefs.dockShown) taskbarHeight else 0.dp)
             Distro.KALI -> PlasmaMenu(state, d, onClose, modifier)
@@ -532,6 +538,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** An app on the desktop: its icon and its name in white with a soft shadow, as the Linux desktops draw them. */
     @Composable
     override fun IconCell(app: LaunchApp, iconDp: Int, modifier: Modifier) {
+        DeskShape.of(id).let { if (it != "plain") { ShapedCell(it, app, iconDp, d.accent, modifier); return } }
         if (d == Distro.UBUNTU && !xfce) { UbuntuIconCell(app, iconDp, modifier); return }
         val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val hover by src.collectIsHoveredAsState()

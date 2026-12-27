@@ -200,8 +200,20 @@ object TransitCities {
     )
     fun at(lat: Double, lon: Double) = all.firstOrNull { it.has(lat, lon) }
     /** The city group a place belongs to: "ist", "tek", a city id, or "" for anywhere else. */
-    fun group(lat: Double, lon: Double) = when { Iett.inArea(lat, lon) -> "ist"; Tekulas.inArea(lat, lon) -> "tek"; else -> at(lat, lon)?.id ?: "" }
+    fun group(lat: Double, lon: Double) = when { lat > 41.2 && lon in 26.5..28.1 && Tekulas.inArea(lat, lon) -> "tek" /* Çerkezköy and Kapaklı lie inside Istanbul's box */; Iett.inArea(lat, lon) -> "ist"; Tekulas.inArea(lat, lon) -> "tek"; else -> at(lat, lon)?.id ?: "" }
     fun name(g: String) = when (g) { "ist" -> tr("Istanbul", "İstanbul"); "tek" -> "Tekirdağ"; "" -> tr("Other", "Diğer"); else -> all.firstOrNull { it.id == g }?.let { tr(it.en, it.tr) } ?: g }
+}
+
+/**
+ * The city whose starred lines stand under the search box, read again each time the map comes to rest ([tick]): the row was read once when the map opened,
+ * so Tekirdağ's buses stayed on top after the person had come to Istanbul. Null until the map is there. Lines of another city held open are let go.
+ */
+@androidx.compose.runtime.Composable
+internal fun rememberFavCity(map: org.maplibre.android.maps.MapLibreMap?, tick: () -> Int): String? {
+    val t = tick()
+    val city = androidx.compose.runtime.remember(map, t) { map?.cameraPosition?.target?.let { TransitCities.group(it.latitude, it.longitude) } }
+    androidx.compose.runtime.LaunchedEffect(city) { if (city != null) ExtraLines.on.values.map { it.first }.filter { it.city != city }.forEach { ExtraLines.on.remove(ExtraLines.id(it)) } }
+    return city
 }
 
 /** Transit lines the person stars: kept on the phone per city; under the search box only the city the map is over shows its own. */

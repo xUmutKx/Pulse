@@ -190,7 +190,7 @@ object DesktopWindows {
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
 @Composable
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
-    val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId), KaliConf.theme(), LinuxMix.of(lookId), LinuxMix.accentOf(lookId)) { frameSkin(lookId) }
+    val skin = remember(lookId, lxXfce(lookId), E17.on(lookId), E17.theme(), isDebGnome(lookId), KaliConf.theme(), LinuxMix.of(lookId), LinuxMix.accentOf(lookId)) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
         val dw = maxWidth.value; val dh = maxHeight.value; androidx.compose.runtime.SideEffect { DistroKit.areaW = dw; DistroKit.areaH = dh }
         if (Plasma.on(lookId)) PlasmaOverview(lookId)

@@ -249,8 +249,8 @@ private fun PlasmaTray(d: Distro, wide: Boolean) {
 internal fun PlasmaFlyouts(look: String) {
     if (!Plasma.flyouts(look) || (!LauncherSession.quickOpen && !LauncherSession.clockOpen)) return
     val d = distro(look); val kde = Plasma.on(look)
-    val top = if (kde) Plasma.atTop() else lxXfce(look)
-    val h = if (kde) Plasma.height() else SpaceKit.barHeight(look, if (lxXfce(look)) 30.dp else 44.dp)
+    val top = if (kde) Plasma.atTop() else if (E17.on(look)) E17.top() else lxXfce(look)
+    val h = if (kde) Plasma.height() else if (E17.on(look)) E17.height() else SpaceKit.barHeight(look, if (lxXfce(look)) 30.dp else 44.dp)
     fun shut() { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false }
     androidx.activity.compose.BackHandler { shut() }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { shut() } }.statusBarsPadding().navigationBarsPadding()
