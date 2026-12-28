@@ -1187,7 +1187,7 @@ private fun MapsHubBody(back: () -> Unit) {
                             val c = map?.cameraPosition?.target
                             val nLat = me?.latitude ?: c?.latitude; val nLon = me?.longitude ?: c?.longitude
                             // "Beyoğlu'na gideceğim", "Kadıköy'e otobüsle nasıl giderim": the place is found and its route planned at once
-                            val ask = MapAsk.parse(q)
+                            val address = TrAddress.parse(q) != null; val ask = if (address) null else MapAsk.parse(q)
                             if (ask != null) {
                                 val hit = MapProviders.search(ask.place, nLat, nLon).firstOrNull()
                                     ?: MapProviders.search(q, nLat, nLon).firstOrNull()
@@ -1200,7 +1200,7 @@ private fun MapsHubBody(back: () -> Unit) {
                                 }
                             }
                             // a kind of place ("kahve", "en yakın benzinlik", "market"): the nearest ones, nearest first; anything else: a normal search
-                            val kind = MapNearby.kindFor(q)
+                            val kind = if (address) null else MapNearby.kindFor(q)
                             val l = if (kind != null && nLat != null && nLon != null) MapNearby.find(kind, nLat, nLon).ifEmpty { MapProviders.search(q, nLat, nLon) } else MapProviders.search(q, nLat, nLon)
                             results.clear(); results.addAll(l); busy = false
                             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")

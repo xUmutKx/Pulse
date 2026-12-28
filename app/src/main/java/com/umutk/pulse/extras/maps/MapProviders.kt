@@ -112,6 +112,9 @@ object MapProviders {
             if (!r.isNullOrEmpty()) { lastVia = MapKeys.name(id); return@withContext if (r.size > 3) r else r + free(q, lat, lon).filter { p -> r.none { o -> MapNav.meters(o.lat, o.lon, p.lat, p.lon) < 120 } } }
         }
         lastVia = ""
+        // a whole address with its quarter, building and door: taken apart, the services find nothing for it as it is
+        val at = TrAddress.parse(q)?.let { p -> runCatching { TrAddress.find(p, lat, lon) }.getOrNull() }
+        if (!at.isNullOrEmpty()) return@withContext at
         free(q, lat, lon)
     }
 

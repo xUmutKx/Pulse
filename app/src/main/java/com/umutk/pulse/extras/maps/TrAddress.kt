@@ -89,7 +89,9 @@ object TrAddress {
         return Place(at.name, tr("No: ${p.door} is not on the map, No: ${by.second.no} is the closest", "No: ${p.door} haritada yok, en yakını No: ${by.second.no}") + " · " + tail, by.second.la, by.second.lo)
     }
 
-    private fun same(road: String, bare: String): Boolean { val f = fold(road); return f == bare || f.startsWith("$bare ") }
+    private val WAYS = setOf("sokak", "sokagi", "sok", "sk", "cadde", "caddesi", "cad", "cd", "bulvar", "bulvari", "blv", "bul", "yolu", "cikmaz", "cikmazi", "meydani", "meydan")
+    /** "Moda Caddesi" for "moda", but not "Moda Bostanı Sokağı". */
+    private fun same(road: String, bare: String): Boolean { val f = fold(road); return f == bare || f.startsWith("$bare ") && f.removePrefix("$bare ") in WAYS }
     private fun detail(p: Parts, h: Hit): String { val skip = fold(h.name); return h.said.split(',').map { it.trim() }.filter { it.isNotEmpty() && fold(it) != skip && !it.equals("Türkiye", true) && !it.matches(Regex("\\d{5}|\\d+\\S?")) }.distinct().take(4).joinToString(", ").ifBlank { p.quarter } }
 
     /** The address's place first: the door, else the building, else a neighbour's door, else the street with a word that the number is not there. */
