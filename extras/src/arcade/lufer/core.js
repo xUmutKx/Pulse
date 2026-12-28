@@ -4,11 +4,13 @@ let S=null;const OPT={sound:1};
 try{Object.assign(OPT,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}
 const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(OPT))}catch(e){}};
 const save=()=>{if(!S)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');return s&&s.v===1?s:null}catch(e){return null}};
+/* an older save is read into today's shape, so nothing is lost and nothing is missing */
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s||s.v!==1)return null;const f=fresh(),o=Object.assign(f,s);for(const k of['gear','mats','stats','veg','ammo','items'])o[k]=Object.assign(fresh()[k],s[k]);return o}catch(e){return null}};
 const fresh=()=>({v:1,day:1,phase:'morning',ch:0,step:-1,prog:[],coin:200,fame:0,done:0,
   gear:{tank:1,suit:1,gun:1,net:1,bag:1,fins:1,lamp:1},mats:{brass:1,rope:1,cloth:2,plank:0,pearl:0,weed:0},
   stock:{istavrit:4,midye:3},veg:{maydanoz:3,sogan:3,domates:2,biber:1},plots:[null,null,null,null],
-  furn:[['t2',2,3],['t2',8,3],['t2',5,5],['plant',0,1],['lampf',11,7]],own:{},floor:'plank',wall:'lime',skins:['plank','lime'],crew:[],mast:{},book:{},photo:{},tabs:[0,0,0,0,0,0,0],giants:{},farm:[],menu:[],news:'none',wish:null,seen:{},stats:{caught:0,served:0,earned:0}});
+  furn:[['t2',2,3],['t2',8,3],['t2',5,5],['plant',0,1],['lampf',11,7]],own:{},floor:'plank',wall:'lime',skins:['plank','lime'],crew:[],mast:{},book:{},photo:{},tabs:[0,0,0,0,0,0,0],giants:{},farm:[],menu:[],news:'none',wish:null,seen:{},stats:{caught:0,served:0,earned:0},
+  ammo:{shock:4},items:{bait:2},tip:'std',rec:{},gold:{},friends:{},found:{},orders:[],ordersDay:0,letters:0,xp:{}});
 
 const $=id=>document.getElementById(id);
 const hud=$('hud'),veil=$('veil'),dlg=$('dlg'),toastBox=$('toast'),ov=$('o'),ox=ov.getContext('2d');
@@ -16,7 +18,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,k)
 const gear=k=>GEAR[k].v[S.gear[k]-1];
 const stars=()=>RANKS.filter(v=>S.fame>=v).length;
 const skinOf=(kind,id)=>SKIN[kind].find(x=>x[0]===id)||SKIN[kind][0];
-const charm=()=>S.furn.reduce((a,f)=>a+FU[f[0]].c,0)+skinOf('floor',S.floor)[2]+skinOf('wall',S.wall)[2];
+const charm=()=>S.furn.reduce((a,f)=>a+FU[f[0]].c,0)+skinOf('floor',S.floor)[2]+skinOf('wall',S.wall)[2]+(perk('feride',2)?25:0);
 function toast(msg,ms=2600){if([...toastBox.children].some(c=>c.textContent===msg))return;const d=document.createElement('div');d.textContent=msg;toastBox.appendChild(d);while(toastBox.children.length>3)toastBox.firstChild.remove();setTimeout(()=>d.remove(),ms)}
 const pimg=(key,make,h)=>'<img src="'+url(key,make)+'" style="height:'+h+'px" alt="">';
 const fishImg=(f,h=34)=>'<img src="'+url('F'+f.id,()=>fishPix(f,0).trim())+'" style="width:'+Math.round(Math.min(58,Math.max(34,f.l*2)))+'px;max-height:'+Math.round(h*1.4)+'px;object-fit:contain" alt="">';
