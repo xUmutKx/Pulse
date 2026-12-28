@@ -30,7 +30,7 @@ const OPP={L:'R',R:'L',U:'D',D:'U'};
 function place(a,d,b,all,R){const cand=R.mix(b.d.filter(q=>q.s===OPP[d.s]));for(const q of cand){let X,Y;if(d.s==='R'){X=a.X+a.w;Y=a.Y+d.y-q.y}else if(d.s==='L'){X=a.X-b.w;Y=a.Y+d.y-q.y}else if(d.s==='D'){X=a.X+d.x-q.x;Y=a.Y+a.h}else{X=a.X+d.x-q.x;Y=a.Y-b.h}
   if(all.some(o=>X<o.X+o.w&&X+b.w>o.X&&Y<o.Y+o.h&&Y+b.h>o.Y))continue;b.X=X;b.Y=Y;d.used=q.used=true;return{a,b,d,q}}return null}
 /* kind words: what else is hung on the road */
-function make(id,seed,o={}){for(let tr=0;tr<60;tr++){const L=attempt(id,seed+tr*7919,o);if(L){L.tries=tr;return L}}return null}
+function make(id,seed,o={}){for(let tr=0;tr<400;tr++){const L=attempt(id,seed+tr*7919,o);if(L){L.tries=tr;return L}}return null}
 function attempt(id,seed,o){const R=Dice(seed),S=SETS_LITE[id],n=PLACE[id].rooms+(o.long||0),all=[],links=[];const start=cut(small(R,14,10));start.kind='start';start.X=0;start.Y=0;all.push(start);let cur=start,left=n,last='';
   const fav=S.out?{hall:3,steps:3,pit:2,pillars:3,bridge:2,cave:2,arena:1,tower:.7}:{hall:2,steps:2,tower:2,pit:1.6,pillars:2,double:2,bridge:1,cave:1.6,zig:1.4,arena:1,hang:1.6};
   const grow=(a,b,want)=>{const ds=R.mix(a.d.filter(d=>!d.used)).sort((p,q)=>want(q.s)-want(p.s));for(const d of ds){if(want(d.s)<0)continue;const l=place(a,d,b,all,R);if(l){all.push(b);links.push(l);return l}}return null};
@@ -40,7 +40,8 @@ function attempt(id,seed,o){const R=Dice(seed),S=SETS_LITE[id],n=PLACE[id].rooms
   /* side doors */
   const side=(kind,o2={})=>{for(const a of R.mix(main.filter(r=>r.kind==='fight'))){for(const d of R.mix(a.d.filter(d=>!d.used&&(!o2.s||o2.s.includes(d.s))))){const b=cut(o2.big?KINDS[o2.big](R):small(R,R.i(12,15),R.i(8,9)));b.kind=kind;b.lock=o2.lock;const l=place(a,d,b,all,R);if(l){all.push(b);links.push(l);b.link=l;return b}}}return null};
   const want=[['kup'],['kup'],['shop',{s:'LR'}],['sandik']];if(o.jar)want.push(['kup']);if(R()<.6)want.push(['sandik']);if(R()<.55)want.push(['can',{big:'arena',s:'LR'}]);if(R()<.45)want.push(['nazarli']);
-  want.push(['word',{lock:S.gate,s:S.gate==='topuk'?'D':S.gate==='fitil'?'LR':S.gate==='incelme'?'LR':null}]);for(const k of['topuk','incelme','fitil'])if(k!==S.gate&&R()<.5)want.push(['gizli',{lock:k,s:k==='topuk'?'D':'LR'}]);
+  /* the two that must be there choose their doors first */
+  want.sort((a,b)=>(b[0]==='shop')-(a[0]==='shop'));want.unshift(['word',{lock:S.gate,s:S.gate==='topuk'?'D':S.gate==='fitil'?'LR':S.gate==='incelme'?'LR':null}]);for(const k of['topuk','incelme','fitil'])if(k!==S.gate&&R()<.5)want.push(['gizli',{lock:k,s:k==='topuk'?'D':'LR'}]);
   let miss=0;for(const w of want){const b=side(...w);if(!b&&(w[0]==='kup'||w[0]==='word'||w[0]==='shop'))miss++}if(miss)return null;
   return lay(id,all,links,main,R,S,o)}
 function lay(id,all,links,main,R,S,o){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of all){x0=Math.min(x0,r.X);y0=Math.min(y0,r.Y);x1=Math.max(x1,r.X+r.w);y1=Math.max(y1,r.Y+r.h)}const M=8,up=S.out?14:M,w=x1-x0+M*2,h=y1-y0+M+up;const L={id,w,h,g:new Uint8Array(w*h).fill(SOLID),back:new Uint8Array(w*h),rooms:all,props:[],objs:[],foes:[],out:!!S.out};
