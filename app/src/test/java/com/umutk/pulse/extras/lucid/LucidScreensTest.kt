@@ -45,8 +45,8 @@ class LucidScreensTest {
     @Before fun file() {
         AppDatabase::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)
         AlarmApplication::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)
-        val l = listOf(AlarmEntity(id = 1, hour = 7, minute = 30, label = "İş", repeatDays = "2,3,4,5,6", snoozeMinutes = 7), AlarmEntity(id = 2, hour = 9, minute = 0, label = "Çöp", repeatDays = "2", weekInterval = 2, anchorWeekStartEpochDay = 20814), AlarmEntity(id = 3, hour = 22, minute = 15, isEnabled = false))
-        File(c.filesDir, "lucid_alarms.json").writeText(JSONArray().apply { l.forEach { put(BackupManager.encodeAlarm(it)) } }.toString())
+        val l = listOf(AlarmEntity(id = 1, hour = 7, minute = 30, label = "İş", repeatDays = "2,3,4,5,6", snoozeMinutes = 7), AlarmEntity(id = 2, hour = 9, minute = 0, label = "Çöp", repeatDays = "2", weekInterval = 2, anchorWeekStartEpochDay = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toEpochDay()), AlarmEntity(id = 3, hour = 22, minute = 15, isEnabled = false))
+        File(c.filesDir, "lucid_alarms.json").writeText(org.json.JSONObject().put("alarms", JSONArray(l.map { BackupManager.encodeAlarm(it) })).put("zones", JSONArray()).toString())
         shadowOf(c as Application).grantPermissions("android.permission.POST_NOTIFICATIONS")
         AlarmApplication.of(c)
     }
@@ -57,7 +57,7 @@ class LucidScreensTest {
         rule.runOnUiThread { roots().filter { it.width > 0 }.forEach { v -> val at = IntArray(2).also(v::getLocationOnScreen); cv.save(); cv.translate(at[0].toFloat(), at[1].toFloat()); runCatching { v.draw(cv) }.onFailure { say("shot $name: $it") }; cv.restore() } }
         File("build/shots").mkdirs(); File("build/shots/$name.jpg").outputStream().use { Bitmap.createScaledBitmap(b, 400, 860, true).compress(Bitmap.CompressFormat.JPEG, 72, it) }
     }
-    private fun run(ms: Int = 1200) { repeat(ms / 100) { rule.mainClock.advanceTimeBy(100); shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(8) } }
+    private fun run(ms: Int = 1500) { repeat(ms / 100) { rule.mainClock.advanceTimeBy(100); shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20) } }
     private fun words(): String { val o = ArrayList<String>(); fun go(n: SemanticsNode) { n.config.getOrNull(SemanticsProperties.Text)?.forEach { o += it.text }; n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { o += "[$it]" }; n.children.forEach(::go) }; rule.onAllNodes(isRoot()).fetchSemanticsNodes().forEach(::go); return o.filter { it.isNotBlank() }.joinToString(" | ").take(900) }
     private fun tap(t: String, last: Boolean = false, exact: Boolean = true) {
         val all = rule.onAllNodes((hasText(t, substring = !exact) or hasContentDescription(t, substring = !exact)), useUnmergedTree = false)
@@ -70,15 +70,15 @@ class LucidScreensTest {
     private fun open() {
         rule.mainClock.autoAdvance = false; LucidLang.set("tr")
         rule.setContent { LucidClockScreen {} }
-        run(2500)
+        run(3000); tap("İptal", last = true)
     }
 
     @Test fun tabs() {
         open(); shot("1-alarms"); say("S alarms: ${words()}")
-        tap("Dünya saati", exact = false, last = true); shot("2-world"); say("S world: ${words()}")
+        tap("Dünya Saati", last = true); shot("2-world"); say("S world: ${words()}")
         tap("Kronometre", last = true); shot("3-stopwatch"); say("S stopwatch: ${words()}")
         tap("Zamanlayıcı", last = true); shot("4-timer"); say("S timer: ${words()}")
-        tap("Alarm", last = true, exact = false); say("S back: ${words().take(200)}")
+        tap("Alarmlar", last = true); say("S back: ${words().take(200)}")
     }
 
     @Test fun editSheet() {
@@ -92,11 +92,11 @@ class LucidScreensTest {
         tap("Zamanlayıcı ekle", exact = false, last = true); run(1500); shot("7-add"); say("S add: ${words()}")
     }
 
-    @Test fun settings() { open(); tap("ayar", exact = false); run(1500); shot("8-settings"); say("S settings: ${words()}") }
+    @Test fun settings() { open(); tap("Diğer seçenekler"); say("S menu: ${words()}"); tap("Ayarlar", exact = false, last = true); run(1500); shot("8-settings"); say("S settings: ${words()}") }
 
     @Test fun widgetSettings() {
         val a = Robolectric.buildActivity(com.umutk.pulse.extras.lucid.widget.ClockWidgetSettingsActivity::class.java, Intent(c, com.umutk.pulse.extras.lucid.widget.ClockWidgetSettingsActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 5)).setup()
-        repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(10) }
+        rule.mainClock.autoAdvance = false; run(3000)
         shot("9-widget"); assertFalse(a.get().isFinishing); say("S widget settings open")
     }
 
@@ -120,7 +120,7 @@ class LucidScreensTest {
     @Test fun ringScreen() {
         LucidLang.set("tr")
         val a = Robolectric.buildActivity(AlarmRingingActivity::class.java, start("x").setClass(c, AlarmRingingActivity::class.java)).setup()
-        repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(10) }
+        rule.mainClock.autoAdvance = false; run(3000)
         shot("10-ring"); assertFalse(a.get().isFinishing); say("S ring screen open")
     }
 }
