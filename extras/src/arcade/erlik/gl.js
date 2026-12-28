@@ -86,12 +86,12 @@ const SHD={
  vec3 base=vC.rgb;float tl=1.;
  if(uTexK.y>0.&&mt<200.){vec3 q=vW*uTexK.y;vec4 tx=abs(N.y)>.6?texture2D(uTile,q.xz):texture2D(uTile,vec2((abs(N.x)>abs(N.z)?q.z:q.x),q.y));tl=tx.b;}
  d*=mix(1.,tl,.85);
- float lit=smoothstep(.60,.62,d),mid=smoothstep(.43,.45,d);
- float ht=sin((vR.x-vR.y*1.6+vR.z*.6)*uTexK.z+nz*5.);float hatch=smoothstep(.1,.35,ht+(d-.36)*9.)*step(.33,d);
+ float K=uTexK.y>0.?0.:.055;float lit=smoothstep(.60+K,.62+K,d),mid=smoothstep(.43+K,.45+K,d);
+ float ht=sin((vR.x-vR.y*1.6+vR.z*.6)*uTexK.z+nz*5.);float hatch=smoothstep(.1,.35,ht+(d-.36-K)*9.)*step(.33+K,d);
  mid=max(mid,hatch*.85);
  vec3 dk=base*mix(uDark,vec3(.5),.45)*.95+uDark*.06;
  vec3 c=mix(uInk*.6,dk,mid);c=mix(c,base,lit);
- if(mt>30.&&mt<90.){float sp=dot(reflect(-E,N),normalize(uL+vec3(0.,.3,0.)));c=mix(c,vec3(1.),smoothstep(.72,.75,sp+(nz-.5)*.1)*.85);}
+ if(mt>30.&&mt<90.){float sp=dot(reflect(-E,N),normalize(uL+vec3(0.,.3,0.)));c=mix(c,vec3(1.),smoothstep(.72,.75,sp+(nz-.5)*.1)*(uTexK.y>0.?.25:.85));}
  c+=pts(vW,N,nz)*(base*.9+.1)*mix(.6,1.,mid);
  float fr=1.-max(0.,dot(N,E));float rm=smoothstep(.50,.54,fr*max(0.,dot(N,uR)*.75+.45)+(nz-.5)*.06);
  c=mix(c,uRimC,rm*uMode.w*(uTexK.y>0.?.55*tl:1.));
@@ -160,7 +160,7 @@ const Lights=[];// {x,y,z,r,c}
 const Glx={n:0,t:0,w:0,h:0,pal:null,
  init(canvas){cv=canvas;gl=cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!gl)return false;gl.getExtension('OES_element_index_uint');for(const k in SHD)PR[k]=prog(...SHD[k]);this.noise=noiseTex();Fx.init();this.quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),gl.STATIC_DRAW);this.white=texFrom((()=>{const c=mkc(4),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,4,4);return c})());gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,0);return true},
  size(q=1){const d=min(devicePixelRatio||1,2)*q,w=max(2,cv.clientWidth*d|0),h=max(2,cv.clientHeight*d|0);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}this.w=w;this.h=h},
- cam(){const as=this.w/this.h,c=Cam;const port=as<1;c.fov=.42;const wantW=port?9.6:0,wantH=port?0:9.4;let ds;if(port)ds=wantW/2/(Math.tan(c.fov/2)*as);else ds=wantH/2/Math.tan(c.fov/2);ds*=c.zoom||1;c.dist=ds;
+ cam(){const as=this.w/this.h,c=Cam;const port=as<1;c.fov=.42;const wantW=port?9.0:0,wantH=port?0:8.6;let ds;if(port)ds=wantW/2/(Math.tan(c.fov/2)*as);else ds=wantH/2/Math.tan(c.fov/2);ds*=c.zoom||1;c.dist=ds;
   const s=c.shake,ox=(Math.random()-.5)*s,oz=(Math.random()-.5)*s,cp=cos(c.pitch),sp=sin(c.pitch),tg=[c.tx+ox,c.ty,c.tz+oz],e=[tg[0]+sin(c.yaw)*cp*ds,tg[1]+sp*ds,tg[2]+cos(c.yaw)*cp*ds];c.eye=e;const v=M4.look(e,tg,[0,1,0]),p=M4.persp(c.fov,as,ds*.35,ds*2.6+30);M4.mul(p,v,c.vp);c.r=[v[0],v[4],v[8]];c.u=[v[1],v[5],v[9]];c.f=[v[2],v[6],v[10]]},
  common(P){const u=P.u,p=this.pal;gl.useProgram(P.p);if(u.uVP)gl.uniformMatrix4fv(u.uVP,false,Cam.vp);const s=(n,v)=>u[n]&&gl.uniform3fv(u[n],v);s('uInk',p.ink);s('uMain',p.main);s('uDark',p.dark);s('uAcc',p.acc);s('uRim',p.rim);s('uFog',p.fog);s('uL',LK.L);s('uR',LK.R);s('uEye',Cam.eye);
   if(u.uTime)gl.uniform1f(u.uTime,this.t%1000);if(u.uTime2)gl.uniform1f(u.uTime2,this.t%1000);if(u.uLP){const a=this.la||(this.la=new Float32Array(20)),b=this.lb||(this.lb=new Float32Array(15));a.fill(0);b.fill(0);

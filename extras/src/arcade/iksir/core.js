@@ -1,5 +1,5 @@
 /* The rules of the big potion house, without a picture: the maps, the way of an herb, the bottle on it, people, garden and machine. */
-if(typeof module!=='undefined')Object.assign(globalThis,require('./data.js'),require('./lines.js'));
+if(typeof module!=='undefined')Object.assign(globalThis,require('./data.js'));if(typeof module!=='undefined')Object.assign(globalThis,require('./lines.js'));
 const Core=(()=>{const RAD=Math.PI/180,rnd=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let q=Math.imul(s^s>>>15,1|s);q=q+Math.imul(q^q>>>7,61|q)^q;return((q^q>>>14)>>>0)/4294967296};
   const R=100,BR=2.6,FR=5.2,maps={};
   /** A map: where the effects lie, the rocks between them, the whirls and the lost pages. */

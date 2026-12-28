@@ -99,7 +99,7 @@ function face(id,mood='n'){const k=id+mood;if(FACES[k])return FACES[k];const a=i
  const ex=6.2,ey=fy+(kid?3:1),fx=cx-1,sad=mood==='s',hap=mood==='h',ang=mood==='a';const bl=mix(S[2],'#e8604a',a.f||kid?.42:.26);p.ell(fx-9,ey+6,2.8,1.7,bl).ell(fx+9,ey+6,2.6,1.7,bl);
  const iris=C(a.eye||(a.k==='d'?'#4f7a8a':a.k==='c'?'#4a2c20':'#5a3a24'));
  for(const s of[-1,1]){const x=Math.round(fx+s*ex-2.5);if(hap){p.line(x,ey+1,x+2,ey-1,'#2a1a24').line(x+3,ey-1,x+5,ey+1,'#2a1a24').hl(x+1,ey,3,'#2a1a24')}else{p.rect(x,ey-2,6,5,'#fdf6ec').hl(x,ey-3,6,'#2a1a24').hl(x+1,ey+3,4,S[1]);if(a.f)p.set(s<0?x-1:x+6,ey-3,'#2a1a24').set(s<0?x-1:x+6,ey-4,'#2a1a24');p.set(x,ey-2,S[2]).set(x+5,ey-2,S[2]).set(x,ey+2,S[3]).set(x+5,ey+2,S[3]);p.rect(x+1+(s<0?1:0),ey-2,3,5,iris).rect(x+2+(s<0?1:0),ey-1,1,3,'#1c1226').set(x+1+(s<0?1:0),ey-2,'#ffffff');if(sad||ang)p.hl(x,ey-2,6,S[1]);if(a.old)p.hl(x,ey-4,6,S[2]).hl(x+1,ey+4,4,S[1])}
-  const by=ey-6-(hap?1:0),bc=(a.hs==='bald'&&a.beard)||a.hs!=='bald'?H[1]:H[1];const i0=s<0?x+5:x,o0=s<0?x-1:x+6;p.line(o0,by+(sad?1:ang?-1:1),i0,by+(sad?-1:ang?2:0),bc,1);p.line(o0,by+1+(sad?1:ang?-1:1),i0,by+1+(sad?-1:ang?2:0),bc,1)}
+  const by=ey-6-(hap?1:0),bc=(a.hs==='bald'&&a.beard)||a.hs!=='bald'?H[1]:H[1];const i0=s<0?x+5:x,o0=s<0?x-1:x+6;const q0=sad?1:ang?-1:hap?1:0,q1=sad?-1:ang?2:0;p.line(o0,by+q0,i0,by+q1,bc,1);p.line(o0+(s<0?1:-1),by+1+q0,i0,by+1+q1,bc,1);if(!ang)p.set(o0,by+q0,0).set(o0,by+q0+1,bc)}
  // nose
  p.line(fx,ey+2,fx-1,ey+6,S[2]).set(fx+1,ey+6,S[1]).hl(fx-2,ey+7,4,S[1]).set(fx-1,ey+5,S[4]);if(a.old)p.line(fx-6,ey+7,fx-8,ey+10,S[1]).line(fx+5,ey+7,fx+7,ey+10,S[1]);
  const my=ey+(kid?9:11);

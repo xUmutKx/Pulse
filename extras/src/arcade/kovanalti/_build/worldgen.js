@@ -73,7 +73,7 @@ function tryWorld(){
 // ---------- the ground of a room
 const dirOf=(r,l)=>l.o==='h'?(l.a===r?'R':'L'):(l.a===r?'D':'U');
 function hiOf(l){return l.hi}
-function build(r){
+function build(r){r.links.sort((a,b)=>a.o==='h'?b.o==='h'?0:-1:b.o==='h'?1:0);
   const W=r.w*CW,H=r.h*CH,g=[...Array(H)].map(()=>Array(W).fill('.')),K=[...Array(H)].map(()=>new Uint8Array(W));
   const set=(x,y,c)=>{if(x>=0&&y>=0&&x<W&&y<H&&!K[y][x])g[y][x]=c},lock=(x0,y0,x1,y1)=>{for(let y=Math.max(0,y0);y<=Math.min(H-1,y1);y++)for(let x=Math.max(0,x0);x<=Math.min(W-1,x1);x++)K[y][x]=1};
   const box=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)set(x,y,c)};
@@ -175,7 +175,7 @@ function world(){let w,why={};for(let k=0;k<4000;k++){w=tryWorld();if(typeof w==
   for(const l of w.links)if(l.o==='h'){const L=l.gate;const bossy=l.a.boss||l.b.boss;
       const base=l.c*CH;if((L==='c'||L==='w'))l.sill=base+CH-3-6+0;else l.sill=base+CH-3-(bossy||L==='d'?0:rnd()<.3?ri(1,4):0)}
   for(const l of w.links)if(l.o==='v'){let lo=6,hi=14;for(const r of[l.a,l.b]){for(const q of r.links)if(q.from===r&&'cwd'.includes(q.gate||'x')){const n=q.gate==='d'?17:14;if(q.a===r){if(l.c===r.x+r.w-1)hi=Math.min(hi,20-n)}else if(l.c===r.x)lo=Math.max(lo,n)}}
-      if(lo>hi)hi=lo<=17&&hi>=14?lo+1:hi;if(lo>hi)return world();l.col=l.c*CW+ri(lo,hi)}
+      if(lo>hi)hi=lo<=17&&hi>=14?lo+1:hi;if(lo>hi)return world();let k=0;do l.col=l.c*CW+ri(lo,hi);while(k++<40&&[l.a,l.b].some(r=>r.links.some(q=>q!==l&&q.o==='v'&&q.col!==undefined&&Math.abs(q.col-l.col)<6)));if(k>40)return world()}
   for(const r of w.rooms)for(const o of['a','b']){const q=r.links.filter(l=>l[o]===r&&l.o==='h');if(new Set(q.map(l=>l.c)).size<q.length)return world()}
   const tn=w.rooms.filter(r=>r.reg==='comb'&&!r.boss&&!r.after&&!r.closed&&r.depth<=2).sort((a,b)=>b.w*b.h-a.w*a.h)[0];tn.town=1;tn.quiet=1;
   for(const r of w.rooms){r.ab=AB[r.reg];if(r.closed&&'dcawv'.includes(r.closed)&&!r.ab.includes(r.closed))r.ab+=r.closed;if(r.start)r.quiet=0}
