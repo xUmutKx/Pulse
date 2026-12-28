@@ -96,9 +96,10 @@ function build(r){r.links.sort((a,b)=>a.o==='h'?b.o==='h'?0:-1:b.o==='h'?1:0);
   for(let k=1;k<r.h;k++){const y=k*CH-3;for(let i=0;i<r.w;i++){const q=rnd();if(r.w===1){const left=(k+(r.id&1))%2;const n=ri(8,12);if(left)box(2,y,2+n,y+1,'#');else box(W-3-n,y,W-3,y+1,'#')}
       else if(q<.8){const n=ri(9,17),a=i*CW+ri(0,CW-n);box(a,y,a+n,y+ri(1,2),'#')}}}
   // lumps of rock in the air
-  if(!quiet)for(let k=0;k<r.w*r.h*1.6;k++){const n=ri(3,6),x=ri(4,W-5-n),y=ri(5,H-8);let ok=1;for(let j=y-3;j<=y+4&&ok;j++)for(let i=x-2;i<=x+n+1;i++)if(g[j]&&g[j][i]!=='.'){ok=0;break}if(ok){box(x,y,x+n-1,y,'#');if(n>3)box(x+1,y+1,x+n-2,y+1,'#')}}
+  if(!quiet&&!r.plain)for(let k=0;k<r.w*r.h*1.6;k++){const n=ri(3,6),x=ri(4,W-5-n),y=ri(5,H-8);let ok=1;for(let j=y-3;j<=y+4&&ok;j++)for(let i=x-2;i<=x+n+1;i++)if(g[j]&&g[j][i]!=='.'){ok=0;break}if(ok){box(x,y,x+n-1,y,'#');if(n>3)box(x+1,y+1,x+n-2,y+1,'#')}}
   // steps in the empty air
-  if(!quiet||r.h>1)for(let y=5+ri(0,1);y<H-6;y+=4)for(let x=4+ri(0,3);x<W-8;x+=ri(6,9)){if(rnd()<.35)continue;const n=ri(3,5),yy=y+ri(-1,1);let ok=1;for(let j=yy-3;j<=yy+3&&ok;j++)for(let i=x-2;i<=x+n+1;i++)if(!g[j]||g[j][i]!=='.'){ok=0;break}
+  if(r.plain){for(let y=H-6,row=0;y>4;y-=3,row++)for(let x=3+(row%2)*4;x<W-6;x+=8)box(x,y,x+3,y,'-')}
+  else if(!quiet||r.h>1)for(let y=5+ri(0,1);y<H-6;y+=4)for(let x=4+ri(0,3);x<W-8;x+=ri(6,9)){if(rnd()<.35)continue;const n=ri(3,5),yy=y+ri(-1,1);let ok=1;for(let j=yy-3;j<=yy+3&&ok;j++)for(let i=x-2;i<=x+n+1;i++)if(!g[j]||g[j][i]!=='.'){ok=0;break}
     if(!ok)continue;const q=rnd();if(q<.3){box(x,yy,x+n-1,yy,'#');if(n>3&&q<.2)box(x+1,yy+1,x+n-2,yy+1,'#')}else box(x,yy,x+n-1,yy,reg==='archive'&&q<.55?'c':'-')}
   // doors and what bars them
   const gated=[];
@@ -108,7 +109,7 @@ function build(r){r.links.sort((a,b)=>a.o==='h'?b.o==='h'?0:-1:b.o==='h'?1:0);
       if(mine&&(l.gate==='c'||l.gate==='w')){ // a sealed chimney: in at the foot, the door five and a half tiles up
         const fl=y+6,m=l.gate==='w'?'h':'#';bx(0,fl,12,Math.min(H-1,fl+3),'#');bx(3,y-5,8,fl-1,'.');bx(0,y-5,2,fl-1,'#');for(let j=y;j<fl;j++)bx(2,j,2,j,m);bx(0,y-4,2,y-1,'.');bx(9,Math.max(0,y-7),10,fl-5,'#');for(let j=y-4;j<fl-4;j++)bx(9,j,9,j,m);bx(3,Math.max(0,y-7),8,y-6,'#');bx(9,fl-4,12,fl-1,'.');bx(11,fl-6,12,fl-1,'.');
         lk(0,Math.max(0,y-7),10,Math.min(H-1,fl+3));lk(11,fl-4,12,fl+1);d.g=1}
-      else if(mine&&l.gate==='d'){bx(0,y,16,Math.min(H-1,y+2),'#');bx(0,Math.max(0,y-7),16,y-5,'#');bx(0,y-4,16,y-1,'.');bx(4,y,12,y+0,'.');bx(4,y+1,12,y+1,'^');bx(4,y+2,12,y+2,'#');bx(3,y-4,13,y-4,'#');lk(0,Math.max(0,y-7),14,Math.min(H-1,y+2));d.g=1}
+      else if(mine&&l.gate==='d'){bx(0,y,16,Math.min(H-1,y+2),'#');bx(0,Math.max(0,y-7),16,y-5,'#');bx(0,y-4,16,y-1,'.');bx(5,y,11,y+0,'.');bx(5,y+1,11,y+1,'^');bx(5,y+2,11,y+2,'#');bx(3,y-4,13,y-4,'#');lk(0,Math.max(0,y-7),14,Math.min(H-1,y+2));d.g=1}
       else{const n=ri(4,7);bx(0,y,n,Math.min(H-1,y+(y>H-4?2:1)),'#');bx(0,y-4,n,y-1,'.');
         if(mine&&l.gate==='v')bx(2,y-4,2,y-1,'v');if(mine&&l.gate==='b')bx(1,y-4,2,y-1,'b');if(l.gate==='L')bx(2,y-4,2,y-1,'L');
         bx(0,Math.max(0,y-6),2,y-5,'#');lk(0,Math.max(0,y-6),3,Math.min(H-1,y+1))}}
@@ -117,7 +118,7 @@ function build(r){r.links.sort((a,b)=>a.o==='h'?b.o==='h'?0:-1:b.o==='h'?1:0);
   // the region's own ground
   const top=(x,y)=>g[y]&&g[y][x]==='#'&&!K[y][x]&&y>0&&g[y-1][x]==='.'&&!K[y-1][x];
   const runs=[];for(let y=4;y<H;y++){let a=-1;for(let x=2;x<W-1;x++){const t=x<W-2&&top(x,y);if(t&&a<0)a=x;if(!t&&a>=0){if(x-a>=3)runs.push([a,x-1,y]);a=-1}}}
-  shuf(runs);let nq=quiet?0:Math.round(r.w*r.h*1.1+.5);
+  shuf(runs);let nq=quiet||r.plain?0:Math.round(r.w*r.h*1.1+.5);
   for(const[a,b,y]of runs){if(nq<=0)break;const n=b-a+1;if(n<6)continue;const k=ri(3,Math.min(n-3,reg==='thorn'?6:5)),x=ri(a+1,b-k);
     const pit=(ch,dp)=>{for(let i=x;i<x+k;i++)for(let j=0;j<dp;j++)if(!g[y+j]||g[y+j][i]!=='#'||K[y+j][i]||y+j>=H-1)return 0;for(let i=x;i<x+k;i++)for(let j=0;j<dp;j++)g[y+j][i]=ch==='^'?(j===dp-1?'^':'.'):ch;return 1};
     let ok=0;const q=rnd();
@@ -127,16 +128,21 @@ function build(r){r.links.sort((a,b)=>a.o==='h'?b.o==='h'?0:-1:b.o==='h'?1:0);
     else if(reg==='winter'&&q<.65){for(let i=a;i<=b;i++)g[y][i]='i';ok=1}
     else if(q<(reg==='thorn'?1:reg==='comb'?.45:.75)&&y+2<H)ok=pit('^',2);
     nq-=ok?1:.4}
-  if(reg==='thorn'||reg==='winter'||reg==='archive')for(let k=0;k<r.w*r.h*1.5;k++){const x=ri(5,W-8),n=ri(2,4);for(let y=2;y<H-6;y++)if(g[y][x]==='.'){let ok=1;for(let i=x;i<x+n;i++)if(g[y][i]!=='.'||g[y-1][i]!=='#'||K[y][i]||K[y-1][i])ok=0;if(ok&&rnd()<.6)for(let i=x;i<x+n;i++)g[y][i]='^';break}}
+  if(!r.plain&&(reg==='thorn'||reg==='winter'||reg==='archive'))for(let k=0;k<r.w*r.h*1.5;k++){const x=ri(5,W-8),n=ri(2,4);for(let y=2;y<H-6;y++)if(g[y][x]==='.'){let ok=1;for(let i=x;i<x+n;i++)if(g[y][i]!=='.'||g[y-1][i]!=='#'||K[y][i]||K[y-1][i])ok=0;if(ok&&rnd()<.6)for(let i=x;i<x+n;i++)g[y][i]='^';break}}
   return finish();
-  function finish(){r.g=g;r.K=K;r.doors=doors;return r}
+  function finish(){ // the rim is rock except where a door goes through it
+    const inX=(x,s)=>doors.some(d=>d.s===s&&x>=d.x&&x<=d.x+3),inY=(y,s)=>doors.some(d=>d.s===s&&y>=d.y-4&&y<d.y);
+    for(let x=0;x<W;x++){if(!inX(x,'U')&&g[0][x]==='.')g[0][x]='#';if(!inX(x,'D')&&g[H-1][x]==='.')g[H-1][x]='#'}
+    for(let y=0;y<H;y++){if(!inY(y,'L')&&g[y][0]==='.')g[y][0]='#';if(!inY(y,'R')&&g[y][W-1]==='.')g[y][W-1]='#'}
+    r.g=g;r.K=K;r.doors=doors;return r}
 }
 // where the hero appears when he comes in by a door
 function spawn(r,d){const W=r.w*CW,H=r.h*CH;if(d.s==='L')return[1.4*T,d.y*T-.01];if(d.s==='R')return[(W-1.4)*T,d.y*T-.01];if(d.s==='U')return[(d.x+2)*T,1.6*T];
   return[(d.x-2)*T,(H-3)*T-.01]}
 const doorOf=(r,e)=>r.doors.find(d=>d.s===e.s&&(d.s==='L'||d.s==='R'?e.ty>=d.y-5&&e.ty<=d.y:e.tx>=d.x-1&&e.tx<=d.x+4));
-const over=(r,open)=>{const o={};if(open){o.L='.';return o}for(const d of r.doors)if(d.l.gate==='L')o.L=d.l.from===r?'.':'#';return o};
-function explore(r,A,from,stop,lite,open){const R=new Reach(r.g.map(a=>a.join('')),A,over(r,open),lite);for(const d of from)R.from(...spawn(r,d),stop);return R}
+// a latched door is open from its own side (and when entered through), shut from the other
+function grid(r,open){const g=r.g.map(a=>a.slice());for(const d of r.doors)if(d.l.gate==='L'){const free=open||d.l.from===r,x=d.s==='L'?2:r.w*CW-3;for(let y=d.y-4;y<d.y;y++)g[y][x]=free?'.':'#'}return g.map(a=>a.join(''))}
+function explore(r,A,from,stop,lite,open){const R=new Reach(grid(r,open),A,{},lite);for(const d of from)R.from(...spawn(r,d),stop);return R}
 function goal(r,d){const W=r.w*CW,H=r.h*CH;if(d.s==='L')return[2.5,d.y];if(d.s==='R')return[W-2.5,d.y];if(d.s==='U')return[d.x+2,4];return[d.x+2,H-3]}
 function mend(r,reach,gx,gy){ // one step of platform from the nearest spot we can stand on toward the goal
   const g=r.g,K=r.K,W=g[0].length,H=g.length;let best=null;const tried=r.tried||(r.tried=new Set());
@@ -157,7 +163,7 @@ function solveRoom(r){const A=abil(r.ab);
   const free=r.doors.filter(d=>!weak(d));
   const want=(d,from)=>d!==from&&!(d.l.gate==='L'&&d.l.from!==r);
   for(let it=0;it<70;it++){let bad=null;
-    for(const f of free){const late=f.l.gate==='L'&&f.l.from!==r;const tg=free.filter(d=>want(d,f));
+    for(const f of free){const late=f.l.gate==='L'&&f.l.from!==r;const tg=free.length===1?[f]:free.filter(d=>want(d,f));
       const R=explore(r,A,[f],q=>tg.every(d=>q.exits.some(e=>doorOf(r,e)===d)),1,late);const miss=tg.filter(d=>!R.exits.some(e=>doorOf(r,e)===d));if(R.exits.some(e=>!doorOf(r,e)))return'leak';if(miss.length){bad=[R,miss[0]];break}}
     if(!bad){ // gates: refuse without, let through with the ability, and back again
       for(const d of r.doors)if(weak(d)){const f=free.length?free[0]:null;if(!f)return'nofree';
@@ -181,10 +187,15 @@ function world(){let w,why={};for(let k=0;k<4000;k++){w=tryWorld();if(typeof w==
   for(const r of w.rooms){r.ab=AB[r.reg];if(r.closed&&'dcawv'.includes(r.closed)&&!r.ab.includes(r.closed))r.ab+=r.closed;if(r.start)r.quiet=0}
   return w}
 const doorsOf=r=>r.links.map(l=>{const s=dirOf(r,l),d={s,l,to:l.a===r?l.b:l.a};if(l.o==='h')d.y=l.sill-r.y*CH;else d.x=l.col-r.x*CW;return d});
+module.exports={world,build,solveRoom,setSeed:v=>{S=v},doorsOf};
 if(require.main===module){
-  const seed=S,t0=Date.now(),w=world(),part=process.argv[3],N=3;
+  const seed=S,t0=Date.now(),w=world(),part=process.argv[3],N=4;
   if(part!==undefined){ // one of the helpers: its share of the rooms
-    const res=[];for(const r of w.rooms)if(r.id%N===+part){let e='x';for(let k=0;k<90&&e;k++){S=seed*7919+r.id*104729+k*31;r.cnt=null;build(r);e=solveRoom(r)}
+    const res=[],C=path.join(require('os').tmpdir(),'kovan-rooms');fs.mkdirSync(C,{recursive:true});
+    for(const r of w.rooms)if(r.id%N===+part){const f=path.join(C,seed+'_'+r.id+'.json');if(fs.existsSync(f)){res.push(JSON.parse(fs.readFileSync(f)));continue}
+      let e='x',k=0;const t1=Date.now();for(;k<90&&e;k++){S=seed*7919+r.id*104729+k*31;r.cnt=null;r.plain=k>=2;build(r);e=solveRoom(r);if(k>=8)break}
+      console.log('  room',r.id,r.reg,r.w+'x'+r.h,e?'FAIL':'ok','tries',k,Math.round((Date.now()-t1)/1000)+'s');
+      if(!e)fs.writeFileSync(f,JSON.stringify({id:r.id,e,g:r.g,nodes:[...r.reach.nodes.values()]}));
       if(e)console.log('room',r.id,r.reg,r.w+'x'+r.h,r.boss||'',r.links.map(l=>dirOf(r,l)+l.gate+(l.from===r?'!':'')).join(' '),e);res.push({id:r.id,e,g:r.g,nodes:e?[]:[...r.reach.nodes.values()]})}
     process.send(res,()=>process.exit(0))}
   else{const cnt={};w.rooms.forEach(r=>cnt[r.reg]=(cnt[r.reg]||0)+1);console.log('rooms',w.rooms.length,JSON.stringify(cnt),'links',w.links.length);

@@ -32,8 +32,8 @@ exports.place=(w,U)=>{const{rnd,ri,pick,shuf,dirOf,T,SOLID,CH,CW}=U;const by={};
     // treasure: closed leaves first, then behind bosses, then dead ends, then the hardest corners
     const loot=LOOT[reg].slice();const closed=shuf(rs.filter(r=>r.closed)),aft=rs.filter(r=>r.after&&!GIFT[r.after]&&r.after!=='pill'&&r.after!=='guard'&&r.after!=='queen'),dead=shuf(plain.filter(r=>r.links.length===1&&!r.start));
     const seq=[...aft,...closed,...dead,...shuf(plain.filter(r=>r.links.length>1&&!r.start&&!r.town))];
-    for(const it of loot){const r=seq.shift();if(!r)throw Error('no room for '+it);
-      const c=r.stand.filter(n=>air(r,n.x,n.y-1)&&air(r,n.x,n.y-2)&&far(r,n.x,n.y,3.5));if(!c.length)throw Error('nowhere for '+it);
+    for(const it of loot){let r,c=[];while(!c.length){r=seq.shift();if(!r)throw Error('no room for '+it);
+        for(const d of[3.5,2,0]){c=r.stand.filter(n=>air(r,n.x,n.y-1)&&air(r,n.x,n.y-2)&&far(r,n.x,n.y,d));if(c.length)break}}
       const dp=doorPts(r);const sc=n=>Math.min(...dp.map(p=>Math.hypot(p[0]-n.x,p[1]-n.y)))+(n.y<CH*r.h-6?5:0)+rnd()*4;c.sort((a,b)=>sc(b)-sc(a));r.o.push(['item',c[0].x+.5,c[0].y,it]);r.taken.push([c[0].x,c[0].y,3]);r.has=(r.has||0)+1}
     // pollen clots
     for(const r of rs)if(!r.boss){const k=r.closed?2:rnd()<.55?1:0;for(let i=0;i<k;i++){const n=spot(r,1,2,4);if(n){r.o.push(['clot',n.x+.5,n.y,ri(0,2)]);r.taken.push([n.x,n.y,2])}}}
