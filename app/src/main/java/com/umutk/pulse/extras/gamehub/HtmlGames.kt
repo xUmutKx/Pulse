@@ -253,6 +253,8 @@ class HtmlGameActivity : Activity() {
             // from a table game to the games room and from the room to the game taken off its shelf: one page at a time stays open
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val to = request.url.host?.takeIf { it.endsWith(suffix) }?.removeSuffix(suffix) ?: return false
+                // a game's way out leads to the index above its own folder, which here is the game again: it is taken as leaving
+                if (to == id && request.isForMainFrame && request.url.path == "/index.html" && request.url.query == null) { onBackPressed(); return true }
                 if (to == id) return false
                 if (ArcadePack.table(id) && ArcadePack.table(to) && File(HtmlGames.dir(this@HtmlGameActivity, to), "index.html").isFile) {
                     startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("room", id == ROOM))

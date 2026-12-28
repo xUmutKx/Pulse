@@ -48,6 +48,16 @@ def build(src, dst):
         n += 1
     print(n, 'games', file=sys.stderr)
 
+def relabel(t):
+    """The way out of a game says Exit (Pulse closes the game on it), and the site's shelf is called Game Hub."""
+    for a, b in ((r'go back to the Arcade Shelf', 'go back to Game Hub'), (r'🏠\s*ARCADE(?: SHELF)?', 'EXIT'),
+                 (r'🏠\s*(?:Back to [Tt]he )?(?:The )?Arcade(?: Shelf)?', 'Exit'), (r'(?:Back|Return) to (?:[Tt]he )?Arcade Shelf', 'Exit'),
+                 (r'Hold for Arcade Shelf', 'Hold to exit'), (r'← The Arcade Shelf', 'Exit'), (r'⌂ Shelf', 'Exit'),
+                 (r'· The Arcade Shelf', '· Game Hub'), (r'ARCADE SHELF', 'EXIT'), (r"""(>|'|")(\s*)Arcade Shelf(\s*)(<|'|")""", r'\1\2Exit\3\4')):
+        t = re.sub(a, b, t)
+    # a way out that shows only a house says it too
+    return re.sub(r'(data-arcade-home(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>(?:\s*<span class="lbl-short">)?)🏠', r'\1Exit', t).replace('<span class="lbl-short">🏠</span>', '<span class="lbl-short">EXIT</span>')
+
 TABLES = ('salon', 'okey101', 'batak', 'pisti', 'yirmibir', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
 
 def pack(src, out=out):
@@ -70,6 +80,9 @@ elif sys.argv[1] in ('--own', '--tables'):
         s = open(p, encoding='utf-8').read()
         s = re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
         open(p, 'w', encoding='utf-8').write(s)
+    for p in [os.path.join(d, f) for d, _, fs in os.walk(t) for f in fs if f.endswith(('.html', '.js'))]:
+        s = open(p, 'rb').read().decode('utf-8', 'surrogateescape'); n = relabel(s)
+        if n != s: open(p, 'wb').write(n.encode('utf-8', 'surrogateescape'))
     pack(t, os.path.join(root, 'extras', 'packs', 'tables.zip') if few else out); shutil.rmtree(t)
 else:
     t = tempfile.mkdtemp(); build(sys.argv[1], t); pack(t); shutil.rmtree(t)
