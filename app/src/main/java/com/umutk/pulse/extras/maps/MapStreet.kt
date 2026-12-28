@@ -78,9 +78,10 @@ object MapStreet {
                 held = null; if (taken) m?.let { q -> cover(q, false)
                     val home = at.x > -size.width * .5f && at.x < size.width * 1.5f && at.y > -size.height * .5f && at.y < size.height * 1.5f
                     if (up && !home) { val f = root[0] + at - base; val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } }
-                else if (up) { src = when (sp.getString("street_view", "google")) { "google" -> "game"; "game" -> "mapillary"; else -> "google" }; sp.edit().putString("street_view", src).apply(); scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+                else if (up) { src = when (sp.getString("street_view", "google")) { "google" -> "game"; "game" -> "mapillary"; else -> "google" }; sp.edit().putString("street_view", src).apply(); scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationX = -4.dp.toPx(); translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
             // which street view it opens: Google's, our own streets as a game, or Mapillary
-            if (!away) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(17.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ink), contentAlignment = Alignment.Center) { MapGlyph(if (src == "google" || src == "game") src else "road", if (ink.luminance() > .5f) Color.Black else Color.White, 12.dp) } }
+            if (!away) { val dark = ink.luminance() > .5f; val face = if (dark) Color.Black else Color.White
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(17.dp).background(face, androidx.compose.foundation.shape.CircleShape).border(1.dp, ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { MapGlyph(if (src == "google" || src == "game") src else "road", ink, 11.dp) } } }
     }
     /** Where the map starts on the screen. */
     private var base = Offset.Zero

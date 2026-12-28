@@ -26,7 +26,7 @@ void main(){
   // a body: poses come with a quarter added, so that nothing else that moves is taken for one
 #ifndef TOWN
   float pf=fract(uMove.z); bool man=uMove.z>0.0&&uMove.z<16.0&&abs(pf-0.25)<0.01&&part<4.5; bool dance=man&&uMove.z>7.5; float dk=dance?floor(uMove.z-8.0):-1.0; float df=uMove.x; float dq=0.0; float dout=0.0; float go=clamp(length(uMove.xy),0.0,1.3); bool skate=man&&uMove.y>19.0; bool legs=man&&!skate&&(uMove.z<0.5||uMove.z>2.5&&uMove.z<5.5&&uMove.y<8.5); if(!legs) go=0.0; float run=smoothstep(0.95,1.25,go); float idle=man?1.0-min(1.0,go*3.0):0.0;
-  float gin=0.0; float gc0=uTime/11.0+uSeed*3.7; float gs=floor(fract(floor(gc0)*0.381966+uSeed*0.73)*10.0); float gl=fract(gc0)*11.0; float gq=man&&pf<0.254&&uMove.z<1.5&&gs>1.5?idle*step(length(uMove.xy),0.05+uMove.z*9.0)*smoothstep(1.6,2.4,gl)*(1.0-smoothstep(8.2,9.2,gl)):0.0; if(uMove.z>0.5&&(gs>2.5&&gs<3.5||gs>7.5)) gq=0.0;
+  float gin=0.0; float gc0=uTime/11.0+uSeed*3.7; float gs=floor(fract(floor(gc0)*0.381966+uSeed*0.73)*10.0); float gl=fract(gc0)*11.0; float gq=man&&pf<0.254&&uMove.z<1.5&&gs>1.5?idle*step(length(uMove.xy),0.05+uMove.z*9.0)*smoothstep(1.6,2.4,gl)*(1.0-smoothstep(8.2,9.2,gl)):0.0; if((uMove.z>0.5||abs(uSeed-3.7)<0.001)&&(gs>2.5&&gs<3.5||gs>7.5)) gq=0.0;
   // no two of a kind alike: the jaw, the cheeks, the nose, the mouth, the eyes and how stout one is follow from the seed (the player, 3.7, is as chosen)
   bool me=abs(uSeed-3.7)<0.001; bool doll=uJointY.z>0.5; if(man&&!doll){ float W=uMove.w; vec3 b=p/W; vec4 f=fract(uSeed*vec4(7.137,3.713,5.391,9.177)+vec4(0.13,0.57,0.31,0.79))-0.5; vec4 g=fract(uSeed*vec4(2.913,6.271,8.553,4.419)+vec4(0.91,0.23,0.67,0.41))-0.5; float stout=max(0.0,g.w)*2.0; stout=stout*stout*0.50-0.26; float mus=max(0.0,f.w)*1.3; if(me){ f=vec4(0.0); g=vec4(0.0); stout=uBuild.x; mus=uBuild.y; }
     if(part<0.5&&b.z>1.44){ float in0=smoothstep(1.464,1.499,b.z); float hi=smoothstep(1.524,1.574,b.z); b.x*=1.0+in0*(mix(f.x*0.14-0.02+max(0.0,stout)*0.16,f.y*0.10+max(0.0,stout)*0.07,hi)); float fr=smoothstep(0.055,0.085,b.y); float ax=abs(b.x);
@@ -64,7 +64,7 @@ void main(){
       if(t>0.0||doll){ float y0=p.y; float rn=b>0.0?mix(r1,r2,smoothstep(0.0,0.06*uMove.w,b)):r1; n.yz=vec2(n.y*cos(rn)-n.z*sin(rn),n.z*cos(rn)+n.y*sin(rn)); p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); if(legs&&leg&&b>0.0){ p.y=y0*cos(r2)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(mix(r2,max(r2,-0.35),0.5)); } if(man&&!leg&&b>0.0){ float rb=mix(r1,r2,smoothstep(0.0,0.05*uMove.w,b)); p.y=y0*cos(rb)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(rb); } }
       if(dance&&!leg){ float dc=cos(dout); float dn=sin(dout)*ss; float ax=ss*0.17*uMove.w; vec2 q=vec2(p.x-ax,p.z-top); p.x=ax+q.x*dc-q.y*dn; p.z=top+q.y*dc+q.x*dn; n.xz=vec2(n.x*dc-n.z*dn,n.z*dc+n.x*dn); }
       if(gin!=0.0&&!leg){ float gc=cos(gin); float gn=sin(gin)*ss; float ax=ss*0.175*uMove.w; float qx=p.x-ax; p.x=ax+qx*gc-p.y*gn; p.y=p.y*gc+qx*gn; n.xy=vec2(n.x*gc-n.y*gn,n.y*gc+n.x*gn); }
-      if(doll&&!leg) p.x+=(dance?0.35:1.0)*ss*(uJointY.z-1.0)*(a+b)*(1.0-0.35*min(1.0,go)); p.y+=jy; if(doll){ p=mix(p0,p,wt); n=mix(n0,n,wt); }
+      if(doll&&!leg) p.x+=(dance?0.35:1.0)*ss*((uJointY.z-1.0)*a+(uJointY.z-1.15)*b)*(1.0-0.35*min(1.0,go)); p.y+=jy; if(doll){ p=mix(p0,p,wt); n=mix(n0,n,wt); }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
     else if(part>9.5){ // a vehicle's own moving parts: 10 rolls, 11 rolls and steers, 12 the steering wheel, 13 a needle, 14 a door's leaf
       float dir=aC.a/255.0; vec3 o=vec3((aC.a-128.0)/60.0,aT.xy); vec3 r=p-o;
@@ -74,6 +74,8 @@ void main(){
       else { p.y+=(dir>0.5?0.62:-0.62)*uMove.z; p.x+=0.07*smoothstep(0.0,0.15,uMove.z); } }
     else { float s=part<7.5?1.0:-1.0; float h=max(0.0,0.24*uMove.w-p.z); p.y+=s*uMove.x*h*0.9; }
   }
+  // a creature of the hunt: it blinks, its tail and what is on its head sway, and all of it is pressed together or drawn out
+  if(uMove.z>19.5&&uMove.z<20.5){ float W=uMove.w; float t=uTime+uSeed*3.0; if(part>8.5&&part<9.5) p.y-=0.17*W*step(0.955,fract(t*0.31)); if(part>6.5&&part<8.5) p.z+=max(0.0,(part<7.5?1.0:-1.0)*uMove.x)*0.07*W; float tl=1.0-smoothstep(-0.85,-0.32,aP.y); p.x+=tl*0.20*W*sin(t*5.0); p.x+=0.030*W*aP.z*aP.z*sin(t*1.7); p.y+=0.05*W*max(0.0,aP.z-1.05)*sin(t*2.6); p.z*=1.0+uMove.y; p.xy*=1.0-0.5*uMove.y; }
   // standing: the weight is on one leg, so the hip goes out to that side and the shoulders lean the other way
   if(legs&&idle>0.0){ float W=uMove.w; float h=part>2.5?1.36:p.z/W; float k=idle*(fract(uSeed*2.31)>0.5?1.0:-1.0)*(0.5+fract(uSeed*4.13)); float hip=smoothstep(0.10,0.92,h)*(1.0-0.75*smoothstep(0.98,1.40,h)); p.x+=k*W*0.026*hip; float up=smoothstep(1.02,1.34,h)*(1.0-smoothstep(1.42,1.52,h)); p.z-=k*0.085*p.x*up; }
   if(man){ float W=uMove.w; float h=p.z/W; float t=uTime+uSeed*7.0; float chest=smoothstep(0.88,1.36,h); float neck=smoothstep(1.44,1.54,h); bool limb=part>0.5; if(limb&&part>2.5){ chest=1.0; neck=0.0; } if(limb&&part<2.5){ chest=0.0; neck=0.0; }

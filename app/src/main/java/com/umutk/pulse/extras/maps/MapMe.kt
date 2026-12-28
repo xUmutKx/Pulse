@@ -110,6 +110,8 @@ object MeMarker {
     }
 
     const val LAYER = "pulse-me-model"
+    /** A round marker faces the person on a tilted map as well, so it stays round; those that point somewhere lie on the ground. */
+    private fun stand(id: String) = if (id == "dot" || id == "blob") Property.ICON_PITCH_ALIGNMENT_VIEWPORT else Property.ICON_PITCH_ALIGNMENT_MAP
     /** The images of every model, and the layer that shows the chosen one over the "pulse-me" point (its property "b" is the heading). */
     fun install(s: Style, dens: Float, id: String) {
         runCatching {
@@ -117,9 +119,9 @@ object MeMarker {
             s.addLayer(SymbolLayer(LAYER, "pulse-me").withProperties(
                 PropertyFactory.iconImage("pulse-me-$id"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.iconRotate(Expression.coalesce(Expression.get("b"), Expression.literal(0f))),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(stand(id)),
                 PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0.75f), Expression.stop(17, 1.1f), Expression.stop(20, 1.5f)))))
         }
     }
-    fun choose(s: Style?, id: String) { runCatching { (s?.getLayer(LAYER) as? SymbolLayer)?.setProperties(PropertyFactory.iconImage("pulse-me-$id")) } }
+    fun choose(s: Style?, id: String) { runCatching { (s?.getLayer(LAYER) as? SymbolLayer)?.setProperties(PropertyFactory.iconImage("pulse-me-$id"), PropertyFactory.iconPitchAlignment(stand(id))) } }
 }

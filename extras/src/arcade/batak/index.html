@@ -46,10 +46,10 @@ const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,F
   const unseen=V=>{const s=new Set([...V.hand,...V.gone]),o=[];for(let c=0;c<52;c++)if(!s.has(c))o.push(c);return o};
   /** What the round is worth to [me] when it ends with [won]. */
   function worth(V,won,me){const w=won[me];if(me===V.by)return w>=V.high?V.high+(w-V.high)*.9+2:-V.high-(V.high-w)*.25;let v=w?w:-V.high;const b=won[V.by];if(b<V.high)v+=3;return v}
-  function think(V,r=Math.random,N=60){const l=legal(V.hand,V.trick,V.trump,V.broken);if(l.length===1)return l[0];const un=unseen(V),pt=l.map(()=>0);
+  function think(V,r=Math.random,N=60,ms=1e9){const t0=performance.now();const l=legal(V.hand,V.trick,V.trump,V.broken);if(l.length===1)return l[0];const un=unseen(V),pt=l.map(()=>0);
     // two cards next to each other are the same card
     const same=l.map((c,i)=>l.findIndex((d,k)=>k<i&&su(c)===su(d)&&!un.some(x=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)&&!V.trick.some(([,x])=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)));
-    for(let k=0;k<N;k++){const g=guess(V,un,r);for(let i=0;i<l.length;i++){if(same[i]>=0)continue;const hs=g.map((x,j)=>j===V.me?V.hand.slice():x.slice()),w=rollout(hs,V.trick.map(x=>x.slice()),V.trump,V.broken,V.me,V.won.slice(),r,l[i]);pt[i]+=worth(V,w,V.me)-pw(l[i])*.02}}
+    for(let k=0;k<N&&(k<40||performance.now()-t0<ms);k++){const g=guess(V,un,r);for(let i=0;i<l.length;i++){if(same[i]>=0)continue;const hs=g.map((x,j)=>j===V.me?V.hand.slice():x.slice()),w=rollout(hs,V.trick.map(x=>x.slice()),V.trump,V.broken,V.me,V.won.slice(),r,l[i]);pt[i]+=worth(V,w,V.me)-pw(l[i])*.02}}
     let b=0;for(let i=1;i<l.length;i++)if(same[i]<0&&pt[i]>pt[b])b=i;return l[b]}
   /** How many tricks this hand takes with each suit as trump, played out against dealt hands. */
   function measure(V,r=Math.random,N=40){const un=unseen(V),o=[];for(let s=0;s<4;s++){const n=V.hand.filter(c=>su(c)===s).length;if(n<3&&o.length){o.push({s,avg:-1,got:[]});continue}const got=[];for(let k=0;k<N;k++){const g=guess(V,un,r);got.push(rollout(g.map((x,j)=>j===V.me?V.hand.slice():x),[],s,false,V.me,[0,0,0,0],r,null)[V.me])}got.sort((a,b)=>a-b);o.push({s,n,avg:got.reduce((a,b)=>a+b,0)/N,got})}return o}
@@ -60,7 +60,7 @@ const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,F
 <script>
 'use strict';
 let S=null,IT={},ask=null,bidding=null;const LEN=[5,9,13],name=j=>Link.who(j)||(j===0?t('You','Sen'):FOLK[j+1].name);
-const mid=()=>T.tall?{x:0,z:-3.6}:{x:0,z:-2.3},spot=j=>{const m=mid(),d=[[0,1.75],[1.75,.1],[0,-1.75],[-1.75,-.1]][j];return{x:m.x+d[0],z:m.z+d[1]}},wonAt=j=>T.tall?[{x:6.2,z:2.2},{x:5.8,z:-4.3},{x:3.4,z:-9},{x:-5.8,z:-4.3}][j]:[{x:7.2,z:.6},{x:9,z:-3.6},{x:3.8,z:-6.4},{x:-9,z:-3.6}][j];
+const mid=()=>T.tall?{x:0,z:-3.6}:{x:0,z:-2.3},spot=j=>{const m=mid(),d=[[0,1.75],[1.75,.1],[0,-1.75],[-1.75,-.1]][j];return{x:m.x+d[0],z:m.z+d[1]}},wonAt=j=>T.tall?[{x:6.2,z:2.2},{x:5.8,z:-4.3},{x:3.4,z:-9},{x:-5.8,z:-4.3}][j]:[{x:9.4,z:.6},{x:12.2,z:-3.6},{x:4.6,z:-6.5},{x:-12.2,z:-3.6}][j];
 const onTable=(j,k,c)=>{const p=spot(j);return{x:p.x,y:.06+k*.036,z:p.z,ry:[0,PI/2,PI,-PI/2][j]*0+((c*37)%13-6)*.022+[0,.1,0,-.1][j],rx:0,rz:0,s:1}};
 function lay(d=.36,o={}){S.trick.forEach(([j,c],k)=>T.to(IT[c],onTable(j,k,c),d));
   S.took.forEach((l,j)=>{const w=wonAt(j);l.forEach((c,i)=>{const k=i>>2;T.to(IT[c],{x:w.x+(k%5)*.42-.8,y:.05+k*.02+(i&3)*.031,z:w.z+(k/5|0)*.5,ry:(j&1?PI/2:0)+(k%3-1)*.03,rx:0,rz:PI,s:.62},d,0,1)})});

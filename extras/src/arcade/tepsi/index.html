@@ -61,7 +61,7 @@ function touch(k,e){const x=e.clientX,y=e.clientY;if(!S||S.phase==='end')return;
 // ---------------------------------------------------------------- the round
 function words(){for(let j=1;j<S.p;j++)T.name(chair(j),'<b>'+name(j)+'</b><small>'+(S.pts[j]>0?'+':'')+S.pts[j]+'</small>',S.phase!=='end'&&S.turn===j);T.name(0,'<b>'+(S.pts[0]>0?'+':'')+S.pts[0]+'</b>',S.phase!=='end'&&S.turn===0);Kit.hud([...S.total.map((v,j)=>[v+(S.phase==='end'?0:S.pts[j]),name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
 const save=()=>{Kit.keep.g=S;Kit.save()};
-async function doTurn(){const j=S.turn;words();let m;if(j===0&&!T.robot){lay(.2);m=await new Promise(ok=>{ask=ok});ask=null}else{await T.wait(.5+Math.random()*.5);m=Rules.choose(S)}
+async function doTurn(){const j=S.turn;words();let m;if(j===0&&!T.robot){lay(.2);m=await new Promise(ok=>{ask=ok});ask=null}else{await T.wait(.5+Math.random()*.5);m=Rules.choose(S,Math.random,.15)}
   const p=m.p||P.find(p=>p.j===j&&p.at<0&&p.w===m.w),e=Rules.put(S,j,m.w,m.at);p.at=m.at;save();const q=poseAt(m.at);T.to(p.i,q,j===0?.22:.5,0,j===0?.3:2.2,()=>{p.down=true;const[x,z]=flat(p.at);if(!fall){tl.va+=z*p.w*.022;tl.vb-=x*p.w*.022}T.tick(2);T.stir()});await T.wait(j===0?.26:.54);
   if(e.tip){const[x,z]=load(),l=Math.hypot(x,z)||1;await T.wait(.5);fall={x:x/l,z:z/l,th:Math.hypot(tl.a,tl.b),t:0,n:0};Kit.tone(180,.5,'triangle',.1,70);T.speak(chair(j),'-10',1.8);T.stir();words();await T.wait(3.1)}else{if(e.pay)T.speak(chair(j),'+'+e.pay,.9);if(j===0)lay(.25);words();await T.wait(.45);T.dim=S.limit}}
 async function run(){for(;;){if(S.phase!=='end'){await doTurn();continue}

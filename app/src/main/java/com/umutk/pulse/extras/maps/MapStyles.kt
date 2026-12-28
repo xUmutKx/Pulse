@@ -39,10 +39,10 @@ object MapSources {
             overlays = listOf("https://a.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png")),
         MapSource("s2", "Satellite (Sentinel-2)", "Uydu (Sentinel-2)", tiles = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
             attribution = "Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)", maxZoom = 15, satellite = true),
-        MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true),
         // the photo with the road names and borders over it (Esri's own reference layers, free like its photo)
-        MapSource("hybrid", "Satellite", "Uydu", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("hybrid", "Satellite", "Uydu", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true, overlays = listOf(
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}")),
