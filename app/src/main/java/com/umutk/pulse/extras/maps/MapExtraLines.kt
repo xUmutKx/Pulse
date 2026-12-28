@@ -93,11 +93,11 @@ object ExtraLines {
 
     private suspend fun follow(ctx: Context, s: Style, k: String, f: TransitFavs.Fav, colour: String, here: Pair<Double, Double>?) {
         fun show(line: Pair<JSONObject?, List<JSONObject>>, buses: List<Tekulas.Vehicle>, paths: List<List<DoubleArray>>) {
-            val marks = ArrayList<JSONObject>(); val boxes = ArrayList<JSONObject>()
+            val marks = ArrayList<JSONObject>(); val boxes = ArrayList<JSONObject>(); val now = System.currentTimeMillis()
             for (v in buses) {
                 val p = OnLine.place(v, paths)
-                marks += MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", colour).put("t", f.short))
-                boxes += VehicleShapes.features(f.kind, p, colour)
+                marks += MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", TransitMap.shade(v, colour, now)).put("t", TransitMap.tag(v, f.short, now)))
+                boxes += VehicleShapes.features(f.kind, p, TransitMap.shade(v, colour, now))
             }
             shown[k] = Shown(line.first, line.second, marks, boxes); draw(s)
         }
@@ -109,7 +109,7 @@ object ExtraLines {
                 val r = Tekulas.route(l) ?: return
                 val line = shape(colour, r.go.path, stopsOf(r.go)); show(line, emptyList(), emptyList())
                 val code = Tekulas.detail(l)?.code.orEmpty()
-                while (true) { show(line, Tekulas.live(code), listOf(r.go.path, r.back.path)); delay(7_000) }
+                while (true) { show(line, Tekulas.live(code), listOf(r.go.path, r.back.path)); delay(10_000) }
             }
             "i" -> {
                 val l = Iett.ILine(f.key, f.name)

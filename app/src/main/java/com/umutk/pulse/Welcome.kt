@@ -397,6 +397,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("A turn card that draws the road; a shared route picture of your own.", "Yolu çizen dönüş kartı; kendine göre rota paylaşım resmi."),
         tr("Street game: detailed people everywhere, creatures caught on the spot.", "Sokak oyunu: herkes detaylı modellerden, yaratıklar olduğu yerde yakalanıyor."),
         tr("Street game: cash machines, fountains, steps, fuller shops.", "Sokak oyunu: ATM'ler, çeşmeler, merdivenler, dolu dükkânlar."),
+        tr("Buses are called live only while they are; the others are grey, with the time last seen.", "Otobüse yalnız konumu yeniyse canlı deniyor; eskisi gri, son görülme saatiyle."),
     )),
     Triple("camera", tr("Camera", "Kamera"), listOf(
         tr("Front camera: a soft light that grows with the dark.", "Ön kamera: karanlığa göre artan yumuşak ışık."),

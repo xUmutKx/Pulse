@@ -72,7 +72,7 @@ internal fun RideWatch(r: Route?, going: Boolean, me: Location?, ink: Color, gla
     // the live vehicle right here: its number on the door
     val here by androidx.compose.runtime.rememberUpdatedState(me)
     var plate by remember(trip, i) { mutableStateOf("") }
-    LaunchedEffect(trip, i) { while (plate.isEmpty()) { plate = runCatching { Fleet.ofRides(c, listOf(l)) }.getOrDefault(emptyList()).flatMap { it.vehicles }.map { it to MapNav.meters(here.latitude, here.longitude, it.lat, it.lon) }.filter { it.second < 90 }.minByOrNull { it.second }?.first?.plate.orEmpty(); delay(20_000) } }
+    LaunchedEffect(trip, i) { while (plate.isEmpty()) { plate = runCatching { Fleet.ofRides(c, listOf(l)) }.getOrDefault(emptyList()).flatMap { it.vehicles }.filter { !LiveAge.old(it, System.currentTimeMillis()) }.map { it to MapNav.meters(here.latitude, here.longitude, it.lat, it.lon) }.filter { it.second < 90 }.minByOrNull { it.second }?.first?.plate.orEmpty(); delay(20_000) } }
     Column(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LineBadge(l.line.ifBlank { MapProviders.kindName(l.mode) }, l.mode, color = l.color)
