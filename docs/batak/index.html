@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script data-game="batak">/* Put in front of every game's page by the site's build. All the games share one address here, so each gets a storage of its own: what a game writes
+   goes under "pulse:<game>:", it sees only its own keys, and clear() empties only those. Nothing the site does ever removes a save. */
+(function(){
+var id=document.currentScript.getAttribute('data-game'),P='pulse:'+id+':',S;
+try{S=window.localStorage;S.getItem('')}catch(e){S=null}
+var mem={},base=S||{getItem:function(k){return k in mem?mem[k]:null},setItem:function(k,v){mem[k]=''+v},removeItem:function(k){delete mem[k]},key:function(i){return Object.keys(mem)[i]},get length(){return Object.keys(mem).length}};
+function keys(){var r=[];for(var i=0;i<base.length;i++){var k=base.key(i);if(k&&k.indexOf(P)===0)r.push(k.slice(P.length))}return r}
+var api={getItem:function(k){return base.getItem(P+k)},setItem:function(k,v){base.setItem(P+k,''+v)},removeItem:function(k){base.removeItem(P+k)},clear:function(){keys().forEach(function(k){base.removeItem(P+k)})},key:function(i){var k=keys()[i];return k===undefined?null:k}};
+var box=new Proxy(api,{get:function(t,k){if(k==='length')return keys().length;if(k in t)return t[k];if(typeof k!=='string')return undefined;var v=base.getItem(P+k);return v===null?undefined:v},
+ set:function(t,k,v){base.setItem(P+String(k),''+v);return true},deleteProperty:function(t,k){base.removeItem(P+String(k));return true},has:function(t,k){return k in t||base.getItem(P+String(k))!==null},
+ ownKeys:function(){return keys()},getOwnPropertyDescriptor:function(t,k){var v=base.getItem(P+String(k));return v===null?undefined:{value:v,writable:true,enumerable:true,configurable:true}}});
+try{Object.defineProperty(window,'localStorage',{value:box,configurable:true})}catch(e){}
+/* the language chosen on the site is the one the game sees as the browser's */
+try{var l=S&&S.getItem('pulse-site:lang');if(l){l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
+/* the browser is asked not to throw the saves away when the disk is short */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}
+})();
+</script><link rel="icon" href="../_site/icon.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Batak</title>
+<meta name="description" content="Batak: the Turkish card game of tricks round a 3D table. Bid for the round, name the trump, follow suit and go higher, against three players who count the cards.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script>
+<script id="rules">
+/* Batak with bidding. Cards 0..51 are suit*13+rank: suits spade, heart, diamond, club; rank 0 is the ace, which is the highest. */
+const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,FORCED=4;
+  const mix2=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;const q=a[i];a[i]=a[j];a[j]=q}return a};
+  const order=(h,T=-1)=>h.sort((a,b)=>{const p=c=>[0,1,3,2].indexOf(su(c));return p(a)-p(b)||pw(b)-pw(a)});
+  const make=n=>({n,total:[0,0,0,0],rounds:[],dealer:3,hands:[[],[],[],[]],trick:[],won:[0,0,0,0],took:[[],[],[],[]],phase:'end',trump:-1});
+  function deal(S,r=Math.random){S.dealer=(S.dealer+1)%4;const d=mix2(Array.from({length:52},(_,i)=>i),r);S.hands=[0,1,2,3].map(i=>order(d.slice(i*13,i*13+13)));S.trick=[];S.won=[0,0,0,0];S.took=[[],[],[],[]];S.gone=[];S.void=[0,1,2,3].map(()=>[0,0,0,0]);S.trump=-1;S.broken=false;S.high=0;S.by=-1;S.said=[-1,-1,-1,-1];S.phase='bid';S.turn=(S.dealer+1)%4;S.lead=-1}
+  /** A bid of [n] tricks, or 0 to pass. The last one left has it; when nobody wants it the dealer plays four. */
+  function bid(S,j,n){if(S.phase!=='bid'||S.turn!==j)throw Error('turn');if(n&&(n<MIN||n<=S.high||n>13))throw Error('bid');S.said[j]=n;if(n){S.high=n;S.by=j}const left=[0,1,2,3].filter(i=>S.said[i]!==0);if(n===13||S.by>=0&&left.length===1||!left.length){if(S.by<0){S.by=S.dealer;S.high=FORCED}S.phase='trump';S.turn=S.by;return}
+    do S.turn=(S.turn+1)%4;while(S.said[S.turn]===0)}
+  function name(S,j,s){if(S.phase!=='trump'||S.turn!==j||!(s>=0&&s<4))throw Error('trump');S.trump=s;S.phase='play';S.lead=j}
+  /** Which of [t] = [[seat, card]…] takes it. */
+  function best(t,T){let b=t[0];for(let i=1;i<t.length;i++){const c=t[i][1],d=b[1];if(su(c)===su(d)?pw(c)>pw(d):su(c)===T)b=t[i]}return b}
+  /** Follow suit, and higher when one can; without the suit a trump, and a higher one when one can; else anything. A trump is led only once one has been played. */
+  function legal(h,t,T,broken){if(!t.length){if(broken)return h;const o=h.filter(c=>su(c)!==T);return o.length?o:h}
+    const L=su(t[0][1]),b=best(t,T)[1],f=h.filter(c=>su(c)===L);if(f.length){if(su(b)!==L)return f;const u=f.filter(c=>pw(c)>pw(b));return u.length?u:f}
+    const k=h.filter(c=>su(c)===T);if(k.length){if(su(b)===T){const u=k.filter(c=>pw(c)>pw(b));return u.length?u:k}return k}return h}
+  function play(S,j,c){if(S.phase!=='play'||S.turn!==j)throw Error('turn');if(!legal(S.hands[j],S.trick,S.trump,S.broken).includes(c))throw Error('illegal');const e={j,c,won:-1,end:false,broke:false};if(S.trick.length&&su(c)!==su(S.trick[0][1])){S.void[j][su(S.trick[0][1])]=1;if(su(c)!==S.trump)S.void[j][S.trump]=1}
+    S.hands[j].splice(S.hands[j].indexOf(c),1);S.trick.push([j,c]);S.gone.push(c);if(su(c)===S.trump&&!S.broken){S.broken=true;e.broke=true}
+    if(S.trick.length<4){S.turn=(j+1)%4;return e}const w=best(S.trick,S.trump)[0];e.won=w;e.trick=S.trick;S.won[w]++;S.took[w].push(...S.trick.map(x=>x[1]));S.trick=[];S.turn=w;if(!S.hands[w].length){e.end=true;finish(S)}return e}
+  /** The bidder wins what was taken, or loses the bid; the others win what they took, and lose the bid when that was nothing. */
+  function finish(S){S.phase='end';S.score=S.won.map((w,j)=>j===S.by?(w>=S.high?w:-S.high):(w?w:-S.high));S.total=S.total.map((v,i)=>v+S.score[i]);S.rounds.push({v:S.score,by:S.by,high:S.high,won:S.won.slice()})}
+  const done=S=>S.phase==='end'&&S.rounds.length>=S.n;
+  const view=(S,j)=>({me:j,hand:S.hands[j].slice(),count:S.hands.map(h=>h.length),trick:S.trick.map(x=>x.slice()),trump:S.trump,broken:S.broken,high:S.high,by:S.by,won:S.won.slice(),gone:S.gone.slice(),void:S.void.map(v=>v.slice()),said:S.said.slice(),dealer:S.dealer,phase:S.phase,turn:S.turn,total:S.total.slice()});
+
+  // ---------------------------------------------------------------- the machine
+  const higher=(c,un)=>{let n=0;const s=su(c),p=pw(c);for(const x of un)if(su(x)===s&&pw(x)>p)n++;return n};
+  /** A quick card: sure winners first, else low; win cheaply when it will hold. [left] what the others still hold. */
+  function quick(h,t,T,broken,left,r){const l=legal(h,t,T,broken);if(l.length===1)return l[0];let bc=l[0],bv=-1e9;for(const c of l){let v;if(!t.length){const hi=higher(c,left),tr=su(c)===T;v=hi===0?(tr?6:9-h.filter(x=>su(x)===su(c)).length*.4):-pw(c)*.3-hi*.1-(tr?4:0)-(pw(c)>10&&hi?2:0)}
+      else{const w=best([...t,[9,c]],T)[0]===9;const last=t.length===3,hi=higher(c,left);v=w?(last||hi===0?10-pw(c)*.25-(su(c)===T?1:0):3-pw(c)*.12):-pw(c)*.4-(su(c)===T?3:0)}
+      v+=r()*.8;if(v>bv){bv=v;bc=c}}return bc}
+  function rollout(hs,t,T,broken,j,won,r,first){let c=first;for(;;){if(c==null){const left=[];for(let i=0;i<4;i++)if(i!==j)for(const x of hs[i])left.push(x);c=quick(hs[j],t,T,broken,left,r)}const h=hs[j];h.splice(h.indexOf(c),1);t.push([j,c]);if(su(c)===T)broken=true;c=null;if(t.length<4){j=(j+1)%4;continue}const w=best(t,T)[0];won[w]++;t=[];j=w;if(!hs[j].length)return won}}
+  /** Deals the unseen cards so that nobody holds a suit they are known to be out of. */
+  function guess(V,un,r){const n=V.count,out=[[],[],[],[]],me=V.me;for(let tr=0;tr<12;tr++){mix2(un,r);for(let i=0;i<4;i++)out[i]=[];const free=c=>[0,1,2,3].filter(i=>i!==me&&out[i].length<n[i]&&(tr>10||!V.void[i][su(c)]));const l=un.slice().sort((a,b)=>V.void.reduce((q,v)=>q+v[su(b)],0)-V.void.reduce((q,v)=>q+v[su(a)],0));let ok=true;for(const c of l){const f=free(c);if(!f.length){ok=false;break}let q=0;for(const i of f)q+=n[i]-out[i].length;let x=r()*q,k=f[0];for(const i of f){x-=n[i]-out[i].length;if(x<0){k=i;break}}out[k].push(c)}if(ok)return out}return out}
+  const unseen=V=>{const s=new Set([...V.hand,...V.gone]),o=[];for(let c=0;c<52;c++)if(!s.has(c))o.push(c);return o};
+  /** What the round is worth to [me] when it ends with [won]. */
+  function worth(V,won,me){const w=won[me];if(me===V.by)return w>=V.high?V.high+(w-V.high)*.9+2:-V.high-(V.high-w)*.25;let v=w?w:-V.high;const b=won[V.by];if(b<V.high)v+=3;return v}
+  function think(V,r=Math.random,N=60,ms=1e9){const t0=performance.now();const l=legal(V.hand,V.trick,V.trump,V.broken);if(l.length===1)return l[0];const un=unseen(V),pt=l.map(()=>0);
+    // two cards next to each other are the same card
+    const same=l.map((c,i)=>l.findIndex((d,k)=>k<i&&su(c)===su(d)&&!un.some(x=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)&&!V.trick.some(([,x])=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)));
+    for(let k=0;k<N&&(k<40||performance.now()-t0<ms);k++){const g=guess(V,un,r);for(let i=0;i<l.length;i++){if(same[i]>=0)continue;const hs=g.map((x,j)=>j===V.me?V.hand.slice():x.slice()),w=rollout(hs,V.trick.map(x=>x.slice()),V.trump,V.broken,V.me,V.won.slice(),r,l[i]);pt[i]+=worth(V,w,V.me)-pw(l[i])*.02}}
+    let b=0;for(let i=1;i<l.length;i++)if(same[i]<0&&pt[i]>pt[b])b=i;return l[b]}
+  /** How many tricks this hand takes with each suit as trump, played out against dealt hands. */
+  function measure(V,r=Math.random,N=40){const un=unseen(V),o=[];for(let s=0;s<4;s++){const n=V.hand.filter(c=>su(c)===s).length;if(n<3&&o.length){o.push({s,avg:-1,got:[]});continue}const got=[];for(let k=0;k<N;k++){const g=guess(V,un,r);got.push(rollout(g.map((x,j)=>j===V.me?V.hand.slice():x),[],s,false,V.me,[0,0,0,0],r,null)[V.me])}got.sort((a,b)=>a-b);o.push({s,n,avg:got.reduce((a,b)=>a+b,0)/N,got})}return o}
+  function thinkBid(V,r=Math.random,N=40){let m=0;for(const o of measure(V,r,N)){if(o.avg<0)continue;let k=0;for(let n=MIN;n<=13;n++)if(o.got.filter(g=>g>=n).length>=N*.56)k=n;m=Math.max(m,k)}const next=Math.max(MIN,V.high+1);return m>=next?next:0}
+  function thinkTrump(V,r=Math.random,N=40){let b=null;for(const o of measure(V,r,N)){const q=o.avg<0?-1:o.got.filter(g=>g>=V.high).length/N*3+o.avg*.5+o.n*.02;if(!b||q>b.q)b={q,s:o.s}}return b.s}
+  return{make,deal,bid,name,play,legal,best,view,think,thinkBid,thinkTrump,done,quick,su,rk,pw,MIN}})();
+</script>
+<script>
+'use strict';
+let S=null,IT={},ask=null,bidding=null;const LEN=[5,9,13],name=j=>Link.who(j)||(j===0?t('You','Sen'):FOLK[j+1].name);
+const mid=()=>T.tall?{x:0,z:-3.6}:{x:0,z:-2.3},spot=j=>{const m=mid(),d=[[0,1.75],[1.75,.1],[0,-1.75],[-1.75,-.1]][j];return{x:m.x+d[0],z:m.z+d[1]}},wonAt=j=>T.tall?[{x:6.2,z:2.2},{x:5.8,z:-4.3},{x:3.4,z:-9},{x:-5.8,z:-4.3}][j]:[{x:9.4,z:.6},{x:12.2,z:-3.6},{x:4.6,z:-6.5},{x:-12.2,z:-3.6}][j];
+const onTable=(j,k,c)=>{const p=spot(j);return{x:p.x,y:.06+k*.036,z:p.z,ry:[0,PI/2,PI,-PI/2][j]*0+((c*37)%13-6)*.022+[0,.1,0,-.1][j],rx:0,rz:0,s:1}};
+function lay(d=.36,o={}){S.trick.forEach(([j,c],k)=>T.to(IT[c],onTable(j,k,c),d));
+  S.took.forEach((l,j)=>{const w=wonAt(j);l.forEach((c,i)=>{const k=i>>2;T.to(IT[c],{x:w.x+(k%5)*.42-.8,y:.05+k*.02+(i&3)*.031,z:w.z+(k/5|0)*.5,ry:(j&1?PI/2:0)+(k%3-1)*.03,rx:0,rz:PI,s:.62},d,0,1)})});
+  S.hands.forEach((h,j)=>{const l=h.map(c=>IT[c]);if(j===0)T.reach=fan(l,{low:14,d,...o});else held(l,j,{d,...o})})}
+function words(){const bidp=S.phase==='bid',on=j=>S.phase!=='end'&&S.turn===j;for(let j=0;j<4;j++){let s='';if(bidp)s=S.said[j]<0?'':S.said[j]?''+S.said[j]:t('Pass','Pas');else s=S.won[j]+(j===S.by?' / '+S.high:'');T.low=(T.reach||120)+20+(bidding?54:0);T.name(j,bidding&&!j?null:'<b>'+name(j)+'</b>'+(s?'<small>'+s+'</small>':''),on(j))}
+  if(S.trump>=0){const p=T.tall?[-6.4,2.4]:[-8.6,2.2];T.tag('koz',suitIcon(S.trump,26)+'<small>'+S.high+'</small>',p[0],.2,p[1])}else T.tag('koz',null);
+  Kit.hud([...S.total.map((v,j)=>[v,name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
+function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{x:0,y:1,z:mid().z,rz:PI})}
+const save=()=>{Kit.keep.g=S;Kit.save()},by=()=>document.documentElement.style.setProperty('--by',(T.reach+8)+'px');
+async function play(j,c){Link.tell(j,c);const k=S.trick.length,e=Rules.play(S,j,c),i=IT[c];save();i.hot=0;T.to(i,onTable(j,k,c),.28,0,j?1.3:.4);T.tick();if(j===0)lay(.25);words();if(e.broke)Kit.tune([330,440],.08,.08);await T.wait(.34);
+  if(e.won>=0){for(const[,x]of e.trick)IT[x].hot=x===c&&e.won===j||e.trick.some(q=>q[0]===e.won&&q[1]===x)?.8:0;T.stir();await T.wait(.62);for(const[,x]of e.trick)IT[x].hot=0;lay(.4);Kit.hiss(.14,1500,.1,500,'bandpass');if(e.won===0)Kit.tone(660,.12,'triangle',.06);await T.wait(.3)}else lay(.3)}
+async function doTurn(){const j=S.turn;if(S.phase==='bid'){let n;if(j===0&&!T.robot){by();n=await new Promise(ok=>{bidding=1;words();const l=[{n:t('Pass','Pas'),f:()=>ok(0)}],a=Math.max(Rules.MIN,S.high+1);for(let k=a;k<=Math.min(13,a+3);k++)l.push({n:''+k,go:k===a,f:()=>ok(k)});T.bar(l)});bidding=null;T.bar([])}else{if(Link.hear(j))n=await Link.next();else{const v=Rules.view(S,j);await T.wait(.5+Math.random()*.4);n=Rules.thinkBid(v,Math.random,T.speed>4?12:40)}T.speak(j,n?''+n:t('Pass','Pas'))}Link.tell(j,n);Rules.bid(S,j,n);T.tick(2);save();words();await T.wait(.4);return}
+  if(S.phase==='trump'){let s;if(j===0&&!T.robot){by();s=await new Promise(ok=>{bidding=1;words();T.bar([0,1,3,2].map(k=>({n:suitIcon(k,28),l:['♠','♥','♦','♣'][k],f:()=>ok(k)})))});bidding=null;T.bar([])}else if(Link.hear(j))s=await Link.next();else{await T.wait(.7);s=Rules.thinkTrump(Rules.view(S,j),Math.random,T.speed>4?10:40)}Link.tell(j,s);Rules.name(S,j,s);save();words();Kit.tune([392,523,659],.09,.09);const m=mid();T.tag('big',suitIcon(s,64)+'<small>'+name(j)+' · '+S.high+'</small>',m.x,.2,m.z);await T.wait(1.2);T.tag('big',null);words();return}
+  if(j===0&&!T.robot){const l=Rules.legal(S.hands[0],S.trick,S.trump,S.broken),h=S.hands[0].map(c=>IT[c]);lit(h,i=>l.includes(i.face));const c=await new Promise(ok=>ask=ok);ask=null;lit(h);await play(0,c)}
+  else if(Link.hear(j))await play(j,await Link.next());
+  else{const a=performance.now(),c=Rules.think(Rules.view(S,j),Math.random,T.speed>4?6:45);await T.wait(Math.max(.05,.55+Math.random()*.25-(performance.now()-a)/1000));await play(j,c)}}
+async function run(){for(;;){words();if(S.phase!=='end'){await doTurn();continue}
+    if(S.rounds.length&&!S.shown){await T.wait(.6);S.shown=1;save();const end=Rules.done(S),x=S.rounds[S.rounds.length-1],won=S.total[0]===Math.max(...S.total),k=x.won[x.by]>=x.high;if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}Kit.tune((end?won:x.v[0]>0)?[523,659,784,1047]:[440,392,330],.12);
+      const go=await T.sheet(end?(won?t('You win','Kazandın'):name(S.total.indexOf(Math.max(...S.total)))+t(' wins',' kazandı')):name(x.by)+'  '+x.won[x.by]+' / '+x.high,[0,1,2,3].map(name),S.rounds.map(r=>({v:r.v.map((v,j)=>(j===r.by?'<b'+(v<0?'':' class="w"')+'>':'<span>')+(v>0?'+':'')+v+(j===r.by?'</b>':'</span>'))})),S.total,{last:end,ok:k});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
+    S.shown=0;await Link.deal(S,()=>Rules.deal(S));save();T.clear();table();await T.wait(.2);lay(.4,{wait:.045});for(let i=0;i<9;i++)setTimeout(()=>T.tick(),i*75);words();await T.wait(1.1)}}
+function fresh(m){S=Rules.make(LEN[m]);S.mode=m;go()}
+function go(){T.people=[null,{who:0},{who:1},{who:2}];table();T.laid=()=>{lay(.01);words();by()};if(S.phase!=='end')lay(.01);words();run()}
+const may=i=>S.phase==='play'&&S.turn===0&&Rules.legal(S.hands[0],S.trick,S.trump,S.broken).includes(i.face);
+const touch=holder({cards:()=>ask&&S.hands[0].map(c=>IT[c]),may,no:()=>Kit.tone(150,.1,'square',.04,110),play:i=>ask(i.face),back:()=>lay(.2)});
+T.kit({bird:true,link:{far:()=>2},id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
+  table:()=>({...Deck.sheet(),id:11,people:FOLK.slice(2,5),felt:0x1f4a7a,line:0xd8c48a,rim:0x5a3018,wall:0x7f8a86,dado:0x3a2a20,rugA:0x24344e,rugC:0x6e2a30,backA:'#24507a',backB:'#122a48',shadeC:0x2a5a4a,tea:[[10.4,4.4,6.6,5.8,0],[-10.4,-5.2,-6.2,-7.4,1]]}),
+  show(){T.people=[null,{who:0},{who:1},{who:2}];for(let j=1;j<4;j++)held(Array.from({length:9},()=>T.add(52)),j,{d:.01});[[13,1],[24,2],[21,3],[14,0]].forEach(([c,j],k)=>T.add(c,onTable(j,k,c)));[0,12,11,10,9,8].forEach((c,i)=>T.add(c,{x:-3.2+i*1.15+(T.tall?0:2),y:.06+i*.036,z:(T.tall?6:4.4)+Math.abs(i-2.5)**2*.09,ry:-.12*(i-2.5),rz:0}))},
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.total.join(' · '),2]);return l},
+  start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;bidding=null;T.over()},touch:(k,e)=>touch(k,e)});
+</script>
+</body>
+</html>
