@@ -46,7 +46,13 @@ internal class SRelief(private val dir: File?, private val lat0: Double, private
     private val levels by lazy { StreetMarks.near(lat0, lon0, 30_000.0).mapNotNull { m -> m.ground?.takeIf { it[2] > 14f || it[3] > 14f }?.let { Level(m, ((m.lon - lon0) * kx).toFloat(), ((m.lat - lat0) * 110540.0).toFloat(), it) } } }
     private fun levelled(x: Float, y: Float, was: Float): Float { var h = was; for (q in levels) { val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > 420f) continue; val g = q.g; val o = max(0f, max(abs(q.m.ix(dx, dy) - g[0]) - g[2], abs(q.m.iy(dx, dy) - g[1]) - g[3])); if (o >= 115f) continue
             if (q.z.isNaN()) { val l = ArrayList<Float>(); var sea = false; for (a in -2..2) for (b in -2..2) { val e = g[0] + a * g[2] / 2; val f = g[1] + b * (g[3] / 2 + 8f); val (px, py) = px(q.x + q.m.ex(e, f), q.y + q.m.ey(e, f), 12); val r = raw(px, py, 12); if (r < .4f) sea = true; l += r }; l.sort(); q.z = if (sea) min(l[12], 2.4f).coerceAtLeast(1.6f) else l[12] }
-            h += (q.z - h) * (1f - ((o - 80f) / 35f).coerceIn(0f, 1f)) }; return h }
+            h += (q.z - h) * (1f - ((o - 80f) / 35f).coerceIn(0f, 1f)) }
+        // so does a house of a pack, whose ways in lie on several sides
+        for (q in plans) { val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > 420f) continue; val u = dx * q.h.ux + dy * q.h.uy; val v = -dx * q.h.uy + dy * q.h.ux; val o = max(0f, max(abs(u - q.mu) - q.ru, abs(v - q.mv) - q.rv)); if (o >= 105f) continue
+            if (q.z.isNaN()) { val l = ArrayList<Float>(); for (a in -2..2) for (b in -2..2) { val e = q.mu + a * q.ru / 2; val f = q.mv + b * q.rv / 2; val (px, py) = px(q.h.wx(q.x, e, f), q.h.wy(q.y, e, f), 12); l += raw(px, py, 12) }; l.sort(); q.z = l[12] }
+            h += (q.z - h) * (1f - ((o - 75f) / 30f).coerceIn(0f, 1f)) }; return h }
+    private class Plan(val h: StreetPack.House, val x: Float, val y: Float) { var z = Float.NaN; val mu = (h.ring.indices.filter { it % 2 == 0 }.let { l -> l.minOf { h.ring[it] } + l.maxOf { h.ring[it] } }) / 2; val mv = (h.ring.indices.filter { it % 2 == 1 }.let { l -> l.minOf { h.ring[it] } + l.maxOf { h.ring[it] } }) / 2; val ru = h.ring.indices.filter { it % 2 == 0 }.maxOf { h.ring[it] } - mu; val rv = h.ring.indices.filter { it % 2 == 1 }.maxOf { h.ring[it] } - mv }
+    private val plans by lazy { StreetPack.near(lat0, lon0, 30_000f).flatMap { it.houses }.map { Plan(it, ((it.lon - lon0) * kx).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) } }
     /** The height at a crossing of the net, smoothed over its neighbourhood; the sea is flat. */
     @Synchronized fun node(ix: Int, iy: Int): Float { if (!real) return 0f; return nodes.getOrPut((ix.toLong() shl 32) xor (iy.toLong() and 0xffffffffL)) { val (x, y) = px(ix * SHills.STEP, iy * SHills.STEP, 12); if (raw(x, y, 12) < .4f) return@getOrPut 0f; var s = 0f; var w = 0f; for (a in -2..2) for (b in -2..2) { val q = 1f / (1 + a * a + b * b); s += raw(x + a, y + b, 12) * q; w += q }; levelled(ix * SHills.STEP, iy * SHills.STEP, s / w) } }
     fun net(cx: Float, cy: Float): SHills { val n = SHills.N; val i0 = Math.round(cx / SHills.STEP) - n / 2; val j0 = Math.round(cy / SHills.STEP) - n / 2; return SHills(i0 * SHills.STEP, j0 * SHills.STEP, FloatArray(n * n) { node(i0 + it % n, j0 + it / n) }) }
@@ -56,7 +62,7 @@ internal class SRelief(private val dir: File?, private val lat0: Double, private
     @Synchronized fun far(x: Float, y: Float): Float { if (!real) return 0f; val (a, b) = px(x, y, 10); var s = 0f; for (i in -1..1) for (j in -1..1) s += raw(a + i, b + j, 10); return if (raw(a, b, 10) <= 0f) -1f else s / 9 }
     companion object {
         @Volatile private var last: Pair<String, SRelief>? = null
-        fun of(dir: File?, lat0: Double, lon0: Double): SRelief { val k = "$lat0,$lon0"; last?.let { if (it.first == k) return it.second }; return SRelief(dir, lat0, lon0).also { if (dir != null) last = k to it } }
+        fun of(dir: File?, lat0: Double, lon0: Double): SRelief { val k = "$lat0,$lon0,${StreetPack.stamp}"; last?.let { if (it.first == k) return it.second }; return SRelief(dir, lat0, lon0).also { if (dir != null) last = k to it } }
         /** A picture of 256 by 256 in plain red, green and blue, as metres. */
         fun read(b: ByteArray): FloatArray { var p = 8; val inf = Inflater(); var bpp = 3; val raw = ByteArray(256 * (256 * 4 + 1)); var n = 0
             fun int(o: Int) = (b[o].toInt() and 255 shl 24) or (b[o + 1].toInt() and 255 shl 16) or (b[o + 2].toInt() and 255 shl 8) or (b[o + 3].toInt() and 255)

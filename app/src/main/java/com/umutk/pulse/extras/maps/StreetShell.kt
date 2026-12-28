@@ -17,6 +17,7 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
     /** Doorways of a common width: the hinge, 1 when the wall runs along x, how far open, how wide. */ val doors = ArrayList<FloatArray>()
     /** Where the floor (or the ceiling) is left open for stairs: x0, x1, y0, y1. */ var pit: FloatArray? = null; var hatch: FloatArray? = null
     val lx = w - 1.1f
+    /** The lower part of the walls in a colour that can be wiped, with a stripe over it; none when below 0. */ var dado = -1; var stripe = 0
     val dark = 0x2B2E32
 
     /** How much of the lamps' light reaches a place [a] from one wall and [b] from the next. */
@@ -32,7 +33,7 @@ internal class SShell(val w: Float, val d: Float, val high: Float, /** Colour, k
         val l = abs(x1 - x0) + abs(y1 - y0); if (l < .02f || z1 - z0 < .02f) return; m.style = s.third
         val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; val along = x0 * ux + y0 * uy
         lay(x0, y0, z0, ux, uy, 0f, 0f, 0f, 1f, l, z1 - z0, if (w * d > 500f) 1.6f else .8f, s.first, s.second, along, z0) { a, b -> val x = x0 + ux * a; val y = y0 + uy * a; val e = if (abs(ux) > .5f) min(x, w - x) else min(y, d - y); min(soft(e + .1f), min(soft(z0 + b + .25f), soft(high - z0 - b + .15f))) }
-        m.style = 255; if (z0 == 0f && skirt >= 0) m.box((x0 + x1) / 2, (y0 + y1) / 2, if (abs(ux) > .5f) l else .05f, if (abs(ux) > .5f) .05f else l, 0f, .1f, skirt)
+        m.style = 255; if (dado >= 0 && z0 < 1.1f && z1 > .3f) { val o = .008f; m.wall(x0 + uy * o, y0 - ux * o, x1 + uy * o, y1 - ux * o, z0, min(z1, 1.08f), dado, K.PANEL, 0f, l, z0, 1.08f); if (z1 > 1.13f) m.wall(x0 + uy * o, y0 - ux * o, x1 + uy * o, y1 - ux * o, 1.08f, 1.13f, stripe, K.PANEL, 0f, l, 0f, .05f) }; if (z0 == 0f && skirt >= 0) m.box((x0 + x1) / 2, (y0 + y1) / 2, if (abs(ux) > .5f) l else .05f, if (abs(ux) > .5f) .05f else l, 0f, .1f, skirt)
     }
     /** A window from [a] to [e] on the wall at [f], the street beyond it. */
     fun window(alongX: Boolean, f: Float, a: Float, e: Float, z0: Float, z1: Float, inward: Float, drapes: Int = -1, bars: Int = 0xF7F6F2) {
