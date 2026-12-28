@@ -35,7 +35,8 @@ object StopArrivals {
     class Coming(val line: String, val toward: String, val minutes: Int, val stops: Int)
 
     internal fun minutesFor(d: Tekulas.TDir, k: Int, vs: List<Tekulas.Vehicle>): List<Pair<Int, Int>> = vs.mapNotNull { v ->
-        if (System.currentTimeMillis() - v.at > 10 * 60_000L && v.at > 0) return@mapNotNull null
+        // minutes only from a bus that is live and drives: an old place, or one standing at its terminus, tells nothing about when it comes
+        if (LiveAge.of(v, System.currentTimeMillis()) != LiveAge.Is.LIVE) return@mapNotNull null
         // the stop the bus has passed last: the nearest stop on this direction, within 300 m of the bus
         val near = d.stops.indices.minByOrNull { Tekulas.m(v.lat, v.lon, d.stops[it].lat, d.stops[it].lon) } ?: return@mapNotNull null
         if (Tekulas.m(v.lat, v.lon, d.stops[near].lat, d.stops[near].lon) > 300 || near >= k) return@mapNotNull null

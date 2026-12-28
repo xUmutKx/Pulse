@@ -74,7 +74,7 @@ it('kafa',[-9,-20,18,22],c=>{cut(c,[[-7,-6],[-7.4,-14],[0,-19],[7.4,-14],[7,-6],
 /* any of these laid flat in a square, slanted if it is long */
 function iconDraw(c,id,s=44){const I=ITEM[id];if(!I)return;const[x,y,w,h]=I.b,lng=h>w*1.55,a=lng?Math.PI/4:0,W=lng?(w+h)*.72:w,Hh=lng?(w+h)*.72:h,k=(s-2)/Math.max(W,Hh);c.save();c.translate(s/2,s/2);c.scale(k,k);c.rotate(a);c.translate(-(x+w/2),-(y+h/2));I.d(c);c.restore()}
 const ICO={};
-function icon(id,px=44,q=2){const k=id+px;if(ICO[k])return ICO[k];const c=H.mk(px*q,px*q),x=c.getContext('2d');x.scale(q,q);if(NAKIS_ART[id])hoop(x,id,px);else iconDraw(x,id,px);return ICO[k]=c.toDataURL()}
+function icon(id,px=44,q=2){const k=id+px;if(ICO[k])return ICO[k];const c=H.mk(px*q,px*q),x=c.getContext('2d');x.scale(q,q);if(NAKIS_ART[id])hoop(x,id,px);else iconDraw(x,id,px);Pics.set('n-'+k,c);return ICO[k]=Pics.of('n-'+k)}
 /* embroidery: a hoop, a cloth, a motif in thread */
 const NAKIS_ART={};
 function hoop(c,id,s){const k=s/24;c.save();c.translate(s/2,s/2);c.scale(k,k);const[d,fn]=NAKIS_ART[id];H.ball(c,0,.4,10.6,'kahve',{line:1.2});H.ball(c,0,.4,8.8,d,{line:.9,tex:.9});c.save();c.beginPath();c.arc(0,.4,8.3,0,TAU);c.clip();c.strokeStyle='rgba(20,8,4,.22)';c.lineWidth=.35;for(let i=-9;i<9;i+=1.2){c.beginPath();c.moveTo(i,-9);c.lineTo(i,10);c.moveTo(-9,i);c.lineTo(9,i);c.stroke()}fn(c);c.restore();H.cut(c,[[-1.8,-11.6],[1.8,-11.6],[1.8,-9],[-1.8,-9]],'altin',{line:.8});c.restore()}

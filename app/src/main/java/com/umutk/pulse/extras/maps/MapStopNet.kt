@@ -115,7 +115,7 @@ internal object StopNet {
             if (ps.isEmpty()) return@part
             add(ps.map { it.line }.distinctBy { it.id }); push()
             soonPlanned(ps.take(24)).let { x -> synchronized(lock) { plan = plan + x } }; push()
-            launch(Dispatchers.IO) { while (true) { val x = soonLive(ps.take(24)); synchronized(lock) { live = x }; push(); delay(30_000) } }
+            launch(Dispatchers.IO) { while (true) { val x = soonLive(ps.take(24)); synchronized(lock) { live = x }; push(); delay(40_000) } }
         }
         // İstanbul
         if (ist) part {
@@ -214,7 +214,13 @@ internal object StopNet {
 
     private suspend fun tek(ctx: Context, l: MLine): Tekulas.TLine? { Tekulas.init(ctx); return Tekulas.lines().firstOrNull { it.id.toString() == l.id } }
 
-    /** Where a line's vehicles are now; null where nobody says. */
+    /** How the last ask for the line's vehicles went, and who was asked. */
+    suspend fun liveState(ctx: Context, l: MLine): Pair<LiveFeed.State?, String> = when (l.src) {
+        "t" -> tek(ctx, l)?.let { Tekulas.detail(it) }?.code?.let { Tekulas.feed.state(it) } to "Tekulaş"
+        "i" -> Iett.feed.state(l.id) to "İETT"
+        else -> null to ""
+    }
+    /** Where a line's vehicles were last told to be (LiveAge says which are live); null where nobody says. */
     suspend fun vehicles(ctx: Context, l: MLine): List<Tekulas.Vehicle>? = when (l.src) {
         "t" -> tek(ctx, l)?.let { Tekulas.detail(it) }?.code?.let { Tekulas.live(it) }
         "i" -> { Iett.init(ctx); Iett.live(Iett.ILine(l.id, l.name)) }

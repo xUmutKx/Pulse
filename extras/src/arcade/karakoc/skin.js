@@ -4,7 +4,7 @@ const Skin=(()=>{
 const{pc,el,poly,wool,star,ln,fi,motif}=ART;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const rng=ART.rng;
-const url=c=>`url(${c.toDataURL()})`;
+const url=(k,c)=>`url(${Pics.file(k,()=>c)})`;
 
 // ---------------------------------------------------------------- paper and felt
 /** Grain, fibres and blotches, laid so the tile repeats without a seam. */
@@ -15,7 +15,8 @@ function texture(x,w,h,base,seed,o){o=o||{};const r=rng(seed);x.fillStyle=base;x
   x.lineCap='round';for(let i=0;i<(o.fibre||w*h/130);i++){const px=r()*w,py=r()*h,a=r()*6.3,l=3+r()*9,bend=(r()-.5)*5,light=r()<.5;
     x.lineWidth=.5+r()*.8;x.strokeStyle=light?`rgba(255,235,220,${.05+r()*(o.hair||.13)})`:`rgba(12,0,20,${.07+r()*.18})`;
     wrap(px,py,14,(X,Y)=>{x.beginPath();x.moveTo(X,Y);x.quadraticCurveTo(X+Math.cos(a)*l*.5-Math.sin(a)*bend,Y+Math.sin(a)*l*.5+Math.cos(a)*bend,X+Math.cos(a)*l,Y+Math.sin(a)*l);x.stroke()})}
-  const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(r()-.5)*(o.grain||20);p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0)}
+  // the grain is laid over as specks of light and dark: the canvas is never read back
+  const g=canvas(w,h),y=g.getContext('2d'),d=y.createImageData(w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(r()-.5)*(o.grain||20);p[i]=p[i+1]=p[i+2]=n>0?255:0;p[i+3]=Math.abs(n)*1.6}y.putImageData(d,0,0);x.save();x.globalCompositeOperation='source-atop';x.drawImage(g,0,0);x.restore()}
 function tile(base,seed,o){const c=canvas(256,256);texture(c.getContext('2d'),256,256,base,seed,o);return c}
 /** A closed outline torn by hand inside a box. */
 function torn(x0,y0,x1,y1,j,seed){const r=rng(seed),P=new Path2D(),step=7;let first=1;const to=(a,b)=>{if(first){P.moveTo(a,b);first=0}else P.lineTo(a,b)},w=()=>(r()-.5)*j*2;
@@ -113,7 +114,7 @@ def('t_imece',x=>{for(const[a,c]of[[14,PU],[50,RED],[32,BONE]]){const b=a===32?1
 def('t_ikikart',x=>{x.save();x.translate(20,34);x.rotate(-.24);P(x,'M-13 -22H13V22H-13Z',PU);motif(x,0,0,18,BONE,4);x.restore();x.save();x.translate(42,34);x.rotate(.2);P(x,'M-13 -22H13V22H-13Z',BONE);motif(x,0,0,18,RED,4);x.restore()});
 
 const cache={};
-function ico(n){if(cache[n])return cache[n];const f=I[n];if(!f)return'';const c=canvas(96,96),x=c.getContext('2d');x.scale(1.5,1.5);f(x);return cache[n]=c.toDataURL()}
+function ico(n){if(cache[n])return cache[n];const f=I[n];if(!f)return'';const c=canvas(96,96),x=c.getContext('2d');x.scale(1.5,1.5);f(x);Pics.set('s-'+n,c);return cache[n]=Pics.of('s-'+n)}
 
 // ---------------------------------------------------------------- put it all on the page
 function init(){const felt=tile('#2b1337',11,{blot:34,fibre:900,deep:.16}),bone=tile('#ecdcbc',23,{blot:30,fibre:640,deep:.07,grain:16,hair:.3}),night=tile('#1b0b24',31,{blot:40,fibre:700,deep:.2});
@@ -121,39 +122,39 @@ function init(){const felt=tile('#2b1337',11,{blot:34,fibre:900,deep:.16}),bone=
   const red=button('#a81b2a',3),pur=button('#4c2262',7),pale=button('#ead9b8',9,{stitch:'rgba(138,26,42,.7)'}),dim=button('#3a2c40',4,{stitch:'rgba(243,230,202,.3)'});
   const strip=band(),stick=patch('#2b1337',41),knob=patch('#e3cfa8',43),p0=patch('#7d1a30',51),p1=patch('#4c2262',52),barB=button('#160820',15,{stitch:'rgba(243,230,202,.25)'});
   const css=`
-.p{background:${url(felt)} padding-box;border:17px solid transparent!important;border-image:${url(panelF)} 46 / 17px round!important;outline:0!important;border-radius:0!important;box-shadow:none!important}
-#res,#hp,#goal,#gear{border-width:9px!important;border-image:${url(tagF)} 34 / 9px round!important}
+.p{background:${url('felt',felt)} padding-box;border:17px solid transparent!important;border-image:${url('panelF',panelF)} 46 / 17px round!important;outline:0!important;border-radius:0!important;box-shadow:none!important}
+#res,#hp,#goal,#gear{border-width:9px!important;border-image:${url('tagF',tagF)} 34 / 9px round!important}
 #gear{width:46px;height:46px}#gear img{width:24px;height:24px}
 .card.p{padding:2px 4px}
-#talk.p{background-image:${url(bone)};border-image:${url(boneF)} 46 / 17px round!important;padding:0 6px}
-.btn{background:none!important;border:11px solid transparent!important;border-image:${url(pur)} 24 fill / 11px stretch!important;box-shadow:none!important;border-radius:0!important;padding:0 8px!important;min-height:44px;color:#f3e6ca}
-.btn.go{border-image:${url(red)} 24 fill / 11px stretch!important}
-.btn.on{border-image:${url(pale)} 24 fill / 11px stretch!important;color:#3a0d18}
-.btn:disabled{border-image:${url(dim)} 24 fill / 11px stretch!important;opacity:.62}
+#talk.p{background-image:${url('bone',bone)};border-image:${url('boneF',boneF)} 46 / 17px round!important;padding:0 6px}
+.btn{background:none!important;border:11px solid transparent!important;border-image:${url('pur',pur)} 24 fill / 11px stretch!important;box-shadow:none!important;border-radius:0!important;padding:0 8px!important;min-height:44px;color:#f3e6ca}
+.btn.go{border-image:${url('red',red)} 24 fill / 11px stretch!important}
+.btn.on{border-image:${url('pale',pale)} 24 fill / 11px stretch!important;color:#3a0d18}
+.btn:disabled{border-image:${url('dim',dim)} 24 fill / 11px stretch!important;opacity:.62}
 .btn:active:not(:disabled){transform:translate(1px,2px);filter:brightness(1.18)}
 .btn img{display:inline-block;width:22px;height:22px;vertical-align:middle}
-#pad button{background:${url(p1)} center/100% 100% no-repeat!important;border:0!important;outline:0!important;box-shadow:none!important}
-#pad #b0{background-image:${url(p0)}!important}
+#pad button{background:${url('p1',p1)} center/100% 100% no-repeat!important;border:0!important;outline:0!important;box-shadow:none!important}
+#pad #b0{background-image:${url('p0',p0)}!important}
 #pad button:active,#pad button.down{filter:brightness(1.3);transform:scale(.95)}
-#stick{border:0;background:${url(stick)} center/100% no-repeat;opacity:.88}
-#stick i{border:0;background:${url(knob)} center/100% no-repeat}
+#stick{border:0;background:${url('stick',stick)} center/100% no-repeat;opacity:.88}
+#stick i{border:0;background:${url('knob',knob)} center/100% no-repeat}
 #veil{background:linear-gradient(#170a1e99,#170a1ec4)}
-#veil.full{background:${url(night)}}
+#veil.full{background:${url('night',night)}}
 #veil.low{background:linear-gradient(#170a1e00 45%,#170a1ee0)}
 .card h2,.tarot b{letter-spacing:.3px}
-.card h2{padding-bottom:20px;background:${url(strip)} center bottom/auto 18px repeat-x}
+.card h2{padding-bottom:20px;background:${url('strip',strip)} center bottom/auto 18px repeat-x}
 .card{scrollbar-width:thin;scrollbar-color:#8846a0 transparent}
 .it{border-bottom:0;background:linear-gradient(90deg,#0000,#f3e6ca44 20%,#f3e6ca44 80%,#0000) bottom/100% 1px no-repeat}
-.tarot{background:${url(bone)};border:12px solid transparent;border-image:${url(boneF)} 46 / 12px round;outline:0;border-radius:0;box-shadow:none;filter:drop-shadow(4px 7px 3px #0009);padding:4px}
+.tarot{background:${url('bone',bone)};border:12px solid transparent;border-image:${url('boneF',boneF)} 46 / 12px round;outline:0;border-radius:0;box-shadow:none;filter:drop-shadow(4px 7px 3px #0009);padding:4px}
 .tarot:active{transform:translateY(-4px)}
-.tree button{border:8px solid transparent;border-image:${url(pur)} 24 fill / 8px stretch;background:none;border-radius:0;padding:0}
-.tree button.got{border-image:${url(pale)} 24 fill / 8px stretch}.tree button.can{border-image:${url(red)} 24 fill / 8px stretch}.tree button.shut{border-image:${url(dim)} 24 fill / 8px stretch}
+.tree button{border:8px solid transparent;border-image:${url('pur',pur)} 24 fill / 8px stretch;background:none;border-radius:0;padding:0}
+.tree button.got{border-image:${url('pale',pale)} 24 fill / 8px stretch}.tree button.can{border-image:${url('red',red)} 24 fill / 8px stretch}.tree button.shut{border-image:${url('dim',dim)} 24 fill / 8px stretch}
 .tree button img{width:34px;height:34px;object-fit:contain;margin:0 auto}
-.bar i,#ink,#boss i,.meter{border:5px solid transparent;border-image:${url(barB)} 24 fill / 5px stretch;background:none;border-radius:0;height:18px;overflow:visible}
+.bar i,#ink,#boss i,.meter{border:5px solid transparent;border-image:${url('barB',barB)} 24 fill / 5px stretch;background:none;border-radius:0;height:18px;overflow:visible}
 .bar s,#ink i,#boss s{box-shadow:inset 0 2px 0 #fff4,inset 0 -3px 0 #0006;background-image:repeating-linear-gradient(115deg,#0000 0 5px,#0003 5px 7px)!important;height:100%}
 #ink{height:18px}#boss i{height:22px}
 h2.sec{font-size:17px;margin-top:8px}
-.note{border:9px solid transparent;border-image:${url(boneF)} 46 / 9px round;background:${url(bone)};color:#2b0d20;padding:2px 6px;text-align:left;margin:4px 0}
+.note{border:9px solid transparent;border-image:${url('boneF',boneF)} 46 / 9px round;background:${url('bone',bone)};color:#2b0d20;padding:2px 6px;text-align:left;margin:4px 0}
 `;
   const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}
 return{init,ico,def,has:n=>!!I[n],tile,torn,band}

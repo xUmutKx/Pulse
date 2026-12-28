@@ -9,7 +9,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -48,7 +47,7 @@ object Iett {
         c.setRequestProperty("User-Agent", "Pulse-Maps/1.0 (Android)")
         try {
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return LiveFeed.body(c)
         } finally { c.disconnect() }
     }
 
@@ -164,19 +163,20 @@ object Iett {
     }
 
     /** Where the line's buses are now. İETT sends a position about every half minute and no direction (OnLine works it out from the road). */
-    suspend fun live(l: ILine): List<Tekulas.Vehicle> = withContext(Dispatchers.IO) {
-        val a = runCatching { jsonOf(soap("FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", mapOf("HatKodu" to l.code)), "GetHatOtoKonum_json") }.getOrNull()
-            ?: return@withContext emptyList()
-        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = TZ }
-        (0 until a.length()).mapNotNull { i ->
+    val feed = LiveFeed(share = 12_000L, perMinute = 20, parallel = 2)
+    private val track = LiveTrack(StampClock(local = true, fixed = true))
+    suspend fun live(l: ILine, force: Boolean = false): List<Tekulas.Vehicle> = withContext(Dispatchers.IO) { feed.ask(l.code, force) { now -> track.see(places(l), now) } }
+
+    private fun places(l: ILine): List<LiveRaw> {
+        val a = jsonOf(soap("FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", mapOf("HatKodu" to l.code)), "GetHatOtoKonum_json") ?: throw LiveOdd()
+        return (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             fun f(vararg k: String) = k.firstNotNullOfOrNull { key -> o.keys().asSequence().firstOrNull { it.equals(key, true) }?.let { o.optString(it) } }.orEmpty()
             val lat = f("enlem").replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
             val lon = f("boylam").replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
             if (lat == 0.0 || !inArea(lat, lon)) return@mapNotNull null
             val id = f("kapino")
-            val at = runCatching { fmt.parse(f("son_konum_zamani").replace('T', ' ').take(19))!!.time }.getOrDefault(0L)
-            Tekulas.Vehicle(id, lat, lon, 0f, 0, at, known = false)
+            LiveRaw(id, lat, lon, 0f, 0, StampClock.utc(f("son_konum_zamani")), known = false)
         }
     }
 }

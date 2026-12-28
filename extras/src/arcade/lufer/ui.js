@@ -36,10 +36,10 @@ const porthole=(glass,seed)=>cv2(96,96,(x,w,h)=>{const r=rng(seed);const disc=(c
   x.strokeStyle='#ffffff55';x.lineWidth=4;x.beginPath();x.arc(48,47,25,3.5,4.6);x.stroke();
   for(let i=0;i<8;i++){const a=i*.785+.39,px=48+Math.cos(a)*40,py=48+Math.sin(a)*40;x.fillStyle='#3a2606';x.beginPath();x.arc(px,py,3.4,0,7);x.fill();x.fillStyle='#ffe2a0';x.fillRect(px-2|0,py-2|0,2,2)}});
 
-function skinUI(){const u=c=>'url('+c.toDataURL()+')',wood=planks(0x4a3020,3),deep=planks(0x2e2119,11),pale=paper(0xe6d3a4,4),pale2=paper(0xcdb47e,9),red=planks(0x8a3524,6),sea=planks(0x1f4556,8),gold=paper(0xc8912f,13),night=planks(0x14222c,15);
-  const css=`:root{--ink:#3a2414;--wood:${u(wood)};--deep:${u(deep)};--paper:${u(pale)};--frame:${u(ropeFrame())};
---btn:${u(plate(sea,'#1a0f06','#d8ad55',2,0))};--go:${u(plate(red,'#1a0f06','#f0c468',5,1))};--on:${u(plate(gold,'#3a2204','#fff0b8',7,0))};--card:${u(plate(pale,'#4a2f16','#f7ecc6',9,0))};--cardoff:${u(plate(pale2,'#4a3a26','#d8c494',10,0))};--tag:${u(plate(night,'#120a04','#a8843c',12,0))};
---port:${u(porthole(['#0e3348','#155069','#1f6c86'],3))};--portred:${u(porthole(['#5a1e14','#7a2c1c','#9a4128'],4))};--porton:${u(porthole(['#8a5c10','#b8821e','#d8a434'],5))}}
+function skinUI(){const u=(k,c)=>'url('+Pics.file(k,()=>c)+')',wood=planks(0x4a3020,3),deep=planks(0x2e2119,11),pale=paper(0xe6d3a4,4),pale2=paper(0xcdb47e,9),red=planks(0x8a3524,6),sea=planks(0x1f4556,8),gold=paper(0xc8912f,13),night=planks(0x14222c,15);
+  const css=`:root{--ink:#3a2414;--wood:${u('wood',wood)};--deep:${u('deep',deep)};--paper:${u('paper',pale)};--frame:${u('frame',ropeFrame())};
+--btn:${u('btn',plate(sea,'#1a0f06','#d8ad55',2,0))};--go:${u('go',plate(red,'#1a0f06','#f0c468',5,1))};--on:${u('on',plate(gold,'#3a2204','#fff0b8',7,0))};--card:${u('card',plate(pale,'#4a2f16','#f7ecc6',9,0))};--cardoff:${u('cardoff',plate(pale2,'#4a3a26','#d8c494',10,0))};--tag:${u('tag',plate(night,'#120a04','#a8843c',12,0))};
+--port:${u('port',porthole(['#0e3348','#155069','#1f6c86'],3))};--portred:${u('portred',porthole(['#5a1e14','#7a2c1c','#9a4128'],4))};--porton:${u('porton',porthole(['#8a5c10','#b8821e','#d8a434'],5))}}
 .p{background:var(--wood) repeat;background-size:128px;border:16px solid transparent;border-image:var(--frame) 16 round;border-radius:0;box-shadow:0 0 0 1px #120a04,0 10px 28px #000a;image-rendering:pixelated}
 .card{padding:6px}
 .card h1{font:700 52px/1 Georgia,"Times New Roman",serif;font-style:italic;color:#ffdc82;text-shadow:0 3px 0 #5a2a14,0 5px 0 #1c0e06,0 0 18px #ffb04055;letter-spacing:3px;padding:6px 0 2px}
@@ -172,13 +172,14 @@ const ICONS={
  f_cat:p=>{p.ell(8,13,7,2.6,0xb8482a);p.ell(8,10,4.4,3.2,0xd98a3a);p.ell(11.4,8,2.8,2.6,0xd98a3a);p.poly([[9,7],[10,3],[12,6]],0xd98a3a,.55);p.poly([[12,6],[14,3],[14,8]],0xd98a3a,.45)}};
 const iconUrls={},iconCvs={};
 function iconCv(k){return iconCvs[k]||(iconCvs[k]=(()=>{const p=new P(18,18,9,9),q=new P(16,16,8,8);(ICONS[k]||ICONS.spark)(q);for(let y=0;y<16;y++)p.d.set(q.d.subarray(y*64,y*64+64),((y+1)*18+1)*4);return p.outline(.25).canvas()})())}
-const icon=(k,h)=>'<img class="ic16" src="'+(iconUrls[k]||(iconUrls[k]=iconCv(k).toDataURL()))+'"'+(h?' style="height:'+h+'px"':'')+' alt="">';
+const iconPic=k=>(Pics.set('u-'+k,iconCv(k)),Pics.of('u-'+k));
+const icon=(k,h)=>'<img class="ic16" src="'+(iconUrls[k]||(iconUrls[k]=iconPic(k)))+'"'+(h?' style="height:'+h+'px"':'')+' alt="">';
 const drawIcon=(ctx,k,x,y,s=20)=>{const sm=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;ctx.drawImage(iconCv(k),x-s/2,y-s/2,s,s);ctx.imageSmoothingEnabled=sm};
 /* swap {name} for its picture wherever text reaches the page */
 const TOKEN=/\{([a-z][a-z0-9_]*)\}/g;
 const plainText=s=>String(s).replace(TOKEN,'').trim();
 function swapNode(n){const s=n.nodeValue;if(!s||s.indexOf('{')<0||!n.parentNode||/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))return;TOKEN.lastIndex=0;if(!TOKEN.test(s))return;TOKEN.lastIndex=0;const f=document.createDocumentFragment();let at=0,m;
-  while((m=TOKEN.exec(s))){if(!ICONS[m[1]])continue;f.appendChild(document.createTextNode(s.slice(at,m.index)));const i=document.createElement('img');i.className='ic16';i.alt='';i.src=iconUrls[m[1]]||(iconUrls[m[1]]=iconCv(m[1]).toDataURL());f.appendChild(i);at=m.index+m[0].length}
+  while((m=TOKEN.exec(s))){if(!ICONS[m[1]])continue;f.appendChild(document.createTextNode(s.slice(at,m.index)));const i=document.createElement('img');i.className='ic16';i.alt='';i.src=iconUrls[m[1]]||(iconUrls[m[1]]=iconPic(m[1]));f.appendChild(i);at=m.index+m[0].length}
   if(!at)return;f.appendChild(document.createTextNode(s.slice(at)));n.parentNode.replaceChild(f,n)}
 function swapAll(el){if(el.nodeType===3){swapNode(el);return}const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),list=[];while(w.nextNode())list.push(w.currentNode);list.forEach(swapNode)}
 skinUI();

@@ -14,7 +14,7 @@ const Paint=(()=>{
   const WHITE=[240,244,244],COB=[24,58,138],NAVY=[14,30,78],TURQ=[34,150,160],CORAL=[206,62,40];
   /** Fired glaze: the colour pools and thins, and hair-fine cracks run through it. */
   const glaze=(x,y,c,k=1)=>{const a=fb(x*.028+4,y*.028),b=fb(x*.11,y*.11),p=N1(x*.07+20,y*.07),q=N2(x*.075,y*.075+9),h=Math.abs(p-q)<.008*k?-.10:0,m=.90+(a-.5)*.26+(b-.5)*.09+h;return c.map(v=>Math.min(255,v*m))};
-  const url=c=>c.toDataURL('image/png');
+  const url=c=>c;
   const line=(X,c,w,f)=>{X.strokeStyle=c;X.lineWidth=w;X.lineCap=X.lineJoin='round';X.beginPath();f(X);X.stroke()};
   const blob=(X,c,f,e)=>{X.fillStyle=c;X.beginPath();f(X);X.fill();if(e){X.strokeStyle=e;X.lineWidth=1.1;X.stroke()}};
   /** A tulip on its stem, a long toothed leaf, a carnation: the flowers of the old tile makers, drawn anew. */
@@ -53,9 +53,9 @@ const Paint=(()=>{
     X.save();X.globalCompositeOperation='source-atop';s=n.length*97+7;X.globalAlpha=.32;X.strokeStyle=H[2];X.lineWidth=.32;for(let i=0;i<20;i++){const a=rr(-4,24),b=rr(6,26);X.beginPath();X.moveTo(a,b);X.lineTo(a+rr(3,8),b-rr(3,8));X.stroke()}X.strokeStyle='#fff';X.globalAlpha=.5;X.lineWidth=.5;X.translate(-.45,-.6);X.stroke(p);X.restore();
     // the unevenness of a hand
     X.globalCompositeOperation='source-atop';X.globalAlpha=.5;for(let i=0;i<60;i++){X.fillStyle=rn()<.5?'#0003':'#fff2';X.beginPath();X.arc(rr(0,24),rr(0,24),rr(.2,1.1),0,7);X.fill()}return got[k]=c}
-  const urls={};const iconUrl=(n,h)=>urls[n+'|'+h]||(urls[n+'|'+h]=icon(n,h).toDataURL('image/png'));
+  const iconUrl=(n,h)=>{const k='i-'+n+'-'+h;if(!Pics.has(k))Pics.set(k,icon(n,h));return Pics.of(k)};
   /** Puts the stuffs where the style sheet looks for them. */
-  function dress(){const r=document.documentElement.style,set=(k,v)=>r.setProperty('--'+k,'url('+v+')');set('sheet',sheet());set('leather',leather());set('leather2',leather({r:12}));set('wood',plate((x,y)=>glaze(x,y,[30,74,164])));set('enamel',plate((x,y)=>glaze(x,y,[208,66,42])));set('green',plate((x,y)=>glaze(x,y,[28,138,146])));set('tile',tile([226,234,236],deepBlue));set('tileq',tile([44,168,176],deepBlue));set('tileon',tile([238,96,64],(x,y)=>glaze(x,y,[26,116,140])));set('tilebad',tile([214,70,46],(x,y)=>glaze(x,y,[120,34,40])));set('vial',vial());set('hp',liquid([226,74,52],[150,26,34]));set('hpg',liquid([70,206,176],[18,116,124]));set('xp',liquid([246,250,250],[120,170,220]));set('tmp',liquid([190,220,255],[92,132,210]));}
+  function dress(){const r=document.documentElement.style,set=(k,make)=>r.setProperty('--'+k,'url('+Pics.file(k,make)+')');set('sheet',()=>sheet());set('leather',()=>leather());set('leather2',()=>leather({r:12}));set('wood',()=>plate((x,y)=>glaze(x,y,[30,74,164])));set('enamel',()=>plate((x,y)=>glaze(x,y,[208,66,42])));set('green',()=>plate((x,y)=>glaze(x,y,[28,138,146])));set('tile',()=>tile([226,234,236],deepBlue));set('tileq',()=>tile([44,168,176],deepBlue));set('tileon',()=>tile([238,96,64],(x,y)=>glaze(x,y,[26,116,140])));set('tilebad',()=>tile([214,70,46],(x,y)=>glaze(x,y,[120,34,40])));set('vial',()=>vial());set('hp',()=>liquid([226,74,52],[150,26,34]));set('hpg',()=>liquid([70,206,176],[18,116,124]));set('xp',()=>liquid([246,250,250],[120,170,220]));set('tmp',()=>liquid([190,220,255],[92,132,210]));}
   return{dress,icon,iconUrl,P,HUE}})();
 /** A painted sign for the page. */
 const svg=(n,h='brass')=>'<i class="ic" style="background-image:url('+Paint.iconUrl(n,h)+')"></i>';
