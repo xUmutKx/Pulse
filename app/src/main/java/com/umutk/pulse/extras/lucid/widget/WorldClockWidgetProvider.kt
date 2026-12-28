@@ -41,12 +41,12 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        val pendingResult = goAsync()
+        val pendingResult: PendingResult? = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 updateInternal(context, appWidgetManager, appWidgetIds)
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
@@ -57,12 +57,12 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        val pendingResult = goAsync()
+        val pendingResult: PendingResult? = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 updateInternal(context, appWidgetManager, intArrayOf(appWidgetId))
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
