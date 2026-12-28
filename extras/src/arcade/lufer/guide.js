@@ -1,6 +1,6 @@
 /* Lüfer: the quay, the first dive, the first evening. */
 {const q=s=>document.querySelector(s),where=()=>SC.quay?'first':SC.surface?'dive':'night',scr=(x,y,z,r)=>{const p=G.project(x,y,z);return{x:p[0]*innerWidth-r,y:p[1]*innerHeight-r,w:2*r,h:2*r}},hud_=k=>'#hud [data-h='+k+']';
-Guide.page({id:'lufer',look:{bg:'#12304af6',edge:'#c9a35a88',accent:'#ffcf6a',on:'#12233a',head:'#ffcf6a',radius:11,z:6},tap(){A.init()},hold(v){if(SC&&!SC.quay){SC.paused=v;INPUT.clear()}},key:where,
+Guide.page({id:'lufer',look:{bg:'#12304af6',edge:'#c9a35a88',accent:'#ffcf6a',on:'#12233a',head:'#ffcf6a',radius:11,z:10},tap(){A.init()},hold(v){if(SC&&!SC.quay){SC.paused=v;INPUT.clear()}},key:where,
  when:()=>S&&SC&&!talking&&dlg.hidden&&(SC.quay?ui.page==='hub'&&!veil.hidden&&!SC.paused:veil.hidden&&!SC.over&&(!SC.paused||Guide.busy)),leave:()=>!SC||SC.over||SC.quay&&ui.page==='title',
  first:()=>({first:[{h:t('Fish by day, a table by night','Gündüz balık, akşam sofra'),p:t('Dive in the morning, cook the catch in the evening. With the money you go deeper.','Sabah dalıp balık tutarsın, akşam lokantada pişirirsin. Kazandıkça daha derine inersin.'),at:'#veil [data-a=spots]'},
    {h:t('What to do now','Şimdiki işin'),p:t('The next chapter opens when these are done.','Bunlar bitince hikâyenin sonraki bölümü açılır.'),at:'#veil .pills'},
