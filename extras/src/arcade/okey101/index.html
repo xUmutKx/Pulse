@@ -214,5 +214,7 @@ T.more=(st)=>{if(T.above&&G.area){const a=G.area,k=[a.x0,a.x1,a.z0,a.z1].map(v=>
   const u=TW*.965/G.tw,w=G.cols*G.tw+16,cx=G.W/2,p=T.before(cx,G.top+(G.reach-G.low)/2,G.d,1);st.push().move(p.x,p.y,p.z).rx(p.rx);const h=(G.reach-G.low)+4;st.push().move(0,-.62,0).size(w*u,.5,h*u);G3.draw(T.M.plank,0xd8c4b0);st.pop();for(let r=0;r<G.rows;r++){const y=5+(r+1)*(G.th+G.gy)-G.gy/2-(G.reach-G.low)/2;st.push().move(0,-.12,y*u).size(w*u,.72,(G.gy-1.5)*u);G3.draw(T.M.plank);st.pop()}for(const a of[-1,1]){st.push().move(a*(w/2+2)*u,-.2,0).size(6*u,.9,(h+3)*u);G3.draw(T.M.plank);st.pop()}st.pop();
   if(G.lit){const q=G.pile[0];st.push().move(q.x,.04,q.z);G3.draw(T.M.spot,0xffd060);st.pop()}};
 </script>
+<script src="../_net.js"></script>
+<script src="../_online.js"></script>
 </body>
 </html>
