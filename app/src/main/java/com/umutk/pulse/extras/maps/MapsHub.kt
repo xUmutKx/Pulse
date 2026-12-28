@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.padding
@@ -242,8 +243,9 @@ private fun MapsHubBody(back: () -> Unit) {
     var arrived by remember { mutableStateOf(false) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var walking by remember { mutableStateOf(false) }     // the street-level walk with a stick
-    val side = if (dock.on && !walking && !inPip) (dock.whole.value * dens).toInt() else 0
-    MapDock.side = side
+    val wide = dock.on && !walking && !inPip
+    val side = if (wide) (dock.taken.value * dens).toInt() else 0
+    MapDock.side = side; MapDock.wide = wide
     var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
     var lastReroute by remember { mutableStateOf(0L) }
     // driving extras: speed cameras on the route, which ones were already warned about, lanes found (a tick redraws the banner), the voice muted
@@ -885,7 +887,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (r != null && profile == "car" && via.isEmpty()) RouteAlts.load(scope, a.first, a.second, p.lat, p.lon, heading, r) else RouteAlts.clear()
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
             else if (!navigating) map?.let { m ->
-                if (MapDock.side > 0) { MapDock.fit(m, r.coords.map { LatLng(it[1], it[0]) }, 900); return@let }
+                if (MapDock.wide) { MapDock.fit(m, r.coords.map { LatLng(it[1], it[0]) }, 900); return@let }
                 val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
                 // the sheet covers the lower half: the route is fitted into the map above it
                 val pad = (60 * dens).toInt(); val below = (ctx.resources.displayMetrics.heightPixels * 0.56f).toInt() + pad / 2
@@ -898,7 +900,7 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(askFor, !located) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
     LaunchedEffect(replan) { replan?.let { replan = null; routeTo(it) } }
     // turned on its side with a way on the map: the way is taken in anew beside the column
-    LaunchedEffect(side > 0) { if (side > 0 && !navigating) { delay(350); val r = route; val m = map; if (r != null && m != null && !navigating) MapDock.fit(m, r.coords.map { LatLng(it[1], it[0]) }, 500) } }
+    LaunchedEffect(wide) { if (wide && !navigating) { delay(350); val r = route; val m = map; if (r != null && m != null && !navigating) MapDock.fit(m, r.coords.map { LatLng(it[1], it[0]) }, 500) } }
     fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); leaveAt = null; RouteAlts.clear() }
 
     // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
@@ -995,7 +997,14 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(navigating) { runCatching { view.setMaximumFps(if (navigating) 30 else 120) }; built[2] = -1.0; if (style != null) idleTick++ }
     // ...and names only the well-known places: hundreds of shop names were laid out again at every movement of the camera
     LaunchedEffect(navigating, style) { style?.let { MapLayers.few(it, navigating) } }
-    LaunchedEffect(navigating, map, side) { if (!navigating) runCatching { map?.moveCamera(CameraUpdateFactory.paddingTo(side.toDouble(), 0.0, 0.0, 0.0)) } }
+    val slidOff = remember { booleanArrayOf(false) }
+    LaunchedEffect(navigating, map, side) {
+        // the column was swiped off or fetched back: the same spot glides to the new middle
+        val glide = slidOff[0] != dock.away; slidOff[0] = dock.away; val to = CameraUpdateFactory.paddingTo(side.toDouble(), 0.0, 0.0, 0.0)
+        if (!navigating) runCatching { if (glide) map?.easeCamera(to, 240) else map?.moveCamera(to) }
+    }
+    // something new to read, or a hand needed in the column: it comes back by itself
+    Apart { LaunchedEffect(place, route != null, askFor != null, navigating, arrived, picking, searchFocused, showBus, showPharm, cardsOpen, stopHold.at) { dock.away = false } }
     Apart {
     LaunchedEffect(me, follow, navigating, inPip, navFree, fitTick, side) {
         val loc = me ?: return@LaunchedEffect
@@ -1133,7 +1142,7 @@ private fun MapsHubBody(back: () -> Unit) {
         // its own method (MapsHub alone is over the JVM method size)
         Split {
         // above the controls on the right: the ⋮ menu opens over them, not under
-        Column((if (!dock.on) Modifier.fillMaxWidth() else if (navigating) Modifier else Modifier.width(dock.whole)).zIndex(5f).onSizeChanged { if (!navigating) dock.top = it.height }.statusBarsPadding().padding(10.dp)) {
+        Column((if (!dock.on) Modifier.fillMaxWidth() else if (navigating) Modifier else Modifier.width(dock.whole)).zIndex(5f).then(if (navigating) Modifier else Modifier.dockSlide(dock)).onSizeChanged { if (!navigating) dock.top = it.height }.statusBarsPadding().padding(10.dp)) {
             if (arrived) Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF1E6FE0)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("location", Color.White, 22.dp)
                 Text(tr("You have arrived", "Vardınız"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
@@ -1470,7 +1479,7 @@ private fun MapsHubBody(back: () -> Unit) {
         }
 
         // measuring: the total length, undo and close
-        if (measuring) Row(Modifier.align(Alignment.BottomCenter).padding(start = if (dock.on) dock.whole else 0.dp).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
+        if (measuring) Row(Modifier.align(Alignment.BottomCenter).padding(start = dock.taken).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             var total = 0.0; for (i in 1 until measure.size) total += MapNav.meters(measure[i - 1].latitude, measure[i - 1].longitude, measure[i].latitude, measure[i].longitude)
             MapGlyph("ruler", ink, 20.dp)
@@ -1505,7 +1514,7 @@ private fun MapsHubBody(back: () -> Unit) {
         // bottom: the chosen place and its route, or the navigation's remaining distance
         // its own method (MapsHub alone is over the JVM method size)
         Split {
-        Column(Modifier.align(if (dock.on) Alignment.BottomStart else Alignment.BottomCenter).dockFoot(dock).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp, top = if (dock.on) 0.dp else 10.dp)) {
+        Column(Modifier.align(if (dock.on) Alignment.BottomStart else Alignment.BottomCenter).dockFoot(dock).dockSlide(dock).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp, top = if (dock.on) 0.dp else 10.dp)) {
             // (a route of the way chosen before is not shown while the new one is being planned)
             val p = place; val r = route?.takeIf { navigating || !busy || it.profile == profile }
             if (navigating && r != null) {
@@ -1622,15 +1631,18 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                         motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); routeTo(p) },
                         again = { routeTo(p) })
                     }
-                    if (steady) {
-                        // public transport: everything in one scrolling sheet, which the finger also pulls up and down
                         val full = with(LocalDensity.current) { screenH.dp.toPx() }; val tallNow by androidx.compose.runtime.rememberUpdatedState(tall)
                         val finger = remember(p, full, dock) { SheetScroll({ if (dock.on) 0f else (full * (.45f - part(tallNow)) + pull).coerceAtLeast(0f) }, { pull }, { pull += it }) {
                             if (dock.on) { if (pull > 24 * dens) dock.down = true; pull = 0f; return@SheetScroll }
                             val far = 110 * dens; tall = if (pull < -12 * dens) minOf(1, tall + 1) else if (pull > 12 * dens) maxOf(0, tall - if (pull > far) 2 else 1) else tall; pull = 0f } }
-                        TripSheet(r, busy, leaveAt, zone, ink, finger, again = { routeTo(p) }, pick = { route = it; map?.let { m -> if (MapDock.side > 0) { MapDock.fit(m, it.coords.map { c -> LatLng(c[1], c[0]) }, 700); return@let }; val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .45f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(stops.size, 3) * 44 * dens).toInt(), pad, below), 700) } } },
+                    if (steady) {
+                        // public transport: everything in one scrolling sheet, which the finger also pulls up and down
+                        TripSheet(r, busy, leaveAt, zone, ink, finger, again = { routeTo(p) }, pick = { route = it; map?.let { m -> if (MapDock.wide) { MapDock.fit(m, it.coords.map { c -> LatLng(c[1], c[0]) }, 700); return@let }; val b = LatLngBounds.Builder(); it.coords.forEach { c -> b.include(LatLng(c[1], c[0])) }; val pad = (50 * dens).toInt(); val below = (full * .45f).toInt() + pad / 2; runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 3 + (minOf(stops.size, 3) * 44 * dens).toInt(), pad, below), 700) } } },
                             options = null, other = { RouteHeights.Card(it, ink, T.accent); RouteSteps(it, ink) }, head = ways)
                     } else {
+                    // on its side: the head scrolls away with the rest, or only two lines would be left to read under it
+                    val roll = remember(p, going) { androidx.compose.foundation.ScrollState(0) }
+                    Column(Modifier.weight(1f, fill = dock.on).then(if (dock.on) Modifier.nestedScroll(finger).verticalScroll(roll) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (going) ways() else {
                     // the name with share, keep and close beside it; the stars under it; the address waits further down
                     Row(verticalAlignment = Alignment.Top) {
@@ -1666,7 +1678,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                         }
                     }
                     }
-                    Column(Modifier.weight(1f, fill = dock.on).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(if (dock.on) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (going && options) choices()
                     if (r != null) FuelRow(r, ink)
                     if (r != null && (r.usual > 0 || r.toll.isNotBlank() || r.via.isNotBlank())) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1794,6 +1806,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                     }
                     }
                     }
+                    }
                     if (!going) PButton(tr("Route", "Rota"), Modifier.fillMaxWidth()) { askFor = p }
                     else if (r != null) PButton(tr("Start", "Başlat"), Modifier.fillMaxWidth()) { start() }
                 }
@@ -1801,11 +1814,14 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
         }
         }
 
+        // on its side: the tab that sends the column off the screen and brings it back
+        Split { if (wide) DockTab(dock, navigating || place != null || showBus || showPharm || cardsOpen || stopHold.at != null, saveMsg, glass, ink) }
+
         // the layers panel: map sources, look switches, own source and saved areas
         // its own method (MapsHub alone is over the JVM method size)
         Split {
         if (panel == "layers") Box(Modifier.fillMaxSize().zIndex(if (dock.on) 6f else 0f).background(Color(if (dock.on) 0x22000000 else 0x66000000)).clickable { panel = null }) {
-            Column((if (dock.on) Modifier.align(Alignment.CenterStart).width(dock.whole + 20.dp).fillMaxHeight().clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)))
+            Column((if (dock.on) Modifier.align(Alignment.CenterStart).width(dock.whole + 20.dp).fillMaxHeight().slideShut(true) { panel = null }.clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)))
                 .background(if (amoled) Color.Black else T.panel).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Map", "Harita"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -2022,7 +2038,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                 station = { s -> railLine = null; place = Place(s.name, IstRail.lineText(l.kind, l.ref), s.lat, s.lon); map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(s.lat, s.lon), 14.5)) },
                 whole = {
                     val pts = l.dirs.maxByOrNull { it.path.size }?.path.orEmpty()
-                    val dm = map; if (pts.size > 1 && dm != null && MapDock.side > 0) MapDock.fit(dm, pts.map { LatLng(it[1], it[0]) }, 700)
+                    val dm = map; if (pts.size > 1 && dm != null && MapDock.wide) MapDock.fit(dm, pts.map { LatLng(it[1], it[0]) }, 700)
                     else if (pts.size > 1) map?.animateCamera(CameraUpdateFactory.newLatLngBounds(org.maplibre.android.geometry.LatLngBounds.Builder().apply { pts.forEach { include(LatLng(it[1], it[0])) } }.build(), 90))
                 },
                 close = { railLine = null }) }
@@ -2068,7 +2084,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
             }
         }
         // reporting on the road: the kind, marked where the person is (else the map's middle), for six hours on this phone
-        if (reporting) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = if (dock.on) dock.whole else 12.dp, end = 12.dp).clip(RoundedCornerShape(22.dp)).background(glass)
+        if (reporting) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = dock.taken.coerceAtLeast(12.dp), end = 12.dp).clip(RoundedCornerShape(22.dp)).background(glass)
             .horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             MyReports.kinds().forEach { (k, n) ->
                 PChip(false, n) {

@@ -8,25 +8,33 @@ function cut(s,h=16,w=1.12){s=up(s);const k=h/10,out=[],r=Rng(5+s.length);let x=
 /** Several words that may break over lines. */
 const cutWords=(s,h)=>'<span class="cuts">'+s.split(' ').map(q=>cut(q,h)).join('')+'</span>';
 const edge=(g,w,h,r,k,q=10)=>{const P=[],n=22,e=(x0,y0,x1,y1)=>{for(let i=0;i<n;i++){const u=i/n;P.push([mix(x0,x1,u)+(r()-.5)*k,mix(y0,y1,u)+(r()-.5)*k])}};const m=k/2+1;e(m+q,m,w-m-q,m);e(w-m,m+q,w-m,h-m-q);e(w-m-q,h-m,m+q,h-m);e(m,h-m-q,m,m+q);g.beginPath();P.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};
-function wood(w,h,seed,[a,b,dark],rim){const c=cv(w,h),g=c.getContext('2d'),r=Rng(seed);edge(g,w,h,r,3);g.save();g.clip();const l=g.createLinearGradient(0,0,0,h);l.addColorStop(0,a);l.addColorStop(1,b);g.fillStyle=l;g.fillRect(0,0,w,h);
-  for(let i=0;i<h/2.4;i++){g.strokeStyle='rgba('+dark+','+(.1+r()*.28)+')';g.lineWidth=.6+r()*1.3;const y=r()*h,s=r()*8;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(w*.3,y+s-4,w*.6,y-s+4,w,y+r()*6-3);g.stroke()}
-  for(let i=0;i<2;i++){const x=w*(.2+r()*.6),y=h*(.25+r()*.5);for(let q=1;q<5;q++){g.strokeStyle='rgba('+dark+',.3)';g.lineWidth=1;g.beginPath();g.ellipse(x,y,q*4.4,q*1.8,.1,0,TAU);g.stroke()}}
-  // a groove cut round it, lit from the upper left
-  g.lineWidth=2.4;g.strokeStyle='rgba(0,0,0,.6)';g.strokeRect(8,8,w-16,h-16);g.lineWidth=1.2;g.strokeStyle=rim;g.strokeRect(9.6,9.6,w-18.4,h-18.4);
-  g.lineWidth=5;g.strokeStyle='rgba(255,225,170,.28)';g.beginPath();g.moveTo(1,h);g.lineTo(1,1);g.lineTo(w,1);g.stroke();g.strokeStyle='rgba(0,0,0,.55)';g.beginPath();g.moveTo(w-1,0);g.lineTo(w-1,h-1);g.lineTo(0,h-1);g.stroke();
-  for(const[x,y]of[[16,16],[w-16,16],[16,h-16],[w-16,h-16]]){g.fillStyle=rim;lozenge(g,x,y,3.6,3.6,rim)}g.restore();grain(g,w,h,r,16);g.globalCompositeOperation='destination-in';g.fillStyle='#000';edge(g,w,h,Rng(seed),3);g.fill();g.globalCompositeOperation='source-over';return c}
-function brass(w,h,seed,tint){const c=cv(w,h),g=c.getContext('2d'),r=Rng(seed);const shape=()=>{g.beginPath();g.moveTo(14,2);g.lineTo(w-14,2);g.quadraticCurveTo(w-12,12,w-2,14);g.lineTo(w-2,h-14);g.quadraticCurveTo(w-12,h-12,w-14,h-2);g.lineTo(14,h-2);g.quadraticCurveTo(12,h-12,2,h-14);g.lineTo(2,14);g.quadraticCurveTo(12,12,14,2);g.closePath()};
-  shape();g.save();g.clip();const l=g.createLinearGradient(0,0,w*.4,h);tint.forEach((q,i)=>l.addColorStop(i/(tint.length-1),q));g.fillStyle=l;g.fillRect(0,0,w,h);for(let i=0;i<w*h/90;i++){const x=r()*w,y=r()*h,q=3+r()*4,a=g.createRadialGradient(x-1,y-1,0,x,y,q);a.addColorStop(0,'rgba(255,244,200,.2)');a.addColorStop(.7,'rgba(90,50,8,.07)');a.addColorStop(1,'rgba(90,50,8,0)');g.fillStyle=a;g.fillRect(x-q,y-q,q*2,q*2)}
-  g.restore();shape();g.lineWidth=3.4;g.strokeStyle='#2a1706';g.stroke();g.save();g.translate(w/2,h/2);g.scale((w-12)/w,(h-12)/h);g.translate(-w/2,-h/2);shape();g.lineWidth=1.6;g.strokeStyle='rgba(60,30,4,.75)';g.stroke();g.restore();for(const[x,y]of[[20,h/2],[w-20,h/2]]){lozenge(g,x,y,4,6,'rgba(70,34,6,.8)')}grain(g,w,h,r,14);g.globalCompositeOperation='destination-in';g.fillStyle=g.strokeStyle='#000';shape();g.fill();return c}
-/** A cloth with a woven band all round: the ground of every sheet. */
-function cloth(seed,ground,pal){const S=192,c=cv(S),g=c.getContext('2d'),r=Rng(seed);g.fillStyle=ground;g.fillRect(0,0,S,S);blot(g,S,S,r,10,'rgba(0,0,0,',.16,.7);g.globalAlpha=.2;for(let y=0;y<S;y+=2){g.fillStyle=y%4?'#000':'#fff';g.fillRect(0,y,S,1)}g.globalAlpha=1;
-  const B=26,band=(x,y,w,h)=>{g.fillStyle=pal[0];g.fillRect(x,y,w,h)};band(4,4,S-8,B);band(4,S-B-4,S-8,B);band(4,4,B,S-8);band(S-B-4,4,B,S-8);
-  const row=(f)=>{for(let i=0;i<=12;i++){const u=17+i*(S-34)/12;f(u,i)}};row((u,i)=>{for(const[x,y]of[[u,17],[u,S-17],[17,u],[S-17,u]]){lozenge(g,x,y,8,10,pal[1]);lozenge(g,x,y,5,6.4,i%2?pal[2]:pal[3]);lozenge(g,x,y,2,2.6,pal[0])}});
-  g.strokeStyle=pal[1];g.lineWidth=2;g.strokeRect(5,5,S-10,S-10);g.strokeRect(B+4,B+4,S-B*2-8,S-B*2-8);g.strokeStyle='rgba(0,0,0,.6)';g.strokeRect(2,2,S-4,S-4);g.globalAlpha=.22;g.fillStyle='#000';for(let y=0;y<S;y+=3)g.fillRect(0,y,S,1);for(let x=0;x<S;x+=3)g.fillRect(x,0,1,S);g.globalAlpha=1;grain(g,S,S,r,20);return c}
-function felt(w,h,seed,col,stitch){const c=cv(w,h),g=c.getContext('2d'),r=Rng(seed);edge(g,w,h,r,2.4,8);g.save();g.clip();g.fillStyle=col;g.fillRect(0,0,w,h);for(let i=0;i<w*h/14;i++){g.strokeStyle=r()<.5?'rgba(255,240,210,.08)':'rgba(0,0,0,.14)';const x=r()*w,y=r()*h,a=r()*6;g.lineWidth=.8;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*6,y+Math.sin(a)*6);g.stroke()}g.restore();g.strokeStyle=stitch;g.lineWidth=2;g.setLineDash([6,5]);g.strokeRect(7,7,w-14,h-14);g.setLineDash([]);edge(g,w,h,Rng(seed),2.4,8);g.lineWidth=2;g.strokeStyle='rgba(0,0,0,.65)';g.stroke();return c}
-function sheetPaper(seed){const c=cv(220,160),g=c.getContext('2d'),r=Rng(seed);g.fillStyle='#d2ba8a';g.fillRect(0,0,220,160);blot(g,220,160,r,12,'rgba(96,58,22,',.14,.7);const v=g.createRadialGradient(110,80,50,110,80,140);v.addColorStop(0,'rgba(60,30,8,0)');v.addColorStop(1,'rgba(60,28,6,.5)');g.fillStyle=v;g.fillRect(0,0,220,160);grain(g,220,160,r,22);chew(g,220,160,r,3.4);return c}
-function dress(){const s=document.documentElement.style,set=(k,c)=>s.setProperty(k,url(c));
-  set('--wood',wood(168,84,3,['#7a5230','#4c2f18','30,14,4'],'#d8a858'));set('--wood2',wood(84,84,9,['#6a4628','#3e2612','30,14,4'],'#b88a48'));
-  set('--brass',brass(168,84,4,['#f4d58a','#c8923c','#8a5a1c','#c08a38']));set('--brassr',brass(96,96,6,['#ffe6a4','#d09a40','#8a5a1c']));
-  set('--cloth',cloth(2,'#2c1a12',['#7e2a1e','#e0b050','#24474a','#efe0bc']));set('--felt',felt(120,56,5,'#3a2a1e','#c89a50'));set('--feltr',felt(120,56,8,'#7a271b','#f0c878'));set('--sheet',sheetPaper(7));
-  const b=wood(240,240,12,['#4a3020','#2c1a0e','14,6,2'],'#a87c40');set('--board',b)}
+/** The three inks of each night: the key block, bare paper, the hot second block, and the one kept for light. */
+const INKS={wax:{ink:'#160f0c',pap:'#eee0c0',hot:'#c8371c',lit:'#f4b23c'},volt:{ink:'#0a1a24',pap:'#dcebe8',hot:'#1f7090',lit:'#8fdcec'},ink:{ink:'#121012',pap:'#eeebe2',hot:'#b02418',lit:'#d8b46a'}};
+/** One gouge: a short white cut that starts with a push and lifts out thin. */
+const gouge=(g,x,y,a,l,w)=>{const c=Math.cos(a),s=Math.sin(a);g.beginPath();g.moveTo(x-s*w*.2,y+c*w*.2);g.quadraticCurveTo(x+c*l*.3-s*w,y+s*l*.3+c*w,x+c*l,y+s*l);g.quadraticCurveTo(x+c*l*.3+s*w,y+s*l*.3-c*w,x+s*w*.2,y-c*w*.2);g.fill()};
+/** Speckle where the roller missed. */
+const bald=(g,w,h,r,n,col)=>{g.fillStyle=col;for(let i=0;i<n;i++){const q=r();g.globalAlpha=.25+r()*.5;g.beginPath();g.ellipse(r()*w,r()*h,.4+q*q*1.5,.4+q*q,r()*3,0,TAU);g.fill()}g.globalAlpha=1};
+/** A block of lino: solid ink, chewed edge, one line carved round it, the chatter of the gouge left in the corners. */
+function block(w,h,seed,col,line,{m=9,tick=1,round=0}={}){const c=cv(w,h),g=c.getContext('2d'),r=Rng(seed),R=()=>{if(round){g.beginPath();for(let i=0;i<=40;i++){const a=i/40*TAU,q=w/2-3+Math.sin(i*2.7+seed)*1.1;g[i?'lineTo':'moveTo'](w/2+Math.cos(a)*q,h/2+Math.sin(a)*q)}g.closePath()}else edge(g,w,h,Rng(seed),4.6,7)};
+  R();g.fillStyle=col;g.fill();g.save();R();g.clip();g.fillStyle=g.strokeStyle=line;
+  if(round){g.lineWidth=2;g.beginPath();for(let i=0;i<=40;i++){const a=i/40*TAU,q=w/2-m-1+Math.sin(i*1.9)*.8;g[i?'lineTo':'moveTo'](w/2+Math.cos(a)*q,h/2+Math.sin(a)*q)}g.stroke();for(let i=0;i<26;i++){const a=i/26*TAU;gouge(g,w/2+Math.cos(a)*(w/2-3),h/2+Math.sin(a)*(w/2-3),a+PI,4+r()*2,.9)}}
+  else{const run=(x0,y0,x1,y1)=>{const n=16;for(let i=0;i<n;i++){const u=i/n,v=(i+1.02)/n;g.lineWidth=1.3+r()*1.1;g.beginPath();g.moveTo(mix(x0,x1,u),mix(y0,y1,u)+(x0===x1?0:(r()-.5)*.8));g.lineTo(mix(x0,x1,v),mix(y0,y1,v)+(x0===x1?0:(r()-.5)*.8));g.stroke()}};run(m,m,w-m,m);run(w-m,m,w-m,h-m);run(w-m,h-m,m,h-m);run(m,h-m,m,m);
+    if(tick)for(const[x,y,a]of[[m+3,m+3,.8],[w-m-3,m+3,2.35],[m+3,h-m-3,-.8],[w-m-3,h-m-3,-2.35]])for(let i=-1;i<2;i++)gouge(g,x,y,a+i*.42,7+(i?0:3),1.3)}
+  bald(g,w,h,r,tick||round?w*h/220:12,line);g.restore();return c}
+/** The ground of every sheet: bare paper in a wide black border, the border cut in teeth and lozenges. */
+function sheetOf(seed,k){const S=192,c=cv(S),g=c.getContext('2d'),r=Rng(seed);edge(g,S,S,Rng(seed),4,8);g.fillStyle=k.ink;g.fill();const B=30;g.fillStyle=k.pap;edge(g,S,S,Rng(seed),4,8);g.save();g.clip();
+  for(let i=0;i<11;i++){const u=20+i*(S-40)/10;for(const[x,y,q]of[[u,16,0],[u,S-16,2],[16,u,3],[S-16,u,1]]){g.save();g.translate(x,y);g.rotate(q*PI/2);g.fillStyle=k.pap;g.beginPath();g.moveTo(-6.4,8);g.lineTo(0,-7);g.lineTo(6.4,8);g.closePath();g.fill();g.fillStyle=i%2?k.hot:k.ink;g.beginPath();g.moveTo(-2.6,6.4);g.lineTo(0,0);g.lineTo(2.6,6.4);g.closePath();g.fill();g.restore()}}
+  g.fillStyle=k.pap;g.save();g.beginPath();const e=B-3;g.rect(e,e,S-e*2,S-e*2);g.fill();g.restore();g.fillStyle=k.ink;bald(g,S,S,r,150,k.ink);g.restore();const d=g.getImageData(0,0,S,S);grain(g,S,S,r,9);return c}
+/** A loose slip of paper with an inked rim. */
+function slip(w,h,seed,k,fill,line,q=3.4){const c=cv(w,h),g=c.getContext('2d'),r=Rng(seed);edge(g,w,h,Rng(seed),q,8);g.fillStyle=fill;g.fill();g.save();edge(g,w,h,Rng(seed),q,8);g.clip();bald(g,w,h,r,w*h/300,line);g.restore();edge(g,w,h,Rng(seed),q,8);g.lineWidth=2.6;g.strokeStyle=line;g.stroke();return c}
+const sheetPaper=()=>slip(220,160,7,INKS.wax,'#e6d6b2','#160f0c');
+let dressed='';
+function dress(mode='wax'){if(dressed===mode)return;dressed=mode;const k=INKS[mode],s=document.documentElement.style,set=(n,c)=>s.setProperty(n,url(c));
+  for(const n in k)s.setProperty('--'+n,k[n]);
+  set('--wood',block(168,84,3,k.ink,k.pap));set('--wood2',block(84,84,9,k.ink,k.pap,{m:8,tick:0}));set('--brass',block(168,84,4,k.hot,k.pap));set('--brassr',block(96,96,6,k.hot,k.pap,{round:1}));
+  set('--cloth',sheetOf(2,k));set('--felt',slip(120,56,5,k,k.pap,k.ink));set('--feltr',block(120,56,8,k.hot,k.pap,{m:7,tick:0}));set('--feltk',block(120,56,8,k.ink,k.pap,{m:7,tick:0}));set('--sheet',slip(220,160,7,k,k.pap,k.ink));
+  set('--board',block(240,240,12,k.ink,k.pap,{m:7}))}
+/** The same three blocks laid over a painted picture: what is dark becomes cuts, what is red the second ink. */
+function printed(c,mode){const k=INKS[mode],w=c.width,h=c.height,g=c.getContext('2d'),d=g.getImageData(0,0,w,h),a=d.data,rgb=q=>[1,3,5].map(i=>parseInt(q.substr(i,2),16)),I=rgb(k.ink),P=rgb(k.pap),H=rgb(k.hot),f=400/w;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){if(!a[i+3])continue;const R=a[i],G=a[i+1],B=a[i+2],l=(R*.34+G*.5+B*.16)/255,X=x*f,Y=y*f,q=Math.sin((X*.5+Y*.92)*.95+Math.sin(X*.05)*1.6+Math.sin(Y*.043)*1.2)*.5+.5,t=clamp((l*1.15-.1-(1-q)*.44)/.07,0,1),kk=l>.6?1:t,hot=(R-G)/(R+8)>.56&&l>.1&&l<.5,C=hot?H:P,z=hot?1:kk;for(let j=0;j<3;j++)a[i+j]=I[j]+(C[j]-I[j])*z}
+  g.putImageData(d,0,0);return c}
