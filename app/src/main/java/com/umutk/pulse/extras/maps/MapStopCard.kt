@@ -127,7 +127,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LineView(l: MLine, st
     val before = remember(l) { map?.cameraPosition }
     LaunchedEffect(l) { ways = StopNet.ways(ctx, l, stop) }
     val way = ways?.getOrNull(side) ?: ways?.firstOrNull()
-    fun whole(w: LineWay) { val b = LatLngBounds.Builder(); (w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }).forEach { b.include(LatLng(it[1], it[0])) }
+    fun whole(w: LineWay) { val dm = map; if (dm != null && MapDock.side > 0) { MapDock.fit(dm, w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }.map { LatLng(it[1], it[0]) }, 900); return }; val b = LatLngBounds.Builder(); (w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }).forEach { b.include(LatLng(it[1], it[0])) }
         val pad = (44 * dens).toInt(); val low = (ctx.resources.displayMetrics.heightPixels * .5f).toInt()
         runCatching { map?.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 2, pad, low), 900) } }
     LaunchedEffect(style, way) { val w = way ?: return@LaunchedEffect

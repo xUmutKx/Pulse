@@ -62,26 +62,31 @@ object MapStreet {
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
 
-    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch goes on to the next picture of the street (game, Google, Mapillary), shown in its corner, and brought back to its button nothing opens. */
+    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch asks which picture of the street it opens (Google, the game, and Mapillary when it is switched on; the one in use stands in its corner), and brought back to its button nothing opens. */
     @Composable
     fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit) {
         val root = remember { arrayOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop)
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val hop = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = androidx.compose.runtime.rememberCoroutineScope()
         val away by remember { androidx.compose.runtime.derivedStateOf { held != null } }
-        val sp = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) } }; var src by remember(away) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
+        val c0 = androidx.compose.ui.platform.LocalContext.current; val src = StreetPick.shown(c0); var asks by remember { mutableStateOf(false) }
+        // back from the street, where another source may have been picked
+        val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(life) { val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) StreetPick.look(c0) }; life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) } }
         Box(Modifier.size(46.dp).onGloballyPositioned { root[0] = it.positionInRoot() }.clip(shape).background(glass)
             .pointerInput(Unit) { awaitEachGesture {
-                val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false
-                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break; at = c.position; if (!c.pressed) { c.consume(); up = true; break }
+                val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false; var far = 0f
+                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break; at = c.position; far = maxOf(far, (at - first.position).getDistance()); if (!c.pressed) { c.consume(); up = true; break }
                     if (!taken && (at - first.position).getDistance() > slop) { taken = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); m?.let { q -> cover(q, true) } }
                     if (taken) held = root[0] + at; c.consume() }
                 held = null; if (taken) m?.let { q -> cover(q, false)
                     val home = at.x > -size.width * .5f && at.x < size.width * 1.5f && at.y > -size.height * .5f && at.y < size.height * 1.5f
                     if (up && !home) { val f = root[0] + at - base; val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } }
-                else if (up) { src = when (sp.getString("street_view", "google")) { "google" -> "game"; "game" -> "mapillary"; else -> "google" }; sp.edit().putString("street_view", src).apply(); scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationX = -4.dp.toPx(); translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+                // (a finger that trembled a little on the button meant to touch it, not to take the person along)
+                if (up && (!taken || far < 16.dp.toPx())) { asks = true; scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationX = -4.dp.toPx(); translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+            if (asks) StreetPick.Menu(src, ink, shape, { StreetPick.set(c0, it); asks = false }) { asks = false }
             // which street view it opens: Google's, our own streets as a game, or Mapillary
             if (!away) { val dark = ink.luminance() > .5f; val face = if (dark) Color.Black else Color.White
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(17.dp).background(face, androidx.compose.foundation.shape.CircleShape).border(1.dp, ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { MapGlyph(if (src == "google" || src == "game") src else "road", ink, 11.dp) } } }
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(17.dp).background(face, androidx.compose.foundation.shape.CircleShape).border(1.dp, ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { MapGlyph(StreetPick.glyph(src), ink, 11.dp) } } }
     }
     /** Where the map starts on the screen. */
     private var base = Offset.Zero
@@ -181,9 +186,8 @@ object MapStreet {
     @Composable
     fun View(at: Pair<Double, Double>, close: () -> Unit) {
         val c = androidx.compose.ui.platform.LocalContext.current
-        val sp = remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) }
         // Google's panorama first; the choice is kept
-        var src by remember(at) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
+        var src by remember(at) { mutableStateOf(StreetPick.get(c)) }
         // what the view was last asked to show, so it loads once per choice
         var way by remember(at, src) { androidx.compose.runtime.mutableIntStateOf(0) }
         val key = "$src ${at.first} ${at.second} $way"
@@ -202,7 +206,7 @@ object MapStreet {
         }
         // over everything the map draws (the search bar and the bus lines stood on top of the street)
         Box(Modifier.fillMaxSize().zIndex(30f).background(Color.Black)) {
-            if (src == "game") StreetGame.View(at) { id -> if (id == "open") openApp(c, at.first, at.second) else { src = id; sp.edit().putString("street_view", id).apply() } } else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
+            if (src == "game") StreetGame.View(at) { id -> if (id == "open") openApp(c, at.first, at.second) else { src = id; StreetPick.set(c, id) } } else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
                 WebView(ctx).apply {
                     // without a size of its own the web view lays pages out with no height at all: Google's frame (100% high) stood black and Mapillary never came
                     layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
@@ -244,9 +248,9 @@ object MapStreet {
             if (clear) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
             // one bar at the bottom: the three pictures of the street, the Google Maps app (in the game they are on its telephone)
             if (src != "game" || StreetGame.broken) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
+                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).filter { it.first in StreetPick.ids(c) }.forEach { (id, n, glyph) ->
                     val on = src == id
-                    Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; sp.edit().putString("street_view", id).apply() }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; StreetPick.set(c, id) }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapGlyph(glyph, if (on) Color.Black else Color.White, 21.dp)
                         if (on) Text(n, color = Color.Black, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                     }
