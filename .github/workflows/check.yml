@@ -30,8 +30,8 @@ jobs:
             d=~/.m2/repository/org/robolectric/android-all-instrumented/$v; mkdir -p $d
             for e in jar.sha512 pom pom.sha512 jar; do
               f=android-all-instrumented-$v.$e
-              for b in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
-                curl -fsSL --retry 4 --retry-delay 5 --retry-all-errors -o $d/$f $b/org/robolectric/android-all-instrumented/$v/$f && break
+              for b in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+                curl -fsSL -m 120 --retry 2 --retry-delay 3 --retry-max-time 60 -o $d/$f $b/org/robolectric/android-all-instrumented/$v/$f && break
               done
             done
             test "$(sha512sum $d/android-all-instrumented-$v.jar | cut -d' ' -f1)" = "$(cut -d' ' -f1 $d/android-all-instrumented-$v.jar.sha512)" && echo "same sum $v"
