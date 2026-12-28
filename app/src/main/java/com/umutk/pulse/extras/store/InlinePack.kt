@@ -144,32 +144,33 @@ object HdWalls {
         file(c, resId)?.let { decodeFit(c, it.path) } ?: runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, resId) }.getOrNull()
 
     /** The HD wallpaper packs as the app knows them, so the download button shows even when the list from GitHub could not be read (offline, an old saved list). */
+    // the pack is read at the commit this app was built from (PACK_REF), so its size and checksum always fit, also after main has a newer one or before it has this one
     fun fallback(id: String): ExtraModule? {
         val (en, tr, size, sha) = when (id) {
             "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "7348397", "2ad743d9737eb4d99ba92e02f347596061b7a75a989140626ddd2d28d35e192d")
             "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in 4K", "Windows 10 duvar kağıtları 4K", "8588701", "ff504af45f3499966505d0b53435a64980bb379b0a9538e81769fa855964dba2")
             "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 4K", "Windows 7 duvar kağıtları 4K", "5075756", "a6e072d455f1ffdb76059a2142fee60707d50ae13101d913db3de3bd2cd87fe4")
             // Boxshelf's web shelf (the shelf drawn in a page): Game Hub's native shelf is the default, so the page comes only when it is wanted
-            "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1534481L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1534481L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "415b0f31b17198638ee3df3837a4015e35e86030a899446a219a4e8efb9094e6", null, null, null, null, "GPL-3.0-only", null, null, "Boxshelf web shelf", "Boxshelf web rafı", 121L, "2026-12-25T00:00:00Z")
             // VoxelCraft (the block world of the games): not in the APK, downloaded by itself the first time it is played and whenever this version is newer; built by scripts/voxelpack.py
-            "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 16912694L, "1.3.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 16912694L, "1.3.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "614ee21664e939dd79fca5a75d845822864bc56c90891143441860c8bf397eee", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 143L, "2026-12-26T00:00:00Z")
             // our own card and tile games (101 Okey, Batak, Pişti...): a small pack of their own, so they are there at once; built by scripts/arcadepack.py --tables
-            "tables" -> return ExtraModule(id, "Table games", "Masa oyunları", "veri", "oyun", 1710893L, "1.4.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "tables" -> return ExtraModule(id, "Table games", "Masa oyunları", "veri", "oyun", 1710893L, "1.4.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "20f6b55500a91a47792054bdb0a6bd05035b7a2beb90e81a3dcc0265d822299e", null, null, null, null, "LicenseRef-Pulse", null, null, "Table games", "Masa oyunları", 121L, "2026-12-27T00:00:00Z")
-            "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 592104L, "1.6.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 592104L, "1.6.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "2933df24b39334fcd2fac024c8e4a14beb9f5e111672f41d154ce1cba4027db6", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 121L, "2026-12-27T00:00:00Z")
             // out of the APK to make it lighter, fetched on their first use (PackAssets); built by scripts/srcpack.py
-            "megagames" -> return ExtraModule(id, "Built-in games", "Yerleşik oyunlar", "veri", "oyun", 1410641L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "megagames" -> return ExtraModule(id, "Built-in games", "Yerleşik oyunlar", "veri", "oyun", 1410641L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "d391ec306db2bd518a782bfc2e67b61c0a687d515dfc072d47e10dcc27c0c1d6", null, null, null, null, "LicenseRef-Pulse", null, null, "Built-in games", "Yerleşik oyunlar", 121L, "2026-12-26T00:00:00Z")
-            "streetart" -> return ExtraModule(id, "Street game surfaces", "Sokak oyunu yüzeyleri", "veri", "oyun", 8002059L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "streetart" -> return ExtraModule(id, "Street game surfaces", "Sokak oyunu yüzeyleri", "veri", "oyun", 8002059L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "9b0386dbfe4e3a8d1374a3b0581f670e81e48beada925c01f96d92bede341ed5", null, null, null, null, "CC0-1.0", null, null, "Street game surfaces", "Sokak oyunu yüzeyleri", 121L, "2026-12-26T00:00:00Z")
-            "linuxart" -> return ExtraModule(id, "Linux desktop icons", "Linux masaüstü simgeleri", "veri", "gorsel", 1615592L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+            "linuxart" -> return ExtraModule(id, "Linux desktop icons", "Linux masaüstü simgeleri", "veri", "gorsel", 1615592L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "bfc3e24f90ba39cb2409b39036530156c5e186a8a0c5367ac387067af82b6887", null, null, null, null, "GPL-3.0-or-later AND CC-BY-SA-4.0", null, null, "Linux desktop icons", "Linux masaüstü simgeleri", 121L, "2026-12-26T00:00:00Z")
             else -> return null
         }
-        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.2.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
+        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.2.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip", sha, null, null, null, null,
             "LicenseRef-Microsoft-default-wallpapers", null, null, en, tr, 120L, "2026-11-17T00:00:00Z")
     }
 

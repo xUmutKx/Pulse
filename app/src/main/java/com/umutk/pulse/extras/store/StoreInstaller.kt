@@ -147,6 +147,15 @@ object StoreInstaller {
 
     fun cacheBytes(c: Context) = File(c.cacheDir, "installer").walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
+    /** Clears the installer's old copies but leaves what is being downloaded into the same folder right now (a pack lost its file halfway: "open failed: ENOENT"). */
+    fun sweep(c: Context) {
+        val live = Downloads.tasks.value.map { it.file.absolutePath }
+        val busy = progress.value.keys
+        File(c.cacheDir, "installer").listFiles()?.forEach { f ->
+            if (busy.none { f.name.startsWith("store-$it.") } && live.none { it == f.absolutePath || it.startsWith(f.absolutePath + File.separator) }) f.deleteRecursively()
+        }
+    }
+
     /** Deletes downloaded installer files (not running downloads); returns the bytes freed. */
     fun clearCache(c: Context): Long {
         val busy = progress.value.keys
@@ -330,7 +339,7 @@ object StoreInstaller {
         // the pack is in this app's own repository; when the chosen source (GitHub or jsDelivr) does not answer, the other one is tried before it fails
         // (jsDelivr answers 403 for a repository as large as this one, and raw.githubusercontent.com can answer 403/429 for a while: github.com/<repo>/raw/… is the third way in)
         val other = if (first == m.url) jsDelivrOf(m.url) else m.url
-        val urls = listOfNotNull(first, other, githubRawOf(m.url)).distinct()
+        val urls = listOfNotNull(first, other, githubRawOf(m.url), m.url.replace("/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/", "/Pulse/main/")).distinct()
         var last: Exception? = null
         for (u in urls) {
             try { Downloads.fetchFile(c, u, out, m.boyut) { p -> progress.update { it + (m.id to p) } }; last = null; break }

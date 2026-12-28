@@ -26,6 +26,8 @@ android {
         // the Play bundle holds both, Play hands each phone its own half; a standalone app (-PpulseApp) holds both too, one APK for 64-bit and 32-bit phones). x86_64 is left out: it is for emulators and Chromebooks, and was 4 MB of the APK
         ndk { abiFilters += ((project.findProperty("pulseAbi") as String?)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: if (project.findProperty("pulseApp") != null) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a")) }
         resourceConfigurations += listOf("en", "tr")
+        // where the downloaded packs of this very build are: the commit on GitHub Actions, main anywhere else
+        buildConfigField("String", "PACK_REF", "\"" + (System.getenv("GITHUB_SHA")?.takeIf { s -> s.length == 40 && s.all { it.isLetterOrDigit() } } ?: "main") + "\"")
         // the 32-bit APK knows it is one: its update takes the next 32-bit APK, whatever the phone's processor reports
         buildConfigField("boolean", "ABI32", if ((project.findProperty("pulseAbi") as String?)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.all { it == "armeabi-v7a" || it == "x86" } == true) "true" else "false")
     }

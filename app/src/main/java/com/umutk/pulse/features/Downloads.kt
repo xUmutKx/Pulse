@@ -1130,6 +1130,8 @@ private suspend fun DlTask.fetch() {
         } catch (e: Exception) {
             if (cancelled || paused) return
             if (e is Changed) { startOver(); continue }
+            // the file and its folder were cleared away meanwhile: made again and begun from the start, else every try ends in ENOENT
+            if (e is java.io.FileNotFoundException && !file.exists()) { runCatching { file.parentFile?.mkdirs() }; startOver() }
             if (e is SwitchStream) {
                 val next = synchronized(alts) { if (alts.isEmpty()) null else alts.removeAt(0) }
                 if (next != null) {
