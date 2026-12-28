@@ -15,6 +15,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Street View frame
+        continue-on-error: true
+        run: cd ci/sv && npm init -y > /dev/null && npm i playwright-core > /dev/null 2>&1 && timeout 90 node look.js
       - name: Install SDK packages
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
@@ -28,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:testFossLiteReleaseUnitTest --tests '*MapShots*' -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --continue 2>&1 | tee build.log
+          gradle :app:testFossLiteReleaseUnitTest --tests '*MapShots*' -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --build-cache --continue 2>&1 | tee build.log
       - name: Pictures
         if: always()
         shell: bash
