@@ -166,6 +166,9 @@ object HdWalls {
                 "d391ec306db2bd518a782bfc2e67b61c0a687d515dfc072d47e10dcc27c0c1d6", null, null, null, null, "LicenseRef-Pulse", null, null, "Built-in games", "Yerleşik oyunlar", 121L, "2026-12-26T00:00:00Z")
             "streetart" -> return ExtraModule(id, "Street game surfaces", "Sokak oyunu yüzeyleri", "veri", "oyun", 8002059L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "9b0386dbfe4e3a8d1374a3b0581f670e81e48beada925c01f96d92bede341ed5", null, null, null, null, "CC0-1.0", null, null, "Street game surfaces", "Sokak oyunu yüzeyleri", 121L, "2026-12-26T00:00:00Z")
+            // real places for the street game, plans and words only (extras/src/places, scripts/streetplaces.py); listed on the game's telephone under Places
+            "street-nku" -> return ExtraModule(id, "Street game: Namık Kemal University", "Sokak oyunu: Namık Kemal Üniversitesi", "veri", "oyun", 36837L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
+                "602fa2abf6bbd7befbaa0601af4931b0cfbff6f3d8f703556db69cbb0e008873", null, null, null, null, "ODbL-1.0", null, null, "Hospital, medical faculty, campus and Değirmenaltı", "Hastane, Tıp Fakültesi, kampüs ve Değirmenaltı", 121L, "2026-12-28T00:00:00Z")
             "linuxart" -> return ExtraModule(id, "Linux desktop icons", "Linux masaüstü simgeleri", "veri", "gorsel", 1615592L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "bfc3e24f90ba39cb2409b39036530156c5e186a8a0c5367ac387067af82b6887", null, null, null, null, "GPL-3.0-or-later AND CC-BY-SA-4.0", null, null, "Linux desktop icons", "Linux masaüstü simgeleri", 121L, "2026-12-26T00:00:00Z")
             else -> return null

@@ -251,7 +251,7 @@ def hospital():
     parts = [
         dict(r=back(-36.4, 74.6, -28.8, 78.2, -19.2, 79.2, -9.9, 79, 8, 74.5, 8.9, 64, 6.9, 63.6, 9.5, 39.4, 8, 38.9, 8.1, 14, -36, 14, -37.1, 38.3, -33.8, 38.4), h=29.6, fl=8, c=white, st=3, cell=3.4),
         dict(r=back(-36.5, 17, 8.2, 17, 8.2, -27, -34.6, -27), h=14.8, fl=4, c=white, st=3, cell=3.4),
-        dict(r=back(8, 17.4, 39.9, 17.5, 39.9, 15.6, 68.2, 16.6, 70.8, 7.5, 71.5, -3.5, 70.5, -17.2, 72, -18.6, 68.6, -29.3, 61, -24.4, 5.8, -26.4), h=11.4, fl=3, c=grey, st=0, cell=2.7),
+        dict(r=back(8, 17.4, 39.9, 17.5, 39.9, 15.6, 68.2, 16.6, 70.8, 7.5, 71.5, -3.5, 70.5, -17.2, 72, -18.6, 68.6, -29.3, 61, -24.4, 5.8, -26.4), h=11.4, fl=3, c=white, st=512, cell=3.1),
         dict(r=back(-34.6, -26, -2.6, -26, -2, -50.9, -.8, -56.8, -11, -60.1, -20.5, -60.3, -33.7, -57.5, -34, -46.7), h=27, fl=7, c=white, st=3, cell=3.4),
         dict(r=back(-34.7, 11.5, -34.7, -21, -42.5, -20, -78.7, -20.7, -81.3, -14.9, -81.2, -.9, -79.2, 11.2), h=27, fl=7, c=white, st=3, cell=3.4)]
     bits = [
@@ -380,7 +380,7 @@ def social():
     f.row(68, 14, 84, 74, "w", [("shop", 1.3, "Market~Shop"), ("shop", 1, "Kırtasiye~Stationery"), ("barber", 1, "Berber~Barber"), ("barber", 1, "Kuaför~Hairdresser"), ("shop", 1, "Terzi~Tailor"), ("desk", 1, "Banka~Bank"), ("shop", 1, "Bilgisayar~Computers")])
     f.room("canteen", 24, 0, 46, 12, "n", "Kantin~Canteen"); f.room("canteen", 56, 0, 74, 12, "n", "Kafeterya~Cafeteria"); core(f)
     f.glass(16, 80, 52, 80); f.glass(47, 0, 55, 0)
-    f.prop("inlay", 52, 34, 0, "", 6); f.prop("island", 52, 34, 0, "", 2); f.prop("island", 44, 22, 0, "", 1.4); f.prop("island", 60, 22, 0, "", 1.4); f.prop("info", 34, 68, 2, "Danışma~Information", 1.7); f.prop("gifts", 57, 47, 1, "Çiçek ve kitap~Flowers and books")
+    f.prop("inlay", 52, 34, 0, "", 6); f.prop("island", 52, 34, 0, "", 2); f.prop("island", 44, 22, 0, "", 1.4); f.prop("island", 60, 22, 0, "", 1.4); f.prop("info", 34, 68, 0, "Danışma~Information", 1.7); f.prop("gifts", 57, 47, 1, "Çiçek ve kitap~Flowers and books")
     for i, t in enumerate(("Bahar Şenliği~Spring festival", "Kulüp Haftası~Clubs week", "Film Gecesi~Film night")):
         f.prop("banner", 40 + i * 12, 42, 0, t, 1.5)
     f.prop("screen", 40, 48, 0, "Bugün menüde~On the menu"); f.prop("screen", 28, 62, 1, "Duyurular~Notices"); f.prop("stand", 30, 52, 0, "Tiyatro Kulübü~Theatre club"); f.prop("stand", 35, 52, 0, "Dağcılık Kulübü~Mountaineering club"); f.prop("stand", 40, 64, 2, "Satranç Kulübü~Chess club")
@@ -411,7 +411,7 @@ def social():
     f.folk("muzik", 9, 0, 20, 26, 180)
     floors.append(f)
     white, teal, brown = "E9E7E1", "4E9A94", "6E3A2C"
-    parts = [dict(r=[-44, -30, 40, -30, 40, 30, -44, 30], h=13.6, fl=3, c=white, st=0, cell=3.2), dict(r=[-20, -44, 30, -44, 30, -29, -20, -29], h=13.6, fl=3, c=white, st=0, cell=3.2), dict(r=[-30, 29, 10, 29, 10, 36, -30, 36], h=9.2, fl=2, c=white, st=0, cell=3.2)]
+    parts = [dict(r=[-44, -30, 40, -30, 40, 30, -44, 30], h=13.6, fl=3, c=white, st=512, cell=3.3), dict(r=[-20, -44, 30, -44, 30, -29, -20, -29], h=13.6, fl=3, c=white, st=512, cell=3.3), dict(r=[-30, 29, 10, 29, 10, 36, -30, 36], h=9.2, fl=2, c=white, st=512, cell=3.3)]
     bits = []
     # seven tall strips of green glass in the white wall towards the north-west
     for i in range(7):
@@ -767,5 +767,13 @@ def place():
     known = [[40.993668, 27.588568, uni("Rektörlük", 11, "#7FA9A6")], [40.993945, 27.583985, uni("Hukuk Fakültesi", 3, "#C9A06A")], [40.99360, 27.58292, uni("İktisadi ve İdari Bilimler Fakültesi", 4, "#D8C49A")], [40.99437, 27.58462, uni("Fen Edebiyat Fakültesi", 4, "#E4DCCB")],
              [40.99116, 27.58312, uni("Ziraat Fakültesi", 3, "#D98A6A")], [40.99155, 27.58182, uni("Ziraat Fakültesi", 3, "#ECEAE4")], [40.99258, 27.57967, uni("İlahiyat Fakültesi", 3, "#D9C8A4")], [40.99330, 27.57938, uni("Sosyal Bilimler MYO", 3, "#C9A878")], [40.99314, 27.57826, uni("Teknik Bilimler MYO", 3, "#D8CBB0")],
              [40.99222, 27.58625, uni("Güzel Sanatlar Atölyeleri", 1, "#C4C8CA")], [40.98885, 27.57640, {"building": "retail", "shop": "mall", "name": "Değirmenaltı Alışveriş Merkezi", "building:levels": "3", "building:colour": "#E6DCC8", "roof:shape": "flat"}]]
-    return dict(id="nku", tr="Namık Kemal Üniversitesi", en="Namık Kemal University", about_tr="Hastane, Tıp Fakültesi, kampüs ve Değirmenaltı", about_en="The hospital, the faculty of medicine, the campus and Değirmenaltı",
+    # the shops along the main street: what kind stands where is so in the real street, the names say no more than that
+    main, osm = Line(40.98972, 27.57725, 40.9885, 27.57783, 40.98571, 27.57972, 40.98468, 27.58004), []
+    kinds = [("restaurant", "Dürümcü"), ("cafe", "Kahve Evi"), ("pharmacy", "Eczane"), ("shop:convenience", "Büfe"), ("restaurant", "Çiğ Köfte"), ("shop:bakery", "Fırın"), ("cafe", "Oyun Kafe"), ("shop:stationery", "Kırtasiye"), ("restaurant", "Kahvaltı Evi"), ("shop:hairdresser", "Kuaför"), ("restaurant", "Pideci"), ("shop:supermarket", "Market"), ("cafe", "Çay Evi"), ("shop:mobile_phone", "Telefoncu")]
+    for i in range(44):
+        la, lo, _ = main.at(12 + i // 2 * 25.5, 15.5 if i % 2 else -15.5)
+        k, n = kinds[(i * 5 + i // 14) % 14]
+        osm.append(dict(type="node", id=7800000100 + i, lat=round(la, 6), lon=round(lo, 6), tags={**({"shop": k[5:]} if ":" in k else {"amenity": k}), "name": n}))
+    paves = [[[40.98972, 27.57725, 40.9885, 27.57783, 40.98571, 27.57972, 40.98468, 27.58004], 25, "B4AEA2"], [[40.98475, 27.58035, 40.98477, 27.57900, 40.98482, 27.57760], 15, "C2B8A4"]]
+    return dict(paves=paves, osm=osm, id="nku", tr="Namık Kemal Üniversitesi", en="Namık Kemal University", about_tr="Hastane, Tıp Fakültesi, kampüs ve Değirmenaltı", about_en="The hospital, the faculty of medicine, the campus and Değirmenaltı",
                 lat=40.9912, lon=27.5832, reach=1300, houses=[hos, tip, sos, kut], known=known, things=o.things, people=o.people, talks=TALKS, lessons=LESSONS)

@@ -59,6 +59,7 @@ internal object StreetRooms {
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return if (StreetPalace.late(door.b)) StreetPalace.room(door, floor, night, luck) else StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
         if (door.kind == "church") return StreetNave.room(door, night, luck)
+        if (door.kind == "hospital" && door.b.area > StreetClinic.LEAST) return StreetPackIn.make(StreetClinic.place, StreetClinic.of(door.b), floor, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         // a faculty of medicine: lectures below, its own practice wards, laboratories and scanners on every other floor above
         if (door.kind == "school" && door.b.area > 90f && floor % 2 == 1) { val n = door.b.name.lowercase(java.util.Locale("tr")); if ("tıp fak" in n || "medicine" in n || "medical school" in n || "diş hek" in n) return StreetHospital.make(door, floor, night, luck) }

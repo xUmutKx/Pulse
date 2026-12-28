@@ -37,7 +37,7 @@ internal object StreetPack {
     class Known(val lat: Double, val lon: Double, val tags: Map<String, String>)
     class Thing(val kind: String, val lat: Double, val lon: Double, val head: Float, val text: String, val a: Float, val c: Int)
     class Person(val lat: Double, val lon: Double, val head: Float, val pose: Int, val job: Int, val talk: String, val from: Float, val to: Float)
-    class Place(val id: String, val name: SWord, val about: SWord, val lat: Double, val lon: Double, val reach: Float, val houses: List<House>, val known: List<Known>, val things: List<Thing>, val people: List<Person>, val talks: Map<String, STalk>, /** More of the map, as Overpass would tell it. */ val osm: String, val lessons: List<StreetLessons.Talk>)
+    class Place(val id: String, val name: SWord, val about: SWord, val lat: Double, val lon: Double, val reach: Float, val houses: List<House>, val known: List<Known>, val things: List<Thing>, val people: List<Person>, val talks: Map<String, STalk>, /** More of the map, as Overpass would tell it. */ val osm: String, val lessons: List<StreetLessons.Talk>, /** Streets paved from house to house: their line (latitude, longitude), how wide, the colour. */ val paves: List<Triple<DoubleArray, Float, Int>> = emptyList())
 
     @Volatile var all: List<Place> = emptyList(); private set
     /** Changes whenever a place comes or goes. */ @Volatile var stamp = 0; private set
@@ -71,5 +71,6 @@ internal object StreetPack {
             o.optJSONArray("known").each { k -> val t = k.getJSONObject(2); Known(k.getDouble(0), k.getDouble(1), t.keys().asSequence().associateWith { t.getString(it) }) },
             o.optJSONArray("things").each { t -> Thing(t.getString(0), t.getDouble(1), t.getDouble(2), t.optDouble(3, 0.0).toFloat(), t.optString(4), t.optDouble(5, 0.0).toFloat(), hex(t.optString(6))) },
             o.optJSONArray("people").each { t -> Person(t.getDouble(0), t.getDouble(1), t.optDouble(2, 0.0).toFloat(), t.optInt(3), t.optInt(4), t.optString(5), t.optDouble(6, 0.0).toFloat(), t.optDouble(7, 24.0).toFloat()) }, talks, o.optJSONArray("osm")?.let { "{\"elements\":$it}" } ?: "",
-            o.optJSONArray("lessons").all { l -> StreetLessons.Talk(true, word(l).text, l.getJSONArray("board").let { b -> List(b.length()) { word(b.getString(it))!!.text } }, l.getJSONArray("says").let { b -> List(b.length()) { word(b.getString(it))!!.text } }) }) }
+            o.optJSONArray("lessons").all { l -> StreetLessons.Talk(true, word(l).text, l.getJSONArray("board").let { b -> List(b.length()) { word(b.getString(it))!!.text } }, l.getJSONArray("says").let { b -> List(b.length()) { word(b.getString(it))!!.text } }) },
+            o.optJSONArray("paves").each { q -> val l = q.getJSONArray(0); Triple(DoubleArray(l.length()) { l.getDouble(it) }, q.getDouble(1).toFloat(), hex(q.optString(2), 0xB9B2A6)) }) }
 }
