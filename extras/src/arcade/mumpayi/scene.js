@@ -109,7 +109,8 @@ class Room2{
     const x=W*(W>H?.06:.12),y=H*(W>H?.3:.17),k=SC.tall*34;let a=g.createRadialGradient(x,y,3,x,y,Math.max(W,H)*.8);a.addColorStop(0,'rgba('+pal[3]+',.4)');a.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=a;g.fillRect(0,0,W,H);g.fillStyle='#e8d8b0';g.fillRect(x-6,y+8,12,k);if(!SC.dark){g.fillStyle='rgb('+pal[3]+')';g.beginPath();g.moveTo(x-5,y+7);g.quadraticCurveTo(x-6,y-5,x+Math.sin(T*7)*2,y-18);g.quadraticCurveTo(x+6,y-5,x+5,y+7);g.fill()}}
 }
 let ROOM=null,lastFrame=0,nextBlink=2;
-function openRoom(){let c=$('bg');try{ROOM=new Room3(c)}catch(err){const n=document.createElement('canvas');n.id='bg';c.replaceWith(n);ROOM=new Room2(n)}
-  const loop=now=>{requestAnimationFrame(loop);if(document.hidden||!SC.on||now-lastFrame<48)return;if(dressed!==SC.mode)dress(SC.mode);lastFrame=now;const T=now/1000;SC.shut=T>nextBlink&&T<nextBlink+.13?1:0;if(T>nextBlink+.13)nextBlink=T+2+Math.random()*4;ROOM.draw(now);SC.after&&SC.after()};requestAnimationFrame(loop)}
+function openRoom(){let c=$('bg');try{ROOM=FLAT=new Room3(c)}catch(err){const n=document.createElement('canvas');n.id='bg';c.replaceWith(n);ROOM=new Room2(n);M.d3=0}
+  if(M.d3)seat3(true,true);
+  const loop=now=>{requestAnimationFrame(loop);if(document.hidden||!SC.on||now-lastFrame<(d3()?26:48))return;if(lastFrame)pace(now-lastFrame);if(dressed!==SC.mode)dress(SC.mode);lastFrame=now;const T=now/1000;SC.shut=T>nextBlink&&T<nextBlink+.13?1:0;if(T>nextBlink+.13)nextBlink=T+2+Math.random()*4;ROOM.draw(now);SC.after&&SC.after()};requestAnimationFrame(loop)}
 const refit=()=>{if(ROOM)ROOM.fit()};
-function look(v){if(v==='room')$('ui').innerHTML='';if(SC.view!==v){SC.view=v;refit()}}
+function look(v){if(v==='room')$('ui').innerHTML='';if(v==='room'){SC.sit=null;SC.pan=0}if(SC.view!==v){SC.view=v;if(d3()){if(v==='room')DEN.lookUp=false;DEN.stir=performance.now()+1500}else refit()}}

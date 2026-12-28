@@ -128,6 +128,10 @@ h1,h2{color:var(--ink);margin-bottom:8px;font-weight:700}h1{margin-bottom:0}
 .rec{display:flex;gap:4px;align-items:center;opacity:.8}.lines .rec svg{margin:0}.tabs button{width:auto;flex:1 1 0;max-width:46px;min-width:0;height:40px;border-width:6px}.tabs svg{width:20px;height:20px}
 .charms{gap:5px;margin:6px 0}.charms button{min-height:50px}
 .charms em .cost,.p .menu .cost{color:inherit}
+/* the 3D room: what lies on the table is drawn there, the page keeps only the plaque on top */
+#pit{position:absolute;inset:0;touch-action:none;z-index:0}.deep #table,.deep #walk{pointer-events:none}.deep #mid,.deep #low,.deep #map{visibility:hidden}.deep #hud,.deep #foot,.deep .vow{pointer-events:auto}.deep #hud::before{background:linear-gradient(#0a0605e0,#0a060500);inset:-10px -10px -14px}.deep #veil.low{background:linear-gradient(#0000 45%,#0b0603c0)}
+.sq.seat{font-weight:700;font-size:17px;color:var(--lit)}
+@media(orientation:landscape){.deep #veil.title{justify-content:flex-start;padding-left:max(18px,env(safe-area-inset-left))}.deep #title{width:min(47vw,430px)}.deep #title .menu{display:grid;grid-template-columns:1fr;gap:6px}.deep #title h1 svg{height:auto;max-height:44px}.deep #title .btn.wide{min-height:42px}}
 </style>
 </head>
 <body>
@@ -151,7 +155,11 @@ h1,h2{color:var(--ink);margin-bottom:8px;font-weight:700}h1{margin-bottom:0}
 <script src="tale.js"></script>
 <script src="puzz.js"></script>
 <script src="gl.js"></script>
+<script src="folk.js"></script>
 <script src="scene.js"></script>
+<script src="host3.js"></script>
+<script src="den.js"></script>
+<script src="seat.js"></script>
 <script src="game.js"></script>
 <script src="walk.js"></script>
 <script src="house.js"></script>
