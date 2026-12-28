@@ -5,12 +5,12 @@
 const CASES=[],C=o=>CASES.push(o);
 // more papers, pages, questions and puzzles laid on top of a case, before it is first opened
 function X(id,x){const c=CASES.find(q=>q.id===id);if(!c)throw Error('no case '+id);
-  for(const k of['doc','link'])if(x[k])c[k]=(c[k]||[]).concat(x[k]);
+  for(const k of['doc','link','puz'])if(x[k])c[k]=(c[k]||[]).concat(x[k]);
   for(const k of['chat','dm'])for(const[w,l]of Object.entries(x[k]||{})){c.phone[k]=c.phone[k]||{};c.phone[k][w]=(c.phone[k][w]||[]).concat(l)}
   for(const k of['calls','pics','notes','gps','cal','bank','feed','voices'])if(x[k])c.phone[k]=(c.phone[k]||[]).concat(x[k]);
   for(const[w,l]of Object.entries(x.ask||{})){c.ask[w]=(c.ask[w]||[]).concat(l)}
   (x.proof||[]).forEach((l,i)=>c.end.proof[i].push(...l));
-  for(const k of['puz','al','amb','h'])if(x[k])c[k]=x[k]}
+  for(const k of['al','amb','h'])if(x[k])c[k]=x[k]}
 function build(c){
   if(c.cl)return c;const cl={};let n=0;
   const add=(id,t,src,k)=>{id=id||'_'+(++n);if(cl[id])throw Error(c.id+': twice '+id);cl[id]={id,t,src,k};return id};
