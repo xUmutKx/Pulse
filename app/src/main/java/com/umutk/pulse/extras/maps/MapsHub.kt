@@ -1902,6 +1902,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                     PChip(startAt == "last", tr("Where I left off", "Son bakılan yer")) { startAt = "last"; save() }
                 }
                 BeaconRow(ctx)
+                StreetPick.ExtraRow(ctx)
                 com.umutk.pulse.ExtraDefaultRow("MapsLauncher")
 
                 // the person's own keys for map services: places, routes with traffic and tolls, transit times and map layers come from
