@@ -28,7 +28,7 @@ function quayScene(){
       G.sprites();G.decals();if(eve)for(const x of[-2.6,2])G.glow(x,2.35,-.5,1.3,[1,.75,.4],.4);for(let i=0;i<22;i++){const x=(PHI(i,85)*2-1)*24,z=4+PHI(i,86)*-30;const tw=Math.max(0,Math.sin(T*2+i*1.9));G.glow(x,-.85,z,.14*tw,eve?[1,.7,.5]:[1,1,.9],.8*tw)}G.glows();G.end({bloom:eve?1:.35,focus:.5,dof:.3,vig:.35});
       ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);const dpr=ov.width/innerWidth;const p=G.project(5.4,2.93,-.38);ox.setTransform(dpr,0,0,dpr,0,0);ox.fillStyle='#ffd56a';ox.textAlign='center';ox.textBaseline='middle';const a=G.project(4.2,2.9,-.38),b=G.project(6.6,2.9,-.38);ox.font='bold '+Math.max(9,(b[0]-a[0])*innerWidth*.28)+'px Georgia,serif';ox.fillText('LÜFER',p[0]*innerWidth,p[1]*innerHeight)}};
   return o}
-function setScene(make){if(SC&&SC.hide)SC.hide();SC=null;SC=make();INPUT.clear()}
+function setScene(make){if(SC&&SC.hide)SC.hide();toastBox.innerHTML='';SC=null;SC=make();INPUT.clear()}
 const toQuay=()=>{if(!SC||!SC.quay)setScene(quayScene);hud.hidden=true};
 /* ---------- panels ---------- */
 function panel(html,kind='hub'){veil.className=kind;veil.hidden=false;const old=veil.querySelector('.card'),top=old&&veil.dataset.page===ui.page?old.scrollTop:0;veil.innerHTML='<div class="card p">'+html+'</div>';veil.dataset.page=ui.page;veil.firstChild.scrollTop=top}
@@ -41,14 +41,14 @@ function title(){ui.page='title';toQuay();A.music('quay');A.ambient('quay');cons
   panel('<h1>Lüfer</h1><p>'+t('Dive by day. Feed the town by night.','Gündüz dal. Akşam şehri doyur.')+'</p><div class="row">'+(has?btn('cont',t('Continue','Devam')+'<small>'+t('Day ','Gün ')+has.day+'</small>','go'):'')+btn('new',t('New game','Yeni oyun'),has?'':'go')+btn('sound',OPT.sound?'🔊':'🔇')+'</div>','hub')}
 function hub(){ui.page='hub';if(!S)return title();toQuay();const eve=S.phase==='evening';A.music(eve?'night':'quay');A.ambient('quay');shut();
   checkStory(()=>{if(SC&&SC.quay)hubDraw()})}
-function hubDraw(){ui.page='hub';const eve=S.phase==='evening',news=NEWS.find(n=>n.id===S.news)||NEWS[0];
+function hubDraw(){ui.page='hub';if(S.ordersDay!==S.day){newOrders();save()}const eve=S.phase==='evening',news=NEWS.find(n=>n.id===S.news)||NEWS[0];
   if(!ui.quote||ui.quote[0]!==S.day+S.phase){const who=pick(['nur','nur',S.ch>0?'cevat':'nur',S.ch>3?'defne':'nur',S.ch>0?'feride':'nur','cat']);ui.quote=[S.day+S.phase,who,pick(IDLE[who])]}
   const ripe=S.plots.some(p=>p&&p.left<=0);
   let h='<h2><span>'+t('Day ','Gün ')+S.day+' · '+(eve?t('Evening','Akşam'):t('Morning','Sabah'))+'</span><span><span class="chip" style="font:600 13px system-ui"><b>'+S.coin+'</b> ◉ · ★'+stars()+'</span> <button class="btn x" data-a="pause">⏸</button></span></h2>';
   h+='<div class="pills">'+goalsHTML()+'</div>';
   h+='<p class="quote">'+(eve?'':news.x+'<br>')+'<b>'+NAMES[ui.quote[1]]+':</b> '+ui.quote[2]+(S.wish&&S.ch>0?'<br><b>Feride:</b> '+t('A photo of this would be lovely: ','Bunun bir fotoğrafı ne güzel olur: ')+FI[S.wish].n+' ('+SPOTS[FI[S.wish].z-1].n+')':'')+'</p>';
   h+='<div class="row">'+(eve?btn('menu','🍽 '+t('Open the restaurant','Lokantayı aç'),'go')+btn('sleep',t('Rest tonight','Bu akşam kapalı')):btn('spots','🤿 '+t('Dive','Dalış'),'go')+btn('skip',t('No dive today','Bugün dalma')))+'</div>';
-  h+='<div class="grid" style="margin-top:10px">'+[['gear','🔧',t('Workshop','Atölye'),'Cevat'],['garden','🌿',t('Garden','Bahçe'),ripe?t('ripe!','olmuş!'):''],['crew','🧑‍🍳',t('Staff','Ekip'),S.crew.length||''],['room','🪑',t('Room','Salon'),'✧'+charm()],['market','🧺',t('Market','Pazar'),stockCount()+' '+t('portions','porsiyon')],['farm','🐟',t('Fish pens','Balık kafesi'),S.ch<2?'🔒':''],['book','📖',t('Book','Defter'),Object.keys(S.book).length+'/100']].map(([a,i,n,s])=>'<button class="tile" data-a="'+a+'"'+(a==='farm'&&S.ch<2?' disabled':'')+'><span style="font-size:22px">'+i+'</span><b>'+n+'</b><small>'+s+'</small></button>').join('')+'</div>';
+  h+='<div class="grid" style="margin-top:10px">'+[['town','📜',t('Town','Kasaba'),townBadge()],['gear','🔧',t('Workshop','Atölye'),'Cevat'],['garden','🌿',t('Garden','Bahçe'),ripe?t('ripe!','olmuş!'):''],['crew','🧑‍🍳',t('Staff','Ekip'),S.crew.length||''],['room','🪑',t('Room','Salon'),'✧'+charm()],['market','🧺',t('Market','Pazar'),stockCount()+' '+t('portions','porsiyon')],['farm','🐟',t('Fish pens','Balık kafesi'),S.ch<2?'🔒':''],['book','📖',t('Book','Defter'),Object.keys(S.book).length+'/100']].map(([a,i,n,s])=>'<button class="tile" data-a="'+a+'"'+(a==='farm'&&S.ch<2?' disabled':'')+'><span style="font-size:22px">'+i+'</span><b>'+n+'</b><small>'+s+'</small></button>').join('')+'</div>';
   panel(h)}
 const unlocked=()=>S.done?7:S.ch+1;
 function spotsPage(){ui.page='spots';const reach=gear('suit');let h=hdr(t('Where to dive','Nereye dalalım'))+'<div class="list">';
@@ -59,10 +59,14 @@ function spotsPage(){ui.page='spots';const reach=gear('suit');let h=hdr(t('Where
 const MATPRICE={brass:60,rope:35,cloth:45,plank:50,pearl:220,weed:15};
 function gearPage(){ui.page='gear';let h=hdr(t('Cevat’s workshop','Cevat’ın atölyesi'))+'<div class="pills">'+Object.keys(MATS).map(k=>'<span>'+MATS[k]+' <b>'+(S.mats[k]||0)+'</b></span>').join('')+'</div><div class="list">';
   const what={tank:v=>v+' '+t('s of air','sn hava'),suit:v=>v+' m',gun:v=>t('power ','güç ')+v,net:v=>v+' m',bag:v=>v+' kg',fins:v=>v+' m/s',lamp:v=>v+' m'};
-  for(const k in GEAR){const g=GEAR[k],l=S.gear[k],max=l>=g.v.length,price=max?0:GEARCOST[l-1],[mk,mn]=g.m,need=mn*l,have=S.mats[mk]||0,short=Math.max(0,need-have),cost=price+short*MATPRICE[mk];
+  for(const k in GEAR){const g=GEAR[k],l=S.gear[k],max=l>=g.v.length,price=max?0:gearPrice(l),[mk,mn]=g.m,need=mn*l,have=S.mats[mk]||0,short=Math.max(0,need-have),cost=price+short*MATPRICE[mk];
     h+=li('<b>'+l+'</b>',g.n,what[k](g.v[l-1])+(max?'':' → '+what[k](g.v[l])+'<br>'+need+' '+MATS[mk]+' ('+have+')'),max?'<span>★</span>':btn('up',cost+' ◉'+(short?'<small>+'+short+' '+MATS[mk]+'</small>':''),S.coin>=cost?'go':'',k,S.coin<cost))}
-  h+='</div>'+((S.mats.pearl||0)>0?'<div class="row">'+btn('pearl',t('Sell a pearl +150 ◉','İnci sat +150 ◉'))+'</div>':'');panel(h)}
-const plotCount=()=>S.crew.includes('saniye')||S.crew.includes('ziya')?6:4;
+  h+='</div><h3>'+t('The bench: heads and kit','Tezgâh: uçlar ve eşyalar')+'</h3><div class="list">';
+  for(const[id,c]of[...Object.entries(TIPS).filter(([k])=>k!=='std'),...Object.entries(ITEMS)]){const own=ITEMS[id]?S.items[id]||0:S.ammo[id]||0,ok=S.coin>=c.p&&Object.entries(c.m).every(([m,n])=>(S.mats[m]||0)>=n),out=c.y*(perk('cevat',2)?2:1);
+    h+=li('<span style="font-size:22px">'+c.i+'</span>',c.n+' · '+t('have ','elde ')+own,c.d+'<br>'+Object.entries(c.m).map(([m,n])=>n+' '+MATS[m]+' ('+(S.mats[m]||0)+')').join(', '),btn('craft','+'+out+'<small>'+c.p+' ◉</small>',ok?'go':'',id,!ok))}
+  h+='</div><div class="row">'+Object.entries(MATPRICE).filter(([k])=>k!=='pearl').map(([k,v])=>btn('mat',MATS[k]+' +1<small>'+v+' ◉</small>','',k,S.coin<v)).join('')+'</div>'+((S.mats.pearl||0)>0?'<div class="row">'+btn('pearl',t('Sell a pearl +150 ◉','İnci sat +150 ◉'))+'</div>':'');panel(h)}
+const plotCount=()=>(S.crew.includes('saniye')||S.crew.includes('ziya')?6:4)+(perk('defne',2)?2:0);
+const gearPrice=l=>Math.round(GEARCOST[l-1]*(perk('cevat',1)?.85:1));
 function gardenPage(){ui.page='garden';while(S.plots.length<plotCount())S.plots.push(null);
   let h=hdr(t('The roof garden','Dam bahçesi'))+'<div class="pills">'+Object.entries(VEG).map(([k,v])=>'<span>'+v.n+' <b>'+(S.veg[k]||0)+'</b></span>').join('')+'</div><div class="grid">';
   S.plots.slice(0,plotCount()).forEach((p,i)=>{const dot=p?'<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:#'+VEG[p.veg].k.toString(16).padStart(6,'0')+'"></span>':'<span style="font-size:18px">▫</span>';
@@ -71,7 +75,7 @@ function gardenPage(){ui.page='garden';while(S.plots.length<plotCount())S.plots.
   panel(h)}
 function crewPage(){ui.page='crew';let h=hdr(t('Staff','Ekip'))+'<div class="list">';
   for(const c of CREW.filter(c=>c.ch<=unlocked())){const on=S.crew.includes(c.id),role={wait:t('waiter','garson'),cook:t('cook','aşçı'),garden:t('gardener','bahçıvan')}[c.role];
-    h+=li('<img src="'+url('cr'+c.id,()=>person(c.look,'stand',0).trim())+'" style="height:46px">',c.n+' · '+role,c.q+'<br>'+t('wage ','yevmiye ')+c.w+' ◉'+(c.role==='garden'?'':' · '+t('speed ','hız ')+c.sp+' · '+t('craft ','ustalık ')+c.sk),on?btn('fire',t('Let go','Yolla'),'on',c.id):btn('hire',c.hire+' ◉','',c.id,S.coin<c.hire))}
+    h+=li('<img src="'+url('cr'+c.id,()=>person(c.look,'stand',0).trim())+'" style="height:46px">',c.n+' · '+role+(crewLevel(c.id)?' '+'★'.repeat(crewLevel(c.id)):''),c.q+'<br>'+t('wage ','yevmiye ')+c.w+' ◉'+(c.role==='garden'?'':' · '+t('speed ','hız ')+c.sp+' · '+t('craft ','ustalık ')+c.sk),on?btn('fire',t('Let go','Yolla'),'on',c.id):btn('hire',c.hire+' ◉','',c.id,S.coin<c.hire))}
   panel(h+'</div><p><small>'+t('Waiters serve on their own. Cooks give you another stove. Gardeners pick and sow.','Garsonlar kendi servis eder. Aşçı bir ocak daha demek. Bahçıvan toplar ve eker.')+'</small></p>')}
 /* the room: a plan seen from above */
 const GLYPH={plant:'🪴',barrel:'🛢️',crates:'📦',lampf:'💡',rug:'',stove:'♨️',aqua:'🐠',anchor:'⚓',rugb:'',shelf:'📚',clock:'🕰️',wheel:'☸️',piano:'🎹',lampc:'🏮',fount:'⛲',telesc:'🔭',column:'🏛️',statue:'🗿',bells:'🔔',lampb:'🏮',cat:'🐈'};
@@ -102,41 +106,64 @@ function farmPage(){ui.page='farm';let h=hdr(t('Fish pens','Balık kafesleri'))+
   for(let i=0;i<3;i++){const id=S.farm[i];h+=id?li(fishImg(FI[id],28),FI[id].n,'+'+(portions(FI[id])+1)+t(' portions a day',' porsiyon/gün'),btn('unpen',t('Empty','Boşalt'),'',i)):li('▫',t('Empty pen ','Boş kafes ')+(i+1),t('150 ◉ and a small fish','150 ◉ ve küçük bir balık'),'')}
   if(S.farm.filter(Boolean).length<3){const ids=Object.keys(S.stock).filter(id=>farmable(id)&&S.stock[id]>=3);h+='<h3>'+t('Put in','İçine koy')+'</h3>'+(ids.length?'<div class="grid">'+ids.map(id=>'<button class="tile" data-a="pen" data-v="'+id+'"'+(S.coin<150?' disabled':'')+'>'+fishImg(FI[id],24)+'<b>'+FI[id].n+'</b><small>'+S.stock[id]+'</small></button>').join('')+'</div>':'<p>'+t('Catch small fish first (3 portions).','Önce küçük balık tut (3 porsiyon).')+'</p>')}
   panel(h+'</div>')}
-function bookPage(){ui.page='book';let h=hdr(t('The book','Defter'))+'<div class="row">'+btn('tab',t('Fish ','Balık ')+Object.keys(S.book).length+'/100',ui.tab==='fish'?'on':'','fish')+btn('tab',t('Tablets ','Tablet ')+S.tabs.reduce((a,b)=>a+b,0)+'/21',ui.tab==='tab'?'on':'','tab')+'</div>';
+function bookPage(){ui.page='book';let h=hdr(t('The book','Defter'))+'<div class="row">'+btn('tab',t('Fish ','Balık ')+Object.keys(S.book).length+'/100',ui.tab==='fish'?'on':'','fish')+btn('tab',t('Tablets ','Tablet ')+S.tabs.reduce((a,b)=>a+b,0)+'/21',ui.tab==='tab'?'on':'','tab')+btn('tab',t('Letters ','Mektup ')+S.letters+'/'+LETTERS.length,ui.tab==='let'?'on':'','let')+'</div>';
+  if(ui.tab==='let'){h+='<div class="list" style="margin-top:8px">';for(let n=0;n<S.letters;n++)h+=li('✉',t('Bottle ','Şişe ')+(n+1),LETTERS[n]);panel(h+(S.letters?'':'<p>'+t('No bottles yet. Look for glints in the sea.','Henüz şişe yok. Denizde parıltı ara.')+'</p>')+'</div>');return}
   if(ui.tab==='tab'){h+='<div class="list" style="margin-top:8px">';SPOTS.forEach((s,i)=>{for(let n=0;n<S.tabs[i];n++)h+=li(thingImg('tablet',34),s.n,TABLETS[i][n])});h+=S.tabs.some(Boolean)?'':'<p>'+t('Nothing yet.','Henüz yok.')+'</p>';panel(h+'</div>');return}
-  if(ui.pick&&FI[ui.pick]&&(S.book[ui.pick]||S.photo[ui.pick])){const f=FI[ui.pick];h+='<div style="margin:8px 0">'+pimg('F'+f.id,()=>fishPix(f,0).trim(),Math.min(110,f.l*2.6))+'<h3 style="text-align:center">'+f.n+'</h3><p>'+f.d+'</p><p><small>'+CLS[f.cls]+' · '+f.kg+' kg · '+(f.pr?f.pr+' ◉':t('protected','korumada'))+' · '+SPOTS[f.z-1].n+' · ×'+(S.book[f.id]||0)+(S.photo[f.id]?' · 📷':'')+'</small></p></div>'}
+  if(ui.pick&&FI[ui.pick]&&(S.book[ui.pick]||S.photo[ui.pick])){const f=FI[ui.pick];h+='<div style="margin:8px 0">'+pimg('F'+f.id,()=>fishPix(f,0).trim(),Math.min(110,f.l*2.6))+'<h3 style="text-align:center">'+f.n+'</h3><p>'+f.d+'</p><p><small>'+CLS[f.cls]+' · '+f.kg+' kg · '+(f.pr?f.pr+' ◉':t('protected','korumada'))+' · '+SPOTS[f.z-1].n+' · ×'+(S.book[f.id]||0)+(S.photo[f.id]?' · 📷':'')+(S.rec[f.id]?' · '+t('record ','rekor ')+weight(S.rec[f.id]):'')+(S.gold[f.id]?' · <b style="color:#ffd56a">★ '+t('golden ','altın ')+S.gold[f.id]+'</b>':'')+'</small></p></div>'}
   SPOTS.slice(0,unlocked()).forEach((s,i)=>{h+='<h3>'+s.n+'</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(64px,1fr))">'+FISH.filter(f=>f.z===i+1).map(f=>S.book[f.id]||S.photo[f.id]?'<button class="tile" data-a="fishinfo" data-v="'+f.id+'">'+fishImg(f,30)+(S.photo[f.id]?'<small>📷</small>':'')+'</button>':'<button class="tile" disabled><b style="font-size:20px">?</b><small>'+(f.pr?'':'📷')+'</small></button>').join('')+'</div>'});panel(h)}
 /* ---------- the evening menu ---------- */
-const menuMax=()=>Math.min(8,3+S.ch);
+const menuMax=()=>Math.min(8,3+S.ch)+(perk('muzaffer',2)?1:0);
 const openDishes=()=>DISH.filter(d=>d.ch<=unlocked());
 function autoMenu(){const wanted=stepGoals().filter(g=>g[0]==='dish'&&g[1]!=='*').map(g=>g[1]);S.menu=openDishes().filter(d=>servings(d)>0).sort((a,b)=>(wanted.includes(b.id)-wanted.includes(a.id))||b.p*Math.min(4,servings(b))-a.p*Math.min(4,servings(a))).slice(0,menuMax()).map(d=>d.id)}
 function menuPage(){ui.page='menu';S.menu=S.menu.filter(id=>DI[id]&&DI[id].ch<=unlocked());const max=menuMax();
-  let h=hdr(t('Tonight’s menu ','Bu akşamın menüsü ')+S.menu.length+'/'+max)+'<div class="row">'+btn('auto',t('Let Nur pick','Nur seçsin'))+btn('open',t('Open the doors','Kapıları aç'),'go')+'</div><div class="list" style="margin-top:8px">';
+  let h=hdr(t('Tonight’s menu ','Bu akşamın menüsü ')+S.menu.length+'/'+max)+'<div class="row">'+btn('auto',t('Let Nur pick','Nur seçsin'))+btn('open',t('Open the doors','Kapıları aç'),'go')+'</div>';
+  const nk=nightKind(S.day);if(nk)h+='<p style="color:#ffd56a"><b>'+NIGHTS[nk].n+'.</b> '+NIGHTS[nk].d+'</p>';h+='<div class="list" style="margin-top:8px">';
   const list=openDishes().sort((a,b)=>(servings(b)>0)-(servings(a)>0));
   for(const d of list){const n=servings(d),on=S.menu.includes(d.id),need=d.need[0]==='='?d.need.slice(1).split(',').map(id=>FI[id].n).join(' / '):d.need.split('').map(c=>CLS[c]).join(' / '),veg=Object.entries(d.v).map(([k,v])=>VEG[k].n+' '+(S.veg[k]||0)).join(', ');
     const sample=FISH.find(f=>fits(d,f)&&S.stock[f.id])||FISH.find(f=>fits(d,f));
     h+=li(dishImg(d),d.n+(stepGoals().some(g=>g[0]==='dish'&&g[1]===d.id)?' ★':''),need+(veg?' · '+veg:'')+'<br>'+n+t(' plates',' tabak')+' · ~'+(sample?dishPrice(d,sample):d.p)+' ◉',btn('dish',on?'✓':'+',on?'on':'',d.id,!on&&(S.menu.length>=max||n<1)))}
   panel(h+'</div>')}
 /* ---------- the end of things ---------- */
-function diveEnd(o,list,lost){setScene(quayScene);ui.page='diveEnd';const n={};list.forEach(id=>n[id]=(n[id]||0)+1);
-  panel('<h2><span>'+(lost?t('Nur pulled you up','Nur seni yukarı çekti'):t('Back in the boat','Tekneye dönüş'))+'</span></h2>'+(lost&&o.catch.length?'<p>'+t('Half of the catch floated away.','Avın yarısı suya gitti.')+'</p>':'')+'<div class="grid">'+Object.entries(n).map(([id,c])=>'<div class="tile">'+fishImg(FI[id],30)+'<b>'+FI[id].n+' ×'+c+'</b><small>+'+portions(FI[id])*c+t(' portions',' porsiyon')+'</small></div>').join('')+'</div>'+(list.length?'':'<p>'+t('An empty bag.','Torba boş.')+'</p>')+'<p>'+[o.coin?'+'+o.coin+' ◉':'',...Object.entries(o.mats).map(([k,v])=>'+'+v+' '+MATS[k]),o.photos?'📷 '+o.photos:''].filter(Boolean).join(' · ')+'</p><div class="row">'+btn('hub',t('To the evening','Akşama'),'go')+'</div>','hub')}
-function nightEnd(o){const wages=S.crew.reduce((a,id)=>a+(CI[id]?CI[id].w:0),0);S.coin=Math.max(0,S.coin-wages);nextDay();setScene(quayScene);ui.page='nightEnd';
-  panel('<h2><span>'+t('The shutters come down','Kepenk iniyor')+'</span></h2><div class="list">'+li('◉',t('Bills','Hesaplar'),'+'+o.earned)+li('🫙',t('Tips','Bahşiş'),'+'+o.tips)+(wages?li('🧑‍🍳',t('Wages','Yevmiye'),'−'+wages):'')+li('🍽',t('Plates served','Sunulan tabak'),String(o.served))+(o.lost?li('🚶',t('Left hungry','Aç giden'),String(o.lost)):'')+li('★',t('Reputation','Ün'),(o.fame>=0?'+':'')+o.fame+' · '+stars()+'★')+'</div><div class="row">'+btn('hub',t('Good night','İyi geceler'),'go')+'</div>','hub')}
+function diveEnd(o,list,lost,port){setScene(quayScene);ui.page='diveEnd';const n={},pn={};list.forEach((id,i)=>{n[id]=(n[id]||0)+1;pn[id]=(pn[id]||0)+port[i]});
+  panel('<h2><span>'+(lost?t('Nur pulled you up','Nur seni yukarı çekti'):t('Back in the boat','Tekneye dönüş'))+'</span></h2>'+(lost&&o.catch.length?'<p>'+t('Half of the catch floated away.','Avın yarısı suya gitti.')+'</p>':'')+'<div class="grid">'+Object.entries(n).map(([id,c])=>'<div class="tile">'+fishImg(FI[id],30)+'<b>'+FI[id].n+' ×'+c+'</b><small>+'+pn[id]+t(' portions',' porsiyon')+'</small></div>').join('')+'</div>'+(list.length?'':'<p>'+t('An empty bag.','Torba boş.')+'</p>')+'<p>'+[o.coin?'+'+o.coin+' ◉':'',...Object.entries(o.mats).map(([k,v])=>'+'+v+' '+MATS[k]),o.photos?'📷 '+o.photos:''].filter(Boolean).join(' · ')+'</p><div class="row">'+btn('hub',t('To the evening','Akşama'),'go')+'</div>','hub')}
+function nightEnd(o){const wages=S.crew.reduce((a,id)=>a+(CI[id]?CI[id].w:0),0);for(const id of S.crew){const was=crewLevel(id);S.xp[id]=(S.xp[id]||0)+Math.round(o.served/2)+2;if(crewLevel(id)>was)toast(CI[id].n+' '+'★'.repeat(crewLevel(id)),3400)}S.coin=Math.max(0,S.coin-wages);nextDay();setScene(quayScene);ui.page='nightEnd';
+  panel('<h2><span>'+t('The shutters come down','Kepenk iniyor')+'</span></h2><div class="list">'+li('◉',t('Bills','Hesaplar'),'+'+o.earned)+li('🫙',t('Tips','Bahşiş'),'+'+o.tips)+(wages?li('🧑‍🍳',t('Wages','Yevmiye'),'−'+wages):'')+li('🍽',t('Plates served','Sunulan tabak'),String(o.served))+(o.lost?li('🚶',t('Left hungry','Aç giden'),String(o.lost)):'')+(o.combo>1?li('🔥',t('Best run','En uzun seri'),'×'+o.combo):'')+(o.note?li('🌙',o.note[0],o.note[1]):'')+li('★',t('Reputation','Ün'),(o.fame>=0?'+':'')+o.fame+' · '+stars()+'★')+'</div><div class="row">'+btn('hub',t('Good night','İyi geceler'),'go')+'</div>','hub')}
 function nextDay(){S.day++;S.phase='morning';
   let r=Math.random()*NEWS.reduce((a,n)=>a+n.w,0);S.news=(NEWS.find(n=>(r-=n.w)<=0)||NEWS[0]).id;
-  const gardener=S.crew.includes('saniye')||S.crew.includes('ziya');S.plots.forEach((p,i)=>{if(!p)return;p.left-=S.news==='rain'?2:1;if(gardener&&p.left<=0){const v=VEG[p.veg];S.veg[p.veg]=(S.veg[p.veg]||0)+v.y+(S.crew.includes('ziya')?1:0);if(S.coin>=v.c){S.coin-=v.c;p.left=v.d}else S.plots[i]=null}});
+  const gardener=S.crew.includes('saniye')||S.crew.includes('ziya');S.plots.forEach((p,i)=>{if(!p)return;p.left-=S.news==='rain'?2:1;if(gardener&&p.left<=0){const v=VEG[p.veg];S.veg[p.veg]=(S.veg[p.veg]||0)+v.y+(S.crew.includes('ziya')?1:0)+(perk('defne',1)?1:0);if(S.coin>=v.c){S.coin-=v.c;p.left=v.d}else S.plots[i]=null}});
   for(const id of S.farm)if(id&&FI[id])S.stock[id]=Math.min(99,(S.stock[id]||0)+portions(FI[id])+1);
   const open=FISH.filter(f=>f.z<=unlocked()&&!S.photo[f.id]&&f.beh!=='still');S.wish=open.length?pick(open).id:null;save()}
 function endCard(then){ui.page='end';toQuay();A.music('end');panel('<h1>Lüfer</h1><p>'+t('The Muhtar is full. So is the house.','Muhtar doydu. Lokanta da doldu.')+'</p><p>'+t('Days ','Gün ')+S.day+' · '+t('fish ','balık ')+S.stats.caught+' · '+t('plates ','tabak ')+S.stats.served+' · '+Object.keys(S.book).length+'/100</p><div class="row">'+btn('hub',t('Keep playing','Oynamaya devam'),'go')+'</div>','mid')}
 function pauseMenu(){if(SC.paused)return;SC.paused=true;ui.back=veil.hidden?null:{html:veil.innerHTML,cls:veil.className};const inDive=!SC.quay&&SC.surface,inNight=!SC.quay&&SC.close;
   veil.className='mid';veil.hidden=false;veil.innerHTML='<div class="card p" style="width:min(340px,100%)"><h2><span>'+t('Paused','Durdu')+'</span></h2><div class="pills">'+goalsHTML()+'</div><div class="row">'+btn('resume',t('Resume','Devam'),'go')+btn('sound',OPT.sound?'🔊':'🔇')+(inDive?btn('surf',t('Surface','Yüzeye çık')):'')+(inNight?btn('closeup',t('Close early','Erken kapat')):'')+btn('quit',t('Main menu','Ana menü'))+'</div></div>'}
-function resume(){if(!SC.paused)return;SC.paused=false;if(ui.back){veil.innerHTML=ui.back.html;veil.className=ui.back.cls;SC.showTea&&SC.showTea()}else shut()}
+function resume(){if(!SC.paused)return;SC.paused=false;if(ui.back){veil.innerHTML=ui.back.html;veil.className=ui.back.cls;SC.showTea&&SC.showTea();SC.showPuzzle&&SC.puzzle&&SC.showPuzzle()}else shut()}
+/* ---------- the town: errands of friends and the order board ---------- */
+const ready=id=>{const e=errand(id);return e&&!e.locked&&errandHave(id,e.q)>=errandNeed(e.q)};
+const townBadge=()=>{const n=friendOpen().filter(ready).length+S.orders.filter(o=>!o.done&&orderHave(o)>=needOf(o.k,o.n)).length;return n?n+' '+t('ready!','hazır!'):S.orders.filter(o=>!o.done).length+' '+t('jobs','iş')};
+function townPage(){ui.page='town';let h=hdr(t('The town','Kasaba'))+'<h3>'+t('Friends','Dostlar')+'</h3><div class="list">';
+  for(const id of friendOpen()){const d=FRIENDS[id],s=fr(id),e=errand(id),face='<img src="'+url('face'+id,()=>bust(LOOK[id],'glad',0,0))+'" style="height:52px">',hearts='♥'.repeat(s.step)+'♡'.repeat(d.q.length-s.step);
+    const gifts='<br><span style="color:#9fe89f">'+(s.step>=3?'✓ ':'♥3 ')+d.perk[0]+' · '+(s.step>=5?'✓ ':'♥5 ')+d.perk[1]+'</span>';
+    if(s.step>=d.q.length)h+=li(face,NAMES[id]+' '+hearts,t('A friend for good.','Artık can dostu.')+gifts);
+    else if(!e)h+=li(face,NAMES[id]+' '+hearts,t('Come back tomorrow.','Yarın uğra.')+gifts);
+    else if(e.locked)h+=li(face,NAMES[id]+' '+hearts,t('Later, once you can reach ','Sonra, şuraya inebilince: ')+SPOTS[e.locked-1].n+gifts);
+    else{const q=e.q,n=errandNeed(q),got=Math.min(n,errandHave(id,q));h+=li(face,NAMES[id]+' '+hearts,'“'+t(q[3],q[4])+'”<br><b style="display:inline">'+errandText(q)+'</b> · '+got+'/'+n+gifts,btn('give',t('Give','Ver'),got>=n?'go':'',id,got<n))}}
+  h+='</div><h3>'+t('Today’s orders','Günün siparişleri')+'</h3><div class="list">';
+  S.orders.forEach((o,i)=>{if(o.done){h+=li('✓',o.who,t('Delivered.','Teslim edildi.'));return}const n=needOf(o.k,o.n),got=Math.min(n,orderHave(o));
+    h+=li(o.k==='fish'?fishImg(FI[o.w],26):o.k==='photo'?'📷':o.k==='serve'?'🍽️':'🐟',o.who,errandText([o.k,o.w,o.n])+' · '+got+'/'+n+'<br>+'+o.pay+' ◉'+(o.item?' · '+kitName(o.item)+' ×2':''),btn('order',t('Deliver','Teslim'),got>=n?'go':'',i,got<n))});
+  panel(h+'</div><p><small>'+t('New orders every morning.','Her sabah yeni sipariş.')+'</small></p>')}
 const ACT={
   cont(){S=load();if(!S)return title();hub()},
   new(){if(load()&&!ui.sure){ui.sure=1;toast(t('Tap again to erase the old game','Eski kayıt silinsin diye bir daha dokun'));return}ui.sure=0;S=fresh();save();hub()},
   sound(v,el){OPT.sound=OPT.sound?0:1;A.muted=!OPT.sound;saveOpt();el.textContent=OPT.sound?'🔊':'🔇'},
   hub(){ui.pick=null;hub()},
-  spots:spotsPage,gear:gearPage,garden(){ui.pick=null;gardenPage()},crew:crewPage,room(){ui.pick=null;roomPage()},market:marketPage,farm:farmPage,book(){ui.pick=null;bookPage()},
+  spots:spotsPage,gear:gearPage,town:townPage,
+  craft(id){const c=TIPS[id]||ITEMS[id];if(S.coin<c.p||!Object.entries(c.m).every(([m,n])=>(S.mats[m]||0)>=n))return;S.coin-=c.p;for(const[m,n]of Object.entries(c.m))S.mats[m]-=n;giveKit(id,c.y*(perk('cevat',2)?2:1));A.play('up');save();gearPage()},
+  mat(k){const v=MATPRICE[k];if(S.coin<v)return;S.coin-=v;S.mats[k]=(S.mats[k]||0)+1;A.play('coin');save();gearPage()},
+  give(id){if(!ready(id))return;const e=errand(id),q=e.q,s=fr(id);if(q[0]!=='find'&&q[0]!=='photo'&&q[0]!=='serve')spend(q[0],q[1],q[2]);s.step++;s.day=S.day+1;const pay=120+s.step*90+FRIENDS[id].ch*60;S.coin+=pay;const k=pick([...Object.keys(ITEMS),'shock','heavy','sleep','triple']);giveKit(k,2);
+    s.base=null;A.play('up');save();
+    const lines=[[id,'glad','Thank you. That is exactly it.','Sağ ol. Tam buydu.']];if(s.step===3||s.step===5)lines.push([id,'wow','I will not forget this. From now on: '+FRIENDS[id].perk[s.step===3?0:1]+'.','Bunu unutmam. Bundan sonra: '+FRIENDS[id].perk[s.step===3?0:1]+'.']);
+    talk(lines,()=>{toast('+'+pay+' ◉ · '+kitName(k)+' ×2',3400);townPage()})},
+  order(i){const o=S.orders[+i];if(!o||o.done||orderHave(o)<needOf(o.k,o.n))return;if(o.k==='fish'||o.k==='cls')spend(o.k,o.w,o.n);o.done=1;S.coin+=o.pay;if(o.item)giveKit(o.item,2);S.stats.orders=(S.stats.orders||0)+1;S.fame+=4;A.play('coin');toast('+'+o.pay+' ◉');save();townPage()},garden(){ui.pick=null;gardenPage()},crew:crewPage,room(){ui.pick=null;roomPage()},market:marketPage,farm:farmPage,book(){ui.pick=null;bookPage()},
   dive(v){shut();setScene(()=>Dive(+v))},
   skip(){S.phase='evening';save();hub()},
   sleep(){nextDay();hub()},
@@ -144,9 +171,9 @@ const ACT={
   auto(){autoMenu();menuPage()},
   dish(v){const i=S.menu.indexOf(v);if(i>=0)S.menu.splice(i,1);else S.menu.push(v);menuPage()},
   open(){save();shut();setScene(Night)},
-  up(k){const l=S.gear[k],[mk,mn]=GEAR[k].m,need=mn*l,short=Math.max(0,need-(S.mats[mk]||0)),cost=GEARCOST[l-1]+short*MATPRICE[mk];if(S.coin<cost||l>=GEAR[k].v.length)return;S.coin-=cost;S.mats[mk]=Math.max(0,(S.mats[mk]||0)-need);S.gear[k]++;A.play('up');save();gearPage()},
+  up(k){const l=S.gear[k],[mk,mn]=GEAR[k].m,need=mn*l,short=Math.max(0,need-(S.mats[mk]||0)),cost=gearPrice(l)+short*MATPRICE[mk];if(S.coin<cost||l>=GEAR[k].v.length)return;S.coin-=cost;S.mats[mk]=Math.max(0,(S.mats[mk]||0)-need);S.gear[k]++;A.play('up');save();gearPage()},
   pearl(){if(S.mats.pearl>0){S.mats.pearl--;S.coin+=150;A.play('coin');save();gearPage()}},
-  plot(v){const i=+v,p=S.plots[i];if(p){if(p.left<=0){S.veg[p.veg]=(S.veg[p.veg]||0)+VEG[p.veg].y;S.plots[i]=null;bump('veg',p.veg,VEG[p.veg].y);A.play('grow');save()}else toast(p.left+t(' days to go',' gün kaldı'));ui.pick=null}else ui.pick=i;gardenPage()},
+  plot(v){const i=+v,p=S.plots[i];if(p){if(p.left<=0){const y=VEG[p.veg].y+(perk('defne',1)?1:0);S.veg[p.veg]=(S.veg[p.veg]||0)+y;S.plots[i]=null;bump('veg',p.veg,y);A.play('grow');save()}else toast(p.left+t(' days to go',' gün kaldı'));ui.pick=null}else ui.pick=i;gardenPage()},
   sow(k){const v=VEG[k];if(ui.pick==null||S.coin<v.c)return;S.coin-=v.c;S.plots[ui.pick]={veg:k,left:v.d};A.play('grow');const free=S.plots.slice(0,plotCount()).findIndex(p=>!p);ui.pick=free<0?null:free;save();gardenPage()},
   hire(id){const c=CI[id];if(S.coin<c.hire)return;S.coin-=c.hire;S.crew.push(id);A.play('coin');save();crewPage()},
   fire(id){S.crew=S.crew.filter(x=>x!==id);save();crewPage()},

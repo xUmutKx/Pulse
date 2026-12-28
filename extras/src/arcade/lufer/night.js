@@ -54,17 +54,20 @@ function Night(){
   const counterSpots=[[5,1],[4,1],[6,1],[3,1],[7,1]],samoSpots=[[10,1],[11,1],[9,0]];
   const walker=(look,x,z,sp,cap)=>({look,x,z,sp,cap,path:[],tray:[],job:null,busy:0,k:rnd(0,8),dir:1,q:[]});
   const me=walker(LOOK.halil,5,2,3.9,3);
-  const waiters=crew.filter(c=>c.role==='wait').map((c,i)=>Object.assign(walker(c.look,1+i,1,2.3*c.sp,2),{sk:c.sk,crew:c}));
-  const cooks=[{look:LOOK.nur,sp:1,sk:1,x:5.5,item:null,left:0}].concat(crew.filter(c=>c.role==='cook').map((c,i)=>({look:c.look,sp:c.sp,sk:c.sk,x:[3.6,7.3,8.6][i%3],item:null,left:0})));
+  const waiters=crew.filter(c=>c.role==='wait').map((c,i)=>Object.assign(walker(c.look,1+i,1,2.3*c.sp*(1+.07*crewLevel(c.id)),2),{sk:c.sk+.15*crewLevel(c.id),crew:c}));
+  if(perk('tekin',2))waiters.push(Object.assign(walker(LOOK.tekin,2,7,2.4,2),{sk:1,crew:null}));
+  const cooks=[{look:LOOK.nur,sp:1,sk:1,x:5.5,item:null,left:0}].concat(crew.filter(c=>c.role==='cook').map((c,i)=>({look:c.look,sp:c.sp*(1+.09*crewLevel(c.id)),sk:c.sk+.15*crewLevel(c.id),x:[3.6,7.3,8.6][i%3],item:null,left:0})));
   const queue=[],ready=[];
   const busyNews=S.news==='busy',music=S.news==='music';
-  const total=Math.round(5+stars()*1.6+Math.min(3,tables.length-3)+(busyNews?4:0));
-  const o={T:0,me,arrived:0,total,next:1.2,earned:0,tips:0,served:0,lost:0,fame:0,over:false,parties:[],tea:null,cat:null,catNext:S.news==='cat'?12:rnd(30,80),parts:[],gn:S.day*13};
+  const kind=nightKind(S.day),total=Math.round((5+stars()*1.6+Math.min(3,tables.length-3)+(busyNews?4:0)+(perk('perihan',2)?2:0))*(kind==='festival'?1.6:1));
+  const o={T:0,me,arrived:0,total,next:1.2,earned:0,tips:0,served:0,lost:0,fame:0,over:false,parties:[],tea:null,cat:null,catNext:S.news==='cat'?12:rnd(30,80),parts:[],gn:S.day*13,kind,streak:0,streakT:0,combo:0,note:null,special:null,season:null};
   const canCook=()=>S.menu.filter(id=>servings(DI[id])>0);
   const float=(x,z,text,c)=>o.parts.push({x,z,text,c:c||'#ffe08a',t:1.4});
   /* ---- guests ---- */
   function arrive(){const open=tables.filter(tb=>!tb.party&&!tb.dirty);if(!open.length)return false;const tb=pick(open),seats=seatsOf(tb.f);let n=1+(Math.random()<.45?1:0)+(seats.length>2&&Math.random()<.5?1:0)+(seats.length>2&&Math.random()<.25?1:0);
-    const party={tb,state:'walk',pat:1,sat:[],bill:0,orders:[],drink:null,t:0,claim:null,guests:seats.slice(0,n).map((s,i)=>{const gn=++o.gn;const look=Math.random()<.06?LOOK[pick(['perihan','muzaffer','tekin','defne','feride','cevat'])]:guestLook(gn);return{seat:s,look,key:'g'+gn,x:DOOR[0]-i*.9,z:DOOR[1],path:[],k:rnd(0,8),dir:1}})};
+    const critic=kind==='critic'&&o.arrived===1;if(critic)n=1;if(kind==='wedding'&&o.arrived%2===0)n=seats.length;
+    const party={critic,tb,state:'walk',pat:1,sat:[],bill:0,orders:[],drink:null,t:0,claim:null,guests:seats.slice(0,n).map((s,i)=>{const gn=++o.gn;const look=critic?LOOK.muzaffer:Math.random()<.06?LOOK[pick(['perihan','muzaffer','tekin','defne','feride','cevat'])]:guestLook(gn);return{seat:s,look,key:'g'+gn,x:DOOR[0]-i*.9,z:DOOR[1],path:[],k:rnd(0,8),dir:1}})};
+    if(critic){party.pat=1;toast(t('The critic has sat down','Eleştirmen oturdu'),3200);A.bell(440,.2,2)}
     for(const g of party.guests)g.path=path([0,8],[[g.seat[0],g.seat[1]]]);tb.party=party;o.parties.push(party);o.arrived++;A.play('door');return true}
   const leave=(p,angry)=>{p.state='leave';p.claim=null;for(const g of p.guests){g.path=path([g.x,g.z],[DOOR]);g.sat=false}if(angry){o.lost+=p.guests.length;o.fame-=2;toast(SAY.bad[Math.random()*SAY.bad.length|0]);A.play('no')}
     const drop=i=>i.party!==p;for(const a of[queue,ready,me.tray,...waiters.map(w=>w.tray)])for(let i=a.length-1;i>=0;i--)if(!drop(a[i])){const it=a[i];if(it.d&&a===queue){S.stock[it.f.id]=(S.stock[it.f.id]||0)+1;for(const[k,n]of Object.entries(it.d.v))S.veg[k]+=n}a.splice(i,1)}for(const c of cooks)if(c.item&&c.item.party===p)c.item=null};
@@ -72,10 +75,16 @@ function Night(){
     p.orders=list;queue.push(...list);p.claim=null;p.pat=Math.min(1,p.pat+.35);
     if(list.length){p.state='wait';if(list.length<p.guests.length)toast(t('Sold out: not everybody eats','Tükendi: herkese yetmedi'))}else{toast(t('The kitchen is empty: tea only','Mutfak boş: yalnız çay'));p.state='drink';p.drink=wantDrink()}A.play('tap')}
   function wantDrink(){const sh=Object.keys(SHERB).filter(k=>k==='demir'?S.coin>=SHERB.demir.buy:vegFor(SHERB[k])>0);if(sh.length&&Math.random()<.3)return{kind:'sherb',id:pick(sh)};return{kind:'tea',lvl:Math.random()*3|0}}
-  function served(p,it){it.st='served';const i=p.orders.indexOf(it);if(i>=0){const price=dishPrice(it.d,it.f,it.q);p.bill+=price;S.mast[it.d.id]=(S.mast[it.d.id]||0)+1;bump('dish',it.d.id);o.served++;S.stats.served++;p.sat.push(p.pat)}
+  function served(p,it){it.st='served';const i=p.orders.indexOf(it);if(i>=0){let price=dishPrice(it.d,it.f,it.q);if(kind==='fishers'&&(it.f.cls==='B'||it.f.cls==='O'))price=Math.round(price*1.5);p.bill+=price;S.mast[it.d.id]=(S.mast[it.d.id]||0)+1;bump('dish',it.d.id);o.served++;S.stats.served++;p.sat.push(p.pat)}
     if(p.orders.every(x=>x.st==='served')){p.state='eat';p.t=rnd(5,7.5);p.claim=null}p.pat=Math.min(1,p.pat+.2);A.play('plate')}
-  function servedDrink(p,dr){const price=dr.kind==='tea'?4+stars()*2:SHERB[dr.id].p;p.bill+=Math.round(price*(.6+dr.q*.6));p.sat.push(Math.min(1,p.pat*.5+dr.q*.6));if(dr.q>.9)float(p.tb.x+p.tb.w/2,p.tb.z,t('Perfect!','Tam kıvam!'),'#9fe89f');p.state='eat';p.t=3;p.drink=null;p.drunk=1;p.claim=null;A.play('plate')}
-  function collect(p){const sat=p.sat.length?p.sat.reduce((a,b)=>a+b,0)/p.sat.length:.3;const tip=Math.round(p.bill*sat*.25*(1+charm()/200));S.coin+=p.bill+tip;S.stats.earned+=p.bill+tip;o.earned+=p.bill;o.tips+=tip;const fame=Math.max(1,Math.round((1+sat*2.2)*p.guests.length*(1+charm()/120)));S.fame+=fame;o.fame+=fame;bump('guests','*',p.guests.length);
+  function servedDrink(p,dr){const price=(dr.kind==='tea'?4+stars()*2:SHERB[dr.id].p)*(kind==='cold'?2:1);p.bill+=Math.round(price*(.6+dr.q*.6));p.sat.push(Math.min(1,p.pat*.5+dr.q*.6));if(dr.q>.9)float(p.tb.x+p.tb.w/2,p.tb.z,t('Perfect!','Tam kıvam!'),'#9fe89f');p.state='eat';p.t=3;p.drink=null;p.drunk=1;p.claim=null;A.play('plate')}
+  function collect(p){const sat=p.sat.length?p.sat.reduce((a,b)=>a+b,0)/p.sat.length:.3;let tip=p.bill*sat*.25*(1+charm()/200)*(perk('tekin',1)?1.2:1)*(kind==='festival'?1.5:1);
+    /* happy tables one after another make a run */
+    if(sat>.6){o.streak=o.T-o.streakT<14?o.streak+1:1;o.streakT=o.T;o.combo=Math.max(o.combo,o.streak);if(o.streak>1){tip+=p.bill*.08*Math.min(5,o.streak);float(p.tb.x+p.tb.w/2,p.tb.z-1,t('Run ×','Seri ×')+o.streak,'#ffb060')}}else o.streak=0;
+    tip=Math.round(tip);let extra=kind==='wedding'&&p.guests.length>1?p.bill:0;
+    S.coin+=p.bill+tip+extra;S.stats.earned+=p.bill+tip+extra;o.earned+=p.bill+extra;o.tips+=tip;let fame=Math.max(1,Math.round((1+sat*2.2)*p.guests.length*(1+charm()/120)*(perk('muzaffer',1)?1.25:1)));
+    if(p.critic){const good=sat>.6;const bonus=good?40+S.day:0;fame+=bonus;o.note=[NIGHTS.critic.n,good?'+'+bonus+' ★':t('He was not impressed','Beğenmedi')];toast(good?t('“Footnote: excellent.”','“Dipnot: mükemmel.”'):t('“Footnote: hm.”','“Dipnot: hımm.”'),3400)}
+    S.fame+=fame;o.fame+=fame;bump('guests','*',p.guests.length);
     float(p.tb.x+p.tb.w/2,p.tb.z,'+'+(p.bill+tip)+' ◉');A.play('coin');if(sat>.72&&Math.random()<.3)toast(SAY.good[Math.random()*SAY.good.length|0]);p.tb.dirty=1;leave(p,false)}
   /* ---- what a tap or a waiter wants done ---- */
   const tableJob=(w,tb)=>{const p=tb.party;if(tb.dirty&&(!p||p.state==='leave'))return'clean';if(!p)return null;if(p.state==='order')return'order';if(p.state==='wait'&&w.tray.some(i=>i.party===p&&i.d))return'serve';if(p.state==='drink'&&w.tray.some(i=>i.party===p&&!i.d))return'serve';if(p.state==='pay')return'pay';return null};
@@ -104,6 +113,9 @@ function Night(){
   function order(job){if(o.over||o.tea)return;if(me.q.length<6&&!me.q.some(j=>j.kind===job.kind&&j.tb===job.tb))me.q.push(job);A.play('tap')}
   const goTable=tb=>order({kind:'table',tb,spots:around(tb)}),goCounter=()=>order({kind:'counter',spots:counterSpots}),goSamo=()=>order({kind:'samo',spots:samoSpots});
   o.goTable=goTable;o.goCounter=goCounter;o.goSamo=goSamo;o.tables=tables;o.ready=ready;
+  /* ---- salt ---- */
+  function season(c,m){const it=c.item;if(!it||it.seasoned)return;it.seasoned=1;const good=m>=c.zone-.03&&m<=c.zone+.27;if(good){it.q+=.9;c.left*=.75;float(c.x-.5,0,t('Just right!','Eline sağlık!'),'#9fe89f');A.play('got')}else{float(c.x-.5,0,t('Too much salt','Tuz kaçtı'),'#ff9a7a');A.play('no')}}
+  o.season=season;o.cooks=cooks;
   /* ---- waiters think ---- */
   function think(w){const claimed=p=>p.claim&&p.claim!==w;
     if(w.tray.length){const p=w.tray[0].party;return send(w,{kind:'table',tb:p.tb,spots:around(p.tb)})}
@@ -117,7 +129,7 @@ function Night(){
   o.update=dt=>{if(o.over)return;o.T+=dt;
     if(o.tea&&o.tea.hold){o.tea.v+=dt*.42;const i=veil.querySelector('.cup i');if(i)i.style.height=(o.tea.v*100)+'%';if(Math.floor(o.tea.v*30)%3===0)A.play('pour');if(o.tea.v>.97){toast(t('Spilt! Again','Taştı! Baştan'));o.tea.v=0;o.tea.hold=false}}
     if(o.arrived<total&&(o.next-=dt)<=0){o.next=arrive()?Math.max(4.5,11-stars()*.7-(busyNews?2.5:0))*rnd(.8,1.2):1.5}
-    const slow=(1+charm()/160)*(music?1.4:1);
+    const slow=(1+charm()/160)*(music?1.4:1)*(perk('perihan',1)?1.25:1)*(kind==='festival'?.8:1);
     for(const p of o.parties){const s=p.state;
       if(s==='walk'){let all=true;for(const g of p.guests){if(g.path.length){const[tx,tz]=g.path[0],dx=tx-g.x,dz=tz-g.z,d=Math.hypot(dx,dz),st=2.6*dt;if(d<=st){g.x=tx;g.z=tz;g.path.shift()}else{g.x+=dx/d*st;g.z+=dz/d*st;g.dir=dx>0?1:-1}g.k+=dt*9;all=false}else{g.sat=true}}if(all){p.state='think';p.t=rnd(1.5,3)}}
       else if(s==='think'){if((p.t-=dt)<=0){p.state='order';A.play('door')}}
@@ -125,11 +137,11 @@ function Night(){
       else if(s==='wait'){p.pat-=dt/(95+p.orders.length*8)/slow}
       else if(s==='drink'){p.pat-=dt/60/slow}
       else if(s==='pay'){p.pat-=dt/80/slow;if(p.pat<=.02)collect(p)}
-      else if(s==='eat'){if((p.t-=dt)<=0){if(!p.drunk&&Math.random()<(S.news==='tea'?1:.6)){p.state='drink';p.drink=wantDrink();p.pat=Math.min(1,p.pat+.2)}else{p.state='pay';p.pat=Math.min(1,p.pat+.3)}}}
+      else if(s==='eat'){if((p.t-=dt)<=0){if(!p.drunk&&Math.random()<(S.news==='tea'||kind==='cold'?1:.6)){p.state='drink';p.drink=wantDrink();p.pat=Math.min(1,p.pat+.2)}else{p.state='pay';p.pat=Math.min(1,p.pat+.3)}}}
       else if(s==='leave'){let gone=true;for(const g of p.guests){if(g.path.length){const[tx,tz]=g.path[0],dx=tx-g.x,dz=tz-g.z,d=Math.hypot(dx,dz),st=2.8*dt;if(d<=st){g.x=tx;g.z=tz;g.path.shift()}else{g.x+=dx/d*st;g.z+=dz/d*st;g.dir=dx>0?1:-1}g.k+=dt*9;gone=false}}if(gone){p.gone=1}}
       if(p.pat<=0&&(s==='order'||s==='wait'||s==='drink')){if(p.bill>0){p.state='pay';p.pat=.4;p.drink=null;for(const a of[queue,ready,me.tray,...waiters.map(w=>w.tray)])for(let i=a.length-1;i>=0;i--)if(a[i].party===p)a.splice(i,1);for(const c of cooks)if(c.item&&c.item.party===p)c.item=null}else leave(p,true)}}
     for(const p of o.parties)if(p.gone&&p.tb.party===p)p.tb.party=null;o.parties=o.parties.filter(p=>!p.gone);
-    for(const c of cooks){if(c.item){if((c.left-=dt)<=0){c.item.st='ready';ready.push(c.item);c.item=null;A.play('plate')}}else if(queue.length){c.item=queue.shift();c.item.st='cooking';c.item.q=c.sk;c.left=c.total=c.item.d.s*.85/c.sp;A.play('sizzle')}}
+    for(const c of cooks){if(c.item){if((c.left-=dt)<=0){c.item.st='ready';ready.push(c.item);c.item=null;A.play('plate')}}else if(queue.length){c.item=queue.shift();c.item.st='cooking';c.item.q=c.sk;c.item.seasoned=0;c.left=c.total=c.item.d.s*.85/c.sp;c.zone=rnd(.2,.7);A.play('sizzle')}}
     for(const w of[me,...waiters]){if(w.busy>0){w.busy-=dt;continue}if(step(w,dt))continue;if(w.job){doneJob(w);continue}if(w===me){if(!o.tea&&me.q.length)send(me,me.q.shift())}else think(w)}
     /* the cat */
     if((o.catNext-=dt)<=0&&!o.cat){o.cat={x:12.5,z:2,k:0,run:0,t:0};o.catNext=rnd(40,80);A.play('meow')}
@@ -175,17 +187,20 @@ function Night(){
       if(tb.dirty&&(!p||p.state==='leave'))bubble(x,y,'✦',null,job)}
     if(ready.length){const[x,y]=scr(5.5,2,.7);bubble(x,y,iconOf('d'+ready[0].d.id,()=>dishPix(ready[0].d.k,ready[0].f.c[0],ready[0].f.c[1])),null,goCounter,1);ox.fillStyle='#12233a';ox.font='bold 12px system-ui';ox.fillText('×'+ready.length,x+22,y-14)}
     if(o.cat&&!o.cat.run){const[x,y]=scr(o.cat.x+.5,1.2,o.cat.z+.5);bubble(x,y,iconOf('cat',()=>catPix(0)),null,()=>order({kind:'cat',spots:[[clamp(Math.round(o.cat.x),0,11),clamp(Math.round(o.cat.z)+1,0,8)]]}))}
-    for(const c of cooks)if(c.item){const[x,y]=scr(c.x,2.15,-1);ox.fillStyle='#0008';ox.fillRect(x-17,y,34,5);ox.fillStyle='#ffd56a';ox.fillRect(x-17,y,34*(1-c.left/c.total),5)}
+    for(const c of cooks)if(c.item){const[x,y0]=scr(c.x,2.15,-1),y=Math.max(innerWidth>innerHeight?68:118,y0);ox.fillStyle='#0008';ox.fillRect(x-17,y,34,5);ox.fillStyle='#ffd56a';ox.fillRect(x-17,y,34*(1-c.left/c.total),5);
+      /* the seasoning bar: tap while the salt is on the green */
+      if(!c.item.seasoned){const w=Math.min(86,innerWidth/4.6),bx=clamp(x-w/2,4,innerWidth-w-4),by=y-22,m=Math.abs((o.T*1.15+c.x)%2-1);ox.fillStyle='#06121ee0';ox.fillRect(bx-3,by-3,w+6,18);ox.fillStyle='#5ac86a';ox.fillRect(bx+c.zone*w,by,w*.24,12);ox.fillStyle='#fff';ox.fillRect(bx+m*w-2,by-2,4,16);marks.push({x:bx+w/2,y:by+6,r:w/2,h:18,job:()=>season(c,m)})}}
     const[mx,my]=scr(me.x+.5,0,me.z+.5);ox.strokeStyle='#ffd56a';ox.lineWidth=2;ox.beginPath();ox.ellipse(mx,my,15,6,0,0,7);ox.stroke();
     for(const f of o.parts){const[x,y]=scr(f.x,2.2,f.z);ox.globalAlpha=Math.min(1,f.t*1.5);ox.font='bold 17px system-ui';ox.textAlign='center';ox.strokeStyle='#000a';ox.lineWidth=3;ox.strokeText(f.text,x,y-(1.4-f.t)*30);ox.fillStyle=f.c;ox.fillText(f.text,x,y-(1.4-f.t)*30);ox.globalAlpha=1}}
   function ring(x,y){ox.strokeStyle='#ffd56a';ox.lineWidth=3;ox.beginPath();ox.arc(x,y,25+Math.sin(o.T*7)*2,0,7);ox.stroke()}
-  o.tap=(px,py)=>{if(o.over||o.tea)return;let best=null,bd=1e9;for(const m of marks){const d=Math.hypot(px-m.x,py-m.y);if(d<m.r+6&&d<bd){bd=d;best=m}}if(best){best.job();return}
+  o.tap=(px,py)=>{if(o.over||o.tea)return;let best=null,bd=1e9;for(const m of marks){const d=m.h?(Math.abs(px-m.x)<m.r+6&&Math.abs(py-m.y)<m.h?Math.abs(px-m.x)*.3:1e9):Math.hypot(px-m.x,py-m.y);if((m.h?d<1e9:d<m.r+6)&&d<bd){bd=d;best=m}}if(best){best.job();return}
     const p=G.onPlane(px/innerWidth,py/innerHeight,[0,1,0],.7),x=p[0],z=p[2];
     if(x>2.6&&x<8.4&&z<1.3){goCounter();return}if(x>9.4&&z<1.4){goSamo();return}
     for(const tb of tables)if(x>tb.x-1.1&&x<tb.x+tb.w+1.1&&z>tb.z-.8&&z<tb.z+1.6){goTable(tb);return}
     const cx=clamp(Math.floor(x),0,11),cz=clamp(Math.floor(z),0,8);if(free(cx,cz)&&!me.job){me.q.length=0;me.path=path([me.x,me.z],[[cx,cz]])}};
   o.hide=()=>{hud.hidden=true;G.drop(room.mesh)};
   buildNightHud(o);
+  if(kind)toast(NIGHTS[kind].n+': '+NIGHTS[kind].d,4200);
   if(!canCook().length)toast(t('Nothing to cook: the guests get tea','Pişirecek bir şey yok: misafire çay'),4000);
   return o}
 function buildNightHud(o){hud.hidden=false;hud.innerHTML='<div class="top"><div class="chip" id="hCoin"></div><div class="goals" id="hGoals"></div><div class="chip" id="hGuests"></div><button class="sq" data-h="pause">⏸</button></div><div class="acts" style="width:auto;height:auto"><button class="btn" data-h="closeup" hidden id="hClose">'+t('Close for tonight','Bu akşamlık kapat')+'</button></div>'}
