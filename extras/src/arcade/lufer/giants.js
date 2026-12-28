@@ -51,7 +51,7 @@ function makeGiant(id,o){
         const k=Math.floor(T*(warn>0||lunge>0?12:4))%4,d=warn>0?me.x<hx:vx<0;G.sprite({c:gcell('eel'+k,()=>GIANT.eelHead(k)),x:hx+(warn>0?Math.sin(T*40)*.15:0),y:hy,z:-.2,f:d,s:.85,r:clamp(vy*(d?-1:1)*.09,-.5,.5),t:warn>0?[1.5,.8,.8,1]:[1,1,1,1]});
         V.forEach((v,i)=>G.sprite({c:gcell('brass',()=>THING.brass()),x:v[0],y:v[1],z:-.1,s:1.9,r:used[i]?T*3:0,t:used[i]?[.6,.6,.6,1]:[1.2,1.15,.9,1]}))},
       glows(T){V.forEach((v,i)=>{if(!used[i])G.glow(v[0],v[1],.2,1.3,[1,.6,.3],.3+.15*Math.sin(T*4+i))});if(steam)for(let i=0;i<14;i++){const k=(T*2+i/14)%1;G.glow(steam.x+Math.sin(i*4)*k*2,steam.y+k*5,.4,.5+k*1.6,[.85,.95,1],.35*(1-k))}},
-      marks:()=>V.filter((v,i)=>!used[i]).map(v=>[v[0],v[1],'#ffb060','◎'])};
+      marks:()=>V.filter((v,i)=>!used[i]).map(v=>[v[0],v[1],'#ffb060','valve'])};
   }
   /* 4: three hooks in the swordfish's back */
   else if(id==='sword'){let x=g.cx+6,y=g.cy,dir=-1,state='aim',st=0;const L=g.cx-9,Rr=g.cx+9;
@@ -78,7 +78,7 @@ function makeGiant(id,o){
       draw(T){const k=Math.floor(T*(charge>0?14:4))%6,f=warn>0?me.x<x:vx<0;G.sprite({c:gcell('ang'+k,()=>GIANT.angler(k)),x:x+(warn>0?Math.sin(T*40)*.12:0),y,z:-.3,f,s:.62,t:warn>0?[1.5,.85,.85,1]:[1.1,1.1,1.1,1]});
         for(const l of Ls){G.sprite({c:G.cell('fl_al'+(l.on?1:0),()=>FLORA.lamp(rng(5),l.on?[0xffd47a,0x9a7a3a]:[0x4a4a5a,0x34343f])),x:l.x,y:l.y,z:-.2,s:.8})}},
       glows(T){for(const l of Ls)G.glow(l.x,l.y+.4,.1,l.on?2:.5,l.on?[1,.8,.4]:[.4,.6,.8],l.on?.5:.25+.1*Math.sin(T*3+l.x));const f=vx<0?-1:1;G.glow(x+f*3.6,y+1.7,.3,1.4,[.7,1,.9],.55);G.beam(x+f*5,y,0,.3+1.6*.6,4,[.55,1,.85],warn>0?.22:.09,Math.PI/2*f)},
-      marks:()=>Ls.filter(l=>!l.on).map(l=>[l.x,l.y,'#ffd56a','○'])};
+      marks:()=>Ls.filter(l=>!l.on).map(l=>[l.x,l.y,'#ffd56a','flare'])};
   }
   /* 6: the librarian: ring the three bells in her order */
   else if(id==='squid'){const B=[[-5,-2.4,0xc8923a,262],[0,-3.4,0xb8c4d0,330],[5,-2.4,0xc8603a,392]].map(b=>({x:g.cx+b[0],y:Math.max(floor(clamp(g.cx+b[0],0,W))+1.2,g.cy+b[1]),c:b[2],hz:b[3],lit:0}));let seq=[],state='wait',st=0,at=0,round=0,touching=-1,x=g.cx+1,y=g.cy+2.6,ink=0;
@@ -107,7 +107,7 @@ function makeGiant(id,o){
         if(!carry&&g.n<8)G.sprite({c:gcell('mp'+M[g.n],()=>dishPix(M[g.n])),x:basket.x,y:basket.y+.9,z:-.1,s:1.3});
         if(carry)G.sprite({c:gcell('mp'+carry,()=>dishPix(carry)),x:me.x+me.dir*1,y:me.y-.7,z:.3,s:1.2})},
       glows(T){G.glow(basket.x,basket.y+.6,.2,1.6,[1,.8,.4],.3);if(carry)G.glow(mx-.4,my-.6,.4,1.7,[1,.8,.4],.35+.2*Math.sin(T*7));if(yawn>0)for(let i=0;i<16;i++){const k=(T*.9+i/16)%1;G.glow(lerp(mx-10,mx,k),my+Math.sin(i*7)*(1-k)*4,.4,.12,[.85,.95,1],.7)}},
-      marks:()=>carry?[[mx,my-.6,'#ffd56a','◉']]:g.n<8?[[basket.x,basket.y,'#ffd56a','▣']]:[]};
+      marks:()=>carry?[[mx,my-.6,'#ffd56a','ring']]:g.n<8?[[basket.x,basket.y,'#ffd56a','basket']]:[]};
   }
   let T0=0;const T2=()=>T0;
   Object.assign(g,spec);const up=spec.update;
