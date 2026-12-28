@@ -34,6 +34,8 @@ internal object HtmlGames {
     fun coverFile(c: Context, id: String) = File(dir(c, id), "cover.jpg")
     fun isHtml(pkg: String) = pkg.startsWith(PREFIX)
     fun idOf(pkg: String) = pkg.removePrefix(PREFIX)
+    /** Where a game that comes with a pack and is not ours is from (the pack says it in the game's folder); null for the others. */
+    fun source(c: Context, pkg: String): String? = if (!isHtml(pkg)) null else runCatching { File(dir(c, idOf(pkg)), "source.txt").readText().trim().takeIf { it.isNotEmpty() } }.getOrNull()
 
     fun list(c: Context): List<Item> = runCatching {
         val a = JSONArray(prefs(c).getString("htmlGames", "[]"))

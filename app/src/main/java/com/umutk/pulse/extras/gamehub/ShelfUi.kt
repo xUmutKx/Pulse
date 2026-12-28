@@ -552,6 +552,7 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                 }
             }
             GameSaves.idFor(g.pkg)?.let { GameSaveRows(pal, it) }
+            HtmlGames.source(ctx, g.pkg)?.let { Text(tr("From $it", "Kaynak: $it"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
             Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     listOf(tr("Overview", "Genel bakış"), tr("Achievements", "Başarımlar"), tr("Screenshots", "Ekran görüntüleri"), tr("Settings", "Ayarlar")).forEachIndexed { i, label ->
