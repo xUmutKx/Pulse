@@ -1559,11 +1559,11 @@ private fun MapsHubBody(back: () -> Unit) {
                                 }
                             }
                             if (r != null) Box(Modifier.size(40.dp).clickable {
-                                val seen = 1f - part(tall); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList(); val tint = T.accent.toArgb()
+                                val seen = 1f - part(tall); val start = startPlace?.name ?: tr("My location", "Konumum"); val on = stops.toList()
                                 val link = "https://www.google.com/maps/dir/?api=1&destination=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
-                                fun go(b: android.graphics.Bitmap?) { scope.launch { val pic = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { MapShare.picture(b, if (tall == 2) .42f else seen, r, start, on, p, tint) }.getOrNull() }; if (pic != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapShare.send(ctx, pic, p.name + "\n" + link) } } }
+fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tall == 2) .42f else seen, r, start, on, p, p.name + "\n" + link, MapSources.byId(ctx, sourceId).attribution.ifBlank { "© OpenStreetMap" }) }
                                 val m = map; if (m == null) go(null) else runCatching { m.snapshot { shot -> go(shot) } }.onFailure { go(null) }
-                            }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
+                            }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp); MapShareUi.Host() }
                             // when it leaves, what is kept off
                             if (profile != "transit") Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (options) ink.copy(alpha = .1f) else Color.Transparent).clickable { options = !options }, contentAlignment = Alignment.Center) {
                                 PIcon("stopwatch", if (set > 0) T.accent else ink, 20.dp) }
