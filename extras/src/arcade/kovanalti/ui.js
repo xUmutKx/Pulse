@@ -22,7 +22,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();wake();const x=e.client
   try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{const x=e.clientX,y=e.clientY;if(SCR){if(drag&&drag.id===e.pointerId){if(Math.abs(y-drag.y)>8)drag.moved=true;if(drag.moved){SCR.scroll=clamp(drag.s+drag.y-y,0,SCR.max||0);DIRTY=true}}return}
   if(e.pointerId===sid)steerStick(x,y);else if(fingers.has(e.pointerId)){const k=under(x,y);if(k&&k!==fingers.get(e.pointerId)){fingers.set(e.pointerId,k);acting()}}});
-function lift(e){if(SCR&&drag&&drag.id===e.pointerId){const d=drag;drag=null;if(!d.moved&&e.type!=='pointercancel'){const h=[...HITS].reverse().find(h=>e.clientX>=h.x&&e.clientX<=h.x+h.w&&e.clientY>=h.y&&e.clientY<=h.y+h.h);if(h&&!h.dis){wake();snd('pick');h.fn()}}return}
+function lift(e){if(e.type==='pointerup')wake();if(SCR&&drag&&drag.id===e.pointerId){const d=drag;drag=null;if(!d.moved&&e.type!=='pointercancel'){const h=[...HITS].reverse().find(h=>e.clientX>=h.x&&e.clientX<=h.x+h.w&&e.clientY>=h.y&&e.clientY<=h.y+h.h);if(h&&!h.dis){wake();snd('pick');h.fn()}}return}
   if(e.pointerId===sid){sid=null;sp=null;for(const k of'lrud')IN.lift(k)}if(fingers.delete(e.pointerId))acting()}
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 cv.addEventListener('wheel',e=>{if(SCR){SCR.scroll=clamp(SCR.scroll+e.deltaY,0,SCR.max||0);DIRTY=true}});
@@ -83,7 +83,10 @@ function paintControls(){const tp=topPads();for(const k in tp)seal(tp[k],false,.
   const h=sid!==null?so:stickHome();g.globalAlpha=sid!==null?.95:.5;roughCircle(g,h.x,h.y,52,8,1.6);g.fillStyle='#140e0a88';g.fill();g.strokeStyle='#e8c070';g.lineWidth=2;g.stroke();for(let i=0;i<4;i++){const a=i*TAU/4;comb(g,h.x+Math.cos(a)*40,h.y+Math.sin(a)*40,4.4,'#e8c07066')}
   const kx=h.x+(sp?sp.x*.8:0),ky=h.y+(sp?sp.y*.8:0);roughCircle(g,kx,ky,23,5,1);g.fillStyle=pat(g,'wood');g.fill();g.strokeStyle='#ffd880';g.lineWidth=2;g.stroke();comb(g,kx,ky,10,'#e8a838','#3a2208');g.globalAlpha=1}
 // a wax seal of a button
-function seal(c,down,al){g.globalAlpha=al;const r=c.r*(down?.94:1);roughCircle(g,c.x,c.y,r,c.r|0,r*.035);g.fillStyle=pat(g,down?'gold':'wax');g.fill();const q=g.createRadialGradient(c.x-r*.35,c.y-r*.4,2,c.x,c.y,r);q.addColorStop(0,'#ffffff30');q.addColorStop(1,'#00000070');g.fillStyle=q;g.fill();g.strokeStyle='#140a04';g.lineWidth=4;g.stroke();g.strokeStyle=down?'#fff0b0':'#d8a858';g.lineWidth=1.8;g.stroke();roughCircle(g,c.x,c.y,r-5,c.r+1|0,.8);g.strokeStyle='#d8a85855';g.lineWidth=1;g.stroke();icon(g,c.i,c.x,c.y,r*1.12);g.globalAlpha=1}
+const SEALS=new Map();
+function stamp(key,w,h,paint){const k=key+'@'+DPR;let im=SEALS.get(k);if(!im){im=document.createElement('canvas');im.width=Math.ceil(w*DPR);im.height=Math.ceil(h*DPR);const q=im.getContext('2d');q.scale(DPR,DPR);q.translate(w/2,h/2);paint(q);SEALS.set(k,im)}return im}
+function seal(c,down,al){const w=c.r*2+12;g.globalAlpha=al;g.drawImage(stamp(c.i+c.r.toFixed(1)+(down?'d':''),w,w,q=>paintSeal(q,{x:0,y:0,r:c.r,i:c.i},down)),c.x-w/2,c.y-w/2,w,w);g.globalAlpha=1}
+function paintSeal(g,c,down){const r=c.r*(down?.94:1);roughCircle(g,c.x,c.y,r,c.r|0,r*.035);g.fillStyle=pat(g,down?'gold':'wax');g.fill();const q=g.createRadialGradient(c.x-r*.35,c.y-r*.4,2,c.x,c.y,r);q.addColorStop(0,'#ffffff30');q.addColorStop(1,'#00000070');g.fillStyle=q;g.fill();g.strokeStyle='#140a04';g.lineWidth=4;g.stroke();g.strokeStyle=down?'#fff0b0':'#d8a858';g.lineWidth=1.8;g.stroke();roughCircle(g,c.x,c.y,r-5,c.r+1|0,.8);g.strokeStyle='#d8a85855';g.lineWidth=1;g.stroke();icon(g,c.i,c.x,c.y,r*1.12)}
 function paintToast(dt){if(!toastMsg)return;toastMsg.t-=dt;if(toastMsg.t<0){toastMsg=null;DIRTY=true;return}const x=toastMsg.x,h=fitH(x,12,VW-60),w=textW(x,h)+36,px=(VW-w)/2,py=SAFE.t+(VH>VW?150:62);g.globalAlpha=Math.min(1,toastMsg.t*2);plank(g,px,py,w,34,'wood',6);letter(g,x,VW/2,py+17-h/2,h,'#fff0c8',.5,'#1a0c02');g.globalAlpha=1}
 function snapshot(){SNAP=document.createElement('canvas');SNAP.width=cv.width;SNAP.height=cv.height;const q=SNAP.getContext('2d');draw(0);q.drawImage(cv,0,0)}
 function paintScreen(dt){if(!SNAP||SNAP.width!==cv.width||SNAP.height!==cv.height)snapshot();g.setTransform(1,0,0,1,0,0);g.drawImage(SNAP,0,0);g.setTransform(DPR,0,0,DPR,0,0);
@@ -201,6 +204,7 @@ let last=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||.016);last=now;if(document.hidden)return;pad();
   if(SCR){if(live()){time+=dt;DIRTY=true}if(DIRTY){DIRTY=false;paintScreen(dt)}return}
   update(dt);if(SCR){DIRTY=true;return}draw(dt);g.setTransform(DPR,0,0,DPR,0,0);paintControls();paintToast(dt)}
+addEventListener('touchend',()=>wake(),{passive:true});addEventListener('pagehide',()=>save());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();if(!SCR&&P)menu()}else DIRTY=true});
 addEventListener('resize',()=>{resize();SNAP=null;DIRTY=true});
 TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;

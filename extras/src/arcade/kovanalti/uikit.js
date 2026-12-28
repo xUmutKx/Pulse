@@ -32,7 +32,7 @@ function tex(name){if(TEX[name])return TEX[name];const c=document.createElement(
   else{for(let i=0;i<150;i++){const x=r()*256,y=r()*256,a=r()*TAU,l=4+r()*13;g.strokeStyle=name==='paper'?'#6a4a20':'#e8c890';g.globalAlpha=.08+r()*.12;g.lineWidth=.7;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a+.6)*l*.6,y+Math.sin(a+.6)*l*.6,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
     if(name==='wax'){g.strokeStyle='#e8a848';g.globalAlpha=.07;g.lineWidth=1.4;const R=18.475;for(let j=0;j<9;j++)for(let i=0;i<9;i++){const x=i*32+(j%2)*16,y=j*28.44;g.beginPath();for(let q=0;q<7;q++){const a=q*TAU/6+TAU/12;q?g.lineTo(x+Math.cos(a)*R,y+Math.sin(a)*R):g.moveTo(x+Math.cos(a)*R,y+Math.sin(a)*R)}g.stroke()}}}
   g.globalAlpha=1;return TEX[name]=c}
-const PATS=new Map();
+const PATS=new WeakMap(); // weak: the room's painted pieces are thrown away and must take their patterns along
 function pat(g,name){let m=PATS.get(g);if(!m)PATS.set(g,m={});return m[name]||(m[name]=g.createPattern(tex(name),'repeat'))}
 // a hand-cut outline: a rectangle with rounded, unsteady edges
 function roughPath(g,x,y,w,h,r,seed,amp){amp=amp===undefined?2:amp;const pts=[];const side=(x0,y0,x1,y1,nx,ny)=>{const n=Math.max(2,Math.round(Math.hypot(x1-x0,y1-y0)/26));for(let i=0;i<n;i++){const k=i/n,j=(hash(seed,pts.length,7)-.5)*amp*2;pts.push([x0+(x1-x0)*k+nx*j,y0+(y1-y0)*k+ny*j])}};

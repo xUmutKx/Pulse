@@ -62,7 +62,7 @@ function hurtPlayer(n,fx){if(P.inv>0||P.dash>0&&S.ab.veil||P.hp<=0||fade>0)retur
   if(has('c11'))for(const f of[...RM.foes,...RM.bosses])if(Math.hypot(f.x-P.x,f.y-P.y)<90)damage(f,needle(),0);
   while(n>0&&P.shield>0){P.shield--;n--}P.hp-=n;P.inv=has('c4')?2:1.3;P.vx=(P.x<fx?-1:1)*260;P.vy=-300;P.wl=.14;P.wd=P.x<fx?-1:1;P.healing=0;P.soulHold=0;P.sit=0;freeze=.09;shake(7);snd('hurt');puff(P.x,P.y-18,'#ff6a5a',10);
   if(P.hp<=0){if(has('c27')&&S.breath){S.breath=0;P.hp=1;P.inv=2.5;toast(L(CHARMS.c27[0]));return}die()}}
-function die(){P.hp=0;snd('die');flash=0;fade=1.6;fade.to=null;
+function die(){P.hp=0;snd('die');flash=0;fade=1.6;
   if(RUSH){return}
   if(S.pollen>0||!S.shadow){const keep=has('c22')?Math.floor(S.pollen/2):0;S.shadow={room:RM.i,x:P.safeX,y:P.safeY,pollen:S.pollen-keep};S.pollen=keep}save()}
 function respawn(){if(RUSH){endRush(false);return}const[i,bx,by]=S.bench;KILLED=new Set();P=null;loadRoom(i);spawnAt(bx*T,by*T-.01);P.hp=maxHp();P.shield=has('c21')?2:0;P.sit=1;S.breath=1;save()}
