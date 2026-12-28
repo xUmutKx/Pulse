@@ -21,7 +21,7 @@ G = out
 SHIM = read(here, 'shim.js')
 def page(text, game):
     """our script before anything of the game's own, still inside <head> so that the page stays in standards mode"""
-    tag = f'<script data-game="{game}">{SHIM}</script><link rel="icon" href="../_site/icon.png">'
+    tag = f'<meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="{game}">{SHIM}</script><link rel="icon" href="../_site/icon.png">'
     m = re.search(r'<head[^>]*>', text, re.I) or re.search(r'<!doctype[^>]*>', text, re.I); at = m.end() if m else 0
     return text[:at] + tag + text[at:]
 
@@ -92,7 +92,7 @@ VER = vers(mega + read(here, 'mega.js') + read(V, 'voxel.js') + read(vox, 'patch
 def single(gid, title, desc, url, pic=''):
     up = '../' * url.count('/'); e = html.escape
     tags = ''.join(f'<script src="{f}?{VER}"></script>' for f in ['three.min.js', 'save.js', 'body.js'] + [f'g{n}.js' for n in range(len(rest))] + ['start.js'])
-    write(os.path.join(out, url, 'index.html'), f'<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="{up}_site/engine/"><script data-game="mega">{SHIM}</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">' + (f'<meta property="og:image" content="https://xumutkx.github.io/Pulse/{pic}">' if pic else '') + f'<link rel="canonical" href="https://xumutkx.github.io/Pulse/{url}"><link rel="icon" href="../icon.png"><link rel="stylesheet" href="games.css?{VER}"><script>window.GAME={json.dumps(gid)}</script></head><body><div id="pload"><i></i><p>{e(title)}</p></div>{tags}{'<link rel="stylesheet" href="voxel/menu.css?' + VER + '">' if gid == 'voxel' else ''}</body></html>')
+    write(os.path.join(out, url, 'index.html'), f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><base href="{up}_site/engine/"><script data-game="mega">{SHIM}</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">' + (f'<meta property="og:image" content="https://xumutkx.github.io/Pulse/{pic}">' if pic else '') + f'<link rel="canonical" href="https://xumutkx.github.io/Pulse/{url}"><link rel="icon" href="../icon.png"><link rel="stylesheet" href="games.css?{VER}"><script>window.GAME={json.dumps(gid)}</script></head><body><div id="pload"><i></i><p>{e(title)}</p></div>{tags}{'<link rel="stylesheet" href="voxel/menu.css?' + VER + '">' if gid == 'voxel' else ''}</body></html>')
     URLS[gid] = url
 # only our own pictures go out; one the game has and we do not is told, never copied
 for d, _, fs in os.walk(V):
@@ -110,8 +110,8 @@ def webp(p):
     """[width, height] of a lossy WebP"""
     b = open(p, 'rb').read(30); return [int.from_bytes(b[26:28], 'little') & 0x3fff, int.from_bytes(b[28:30], 'little') & 0x3fff]
 site = os.path.join(out, '_site'); esc = lambda t: html.escape(t, quote=True); BASE = 'https://xumutkx.github.io/Pulse/'
-for d in ('games', 'app', 'fonts', 'covers', 'art', 'clips'):
-    if os.path.isdir(os.path.join(here, d)): shutil.copytree(os.path.join(here, d), os.path.join(site, d), ignore=shutil.ignore_patterns('index.html', '*.md'))
+for d in ('games', 'app', 'desk', 'fonts', 'covers', 'art', 'clips'):
+    if os.path.isdir(os.path.join(here, d)): shutil.copytree(os.path.join(here, d), os.path.join(site, d), ignore=shutil.ignore_patterns('index.html', '*.md', 'tools', 'order.json'))
 shutil.copy(os.path.join(here, 'console.css'), site); shutil.copy(os.path.join(root, 'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'), os.path.join(site, 'icon.png'))
 cards = []; seen = set(); has = lambda *p: os.path.isfile(os.path.join(here, *p))
 def add(key, meta, url):
@@ -150,7 +150,7 @@ def fill(page, parts):
 data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'COVERS': json.dumps([{k: c[k] for k in ('u', 'v', 't', 'c')} for c in sorted(cards, key=lambda c: LIST['front'].index(c['id']) if c['id'] in LIST['front'] else 99) if c['v'] and c['id'] != 'erlik'][:34], ensure_ascii=False), 'NALL': str(len(cards) + len(minis)), 'SIZES': json.dumps({f[:-5]: webp(os.path.join(here, 'app', 'shots', f)) for f in sorted(os.listdir(os.path.join(here, 'app', 'shots')))})}))
+if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c[k] for k in ('id', 'u', 'v', 't', 'd', 'c', 'g')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 for d, _, fs in os.walk(out):
     if 'index.html' not in fs or d.startswith(os.path.join(out, 'mini')): continue
