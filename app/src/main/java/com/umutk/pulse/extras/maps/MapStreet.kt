@@ -175,7 +175,7 @@ object MapStreet {
     /** The panorama's page can say two things: the street it stands in, and that its picture is there. */
     /** Where a Google Maps address stands and which way it looks (north when it does not say): "@41.03,28.98,3a,75y,120h", or "cbll=" and "cbp=". */
     private fun placeOf(u: String): Spot? = runCatching { val t = android.net.Uri.decode(u)
-        Regex("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+),3a(?:,[\\d.]+y)?(?:,(-?[\\d.]+)h)?").find(t)?.let { m -> Spot(m.groupValues[1].toDouble(), m.groupValues[2].toDouble(), (m.groupValues[3].toFloatOrNull() ?: 0f).toInt()) }
+        Regex("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+),\\d+a(?:,[\\d.]+y)?(?:,(-?[\\d.]+)h)?").find(t)?.let { m -> Spot(m.groupValues[1].toDouble(), m.groupValues[2].toDouble(), (m.groupValues[3].toFloatOrNull() ?: 0f).toInt()) }
             ?: Regex("cbll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)").find(t)?.let { m -> Spot(m.groupValues[1].toDouble(), m.groupValues[2].toDouble(), Regex("cbp=[\\d.]*,(-?[\\d.]+)").find(t)?.groupValues?.get(1)?.toFloatOrNull()?.toInt() ?: 0) } }.getOrNull()
 
     private class Teller(val on: (String) -> Unit, val there: () -> Unit, val at: (String) -> Unit) {
@@ -188,7 +188,7 @@ object MapStreet {
         "var a=document.querySelector('.gm-iv-address');if(a&&!window.__k&&innerHeight>50&&document.querySelector('canvas')){window.__k=1;try{PulseStreet.ready()}catch(e){}}var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
         "var r=t[0]||'';if(r&&r!==window.__r){window.__r=r;try{PulseStreet.road(r)}catch(e){}}" +
         // the picture's own link to Google Maps says where it stands and which way it looks: for the small map
-        "var l=document.querySelectorAll('a[href]');for(var i=0;i<l.length;i++){var h=l[i].href;if(/@-?[0-9.]+,-?[0-9.]+,3a|cbll=/.test(h)){if(h!==window.__h){window.__h=h;try{PulseStreet.place(h)}catch(e){}}break}}},600)})()"
+        "var l=document.querySelectorAll('a[href]');for(var i=0;i<l.length;i++){var h=l[i].href;if(/@-?[0-9.]+,-?[0-9.]+,[0-9]+a|cbll=/.test(h)){if(h!==window.__h){window.__h=h;try{PulseStreet.place(h)}catch(e){}}break}}},600)})()"
 
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
