@@ -74,7 +74,7 @@ elif sys.argv[1] in ('--own', '--tables'):
     t = tempfile.mkdtemp()
     if few:
         for d in TABLES: shutil.copytree(os.path.join(src, d), os.path.join(t, d), ignore=shutil.ignore_patterns('_*', 'tools'))
-    else: zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*'))
+    else: zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*', 'tools'))
     # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
     for p in [os.path.join(t, d, f) for d in os.listdir(src) if not d.startswith('_') and os.path.isdir(os.path.join(t, d)) for f in os.listdir(os.path.join(t, d)) if f.endswith('.html')]:
         s = open(p, encoding='utf-8').read()
