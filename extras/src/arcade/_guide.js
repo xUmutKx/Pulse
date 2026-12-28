@@ -1,6 +1,7 @@
 /* The guide our own games share: it teaches a game while it is being played. A step puts a ring on the real button, says one thing beside it and waits until that thing is done.
    It is shown once, can be left at any time, and is opened again from the pause page. What was seen is kept under <game>.guide. Needs nothing; Guide.kit() ties it to a game made with _g3.js. */
-const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>(C.tr?C.tr():TR)?r:e,doc=document,mk=(c,p=doc.body)=>{const e=doc.createElement('div');e.className=c;p.append(e);return e};
+/* at an online table nobody can stop the game for the others: no lesson there */
+const Guide=(()=>{const far=()=>typeof Online!=='undefined'&&!!Online.room;const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>(C.tr?C.tr():TR)?r:e,doc=document,mk=(c,p=doc.body)=>{const e=doc.createElement('div');e.className=c;p.append(e);return e};
   let want=false,C={id:'game',look:{},hold(){},quiet(){return false}},M={v:1,seen:{}},on=null,box=null,dim=null,ring=[],tm=0,was='';
   const save=()=>{try{localStorage.setItem(C.id+'.guide',JSON.stringify(M))}catch(e){}};
   const CSS=`#gd-dim{position:fixed;inset:0;width:100%;height:100%;z-index:var(--gd-z);pointer-events:none}#gd-dim.k path{pointer-events:fill}
@@ -59,18 +60,18 @@ const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr
     stop(){G.running=false;if(on&&on.end)on.end('out')},place:()=>place(1),
     /** For a game of the kit. [o.first](mode) gives its steps, [o.look] over the colours of the kit; they run at the first game, and again from the pause and the title page. */
     kit(o){const c=Kit.cfg,go=Kit.go,ps=Kit.pause,ti=Kit.title,name=t('How to play','Nasıl oynanır');let mode=0;G.init({id:c.id,look:{bg:'#14161be8',accent:c.accent||'#ffb84a',on:c.dark||'#1a1206',ink:c.ink||'#fff',font:c.font,z:4,...(o.look||{})},tap(){Kit.wake()},hold(v){if(o.live)return;Kit.on=!v;Kit.stick.x=Kit.stick.y=0;Kit.b={};if(Kit.stir)Kit.stir()},...(o.set||{})});
-      const run=()=>{want=false;if(G.running)return;const l=o.first(mode);if(!l||!l.length)return;setTimeout(()=>G.play(l,{key:o.key?o.key(mode):'first'}).then(r=>{if(o.end)o.end(r)}),o.wait??350)};
+      const run=()=>{if(far())return;want=false;if(G.running)return;const l=o.first(mode);if(!l||!l.length)return;setTimeout(()=>G.play(l,{key:o.key?o.key(mode):'first'}).then(r=>{if(o.end)o.end(r)}),o.wait??350)};
       const st=c.start;c.start=function(v){mode=v;return st.apply(c,arguments)};
       Kit.go=function(){go.call(Kit);if(want||!M.seen[o.key?o.key(mode):'first'])run()};
       const put=(f)=>{const s=$('snd');if(!s||$('gd-b'))return;const b=doc.createElement('button');b.id='gd-b';b.textContent=name;b.onclick=()=>{Kit.wake();f()};s.after(b)};
       Kit.pause=function(){ps.call(Kit);if(!Kit.on)put(()=>{want=true;Kit.go()})};
       Kit.title=function(){G.stop();ti.call(Kit);put(()=>{want=true;const b=doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()})};
-      if(o.later)setInterval(()=>{if(!Kit.on||on||G.running||!M.seen[o.key?o.key(mode):'first'])return;for(const q of o.later)if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},300);
+      if(o.later)setInterval(()=>{if(!Kit.on||far()||on||G.running||!M.seen[o.key?o.key(mode):'first'])return;for(const q of o.later)if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},300);
       if(!$('veil').hidden)put(()=>{want=true;const b=doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()});return G},
     /** For a game with its own page: [o.when]() says that it can be shown, [o.first]() gives the steps, [o.later] as in kit, [o.menu] lists where the button to see it again goes: {in: a box on a page, cls, tag, go: what to press to be back in the game}. */
     page(o){const key=()=>o.key?o.key():'first',name=()=>t('How to play','Nasıl oynanır');let since=0,at='';G.init({off:()=>{try{return!(o.shown||o.when)()}catch(e){return true}},...o});
       setInterval(()=>{for(const m of o.menu||[]){const b=typeof m.in==='function'?m.in():doc.querySelector(m.in);if(!b||b.querySelector('.gd-how'))continue;const e=doc.createElement(m.tag||'button');e.className='gd-how '+(m.cls||'');e.textContent=name();if(m.css)e.style.cssText=m.css;e.addEventListener('click',v=>{v.stopPropagation();want=true;const g=m.go&&doc.querySelector(m.go);if(g)g.click()});m.first?b.prepend(e):b.append(e)}
-        let ok;try{ok=o.when()}catch(e){}if(!ok){since=0;if(G.running&&o.leave&&o.leave())G.stop();return}if(G.running&&at!==key()){G.stop();return}if(on||G.running)return;if(!since){since=performance.now();return}if(performance.now()-since<(o.wait??300))return;
+        let ok;try{ok=!far()&&o.when()}catch(e){}if(!ok){since=0;if(G.running&&o.leave&&o.leave())G.stop();return}if(G.running&&at!==key()){G.stop();return}if(on||G.running)return;if(!since){since=performance.now();return}if(performance.now()-since<(o.wait??300))return;
         if(want||!M.seen[key()]){want=false;const l=o.first();at=key();if(l&&l.length)G.play(l,{key:at});else G.mark(key());return}
         for(const q of o.later||[])if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},250);return G}};
   addEventListener('resize',()=>place(1));return G})();

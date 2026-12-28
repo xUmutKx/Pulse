@@ -98,6 +98,12 @@ internal class GameLink(private val act: Activity, private val web: WebView, pri
     @JavascriptInterface fun stop() { shut(); peer.get()?.let { drop(it, false) } }
     @JavascriptInterface fun settings() { act.runOnUiThread { runCatching { act.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } } }
 
+    /** The way to an online table, to be sent to someone: only an address of our own games' site. */
+    @JavascriptInterface fun share(say: String, url: String) {
+        if (!url.startsWith("https://xumutkx.github.io/Pulse/") || url.length > 200) return
+        act.runOnUiThread { runCatching { act.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, say.take(80) + "\n" + url), null)) } }
+    }
+
     // ------------------------------------------------------------------ the one other person
     private fun seat(p: Peer): Boolean {
         if (!peer.compareAndSet(null, p)) { runCatching { p.line.close() }; return false }
