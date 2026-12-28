@@ -1,0 +1,6 @@
+/* node play.mjs <script.js> [w h dpr] : opens the game and runs a list of steps written in the script (page and shot are in scope) */
+import{createRequire}from'module';import fs from'fs';const require=createRequire('/tmp/chr/');const{chromium}=require('playwright-core');
+const[,,src,w=844,h=390,q=2]=process.argv;const b=await chromium.launch({executablePath:'/tmp/chromium',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--headless=shell']});
+const ctx=await b.newContext({viewport:{width:+w,height:+h},deviceScaleFactor:+q,locale:process.env.LOC||'tr-TR',hasTouch:true,isMobile:true});const page=await ctx.newPage();let errs=0;page.on('console',m=>{if(m.type()==='error'||m.text().startsWith('>'))console.log(m.text())});page.on('pageerror',e=>{if(errs++<5)console.log('ERR',e.message,(e.stack||'').split('\n').slice(1,3).join('|'))});
+page.setDefaultTimeout(20000);await page.goto('http://localhost:8765/index.html',{timeout:25000,waitUntil:'commit'});const ev=f=>page.evaluate(f),wait=t=>page.waitForTimeout(t),shot=async n=>{await page.screenshot({path:'/tmp/'+n+'.png'})};
+try{await new(Object.getPrototypeOf(async()=>{}).constructor)('page','ev','wait','shot',fs.readFileSync(src,'utf8'))(page,ev,wait,shot)}catch(e){console.log('FAIL',e.message.slice(0,600))}await b.close();
