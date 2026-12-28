@@ -5,12 +5,21 @@ const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 const ico=(k,s=20)=>markSvg(k,s);
 
 // ---------------------------------------------------------------- kept
-let M={act:0,friends:[],mine:[],wins:0,deaths:0,room:{},seed:Date.now()%100000,met:{},end:0,sound:1,fast:0,run:null,dayrun:null,rushrun:null,slot:'run',beat:{},cards:{},joins:{},seen:{},pages:[],badge:{},puz:{},heat:0,vows:0,top:0,venus:0,rush:0,fame:0,far:0,sewn:0,day:{},rseed:null};
-try{const old=JSON.parse(localStorage.getItem(KEY)||'{}');M={...M,...old};
-  if(old.act!==undefined&&!old.beat){BOSS.forEach((b,i)=>{if(i<M.act*3||M.end)M.beat[b.id]=1});M.friends=[...new Set(M.friends)]}}catch(e){}
+let M={act:0,friends:[],mine:[],wins:0,deaths:0,room:{},seed:Date.now()%100000,met:{},end:0,sound:1,fast:0,v:3,run:null,dayrun:null,rushrun:null,kurarun:null,secmerun:null,kisarun:null,slot:'run',clue:{},ask:{},ends:{},brew:{},best:{},drunk:0,neck:0,tale:null,beat:{},cards:{},joins:{},seen:{},pages:[],badge:{},puz:{},heat:0,vows:0,top:0,venus:0,rush:0,fame:0,far:0,sewn:0,day:{},rseed:null};
+/** The save carries the number of the shape it has. What cannot be read, or comes from another shape, is laid aside whole before anything is written over it. */
+const SHAPE=3;let keeps=true;
+(()=>{let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){keeps=false;return}
+  const aside=tag=>{try{if(!localStorage.getItem(KEY+'.'+tag))localStorage.setItem(KEY+'.'+tag,raw);return localStorage.getItem(KEY+'.'+tag)===raw}catch(e){return false}};
+  if(!raw)return;let old=null;try{old=JSON.parse(raw)}catch(e){}
+  if(!old||typeof old!=='object'||Array.isArray(old)){keeps=aside('unread-'+Math.abs(hash(raw)));return}
+  if(old.v!==SHAPE){const ok=aside('v'+(old.v||1)+(old.v>SHAPE?'-newer':''));if(old.v>SHAPE&&!ok)keeps=false}
+  for(const k in old)if(old[k]!==undefined&&(old[k]!==null||M[k]===null))M[k]=old[k];
+  if(old.act!==undefined&&!old.beat){BOSS.forEach((b,i)=>{if(i<M.act*3||M.end)M.beat[b.id]=1});M.friends=[...new Set(M.friends)]}
+  if(M.end&&!old.ends)M.ends={son:1};M.v=SHAPE})();
 if(M.rseed===null)M.rseed=M.seed;
-for(const s of['run','dayrun','rushrun'])mend(M[s]);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}};
+for(const s of['run','dayrun','rushrun','kurarun','secmerun','kisarun']){try{mend(M[s])}catch(e){try{localStorage.setItem(KEY+'.'+s,JSON.stringify(M[s]))}catch(x){}M[s]=null}}
+const save=()=>{if(!keeps)return;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}};
+addEventListener('pagehide',()=>save());
 /** The walk one is on: the story and the endless path share a place, the day's table and the long evening have their own. */
 const RUN=()=>M[M.slot]||null,setRun=R=>{M[M.slot]=R};
 function badges(){for(const b of BADGE)if(!M.badge[b[0]]){let ok=false;try{ok=b[3](M)}catch(e){}if(ok){M.badge[b[0]]=1;save();toast('star',b[1])}}}
@@ -40,8 +49,9 @@ const shut=()=>{$('say').style.opacity=0;veil.hidden=true;veil.innerHTML='';$('i
 const HOST=t('The Host','Ev sahibi'),FACE={k:['kirpi',CARD.kirpi[0]],s:['saksagan',CARD.saksagan[0]],p:['kaplumbaga',CARD.kaplumbaga[0]],g:['akguve',CARD.akguve[0]]},whoIs={kirpi:'k',saksagan:'s',kaplumbaga:'p',akguve:'g'};
 const picture=(id,s=120)=>{const c=cv(232),g=c.getContext('2d');g.drawImage(paper('wax',1),0,0,232,232);g.globalCompositeOperation='multiply';g.drawImage(art(id),0,0);c.className='pic';c.style.width=s+'px';return c};
 function talk(lines,then){let i=0;const show=()=>{if(i>=lines.length){shut();then&&then();return}const[w,en,tr]=lines[i];if(w==='h')SND.speak();else if(w)pluck(9+i%4,0,.06);
-    panel('<div id="talk" class="p"><div class="who"></div><div class="what"><b>'+(w==='h'?(M.end?'Ziya':HOST):w?FACE[w][1]:'')+'</b><p>'+(TR?tr:en)+'</p><div class="row right">'+btn('skip',t('Skip','Geç'))+btn('n','<span aria-label="'+t('Next','İleri')+'">'+ico('right',18)+'</span>',1)+'</div></div></div>',{n:()=>{i++;show()},skip:()=>{i=lines.length;show()}},'low');
+    panel('<div id="talk" class="p"><div class="who"></div><div class="what"><b>'+whoName(w)+'</b><p>'+(TR?tr:en)+'</p><div class="row right">'+btn('skip',t('Skip','Geç'))+btn('n','<span aria-label="'+t('Next','İleri')+'">'+ico('right',18)+'</span>',1)+'</div></div></div>',{n:()=>{i++;show()},skip:()=>{i=lines.length;show()}},'low');
     if(w==='h'){const c=cv(220);drawHost(c,{mode:SC.mode,mask:null,mood:0,look:.4,shut:0});c.className='pic';veil.querySelector('.who').append(c)}else if(w)veil.querySelector('.who').append(picture(FACE[w][0]));else veil.querySelector('.who').remove()};show()}
+const whoName=w=>w==='h'?(M.end?'Ziya':HOST):w?FACE[w][1]:'';
 const quip=k=>speak(HOST,QUIPS[k][Math.random()*QUIPS[k].length|0]);
 
 // ---------------------------------------------------------------- cards as pictures
@@ -73,7 +83,7 @@ function sitDown(){const D=G.D;Object.assign(SC,{mode:D.mode,mask:D.boss?D.boss.
 function keepDuel(){if(!G||G.D.quiz)return;const R=RUN();if(R){const D=G.D;R.duel={r:G.row,D:{...D,ev:[]}};save()}}
 const resName=m=>m==='wax'?t('Ash','Kül'):m==='volt'?t('Power','Akım'):t('Ink','Mürekkep');
 function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC.tall=D.wick/D.tall;SC.dark=D.wick<=0;SC.mode=m;
-  ui.innerHTML='<div id="table" class="'+m+'"><div id="hud"><button class="sq" data-a="menu">'+ico('menu')+'</button><span class="ttl">'+cut(D.quiz?t('Riddle ','Bilmece ')+(G.z+1):D.boss?D.boss.n:t('Night ','Gece ')+(R.act+1),14)+'</span>'+(D.air?'<button class="chip" data-a="air">'+ico(D.air,18)+'<span>'+AIR[D.air][0]+'</span></button>':'')+(D.boss?'<button class="chip" data-a="rule">'+ico('boss',18)+'</button>':'')+(D.quiz?'':'<span class="lights">'+ico('flame',18).repeat(Math.max(0,R.wax))+'</span>')+'<button class="sq" data-a="help">'+ico('help')+'</button></div>'+
+  ui.innerHTML='<div id="table" class="'+m+'"><div id="hud"><button class="sq" data-a="menu">'+ico('menu')+'</button><span class="ttl">'+cut(D.quiz?t('Riddle ','Bilmece ')+(G.z+1):D.boss?D.boss.n:t('Night ','Gece ')+(R.act+1),14)+'</span>'+(D.air?'<button class="chip" data-a="air">'+ico(D.air,18)+'<span>'+AIR[D.air][0]+'</span></button>':'')+(D.boss?'<button class="chip" data-a="rule">'+ico('boss',18)+(D.cry?'<b>'+D.cry+'</b>':'')+'</button>':'')+(D.quiz?'':'<span class="lights">'+ico('flame',18).repeat(Math.max(0,R.wax))+'</span>')+'<button class="sq" data-a="help">'+ico('help')+'</button></div>'+
     '<div id="mid"><div id="board"><div id="ray"></div><div class="lanes" id="q"></div><div class="lanes" id="foe"></div><div id="beam"></div><div class="lanes" id="me"></div><div class="lanes" id="sock"></div></div></div><div id="low"><div id="shelf"></div><div id="bar"></div><div id="hand"></div></div></div>';
   for(const w of['q','foe','me']){const box=$(w);for(let i=0;i<4;i++){const d=el('div','slot');d.dataset.w=w;d.dataset.i=i;box.append(d);fillSlot(d,w,i)}}
   for(let i=0;i<4;i++){const b=el('button','sk'+(v.lit===i&&v.wick>0?' on':'')+(D.moved||v.wick<=0?' off':''),ico('flame',18));b.dataset.lit=i;$('sock').append(b)}
@@ -82,7 +92,7 @@ function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC
   // the hand
   const h=$('hand');for(const c of v.hand){const b=el('button');b.dataset.u=c.u;const real=D.hand.find(q=>q.u===c.u),cost=real?costOf(D,real):price(c.e,m);b.append(faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost,black:c.black,pale:c.e.pale},m));b.className=(G.sel===c.u?'on ':'')+(real&&canPlay(D,real)?'':'no');h.append(b)}h.classList.toggle('still',h.scrollWidth<=h.clientWidth+2);
   // things and charms
-  const s=$('shelf');D.items.forEach((k,i)=>{const b=el('button','tok'+(G.item===i?' on':''));b.dataset.it=i;b.append(tokenFor(k,m));s.append(b)});for(const k of D.c){const b=el('button','chm',ico(k,18));b.dataset.ch=k;s.append(b)}
+  const s=$('shelf');D.items.forEach((k,i)=>{const b=el('button','tok'+(G.item===i?' on':''));b.dataset.it=i;b.append(tokenFor(k,m));s.append(b)});(D.v||[]).forEach((k,i)=>{const b=el('button','tok vil'+(G.item==='v'+i?' on':''));b.dataset.vl=i;b.append(vialFor(k,m));s.append(b)});const own=D.c.filter(k=>k[0]!=='~');for(const k of own){const b=el('button','chm',ico(k,18));b.dataset.ch=k;s.append(b)}s.classList.toggle('many',D.items.length+(D.v||[]).length+own.length>8)
   // the bar: piles, what one can spend, the candle, the bell
   const bar=$('bar'),pile=(a,n,c)=>{const b=el('button','pile'+(!G.busy&&!D.drew&&n?' go':''));b.dataset.a=a;b.append(c);b.append(el('i','',n));b.disabled=D.drew||!n;return b};
   if(!D.quiz)bar.append(pile('deck',D.deck.length,backFor(m)),pile('side',D.side,thumb(sideCard(D),m)));
@@ -92,9 +102,11 @@ function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC
 function fillSlot(d,w,i){const D=G.D,c=G.v.rows[w][i];d.innerHTML='';d.className='slot';
   if(c)d.append(w==='q'&&D.air==='sis'?backFor(D.mode):faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{},hurt:w!=='q'&&c.h<c.m,sh:c.sh,pale:c.e.pale},D.mode));
   if(c&&c.fz)d.classList.add('cold');
-  if(D.boss){if(D.dark===i&&w!=='q')d.classList.add('dark');if(w==='me'){if(D.lock===i)d.classList.add('lock');if(D.aim===i)d.classList.add('aim');if(D.wet===i)d.classList.add('wet')}}
-  if(w==='me'&&!G.busy){if(G.melts.includes(i))d.classList.add('melt');const sel=G.sel&&D.hand.find(q=>q.u===G.sel);if(sel&&lanesFor(sel).includes(i))d.classList.add('can');else if(sel&&needMelt(sel)&&meltable(D.me[i]))d.classList.add('may');if(G.item!==null&&AIMED[D.items[G.item]]===2&&c)d.classList.add('can')}
-  if(w==='foe'&&G.item!==null&&AIMED[D.items[G.item]]===1&&c&&!G.busy)d.classList.add('can')}
+  if(D.boss){if(D.dark===i&&w!=='q')d.classList.add('dark');if(w==='me'){if(D.lock===i)d.classList.add('lock');if(D.aim===i)d.classList.add('aim');if(D.wet===i)d.classList.add('wet');if(D.snow===i)d.classList.add('snow');if(D.mark&&c&&c.u===D.mark)d.classList.add('aim')}}
+  if(w==='me'&&!G.busy){if(G.melts.includes(i))d.classList.add('melt');const sel=G.sel&&D.hand.find(q=>q.u===G.sel);if(sel&&lanesFor(sel).includes(i))d.classList.add('can');else if(sel&&needMelt(sel)&&meltable(D.me[i]))d.classList.add('may');if(aimOf(G.item)===2&&c)d.classList.add('can')}
+  if(w==='foe'&&aimOf(G.item)===1&&c&&!G.busy)d.classList.add('can')}
+/** What the picked thing is meant for: 1 a card of his, 2 one of mine, 0 the whole table. */
+const aimOf=q=>q===null||q===undefined?null:typeof q==='string'?VIAL[G.D.v[+q.slice(1)]][2]:AIMED[G.D.items[q]]||0;
 function needMelt(c){const D=G.D,k=costOf(D,c);if(D.mode!=='wax'||!k.w)return 0;return Math.max(0,k.w-D.wax-G.melts.reduce((a,i)=>a+(D.me[i]?waxOf(D.me[i]):0),0))}
 /** Lanes the chosen card may go to right now. */
 function lanesFor(c){const D=G.D;if(!canPlay(D,c))return[];const out=[];for(let i=0;i<4;i++){if(i===D.lock)continue;const occ=D.me[i];if(D.mode==='volt'){out.push(i);continue}if(!occ){if(!needMelt(c))out.push(i)}else if(D.mode==='wax'&&G.melts.includes(i)&&!has(occ,'dokuz')&&!needMelt(c))out.push(i)}return out}
@@ -142,7 +154,11 @@ async function show(){const g=G,D=g.D,ev=D.ev.splice(0);const redraw=(w,i)=>{con
     case'post':hint(e.back?t('A letter for you: one of your cards, 1 stronger.','Sana mektup var: kartlarından biri, 1 güçlü.'):t('He has taken one of your cards. It will be back.','Kartlarından birini aldı. Geri gelecek.'),2.4);SND.card();await sleep(300);break;
     case'press':if(e.on){const d=slotEl('me',e.l);d?.animate([{transform:'scaleY(.8)'},{transform:'none'}],{duration:220});SND.latch();await sleep(200)}break;
     case'tired':hint(t('No cards left. The beam leans to him.','Kart kalmadı. Kantar ona yatıyor.'),2.4);await sleep(500);break;
-    case'phase':SND.bell();hint(t('He puts on the face again. Not finished.','Yüzü yeniden takıyor. Daha bitmedi.'),2.4);await sleep(800);break;
+    case'phase':{SND.bell();const l=PHASE[D.boss.id]||PHASE.def,q=l[Math.min(e.n-1,l.length-1)];hint((q[0]?'<b>'+(q[0]==='h'&&D.boss.id!=='ziya'&&D.boss.id!=='gecit'?D.boss.n:whoName(q[0]))+'</b> ':'')+(TR?q[2]:q[1]),4);await sleep(1300);break}
+    case'drink':{const v=VIAL[e.id];hint('<b>'+v[0]+'</b>',1.6);if(e.l!==undefined)pop(slotEl(v[2]===1?'foe':'me',e.l),ico(e.id,30),v[2]===1?'bad':'good');else pop($('beam'),ico(e.id,34),'good');hiss(.5,700,.1,2400);await sleep(320);break}
+    case'cry':hint('<b>'+D.boss.n+'</b> '+t('Every ','Gücü ')+e.n+t(' stands still!',' olan kıpırdamasın!'),2.6);SND.speak();await sleep(400);break;
+    case'air':hint('<b>'+AIR[e.a][0]+'</b> '+AIR[e.a][1],3);hiss(1,300,.12,900);await sleep(300);break;
+    case'snow':hiss(1.2,500,.12,140);for(let i=0;i<4;i++)redraw('me',i);await sleep(200);break;
     case'mode':SC.mode=e.m;await sleep(500);break;
     case'foe':await sleep(120);break}}
   if(G!==g)return;g.v=viewState();render()}
@@ -151,8 +167,9 @@ async function act(f){const g=G;if(!g||g.busy)return;g.busy=true;$('info').hidde
 function whisper(){const D=G.D;if(D.quiz||G.lastSay===D.turn)return;for(let i=0;i<WHISPER.length;i++){const[who,when,words]=WHISPER[i];if(G.said[i]||!RUN().deck.some(e=>e.id===who))continue;let ok=false;try{ok=when(D,G.f)}catch(e){}if(!ok)continue;G.said[i]=1;G.lastSay=D.turn;const f=FACE[whoIs[who]];hint('<b>'+f[1]+'</b> '+(typeof words==='function'?words(D):words),3.6);pluck(10,0,.05);return}}
 function ring(){const D=G.D;if(D.quiz){SND.bell();act(()=>{ringTable(D)});return}if(mustDraw(D)){hint(t('Draw first: the deck, or ','Önce çek: deste ya da ')+CARD[SIDE[D.mode]][0]+'.',2);return}G.sel=G.item=null;G.melts=[];SND.bell();act(()=>endTurn(D))}
 function pickHand(u){const D=G.D,c=D.hand.find(q=>q.u===u);if(!c)return;SND.card();G.item=null;G.melts=[];if(G.sel===u){G.sel=null;$('info').hidden=true}else{G.sel=u;info(c.e,c);clearTimeout(G.it);G.it=setTimeout(()=>$('info').hidden=true,3000);if(mustDraw(D))hint(t('Draw first.','Önce çek.'),1.6);else if(!canPlay(D,c))hint(c.black?t('It is blacked out.','Karalanmış.'):t('Not enough yet.','Henüz yetmiyor.'),1.6)}render()}
+const pour=(i,l)=>{M.drunk++;SND.melt();act(()=>drink(G.D,i,l))};
 function tapSlot(w,i){const D=G.D;
-  if(G.item!==null){const k=D.items[G.item];if(AIMED[k]===1&&w==='foe'&&D.foe[i]||AIMED[k]===2&&w==='me'&&D.me[i]){const it=G.item;G.item=null;if(k==='yular'&&!sides(D,i).some(j=>!D.foe[j])){hint(t('No empty lane beside it.','Yanında boş yol yok.'),1.6);render();return}act(()=>use(D,it,i))}return}
+  if(G.item!==null){const am=aimOf(G.item);if(am===1&&w==='foe'&&D.foe[i]||am===2&&w==='me'&&D.me[i]){const it=G.item;G.item=null;if(typeof it==='string'){pour(+it.slice(1),i);return}const k=D.items[it];if(k==='yular'&&!sides(D,i).some(j=>!D.foe[j])){hint(t('No empty lane beside it.','Yanında boş yol yok.'),1.6);render();return}act(()=>use(D,it,i))}return}
   const c=G.sel&&D.hand.find(q=>q.u===G.sel);
   if(c&&w==='me'&&!mustDraw(D)){if(lanesFor(c).includes(i)){const u=c.u,m=G.melts.slice();act(()=>{if(play(D,u,i,m)){G.sel=null;G.melts=[]}});return}
     if(D.mode==='wax'&&costOf(D,c).w&&meltable(D.me[i])&&canPlay(D,c)){const k=G.melts.indexOf(i);if(k>=0)G.melts.splice(k,1);else if(needMelt(c))G.melts.push(i);SND.tap();render();return}}
@@ -167,6 +184,7 @@ ui.addEventListener('click',e=>{wake();const b=e.target.closest('button'),slot=e
   if(b&&b.dataset.lit!==undefined){const l=+b.dataset.lit;if(l===D.lit)return;if(D.moved){hint(t('The candle has moved this turn.','Mum bu tur yer değiştirdi.'),1.6);return}act(()=>shine(D,l));return}
   if(b&&b.dataset.a){const a=b.dataset.a;if(a==='deck'||a==='side')act(()=>{draw(D,a==='side')});else if(a==='bell')ring();else if(a==='shave')act(()=>shave(D));return}
   if(b&&b.dataset.it!=null){const i=+b.dataset.it,k=D.items[i];hint(ITEM[k][0],2.6);G.sel=null;G.melts=[];if(!AIMED[k]){if(G.item===i){G.item=null;act(()=>use(D,i))}else{G.item=i;render()}return}G.item=G.item===i?null:i;render();return}
+  if(b&&b.dataset.vl!=null){const i=+b.dataset.vl,q='v'+i,v=VIAL[D.v[i]];hint('<b>'+v[0]+'</b> '+v[1],3.4);G.sel=null;G.melts=[];if(v[2]===3)return;if(!v[2]&&G.item===q){G.item=null;pour(i);return}G.item=G.item===q?null:q;render();return}
   if(b&&b.dataset.u){pickHand(+b.dataset.u);return}
   if(slot)tapSlot(slot.dataset.w,+slot.dataset.i)});
 // a card can also be carried to its lane
@@ -185,18 +203,18 @@ function tableHelp(){const m=G.D.mode;panel(sheet(t('At the table','Masada'),'<d
   ['dirhem',t('A blow into an empty lane goes to the beam. Tip it to the end on your side. The faint weights show where it will stand after your blows, and after his.','Boş yola inen vuruş kantara gider. Kendi ucuna devir. Soluk ağırlıklar, senin ve onun vuruşlarından sonra nerede duracağını gösterir.')]].map(([k,s])=>'<p>'+ico(k,26)+'<span>'+s+'</span></p>').join('')+'</div>',btn('ok',t('Close','Kapat'),1)),{ok:shut})}
 
 // ---------------------------------------------------------------- what comes after a game
-function finish(){const D=G.D;if(D.quiz)return puzzleDone();const R=RUN(),node=G.node,won=D.over===1,boss=node.k==='boss';R.items=D.items;R.n++;delete R.duel;const lines=[];
+function finish(){const D=G.D;if(D.quiz)return puzzleDone();const R=RUN(),node=G.node,won=D.over===1,boss=node.k==='boss';R.items=D.items;R.vials=D.v||[];R.n++;delete R.duel;M.neck=Math.max(M.neck,R.charms.length);const lines=[];
   const known=fame(R,D);for(const e of known){lines.push(['star',nameOf(e)+t(': its name is known now.',': artık adı biliniyor.')]);M.fame=Math.max(M.fame,e.r)}
   for(const e of partWays(R))lines.push(['han',nameOf(e)+t(' goes home.',' evine dönüyor.')]);
   if(!won){SND.lose();R.wax--;SC.mood=1;R.bet=null;save();
     if(R.wax<=0){setTimeout(R.mode?()=>runOver(false):death,900);return}
     lines.unshift(['flame',t('One share of the candle is gone.','Mum payından biri gitti.')]);setTimeout(()=>panel(sheet(t('Your flame gutters','Alevin titredi'),'<p class="lights big">'+ico('flame',34).repeat(R.wax)+'</p>'+listOf(lines),btn('ok',t('Sit again','Yeniden otur'),1)),{ok:()=>{G=null;shut();backToWalk()}}),700);return}
-  SND.win();quip('win');const c=D.coins+(node.k==='hard'?3:boss?5:2)+(R.charms.includes('kese')?2:0);R.coins+=c;R.won++;M.wins++;M.top=Math.max(M.top,D.scale-D.goal);lines.unshift(['coin',c+t(' coins',' akçe')]);
-  if(D.boss)M.beat[D.boss.id]=1;
+  SND.win();quip('win');const c=md(R,'zengin')?0:D.coins+(node.k==='hard'?3:boss?5:2)+(R.charms.includes('kese')?2:0)+(R.charms.includes('altindis')?4:0)+(R.charms.includes('kefe')&&D.scale-D.goal>=3?3:0);R.coins+=c;R.won++;M.wins++;M.top=Math.max(M.top,D.scale-D.goal);lines.unshift(['coin',c+t(' coins',' akçe')]);
+  if(D.boss)M.beat[D.boss.id]=1;{const v=vialLuck(R);if(v)lines.push(['sise',VIAL[v][0]+': '+VIAL[v][1]])}
   if(R.bet){const b=BET[R.bet],ok=b[1](D);if(ok)R.coins+=BETOUT;lines.push([ok?'ok':'no',b[0]+(ok?' +'+BETOUT+' ₵':'')]);R.bet=null}
   if(R.vow){const v=VOW[R.vow.k];R.vow.n+=v[2](D);if(R.vow.n>=v[1]){R.vow=null;R.coins+=3;M.vows++;R.owed=(R.owed||0)+1;lines.push(['adak',t('Vow kept: a charm and 3 coins.','Adak tutuldu: bir tılsım ve 3 akçe.')])}else lines.push(['adak',v[0]+' '+Math.min(R.vow.n,v[1])+'/'+v[1]])}
   advance();if(boss)R.bossdown=1;save();
-  const next=()=>{G=null;SC.mask=null;SC.mood=0;const after=()=>{if(R.owed){R.owed--;save();return pickCharm(after)}if(boss){R.bossdown=0;pickCharm(bossDown)}else backToWalk()};
+  const next=()=>{G=null;SC.mask=null;SC.mood=0;const after=()=>{if(R.owed){R.owed--;save();return pickCharm(after)}if(boss){R.bossdown=0;pickCharm(bossDown,1)}else backToWalk()};
     if(node.k==='hard')panel(sheet(t('Your due','Hakkın'),'',btn('c',ico('pick',28)+'<br>'+t('A card from the tales','Masallardan bir kart'))+btn('t',ico('kese',28)+'<br>'+t('A charm','Bir tılsım'))),{c:()=>pickCard(true,after),t:()=>pickCharm(after)});else pickCard(boss||node.twice,after)};
   setTimeout(()=>panel(sheet(t('The beam is yours','Kantar senin'),listOf(lines),btn('ok',t('Go on','Devam'),1)),{ok:next}),900);badges()}
 const listOf=l=>'<div class="lines">'+l.map(([k,s])=>'<p>'+ico(k,20)+'<span>'+s+'</span></p>').join('')+'</div>';
@@ -205,35 +223,41 @@ function pickCard(rare,then){const R=RUN(),l=offer(R,3,rare?1:0,R.mode?[]:M.mine
   cardRow(veil.querySelector('.cards'),l,e=>{R.deck.push(e);SND.card();save();shut();then()})}
 /** Cards to choose from: one tap shows, the second takes. */
 function cardRow(box,list,pick,label){let sel=-1;const mode=modeOf(RUN()||{act:0});list.forEach((e,i)=>{const b=el('button');b.append(thumb(e,mode));if(label)b.append(el('small','',label(e,i)));b.onclick=()=>{wake();if(sel===i){$('info').hidden=true;pick(e,i);return}sel=i;SND.tap();[...box.children].forEach((c,j)=>c.classList.toggle('on',j===i));info(e)};box.append(b)})}
-const charmRow=(l,label)=>'<div class="charms">'+l.map((k,i)=>'<button data-k="c" data-v="'+i+'"><span class="tk" data-t="'+k+'"></span><span><b>'+CHARM[k][0]+'</b>'+CHARM[k][1]+(label?'<em>'+label+'</em>':'')+'</span></button>').join('')+'</div>';
+const charmRow=(l,label)=>'<div class="charms">'+l.map((k,i)=>'<button data-k="c" data-v="'+i+'"'+(CHARM[k][2]===2?' class="heavy"':'')+'><span class="tk" data-t="'+k+'"></span><span><b>'+CHARM[k][0]+'</b>'+CHARM[k][1]+(label?'<em>'+label+'</em>':'')+'</span></button>').join('')+'</div>';
 const dressTokens=()=>{for(const s of veil.querySelectorAll('.tk'))s.append(tokenFor(s.dataset.t,modeOf(RUN()||{act:0})))};
-const MAXCHARM=6;
-function pickCharm(then){const R=RUN();if(R.charms.length>=MAXCHARM){R.coins+=4;save();note(t('Charms','Tılsımlar'),t('The edge of the table is full. 4 coins instead.','Masanın kenarı dolu. Yerine 4 akçe.'),then);return}
-  const l=charmOffer(R);if(!l.length){then();return}panel(sheet(t('Hang one from the table','Birini masaya as'),charmRow(l),btn('no',t('None (+3 coins)','Hiçbiri (+3 akçe)'))),{no:()=>{R.coins+=3;save();shut();then()},c:i=>{R.charms.push(l[+i]);SND.win();save();shut();then()}});dressTokens()}
+function pickCharm(then,heavy){const R=RUN();if(R.charms.length>=MAXCHARM){R.coins+=4;save();note(t('Charms','Tılsımlar'),t('The edge of the table is full. 4 coins instead.','Masanın kenarı dolu. Yerine 4 akçe.'),then);return}
+  const l=charmOffer(R,3,heavy);if(!l.length){then();return}panel(sheet(t('Hang one from the table','Birini masaya as'),charmRow(l),btn('no',t('None (+3 coins)','Hiçbiri (+3 akçe)'))),{no:()=>{R.coins+=3;save();shut();then()},c:i=>{R.charms.push(l[+i]);SND.win();save();shut();then()}});dressTokens()}
 /** The node under one's feet is done. */
 function advance(){const R=RUN();R.pending=null;save()}
-function bossDown(){const R=RUN();R.wax=Math.min(3,R.wax+1);save();badges();
-  if(R.mode==='day')return runOver(true);
-  if(R.rush){const n=R.map.slice(0,R.at[0]+1).filter(r=>r[0].k==='boss').length;M.rush=Math.max(M.rush,n);save();badges();if(R.at[0]>=R.map.length-1)return runOver(true);backToWalk();return}
+function bossDown(){const R=RUN();R.wax=Math.min(md(R,'tekpay')?1:3,R.wax+1);save();badges();
+  if(R.mode==='day'||R.mode==='kisa')return runOver(true);
+  if(R.rush){const n=R.map.slice(0,R.at[0]+1).filter(r=>r[0].k==='boss').length;if(R.mode==='secme')M.best.secmeN=Math.max(M.best.secmeN||0,n);else M.rush=Math.max(M.rush,n);save();badges();if(R.at[0]>=R.map.length-1)return runOver(true);backToWalk();return}
+  if(R.mode==='kura'){if(R.reg<2){R.reg++;R.vow=null;region(R);save();backToWalk()}else runOver(true);return}
+  if(R.pass)return theEnd(R.deck.some(e=>e.id==='akguve')?'ev':'sabah');
   const pg=Math.random()<.7||M.pages.length<3?addPage():-1,go=f=>pg>=0?readPage(pg,f):f();
   if(R.endless){R.endless++;M.far=Math.max(M.far,R.endless);R.act=(R.act+1)%3;R.reg=(R.reg+1)%3;region(R);save();badges();go(()=>talk([['h','Another path, then. They only get longer.','Bir yol daha. Gittikçe uzuyorlar.']],backToWalk));return}
-  if(R.reg<2){R.reg++;R.vow=null;region(R);save();SC.mode=modeOf(R);look('room');go(()=>talk(heard(BETWEEN[R.act][R.reg-1],M.friends),backToWalk));return}
-  const a=R.act;if(a<2){M.act=Math.max(M.act,a+1);const c=R.charms.slice(0,2),bag=R.bag,heat=R.heat;const N=newRun(a+1,M.seed+M.wins*13,M,0,{heat,bag:'yolcu'});N.charms=[...new Set([...N.charms,...c])];N.bag=bag;setRun(N);save();badges();SC.mode=MODES[a+1];look('room');go(()=>talk(a?STORY.act2:STORY.act1,backToWalk));return}
-  const home=R.deck.some(e=>e.id==='akguve');M.end=Math.max(M.end,home?2:1);M.heat=Math.max(M.heat,Math.min(8,R.heat+1));setRun(null);save();badges();look('room');
-  talk(home?STORY.home:STORY.end,()=>panel(sheet('','<h1>'+cutWords(home?t('Morning','Gün Ağardı'):t('The End','Son'),30)+'</h1><p>'+(home?t('The candle in the window is still lit. Now it is only a candle.','Penceredeki mum hâlâ yanıyor. Artık yalnızca bir mum.'):t('The table is still there. Somewhere a white moth is looking for the way in.','Sofra yerinde duruyor. Bir yerlerde beyaz bir güve içeri girecek yolu arıyor.'))+'</p>'+listOf([['flame',t('Wick ','Fitil ')+M.heat+': '+HEAT[M.heat]],['start',t('The endless path is open','Sonsuz yol açıldı')],['boss',t('The long evening is open','Uzun Gece açıldı')]]),btn('t',t('Menu','Menü'),1)),{t:title}))}
+  if(R.reg<2){const a=R.act,g=R.reg;R.reg++;R.vow=null;region(R);save();SC.mode=modeOf(R);look('room');go(()=>play_([...BETWEEN[a][g],...TALE.between[a][g]],backToWalk));return}
+  const a=R.act;if(a<2){M.act=Math.max(M.act,a+1);const c=R.charms.slice(0,3),v=R.vials.slice(),bag=R.bag,heat=R.heat;const N=newRun(a+1,M.seed+M.wins*13,M,0,{heat,bag:'yolcu'});N.charms=[...new Set([...N.charms,...c])];N.bag=bag;N.vials=v;setRun(N);save();badges();SC.mode=MODES[a+1];look('room');go(()=>play_(a?STORY.act2:STORY.act1,backToWalk));return}
+  look('room');const T=T0();if(!T.told)return theEnd(T.hush?'sus':'son');if(!solved('sir'))return theEnd('af');
+  const over=()=>play_(TALE.end.gec,()=>{R.pass=1;R.act=0;R.reg=2;R.wax=3;R.vow=null;R.deck.push({id:'yolcu',n:'Ziya',f:[3,4,1,0],s:['isik','kalkan']});region(R);save();backToWalk()});
+  // out over the pass, with Ziya's own card in the hand
+  panel(sheet('','<p class="tale big">'+t('...Tipped. I know, you know. About the hut. Sleep now. It will be lighter in the morning.','...Devrildi. Biliyorum, biliyor musun. Kulübeyi. Uyu şimdi. Sabaha hafiflersin.')+'</p><div class="menu says">'+btn('a',t('"How many times have I told you?"','"Bunu sana kaçıncı söyleyişim?"'))+btn('b',t('Let him trim the wick','Bırak fitili düzeltsin'))+'</div>'),{a:()=>{shut();over()},b:()=>{shut();theEnd('af')}})}
+/** One of the five ways it can close. */
+function theEnd(k){const R=M.run,far=k==='ev'||k==='sabah',first=!M.ends[k];M.ends[k]=1;M.end=Math.max(M.end,far?2:1);M.heat=Math.max(M.heat,Math.min(8,(R.heat||0)+1));if(k==='sus')M.mine=[...M.mine,{id:'yolcu',n:t('The Doctor','Hekim'),f:[1,4,1,0],s:['isik','emici']}].slice(-4);M.tale=null;setRun(null);save();badges();SC.mode=far?'wax':'ink';look('room');
+  play_(TALE.end[k],()=>panel(sheet('','<h1>'+cutWords(ENDNAME[k][0],30)+'</h1><p class="tale">'+ENDNAME[k][1]+'</p><div class="ends">'+Object.keys(ENDNAME).map(e=>'<span class="'+(M.ends[e]?'':'dim')+'">'+ico(M.ends[e]?(e==='ev'?'gunes':e==='sabah'?'flame':e==='af'?'mum':e==='sus'?'pick':'start'):'lock',26)+'</span>').join('')+'</div>'+(first?listOf([['flame',t('Wick ','Fitil ')+M.heat+': '+HEAT[M.heat]],...(Object.keys(M.ends).length===1?[['start',t('More tables are open','Başka sofralar açıldı')]]:[])]):''),btn('t',t('Menu','Menü'),1)),{t:title}))}
 /** The end of a day's table or of the long evening. */
-function runOver(won){const R=RUN();G=null;SC.mask=null;const pts=R.won*10+R.coins+R.wax*15+(won?50:0),day=R.mode==='day';if(day){const b=M.day[R.key]||0;M.day={[R.key]:Math.max(b,pts),best:Math.max(M.day.best||0,pts)}}setRun(null);save();badges();look('room');
-  panel(sheet(won?t('Well played','Güzel oynadın'):t('Your candle is out','Mumun söndü'),'<p class="huge">'+pts+'</p>'+listOf([['duel',R.won+t(' games won',' oyun kazandın')],['coin',R.coins+t(' coins',' akçe')],['star',t('Best ','En iyi ')+(day?M.day.best:M.rush+'/15')]]),btn('t',t('Menu','Menü'),1)),{t:title})}
+function runOver(won){const R=RUN();G=null;SC.mask=null;const pts=R.won*10+R.coins+R.wax*15+(won?50:0),day=R.mode==='day',key=R.mode==='rush'?'':R.mode;if(won&&R.mode==='kura')M.best.kuraW=(M.best.kuraW||0)+1;if(!day&&key)M.best[key]=Math.max(M.best[key]||0,pts);if(day){const b=M.day[R.key]||0;M.day={[R.key]:Math.max(b,pts),best:Math.max(M.day.best||0,pts)}}setRun(null);save();badges();look('room');
+  panel(sheet(won?t('Well played','Güzel oynadın'):t('Your candle is out','Mumun söndü'),'<p class="huge">'+pts+'</p>'+listOf([['duel',R.won+t(' games won',' oyun kazandın')],['coin',R.coins+t(' coins',' akçe')],['star',t('Best ','En iyi ')+(day?M.day.best:R.mode==='secme'?(M.best.secmeN||0)+' '+t('hosts','ev sahibi'):key?M.best[key]:M.rush+'/'+ALLHOSTS().length)]]),btn('t',t('Menu','Menü'),1)),{t:title})}
 
 // ---------------------------------------------------------------- the candle goes out: one leaves a likeness behind
-function death(){const R=RUN();M.deaths++;G=null;SC.mask=null;SC.mood=1;save();badges();look('room');
+function death(){const R=RUN();if(R.pass){G=null;SC.mask=null;look('room');R.wax=3;region(R);save();talk(TALE.passLost,backToWalk);return}M.deaths++;G=null;SC.mask=null;SC.mood=1;save();badges();look('room');
   const all=[...new Set(R.deck.flatMap(e=>facts(e).s))].filter(s=>SEAL[s][0]>0),seals=Rng(R.rs).mix(all.length?all:['kabuk','isik','kosucu']).slice(0,3),up=Math.min(2,R.won/5|0),got={};
   const build=()=>{const forms=[[2+(up>1?1:0),1+up,1,t('Light on your feet','Hafif adımlı')],[2+(up>0?1:0),3+up,2,t('Steady','Dengeli')],[3+up,5,3,t('Slow and heavy','Ağır ve sağlam')]];panel(sheet(t('How did you walk?','Nasıl yürüdün?'),'<p>'+t('Strength, life, and what it costs.','Güç, can ve bedeli.')+'</p>',forms.map((f,i)=>btn('f','<b>'+f[0]+' / '+f[1]+'</b> '+ico('mum',16).repeat(f[2])+'<small>'+f[3]+'</small>',0,'data-v="'+i+'"')).join('')),{f:i=>{got.f=forms[+i].slice(0,3);soul()}})};
   const soul=()=>panel(sheet(t('What did you learn on the way?','Yolda ne öğrendin?'),'<div class="charms">'+seals.map((s,i)=>'<button data-k="s" data-v="'+i+'"><span class="mk">'+ico(s,30)+'</span><span><b>'+SEAL[s][1]+'</b>'+SEAL[s][2]+'</span></button>').join('')+'</div>'),{s:i=>{got.s=seals[+i];drawOwn(got)}});
   talk([['h','Your candle is out. Do not look like that. The bench by the hearth is free.','Mumun söndü. Öyle bakma. Ocağın yanındaki sedir boş.'],['h','Before you sleep, make me a likeness of yourself. I like to remember my guests.','Uyumadan bana bir suretini yap. Konuklarımı hatırlamayı severim.']],build)}
 function drawOwn(got){const strokes=[];let cur=null;
   panel(sheet(t('Draw it, and name it','Çiz ve adını koy'),'<canvas id="draw" width="300" height="300"></canvas><p><input id="nm" maxlength="14" value="'+t('Stranger','Yabancı')+'"></p>',btn('clr',t('Wipe','Sil'))+btn('ok',t('Leave it on the table','Masaya bırak'),1)),{
-    clr:()=>{strokes.length=0;paint()},ok:()=>{const nm=($('nm').value||t('Stranger','Yabancı')).replace(/[<>&"]/g,'').slice(0,14);const e={id:'yolcu',n:nm,f:[...got.f,0],s:[got.s],dr:strokes.length?strokes:null};if(!e.dr)delete e.dr;M.mine.push(e);M.mine=M.mine.slice(-4);const R=RUN(),act=R.act,endless=R.endless;setRun(newRun(act,M.seed+M.deaths*101,M,endless?1:0,{bag:R.bag,heat:R.heat}));save();badges();shut();backToWalk()}});
+    clr:()=>{strokes.length=0;paint()},ok:()=>{const nm=($('nm').value||t('Stranger','Yabancı')).replace(/[<>&"]/g,'').slice(0,14);const e={id:'yolcu',n:nm,f:[...got.f,0],s:[got.s],dr:strokes.length?strokes:null};if(!e.dr)delete e.dr;M.mine.push(e);M.mine=M.mine.slice(-4);const R=RUN(),act=R.act,endless=R.endless;setRun(newRun(act,M.seed+M.deaths*101,M,endless?1:0,{bag:R.bag,heat:R.heat}));save();badges();shut();if(endless)backToWalk();else{look('room');play_([...TALE.wake[Math.min(M.deaths-1,3)],...(M.deaths%3?[]:TALE.begin)],backToWalk)}}});
   const c=$('draw'),g=c.getContext('2d'),paint=()=>{g.clearRect(0,0,300,300);g.strokeStyle='#1b1410';g.lineWidth=6;g.lineCap=g.lineJoin='round';for(const s of strokes){g.beginPath();g.moveTo(s[0]*3,s[1]*3);for(let i=2;i<s.length;i+=2)g.lineTo(s[i]*3,s[i+1]*3);if(s.length<4)g.lineTo(s[0]*3+1,s[1]*3+1);g.stroke()}};
   const at=e=>{const r=c.getBoundingClientRect();return[Math.round(clamp((e.clientX-r.left)/r.width*100,2,98)),Math.round(clamp((e.clientY-r.top)/r.height*100,2,98))]};
   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cur=at(e);strokes.push(cur);paint()};c.onpointermove=e=>{if(!cur)return;const[x,y]=at(e);if(Math.hypot(x-cur[cur.length-2],y-cur[cur.length-1])>2&&cur.length<120){cur.push(x,y);paint()}};c.onpointerup=c.onpointercancel=()=>cur=null}

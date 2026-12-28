@@ -127,7 +127,7 @@ const BADGE=[
  ['b12',t('Matchmaker','Çöpçatan'),t('See 8 different joins','8 ayrı birleşim gör'),M=>Object.keys(M.joins).length>=8],
  ['b13',t('All Joined','Hepsi Bir'),t('See every join','Bütün birleşimleri gör'),M=>Object.keys(M.joins).length>=JOIN.length],
  ['b14',t('Menagerie','Hayvanat'),t('Lay 60 different cards','60 ayrı kart oyna'),M=>Object.keys(M.cards).length>=60],
- ['b15',t('Everyone at the Table','Herkes Masada'),t('Beat all 15 hosts','15 ev sahibinin hepsini yen'),M=>[...BOSS,...ALT].every(b=>M.beat[b.id])],
+ ['b15',t('Everyone at the Table','Herkes Masada'),t('Beat every host in the notebook','Defterdeki bütün ev sahiplerini yen'),M=>ALLHOSTS().every(b=>M.beat[b.id])],
  ['b16',t('Clear Road','Açık Yol'),t('Beat all 9 who stand in the way','Yol kesen 9 kişiyi de yen'),M=>RIVAL.every(b=>M.beat[b.id])],
  ['b17',t('Storyteller','Masalcı'),t('See 20 things on the road','Yolda 20 olay gör'),M=>Object.keys(M.seen).length>=20],
  ['b18',t('All Four Sides','Dört Yüz'),t('Throw four different knucklebones','Dört aşığı dört ayrı yüze düşür'),M=>M.venus>0],

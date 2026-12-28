@@ -113,6 +113,19 @@ h1,h2{color:var(--ink);margin-bottom:8px;font-weight:700}h1{margin-bottom:0}
 @media (max-height:430px){.plate{width:auto;height:44vh;max-width:100%}.weave{width:50vh;margin:4px auto}.tiles{width:54vh;margin:4px auto}.strings{margin:4px auto;padding:8px}.strings button{height:33vh}.dial button{min-height:70px}.jars svg{max-height:34vh}.doors button{min-height:120px}.p{border-width:20px;border-image-width:23px}h2{margin-bottom:3px}.cards{--cw:min(16vw,88px)}.tale{font-size:15px;line-height:1.35}#title h1 .cut{height:42px!important}}
 @media (orientation:portrait) and (max-height:620px){#title{padding:2vh 0 1vh}#title .btn.wide{min-height:42px;border-width:9px 14px}#title .menu{gap:1px}}
 @media (max-width:359px){#hud .ttl{font-size:13px}#bar{gap:6px}.bell{width:52px;height:52px}}
+/* flasks, clues and the other tables */
+#shelf{overflow-x:auto;scrollbar-width:none}#shelf>*{flex:none}#shelf.many{flex-wrap:nowrap;justify-content:flex-start;padding:0 6px;touch-action:pan-x}#shelf.many .tok{width:34px;height:34px}#shelf.many .chm{width:26px;height:26px}
+.tok.vil{border-radius:9px;height:42px}#shelf.many .vil{height:36px}.vk canvas{width:42px;height:46px;display:block}
+.slot.snow::after{content:'';position:absolute;inset:0;border-radius:7px;pointer-events:none;background:radial-gradient(circle at 20% 88%,#fff 0 9px,#0000 10px),radial-gradient(circle at 50% 94%,#fff 0 12px,#0000 13px),radial-gradient(circle at 80% 88%,#fff 0 10px,#0000 11px),linear-gradient(#0000 60%,#fffc 92%)}
+#shelf .chip b,.chip b{margin-left:3px}
+.charms .heavy{border-image-source:var(--feltr);color:var(--pap)}.charms .heavy em,.charms .heavy .mk{color:var(--lit)}
+.herbs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:440px;margin:8px auto}.herbs button{position:relative;display:grid;justify-items:center;gap:3px;padding:7px 2px;border:8px solid #0000;border-image:var(--felt) 14 fill/10px stretch}.herbs small{font-size:12px}.herbs .on{border-image-source:var(--feltr);color:var(--pap)}.herbs i{position:absolute;right:2px;top:0;font-style:normal;font-weight:700}.brew{min-height:24px;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:700;color:var(--hot)}
+.says{display:grid;gap:8px;margin-top:10px}.says .btn{width:100%;text-align:left;justify-content:flex-start;line-height:1.25;white-space:normal;min-height:46px}.echo b{display:block;color:var(--hot)}
+.ends{display:flex;gap:16px;justify-content:center;margin:10px 0;color:var(--hot)}.ends .dim{opacity:.35;color:var(--ink)}
+.asks{display:grid;gap:7px;margin-bottom:10px}.asks button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:4px 6px;border:9px solid #0000;border-image:var(--feltr) 14 fill/11px stretch;color:var(--pap);font-size:15px}.asks .ok{flex-direction:column;align-items:flex-start;gap:2px;border-image-source:var(--felt);color:var(--ink)}.asks i{display:flex;gap:4px;color:var(--lit)}
+.clues{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.clues button{display:flex;gap:9px;align-items:center;text-align:left;font-size:13.5px;line-height:1.3;padding:4px;border:9px solid #0000;border-image:var(--sheet) 14 fill/12px stretch;color:var(--ink)}.clues svg{flex:none;color:var(--hot)}.clues .on{outline:3px solid var(--hot);outline-offset:-5px}
+.lots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.lots div{display:grid;justify-items:center;align-content:start;gap:5px;font-size:13px;line-height:1.25;text-align:center}.lots svg{color:var(--hot)}
+.rec{display:flex;gap:4px;align-items:center;opacity:.8}.lines .rec svg{margin:0}.tabs{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -127,14 +140,16 @@ h1,h2{color:var(--ink);margin-bottom:8px;font-weight:700}h1{margin-bottom:0}
 <script src="arts.js"></script>
 <script src="face.js"></script>
 <script src="arts2.js"></script>
+<script src="skin.js"></script>
+<script src="arts3.js"></script>
 <script src="duel.js"></script>
 <script src="run.js"></script>
 <script src="events.js"></script>
 <script src="story.js"></script>
+<script src="tale.js"></script>
 <script src="puzz.js"></script>
 <script src="gl.js"></script>
 <script src="scene.js"></script>
-<script src="skin.js"></script>
 <script src="game.js"></script>
 <script src="walk.js"></script>
 <script src="house.js"></script>
