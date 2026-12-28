@@ -24,11 +24,26 @@ jobs:
         with:
           gradle-version: 8.9
           cache-read-only: false
+      - name: Android pictures of the test
+        run: |
+          for v in 14-robolectric-10818077-i7 6.0.1_r3-robolectric-r1-i7; do
+            d=~/.m2/repository/org/robolectric/android-all-instrumented/$v; mkdir -p $d
+            for e in jar.sha512 pom pom.sha512 jar; do
+              f=android-all-instrumented-$v.$e
+              for b in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+                curl -fsSL -m 120 --retry 2 --retry-delay 3 --retry-max-time 60 -o $d/$f $b/org/robolectric/android-all-instrumented/$v/$f && break
+              done
+            done
+            test "$(sha512sum $d/android-all-instrumented-$v.jar | cut -d' ' -f1)" = "$(cut -d' ' -f1 $d/android-all-instrumented-$v.jar.sha512)" && echo "same sum $v"
+          done
       - name: Compile
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:compileFossLiteReleaseJavaWithJavac -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --continue 2>&1 | tee build.log
+          gradle :app:compileFossLiteReleaseJavaWithJavac :app:testFossLiteReleaseUnitTest --tests "*LiveAgeTest*" --tests "*TekulasLiveTest*" -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --build-cache --continue 2>&1 | tee build.log
+      - name: Pictures
+        if: always()
+        run: for f in app/build/shots/*.jpg; do echo "@@SHOT $(basename $f)"; base64 -w 3000 $f; echo "@@END"; done
       - name: Errors
         if: always()
         run: |

@@ -128,6 +128,7 @@ android {
     }
     kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     lint { checkOnly += setOf("NewApi"); abortOnError = false; textReport = true; textOutput = file("lint-newapi.txt") }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.testLogging { showStandardStreams = true; events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.maxHeapSize = "3g"; it.jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED", "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED", "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED") } } }
     buildFeatures { compose = true; aidl = true; buildConfig = true }
     // Pulse AI: ggml loads its CPU back ends from the library folder at run time, so the native libraries are extracted on install
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
@@ -250,6 +251,8 @@ dependencies {
     // Apache-2.0; builds the MMS PDU for attachments in Messages (Messages.kt). okhttp 2.x is left out: the system MMS stack sends it, and okio 3 is already in use
     implementation("com.klinkerapps:android-smsmms:5.2.6") { exclude(group = "com.squareup.okhttp") }
     testImplementation("junit:junit:4.13.2") // JVM tests for extras/music (M3uParserTest)
+    testImplementation("org.robolectric:robolectric:4.14.1"); testImplementation(platform("androidx.compose:compose-bom:2024.09.02")); testImplementation("androidx.compose.ui:ui-test-junit4"); testImplementation("androidx.test:monitor:1.6.1"); implementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }
 
 composeCompiler { includeComposeMappingFile.set(false) }
