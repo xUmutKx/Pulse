@@ -250,6 +250,16 @@ class HtmlGameActivity : Activity() {
             return
         }
         w.webViewClient = object : WebViewClient() {
+            // from a table game to the games room and from the room to the game taken off its shelf: one page at a time stays open
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val to = request.url.host?.takeIf { it.endsWith(suffix) }?.removeSuffix(suffix) ?: return false
+                if (to == id) return false
+                if (ArcadePack.table(id) && ArcadePack.table(to) && File(HtmlGames.dir(this@HtmlGameActivity, to), "index.html").isFile) {
+                    startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("room", id == ROOM))
+                    finish(); runCatching { @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
+                }
+                return true
+            }
             // frames of the game are taken for its cover: right after it is added it plays itself for a few seconds, later while it is played
             override fun onPageFinished(view: WebView, url: String?) {
                 if (runner != null || isFinishing) return
@@ -324,7 +334,14 @@ class HtmlGameActivity : Activity() {
     override fun onDestroy() { runner?.stop(save = true); runner = null; link?.close(); link = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { finish() }
+    override fun onBackPressed() {
+        // a game taken off the shelf goes back to the games room
+        val id = intent.getStringExtra("id")
+        if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", "from=${id.removePrefix("arc")}"))
+        finish()
+    }
+
+    private companion object { const val ROOM = "arcsalon" }
 }
 
 /** The Arcade pack (extras/packs/arcade.zip, built by scripts/arcadepack.py): small web games, one folder each, shown with the web games
@@ -335,7 +352,7 @@ internal object ArcadePack {
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
     fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
-    private val TABLES = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "lastspoon", "yasak", "tepsi", "yumurcak", "oba")
+    private val TABLES = listOf("salon", "tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "lastspoon", "yasak", "tepsi", "yumurcak", "oba")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }
