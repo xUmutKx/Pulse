@@ -90,7 +90,7 @@ class TekulasLiveTest {
         until("DENEME HATTI"); rule.onAllNodes(hasText("DENEME HATTI", substring = true))[0].performTouchInput { click() }
         until("2 araç canlı"); println("LIVE 1 ${words()}"); assertTrue("1 canlı değil" in words()); shot("1-canli")
         // the refresh button stands left of the close button: a tap asks again, held down the line's page opens
-        val y = rule.onAllNodes(hasText("DENEME HATTI", substring = true))[0].fetchSemanticsNode().boundsInRoot.center.y; val at = androidx.compose.ui.geometry.Offset(664f, y)
+        val y = rule.onAllNodes(hasText("DENEME HATTI", substring = true), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot.center.y; val at = androidx.compose.ui.geometry.Offset(664f, y)
         val n0 = asks.get(); Thread.sleep(2_500); rule.onAllNodes(isRoot())[0].performTouchInput { click(at) }; repeat(20) { step() }; println("LIVE tap $n0 -> ${asks.get()}"); assertTrue(asks.get() > n0); assertNull(shadowOf(rule.activity).nextStartedActivity)
         rule.onAllNodes(isRoot())[0].performTouchInput { longClick(at) }; repeat(5) { step() }; val i = shadowOf(rule.activity).nextStartedActivity; println("LIVE held ${i?.data}"); assertEquals("https://www.tekulas.com.tr/ulasim/7/", i?.data.toString())
         mode = "old"; until("Canlı değil"); println("LIVE 2 ${words()}"); assertTrue("daha yenisini göndermiyor" in words()); assertFalse("araç canlı" in words()); shot("2-eski")
