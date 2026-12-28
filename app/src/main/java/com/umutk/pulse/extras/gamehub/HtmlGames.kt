@@ -367,7 +367,7 @@ class HtmlGameActivity : Activity() {
         web?.postDelayed({ leave() }, 600)
     }
 
-    private companion object { const val ROOM = "arcsalon"; val TABLE = Regex("oda=[A-Z0-9]{8}&ad=[A-Za-z0-9%._~!*'()-]{0,200}(&gizli=1)?(&ev=[1-8])?") }
+    private companion object { const val ROOM = "arcsalon"; val TABLE = Regex("oda=[A-Z0-9]{8}&ad=[A-Za-z0-9%._~!*'()-]{0,200}(&dog=1)?(&k=[0-9a-f]{64})?(&ev=[1-8])?(&al=[0-9a-f.]{0,220})?") }
 }
 
 /** The Arcade pack (extras/packs/arcade.zip, built by scripts/arcadepack.py): small web games, one folder each, shown with the web games

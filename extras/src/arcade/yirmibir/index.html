@@ -66,6 +66,7 @@ function words(){const c=S.phase==='act'?S.turn:-1,bet=Link.on&&S.phase==='put'?
   const d=spot(P());tot('d',hidden()?S.dealer.slice(0,1):S.dealer,{x:d.x+(P()>3?T.tall?2.6:3.3:T.tall?3.4:3.6),z:d.z},false);
   for(const[k,i]of IT)i.hot=0;if(c>=0)for(const k of Rules.hand(S).cards)card(k).hot=.4;
   const ld=S.score.reduce((b,v,j)=>j&&v>S.score[b]?j:b,P()>1?1:0);Kit.hud([...(P()>3?[[S.score[0],name(0)],[S.score[ld],name(ld)]]:S.score.map((v,j)=>[v,name(j)])),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
+T.whose=()=>!S?-1:S.phase==='act'?S.turn:S.phase!=='put'?-1:Link.on?Rules.bets(S):0;
 const save=()=>{Kit.keep.g=S;Kit.save()},coin=n=>'<svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.8">'+Array.from({length:n/2},(_,i)=>'<ellipse cx="13" cy="'+(17-i*5.2)+'" rx="10" ry="3.6" fill="#ffd896" stroke="#5a3008"/>').join('')+'</svg>';
 const ICO={card:'M8 3h10v14H8zM5 7v14h10M13 7v6M10 10h6',stay:'M8 13V6a1.6 1.6 0 0 1 3 0v5V4.500a1.600 1.600 0 0 1 3 0V11V6a1.600 1.600 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7-.8-1.500 1.200-3 2.400-1.600z',split:'M12 21v-8M12 13L6 4M12 13l6-9M6 9V4h5M18 9V4h-5'},WORD={card:t('Card','Kart'),stay:t('Stay','Dur'),twice:'×2',split:t('Split','Böl')};
 const say2=(j,m)=>T.speak(CH(j),WORD[m]);
