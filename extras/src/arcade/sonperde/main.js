@@ -33,5 +33,5 @@ function loop(now){raf=requestAnimationFrame(loop);const raw=Math.min(.25,(now-l
  if(!still&&raw<.2){frames++;if(raw>.021)slow++;if(frames>=150){if(slow>85&&quality>.55){quality-=.12;resize()}frames=slow=0}}}
 G.onrestore=()=>{D.bake();if(L)D.stage()};
 liteSets();loadSave();A.set('sound',!!OPT.sound);A.set('music',!!OPT.music);
-if(G.init(cv)){D.bake();resize();UI.toTitle();requestAnimationFrame(loop)}
+if(G.init(cv))FONT_OK.then(()=>{D.bake();resize();UI.toTitle();requestAnimationFrame(loop)});
 else{veil.hidden=false;veil.innerHTML='<div class="pan w1"><p>'+t('This phone’s web view has no WebGL 2.','Bu telefonun web görünümünde WebGL 2 yok.')+'</p></div>'}

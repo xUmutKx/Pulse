@@ -1,5 +1,5 @@
 /* plays whole nights without a page: walks to the way out, fights what it meets, opens what it can. node bot.js [nights] [skill 0..1] */
-const load=require('./node.js');const ctx=load(['base.js','data.js','level.js','fight.js','foes.js','story.js','game.js']);const X=ctx.X;
+const load=require('./node.js');const ctx=load(['base.js','data.js','level.js','fight.js','law.js','foes.js','story.js','game.js']);const X=ctx.X;
 const props={a:['f',44,48],b:['f',30,60],c:['w',44,44],e:['h',20,64]};
 ctx.PROPS=props;ctx.ARG=process.argv.slice(2);
 X(`(()=>{for(const id of[...Object.keys(PLACE),'kulis'])SETS_LITE[id]={out:['mahalle','bostan','deniz'].includes(id),props:PROPS,gate:{sandik:'fitil',mahalle:'topuk',hamam:'topuk',carsi:'incelme',bostan:'incelme',deniz:'fitil',saray:'fitil'}[id]||null}})()`);

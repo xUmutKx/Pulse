@@ -41,7 +41,7 @@ const rect=(x,y,w,h,col,pg=7,u0=0,v0=0,u1=1,v1=1)=>v4(x,y,x+w,y,x+w,y+h,x,y+h,u0
 const quad=(a,b,c,d,e,f,g,h,col)=>v4(a,b,c,d,e,f,g,h,0,0,1,1,col,7);
 /* a round light; adds, never covers */
 const glow=(x,y,r,col,ry=r)=>v4(x-r,y-ry,x+r,y-ry,x+r,y+ry,x-r,y+ry,-1,-1,1,1,col,8);
-const ring=(x,y,r,col)=>v4(x-r,y-r,x+r,y-r,x+r,y+r,x-r,y+r,-1,-1,1,1,col,9);
+const ring=(x,y,r,col,k=1)=>v4(x-r,y-r*k,x+r,y-r*k,x+r,y+r*k,x-r,y+r*k,-1,-1,1,1,col,9);
 const line=(x0,y0,x1,y1,w,col)=>{const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2;v4(x0+nx,y0+ny,x1+nx,y1+ny,x1-nx,y1-ny,x0-nx,y0-ny,0,0,1,1,col,7)};
 function present(o){flush();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,Hh);gl.disable(gl.BLEND);gl.useProgram(cprog.p);[[scene.x,'s'],[light.x,'l'],[weaveTex,'w']].forEach(([x,n],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x);gl.uniform1i(cprog.u[n],i)});gl.uniform4f(cprog.u.z,W,Hh,o.weave||1,0);gl.uniform4f(cprog.u.g,o.vig??1.1,o.grey||0,o.flash||0,o.fade??1);gl.uniform3f(cprog.u.tint,...(o.tint||[1,1,1]));gl.uniform2f(cprog.u.of,(cam.x*cam.s/256*(o.weave||1))%1*.0,0);gl.drawArrays(gl.TRIANGLES,0,3)}
 const rgba=(hex,a=1)=>((a*255&255)<<24|(hex&255)<<16|hex&0xff00|hex>>16&255)>>>0;

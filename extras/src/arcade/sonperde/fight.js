@@ -46,7 +46,7 @@ function heroStep(dt){const h=V.h;h.tm+=dt;h.t+=dt;for(const k in IN.p)IN.p[k]-=
   if((free||act||h.st==='guard')&&IN.p.jump>0){if(!h.ground&&IN.y>.55&&h.coyote<=0){IN.take('jump');h.st='slam';h.t=0;h.vx=0;h.vy=-160;A.play('up')}else if(h.ground&&IN.y>.55&&h.on===PLAT){IN.take('jump');h.dropT=.2;h.y+=2}else if(h.coyote>0||h.jumps<1){IN.take('jump');const second=h.coyote<=0;if(second)h.jumps++;h.vy=second?-500:-566;h.coyote=0;h.ground=false;h.jh=1;if(act&&h.t>.05||h.st==='guard')h.st='free';A.play(second?'jump2':'jump');if(second)ringFx(h.x,h.y,'#ffe9a8',26);else dust(h.x,h.y,4)}}
   if(h.jh&&!IN.hold.jump&&h.vy<-200&&h.vy>-560){h.vy*=.5;h.jh=0}if(h.vy>=0)h.jh=0;
   if(h.st==='slam'){h.thin=0;if(h.t>.16)h.vy=880;h.inv=Math.max(h.inv,.05)}
-  if(free||h.st==='guard'){if(ax){if(h.st!=='guard')h.face=ax;h.vx=near(h.vx,ax*run,(h.ground?2600:1700)*dt)}else h.vx=near(h.vx,0,(h.ground?2800:900)*dt)}else if(act){h.vx=near(h.vx,h.ground?0:ax*run*.6,(h.ground?1100:700)*dt)}else if(h.st==='hurt')h.vx=near(h.vx,0,500*dt);
+  if(free||h.st==='guard'){if(ax){if(h.st!=='guard')h.face=ax;h.vx=near(h.vx,ax*run*(LAW.slick?1.08:1)+(h.ground?LAW.drift:0),(h.ground?LAW.slick?1250:2600:1700)*dt)}else h.vx=near(h.vx,h.ground?LAW.drift:0,(h.ground?LAW.slick?620:2800:900)*dt)}else if(act){h.vx=near(h.vx,h.ground?0:ax*run*.6,(h.ground?1100:700)*dt)}else if(h.st==='hurt')h.vx=near(h.vx,0,500*dt);
   if(h.st!=='dodge'){h.vy+=GRAV*(h.vy>0?1.12:1)*dt;if(h.vy>760&&h.st!=='slam')h.vy=760}
   const vx0=h.vx;shift(h,dt);
   /* a hand on the ledge */
@@ -172,6 +172,6 @@ const num=(x,y,n,c,big)=>{if(V.nums.length>26)V.nums.shift();V.nums.push({x,y,n:
 function bitsStep(dt){for(const b of V.bits){b.t-=dt;b.vy+=b.g*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.va)b.a+=b.va*dt;if(b.sp&&b.vy>0&&hard(cell(b.x,b.y+6))){b.vy*=-.35;b.vx*=.6;b.va*=.5;if(Math.abs(b.vy)<40)b.vy=0}}V.bits=V.bits.filter(b=>b.t>0);for(const n of V.nums){n.t-=dt;n.y-=(n.t>.6?90:22)*dt}V.nums=V.nums.filter(n=>n.t>0);for(const m of V.marks)m.t-=dt;V.marks=V.marks.filter(m=>m.t>0)}
 /* ---------- one beat of the play ---------- */
 function beat(dt){V.t+=dt;RUN.time+=dt;if(V.stop>0){V.stop-=dt;dt*=.08}if(V.slow>0){V.slow-=dt;dt*=.35}V.shake=Math.max(0,V.shake-dt*28);V.flash=Math.max(0,V.flash-dt*2.4);V.red=Math.max(0,(V.red||0)-dt);V.shadow=Math.max(0,V.shadow-dt);
-  heroStep(dt);foesStep(dt);shotsStep(dt);zonesStep(dt);petsStep(dt);dropsStep(dt);bitsStep(dt);for(const q of later.splice(0)){q[0]-=dt;q[0]<=0?q[1]():later.push(q)}
+  heroStep(dt);LAW.step(dt);foesStep(dt);shotsStep(dt);zonesStep(dt);petsStep(dt);dropsStep(dt);bitsStep(dt);for(const q of later.splice(0)){q[0]-=dt;q[0]<=0?q[1]():later.push(q)}
   for(const o of L.objs)if(o.loose){o.vy+=900*dt;o.vx=0;const e=o;shift(e,dt);if(o.ground)o.loose=0}}
-function clearStage(){V.foes=[];V.shots=[];V.bits=[];V.drops=[];V.pets=[];V.zones=[];V.nums=[];V.marks=[];V.boss=null;V.end=null;V.stop=V.slow=V.shake=V.flash=V.red=V.shadow=0;later.length=0}
+function clearStage(){V.sky=null;V.roll=0;V.dimK=0;V.dim=0;V.foes=[];V.shots=[];V.bits=[];V.drops=[];V.pets=[];V.zones=[];V.nums=[];V.marks=[];V.boss=null;V.end=null;V.stop=V.slow=V.shake=V.flash=V.red=V.shadow=0;later.length=0}
