@@ -1,7 +1,7 @@
 /* The guide our own games share: it teaches a game while it is being played. A step puts a ring on the real button, says one thing beside it and waits until that thing is done.
    It is shown once, can be left at any time, and is opened again from the pause page. What was seen is kept under <game>.guide. Needs nothing; Guide.kit() ties it to a game made with _g3.js. */
-const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e,doc=document,mk=(c,p=doc.body)=>{const e=doc.createElement('div');e.className=c;p.append(e);return e};
-  let C={id:'game',look:{},hold(){},quiet(){return false}},M={v:1,seen:{}},on=null,box=null,dim=null,ring=[],tm=0,was='';
+const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>(C.tr?C.tr():TR)?r:e,doc=document,mk=(c,p=doc.body)=>{const e=doc.createElement('div');e.className=c;p.append(e);return e};
+  let want=false,C={id:'game',look:{},hold(){},quiet(){return false}},M={v:1,seen:{}},on=null,box=null,dim=null,ring=[],tm=0,was='';
   const save=()=>{try{localStorage.setItem(C.id+'.guide',JSON.stringify(M))}catch(e){}};
   const CSS=`#gd-dim{position:fixed;inset:0;width:100%;height:100%;z-index:var(--gd-z);pointer-events:none}#gd-dim.k path{pointer-events:fill}
 .gd-r{position:fixed;z-index:var(--gd-z);pointer-events:none;border:3px solid var(--gd-a);border-radius:var(--gd-r);animation:gdr 1.1s ease-in-out infinite}@keyframes gdr{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--gd-a) 34%,transparent)}}
@@ -54,9 +54,11 @@ const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr
     get touch(){return C.touch?C.touch():matchMedia('(pointer:coarse)').matches||'ontouchstart'in window},
     push(h,p,o={}){let n=0,q=0;const T=G.touch;return{h,p:p+(T?'':' ('+(o.keys||'W A S D')+')'),block:0,hold:0,at:()=>T?{x:26,y:innerHeight-176,w:120,h:120}:null,drag:T?{x:o.dx||0,y:o.dy??-46}:null,side:'top',until:()=>{const m=performance.now(),[x,y]=o.read();if(q&&Math.hypot(x,y)>.35)n+=m-q;q=m;return n>(o.ms||600)},...o}},
     hit(sel,h,p,o={}){let hit=0,f,g;const on=e=>e.target.closest&&e.target.closest(sel);return{h,p:p+(G.touch||!o.key?'':' ('+o.key+')'),block:0,hold:0,at:sel,until:()=>hit||o.done&&o.done(),before(){f=e=>{if(on(e))hit=1};g=e=>{if((o.codes||[]).includes(e.code))hit=1};addEventListener('pointerdown',f,true);addEventListener('keydown',g)},after(){removeEventListener('pointerdown',f,true);removeEventListener('keydown',g)},...o}},
+    /** For a game that draws its own pages: the button there calls this and goes back to the game. */
+    again(){want=true},
     stop(){G.running=false;if(on&&on.end)on.end('out')},place:()=>place(1),
     /** For a game of the kit. [o.first](mode) gives its steps, [o.look] over the colours of the kit; they run at the first game, and again from the pause and the title page. */
-    kit(o){const c=Kit.cfg,go=Kit.go,ps=Kit.pause,ti=Kit.title,name=t('How to play','Nasıl oynanır');let want=false,mode=0;G.init({id:c.id,look:{bg:'#14161be8',accent:c.accent||'#ffb84a',on:c.dark||'#1a1206',ink:c.ink||'#fff',font:c.font,z:4,...(o.look||{})},tap(){Kit.wake()},hold(v){if(o.live)return;Kit.on=!v;Kit.stick.x=Kit.stick.y=0;Kit.b={};if(Kit.stir)Kit.stir()},...(o.set||{})});
+    kit(o){const c=Kit.cfg,go=Kit.go,ps=Kit.pause,ti=Kit.title,name=t('How to play','Nasıl oynanır');let mode=0;G.init({id:c.id,look:{bg:'#14161be8',accent:c.accent||'#ffb84a',on:c.dark||'#1a1206',ink:c.ink||'#fff',font:c.font,z:4,...(o.look||{})},tap(){Kit.wake()},hold(v){if(o.live)return;Kit.on=!v;Kit.stick.x=Kit.stick.y=0;Kit.b={};if(Kit.stir)Kit.stir()},...(o.set||{})});
       const run=()=>{want=false;if(G.running)return;const l=o.first(mode);if(!l||!l.length)return;setTimeout(()=>G.play(l,{key:o.key?o.key(mode):'first'}).then(r=>{if(o.end)o.end(r)}),o.wait??350)};
       const st=c.start;c.start=function(v){mode=v;return st.apply(c,arguments)};
       Kit.go=function(){go.call(Kit);if(want||!M.seen[o.key?o.key(mode):'first'])run()};
@@ -66,8 +68,8 @@ const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr
       if(o.later)setInterval(()=>{if(!Kit.on||on||G.running||!M.seen[o.key?o.key(mode):'first'])return;for(const q of o.later)if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},300);
       if(!$('veil').hidden)put(()=>{want=true;const b=doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()});return G},
     /** For a game with its own page: [o.when]() says that it can be shown, [o.first]() gives the steps, [o.later] as in kit, [o.menu] lists where the button to see it again goes: {in: a box on a page, cls, tag, go: what to press to be back in the game}. */
-    page(o){const key=()=>o.key?o.key():'first',name=t('How to play','Nasıl oynanır');let want=false,since=0,at='';G.init({off:()=>{try{return!(o.shown||o.when)()}catch(e){return true}},...o});
-      setInterval(()=>{for(const m of o.menu||[]){const b=typeof m.in==='function'?m.in():doc.querySelector(m.in);if(!b||b.querySelector('.gd-how'))continue;const e=doc.createElement(m.tag||'button');e.className='gd-how '+(m.cls||'');e.textContent=name;if(m.css)e.style.cssText=m.css;e.addEventListener('click',v=>{v.stopPropagation();want=true;const g=m.go&&doc.querySelector(m.go);if(g)g.click()});m.first?b.prepend(e):b.append(e)}
+    page(o){const key=()=>o.key?o.key():'first',name=()=>t('How to play','Nasıl oynanır');let since=0,at='';G.init({off:()=>{try{return!(o.shown||o.when)()}catch(e){return true}},...o});
+      setInterval(()=>{for(const m of o.menu||[]){const b=typeof m.in==='function'?m.in():doc.querySelector(m.in);if(!b||b.querySelector('.gd-how'))continue;const e=doc.createElement(m.tag||'button');e.className='gd-how '+(m.cls||'');e.textContent=name();if(m.css)e.style.cssText=m.css;e.addEventListener('click',v=>{v.stopPropagation();want=true;const g=m.go&&doc.querySelector(m.go);if(g)g.click()});m.first?b.prepend(e):b.append(e)}
         let ok;try{ok=o.when()}catch(e){}if(!ok){since=0;if(G.running&&o.leave&&o.leave())G.stop();return}if(G.running&&at!==key()){G.stop();return}if(on||G.running)return;if(!since){since=performance.now();return}if(performance.now()-since<(o.wait??300))return;
         if(want||!M.seen[key()]){want=false;const l=o.first();at=key();if(l&&l.length)G.play(l,{key:at});else G.mark(key());return}
         for(const q of o.later||[])if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},250);return G}};
