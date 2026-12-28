@@ -104,7 +104,7 @@ function paintInto(g,n,S){const R=rng(n.length*97+n.charCodeAt(0));g.save();g.sc
   g.strokeStyle='rgba(30,5,20,.3)';g.lineWidth=.7;for(let x=-24;x<48;x+=3.2){g.beginPath();g.moveTo(x+24+R(),48);g.lineTo(x+48+R(),24+R()*4);g.stroke()}for(let i=0;i<60;i++){g.fillStyle=R()<.5?'rgba(0,0,0,.18)':'rgba(255,255,255,.22)';g.fillRect(R()*48,R()*48,.8,.8)}
   g.translate(1.1,1.3);g.strokeStyle='rgba(255,252,230,.55)';g.lineWidth=1;g.stroke(p);g.restore();g.strokeStyle=INK;g.lineWidth=1.1;g.stroke(p)}
  g.restore()}
-function paintIcon(n){if(!PAINTED[n]){const[c,g]=cvs(104);paintInto(g,n,104);PAINTED[n]=c.toDataURL()}return PAINTED[n]}
+function paintIcon(n){if(!PAINTED[n]){const[c,g]=cvs(104);paintInto(g,n,104);Pics.set('i-'+n,c);PAINTED[n]=Pics.of('i-'+n)}return PAINTED[n]}
 
 // ---------------- our own letters, cut with a broad pen: width|x,y x,y;...
 const GLYPH={A:'7|0,10 3.500,0 7,10;1.500,6.500 5.500,6.500',B:'6|0,10 0,0 4,0 5.500,1.300 5.500,3.500 4,4.800 0,4.800;4,4.800 6,6.300 6,8.600 4.500,10 0,10',C:'6|6,1.500 4.200,0 2,0 0,2.500 0,7.500 2,10 4.200,10 6,8.500',D:'6.500|0,0 0,10 3.500,10 6.500,7 6.500,3 3.500,0 0,0',E:'5.500|5.500,0 0,0 0,10 5.500,10;0,4.800 4,4.800',F:'5.500|5.500,0 0,0 0,10;0,4.800 4,4.800',G:'6.500|6,1.500 4.200,0 2,0 0,2.500 0,7.500 2,10 4.500,10 6.500,8.500 6.500,5.500 4,5.500',H:'6|0,0 0,10;6,0 6,10;0,5 6,5',I:'1.400|.7,0 .7,10',J:'4.500|4.500,0 4.500,8 3,10 1,10 0,8.500',K:'6|0,0 0,10;5.500,0 0,5.500;2,4 6,10',L:'5|0,0 0,10 5,10',M:'8|0,10 .5,0 4,6.500 7.500,0 8,10',N:'6.500|0,10 0,0 6.500,10 6.500,0',O:'7|2.200,0 4.800,0 7,2.800 7,7.200 4.800,10 2.200,10 0,7.200 0,2.800 2.200,0',P:'5.500|0,10 0,0 4,0 5.500,1.500 5.500,4 4,5.500 0,5.500',Q:'7|2.200,0 4.800,0 7,2.800 7,7.200 4.800,10 2.200,10 0,7.200 0,2.800 2.200,0;4,7 7.500,11',R:'6|0,10 0,0 4,0 5.500,1.500 5.500,4 4,5.500 0,5.500;2.500,5.500 6,10',S:'5.500|5.500,1.300 4,0 1.500,0 0,1.500 0,3.500 1.500,4.800 4,5.300 5.500,6.700 5.500,8.600 4,10 1.500,10 0,8.700',T:'6|0,0 6,0;3,0 3,10',U:'6|0,0 0,7.500 2,10 4,10 6,7.500 6,0',V:'6.500|0,0 3.200,10 6.500,0',W:'9|0,0 2.200,10 4.500,3 6.800,10 9,0',X:'6|0,0 6,10;6,0 0,10',Y:'6|0,0 3,5 6,0;3,5 3,10',Z:'6|0,0 6,0 0,10 6,10',
@@ -137,12 +137,12 @@ function face(model,col){if(FACE[model])return FACE[model];if(!gl)return'';const
  const q=g.createRadialGradient(96,84,60,96,96,140);q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(1,'rgba(10,0,14,.85)');g.fillStyle=q;g.fillRect(0,0,192,192);
  const R=rng(model.length*13);g.strokeStyle='rgba(20,0,20,.16)';g.lineWidth=1;for(let x=-192;x<192;x+=5){g.beginPath();g.moveTo(x+192,192);g.lineTo(x+192+90,192-90-R()*30);g.stroke()}
  Object.assign(Cam,{eye:keep.eye,r:keep.r,u:keep.u,f:keep.f,tx:keep.tx,tz:keep.tz});Cam.vp.set(keep.vp);Glx.pal=pal;Lights.length=0;Lights.push(...lights);G.frameDue=true;
- return FACE[model]=c.toDataURL()}
+ Pics.set('f-'+model,c);return FACE[model]=Pics.of('f-'+model)}
 const FACEOF={X:{alk:['alk','#c01830'],serp:['abra','#0a8a6a'],yelb:['yelb','#7a4ab0'],gate:['gate','#3a50c0']},Y:{serp:['yutpa','#0a6a8a']}};
 
 // ---------------- hand it all to the page
-function artInit(){const st=document.documentElement.style,set=(k,c)=>st.setProperty(k,`url(${c.toDataURL()})`);
- set('--leather',leatherTex('#3a1622',3));set('--paper',paperTex(5));set('--wood',woodTex());set('--fWood',frameWood());set('--fPaper',framePaper());set('--plank',framePlank('#6a3a1c',12));set('--plankRed',framePlank('#96202e',14));
- const RIM=['#ffe2a0','#b9781e','#5a300a'],IRON=['#e8eefc','#7a86a8','#2c3048'];set('--mAtk',medal('#8a1c2c',RIM,41));set('--mBtn',medal('#3a2030',RIM,42));set('--mDash',medal('#1c3a48',IRON,43));set('--mNara',medal('#4a1c58',RIM,44));
- set('--bar',barFrame());set('--blood',liquid('#ff5a5a','#8a0c24',51));set('--shieldfill',liquid('#ffeaa0','#c88a1a',52));set('--bossfill',liquid('#ff9a40','#a01428',53));set('--band',kilimBand());
+function artInit(){const st=document.documentElement.style,set=(k,make)=>st.setProperty(k,`url(${Pics.file(k.slice(2),make)})`);
+ set('--leather',()=>leatherTex('#3a1622',3));set('--paper',()=>paperTex(5));set('--wood',()=>woodTex());set('--fWood',()=>frameWood());set('--fPaper',()=>framePaper());set('--plank',()=>framePlank('#6a3a1c',12));set('--plankRed',()=>framePlank('#96202e',14));
+ const RIM=['#ffe2a0','#b9781e','#5a300a'],IRON=['#e8eefc','#7a86a8','#2c3048'];set('--mAtk',()=>medal('#8a1c2c',RIM,41));set('--mBtn',()=>medal('#3a2030',RIM,42));set('--mDash',()=>medal('#1c3a48',IRON,43));set('--mNara',()=>medal('#4a1c58',RIM,44));
+ set('--bar',()=>barFrame());set('--blood',()=>liquid('#ff5a5a','#8a0c24',51));set('--shieldfill',()=>liquid('#ffeaa0','#c88a1a',52));set('--bossfill',()=>liquid('#ff9a40','#a01428',53));set('--band',()=>kilimBand());
  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="10" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#ffe0a0"/><stop offset="1" stop-color="#e8943a"/></linearGradient></defs></svg>')}

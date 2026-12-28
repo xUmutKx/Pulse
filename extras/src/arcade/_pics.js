@@ -7,9 +7,14 @@ var Pics=(()=>{
   const id=k=>String(k).replace(/[^\w-]/g,'-');
   const file=(name,paint)=>{if(bake)bake[name]=paint().toDataURL('image/webp',window.__bakeQ||.92);else{const i=new Image();i.onerror=()=>document.documentElement.classList.add('noart');i.src='art/'+name+'.webp'}return'art/'+name+'.webp'};
   const of=k=>BLANK+'#pic~'+id(k)+'~';
+  // a rule written for img holds for the canvas that takes its place (same weight, right after the rule)
+  const IMG=/(^|[\s>+~,(])img(?![\w-])/g;
+  const walk=g=>{let l;try{l=g.cssRules}catch(e){return}for(let i=0;i<l.length;i++){const r=l[i];if(r.cssRules&&!r.selectorText){walk(r);continue}const s=r.selectorText;IMG.lastIndex=0;if(!s||!IMG.test(s)||s.includes('.picimg'))continue;
+    try{g.insertRule(s.replace(IMG,'$1canvas:where(.picimg)')+r.cssText.slice(r.cssText.indexOf('{')),++i)}catch(e){}}};
+  const mirror=()=>{for(const s of document.styleSheets)if(!s.picDone){s.picDone=1;walk(s)}};
   function lay(el){
     const img=el.tagName==='IMG',m=RE.exec(el.getAttribute(img?'src':'style')||'');
-    if(img){const c=m&&live.get(m[1]);if(!c)return;const n=document.createElement('canvas');for(const a of el.attributes)if(!/^(src|alt|width|height)$/.test(a.name))n.setAttribute(a.name,a.value);
+    if(img){const c=m&&live.get(m[1]);if(!c)return;mirror();const n=document.createElement('canvas');for(const a of el.attributes)if(!/^(src|alt|width|height)$/.test(a.name))n.setAttribute(a.name,a.value);
       n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);for(const d of['width','height'])if(el.hasAttribute(d))n.style[d]=el.getAttribute(d)+'px';n.classList.add('picimg');el.replaceWith(n);return}
     let n=el.querySelector(':scope>canvas.pic');const c=m&&live.get(m[1]);if(!c){if(n)n.remove();return}
     if(!n){n=document.createElement('canvas');n.className='pic';n.setAttribute('aria-hidden','true');el.appendChild(n);const s=getComputedStyle(el);
@@ -17,7 +22,9 @@ var Pics=(()=>{
     if(n.of===c&&n.v===c.v)return;n.of=c;n.v=c.v;n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0)}
   const scan=e=>{if(e.matches&&e.matches(ALL))lay(e);if(e.querySelectorAll)e.querySelectorAll(ALL).forEach(lay)};
   const set=(k,c)=>{k=id(k);c.v=(c.v||0)+1;live.set(k,c);document.querySelectorAll('[style*="#pic~'+k+'~"],img[src*="#pic~'+k+'~"]').forEach(lay)};
-  const css=document.createElement('style');css.textContent='canvas.pic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;margin:0;padding:0}';
+  const css=document.createElement('style');css.textContent='canvas.pic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;margin:0;padding:0}'
+    // a picture that did not come still leaves panels and buttons to be seen and pressed
+    +'.noart button,.noart .btn{background:#2c3a66!important;color:#fff!important;border-style:solid!important;border-color:#c9a35a!important}.noart .p,.noart .pap,.noart .card,.noart .box{background:#1b1f33!important;color:#fff!important;border-color:#c9a35a!important}';
   (document.head||document.documentElement).appendChild(css);
   new MutationObserver(l=>{for(const m of l){if(m.type==='childList')m.addedNodes.forEach(n=>n.nodeType===1&&scan(n));else lay(m.target)}}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style','src']});
   return{file,of,set,has:k=>live.has(id(k)),baking:!!bake}})();
