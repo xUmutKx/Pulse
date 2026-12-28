@@ -2,12 +2,12 @@
 /* The Ember Crown: the same fight, live. One runs with the stick, strikes, rolls and casts from behind the shoulder;
    friends and foes think with the same head as on the board, only on a clock of their own. The rules, dice and wounds are those of rules.js. */
 let A=null;
-const BEAT=3,LONG=6,HARDS=[[3.4,.22],[4,.27],[4.6,.36]];let HARD=HARDS[1];// how much more of them there is here, and how much less each blow does
+const BEAT=3,LONG=7.5,HARDS=[[3.4,.22],[4,.26],[4.2,.29]];let HARD=HARDS[1];// how much more of them there is here, and how much less each blow does
 const PAD=[[150,150,82],[62,168,62],[78,92,58],[146,72,58],[10,112,54],[24,42,54],[92,20,54]];// main, roll, then the skills: x, y, size
 function beginAct(){const S=B.S,h=S.u.filter(u=>u.hero&&!u.side),me=h.find(u=>u.who==='sen')||h[0];
   A={me,live:1,t:0,rt:LONG,q:[],shots:[],lock:null,page:0,hk:'',pk:'',stop:0,slow:0,over:0,cam:0,at:u=>{const v=UV(u),o=(u.z-1)/2;return[wx(v.x+o),wz(v.y+o)]}};
   S.round=1;S.mild=.3;HARD=HARDS[S.lv];for(const u of S.u){const v=UV(u);u.react=0;u.act=u.bon=1;u.mv=u.spd;v.cd={};v.beat=BEAT*(.4+Math.random()*.6);v.rest=u.side?.8+Math.random()*1.4:.4+Math.random()*.6;v.x=u.x;v.y=u.y;v.plan=null;if(!B.o.wavy&&(u.side===1||u.npc)){u.max=u.hp=Math.round(u.max*(u.npc?1.5:u.thing?S.goal==='break'?3.5:1:HARD[0]));v.hp=v.max=u.hp}if(u.hero){u.hit+=5;u.ac+=1}}
-  bot.innerHTML='';hk='';$('stick').hidden=false;$('pad').hidden=false;$('pad').innerHTML='';$('use').className='act';joy.on=0;joy.id=null;joy.dx=joy.dy=0;sh.dist=innerHeight>innerWidth?4.2:3.7;sh.pitch=-.3;boardKey='';B.shape='';remesh();say(titleOf(),2.4);hudAct()}
+  A.boss=S.u.some(u=>u.boss&&u.side===1);bot.innerHTML='';hk='';$('stick').hidden=false;$('pad').hidden=false;$('pad').innerHTML='';$('use').className='act';joy.on=0;joy.id=null;joy.dx=joy.dy=0;sh.dist=innerHeight>innerWidth?4.2:3.7;sh.pitch=-.3;boardKey='';B.shape='';remesh();say(titleOf(),2.4);hudAct()}
 function endAct(){A=null;$('use').className='';$('stick').hidden=true;$('pad').hidden=true;$('pad').innerHTML='';$('use').hidden=true;$('boss').hidden=true;joy.on=0;joy.id=null}
 
 // ---------------------------------------------------------------- where one may stand
@@ -39,7 +39,7 @@ const snd=s=>s.k==='fire'?SND.fire():s.k==='ice'?SND.ice():s.k==='bolt'?SND.bolt
 /** It lands: whoever stepped away from where it was meant to land is not there any more. */
 function deed(u,k,T,x,y,from){if(!A)return;const S=B.S,s=SK[k],v=UV(u);if(u.gone||u.down||S.over||s.item&&!(S.bag[k]>0))return;
   if(T){if(T.gone)return;const q=A.at(T);if(u.side!==T.side){if((s.r||1)<2&&!s.rush?apart(u,T)>(u.side?1.75:2.1):s.r>1&&!s.rush&&from&&Math.hypot(q[0]-from[0],q[1]-from[1])>(u.side?.75+T.z*.1:9)){float(T,t('dodged','kaçtı'),'#c8d8e8',14);SND.miss();return}if(T.roll){float(T,t('dodged','kaçtı'),'#c8d8e8',14);SND.miss();return}}x=T.x;y=T.y}
-  const E=[];u.act=u.bon=1;u.cd={};u.mv=4;const basic=k===u.sk[0],soft=u.soft;if(u.hero)u.soft=u===A.me?basic?.55:1.15:.85;else if(u.side)u.soft=soft*HARD[1];
+  const E=[];u.act=u.bon=1;u.cd={};u.mv=4;const basic=k===u.sk[0],soft=u.soft;if(u.hero)u.soft=u===A.me?basic?.55:1.15:.85;else if(u.side)u.soft=soft*HARD[1]*(u.boss?.7:1);
   const ok=first(T,()=>{if((s.r||1)<2&&T&&s.to==='one'&&R0.gap(u,T)>1){const f=[u.x,u.y],n=R0.landing?0:0;void n;const a=Math.sign(T.x-u.x),b=Math.sign(T.y-u.y);u.x=T.x-a;u.y=T.y-b;E.push(...R0.use(S,u,k,x,y));if(u.x===T.x-a&&u.y===T.y-b){u.x=f[0];u.y=f[1]}return true}E.push(...R0.use(S,u,k,x,y));return true});void ok;u.soft=soft;u.cd={};u.react=0;
   if(!(s.to==='one'&&s.r>1&&!s.rush))snd(s);if(!basic&&u.hero)say(uname(u)+': '+L(s.n),1);showAct(E)}
 
@@ -66,7 +66,7 @@ function showAct(E){const S=B.S;for(let i=0;i<E.length;i++){const e=E[i],u=e.u!=
     case'rise':if(v){v.hp=e.hp;float(u,t('rises!','dirildi!'),'#ffc040')}break;
     case'die':if(v){SND.die();v.wind=v.plan=null;v.end=.001;B.V.tl=B.V.tl.filter(q=>q.by!=='w'+u.id)}break;
     case'out':if(v){float(u,t('safe','kurtuldu'),'#80f0a0');v.gone=1}break;
-    case'new':{const n=UV(u);n.show=0;n.grow=1;n.x=u.x;n.y=u.y;n.cd={};n.beat=BEAT;n.rest=.9;u.react=0;u.act=u.bon=1;u.mv=u.spd;u.wait=0;if(u.side===1&&!B.o.wavy){u.max=u.hp=Math.round(u.max*HARD[0]*.8)}n.hp=n.max=u.hp;SND.dark();boom(wx(u.x),.1,wz(u.y),0x9060c0,12,{vy:2.5,g:2});break}
+    case'new':{const n=UV(u);n.show=0;n.grow=1;n.x=u.x;n.y=u.y;n.cd={};n.beat=BEAT;n.rest=.9;u.react=0;u.act=u.bon=1;u.mv=u.spd;u.wait=0;if(u.side===1&&!B.o.wavy){u.max=u.hp=Math.round(u.max*HARD[0]*(A.boss?.42:.75))}n.hp=n.max=u.hp;SND.dark();boom(wx(u.x),.1,wz(u.y),0x9060c0,12,{vy:2.5,g:2});break}
     case'phase':if(u){say(uname(u)+t(' grows fiercer!',' daha da hırçınlaştı!'),1.8);SND.dark();view.shake=1}break;
     case'say':if(u)say(uname(u)+': “'+L(e.t)+'”',2.8);break;
     case'cell':B.V.c[e.y*S.w+e.x]=e.c;A.dirty=1;if(e.door)SND.lever();if(e.crack)SND.ice();break;
@@ -120,9 +120,9 @@ function stepAct(dt){if(A.stop>0){A.stop-=dt;return}const S=B.S;if(A.slow>0){A.s
   const E=[];A.rt-=dt;if(A.rt<=0&&!S.over){A.rt=LONG;S.round++;R0.round(S,E)}if(E.length){showAct(E);if(!A)return}
   for(const q of A.q)q.t-=dt;const due=A.q.filter(q=>q.t<=0);A.q=A.q.filter(q=>q.t>0);for(const q of due){q.f();if(!A)return}
   // where one has only to get away, more keep coming
-  if(/reach|steal|rescue|free/.test(S.goal)&&!S.over&&A.t>(A.late||12)){A.late=A.t+13;const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.boss&&u.z<2);if(l.length&&l.filter(u=>!u.gone).length<7)come(l,2)}
+  if(/reach|steal|rescue|free/.test(S.goal)&&!S.over&&(A.came||0)<4&&A.t>(A.late||12)){A.late=A.t+15;const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.boss&&u.z<2);if(l.length&&l.filter(u=>!u.gone).length<7){A.came=(A.came||0)+1;come(l,2)}}
   // when few are left, those who heard the noise come running, once
-  if(!A.more&&S.goal==='kill'&&!S.over&&!B.o.wavy&&A.t>8){const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.pet),up=l.filter(u=>!u.gone);if(up.length<=l.length*.4){A.more=1;const old=l.filter(u=>u.gone&&!u.boss&&u.z<2&&R0.F[u.kind].sk.length),L0=[];void L0;if(old.length>1)come(old,Math.ceil(l.length*.55))}}
+  if((A.more||0)<(S.tier>1?2:1)&&S.goal==='kill'&&!S.over&&!B.o.wavy&&A.t>8+(A.more||0)*22){const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.pet),up=l.filter(u=>!u.gone);if(up.length<=l.length*.4){A.more=(A.more||0)+1;const old=l.filter(u=>u.gone&&!u.boss&&u.z<2&&R0.F[u.kind].sk.length),L0=[];void L0;if(old.length>1)come(old,Math.min(6,Math.ceil(l.length/A.more*(A.more>1?.35:.55))))}}
   if(A.next&&(A.next.t-=dt)<0)A.next=null;
   for(const u of S.u.slice()){const v=UV(u);if(v.end){v.end+=dt/.45;v.fall=Math.min(1,v.end);v.show=1-v.fall*.75;if(v.end>=1){v.end=0;v.gone=1;const p=center(u);boom(p[0],p[1]+.2,p[2],0x8a7a6a,12,{vy:1.4})}continue}
     if(v.grow){v.show=Math.min(1,v.show+dt*3);if(v.show>=1)v.grow=0}if(u.gone||v.gone)continue;
@@ -161,7 +161,7 @@ function hudAct(){if(!A||!B)return;const S=B.S,u=A.me,v=UV(u);
   const all=u.sk.slice(1).concat(u.form?[]:[]),items=R0.BAG.filter(k=>S.bag[k]>0&&k!=='potion'),l=all.concat(items),heal=S.bag.potion>0?'potion':S.bag.grand>0?'grand':null,pages=Math.max(1,Math.ceil(l.length/4));A.page%=pages;const now=l.slice(A.page*4,A.page*4+4),slots=[u.sk[0],'roll',...now];while(slots.length<6)slots.push(null);
   const pk=u.id+slots.join()+pages+heal+(heal?S.bag[heal]:'')+innerWidth;const pad=$('pad');
   if(pk!==A.pk){A.pk=pk;const bt=(p,k,i,c,x='')=>'<button data-p="'+k+'" class="'+c+'" style="left:'+p[0]+'px;top:'+p[1]+'px;width:'+p[2]+'px;height:'+p[2]+'px">'+i+x+'<b hidden></b></button>';
-    pad.innerHTML=slots.map((k,i)=>!k?'':k==='roll'?bt(PAD[1],'roll',svg('step'),'q'):bt(PAD[i],k,skSign(k),i?SK[k].q?'q':'':'main',SK[k].item?'<em>'+S.bag[k]+'</em>':'')).join('')+(heal?bt([176,18,50],heal,skSign(heal),'q','<em>'+S.bag[heal]+'</em>'):'')+(pages>1?bt([196,92,38],'page',svg('next'),''):'')}
+    pad.innerHTML=slots.map((k,i)=>!k?'':k==='roll'?bt(PAD[1],'roll',svg('step'),'q'):bt(PAD[i],k,skSign(k),i?SK[k].q?'q':'':'main',SK[k].item?'<em>'+S.bag[k]+'</em>':'')).join('')+(heal?bt([176,18,50],heal,skSign(heal),'q','<em>'+S.bag[heal]+'</em>'):'')+(pages>1?bt([205,100,36],'page',svg('next'),''):'')}
   for(const q of pad.children){const k=q.dataset.p,c=k==='page'?0:v.cd[k]||0,n=q.lastChild,s=c>.25&&k!==u.sk[0]?c<1?c.toFixed(1):String(Math.ceil(c)):'';if(n._s!==s){n._s=s;n.textContent=s;n.hidden=!s}}
   const g=handNear(),e=$('use');if(g){const k=g.i+g.n;if(e.hidden||e.dataset.k!==k){e.dataset.k=k;e.hidden=false;e.innerHTML=svg(g.i)+'<span>'+g.n+'</span>'}}else if(!e.hidden)e.hidden=true}
 $('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!A||paused)return;e.preventDefault();e.stopPropagation();wake();const k=b.dataset.p;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110);if(k==='roll')rollAway();else if(k==='page'){A.page++;SND.tap()}else{if(k===A.me.sk[0]){A.hold=1;A.hid=e.pointerId}tryDeed(k)}});
