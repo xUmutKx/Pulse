@@ -2,11 +2,11 @@
 /* The Ember Crown: the same fight, live. One runs with the stick, strikes, rolls and casts from behind the shoulder;
    friends and foes think with the same head as on the board, only on a clock of their own. The rules, dice and wounds are those of rules.js. */
 let A=null;
-const BEAT=3,LONG=6;// how long one's turn is, and a round
+const BEAT=3,LONG=6,HARDS=[[3.4,.22],[4,.27],[4.6,.36]];let HARD=HARDS[1];// how much more of them there is here, and how much less each blow does
 const PAD=[[150,150,82],[62,168,62],[78,92,58],[146,72,58],[10,112,54],[24,42,54],[92,20,54]];// main, roll, then the skills: x, y, size
 function beginAct(){const S=B.S,h=S.u.filter(u=>u.hero&&!u.side),me=h.find(u=>u.who==='sen')||h[0];
   A={me,live:1,t:0,rt:LONG,q:[],shots:[],lock:null,page:0,hk:'',pk:'',stop:0,slow:0,over:0,cam:0,at:u=>{const v=UV(u),o=(u.z-1)/2;return[wx(v.x+o),wz(v.y+o)]}};
-  S.round=1;for(const u of S.u){const v=UV(u);u.react=0;u.act=u.bon=1;u.mv=u.spd;v.cd={};v.beat=BEAT*(.4+Math.random()*.6);v.rest=u.side?.8+Math.random()*1.4:.4+Math.random()*.6;v.x=u.x;v.y=u.y;v.plan=null;if(u.side===1&&!u.thing&&!B.o.wavy){u.max=u.hp=Math.round(u.max*(u.boss?2.1:1.75));v.hp=v.max=u.hp}if(u.hero){u.hit+=5;u.ac+=1}}
+  S.round=1;S.mild=.3;HARD=HARDS[S.lv];for(const u of S.u){const v=UV(u);u.react=0;u.act=u.bon=1;u.mv=u.spd;v.cd={};v.beat=BEAT*(.4+Math.random()*.6);v.rest=u.side?.8+Math.random()*1.4:.4+Math.random()*.6;v.x=u.x;v.y=u.y;v.plan=null;if(!B.o.wavy&&(u.side===1||u.npc)){u.max=u.hp=Math.round(u.max*(u.npc?1.5:u.thing?S.goal==='break'?3.5:1:HARD[0]));v.hp=v.max=u.hp}if(u.hero){u.hit+=5;u.ac+=1}}
   bot.innerHTML='';hk='';$('stick').hidden=false;$('pad').hidden=false;$('pad').innerHTML='';$('use').className='act';joy.on=0;joy.id=null;joy.dx=joy.dy=0;sh.dist=innerHeight>innerWidth?4.2:3.7;sh.pitch=-.3;boardKey='';B.shape='';remesh();say(titleOf(),2.4);hudAct()}
 function endAct(){A=null;$('use').className='';$('stick').hidden=true;$('pad').hidden=true;$('pad').innerHTML='';$('use').hidden=true;$('boss').hidden=true;joy.on=0;joy.id=null}
 
@@ -16,8 +16,8 @@ const REAL=(S,u,x,y)=>{if(u.z>1){for(let j=0;j<u.z;j++)for(let i=0;i<u.z;i++)if(
 function glide(u,v,dx,dy){const S=B.S,x=v.x,y=v.y;if(!REAL(S,u,x,y)){const f=R0.solid(S,Math.round(x),Math.round(y),u)?R0.spot(S,u,Math.round(x),Math.round(y)):[Math.round(x),Math.round(y)];if(f){v.x+=(f[0]-x)*.3;v.y+=(f[1]-y)*.3}}
   else if(REAL(S,u,x+dx,y+dy)){v.x+=dx;v.y+=dy}else if(REAL(S,u,x+dx,y))v.x+=dx;else if(REAL(S,u,x,y+dy))v.y+=dy;settle(u,v);return Math.hypot(v.x-x,v.y-y)}
 /** The square one stands on now, and what lies there. */
-function settle(u,v){const x=Math.round(v.x),y=Math.round(v.y);if(x===u.x&&y===u.y)return;u.x=x;u.y=y;if(u.roll)return;const E=[];u.mv=1;R0.tread(B.S,u,E);if(E.length){R0.done(B.S,E);showAct(E)}}
-const pace=u=>(u.st.stun||u.st.root||u.down||u.gone?0:(2.1+u.spd*.24)*(u.st.slow?.55:1)*(u.st.haste?1.3:1)*(R0.at(B.S,u.x,u.y)===','&&!u.fly?.65:1));
+function settle(u,v){const x=Math.round(v.x),y=Math.round(v.y);if(x===u.x&&y===u.y)return;u.x=x;u.y=y;if(u.roll||v.hot>A.t)return;const E=[];u.mv=1;R0.tread(B.S,u,E);if(E.length){v.hot=A.t+1.4;R0.done(B.S,E);showAct(E)}}
+const pace=u=>(u.st.stun||u.st.root||u.down||u.gone?0:(2.1+u.spd*.24)*(u.st.slow?.55:1)*(u.npc?.5:1)*(u.st.haste?1.3:1)*(R0.at(B.S,u.x,u.y)===','&&!u.fly?.65:1));
 const apart=(a,b)=>{const p=A.at(a),q=A.at(b);return Math.hypot(p[0]-q[0],p[1]-q[1])-(a.z+b.z)/2+1};
 const look2=(u,v,T)=>{const p=A.at(u),q=T.z?A.at(T):[wx(T.x),wz(T.y)];if(p[0]!==q[0]||p[1]!==q[1])v.want=Math.atan2(q[0]-p[0],q[1]-p[1])};
 /** Does [f] while [T] counts as the one who stands on its square. */
@@ -39,7 +39,7 @@ const snd=s=>s.k==='fire'?SND.fire():s.k==='ice'?SND.ice():s.k==='bolt'?SND.bolt
 /** It lands: whoever stepped away from where it was meant to land is not there any more. */
 function deed(u,k,T,x,y,from){if(!A)return;const S=B.S,s=SK[k],v=UV(u);if(u.gone||u.down||S.over||s.item&&!(S.bag[k]>0))return;
   if(T){if(T.gone)return;const q=A.at(T);if(u.side!==T.side){if((s.r||1)<2&&!s.rush?apart(u,T)>(u.side?1.75:2.1):s.r>1&&!s.rush&&from&&Math.hypot(q[0]-from[0],q[1]-from[1])>(u.side?.75+T.z*.1:9)){float(T,t('dodged','kaçtı'),'#c8d8e8',14);SND.miss();return}if(T.roll){float(T,t('dodged','kaçtı'),'#c8d8e8',14);SND.miss();return}}x=T.x;y=T.y}
-  const E=[];u.act=u.bon=1;u.cd={};u.mv=4;const basic=k===u.sk[0],soft=u.soft;if(u.hero)u.soft=u===A.me?basic?.55:1.15:.85;else if(u.side)u.soft=soft*.8;
+  const E=[];u.act=u.bon=1;u.cd={};u.mv=4;const basic=k===u.sk[0],soft=u.soft;if(u.hero)u.soft=u===A.me?basic?.55:1.15:.85;else if(u.side)u.soft=soft*HARD[1];
   const ok=first(T,()=>{if((s.r||1)<2&&T&&s.to==='one'&&R0.gap(u,T)>1){const f=[u.x,u.y],n=R0.landing?0:0;void n;const a=Math.sign(T.x-u.x),b=Math.sign(T.y-u.y);u.x=T.x-a;u.y=T.y-b;E.push(...R0.use(S,u,k,x,y));if(u.x===T.x-a&&u.y===T.y-b){u.x=f[0];u.y=f[1]}return true}E.push(...R0.use(S,u,k,x,y));return true});void ok;u.soft=soft;u.cd={};u.react=0;
   if(!(s.to==='one'&&s.r>1&&!s.rush))snd(s);if(!basic&&u.hero)say(uname(u)+': '+L(s.n),1);showAct(E)}
 
@@ -66,7 +66,7 @@ function showAct(E){const S=B.S;for(let i=0;i<E.length;i++){const e=E[i],u=e.u!=
     case'rise':if(v){v.hp=e.hp;float(u,t('rises!','dirildi!'),'#ffc040')}break;
     case'die':if(v){SND.die();v.wind=v.plan=null;v.end=.001;B.V.tl=B.V.tl.filter(q=>q.by!=='w'+u.id)}break;
     case'out':if(v){float(u,t('safe','kurtuldu'),'#80f0a0');v.gone=1}break;
-    case'new':{const n=UV(u);n.show=0;n.grow=1;n.x=u.x;n.y=u.y;n.cd={};n.beat=BEAT;n.rest=.9;u.react=0;u.act=u.bon=1;u.mv=u.spd;u.wait=0;if(u.side===1&&!B.o.wavy){u.max=u.hp=Math.round(u.max*1.5)}n.hp=n.max=u.hp;SND.dark();boom(wx(u.x),.1,wz(u.y),0x9060c0,12,{vy:2.5,g:2});break}
+    case'new':{const n=UV(u);n.show=0;n.grow=1;n.x=u.x;n.y=u.y;n.cd={};n.beat=BEAT;n.rest=.9;u.react=0;u.act=u.bon=1;u.mv=u.spd;u.wait=0;if(u.side===1&&!B.o.wavy){u.max=u.hp=Math.round(u.max*HARD[0]*.8)}n.hp=n.max=u.hp;SND.dark();boom(wx(u.x),.1,wz(u.y),0x9060c0,12,{vy:2.5,g:2});break}
     case'phase':if(u){say(uname(u)+t(' grows fiercer!',' daha da hırçınlaştı!'),1.8);SND.dark();view.shake=1}break;
     case'say':if(u)say(uname(u)+': “'+L(e.t)+'”',2.8);break;
     case'cell':B.V.c[e.y*S.w+e.x]=e.c;A.dirty=1;if(e.door)SND.lever();if(e.crack)SND.ice();break;
@@ -111,11 +111,18 @@ function mind(u,v,dt){const S=B.S;v.rest-=dt;if(v.busy>0||v.tw||u.st.stun)return
   if(!q){v.rest=.5;const me=A.me;if(!u.side&&!u.npc&&u!==me&&apart(u,me)>3.2&&pace(u)>0){const o=R0.flood(S,u,me.x,me.y);let x=u.x,y=u.y;const way=[];for(let i=0;i<6;i++){let b=null;for(let j=-1;j<2;j++)for(let k=-1;k<2;k++){const c=o[R0.id(S,x+k,y+j)];if(c!=null&&R0.at(S,x+k,y+j)!==' '&&(!b||c<b[2]))b=[x+k,y+j,c]}if(!b||b[2]<2)break;x=b[0];y=b[1];way.push([x,y])}if(way.length)v.plan={way,t:2.5}}return}
   const to=q.mv||q.walk,way=to&&E[R0.id(S,to[0],to[1])]?R0.path(S,E,R0.id(S,to[0],to[1])).slice(1):[],s=q.k&&SK[q.k],T=s&&(s.to==='one'||s.to==='ally')?R0.who(S,q.x,q.y):null;v.plan={k:q.k,x:q.x,y:q.y,T,way,t:3,g:q.grab};if(!q.k&&!way.length&&!q.grab){v.plan=null;v.rest=.5}}
 
+/** [n] more of the kind of [old], from where nobody of the party stands. */
+function come(old,n){const S=B.S,E=[];let g=[S.w-2,S.h>>1],b=-1;for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++)if(R0.at(S,x,y)==='.'&&!R0.who(S,x,y)){const d=Math.min(...S.u.filter(u=>u.hero).map(u=>Math.hypot(u.x-x,u.y-y)));if(d>b){b=d;g=[x,y]}}say(t('More of them!','Yenileri geliyor!'),1.8);SND.dark();for(let i=0;i<n;i++)R0.call(S,pick(old).kind,{x:g[0],y:g[1],side:1},E,1);showAct(E)}
+
 // ---------------------------------------------------------------- the clock of the live fight
 function stepAct(dt){if(A.stop>0){A.stop-=dt;return}const S=B.S;if(A.slow>0){A.slow-=dt;dt*=.35}A.t+=dt;A.think=0;A.red=Math.max(0,(A.red||0)-dt*2.5);
   if(S.over){if(!A.over){A.over=1.3;A.slow=.9;A.live=0;$('pad').hidden=true;$('stick').hidden=true;$('use').hidden=true;joy.on=0}A.over-=dt;if(A.over<=0){A.over=99;const w=UV(A.me);w.v=0;finish();return}}
   const E=[];A.rt-=dt;if(A.rt<=0&&!S.over){A.rt=LONG;S.round++;R0.round(S,E)}if(E.length){showAct(E);if(!A)return}
   for(const q of A.q)q.t-=dt;const due=A.q.filter(q=>q.t<=0);A.q=A.q.filter(q=>q.t>0);for(const q of due){q.f();if(!A)return}
+  // where one has only to get away, more keep coming
+  if(/reach|steal|rescue|free/.test(S.goal)&&!S.over&&A.t>(A.late||12)){A.late=A.t+13;const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.boss&&u.z<2);if(l.length&&l.filter(u=>!u.gone).length<7)come(l,2)}
+  // when few are left, those who heard the noise come running, once
+  if(!A.more&&S.goal==='kill'&&!S.over&&!B.o.wavy&&A.t>8){const l=S.u.filter(u=>u.side===1&&!u.thing&&!u.pet),up=l.filter(u=>!u.gone);if(up.length<=l.length*.4){A.more=1;const old=l.filter(u=>u.gone&&!u.boss&&u.z<2&&R0.F[u.kind].sk.length),L0=[];void L0;if(old.length>1)come(old,Math.ceil(l.length*.55))}}
   if(A.next&&(A.next.t-=dt)<0)A.next=null;
   for(const u of S.u.slice()){const v=UV(u);if(v.end){v.end+=dt/.45;v.fall=Math.min(1,v.end);v.show=1-v.fall*.75;if(v.end>=1){v.end=0;v.gone=1;const p=center(u);boom(p[0],p[1]+.2,p[2],0x8a7a6a,12,{vy:1.4})}continue}
     if(v.grow){v.show=Math.min(1,v.show+dt*3);if(v.show>=1)v.grow=0}if(u.gone||v.gone)continue;
@@ -124,7 +131,7 @@ function stepAct(dt){if(A.stop>0){A.stop-=dt;return}const S=B.S;if(A.slow>0){A.s
     if(!S.over&&!u.caged&&!u.thing&&(v.beat-=dt)<=0){v.beat=BEAT;const L0=[];S.cur=u.id;L0.push(...R0.end(S));if(!S.over&&!u.gone)R0.upkeep(S,u,L0);u.react=0;R0.done(S,L0);S.cur=A.me.id;if(L0.length)showAct(L0);if(u.gone)continue}
     if(v.tw){const w=v.tw;w.t+=dt;const q=Math.min(1,w.t/w.d);const nx=mix(w.a,w.x,q),ny=mix(w.b,w.y,q);if(!w.soft||REAL(S,u,nx,ny)){v.x=nx;v.y=ny}v.lift=Math.sin(q*PI)*w.h;if(q>=1){v.tw=null;v.lift=0;settle(u,v)}}
     if(u.down){v.v=0;continue}
-    if(u===A.me&&!AUTO)stepMe(u,v,dt);else if(!S.over&&!u.caged&&!u.thing)mind(u,v,dt);
+    if(u===A.me&&(!AUTO||v.roll))stepMe(u,v,dt);else if(!S.over&&!u.caged&&!u.thing)mind(u,v,dt);
     if(v.want!==undefined){const d=turn(v.want-v.face);v.face+=d*Math.min(1,dt*(u.side?9:13))}}
   // nobody stands in anybody
   const l=S.u.filter(u=>!u.gone&&!u.down&&!UV(u).tw&&!UV(u).roll&&!u.caged);for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j],p=A.at(a),q=A.at(b),dx=q[0]-p[0],dy=q[1]-p[1],R=(a.z+b.z)*.38+.06,d=Math.hypot(dx,dy);if(d>=R)continue;const n=d||.01,k=(R-d)*Math.min(1,dt*9),wa=a.thing||a.z>b.z?0:b.thing||b.z>a.z?1:.5;if(wa)glide(a,UV(a),-dx/n*k*wa,-dy/n*k*wa);if(wa<1)glide(b,UV(b),dx/n*k*(1-wa),dy/n*k*(1-wa))}
