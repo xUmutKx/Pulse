@@ -109,5 +109,6 @@ function shown0(v){const r=S&&S.r,d=S&&S.did[0],mine=S&&S.r===v.r?S.mine:-1;S={.
 function go(){clearInterval(beat);clearInterval(tick);$('main').dataset.p='';S.mine=S.mine??-1;view0();let at=performance.now();beat=setInterval(()=>{const n=performance.now(),dt=Math.min(.5,(n-at)/1000);at=n;if(!S)return;if(Link.lead())run(dt);else S.left-=dt;clockAt()},100)}
 </script>
 <script src="../_net.js"></script><script src="../_online.js"></script><script>if(!Online.room&&$('veil').hidden)home();</script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

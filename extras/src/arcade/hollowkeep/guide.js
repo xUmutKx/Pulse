@@ -1,0 +1,8 @@
+/* Hollow Keep: the first floor, one hand after the other. */
+Guide.kit({first:()=>[{h:t('The goal','Hedef'),p:t('Go down floor by floor: on each, find the gate with the blue light and walk in. Chests hold things that make you stronger. The map draws where you have been.','Kat kat aşağı in: her katta mavi ışıklı kapıyı bul, içine gir. Sandıklarda seni güçlendiren şeyler var. Harita gezdiğin yerleri çizer.'),at:'#mp'},
+  Guide.stick(t('Walk','Yürü'),t('Slide a finger on the left side.','Sol tarafta parmağını kaydır.')),
+  Guide.press('hit',t('Strike','Vur'),t('Hold it and the blows follow each other; the third is the hardest.','Basılı tut, vuruşlar arka arkaya gelir; üçüncüsü en sertidir.')),
+  Guide.press('dash',t('Dash','Atıl'),t('Nothing can hurt you while you dash.','Atılırken kimse sana zarar veremez.')),
+  {h:t('Fire and potion','Ateş ve iksir'),p:t('The flame burns everyone around you and needs a few seconds to come back. The flask heals.','Alev çevrendeki herkesi yakar, birkaç saniyede yeniden dolar. Şişe can verir.'),at:()=>Kit.touch?['#b_storm','#b_drink'].map(q=>document.querySelector(q)):[2,3].map(n=>document.querySelector(Guide.num(n)))}],
+ later:[{k:'pot',when:()=>P&&G&&G.pot>0&&P.hp>0&&P.hp<maxHp()*.45,s:Guide.press('drink',t('Drink','İksir iç'),t('Your health is low. This gives nearly half of it back.','Canın azaldı. Bu, neredeyse yarısını geri verir.'))},
+  {k:'boss',when:()=>G.F.boss&&!G.F.exit.open,s:{h:t('The Warden','Muhafız'),p:t('On this floor the gate opens only when the Warden falls. Dash out of the heavy blows.','Bu katta kapı ancak Muhafız yenilince açılır. Ağır vuruşlardan atılarak kaç.')}}]});

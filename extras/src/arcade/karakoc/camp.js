@@ -8,6 +8,8 @@ const NODES=[];
 [[11,-2.8],[-12,1.2],[7.4,7.4]].forEach((p,i)=>NODES.push({id:'r'+i,k:'rock',x:p[0],z:p[1],r:.7}));
 [[-5,7.6],[4.6,7.8],[-11.6,-5.6],[11.6,4.4]].forEach((p,i)=>NODES.push({id:'b'+i,k:'bush',x:p[0],z:p[1],r:.6}));
 const me={x:0,z:2,face:1,t:0,mv:0,act:0,cd:0};
+/** [eye.at]: a place the lesson looks at instead of the ram. */
+const eye={at:null};
 let T_=0,taleT=0,dance=0,quiet=0,place=null,target=null,saveT=0,decor=null,sermonT=0;
 
 const bld=id=>S.bld.filter(b=>b.type===id&&b.built>=1);
@@ -257,7 +259,7 @@ function drawBld(b){const d=DB.bld[b.type],k=b.built;
     if(b.crop&&b.grow>=1)RIG.bub(b.x,b.z,1.1,'up',T_);return}
   const S_={yurt:'yurt',odunluk:'woodlot',ocak:'quarry',hela:'hela',sifa:'heal',ambar:'store',tezgah:'loom',kule:'tower',dilek:'wish',dinle:'listen',tahta:'stocks',mezar:'grave',fener:'lamp',bayrak:'bunt',heykel:'statue'}[b.type];
   G.plate(b.x,0,b.z,0,-.16);G.part(S_,mat(0,0,b.type==='bayrak'?Math.sin(T_*1.5+b.x)*.015:0,b.type==='mezar'?.7:b.type==='tahta'?.8:1))}
-function draw(){const k=env(),c=G.cam;frame(c);const hw=Math.tan(c.fov/2)*c.d*G.aspect;c.x=lerp(c.x,clamp(me.x,-Math.max(0,14-hw),Math.max(0,14-hw)),.12);c.z=lerp(c.z,clamp(me.z-.4,-6,5),.12);c.y=.5;c.yaw=0;c.sh=0;
+function draw(){const k=env(),c=G.cam;frame(c);const hw=Math.tan(c.fov/2)*c.d*G.aspect;c.x=lerp(c.x,clamp((eye.at||me).x,-Math.max(0,14-hw),Math.max(0,14-hw)),.12);c.z=lerp(c.z,clamp((eye.at||me).z-.4,-6,5),.12);c.y=.5;c.yaw=0;c.sh=0;
   G.begin();lights(k);
   for(const[n,x,z,s]of scenery()){const tuft=n==='grass'||n==='flower';G.plate(x,0,z,0,-.16,{ns:tuft||n==='fgrass'||n[0]==='h'});G.part(n,mat(0,0,n[0]==='t'?Math.sin(T_*.8+x)*.012:tuft?Math.sin(T_*1.4+x*2+z)*.07:0,s),n==='grass'?{t:[.66,.46,.72]}:undefined)}
   G.plate(SPOT.gate.x,0,SPOT.gate.z-.1,0,-.14);G.part('gatedark',mat(0,0,0,1));G.plate(SPOT.gate.x,0,SPOT.gate.z,0,-.14);G.part('gate',mat(0,0,0,1));
@@ -283,5 +285,5 @@ function draw(){const k=env(),c=G.cam;frame(c);const hw=Math.tan(c.fov/2)*c.d*G.
   if(place){const ok=fits(place.x,place.z,place.type),r=DB.bld[place.type].r;G.lay('ring',place.x,place.z,{sx:r*1.05,sz:r*.8,t:ok?[.6,1,.6]:[1,.3,.3],a:.8,gl:1.2});G.plate(place.x,0,place.z,0,-.16,{ns:1});G.part('scaf',mat(0,0,0,clamp(r,.6,1.2)),{a:.6,ns:1})}
   G.end()}
 function enter(){G.page(1,ART.camp.list());for(const k in ICONS)delete ICONS[k];G.ground(ART.camp.ground());btnCache.fill('');me.x=0;me.z=-5.8;G.cam.x=0;G.cam.z=-5;for(const f of S.fol)f._st='';place=null;hudDirty=true}
-return{enter,update,draw,goal,me,join,makeFollower,addFaith,faithAll,newDay,nameOf,has,node,SPOT,NODES,lean,devNeed,servings,bellSheet,herdSheet,buildSheet,potSheet,gateSheet,folkSheet,happening}
+return{eye,enter,update,draw,goal,me,join,makeFollower,addFaith,faithAll,newDay,nameOf,has,node,SPOT,NODES,lean,devNeed,servings,bellSheet,herdSheet,buildSheet,potSheet,gateSheet,folkSheet,happening}
 })();
