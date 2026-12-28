@@ -18,7 +18,7 @@ const add=(a,b,k=1)=>{for(const n in b)a[n]=(a[n]||0)+b[n]*k;return a};
 
 /* ---------- people: how a body stands, runs, falls ---------- */
 const STAND=(tm,o=1)=>({torso:.03+Math.sin(tm*2.4)*.03*o,head:-.03+Math.sin(tm*2.4+.8)*.04*o,armF:.25+Math.sin(tm*2.4)*.05,foreF:.55,armB:-.2,foreB:.5,legF:.16,shinF:-.14,legB:-.2,shinB:-.12,wp:-.25,y:Math.sin(tm*2.4)*.5});
-const RUN=(ph,v=1)=>{const s=Math.sin(ph),c=Math.cos(ph);return{torso:.24*v,head:-.14*v,legF:s*.95*v,shinF:-.25-Math.max(0,c)*1.25*v,legB:-s*.95*v,shinB:-.25-Math.max(0,-c)*1.25*v,armF:-s*.8*v+.15,foreF:.9,armB:s*.8*v,foreB:.8,skirt:-.22*v+Math.abs(c)*.06,y:-Math.abs(c)*3*v+1,wp:-.3}};
+const JOG=(ph,v=1)=>{const s=Math.sin(ph),c=Math.cos(ph);return{torso:.24*v,head:-.14*v,legF:s*.95*v,shinF:-.25-Math.max(0,c)*1.25*v,legB:-s*.95*v,shinB:-.25-Math.max(0,-c)*1.25*v,armF:-s*.8*v+.15,foreF:.9,armB:s*.8*v,foreB:.8,skirt:-.22*v+Math.abs(c)*.06,y:-Math.abs(c)*3*v+1,wp:-.3}};
 const JUMP=vy=>vy<0?{torso:.1,head:.12,legF:.75,shinF:-1.2,legB:-.35,shinB:-.5,armF:1.6,foreF:.7,armB:-1.1,foreB:.4,skirt:-.3,wp:-.2}:{torso:.05,head:-.1,legF:.45,shinF:-.5,legB:-.5,shinB:-.8,armF:2.1,foreF:.5,armB:-1.9,foreB:.3,skirt:.35,wp:.1};
 /* blows: wind-up, contact */
 const BLOW={
@@ -37,7 +37,7 @@ const BLOW={
 const HURT={torso:-.5,head:.5,armF:1.3,foreF:.4,armB:1.0,foreB:.4,legF:.4,shinF:-.2,legB:.1,shinB:-.5,x:-2};
 const DIZZY=tm=>({torso:.25+Math.sin(tm*5)*.12,head:.4+Math.sin(tm*5+1)*.2,armF:.1,foreF:.1,armB:-.05,foreB:.1,legF:.2,shinF:-.4,legB:-.2,shinB:-.3,y:2,wp:-1});
 /* what a body wants to look like right now. e: vx vy ground tm ph st (wind hit rec hurt stun) k (0..1 in that state) blow */
-function bodyPose(e,o={}){let q;if(!e.ground&&!e.fly)q=JUMP(e.vy);else if(Math.abs(e.vx)>14)q=RUN(e.ph,clamp(Math.abs(e.vx)/130,.45,1.05));else q=STAND(e.tm+(e.id||0));
+function bodyPose(e,o={}){let q;if(!e.ground&&!e.fly)q=JUMP(e.vy);else if(Math.abs(e.vx)>14)q=JOG(e.ph,clamp(Math.abs(e.vx)/130,.45,1.05));else q=STAND(e.tm+(e.id||0));
   if(o.carry)add(q,o.carry);if(e.st==='stun')return DIZZY(e.tm);if(e.st==='hurt')return HURT;
   const b=e.blow&&BLOW[e.blow];if(b){if(e.st==='wind')q=mixPose(q,b[0],smooth(e.k*1.6));else if(e.st==='hit')q=mixPose(b[0],b[1],smooth(e.k*3+.35));else if(e.st==='rec')q=mixPose(b[1],q,smooth(e.k*1.2-.1))}return q}
 
