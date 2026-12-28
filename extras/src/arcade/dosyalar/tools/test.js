@@ -1,0 +1,32 @@
+// node tools/test.js : every case builds, can be solved from what it shows, and only one person fits.
+const path=require('path'),Cold=require('../core.js');global.Cold=Cold;for(const f of['cases1','cases2','cases3'])require('../'+f+'.js');
+let bad=0;const fail=(c,m)=>{bad++;console.log(c.id+': '+m)};
+for(const c of Cold.CASES){Cold.build(c);const{have,phone}=Cold.reach(c),e=c.end,ids=x=>Cold.build(c).cl[x];
+  if(!phone)fail(c,'phone stays locked');
+  if(!ids(c.lock[2]))fail(c,'no lock clue');
+  const outside=new Set();for(const d of c.docs)for(const l of[...d.lines,...(d.items||[]),...d.back])outside.add(l.id);
+  if(!outside.has(c.lock[2]))fail(c,'lock code clue is inside the phone');
+  if(!/^\d{4}$/.test(c.lock[0]))fail(c,'lock code');
+  for(const id of Object.keys(c.cl))if(!have.has(id))fail(c,'unreachable '+id+' '+c.cl[id].t.slice(0,40));
+  const ref=[c.lock[2],...c.links.flatMap(l=>[l.a,l.b]),...(c.tl||[]),...e.proof.flat(),...Object.values(e.clear),...Object.values(c.asks).flat().flatMap(q=>[...(q.brk||[]),q.need].filter(Boolean)),...[...c.phone.chats,...c.phone.dms].flatMap(g=>g.m.map(m=>m.need).filter(Boolean))];
+  for(const r of ref)if(!c.cl[r])fail(c,'no such clue: '+r);
+  if(!c.p[e.who])fail(c,'culprit unknown');
+  const suspects=Object.keys(c.p).filter(k=>k!==c.v);
+  for(const s of suspects){if(s!==e.who&&!e.clear[s])fail(c,'nothing clears '+s)}
+  if(e.clear[e.who])fail(c,'culprit has a clearing clue');
+  for(const k of Object.keys(c.asks))if(!c.p[k])fail(c,'asks unknown person '+k);
+  for(const t of Object.values(c.cl))if(!/\|/.test(t.t))fail(c,'one language only: '+t.t);
+  if(e.why.length!==4||e.how.length!==4)fail(c,'options');
+  // the solver: play it through with the rules alone
+  const s=Cold.fresh();for(const id of have)if(!c.links.some(l=>l.id===id)&&id!==c.tlid)Cold.pin(s,id);
+  for(const l of c.links)if(!Cold.tie(c,s,l.a,l.b))fail(c,'string does not tie');
+  if(!Cold.order(c,s,c.tl))fail(c,'timeline');
+  const picks=[];const go=i=>i===e.proof.length||e.proof[i].some(x=>have.has(x)&&!picks.includes(x)&&(picks.push(x),go(i+1)||(picks.pop(),false)));
+  if(!go(0))fail(c,'no three proofs');
+  if(!Cold.judge(c,s,e.who,0,0,picks))fail(c,'right answer refused');
+  for(const w of suspects)if(w!==e.who&&Cold.judge(c,Cold.fresh(),w,0,0,picks))fail(c,'wrong person accepted '+w);
+  if(Cold.judge(c,Cold.fresh(),e.who,0,0,[picks[0],picks[0],picks[0]]))fail(c,'one proof thrice accepted');
+  // hints walk towards the answer without going round in circles
+  if(Cold.needs(c).some(x=>!c.cl[x]))fail(c,'hint list');
+  console.log(c.id.padEnd(8),Object.keys(c.cl).length,'clues,',suspects.length,'suspects,',c.links.length,'strings, ok so far')}
+console.log(Cold.CASES.length,'cases,',bad,'problems');process.exit(bad?1:0);
