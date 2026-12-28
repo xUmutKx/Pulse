@@ -1014,7 +1014,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (next == 0 && r.steps.size > 1) next = 1
         if (next > stepIdx) { stepIdx = next; spoken = 0 }
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
-        val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
+        val d = NavTop.left(r, stepIdx, loc)
         if (st.type == "arrive" && d < 25) { NavBuzz.go(ctx, 3); say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
         // a stop on the way is reached: it is done with, and a new way later on does not lead back to it
         stops.firstOrNull()?.let { s -> if (MapNav.meters(loc.latitude, loc.longitude, s.lat, s.lon) < 60) { stops.removeAt(0); NavBuzz.go(ctx, 3); say(s.name) } }
@@ -1096,7 +1096,7 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
 
-    val glass = if (T.dark || amoled) Color(0xE6000000) else Color(0xF2FFFFFF)
+    val glass = if (amoled) Color.Black else if (T.dark) Color(0xE6000000) else Color(0xF2FFFFFF)
     val ink = if (T.dark || amoled) Color.White else Color(0xFF111111)
     val shape = RoundedCornerShape(if (T.material) 24.dp else T.radius.coerceAtLeast(6.dp))
 
@@ -1132,7 +1132,7 @@ private fun MapsHubBody(back: () -> Unit) {
             TubeCard(route?.profile == "transit", ink, glass, shape) { listen++; locOn++ }
             RideWatch(route, navigating, me, ink, glass, shape) { route?.let { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) } } }
             if (navigating) {
-                NavBanner(route, stepIdx, me, amoled, shape, lanesTick) { i -> stepIdx = i; spoken = 2 }
+                NavTop.Card(route, stepIdx, me, amoled, shape, lanesTick) { i -> stepIdx = i; spoken = 2 }
                 NavStopsRow(stops, place, amoled, { i -> stops.add(0, stops.removeAt(i)); place?.let { routeTo(it) } }) { i -> stops.removeAt(i); place?.let { routeTo(it) } }
                 key(lanesTick) {
                     val st = route?.steps?.getOrNull(stepIdx); val at = me
@@ -2109,36 +2109,6 @@ internal fun locationOffIfMapsTurnedItOn() {
     Thread { runCatching { com.umutk.pulse.extras.blackout.Privilege.run("cmd location set-location-enabled false") } }.start()
 }
 
-
-/** The turn card at the top while navigating: the arrow, the distance to the turn, the whole instruction, the one after it, and buttons to step through them. */
-@androidx.compose.runtime.Composable
-private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, shape: androidx.compose.ui.graphics.Shape, lanes: Int, setStep: (Int) -> Unit) {
-    val st = r?.steps?.getOrNull(stepIdx)
-    // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
-    Column(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp)) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (st?.type == "arrive") PIcon("location", Color.White, 34.dp)
-        else if (st != null && r.profile == "transit") TripGlyph(r, st, Color.White, 34.dp)
-        else PIcon("back", Color.White, 34.dp, Modifier.rotate(st?.let { MapNav.turnAngle(it) } ?: 90f))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
-            if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            // the whole instruction, never cut short
-            Text(st?.text.orEmpty(), color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-        // step through the instructions by hand
-        val last = (r?.steps?.size ?: 1) - 1
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx > 0) setStep(stepIdx - 1) }, contentAlignment = Alignment.Center) {
-                PIcon("back", Color.White.copy(alpha = if (stepIdx > 0) 1f else .35f), 20.dp, Modifier.rotate(90f)) }
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx < last) setStep(stepIdx + 1) }, contentAlignment = Alignment.Center) {
-                PIcon("back", Color.White.copy(alpha = if (stepIdx < last) 1f else .35f), 20.dp, Modifier.rotate(270f)) }
-        }
-    }
-    // every lane of the road before the turn, the ones to be in bright
-    androidx.compose.runtime.key(lanes) { NavExtras.LanesRow(st, 38.dp, Modifier.padding(top = 8.dp)) }
-    }
-}
 
 /** The steps still to come while navigating, each with its turn and its distance, at the foot above the time card. */
 @androidx.compose.runtime.Composable

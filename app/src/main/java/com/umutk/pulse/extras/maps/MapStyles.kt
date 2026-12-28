@@ -199,13 +199,13 @@ object MapSources {
             val id = l.id.lowercase()
             when {
                 l is org.maplibre.android.style.layers.BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#000000"))
-                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#061426"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#030B16"))
                 // parks, woods and grass stay a deep green on black, so the city keeps its shape
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("park") || id.contains("wood") || id.contains("grass") || id.contains("forest")) ->
-                    l.setProperties(PropertyFactory.fillColor("#0B2012"))
+                    l.setProperties(PropertyFactory.fillColor("#050F08"))
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover")) ->
                     l.setProperties(PropertyFactory.fillColor("#000000"))
-                l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#0C0C0E"))
                 // squares, pedestrian areas, airports and the rest of the ground: black, not the dark style's grey
                 l is org.maplibre.android.style.layers.FillLayer && !id.startsWith("pulse-") -> l.setProperties(PropertyFactory.fillColor("#000000"))
             }

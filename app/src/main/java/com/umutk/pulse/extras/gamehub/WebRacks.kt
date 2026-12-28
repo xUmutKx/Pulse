@@ -89,9 +89,10 @@ internal object WebRacks {
     @Composable fun Switch(now: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) = Row(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)).horizontalScroll(rememberScrollState())) {
         for (k in listOf(ALL, PHONE, OWN)) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 14.dp, vertical = 8.dp))
         val kind = now in TABLE..CALM; val ink = if (kind) Color.Black else Color.White; val open = remember { androidx.compose.runtime.mutableStateOf(false) }
-        androidx.compose.foundation.layout.Box { Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (kind) Color.White else Color.Transparent).clickable { open.value = true }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        // what is installed on the phone has no kinds: the button folds away
+        androidx.compose.animation.AnimatedVisibility(now != PHONE, enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()) { androidx.compose.foundation.layout.Box { Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (kind) Color.White else Color.Transparent).clickable { open.value = true }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(if (kind) name(now) else tr("Kinds", "Türler"), maxLines = 1, color = ink, fontSize = 13.sp); androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 6.dp)); FluentIcon("chevron", ink, 14.dp) }
-            com.umutk.pulse.ThemedMenu(open.value, { open.value = false }) { for (k in TABLE..CALM) com.umutk.pulse.ThemedMenuItem(name(k), { open.value = false; pick(k) }, checked = k == now) } } }
+            com.umutk.pulse.ThemedMenu(open.value, { open.value = false }) { for (k in TABLE..CALM) com.umutk.pulse.ThemedMenuItem(name(k), { open.value = false; pick(k) }, checked = k == now) } } } }
 
     /** What Game Hub fetches: shown in its settings with how far it is. */
     val packs: List<ExtraModule> get() = listOf(ArcadePack.TABLE, ArcadePack.ID, "megagames", "voxelcraft").mapNotNull { HdWalls.fallback(it) }

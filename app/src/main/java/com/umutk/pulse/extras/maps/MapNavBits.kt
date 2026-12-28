@@ -62,9 +62,8 @@ internal fun PipTurn(r: Route?, stepIdx: Int, me: Location?, modifier: Modifier)
     val d = LocalDensity.current; fun size(v: Float) = with(d) { v.dp.toSp() }
     Column(modifier.fillMaxWidth().background(Color(0xE6000000)).padding(horizontal = 7.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (st.type == "arrive") PIcon("location", Color.White, 18.dp) else if (r.profile == "transit") TripGlyph(r, st, Color.White, 18.dp)
-            else PIcon("back", Color.White, 18.dp, Modifier.rotate(MapNav.turnAngle(st)))
-            if (me != null) Text(MapNav.distText(MapNav.meters(me.latitude, me.longitude, st.lat, st.lon)), color = Color.White, fontSize = size(16f), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp).weight(1f))
+            NavTop.Mark(r, stepIdx, 24.dp)
+            if (me != null) Text(MapNav.distText(NavTop.left(r, stepIdx, me)), color = Color.White, fontSize = size(16f), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp).weight(1f))
             if (leg != null) Text(leg.line, color = Color.Black, fontSize = size(11f), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         }
         NavExtras.LanesRow(st, 24.dp, Modifier.padding(vertical = 2.dp))
