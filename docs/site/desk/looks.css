@@ -1,5 +1,5 @@
 /* What makes each look its own: colours and shapes from Win11Kit.kt, Win10Look.kt, RetroLook.kt and the phone look of the launcher. */
-.ic.tl{display:grid;place-items:center;color:#fff;background:var(--acc)}.ic.tl .g{--g:calc(var(--s,32px)*.62)}
+.ic.tl{padding:0;display:grid;place-items:center;color:#fff;background:var(--acc)}.ic.tl .g{--g:calc(var(--s,32px)*.62)}
 .ic.rd{display:grid;place-items:center;color:#fff;background:#000;border-radius:28%;border:1px solid #3a3a3a}.ic.rd .g{--g:calc(var(--s,32px)*.56)}
 .cap .b{display:none}.max .cap .b{display:inline}.max .cap .a{display:none}
 #desk.l{grid-template-rows:repeat(auto-fill,122px);grid-auto-columns:106px}#desk.l .di{width:106px;height:118px}#desk.l .ic{--s:68px}#desk.s{grid-template-rows:repeat(auto-fill,76px)}#desk.s .di{height:74px}#desk.s .ic{--s:30px}
