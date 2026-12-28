@@ -114,6 +114,10 @@ input{font:700 22px/1 Kt;color:#16264e;background:#ffffffb0;border:0;border-bott
 @media (orientation:landscape) and (max-height:460px){.card h1{font-size:36px}.modes button{min-height:52px;font-size:17px}#veil.low{justify-content:flex-end;align-items:center;background:linear-gradient(90deg,#0000 40%,#0008)}#talk{width:56vw}.roll{align-self:flex-end;min-width:56vw}#acts button{height:68px;width:68px;gap:0}#acts button .ic{width:28px;height:28px}#talk p{font-size:17px}.opt{min-height:36px}.det{min-height:44px}#pad{transform:scale(.86);transform-origin:100% 100%}}
 @media (orientation:portrait){#boss{top:calc(164px + env(safe-area-inset-top))}}
 .pap .boon b,.pap .boon b[class]{color:#ffffff!important}
+/* a picture that did not come still leaves panels and buttons to be seen and pressed */
+.noart .p,.noart .pap{border-color:#16357e;background:#f0f4f4;color:#16264e}.noart .p{background:#11265e;color:#fff}
+.noart .btn,.noart .opt,.noart .chip,.noart .boon,.noart .modes button,.noart .tabs button{border-color:#1e4aa4;background:#1e4aa4}.noart .btn.go{border-color:#c8402a;background:#c8402a}
+.noart #acts button,.noart #mid button,.noart #pad button,.noart #use,.noart .node,.noart .slots button,.noart .sq,.noart #order i{border-color:#e2eaec;background:#18327a}
 </style>
 </head>
 <body>
@@ -127,6 +131,7 @@ input{font:700 22px/1 Kt;color:#16264e;background:#ffffffb0;border:0;border-bott
 <div id="bot" hidden></div>
 <div id="veil" hidden></div>
 <div id="toast"></div>
+<script src="../_pics.js"></script>
 <script src="g3k.js"></script>
 <script src="sculpt.js"></script>
 <script src="land.js"></script>

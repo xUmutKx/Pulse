@@ -1,0 +1,23 @@
+/* Pictures without reading a canvas back. Browsers that guard against fingerprinting (Brave, Firefox) hand back blank or altered pixels from
+   toDataURL and getImageData, and every panel and button drawn that way was gone. So:
+   - Pics.file(name, paint): a picture the style sheet needs. It lies drawn in art/<name>.webp (scripts/bakeart.js draws them again from paint).
+   - Pics.of(key) with Pics.set(key, canvas): an address that stands for a canvas drawn now; every element showing it gets the canvas itself. */
+var Pics=(()=>{
+  const bake=window.__bake,live=new Map(),BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',RE=/#pic~([\w-]+)~/,ALL='[style*="#pic~"],img[src*="#pic~"]';
+  const id=k=>String(k).replace(/[^\w-]/g,'-');
+  const file=(name,paint)=>{if(bake)bake[name]=paint().toDataURL('image/webp',window.__bakeQ||.92);else{const i=new Image();i.onerror=()=>document.documentElement.classList.add('noart');i.src='art/'+name+'.webp'}return'art/'+name+'.webp'};
+  const of=k=>BLANK+'#pic~'+id(k)+'~';
+  function lay(el){
+    const img=el.tagName==='IMG',m=RE.exec(el.getAttribute(img?'src':'style')||'');
+    if(img){const c=m&&live.get(m[1]);if(!c)return;const n=document.createElement('canvas');for(const a of el.attributes)if(!/^(src|alt|width|height)$/.test(a.name))n.setAttribute(a.name,a.value);
+      n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);for(const d of['width','height'])if(el.hasAttribute(d))n.style[d]=el.getAttribute(d)+'px';n.classList.add('picimg');el.replaceWith(n);return}
+    let n=el.querySelector(':scope>canvas.pic');const c=m&&live.get(m[1]);if(!c){if(n)n.remove();return}
+    if(!n){n=document.createElement('canvas');n.className='pic';n.setAttribute('aria-hidden','true');el.appendChild(n);const s=getComputedStyle(el);
+      if(s.position==='static')el.style.position='relative';el.style.isolation='isolate';n.style.objectFit=/cover|contain/.exec(s.backgroundSize)?.[0]||'fill'}
+    if(n.of===c&&n.v===c.v)return;n.of=c;n.v=c.v;n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0)}
+  const scan=e=>{if(e.matches&&e.matches(ALL))lay(e);if(e.querySelectorAll)e.querySelectorAll(ALL).forEach(lay)};
+  const set=(k,c)=>{k=id(k);c.v=(c.v||0)+1;live.set(k,c);document.querySelectorAll('[style*="#pic~'+k+'~"],img[src*="#pic~'+k+'~"]').forEach(lay)};
+  const css=document.createElement('style');css.textContent='canvas.pic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;margin:0;padding:0}';
+  (document.head||document.documentElement).appendChild(css);
+  new MutationObserver(l=>{for(const m of l){if(m.type==='childList')m.addedNodes.forEach(n=>n.nodeType===1&&scan(n));else lay(m.target)}}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style','src']});
+  return{file,of,set,has:k=>live.has(id(k)),baking:!!bake}})();
