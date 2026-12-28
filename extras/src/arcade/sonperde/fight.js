@@ -51,7 +51,7 @@ function heroStep(dt){const h=V.h;h.tm+=dt;h.t+=dt;for(const k in IN.p)IN.p[k]-=
   const vx0=h.vx;shift(h,dt);
   /* a hand on the ledge */
   if(h.wall&&!h.ground&&(free||act)&&ax===h.wall&&h.vy>-220){const wx=h.x+h.wall*(h.w/2+6),fy=Math.floor((h.y-8)/T);let top=null;for(let r=fy;r>=fy-1;r--)if(hard(L.at(Math.floor(wx/T),r),h)&&!hard(L.at(Math.floor(wx/T),r-1),h)&&!hard(L.at(Math.floor(wx/T),r-2),h)){top=r;break}if(top!==null&&h.y-top*T<44&&h.y-top*T>2){h.vy=-Math.sqrt(2*GRAV*(h.y-top*T+7));h.vx=vx0}}
-  h.ph+=Math.abs(h.vx)*dt*.062;if(h.ground&&Math.abs(h.vx)>60&&Math.floor(h.ph/Math.PI)!==h.lastStep){h.lastStep=Math.floor(h.ph/Math.PI);A.play('step')}
+  if(h.ground&&h.on!==SPIKE_&&cell(h.x,h.y-4)!==SPIKE_)h.safe=[h.x,h.y-1];h.ph+=Math.abs(h.vx)*dt*.062;if(h.ground&&Math.abs(h.vx)>60&&Math.floor(h.ph/Math.PI)!==h.lastStep){h.lastStep=Math.floor(h.ph/Math.PI);A.play('step')}
   if(cell(h.x,h.y-4)===SPIKE_&&h.inv<=0){hurtHero(maxHp()*.09+6,null);h.vy=-520;h.jumps=0}
   if(h.y>L.h*T+200){h.x=L.start[0];h.y=L.start[1];h.vy=0}
   /* hands */

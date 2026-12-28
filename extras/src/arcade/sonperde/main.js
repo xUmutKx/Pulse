@@ -18,17 +18,17 @@ addEventListener('keyup',e=>{if(DK[e.code]){keys[e.code]=0;if(live())aim()}const
 /* a gamepad, if there is one */
 const GP={0:'jump',1:'dodge',2:'a',3:'b',4:'s1',5:'s2',6:'sip',7:'lamp'};
 function pad(){const g=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);if(!g)return;const x=Math.abs(g.axes[0])>.3?g.axes[0]:(g.buttons[15]?.pressed?1:0)-(g.buttons[14]?.pressed?1:0),y=Math.abs(g.axes[1])>.4?g.axes[1]:(g.buttons[13]?.pressed?1:0)-(g.buttons[12]?.pressed?1:0);const any=x||y;if(any||PAD.any){IN.x=x;IN.y=y}PAD.any=any;g.buttons.forEach((b,i)=>{if(b.pressed&&!PAD[i]){PAD[i]=1;if(!dlg.hidden){if(i===0)advanceTalk();return}if(i===9)return back();if(i===2&&GAME.near&&live()){GAME.use();return}if(GP[i]&&live()){IN.press(GP[i]);IN.hold[GP[i]]=1}}else if(!b.pressed&&PAD[i]){PAD[i]=0;if(GP[i])IN.hold[GP[i]]=0}})}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){A.hold(true);IN.clear();for(const k in keys)keys[k]=0;if(live())UI.pause()}else A.hold(false)});
+addEventListener('pagehide',()=>GAME.snap());document.addEventListener('visibilitychange',()=>{if(document.hidden){GAME.snap();A.hold(true);IN.clear();for(const k in keys)keys[k]=0;if(live())UI.pause()}else A.hold(false)});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;IN.clear()});
 /* sharpness gives way before smoothness does */
 let quality=1,slow=0,frames=0;
 function resize(){const d=Math.min(2.2,devicePixelRatio||1),w=innerWidth*d,h=innerHeight*d;G.resize(Math.round(w),Math.round(h),quality*Math.min(1,1500/Math.max(w,h)));if(L&&GAME.mode!=='title')UI.place()}
 addEventListener('resize',resize);
-let last=0,acc=0,idle=0,mapT=0,raf=0;
+let snapT=5,last=0,acc=0,idle=0,mapT=0,raf=0;
 function loop(now){raf=requestAnimationFrame(loop);const raw=Math.min(.25,(now-last)/1000||0);last=now;if(document.hidden||!G.ok||!L)return;A.sched();pad();const still=GAME.paused||!veil.hidden;idle+=raw;
  /* a still picture is drawn ten times a second, to spare the battery */
  if(still&&!$('cur').classList.contains('on')&&idle<.1)return;const dt=still?0:Math.min(.05,raw);idle=0;
- if(!still){acc+=dt;let n=0;while(acc>=1/120&&n<6){const s=Math.min(acc,1/60);beat(s);acc-=s;n++;if(GAME.mode==='title')IN.clear()}if(GAME.mode!=='title'){GAME.look();const h=V.h;for(let i=0;i<L.rooms.length;i++){const r=L.rooms[i];if(h.x/T>=r.X&&h.x/T<r.X+r.w&&h.y/T>r.Y&&h.y/T<=r.Y+r.h+1){L.seen.add(i);break}}if((mapT-=dt)<0){mapT=.25;drawMap($('map'))}}}
+ if(!still){acc+=dt;let n=0;while(acc>=1/120&&n<6){const s=Math.min(acc,1/60);beat(s);acc-=s;n++;if(GAME.mode==='title')IN.clear()}if(GAME.mode!=='title'){GAME.look();const h=V.h;for(let i=0;i<L.rooms.length;i++){const r=L.rooms[i];if(h.x/T>=r.X&&h.x/T<r.X+r.w&&h.y/T>r.Y&&h.y/T<=r.Y+r.h+1){if(!L.seen.has(i)){L.seen.add(i);snapT=1}break}}if((snapT-=dt)<0){snapT=5;GAME.snap()}if((mapT-=dt)<0){mapT=.25;drawMap($('map'))}}}
  D.frame(still?.1:dt);if(!still)UI.hud();
  if(!still&&raw<.2){frames++;if(raw>.021)slow++;if(frames>=150){if(slow>85&&quality>.55){quality-=.12;resize()}frames=slow=0}}}
 G.onrestore=()=>{D.bake();if(L)D.stage()};
