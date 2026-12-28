@@ -20,12 +20,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -74,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -242,6 +246,8 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val align = when (side) { "left" -> androidx.compose.ui.BiasAlignment(-1f, bias); "bottom" -> Alignment.BottomCenter; else -> androidx.compose.ui.BiasAlignment(1f, bias) }
         val dir = if (side == "left") -1f else 1f
         val shape = RoundedCornerShape(st.corner)
+        // the long-press menu lives outside the panel: it takes the width its lines need, however narrow the panel is
+        val menu = remember { mutableStateOf<PMenu?>(null) }
         Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else edge).width(w).height(h)
             .graphicsLayer {
                 val pv = show.value
@@ -263,7 +269,7 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = 16.dp, end = 16.dp), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1, userScrollEnabled = panels.size > 1) { i ->
                     Box(Modifier.fillMaxSize().padding(horizontal = if (fit <= 1) 4.dp else 10.dp, vertical = 10.dp)) {
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFit provides fit) { PanelPage(c, panels[i], st, close) }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFit provides fit, LocalPanelMenu provides menu) { PanelPage(c, panels[i], st, close) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -281,8 +287,13 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
                 }
             }
         }
+        if (!closing.value) menu.value?.let { m -> ItemMenu(c, m.item, st, m.onRemove, close, align, edge) { menu.value = null } }
     }
 }
+
+/** The item whose long-press menu is open, and how to take it off the panel (null: it cannot be). */
+private class PMenu(val item: PItem, val onRemove: (() -> Unit)?)
+private val LocalPanelMenu = androidx.compose.runtime.staticCompositionLocalOf<MutableState<PMenu?>> { mutableStateOf(null) }
 
 @Composable
 private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) =
@@ -397,7 +408,7 @@ internal fun itemLabel(c: Context, it: PItem): String = it.label.ifBlank {
 @Composable
 private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     var folder by remember { mutableStateOf<PItem?>(null) }
-    var menu by remember { mutableStateOf<PItem?>(null) }
+    val menu = LocalPanelMenu.current
     val cols = (if (p.cols > 0) p.cols else PanelsCfg.cols).coerceIn(1, 8)
     // a tool that is not played on the panel opens its own small window over the app in front, so the panel gets out of its way
     fun tap(it: PItem) { if (it.kind == "folder") folder = it else if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (PanelsCfg.autoClose || it.kind == "tool") close() } }
@@ -405,7 +416,11 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
                 val label = remember(it) { itemLabel(c, it) }
-                Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
+                Cell(label, st, { tap(it) }, {
+                    if (it.kind != "folder") menu.value = PMenu(it, if (PanelsCfg.lockItems) null else ({
+                        PanelsCfg.panels = PanelsCfg.panels.map { q -> if (q.id == p.id) q.copy(items = q.items - it) else q }; PanelsCfg.save(c)
+                    }))
+                }) { ItemPic(c, it, st) }
             }
             // the Add tile only shows on an empty panel; items are added in the panel settings
             if (p.items.isEmpty()) item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
@@ -420,20 +435,25 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
                 }
             }
         }
-        menu?.let { m ->
-            ItemMenu(c, m, st, onRemove = if (PanelsCfg.lockItems) null else ({
-                PanelsCfg.panels = PanelsCfg.panels.map { q -> if (q.id == p.id) q.copy(items = q.items - m) else q }; PanelsCfg.save(c)
-            }), close = close) { menu = null }
-        }
     }
 }
 
-/** The long-press menu of an item: a sheet over the panel. */
+/** The long-press menu of an item: a card over the whole screen at the panel's side, as wide as its longest line. */
 @Composable
-private fun ItemMenu(c: Context, m: PItem, st: PStyle, onRemove: (() -> Unit)?, close: () -> Unit, dismiss: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)).clickable(remember { MutableInteractionSource() }, null) { dismiss() }, contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (st.bg.alpha < .9f) st.bg.copy(alpha = .96f) else st.tile.copy(alpha = 1f).let { t -> if (st.bg == Color.Black) Color(0xFF141414) else t }).padding(vertical = 6.dp)) {
-            Text(itemLabel(c, m), color = st.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+private fun ItemMenu(c: Context, m: PItem, st: PStyle, onRemove: (() -> Unit)?, close: () -> Unit, align: Alignment, edge: Dp, dismiss: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    // solid in every theme: the tile colour laid over the panel's own colour
+    val bg = st.tile.compositeOver(st.bg.copy(alpha = 1f))
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f))
+        // a finger moving on the menu or around it never drags the panel underneath
+        .pointerInput(Unit) { detectDragGestures { ch, _ -> ch.consume() } }
+        .clickable(remember { MutableInteractionSource() }, null) { dismiss() }) {
+        Column(Modifier.align(align).padding(horizontal = 10.dp, vertical = edge)
+            .widthIn(min = 180.dp, max = (LocalConfiguration.current.screenWidthDp - 20).dp).width(IntrinsicSize.Max)
+            .clip(shape).background(bg).then(if (st.border != null) Modifier.border(1.dp, st.border, shape) else Modifier)
+            .clickable(remember { MutableInteractionSource() }, null) {}
+            .verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+            Text(itemLabel(c, m), color = st.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             if (m.kind == "app") {
                 MenuRow("popup", tr("Open in a pop-up window", "Açılır pencerede aç"), st, dismiss) { PanelsActions.popup(c, m.a); close() }
                 MenuRow("split", tr("Open in split screen", "Bölünmüş ekranda aç"), st, dismiss) { PanelsActions.launch(c, m.a, adjacent = true); close() }
@@ -459,7 +479,7 @@ private fun MenuRow(g: String, t: String, st: PStyle, dismiss: () -> Unit, f: ()
 private fun AllAppsPage(c: Context, st: PStyle, close: () -> Unit) {
     val apps by produceState<List<LaunchApp>>(emptyList(), PanelsCfg.appSort) { value = withContext(Dispatchers.IO) { PanelsIcons.apps(c) } }
     var q by remember { mutableStateOf("") }
-    var menu by remember { mutableStateOf<PItem?>(null) }
+    val menu = LocalPanelMenu.current
     val shown = apps.filter { it.comp !in PanelsCfg.hiddenApps && it.pkg !in PanelsCfg.hiddenApps && (q.isBlank() || it.label.contains(q.trim(), ignoreCase = true)) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -472,10 +492,9 @@ private fun AllAppsPage(c: Context, st: PStyle, close: () -> Unit) {
                 }
             }
             LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(1, 8))), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
-                items(shown, key = { it.comp }) { a -> Cell(a.label, st, { PanelsActions.launch(c, a.comp); if (PanelsCfg.autoClose) close() }, { menu = PItem("app", a.comp) }) { AppIconImg(c, a.comp, PanelsCfg.iconSize.dp) } }
+                items(shown, key = { it.comp }) { a -> Cell(a.label, st, { PanelsActions.launch(c, a.comp); if (PanelsCfg.autoClose) close() }, { menu.value = PMenu(PItem("app", a.comp), null) }) { AppIconImg(c, a.comp, PanelsCfg.iconSize.dp) } }
             }
         }
-        menu?.let { m -> ItemMenu(c, m, st, onRemove = null, close = close) { menu = null } }
     }
 }
 
@@ -547,12 +566,11 @@ private fun RecentPage(c: Context, st: PStyle, close: () -> Unit) {
     val list by produceState<List<String>?>(null) { value = withContext(Dispatchers.IO) { PanelsActions.recentPackages(c, PanelsCfg.recDays, 16) } }
     val l = list ?: return
     if (l.isEmpty()) { UsageHint(c, st); return }
-    var menu by remember { mutableStateOf<PItem?>(null) }
+    val menu = LocalPanelMenu.current
     Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(1, 8))), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
-        items(l, key = { it }) { p -> val label = remember(p, PanelsCfg.rev) { PanelsIcons.label(c, p) }; Cell(label, st, { PanelsActions.launch(c, p); if (PanelsCfg.autoClose) close() }, { menu = PItem("app", p) }) { AppIconImg(c, p, PanelsCfg.iconSize.dp) } }
+        items(l, key = { it }) { p -> val label = remember(p, PanelsCfg.rev) { PanelsIcons.label(c, p) }; Cell(label, st, { PanelsActions.launch(c, p); if (PanelsCfg.autoClose) close() }, { menu.value = PMenu(PItem("app", p), null) }) { AppIconImg(c, p, PanelsCfg.iconSize.dp) } }
     }
-    menu?.let { m -> ItemMenu(c, m, st, onRemove = null, close = close) { menu = null } }
     }
 }
 
