@@ -39,10 +39,10 @@ object MapSources {
             overlays = listOf("https://a.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png")),
         MapSource("s2", "Satellite (Sentinel-2)", "Uydu (Sentinel-2)", tiles = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
             attribution = "Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)", maxZoom = 15, satellite = true),
-        MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true),
         // the photo with the road names and borders over it (Esri's own reference layers, free like its photo)
-        MapSource("hybrid", "Satellite", "Uydu", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("hybrid", "Satellite", "Uydu", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true, overlays = listOf(
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}")),
@@ -199,13 +199,13 @@ object MapSources {
             val id = l.id.lowercase()
             when {
                 l is org.maplibre.android.style.layers.BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#000000"))
-                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#061426"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#030B16"))
                 // parks, woods and grass stay a deep green on black, so the city keeps its shape
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("park") || id.contains("wood") || id.contains("grass") || id.contains("forest")) ->
-                    l.setProperties(PropertyFactory.fillColor("#0B2012"))
+                    l.setProperties(PropertyFactory.fillColor("#050F08"))
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover")) ->
                     l.setProperties(PropertyFactory.fillColor("#000000"))
-                l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#0C0C0E"))
                 // squares, pedestrian areas, airports and the rest of the ground: black, not the dark style's grey
                 l is org.maplibre.android.style.layers.FillLayer && !id.startsWith("pulse-") -> l.setProperties(PropertyFactory.fillColor("#000000"))
             }

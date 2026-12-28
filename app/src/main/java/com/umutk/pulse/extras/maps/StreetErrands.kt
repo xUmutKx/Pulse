@@ -26,6 +26,15 @@ internal class SHome(val lat: Double, val lon: Double, val name: String, val pri
 internal class StreetErrands(private val sp: android.content.SharedPreferences) {
     // ---- kept on the phone
     var money by mutableIntStateOf(sp.getInt("sg_money", 250)); private set
+    /** What lies in the bank and what is owed to it. The cash machine moves it, by hand. */
+    var saved by mutableIntStateOf(sp.getInt("sg_bank", 0)); private set
+    var owed by mutableIntStateOf(sp.getInt("sg_owed", 0)); private set
+    private fun books() { sp.edit().putInt("sg_bank", saved).putInt("sg_owed", owed).apply(); save() }
+    fun draw(n: Int): Boolean { if (n <= 0 || n > saved) return false; saved -= n; money += n; books(); return true }
+    fun store(n: Int): Boolean { if (n <= 0 || n > money) return false; money -= n; saved += n; books(); return true }
+    /** How much the bank still lends; a tenth more comes to be paid back. */ val limit get() = (10_000 - owed).coerceAtLeast(0) * 10 / 11
+    fun borrow(n: Int): Boolean { if (n <= 0 || n > limit) return false; owed += n + n / 10; money += n; books(); return true }
+    fun repay(n: Int): Boolean { val k = minOf(n, owed); if (k <= 0 || k > money) return false; money -= k; owed -= k; books(); return true }
     var notes by mutableStateOf(readNotes()); private set
     var homes by mutableStateOf(readHomes()); private set
     var bag by mutableStateOf((sp.getString("sg_bag", "") ?: "").split(',').filter { it.isNotEmpty() }.toSet()); private set

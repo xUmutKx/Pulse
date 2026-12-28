@@ -74,6 +74,8 @@ internal class RoPhone(private val c: Context, private val depth: Int) : Doer {
         "screen" -> (x.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
         "locked" -> (x.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         "ringer" -> ringer(x) == c.s("to", "silent")
+        "host" -> up(c.s("host"), c.i("port", 80)) != null
+        "setting" -> read(x, c.s("key")).let { it != null && it != "0" && it != "false" }
         "music" -> audio(x).isMusicActive
         "dark" -> x.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         "app" -> front(x) == c.s("app")
@@ -115,6 +117,20 @@ internal class RoPhone(private val c: Context, private val depth: Int) : Doer {
             "dial" -> return start(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", b.s("to"), null)))
             "clip" -> withContext(Dispatchers.Main) { (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", b.s("text"))) }
             "write" -> { val d = File(c.getExternalFilesDir(null) ?: c.filesDir, "routines").apply { mkdirs() }; File(d, b.s("file", "log.txt").replace(Regex("[/\\\\\u0000]"), "_").trimStart('.').ifEmpty { "log.txt" }).appendText(b.s("text") + "\n") }
+            "alarm" -> return alarms(listOf(When.mins(b.s("at", "07:00"))), b.s("days", "1234567"), b.s("text"))
+            "alarms" -> { val l = When.steps(b); if (l.isEmpty()) return tr("no time in it", "içinde saat yok"); return alarms(l, b.s("days", "1234567"), b.s("text")) }
+            "timer" -> return start(Intent(android.provider.AlarmClock.ACTION_SET_TIMER).putExtra(android.provider.AlarmClock.EXTRA_LENGTH, b.i("min", 10).coerceIn(1, 1440) * 60).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, b.s("text", tr("Routine", "Rutin"))).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true))
+            "ai" -> { val a = RoAi.ask(c, tr("Answer in the user's language, short, plain text without Markdown.", "Kullanıcının dilinde, kısa, Markdown'sız düz metinle yanıt ver."), b.s("text"), 700) ?: return tr("no Pulse AI model", "Pulse AI modeli yok"); vars[b.s("name", "answer")] = a.take(20_000)
+                return when (b.s("to", "note")) { "note" -> act(Block("notify", mapOf("title" to "Pulse AI", "text" to a)), vars); "say" -> act(Block("say", mapOf("text" to a)), vars); "clip" -> act(Block("clip", mapOf("text" to a)), vars); else -> null } }
+            "setting" -> { val k = b.s("key", Kinds.SWITCHES[0].first); if (Kinds.SWITCHES.none { it.first == k }) return "?"; val v = if (b.s("to") == "flip") (if (read(c, k).let { it != null && it != "0" }) "0" else "1") else if (on) "1" else "0"; return power("settings put ${k.substringBefore(':')} ${k.substringAfter(':')} $v") }
+            "settingown" -> { val k = b.s("key").trim(); val t = b.s("table", "system"); if (!Regex("[A-Za-z0-9_.:-]+").matches(k) || t !in setOf("system", "secure", "global")) return tr("not a setting's name", "ayar adı değil"); return power("settings put $t $k '" + b.s("val").replace("'", "'\\''") + "'") }
+            "freeze" -> { val p = b.s("app"); if (!Regex("[A-Za-z0-9_.]+").matches(p)) return tr("app not found", "uygulama yok"); return power(if (on) "pm disable-user --user 0 $p" else "pm enable $p") }
+            "service" -> return when (b.s("which", "ui")) { "wifi" -> power("svc wifi disable; sleep 2; svc wifi enable"); "bt" -> power("svc bluetooth disable; sleep 3; svc bluetooth enable")
+                "home" -> { val p = c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: return "?"; power("am force-stop $p; input keyevent 3") }
+                else -> power("pkill -f com.android.systemui") }
+            "reboot" -> { RoStore.keepVars(); return power("svc power reboot || reboot") }
+            "wol" -> return wake(b.s("mac"))
+            "ping" -> { val ms = withContext(Dispatchers.IO) { up(b.s("host"), b.i("port", 443)) }; vars[b.s("name", "server")] = if (ms == null) "0" else "1" }
             "http" -> return http(b, vars)
             "shell" -> { val cmd = b.s("cmd"); val out = withContext(Dispatchers.IO) { if (b.b("su")) { if (Privilege.detect() == Privilege.Mode.None) return@withContext null; Privilege.run(cmd).text } else com.umutk.pulse.Shell.run(cmd).trim() } ?: return tr("no root or Shizuku", "root ya da Shizuku yok"); b.s("name").takeIf { it.isNotEmpty() }?.let { vars[it] = out.take(20_000) } }
             "run" -> { val r = RoStore.byName(b.s("name")) ?: return tr("no routine of that name", "bu adda rutin yok"); RoEngine.fire(c, r, tr("Another routine", "Başka rutin"), emptyMap(), force = true, depth = depth + 1); RoEngine.running[r.id]?.join() }
@@ -124,6 +140,22 @@ internal class RoPhone(private val c: Context, private val depth: Int) : Doer {
         return null
     }
 
+    /** One alarm after the other in the phone's own clock app. */
+    private suspend fun alarms(l: List<Int>, days: String, name: String): String? {
+        val d = ArrayList(days.mapNotNull { ch -> (ch - '0').takeIf { it in 1..7 }?.let { it % 7 + 1 } })
+        for (m in l) { val i = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, m / 60).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, m % 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, name.ifEmpty { tr("Routine", "Rutin") })
+            if (d.size in 1..7) i.putExtra(android.provider.AlarmClock.EXTRA_DAYS, d); start(i)?.let { return it }; delay(500) }
+        return null
+    }
+    /** Milliseconds until [host] answered, null when it did not. */
+    private fun up(host: String, port: Int): Long? { val h = host.trim().substringAfter("://").substringBefore('/'); if (h.isEmpty()) return null; val t = System.currentTimeMillis()
+        // a condition can be asked on any thread, the network must not be on the screen's
+        var ok = false; Thread { ok = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(h.substringBefore(':'), h.substringAfter(':', "").toIntOrNull() ?: port), 2500) } }.isSuccess }.apply { isDaemon = true; start(); join(4000) }
+        return if (ok) System.currentTimeMillis() - t else null }
+    private fun read(x: Context, k: String): String? = runCatching { val r = x.contentResolver; val n = k.substringAfter(':'); when (k.substringBefore(':')) { "secure" -> Settings.Secure.getString(r, n); "global" -> Settings.Global.getString(r, n); else -> Settings.System.getString(r, n) } }.getOrNull()
+    private suspend fun wake(mac: String): String? = withContext(Dispatchers.IO) { val h = mac.filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }; if (h.length != 12) return@withContext tr("not a MAC address", "MAC adresi değil")
+        val m = ByteArray(6) { h.substring(it * 2, it * 2 + 2).toInt(16).toByte() }; val b = ByteArray(102) { if (it < 6) -1 else m[it % 6] }
+        java.net.DatagramSocket().use { s -> s.broadcast = true; s.send(java.net.DatagramPacket(b, b.size, java.net.InetAddress.getByName("255.255.255.255"), 9)) }; null }
     private fun sys(f: (android.content.ContentResolver) -> Unit): String? { if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(c)) return tr("no access to system settings", "sistem ayarı izni yok"); f(c.contentResolver); return null }
     private suspend fun power(cmd: String): String? = withContext(Dispatchers.IO) { if (Privilege.detect() == Privilege.Mode.None) tr("no root or Shizuku", "root ya da Shizuku yok") else Privilege.run(cmd).text.let { t -> t.lineSequence().firstOrNull { "Exception" in it || "not found" in it || it.startsWith("Error") }?.take(160) } }
     private fun start(i: Intent): String? { if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(c) && !inFront()) return tr("needs display over other apps", "diğer uygulamaların üzerinde gösterme izni gerek"); return try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); null } catch (e: Exception) { e.message ?: "!" } }

@@ -68,16 +68,20 @@ internal object RoutePoints {
  * the arrows turn the whole way round and + adds a stop before the end.
  */
 @Composable
-internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color, glass: Color, shape: Shape, pick: (Int) -> Unit, add: () -> Unit, order: (List<Place?>) -> Unit) {
+internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color, glass: Color, shape: Shape, pick: (Int) -> Unit, add: () -> Unit, tight: Boolean = false, order: (List<Place?>) -> Unit) {
     val all: List<Place?> = listOf(start) + stops + end; val now by rememberUpdatedState(all); val put by rememberUpdatedState(order)
-    val rowH = 44.dp; val px = with(LocalDensity.current) { rowH.toPx() }
+    val rowH = if (tight) 36.dp else 44.dp; val px = with(LocalDensity.current) { rowH.toPx() }
     var held by remember { mutableIntStateOf(-1) }; var moved by remember { mutableFloatStateOf(0f) }
     fun to(): Int = if (held < 0) -1 else (held + Math.round(moved / px)).coerceIn(0, now.size - 1)
     fun drop() { val a = held; val b = to(); held = -1; moved = 0f; if (a >= 0 && b >= 0 && a != b) put(now.toMutableList().also { it.add(b, it.removeAt(a)) }) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(CircleShape).clickable { put(now.reversed()) }, contentAlignment = Alignment.Center) { MapGlyph("swap", ink, 22.dp) }
-            Column(Modifier.weight(1f).heightIn(max = rowH * 5).verticalScroll(rememberScrollState(), enabled = held < 0)) {
+            Column {
+                Box(Modifier.size(42.dp, if (tight) rowH else 42.dp).clip(CircleShape).clickable { put(now.reversed()) }, contentAlignment = Alignment.Center) { MapGlyph("swap", ink, 22.dp) }
+                // a screen on its side has no height to spare: + stands in the card itself
+                if (tight) Box(Modifier.size(42.dp, rowH).clip(CircleShape).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 20.dp) }
+            }
+            Column(Modifier.weight(1f).heightIn(max = rowH * (if (tight) 3 else 5)).verticalScroll(rememberScrollState(), enabled = held < 0)) {
                 all.forEachIndexed { i, p ->
                     val aim = to()
                     // the others make room for the one that is held
@@ -99,7 +103,7 @@ internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color
                 }
             }
         }
-        Box(Modifier.size(44.dp).clip(if (T.material) CircleShape else shape).background(glass).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 21.dp) }
+        if (!tight) Box(Modifier.size(44.dp).clip(if (T.material) CircleShape else shape).background(glass).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 21.dp) }
     }
 }
 

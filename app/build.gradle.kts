@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 1026
-        versionName = standaloneVersionName ?: "2.8.50"
+        versionCode = standaloneVersionCode ?: 1027
+        versionName = standaloneVersionName ?: "2.8.51"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -27,6 +27,8 @@ android {
         ndk { abiFilters += ((project.findProperty("pulseAbi") as String?)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: if (project.findProperty("pulseApp") != null) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a")) }
         // English and Turkish everywhere; the other five are the languages of the clock (extras/lucid)
         resourceConfigurations += listOf("en", "tr", "ar", "de", "es", "fr", "it")
+        // where the downloaded packs of this very build are: the commit on GitHub Actions, main anywhere else
+        buildConfigField("String", "PACK_REF", "\"" + (System.getenv("GITHUB_SHA")?.takeIf { s -> s.length == 40 && s.all { it.isLetterOrDigit() } } ?: "main") + "\"")
         // the 32-bit APK knows it is one: its update takes the next 32-bit APK, whatever the phone's processor reports
         buildConfigField("boolean", "ABI32", if ((project.findProperty("pulseAbi") as String?)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.all { it == "armeabi-v7a" || it == "x86" } == true) "true" else "false")
     }

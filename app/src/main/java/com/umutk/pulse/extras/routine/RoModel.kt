@@ -78,6 +78,17 @@ internal object Kinds {
             Kind("sms", ap, "chat", "SMS", listOf(text("from", "From", "Gönderen", opt = true), text("has", "Contains", "İçerir", opt = true)), listOf("watch", "smsin")),
             Kind("pkg", ap, "package", tr("App installed or removed", "Uygulama kurulunca ya da silinince"), listOf(pick("to", "State", "Durum", "on" to tr("Installed", "Kurulunca"), "off" to tr("Removed", "Silinince"))), listOf("watch"))) }
 
+    /** The system's own on and off settings, by table and name. */
+    val SWITCHES: List<Pair<String, String>> by InTongue { listOf(
+        "system:haptic_feedback_enabled" to tr("Touch vibration", "Dokunma titreşimi"), "system:sound_effects_enabled" to tr("Touch sounds", "Dokunma sesi"), "system:dtmf_tone" to tr("Dial pad tones", "Tuş takımı sesi"), "system:lockscreen_sounds_enabled" to tr("Lock sound", "Kilit sesi"),
+        "system:vibrate_when_ringing" to tr("Vibrate while ringing", "Çalarken titret"), "system:accelerometer_rotation" to tr("Auto-rotate", "Otomatik döndürme"), "system:show_touches" to tr("Show touches", "Dokunmaları göster"), "system:pointer_location" to tr("Pointer location", "İşaretçi konumu"),
+        "secure:doze_enabled" to tr("Wake for notifications", "Bildirimde ekranı aç"), "secure:doze_always_on" to tr("Always-on display", "Her zaman açık ekran"), "secure:night_display_activated" to tr("Night light", "Gece ışığı"), "secure:accessibility_display_inversion_enabled" to tr("Inverted colours", "Ters renkler"),
+        "secure:accessibility_display_daltonizer_enabled" to tr("Colour correction", "Renk düzeltme"), "secure:lock_screen_show_notifications" to tr("Notifications on the lock screen", "Kilit ekranında bildirim"), "secure:lock_screen_allow_private_notifications" to tr("Private notifications on the lock screen", "Kilit ekranında özel içerik"),
+        "secure:show_ime_with_hard_keyboard" to tr("On-screen keyboard with a real one", "Fiziksel klavyeyle ekran klavyesi"),
+        "global:heads_up_notifications_enabled" to tr("Pop-up notifications", "Açılır bildirimler"), "global:auto_time" to tr("Automatic time", "Otomatik saat"), "global:auto_time_zone" to tr("Automatic time zone", "Otomatik saat dilimi"), "global:wifi_scan_always_enabled" to tr("Wi-Fi scanning", "Wi-Fi taraması"),
+        "global:ble_scan_always_enabled" to tr("Bluetooth scanning", "Bluetooth taraması"), "global:mobile_data_always_on" to tr("Mobile data always active", "Mobil veri hep etkin"), "global:always_finish_activities" to tr("Don't keep activities", "Etkinlikleri tutma"),
+        "global:adb_enabled" to tr("USB debugging", "USB hata ayıklama"), "global:development_settings_enabled" to tr("Developer options", "Geliştirici seçenekleri")) }
+
     val conds: List<Kind> by InTongue { val g = tr("Conditions", "Koşullar")
         listOf(
             Kind("time", g, "clock", tr("Time of day", "Günün saati"), listOf(time("from", "From", "Başlangıç", "09:00"), time("till", "Until", "Bitiş", "17:00"))),
@@ -91,12 +102,14 @@ internal object Kinds {
             Kind("screen", g, "phone", tr("Screen on", "Ekran açık")),
             Kind("locked", g, "lock", tr("Phone locked", "Telefon kilitli")),
             Kind("ringer", g, "volume", tr("Sound mode", "Ses modu"), listOf(pick("to", "Mode", "Mod", "silent" to tr("Silent", "Sessiz"), "vibrate" to tr("Vibrate", "Titreşim"), "normal" to tr("Sound", "Sesli")))),
+            Kind("host", g, "home", tr("Another device on the network", "Ağda bir cihaz var"), listOf(text("host", "Address", "Adres"), num("port", "Port", "Kapı", 80, 1, 65535))),
+            Kind("setting", g, "settings", tr("System setting on", "Sistem ayarı açık"), listOf(Field("key", "choice", tr("Setting", "Ayar"), SWITCHES[0].first, options = SWITCHES))),
             Kind("music", g, "play", tr("Music playing", "Müzik çalıyor")),
             Kind("dark", g, "eye", tr("Dark mode on", "Koyu mod açık")),
             Kind("app", g, "apps", tr("App in front", "Önde uygulama"), listOf(app()), listOf("usage")),
             Kind("var", g, "code", tr("Variable", "Değişken"), listOf(text("name", "Name", "Ad", "x"), pick("op", "Compare", "Karşılaştır", "=" to "=", "!=" to "≠", ">" to ">", "<" to "<", "has" to tr("Contains", "İçerir")), text("val", "Value", "Değer", opt = true)))) }
 
-    private val plain: List<Kind> by InTongue { val sh = tr("Show and say", "Göster ve söyle"); val so = tr("Sound", "Ses"); val sc = tr("Screen", "Ekran"); val cn = tr("Connections", "Bağlantılar"); val ap = tr("Apps and media", "Uygulama ve medya"); val dt = tr("Data", "Veri"); val fl = tr("Flow", "Akış")
+    private val plain: List<Kind> by InTongue { val sh = tr("Show and say", "Göster ve söyle"); val so = tr("Sound", "Ses"); val sc = tr("Screen", "Ekran"); val cn = tr("Connections", "Bağlantılar"); val ap = tr("Apps and media", "Uygulama ve medya"); val dt = tr("Data", "Veri"); val al = tr("Alarms", "Alarmlar"); val ai = tr("Pulse AI", "Pulse AI"); val rt = "Root"; val sv = tr("Server and network", "Sunucu ve ağ"); val fl = tr("Flow", "Akış")
         listOf(
             Kind("notify", sh, "bell", tr("Notification", "Bildirim"), listOf(text("title", "Title", "Başlık"), long("text", "Text", "Metin", true)), listOf("post")),
             Kind("toast", sh, "chat", tr("Short message", "Kısa mesaj"), listOf(text("text", "Text", "Metin"))),
@@ -129,6 +142,17 @@ internal object Kinds {
             Kind("write", dt, "notes", tr("Add a line to a file", "Dosyaya satır ekle"), listOf(text("file", "File", "Dosya", "log.txt"), long("text", "Text", "Metin"))),
             Kind("http", dt, "cloudup", tr("Web request", "Web isteği"), listOf(pick("how", "Method", "Yöntem", "GET" to "GET", "POST" to "POST"), text("url", "Address", "Adres", "https://"), long("body", "Body", "Gövde", true), text("name", "Answer into", "Yanıt değişkeni", opt = true))),
             Kind("shell", dt, "run", tr("Shell command", "Kabuk komutu"), listOf(long("cmd", "Command", "Komut"), Field("su", "bool", tr("As root", "Root olarak")), text("name", "Output into", "Çıktı değişkeni", opt = true))),
+            Kind("alarm", al, "clock", tr("Set an alarm", "Alarm kur"), listOf(time("at", "Time", "Saat", "07:00"), Field("days", "days", tr("Days", "Günler"), "1234567"), text("text", "Name", "Ad", opt = true)), listOf("over")),
+            Kind("alarms", al, "timer", tr("Alarms over a time range", "Aralıklı alarmlar"), listOf(time("from", "From", "Başlangıç", "07:00"), time("till", "Until", "Bitiş", "07:30"), num("min", "Every", "Aralık", 10, 1, 240, tr("min", "dk")), Field("days", "days", tr("Days", "Günler"), "1234567"), text("text", "Name", "Ad", opt = true)), listOf("over")),
+            Kind("timer", al, "stopwatch", tr("Start a timer", "Sayaç başlat"), listOf(num("min", "Length", "Süre", 10, 1, 1440, tr("min", "dk")), text("text", "Name", "Ad", opt = true)), listOf("over")),
+            Kind("ai", ai, "wand", tr("Ask Pulse AI", "Pulse AI'ye sor"), listOf(long("text", "Prompt", "İstek"), text("name", "Answer into", "Yanıt değişkeni", "answer"), Field("to", "choice", tr("Then", "Sonra"), "note", options = listOf("note" to tr("Notification", "Bildirim"), "say" to tr("Speak", "Sesli söyle"), "clip" to tr("Copy", "Kopyala"), "none" to tr("Only keep it", "Yalnız sakla"))))),
+            Kind("setting", rt, "settings", tr("System setting", "Sistem ayarı"), listOf(Field("key", "choice", tr("Setting", "Ayar"), SWITCHES[0].first, options = SWITCHES), onOff(true)), root),
+            Kind("settingown", rt, "code", tr("Any setting by its name", "Adıyla herhangi bir ayar"), listOf(pick("table", "Table", "Tablo", "system" to "system", "secure" to "secure", "global" to "global"), text("key", "Name", "Ad"), text("val", "Value", "Değer", "true")), root),
+            Kind("freeze", rt, "sleep", tr("Freeze an app", "Uygulamayı dondur"), listOf(app(), pick("to", "State", "Durum", "on" to tr("Freeze", "Dondur"), "off" to tr("Thaw", "Çöz"))), root),
+            Kind("service", rt, "redo", tr("Restart a service", "Hizmeti yeniden başlat"), listOf(pick("which", "Service", "Hizmet", "ui" to tr("Status bar", "Durum çubuğu"), "home" to tr("Launcher", "Ana ekran"), "wifi" to "Wi-Fi", "bt" to "Bluetooth")), root),
+            Kind("reboot", rt, "power", tr("Restart the phone", "Telefonu yeniden başlat"), needs = root),
+            Kind("wol", sv, "power", tr("Wake a computer", "Bilgisayarı uyandır"), listOf(text("mac", "MAC address", "MAC adresi"))),
+            Kind("ping", sv, "globe", tr("Is a server up?", "Sunucu açık mı?"), listOf(text("host", "Address", "Adres"), num("port", "Port", "Kapı", 443, 1, 65535), text("name", "Answer into", "Yanıt değişkeni", "server"))),
             Kind("wait", fl, "stopwatch", tr("Wait", "Bekle"), listOf(num("sec", "For", "Süre", 5, 1, 3600, tr("s", "sn")))),
             Kind("repeat", fl, "redo", tr("Repeat", "Tekrarla"), listOf(num("n", "Times", "Kez", 3, 1, 1000))),
             Kind("else", fl, "swapCalls", tr("Otherwise", "Değilse")), Kind("end", fl, "stop", tr("End of block", "Blok sonu")),

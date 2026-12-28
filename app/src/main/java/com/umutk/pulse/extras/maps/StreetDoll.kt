@@ -22,7 +22,8 @@ internal data class SDoll(val man: Boolean = false, val top: SCloth = SCloth(1, 
         return listOf(b(man), t(top), t(over), t(low), t(sock), t(shoe), acc, accC, hair, hairC, tipC, tone, eye, lip, lipA, shad, shadA, blush, liner, brow, b(paint), b(ink), freckle, form.joinToString(":")).joinToString(";") }
     fun form(i: Int, v: Float) = copy(form = form.toMutableList().also { it[i] = v })
     companion object {
-        val NONE = List(StreetDoll.FORMS.size) { when (it) { 3 -> .35f; 4 -> -.25f; 5 -> .2f; 20 -> .15f; else -> 0f } }
+        // by the knobs, not StreetDoll.FORMS: asking StreetDoll here while its own SETS are being made left the first dolls without a form (crash in hashCode)
+        val NONE = List(StreetBody.KNOBS.size) { when (it) { 3 -> .35f; 4 -> -.25f; 5 -> .2f; 20 -> .15f; else -> 0f } }
         fun read(s: String?): SDoll? { val p = s?.split(';') ?: return null; if (p.size < 24) return null; return runCatching { fun c(t: String, n: Int): SCloth { val q = t.split(':'); return SCloth(q[0].toInt().coerceIn(0, n), q[1].toInt() and 0xFFFFFF, q[2].toInt().coerceIn(0, StreetDoll.PATS - 1), q[3].toInt() and 0xFFFFFF) }; fun h(i: Int): Int { return p[i].toInt() and 0xFFFFFF }; fun f(i: Int): Float { return p[i].toFloat().coerceIn(0f, 1f) }
             SDoll(p[0] == "1", c(p[1], StreetDoll.TOPS.size).let { if (it.k == 0) it.copy(k = 1) else it }, c(p[2], StreetDoll.OVERS.size), c(p[3], StreetDoll.LOWS.size).let { if (it.k == 0) it.copy(k = 1) else it }, c(p[4], StreetDoll.SOCKS.size), c(p[5], StreetDoll.SHOES.size), p[6].toInt(), h(7), p[8].toInt().coerceIn(0, StreetDoll.HAIRS.size - 1), h(9), h(10), h(11), h(12), h(13), f(14), h(15), f(16), f(17), f(18), h(19), p[20] == "1", p[21] == "1", f(22), p[23].split(':').map { it.toFloat().coerceIn(-1f, 1f) }.let { l -> List(StreetDoll.FORMS.size) { l.getOrElse(it) { 0f } } }) }.getOrNull() }
     }
@@ -82,7 +83,7 @@ internal object StreetDoll {
         // the joints go with the points round them
         fun joint(z0: Float, x0: Float, part: Int): Float { if (mv == null) return 0f; var s = 0f; var n = 0; for (i in 0 until n3 / 3 step 3) { val z = t.base[i * 3 + 2] * U; if (abs(z - z0) < .02f && abs(abs(t.base[i * 3] * U) - x0) < .06f) { s += mv[i * 3 + part]; n++ } }; return if (n == 0) 0f else s / n }
         val hipz = joint(HIP, .12f, 2); val kneez = joint(HIP - KNEE, .11f, 2); val shz = joint(SHOULDER, .17f, 2); val elz = joint(SHOULDER - ELBOW, .22f, 2)
-        val paint = FloatArray(6 + 36 + 1); paint[42] = when (d.low.k) { 1 -> .20f; 2, 3 -> .13f; 4 -> .09f; 5, 10 -> .06f; else -> .05f }; paint[0] = HIP + hipz + lift; paint[1] = KNEE + hipz - kneez; paint[2] = SHOULDER + shz + lift; paint[3] = ELBOW + shz - elz; paint[4] = HIPY + joint(HIP, .12f, 1) * .5f; paint[5] = SHOULDERY + joint(SHOULDER, .17f, 1) * .5f
+        val paint = FloatArray(6 + 36 + 1); paint[42] = when (d.low.k) { 1 -> .10f; 2, 3 -> .05f; 4 -> .02f; 5, 10 -> 0f; else -> -.02f }; paint[0] = HIP + hipz + lift; paint[1] = KNEE + hipz - kneez; paint[2] = SHOULDER + shz + lift; paint[3] = ELBOW + shz - elz; paint[4] = HIPY + joint(HIP, .12f, 1) * .5f; paint[5] = SHOULDERY + joint(SHOULDER, .17f, 1) * .5f
         fun q(i: Int, c: Int, a: Float) { val o = 6 + i * 4; paint[o] = (c shr 16 and 255) / 255f; paint[o + 1] = (c shr 8 and 255) / 255f; paint[o + 2] = (c and 255) / 255f; paint[o + 3] = a }
         q(0, d.tone, d.liner); q(1, d.lip, d.lipA); q(2, d.shad, d.shadA); q(3, 0xD96A72, d.blush); q(4, d.brow, .92f); q(5, d.eye, (if (d.paint) 1f else 0f) + (if (d.ink) 2f else 0f)); q(6, d.top.c2, d.freckle); q(7, d.low.c2, if (d.man) .45f else 0f); q(8, if (d.over.k > 0) d.over.c2 else d.sock.c2, if (d.lipA > .5f) .5f else .25f); m.doll = paint
 

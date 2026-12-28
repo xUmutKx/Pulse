@@ -64,7 +64,9 @@ internal fun RoEditor(first: Routine, isNew: Boolean, close: () -> Unit) {
     var r by rememberSaveable(stateSaver = keepRoutine) { mutableStateOf(first) }
     var adding by remember { mutableStateOf<Part?>(null) }; var at by remember { mutableStateOf<Pair<Part, Int>?>(null) }; var look by remember { mutableStateOf(false) }; var leave by remember { mutableStateOf(false) }
     fun listOf(p: Part) = when (p) { Part.START -> r.starts; Part.COND -> r.conds; Part.STEP -> r.steps }
-    fun put(p: Part, l: List<Block>) { r = when (p) { Part.START -> r.copy(starts = l); Part.COND -> r.copy(conds = l); Part.STEP -> r.copy(steps = l) } }
+    // blocks (if, repeat) whose inside is folded away
+    var shut by remember { mutableStateOf(setOf<Int>()) }
+    fun put(p: Part, l: List<Block>) { if (p == Part.STEP && l.size != r.steps.size) shut = emptySet(); r = when (p) { Part.START -> r.copy(starts = l); Part.COND -> r.copy(conds = l); Part.STEP -> r.copy(steps = l) } }
     fun kind(p: Part, b: Block) = when (p) { Part.START -> Kinds.start(b.kind); Part.COND -> Kinds.cond(b.kind); Part.STEP -> Kinds.step(b.kind) }
     fun out() { if (r != first) leave = true else close() }
     val tick = resumed()
@@ -83,9 +85,11 @@ internal fun RoEditor(first: Routine, isNew: Boolean, close: () -> Unit) {
                 item(key = "h$p") { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { RSection(when (p) { Part.START -> tr("When", "Ne zaman"); Part.COND -> tr("Only if", "Yalnız şu durumda"); Part.STEP -> tr("Do", "Yap") }) }; RIconBtn("add", tr("Add", "Ekle")) { adding = p } }
                     if (p == Part.COND && r.conds.size > 1) Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { RChip(tr("All of them", "Hepsi"), on = !r.any) { r = r.copy(any = false) }; RChip(tr("Any of them", "Biri yeter"), on = r.any) { r = r.copy(any = true) } } }
                 val l = listOf(p); val deep = if (p == Part.STEP) Flow.depths(l) else IntArray(l.size)
-                items(l.size, key = { "$p$it" }) { i -> val b = l[i]; val k = kind(p, b) ?: return@items; val miss = Kinds.missing(k, b)
+                val gone = BooleanArray(l.size); if (p == Part.STEP) for (o in shut) if (o < l.size && Flow.opens(l[o])) { var x = o + 1; while (x < l.size && (deep[x] > deep[o] || l[x].kind == "else" && deep[x] == deep[o])) { gone[x] = true; x++ }; if (x < l.size && l[x].kind == "end" && deep[x] == deep[o]) gone[x] = true }
+                items(l.size, key = { "$p$it" }) { i -> val b = l[i]; val k = kind(p, b) ?: return@items; if (gone[i]) return@items; val folds = p == Part.STEP && Flow.opens(b); val miss = Kinds.missing(k, b)
                     RCard(Modifier.padding(start = (deep[i].coerceAtMost(6) * 18).dp, bottom = 6.dp), onClick = if (k.fields.isEmpty() && p != Part.COND && ':' !in k.id) null else ({ at = p to i })) { Row(verticalAlignment = Alignment.CenterVertically) { RIcon(k.icon, T.text, 22.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Tx(k.name, size = 14, bold = true, lines = 1); val s = Kinds.line(k, b) { RoPhone.appName(ctx, it) }; if (miss.isNotEmpty()) Tx(miss.joinToString { it.label } + " ?", size = 12, color = bad(), lines = 1) else if (s.isNotEmpty()) Tx(s, size = 12, color = T.sub, lines = 2) }
+                        if (folds) RIconBtn(if (i in shut) "add" else "up", tr("Fold", "Katla"), size = 16.dp, box = 32.dp) { shut = if (i in shut) shut - i else shut + i }
                         if (l.size > 1) { RIconBtn("up", tr("Up", "Yukarı"), size = 16.dp, box = 32.dp, enabled = i > 0) { put(p, l.toMutableList().apply { add(i - 1, removeAt(i)) }) }; RIconBtn("down", tr("Down", "Aşağı"), size = 16.dp, box = 32.dp, enabled = i < l.lastIndex) { put(p, l.toMutableList().apply { add(i + 1, removeAt(i)) }) } }
                         RIconBtn("close", tr("Remove", "Kaldır"), size = 16.dp, box = 32.dp) { put(p, l.toMutableList().apply { removeAt(i) }) } } }
                 }
@@ -106,9 +110,11 @@ private fun LookPick(r: Routine, set: (Routine) -> Unit) { FlowRow(horizontalArr
 @Composable
 private fun PickBlock(title: String, all: List<Kind>, back: () -> Unit, take: (Kind) -> Unit) {
     BackHandler { back() }; var q by remember { mutableStateOf("") }; val shown = all.filter { q.isBlank() || it.name.contains(q.trim(), true) || it.group.contains(q.trim(), true) }.groupBy { it.group }
+    // the long lists of the same conditions once more stand closed until they are asked for
+    val many = all.size > 30; var open by remember { mutableStateOf(if (many) all.map { it.group }.distinct().take(1).toSet() else all.map { it.group }.toSet()) }
     RPage(title, onBack = back) { Column(Modifier.padding(horizontal = 12.dp)) { RField(q, tr("Search", "Ara"), "search") { q = it } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) { if (shown.isEmpty()) item { REmpty("search", tr("Nothing found", "Bulunamadı")) }
-            shown.forEach { (g, l) -> item(key = "g$g") { RSection(g) }; item(key = "c$g") { RCard { l.forEach { k -> RRow(k.icon, k.name, trailing = if ("root" in k.needs) ({ RIcon("shield", T.sub, 16.dp) }) else ({})) { take(k) } } } } } } } }
+            shown.forEach { (g, l) -> val on = g in open || q.isNotBlank(); item(key = "c$g") { RCard(Modifier.padding(top = 8.dp)) { RRow(l.first().icon, g, "${l.size}", trailing = { RIcon(if (on) "up" else "down", T.sub, 18.dp) }) { open = if (g in open) open - g else open + g }; if (on) l.forEach { k -> RRow(k.icon, k.name, trailing = if ("root" in k.needs) ({ RIcon("shield", T.sub, 16.dp) }) else ({})) { take(k) } } } } } } } }
 
 private val TOLD = listOf("time", "date", "day", "battery", "wifi", "app", "title", "text", "from", "random:1-6")
 
@@ -134,7 +140,7 @@ private fun BlockPage(k: Kind, b: Block, canNot: Boolean, r: Routine, back: () -
                     else { RField(v, f.label, multi = f.type == "long") { last = f.key; put(f.key, it) }; if (f.type == "text" && f.key == "ssid") RPageNow(RoPhone.ssid(ctx)) { put(f.key, it) }; if (f.type == "text" && k.id == "bt" && f.key == "name") Paired(ctx) { put(f.key, it) } }
             } }
         // the values a text can hold: a tap puts one into the text that was written last
-        val into = k.fields.filter { (it.type == "text" || it.type == "long") && it.key !in setOf("name", "ssid", "file") }; if (into.isNotEmpty() && Kinds.step(k.id) != null && k.id !in setOf("run", "enable")) { val own = r.steps.mapNotNull { s -> s.s("name").takeIf { it.isNotEmpty() && s.kind in setOf("set", "add", "http", "shell") } }.distinct()
+        val into = k.fields.filter { (it.type == "text" || it.type == "long") && it.key !in setOf("name", "ssid", "file") }; if (into.isNotEmpty() && Kinds.step(k.id) != null && k.id !in setOf("run", "enable")) { val own = r.steps.mapNotNull { s -> s.s("name").takeIf { it.isNotEmpty() && s.kind in setOf("set", "add", "http", "shell", "ai", "ping") } }.distinct()
             Tx(tr("Values", "Değerler"), Modifier.padding(top = 8.dp), size = 12, color = T.sub); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (own + TOLD).forEach { n -> RChip("{$n}") { val key = last?.takeIf { l -> into.any { it.key == l } } ?: into.last().key; put(key, b.a[key].orEmpty() + "{$n}") } } } }
     } }
 }

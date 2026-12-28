@@ -697,6 +697,7 @@ class MegaGameActivity : Activity() {
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         w.addJavascriptInterface(Bridge(), "AndroidBridge")
+        w.addJavascriptInterface(GameSaves.Bridge(this, GameSaves.MEGA), "PulseSave")
         w.webChromeClient = chooser
         // Lost Path is a page of its own: its ambience is White Noise's loops (fetched in the background when they are not on the phone yet)
         val lost = id == "lostpath"
@@ -711,7 +712,7 @@ class MegaGameActivity : Activity() {
                 if (lost) {
                     val path = u.path.orEmpty()
                     return when {
-                        path == "/lostpath/index.html" -> runCatching { WebResourceResponse("text/html", "utf-8", assets.open("lostpath/index.html")) }.getOrNull()
+                        path == "/lostpath/index.html" -> runCatching { WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(GameSaves.inject(assets.open("lostpath/index.html").use { it.readBytes() }))) }.getOrNull()
                         name == "three.min.js" -> runCatching { WebResourceResponse("application/javascript", "utf-8", assets.open("mega/three.min.js")) }.getOrNull()
                         path.startsWith("/lostpath/amb/") && name.matches(Regex("[a-z_]+\\.ogg")) -> java.io.File(filesDir, "extras/bundled/ambient/$name").takeIf { it.isFile && it.length() > 0 }
                             ?.let { WebResourceResponse("audio/ogg", null, java.io.FileInputStream(it)) } ?: nf
@@ -728,7 +729,7 @@ class MegaGameActivity : Activity() {
                     return VoxelPack.file(this@MegaGameActivity, path)?.let { WebResourceResponse("image/png", null, java.io.FileInputStream(it)) }
                         ?: runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf
                 if (name != "mega.html" && name != "three.min.js") return nf
-                return runCatching { if (name.endsWith(".js")) WebResourceResponse("application/javascript", "utf-8", assets.open("mega/$name")) else WebResourceResponse("text/html", "utf-8", com.umutk.pulse.extras.store.PackAssets.open(this@MegaGameActivity, VoxelPack.GAMES, name)) }.getOrNull()
+                return runCatching { if (name.endsWith(".js")) WebResourceResponse("application/javascript", "utf-8", assets.open("mega/$name")) else WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(GameSaves.inject(com.umutk.pulse.extras.store.PackAssets.open(this@MegaGameActivity, VoxelPack.GAMES, name).use { it.readBytes() }))) }.getOrNull()
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 if (lost) { started = true; reveal() }

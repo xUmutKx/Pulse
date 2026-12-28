@@ -122,23 +122,20 @@ private fun SoonRow(x: StopSoon, now: Long, ink: Color, click: () -> Unit) {
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.LineView(l: MLine, stop: MStop, map: MapLibreMap?, style: Style?, ink: Color, back: () -> Unit, open: (MStop) -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current; val dens = LocalDensity.current.density; val col = remember(l) { lineColour(l) }; val soft = ink.copy(alpha = .65f)
-    var ways by remember(l) { mutableStateOf<List<LineWay>?>(null) }; var side by remember(l) { mutableIntStateOf(0) }; var buses by remember(l) { mutableStateOf<List<Tekulas.Vehicle>?>(null) }
+    var ways by remember(l) { mutableStateOf<List<LineWay>?>(null) }; var side by remember(l) { mutableIntStateOf(0) }; var buses by remember(l) { mutableStateOf<List<Tekulas.Vehicle>?>(null) }; var how by remember(l) { mutableStateOf<Pair<LiveFeed.State?, String>>(null to "") }
     // where the map was: it goes back there with the arrow
     val before = remember(l) { map?.cameraPosition }
     LaunchedEffect(l) { ways = StopNet.ways(ctx, l, stop) }
     val way = ways?.getOrNull(side) ?: ways?.firstOrNull()
-    fun whole(w: LineWay) { val b = LatLngBounds.Builder(); (w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }).forEach { b.include(LatLng(it[1], it[0])) }
+    fun whole(w: LineWay) { val dm = map; if (dm != null && MapDock.wide) { MapDock.fit(dm, w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }.map { LatLng(it[1], it[0]) }, 900); return }; val b = LatLngBounds.Builder(); (w.path.ifEmpty { w.stops.map { doubleArrayOf(it.lon, it.lat) } }).forEach { b.include(LatLng(it[1], it[0])) }
         val pad = (44 * dens).toInt(); val low = (ctx.resources.displayMetrics.heightPixels * .5f).toInt()
         runCatching { map?.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 2, pad, low), 900) } }
     LaunchedEffect(style, way) { val w = way ?: return@LaunchedEffect
         runCatching { TransitMap.line(style, w.path, w.stops.map { Triple(it.name, it.lat, it.lon) }, col); MapStops.faint(style, true) } }
     LaunchedEffect(way) { way?.let { whole(it) } }
     LaunchedEffect(l, style, ways == null) { val all = ways ?: return@LaunchedEffect
-        var none = 0
-        while (true) { val got = StopNet.vehicles(ctx, l) ?: break
-            // an answer that comes empty right after there were some is not believed at once
-            none = if (got.isEmpty()) none + 1 else 0; val v = if (got.isEmpty() && none < 3) buses.orEmpty() else got
-            buses = v; runCatching { TransitMap.vehicles(style, v, col, l.short, all.map { it.path }, kind = l.kind) }; delay(if (l.src == "t") 8_000 else 15_000) } }
+        while (true) { val v = StopNet.vehicles(ctx, l) ?: break
+            buses = v; how = StopNet.liveState(ctx, l); runCatching { TransitMap.vehicles(style, v, col, l.short, all.map { it.path }, kind = l.kind) }; delay(if (l.src == "t") 10_000 else 15_000) } }
     DisposableEffect(style) { onDispose { TransitMap.clear(style); MapStops.faint(style, false) } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clickable { before?.let { c -> runCatching { map?.animateCamera(CameraUpdateFactory.newCameraPosition(c), 700) } }; back() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 20.dp) }
@@ -150,7 +147,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LineView(l: MLine, st
     if (way == null) { Text(if (ways == null) "…" else tr("The line could not be read", "Hat alınamadı"), color = soft, fontSize = 13.sp); return }
     if ((ways?.size ?: 0) > 1) Row(Modifier.fillMaxWidth().clickable { side = (side + 1) % (ways?.size ?: 1) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         PIcon("sort", T.accent, 18.dp); Text(way.label, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp)) }
-    buses?.let { b -> if (b.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF1E9E5A))); Text(tr("${b.size} live", "${b.size} araç canlı"), color = soft, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp)) } }
+    buses?.let { b -> LiveRow(b, how.first, how.second, ink, soft) }
     val here = remember(way, stop) { way.stops.indices.minByOrNull { StopData.m(stop.lat, stop.lon, way.stops[it].lat, way.stops[it].lon) }?.takeIf { StopData.m(stop.lat, stop.lon, way.stops[it].lat, way.stops[it].lon) < 120 } ?: -1 }
     val list = rememberLazyListState(); LaunchedEffect(way) { if (here > 1) list.scrollToItem(here - 1) }
     LazyColumn(Modifier.fillMaxWidth().weight(1f, false), list) {

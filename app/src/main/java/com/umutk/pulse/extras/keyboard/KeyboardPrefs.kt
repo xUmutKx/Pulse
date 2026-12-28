@@ -76,7 +76,7 @@ object KeyboardPrefs {
     fun proRowAt(land: Boolean) = if (land) landProRow else proRow
     fun numberRowAt(land: Boolean) = if (land) landNumberRow else numberRow
     /** A typed word this much like a known word (percent, letters that match) is corrected on its own. */
-    var autoRatio by mutableStateOf(60)
+    var autoRatio by mutableStateOf(78)
     /** A typed word at least this much like a word of the dictionary (percent) is taken as a form of that word (a known word) when it is learned; below it, a near miss is a slip. */
     var dictMatch by mutableStateOf(85)
     /** How far an automatic correction may reach: 0 modest, 1 normal, 2 aggressive, 3 very aggressive. */
@@ -429,6 +429,8 @@ object KeyboardPrefs {
         if (p.getInt("ratioVer", 0) < 4) { if (autoRatio == 75) autoRatio = 70; neural = false; p.edit().putInt("autoRatio", autoRatio).putBoolean("neural", false).putInt("ratioVer", 4).apply() }
         // 60% alike is enough for a word no list knows (70 left most of them as typed)
         if (p.getInt("ratioVer", 0) < 5) { autoRatio = 60; p.edit().putInt("autoRatio", 60).putInt("ratioVer", 5).apply() }
+        // 78: at 60 a word no list knows became any word a little like it (on 56 slips of the owner 20 went wrong and 24 of 47 names and loan words were changed; at 78 with a clear lead 6 and 3)
+        if (p.getInt("ratioVer", 0) < 6) { if (autoRatio == 60) autoRatio = 78; p.edit().putInt("autoRatio", autoRatio).putInt("ratioVer", 6).apply() }
         // the side room: portrait 0 and sideways 48 dp by default (one value served both before); the keyboard a little lower by default
         if (p.getInt("sideVer", 0) < 1) {
             if (sidePad == 2) sidePad = 0

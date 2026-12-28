@@ -231,3 +231,15 @@ triangles and baked into one picture.
 Online providers with the person's own key, the agent that reads and uses the phone's screen, its questions before anything is sent, paid or deleted, and working on
 a hidden display follow the ideas of [Buddy](https://github.com/ghorbelhamdi/buddy-android) (Apache-2.0). The way the hidden display is made follows
 [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0). The code is Pulse's own.
+
+## Fonts of the Game Hub web games
+
+All under the SIL Open Font License 1.1; the licence text lies beside the files (`extras/src/arcade/<game>/fonts/`).
+
+- Köz Tacı: Almendra and Alegreya.
+- Kara Koç: Grenze and Alegreya.
+- Kapanmamış Dosyalar (Cold Files): Courier Prime, Caveat and Alegreya.
+
+## A Share of the Candle (Mum Payı): the 3D heads and hands
+
+Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https://github.com/makehumancommunity/mpfb2), given to everyone under CC0 1.0 (`extras/src/arcade/mumpayi/CREDITS.txt`).

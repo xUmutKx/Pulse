@@ -341,7 +341,7 @@ internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
     remember { ShelfRoom.ready(ctx0) }
     // every game, or one kind of them
-    var rack by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(WebRacks.ALL) }; val more by WebRacks.extras(); val games = WebRacks.pick(rack, own, more)
+    var rack by WebRacks.chosen(own); val more by WebRacks.extras(); val games = WebRacks.pick(rack, own, more)
     // opens on the game played last
     val first = remember { lastGame(ctx0)?.let { p -> games.indexOfFirst { it.pkg == p } }?.coerceAtLeast(0) ?: 0 }
     var sel by remember { mutableIntStateOf(first) }

@@ -53,6 +53,9 @@ internal object Tube {
     var now by mutableStateOf<Now?>(null)
     /** Quiet for a while, and nothing the phone has can tell the place. */
     var lost by mutableStateOf(false)
+    /** Counts how often the place was asked for by hand: a "no" to the networks round the phone is asked again then. */
+    var asked by mutableStateOf(0)
+    fun ask(c: Context) { val sp = c.getSharedPreferences("maps", 0); if (sp.getBoolean("beacons", false)) return; sp.edit().remove("beaconsNo").apply(); lost = true; asked++ }
     const val RAILS = "rails"; const val MAST = "mast"
     private const val KY = 110540.0
     @Volatile private var text: String? = null
@@ -135,7 +138,7 @@ internal fun TubeCard(ride: Boolean, ink: Color, glass: Color, shape: Shape, ask
         LineBadge(n.line, "subway", color = String.format(java.util.Locale.US, "#%06X", n.color and 0xFFFFFF))
         Text((if (n.stands) "" else "→ ") + n.stop, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
         Text("≈", color = ink.copy(alpha = .6f), fontSize = 18.sp) }
-    val sp = remember { c.getSharedPreferences("maps", 0) }; var off by remember { mutableStateOf(sp.getBoolean("beacons", false) || sp.getBoolean("beaconsNo", false)) }
+    val sp = remember { c.getSharedPreferences("maps", 0) }; var off by remember(Tube.asked) { mutableStateOf(sp.getBoolean("beacons", false) || sp.getBoolean("beaconsNo", false)) }
     if (n == null && Tube.lost && !off) Row(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(shape).background(glass.copy(alpha = 1f)).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PIcon("wifi", ink, 22.dp)
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(tr("Find me by Wi-Fi and masts", "Wi-Fi ve bazdan bul"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -42,7 +42,7 @@ const Rules=(()=>{const row=i=>i>>3,col=i=>i&7,D4=[[-1,0],[0,1],[1,0],[0,-1]],X4
 <script>
 'use strict';
 const Q=2,CR=.82;let S=null,men=[],ask=null,sel=-1,ends=new Map(),drag=null,cap=[[],[]];
-const GO=[[0,1],[0,3],[1,1],[1,3],[2,1],[2,3]],KN=()=>[t('Turkish','Türk daması'),t('Diagonal','Çapraz dama'),t('Upside down','Ters dama')],name=j=>j?FOLK[3].name:t('You','Sen');
+const GO=[[0,1],[0,3],[1,1],[1,3],[2,1],[2,3]],KN=()=>[t('Turkish','Türk daması'),t('Diagonal','Çapraz dama'),t('Upside down','Ters dama')],name=j=>Link.who(j)||(j?FOLK[3].name:t('You','Sen'));
 const ZC=()=>T.tall?-.9:-.3,xz=i=>({x:(Rules.col(i)-3.5)*Q,z:(Rules.row(i)-3.5)*Q+ZC()}),TOP=.62;
 const under=(x,y)=>{const w=T.on(x,y,TOP),c=Math.floor(w[0]/Q+4),r=Math.floor((w[1]-ZC())/Q+4);return r<0||c<0||r>7||c>7?-1:r*8+c};
 /** The beaten ones stand in a row beside the board. */
@@ -61,20 +61,22 @@ function touch(k,e){const x=e.clientX,y=e.clientY;if(!S||!ask)return;if(k==='dow
     // the ones that must take light up
     G.must=1.2}drop0()}
 const G={must:0};
+/** A move as the one on the other side of the board sees it. */
+const over=m=>({p:m.p.map(q=>63-q),x:m.x.map(q=>63-q)});
 async function walk(j,m){const o=men.find(a=>a.q===m.p[0]);save();const lost=m.x.map(q=>men.find(a=>a.q===q)),e=Rules.play(S,m);save();for(let i=1;i<m.p.length;i++){const far=Math.abs(Rules.row(m.p[i])-Rules.row(m.p[i-1]))+Math.abs(Rules.col(m.p[i])-Rules.col(m.p[i-1]));o.q=m.p[i];T.to(o.i,{...xz(o.q),y:TOP},.2+far*.035,0,m.x.length?1.5:.25);await T.wait(.2+far*.035);T.tick(1);const l=lost[i-1];if(l){men.splice(men.indexOf(l),1);const c=cap[l.j];c.push(l);l.i.model='man';T.to(l.i,{...beside(l.j,c.length-1),ry:any(-2,2)},.5,0,3);const w=xz(m.x[i-1]);Bits.burst(8,w.x,.9,w.z,{c:l.j?0xa04030:0xfff0d0,v:3,s:.07,l:.5});Kit.tone(200,.16,'triangle',.1,90);await T.wait(.12)}}
   if(e.crown){o.i.model='king';const w=xz(o.q);Bits.burst(26,w.x,1,w.z,{c:0xffd060,f:1,v:5,s:.09,l:.9});Kit.tune([523,659,784],.08,.1)}words();await T.wait(.15)}
-async function run(){for(;;){words();if(S.phase!=='end'){const j=S.turn;if(j===0&&!T.robot){const m=await new Promise(ok=>{ask=ok;T.stir()});ask=null;await walk(0,m)}else{await T.wait(.35);const a=performance.now(),m=Rules.think(S);await T.wait(Math.max(.05,.5-(performance.now()-a)/1000));await walk(j,m)}continue}
+async function run(){for(;;){words();if(S.phase!=='end'){const j=S.turn;if(j===0&&!T.robot){const m=await new Promise(ok=>{ask=ok;T.stir()});ask=null;Link.tell(0,over(m));await walk(0,m)}else if(Link.hear(j))await walk(j,await Link.next());else{await T.wait(.35);const a=performance.now(),m=Rules.think(S);await T.wait(Math.max(.05,.5-(performance.now()-a)/1000));Link.tell(j,over(m));await walk(j,m)}continue}
     if(S.rounds.length&&!S.shown){S.shown=1;save();const w=S.win,me=w===0,end=Rules.done(S);Kit.tune(me?[523,659,784,1047]:w<0?[440,440]:[440,392,330],.11);if(me)Bits.burst(50,0,1,0,{c:0xffd060,f:1,v:8,s:.12,l:1.2,g:12});await T.wait(1.3);const lead=S.total[0]-S.total[1];if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(lead>0?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}
       const go=await T.sheet(end?(lead>0?t('You win','Kazandın'):lead<0?name(1)+t(' wins',' kazandı'):t('A draw','Berabere')):w<0?t('A draw','Berabere'):name(w)+'  +1',[0,1].map(name),S.rounds,S.total,{last:end});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
-    S.shown=0;Rules.deal(S);save();T.clear();table();men.forEach((m,k)=>{const p=xz(m.q);Object.assign(m.i,{x:p.x+any(-1,1),z:p.z+(m.j?-7:7),y:4});T.to(m.i,{...p,y:TOP},.4,k*.025,.6)});for(let i=0;i<10;i++)setTimeout(()=>T.tick(1),200+i*85);words();await T.wait(1.3)}}
-function fresh(m){const[k,g]=GO[m];S=Rules.make(g,k,Kit.keep.lv??1);S.mode=m;go()}
-function go(){T.people=[null,null,{who:0}];T.low=60;ask=null;drag=null;sel=-1;ends=new Map();if(!S.B){S.B=new Array(64).fill(0);S.lost=[0,0]}S.level=Kit.keep.lv??1;T.clear();table();T.laid=()=>{if(S){lay(.01);words()}};words();run()}
+    S.shown=0;await Link.deal(S,()=>Rules.deal(S),c=>c.B=c.B.map((_,i)=>-c.B[63-i]||0));save();T.clear();table();men.forEach((m,k)=>{const p=xz(m.q);Object.assign(m.i,{x:p.x+any(-1,1),z:p.z+(m.j?-7:7),y:4});T.to(m.i,{...p,y:TOP},.4,k*.025,.6)});for(let i=0;i<10;i++)setTimeout(()=>T.tick(1),200+i*85);words();await T.wait(1.3)}}
+function fresh(m){const[k,g]=GO[m];S=Rules.make(g,k,Kit.keep.lv??2);S.mode=m;go()}
+function go(){T.people=[null,null,{who:0}];T.low=60;ask=null;drag=null;sel=-1;ends=new Map();if(!S.B){S.B=new Array(64).fill(0);S.lost=[0,0]}S.level=Kit.keep.lv??2;T.clear();table();T.laid=()=>{if(S){lay(.01);words()}};words();run()}
 function boardMesh(){const m=new Mesh(),h=8,f=8.95,WD=0x3e2010;m.ink(WD,WOOD).push().move(0,.2,0).box(f*2,.4,f*2,.985,.985).pop();for(const s of[-1,1]){m.push().move(0,.3,s*(h+.48)).box(f*2,.56,.92,.985,.75).pop();m.push().move(s*(h+.48),.3,0).box(.92,.56,f*2,.75,.985).pop();m.ink(0xd8b070,GLOSS).push().move(0,.585,s*(h+.48)).box(h*2+1,.012,.09).pop().push().move(s*(h+.48),.585,0).box(.09,.012,h*2+1).pop().ink(WD,WOOD)}
   for(let i=0;i<64;i++){const r=i>>3,c=i&7,d=(r+c)&1;m.ink(d?0x7a4524:0xe6cc98,WOOD).push().move((c-3.5)*Q,.405,(r-3.5)*Q).box(Q-.035,.05,Q-.035).pop()}
   for(const a of[-1,1])for(const b of[-1,1])m.ink(0xd8b070,GLOSS).push().move(a*(h+.48),.6,b*(h+.48)).ball(.2,.09,.2,12,6).pop();return m.done()}
 function turned(pr,n=30,m=new Mesh(),y0=0){for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU;for(let k=0;k<pr.length-1;k++){const[r,y]=pr[k],[R,Y]=pr[k+1],s=Math.hypot(R-r,Y-y)||1,N=[(y-Y)/s,(R-r)/s],v=(q,r,y)=>[Math.cos(q)*r,y+y0,Math.sin(q)*r],w=q=>[Math.cos(q)*N[0],N[1],Math.sin(q)*N[0]];if(r===0)m.tri(v(a,r,y),v(b,R,Y),v(a,R,Y),w(a),w(b),w(a));else m.quad(v(a,R,Y),v(a,r,y),v(b,r,y),v(b,R,Y),[w(a),w(a),w(b),w(b)])}}return m}
 const MAN=[[0,.2],[.3,.19],[.34,.13],[.5,.13],[.56,.21],[.72,.2],[.8,.1],[.72,.02],[CR,-.06],[CR,-.17]];
-T.kit({id:'dama',name:'Dama',about:t('Take them all. Be crowned.','Hepsini al. Dama ol.'),accent:'#f2c46a',dark:'#2a1802',back:'#100c0a',levels:[t('Easy','Kolay'),t('Good','İyi'),t('Master','Usta')],
+T.kit({bird:true,link:{far:()=>1},id:'dama',name:'Dama',about:t('Take them all. Be crowned.','Hepsini al. Dama ol.'),accent:'#f2c46a',dark:'#2a1802',back:'#100c0a',levels:[t('Easy','Kolay'),t('Good','İyi'),t('Master','Usta')],
   table:()=>({cols:1,rows:1,cw:8,ch:8,back:-1,atlas(){},id:61,people:[FOLK[3]],felt:0x4a3a5e,line:0xc9b070,rim:0x4a2a18,wall:0x8a8a72,dado:0x3a3526,rugA:0x2a4a3a,rugC:0x6a3a2a,tea:[],
     size:tall=>tall?[9.7,12.6]:[14,10.2],round:tall=>tall?4:5,seats:tall=>[null,{x:20,z:0,a:PI/2,s:.9},{x:0,z:tall?-15.9:-14.2,a:PI,s:.9},{x:-20,z:0,a:-PI/2,s:.9}],
     eye:(tall,as,k)=>tall?{y:28*k,z:12.2*k-.6,pitch:-1.15,fov:.94}:{y:20.4*k,z:12.4*k,pitch:-1.03,fov:.88},
@@ -87,5 +89,6 @@ T.more=(st,dt)=>{st.push().move(0,0,ZC());G3.draw(T.M.brd);st.pop();if(!S||!T.pl
   if(ask&&!(drag&&drag.mv))for(const q of from()){const p=xz(q);st.push().move(p.x,.47,p.z);G3.draw(T.M.ring,q===sel?0xffe070:G.must>0?0xff8a5a:0x9fdc8a,q===sel||G.must>0?1:.5);st.pop()}
   for(const[q,m]of ends){flat(T.M.dot,q,0xffd050,.9,.47);for(const x of m.x)flat(T.M.ring,x,0xff6a4a,.9,.47)}};
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

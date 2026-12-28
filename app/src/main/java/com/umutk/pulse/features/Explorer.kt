@@ -1315,7 +1315,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val i = Intent().setClassName(ctx, "com.umutk.pulse.features.InstallActivity").putStringArrayListExtra("apks", ArrayList(picked.map { it.path })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { ctx.startActivity(i) }; sel = emptySet()
                 }, big = true) { ExGlyph(Icons.Outlined.Android, "installer", Look.accent, 24.dp) }
-                if (picked.size == 2 && picked.all { it.isFile } && StorageCare.on(ctx, StorageCare.VERIFY)) DenseSelSquare(Look.accent, { verify = picked[0] to picked[1] }, big = true) { ExIcon("compare", Look.accent, 24.dp) }
                 DenseSelSquare(T.text, { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }, big = true) { ExIcon("cut", T.text, 24.dp) }
                 Box {
                     DenseSelSquare(T.text, { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }, big = true, onLong = { copyMenu = true }) { ExIcon("copy", T.text, 24.dp) }
@@ -1340,14 +1339,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         ThemedMenuItem(tr("Copy name", "Adı kopyala"), { copyMenu = false; exCopy(ctx, items.joinToString("\n") { it.name }); note = tr("Name copied", "Ad kopyalandı") }, iconKey = "rename")
                     }
                 }
-                if (canPaste) DenseSelSquare(Look.accent, { sel = emptySet(); doPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
                 // the share button opens the share sheet (files, paths or names); folders in the pick are left out of files and paths
                 // Delete one place further left than before (asked by the owner), before Share
                 if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }, onLong = { askKeep(picked) }) { ExIcon("delete", T.text, 24.dp) }
                 // always in its place (dimmed when only folders are picked), so Rename and Properties never slide along the row
                 if (FilesPrefs.selIcons) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 else if (picked.isNotEmpty()) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
-                if (picked.any { it.isFile } && canConvert(ctx)) DenseSelSquare(T.text, { com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, picked.filter { it.isFile }); sel = emptySet() }) { ExIcon("convert", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
@@ -1419,6 +1416,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Properties", "Özellikler"), { selMore = false; propsOf = f }, icon = Icons.Outlined.Info) }
                     }
                 }
+                // the two that are not always there stand last, so the others never slide
+                if (picked.any { it.isFile } && canConvert(ctx)) DenseSelSquare(T.text, { com.umutk.pulse.extras.convert.ConvertActivity.open(ctx, picked.filter { it.isFile }); sel = emptySet() }) { ExIcon("convert", T.text, 24.dp) }
+                if (picked.size == 2 && picked.all { it.isFile } && StorageCare.on(ctx, StorageCare.VERIFY)) DenseSelSquare(Look.accent, { verify = picked[0] to picked[1] }, big = true) { ExIcon("compare", Look.accent, 24.dp) }
             }
             }
         }
@@ -1683,7 +1683,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             if (if (d.mkdirs() && f.renameTo(File(d, f.name))) { FilesKeep.moved(f, File(d, f.name)); true } else false) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
                         } }
                         if (f.isFile) put("useAs") { runCatching {
-                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                            val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
                             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Use as", "Farklı kullan")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
                         put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
@@ -1890,9 +1890,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }
                     ExAct("home", T.text) { go(top.path) }
                 }
-                // paste sits outside the standalone check, so the Files app shows it too; inside an archive it writes into the archive
-                if (arcFile != null) { if (clip != null) ExAct("paste", Look.accent) { arcPaste() } }
-                else if (canPaste) ExAct("paste", Look.accent) { doPaste() }
             }
         }
         // compressions still running (they go on when this screen closes) and the result of the last one
@@ -2834,7 +2831,6 @@ private fun ArcSelBar(
         DenseSelSquare(T.text, { onPick(childrenOf(entries, cwd).map { cwd + it.name }.toSet()) }) { ExIcon("selectAll", T.text, 24.dp) }
         DenseSelSquare(T.text, { onCut() }, big = true) { ExIcon("cut", T.text, 24.dp) }
         DenseSelSquare(T.text, { onCopy(false) }, big = true) { ExIcon("copy", T.text, 24.dp) }
-        if (canPaste) DenseSelSquare(Look.accent, { onPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
         DenseSelSquare(T.text, { arcOut { _, all -> onShare(all) } }) { ExIcon("share", T.text, 24.dp) }
         DenseSelSquare(T.text, { onDelete() }) { ExIcon("delete", T.text, 24.dp) }
         // extract here
@@ -3286,7 +3282,7 @@ private fun exUndo(u: ExUndo): String {
 
 /** Sends [f] to a chooser: Share sends it, Open with opens it. Returns false when the file cannot be handed over. */
 internal fun exHandOver(ctx: Context, f: File, share: Boolean): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val mime = fileMime(f)
     val i = if (share) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri) else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
     i.clipData = ClipData.newRawUri("", uri)
@@ -3298,7 +3294,7 @@ internal fun exHandOver(ctx: Context, f: File, share: Boolean): Boolean = runCat
 /** Shares several files at once (folders are left out: they have no single file to send). False when none could be handed over. */
 internal fun exShareMany(ctx: Context, files: List<File>): Boolean = runCatching {
     val list = files.filter { it.isFile }
-    val uris = ArrayList<android.net.Uri>(list.map { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", it) })
+    val uris = ArrayList<android.net.Uri>(list.map { com.umutk.pulse.PulsePick.uriOf(ctx, it) })
     val mimes = list.map { fileMime(it) }.distinct()
     val mime = if (mimes.size == 1) mimes[0] else if (mimes.all { it.substringBefore('/') == mimes[0].substringBefore('/') }) mimes[0].substringBefore('/') + "/*" else "*/*"
     val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
@@ -3309,7 +3305,7 @@ internal fun exShareMany(ctx: Context, files: List<File>): Boolean = runCatching
 
 /** Pictures (HEIC included) go straight to Samsung Gallery when it is there, else to whatever the phone opens them with; false when nothing took it. */
 private fun exOpenInGallery(ctx: Context, f: File): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, fileMime(f).takeIf { it != "*/*" } ?: "image/*")
     i.clipData = ClipData.newRawUri("", uri)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3619,7 +3615,7 @@ internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", 
 
 /** Starts Pulse's video player on [f]. False when it cannot be started (the caller then falls back to the other ways). */
 internal fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val uri = com.umutk.pulse.PulsePick.uriOf(ctx, f)
     val i = Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").putExtra("route", "video")
     i.clipData = ClipData.newRawUri("", uri)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -4005,7 +4001,7 @@ private fun ExShareSheet(picks: List<File>, onDismiss: () -> Unit, note: (String
     val folders = picks.any { it.isDirectory }
     fun done(msg: String) { note(msg); onDismiss() }
     fun sendIntent(list: List<File>): Intent {
-        val uris = ArrayList<android.net.Uri>(list.map { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", it) })
+        val uris = ArrayList<android.net.Uri>(list.map { com.umutk.pulse.PulsePick.uriOf(ctx, it) })
         val mimes = list.map { fileMime(it) }.distinct()
         val mime = if (mimes.size == 1) mimes[0] else if (mimes.all { it.substringBefore('/') == mimes[0].substringBefore('/') }) mimes[0].substringBefore('/') + "/*" else "*/*"
         val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uris[0])

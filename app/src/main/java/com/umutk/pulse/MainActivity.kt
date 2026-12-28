@@ -125,7 +125,7 @@ open class MainActivity : ComponentActivity() {
         com.umutk.pulse.extras.messages.MsgNotifier.forgetOldShortcuts(this)
         // installer copies from an earlier run are dead weight: a fresh start clears them (a restored instance keeps its window)
         if (savedInstanceState == null && this !is FilesActivity) com.umutk.pulse.features.AppsSearch.clear() // removed from recents and opened again
-        if (savedInstanceState == null) File(cacheDir, "installer").deleteRecursively()
+        if (savedInstanceState == null) com.umutk.pulse.extras.store.StoreInstaller.sweep(this)
         disableExtraAppsOnFreshInstall(this)
         com.umutk.pulse.extras.store.LauncherGlass.startOnce(this) // a tablet's home-screen icons become glass, once
         // a force-stopped Pulse Keyboard is set back as the default when Pulse opens (root or Shizuku)

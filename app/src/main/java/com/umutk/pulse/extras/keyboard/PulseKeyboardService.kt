@@ -671,6 +671,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         private const val MULTI_REACH_LONG = 2.9f
         private const val MULTI_MIN_SCORE = 11f
         private const val MULTI_MARGIN = 2f
+        private const val LIKE_MARGIN = 1.2f
+        /** A word with several slips must still be this much alike to be put in unasked. */
+        private const val MULTI_ALIKE = .7f
         private const val MULTI_OVER = 4f
         // spoken endings ("olcaz", "gelcem", "geliyom"): the list holds only the written ones, so such a word is meant, not a slip
         private val MULTI_SPOKEN = listOf("cam", "cem", "caz", "cez", "can", "cen", "cak", "cek", "çam", "çem", "çaz", "çez", "çan", "çen", "çak", "çek", "yom", "yon", "yoz", "yoruz")
@@ -2440,7 +2443,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // (the whole word is read from its touches first: it reaches slips in the base and in the ending of a Turkish word at once)
             if (t == null && !slow && !hybridStrict() && KeyboardLayouts.dict(st.lang) == "tr") t = KeyboardDictionary.thumbFix(lw, lastTc?.takeIf { it.first == typed }?.second, prevWord?.lowercase(lang.locale))
             if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
-            // still nothing, and it is no word: the likeliest listed word that is the chosen share alike (60% by default) is put in, the one the bar shows
+            // still nothing, and it is no word: the likeliest listed word that is the chosen share alike (78% by default) is put in, the one the bar shows
             if (t == null) t = likeFix(lw, typed)
             if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
         }
@@ -2462,7 +2465,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         fun ok(w: String) = w != lw && ' ' !in w && kotlin.math.abs(w.length - lw.length) <= (if (lw.length >= 8) 2 else 1) && alike(lw, w) >= need && !KeyboardDictionary.isBanned(w) && KeyboardDictionary.rejectCount(lw, w) == 0
         if (tr) runCatching { KeyboardDictionary.thumbReads(lw, lastTc?.takeIf { it.first == typed }?.second, prevWord?.lowercase(lang.locale)) }.getOrDefault(emptyList()).firstOrNull { ok(it.word) && score(it.word) >= 6f }?.let { return it.word }
         return runCatching { KeyboardDictionary.correct(code, lw, if (lw.length >= 8) MULTI_REACH_LONG else MULTI_REACH, null) }.getOrDefault(emptyList())
-            .filter { ok(it.word) && score(it.word) >= 6f }.maxByOrNull { score(it.word) + 2f * KeyboardDictionary.userCount(it.word).coerceAtMost(4) - 4f * it.cost }?.word
+            .filter { ok(it.word) && score(it.word) >= 6f }.map { it.word to score(it.word) + 2f * KeyboardDictionary.userCount(it.word).coerceAtMost(4) - 5f * it.cost }.sortedByDescending { it.second }.distinctBy { it.first }.take(2)
+            // two words about as likely: neither is put in, both stay in the bar
+            .let { l -> l.firstOrNull()?.takeIf { l.size < 2 || it.second - l[1].second >= LIKE_MARGIN }?.first }
     }
 
     /** The word a space would put in for [typed] (the space key's own rules on the bar's fix [t0]), or null when the word would stay as typed. Runs off the main thread. */
@@ -2500,7 +2505,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // WM Keyboard's engine, given three edits on a long word, reads the same slips another way ("isiyyprum" -> "istiyorum", "bilnyşorum" -> "biliyorum"):
         // when both name the same word it is taken even with a smaller lead; when Pulse's finds none, WM's clear winner is
         val deep = wmDeep(lw)
-        val best = ranked.firstOrNull() ?: return deep
+        val best = ranked.firstOrNull() ?: return deep?.takeIf { alike(lw, it) >= MULTI_ALIKE }
+        if (alike(lw, best.first) < MULTI_ALIKE) return null
         if (deep == best.first) return best.first
         if (ranked.size > 1 && best.second - ranked[1].second < MULTI_MARGIN) return null
         return best.first

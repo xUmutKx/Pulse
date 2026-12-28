@@ -32,8 +32,8 @@ import kotlinx.coroutines.withContext
 
 /** Every game of Game Hub stands on one shelf (the phone's own, the built-in ones, the small web games and the card and tile games), and a kind can be picked from it beside "All". */
 internal object WebRacks {
-    const val ALL = 0; const val PHONE = 1; const val TABLE = 2; const val ACTION = 3; const val ARCADE = 4; const val PUZZLE = 5; const val SPORT = 6; const val STRATEGY = 7; const val ADVENTURE = 8; const val WORDS = 9; const val KIDS = 10; const val CALM = 11
-    fun name(k: Int) = when (k) { ALL -> tr("All", "Tümü"); PHONE -> tr("On this phone", "Telefondaki"); TABLE -> tr("Table", "Masa"); ACTION -> tr("Action", "Aksiyon"); ARCADE -> tr("Arcade", "Atari"); PUZZLE -> tr("Puzzle", "Bulmaca")
+    const val ALL = 0; const val PHONE = 1; const val TABLE = 2; const val ACTION = 3; const val ARCADE = 4; const val PUZZLE = 5; const val SPORT = 6; const val STRATEGY = 7; const val ADVENTURE = 8; const val WORDS = 9; const val KIDS = 10; const val CALM = 11; const val OWN = 12
+    fun name(k: Int) = when (k) { ALL -> tr("All", "Tümü"); PHONE -> tr("Installed", "Yüklü"); OWN -> tr("Built-in", "Yerleşik"); TABLE -> tr("Table", "Masa"); ACTION -> tr("Action", "Aksiyon"); ARCADE -> tr("Arcade", "Atari"); PUZZLE -> tr("Puzzle", "Bulmaca")
         SPORT -> tr("Sport and racing", "Spor ve yarış"); STRATEGY -> tr("Strategy and building", "Strateji ve kurma"); ADVENTURE -> tr("Adventure", "Macera"); WORDS -> tr("Words and quiz", "Kelime ve bilgi"); KIDS -> tr("Kids", "Çocuk"); else -> tr("Calm", "Sakin") }
 
     private fun ids(s: String) = s.trim().split(' ').toSet()
@@ -76,10 +76,23 @@ internal object WebRacks {
     private var kept: List<GameRow> = emptyList()
 
     /** The games of kind [k]. */
-    @Composable fun pick(k: Int, own: List<GameRow>, extras: List<GameRow>): List<GameRow> = remember(k, own, extras) { when (k) { ALL -> own + extras; PHONE -> own; else -> extras.filter { of(it.pkg) == k } } }
+    @Composable fun pick(k: Int, own: List<GameRow>, extras: List<GameRow>): List<GameRow> = remember(k, own, extras) { when (k) { ALL -> own + extras; PHONE -> own; OWN -> extras; else -> extras.filter { of(it.pkg) == k } } }
 
+    /** Which games are shown: the choice made last, all of them the first time. With nothing installed on the phone the built-in ones take the place of an empty shelf. */
+    @Composable fun chosen(own: List<GameRow>): androidx.compose.runtime.MutableIntState { val ctx = LocalContext.current; val sp = remember { ctx.getSharedPreferences("gamehub_rack", Context.MODE_PRIVATE) }
+        val s = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(sp.getInt("last", ALL).coerceIn(ALL, OWN)) }
+        LaunchedEffect(s.intValue) { sp.edit().putInt("last", s.intValue).apply() }
+        LaunchedEffect(s.intValue, own.isEmpty()) { if (s.intValue == PHONE && own.isEmpty()) { delay(4_000); s.intValue = OWN } }
+        return s }
+
+    /** All, the installed ones and the built-in ones beside each other; the kinds stand together behind one button. */
     @Composable fun Switch(now: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) = Row(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)).horizontalScroll(rememberScrollState())) {
-        for (k in ALL..CALM) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 13.dp, vertical = 8.dp)) }
+        for (k in listOf(ALL, PHONE, OWN)) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        val kind = now in TABLE..CALM; val ink = if (kind) Color.Black else Color.White; val open = remember { androidx.compose.runtime.mutableStateOf(false) }
+        // what is installed on the phone has no kinds: the button folds away
+        androidx.compose.animation.AnimatedVisibility(now != PHONE, enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()) { androidx.compose.foundation.layout.Box { Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (kind) Color.White else Color.Transparent).clickable { open.value = true }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(if (kind) name(now) else tr("Kinds", "Türler"), maxLines = 1, color = ink, fontSize = 13.sp); androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 6.dp)); FluentIcon("chevron", ink, 14.dp) }
+            com.umutk.pulse.ThemedMenu(open.value, { open.value = false }) { for (k in TABLE..CALM) com.umutk.pulse.ThemedMenuItem(name(k), { open.value = false; pick(k) }, checked = k == now) } } } }
 
     /** What Game Hub fetches: shown in its settings with how far it is. */
     val packs: List<ExtraModule> get() = listOf(ArcadePack.TABLE, ArcadePack.ID, "megagames", "voxelcraft").mapNotNull { HdWalls.fallback(it) }

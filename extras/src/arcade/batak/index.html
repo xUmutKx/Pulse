@@ -46,10 +46,10 @@ const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,F
   const unseen=V=>{const s=new Set([...V.hand,...V.gone]),o=[];for(let c=0;c<52;c++)if(!s.has(c))o.push(c);return o};
   /** What the round is worth to [me] when it ends with [won]. */
   function worth(V,won,me){const w=won[me];if(me===V.by)return w>=V.high?V.high+(w-V.high)*.9+2:-V.high-(V.high-w)*.25;let v=w?w:-V.high;const b=won[V.by];if(b<V.high)v+=3;return v}
-  function think(V,r=Math.random,N=60){const l=legal(V.hand,V.trick,V.trump,V.broken);if(l.length===1)return l[0];const un=unseen(V),pt=l.map(()=>0);
+  function think(V,r=Math.random,N=60,ms=1e9){const t0=performance.now();const l=legal(V.hand,V.trick,V.trump,V.broken);if(l.length===1)return l[0];const un=unseen(V),pt=l.map(()=>0);
     // two cards next to each other are the same card
     const same=l.map((c,i)=>l.findIndex((d,k)=>k<i&&su(c)===su(d)&&!un.some(x=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)&&!V.trick.some(([,x])=>su(x)===su(c)&&(pw(x)-pw(c))*(pw(x)-pw(d))<0)));
-    for(let k=0;k<N;k++){const g=guess(V,un,r);for(let i=0;i<l.length;i++){if(same[i]>=0)continue;const hs=g.map((x,j)=>j===V.me?V.hand.slice():x.slice()),w=rollout(hs,V.trick.map(x=>x.slice()),V.trump,V.broken,V.me,V.won.slice(),r,l[i]);pt[i]+=worth(V,w,V.me)-pw(l[i])*.02}}
+    for(let k=0;k<N&&(k<40||performance.now()-t0<ms);k++){const g=guess(V,un,r);for(let i=0;i<l.length;i++){if(same[i]>=0)continue;const hs=g.map((x,j)=>j===V.me?V.hand.slice():x.slice()),w=rollout(hs,V.trick.map(x=>x.slice()),V.trump,V.broken,V.me,V.won.slice(),r,l[i]);pt[i]+=worth(V,w,V.me)-pw(l[i])*.02}}
     let b=0;for(let i=1;i<l.length;i++)if(same[i]<0&&pt[i]>pt[b])b=i;return l[b]}
   /** How many tricks this hand takes with each suit as trump, played out against dealt hands. */
   function measure(V,r=Math.random,N=40){const un=unseen(V),o=[];for(let s=0;s<4;s++){const n=V.hand.filter(c=>su(c)===s).length;if(n<3&&o.length){o.push({s,avg:-1,got:[]});continue}const got=[];for(let k=0;k<N;k++){const g=guess(V,un,r);got.push(rollout(g.map((x,j)=>j===V.me?V.hand.slice():x),[],s,false,V.me,[0,0,0,0],r,null)[V.me])}got.sort((a,b)=>a-b);o.push({s,n,avg:got.reduce((a,b)=>a+b,0)/N,got})}return o}
@@ -59,8 +59,8 @@ const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,F
 </script>
 <script>
 'use strict';
-let S=null,IT={},ask=null,bidding=null;const LEN=[5,9,13],name=j=>j===0?t('You','Sen'):FOLK[j+1].name;
-const mid=()=>T.tall?{x:0,z:-3.6}:{x:0,z:-2.3},spot=j=>{const m=mid(),d=[[0,1.75],[1.75,.1],[0,-1.75],[-1.75,-.1]][j];return{x:m.x+d[0],z:m.z+d[1]}},wonAt=j=>T.tall?[{x:6.2,z:2.2},{x:5.8,z:-4.3},{x:3.4,z:-9},{x:-5.8,z:-4.3}][j]:[{x:7.2,z:.6},{x:9,z:-3.6},{x:3.8,z:-6.4},{x:-9,z:-3.6}][j];
+let S=null,IT={},ask=null,bidding=null;const LEN=[5,9,13],name=j=>Link.who(j)||(j===0?t('You','Sen'):FOLK[j+1].name);
+const mid=()=>T.tall?{x:0,z:-3.6}:{x:0,z:-2.3},spot=j=>{const m=mid(),d=[[0,1.75],[1.75,.1],[0,-1.75],[-1.75,-.1]][j];return{x:m.x+d[0],z:m.z+d[1]}},wonAt=j=>T.tall?[{x:6.2,z:2.2},{x:5.8,z:-4.3},{x:3.4,z:-9},{x:-5.8,z:-4.3}][j]:[{x:9.4,z:.6},{x:12.2,z:-3.6},{x:4.6,z:-6.5},{x:-12.2,z:-3.6}][j];
 const onTable=(j,k,c)=>{const p=spot(j);return{x:p.x,y:.06+k*.036,z:p.z,ry:[0,PI/2,PI,-PI/2][j]*0+((c*37)%13-6)*.022+[0,.1,0,-.1][j],rx:0,rz:0,s:1}};
 function lay(d=.36,o={}){S.trick.forEach(([j,c],k)=>T.to(IT[c],onTable(j,k,c),d));
   S.took.forEach((l,j)=>{const w=wonAt(j);l.forEach((c,i)=>{const k=i>>2;T.to(IT[c],{x:w.x+(k%5)*.42-.8,y:.05+k*.02+(i&3)*.031,z:w.z+(k/5|0)*.5,ry:(j&1?PI/2:0)+(k%3-1)*.03,rx:0,rz:PI,s:.62},d,0,1)})});
@@ -70,25 +70,27 @@ function words(){const bidp=S.phase==='bid',on=j=>S.phase!=='end'&&S.turn===j;fo
   Kit.hud([...S.total.map((v,j)=>[v,name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
 function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{x:0,y:1,z:mid().z,rz:PI})}
 const save=()=>{Kit.keep.g=S;Kit.save()},by=()=>document.documentElement.style.setProperty('--by',(T.reach+8)+'px');
-async function play(j,c){const k=S.trick.length,e=Rules.play(S,j,c),i=IT[c];save();i.hot=0;T.to(i,onTable(j,k,c),.28,0,j?1.3:.4);T.tick();if(j===0)lay(.25);words();if(e.broke)Kit.tune([330,440],.08,.08);await T.wait(.34);
+async function play(j,c){Link.tell(j,c);const k=S.trick.length,e=Rules.play(S,j,c),i=IT[c];save();i.hot=0;T.to(i,onTable(j,k,c),.28,0,j?1.3:.4);T.tick();if(j===0)lay(.25);words();if(e.broke)Kit.tune([330,440],.08,.08);await T.wait(.34);
   if(e.won>=0){for(const[,x]of e.trick)IT[x].hot=x===c&&e.won===j||e.trick.some(q=>q[0]===e.won&&q[1]===x)?.8:0;T.stir();await T.wait(.62);for(const[,x]of e.trick)IT[x].hot=0;lay(.4);Kit.hiss(.14,1500,.1,500,'bandpass');if(e.won===0)Kit.tone(660,.12,'triangle',.06);await T.wait(.3)}else lay(.3)}
-async function doTurn(){const j=S.turn;if(S.phase==='bid'){let n;if(j===0&&!T.robot){by();n=await new Promise(ok=>{bidding=1;words();const l=[{n:t('Pass','Pas'),f:()=>ok(0)}],a=Math.max(Rules.MIN,S.high+1);for(let k=a;k<=Math.min(13,a+3);k++)l.push({n:''+k,go:k===a,f:()=>ok(k)});T.bar(l)});bidding=null;T.bar([])}else{const v=Rules.view(S,j);await T.wait(.5+Math.random()*.4);n=Rules.thinkBid(v,Math.random,T.speed>4?12:40);T.speak(j,n?''+n:t('Pass','Pas'))}Rules.bid(S,j,n);T.tick(2);save();words();await T.wait(.4);return}
-  if(S.phase==='trump'){let s;if(j===0&&!T.robot){by();s=await new Promise(ok=>{bidding=1;words();T.bar([0,1,3,2].map(k=>({n:suitIcon(k,28),l:['♠','♥','♦','♣'][k],f:()=>ok(k)})))});bidding=null;T.bar([])}else{await T.wait(.7);s=Rules.thinkTrump(Rules.view(S,j),Math.random,T.speed>4?10:40)}Rules.name(S,j,s);save();words();Kit.tune([392,523,659],.09,.09);const m=mid();T.tag('big',suitIcon(s,64)+'<small>'+name(j)+' · '+S.high+'</small>',m.x,.2,m.z);await T.wait(1.2);T.tag('big',null);words();return}
+async function doTurn(){const j=S.turn;if(S.phase==='bid'){let n;if(j===0&&!T.robot){by();n=await new Promise(ok=>{bidding=1;words();const l=[{n:t('Pass','Pas'),f:()=>ok(0)}],a=Math.max(Rules.MIN,S.high+1);for(let k=a;k<=Math.min(13,a+3);k++)l.push({n:''+k,go:k===a,f:()=>ok(k)});T.bar(l)});bidding=null;T.bar([])}else{if(Link.hear(j))n=await Link.next();else{const v=Rules.view(S,j);await T.wait(.5+Math.random()*.4);n=Rules.thinkBid(v,Math.random,T.speed>4?12:40)}T.speak(j,n?''+n:t('Pass','Pas'))}Link.tell(j,n);Rules.bid(S,j,n);T.tick(2);save();words();await T.wait(.4);return}
+  if(S.phase==='trump'){let s;if(j===0&&!T.robot){by();s=await new Promise(ok=>{bidding=1;words();T.bar([0,1,3,2].map(k=>({n:suitIcon(k,28),l:['♠','♥','♦','♣'][k],f:()=>ok(k)})))});bidding=null;T.bar([])}else if(Link.hear(j))s=await Link.next();else{await T.wait(.7);s=Rules.thinkTrump(Rules.view(S,j),Math.random,T.speed>4?10:40)}Link.tell(j,s);Rules.name(S,j,s);save();words();Kit.tune([392,523,659],.09,.09);const m=mid();T.tag('big',suitIcon(s,64)+'<small>'+name(j)+' · '+S.high+'</small>',m.x,.2,m.z);await T.wait(1.2);T.tag('big',null);words();return}
   if(j===0&&!T.robot){const l=Rules.legal(S.hands[0],S.trick,S.trump,S.broken),h=S.hands[0].map(c=>IT[c]);lit(h,i=>l.includes(i.face));const c=await new Promise(ok=>ask=ok);ask=null;lit(h);await play(0,c)}
+  else if(Link.hear(j))await play(j,await Link.next());
   else{const a=performance.now(),c=Rules.think(Rules.view(S,j),Math.random,T.speed>4?6:45);await T.wait(Math.max(.05,.55+Math.random()*.25-(performance.now()-a)/1000));await play(j,c)}}
 async function run(){for(;;){words();if(S.phase!=='end'){await doTurn();continue}
     if(S.rounds.length&&!S.shown){await T.wait(.6);S.shown=1;save();const end=Rules.done(S),x=S.rounds[S.rounds.length-1],won=S.total[0]===Math.max(...S.total),k=x.won[x.by]>=x.high;if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}Kit.tune((end?won:x.v[0]>0)?[523,659,784,1047]:[440,392,330],.12);
       const go=await T.sheet(end?(won?t('You win','Kazandın'):name(S.total.indexOf(Math.max(...S.total)))+t(' wins',' kazandı')):name(x.by)+'  '+x.won[x.by]+' / '+x.high,[0,1,2,3].map(name),S.rounds.map(r=>({v:r.v.map((v,j)=>(j===r.by?'<b'+(v<0?'':' class="w"')+'>':'<span>')+(v>0?'+':'')+v+(j===r.by?'</b>':'</span>'))})),S.total,{last:end,ok:k});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
-    S.shown=0;Rules.deal(S);save();T.clear();table();await T.wait(.2);lay(.4,{wait:.045});for(let i=0;i<9;i++)setTimeout(()=>T.tick(),i*75);words();await T.wait(1.1)}}
+    S.shown=0;await Link.deal(S,()=>Rules.deal(S));save();T.clear();table();await T.wait(.2);lay(.4,{wait:.045});for(let i=0;i<9;i++)setTimeout(()=>T.tick(),i*75);words();await T.wait(1.1)}}
 function fresh(m){S=Rules.make(LEN[m]);S.mode=m;go()}
 function go(){T.people=[null,{who:0},{who:1},{who:2}];table();T.laid=()=>{lay(.01);words();by()};if(S.phase!=='end')lay(.01);words();run()}
 const may=i=>S.phase==='play'&&S.turn===0&&Rules.legal(S.hands[0],S.trick,S.trump,S.broken).includes(i.face);
 const touch=holder({cards:()=>ask&&S.hands[0].map(c=>IT[c]),may,no:()=>Kit.tone(150,.1,'square',.04,110),play:i=>ask(i.face),back:()=>lay(.2)});
-T.kit({id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
+T.kit({bird:true,link:{far:()=>2},id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
   table:()=>({...Deck.sheet(),id:11,people:FOLK.slice(2,5),felt:0x1f4a7a,line:0xd8c48a,rim:0x5a3018,wall:0x7f8a86,dado:0x3a2a20,rugA:0x24344e,rugC:0x6e2a30,backA:'#24507a',backB:'#122a48',shadeC:0x2a5a4a,tea:[[10.4,4.4,6.6,5.8,0],[-10.4,-5.2,-6.2,-7.4,1]]}),
   show(){T.people=[null,{who:0},{who:1},{who:2}];for(let j=1;j<4;j++)held(Array.from({length:9},()=>T.add(52)),j,{d:.01});[[13,1],[24,2],[21,3],[14,0]].forEach(([c,j],k)=>T.add(c,onTable(j,k,c)));[0,12,11,10,9,8].forEach((c,i)=>T.add(c,{x:-3.2+i*1.15+(T.tall?0:2),y:.06+i*.036,z:(T.tall?6:4.4)+Math.abs(i-2.5)**2*.09,ry:-.12*(i-2.5),rz:0}))},
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.total.join(' · '),2]);return l},
   start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;bidding=null;T.over()},touch:(k,e)=>touch(k,e)});
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

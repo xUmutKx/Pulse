@@ -45,7 +45,7 @@ internal object MapTurn {
     fun camera(m: MapLibreMap, lat: Double, lon: Double, heading: Float) { if (lat.isNaN()) return; val p = m.cameraPosition
         runCatching { m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(p).target(LatLng(lat, lon)).zoom(maxOf(p.zoom, 15.0)).tilt(45.0).bearing(heading.toDouble()).build()), 260, false) } }
     /** How many dp the uncertainty of a place is wide at zoom 0; the ring round the mark grows from it. */
-    fun ring(accuracy: Float, lat: Double) = accuracy.coerceIn(0f, 2000f) / (78271.5 * cos(Math.toRadians(lat)))
+    fun ring(accuracy: Float, lat: Double) = accuracy.coerceIn(0f, 600f) / (78271.5 * cos(Math.toRadians(lat)))
     /** The ring: as wide as the place is uncertain, never smaller than the mark's own glow. */
     fun radius(): Expression = Expression.interpolate(Expression.exponential(2f), Expression.zoom(), *listOf(4, 9, 12, 14, 16, 18, 20, 22).map { z -> Expression.stop(z, Expression.max(Expression.literal(22f), Expression.product(Expression.toNumber(Expression.coalesce(Expression.get("r"), Expression.literal(0f))), Expression.literal(2.0.pow(z))))) }.toTypedArray())
 }

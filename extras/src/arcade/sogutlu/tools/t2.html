@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#72a848"><script src="../pix.js"></script><script src="../ground.js"></script><script src="../objs.js"></script><script src="../houses.js"></script><script src="../props.js"></script><script>
+function show(list,W,sc){const c=mkc(W,900),x=c.getContext('2d');let px=4,py=0,rh=0;for(const[n,s,v]of list){const o=obj(n,s,v||0);if(px+o.w>W){px=4;py+=rh+4;rh=0}x.drawImage(o.cv,px,py);px+=o.w+4;rh=Math.max(rh,o.h)}c.style.cssText='image-rendering:pixelated;width:'+W*sc+'px';document.body.innerHTML='';document.body.append(c)}
+</script>

@@ -436,13 +436,23 @@ internal fun ShelfSetup(pal: Pal, theme: String, onTheme: (String) -> Unit, onAd
 /** Deletes the game (uninstalls the app): the system's own dialog asks first. */
 internal fun uninstallGame(c: Context, pkg: String) {
     val app = c.applicationContext
+    // Pulse's own games and web games are no apps of the phone: they only leave the shelf (Android's window opened for them and closed at once)
+    if (MegaGames.isMega(pkg)) { MegaGames.remove(app, pkg); ShelfSync.bump(); return }
+    if (HtmlGames.isHtml(pkg)) { HtmlGames.remove(app, pkg); ShelfSync.bump(); return }
     // with root (or Shizuku) the app is removed straight away, without Android's second question; without them Android asks
     Thread {
         var mode = com.umutk.pulse.extras.blackout.Privilege.mode
         if (mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) mode = com.umutk.pulse.extras.blackout.Privilege.detect()
-        val ok = mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None && com.umutk.pulse.extras.blackout.Privilege.run("pm uninstall $pkg").text.contains("Success", true)
+        val shell = mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None
+        fun sh(cmd: String) = com.umutk.pulse.extras.blackout.Privilege.run(cmd).text.contains("Success", true)
+        // a hidden game is shown first: Android does not delete what is hidden, its window came up and went away again
+        if (shell && !visibleTo(app, pkg) && !notThere(app, pkg)) com.umutk.pulse.extras.blackout.Privilege.run("pm unhide $pkg")
+        val ok = shell && (sh("pm uninstall $pkg") || sh("pm uninstall --user 0 $pkg"))
+        val shut = !ok && !visibleTo(app, pkg) && !notThere(app, pkg)
         // a game that is no longer on the phone could not be removed again, so its case stayed on the shelf for good
-        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok || notThere(app, pkg)) { forgetGame(app, pkg); ShelfSync.bump() } else systemUninstall(app, pkg) }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { if (ok || notThere(app, pkg)) { forgetGame(app, pkg); ShelfSync.bump() }
+            else if (shut) toast(app, tr("Hidden on the phone: deleting it needs root or Shizuku", "Telefonda gizli: silmek için root ya da Shizuku gerekir"))
+            else systemUninstall(app, pkg) }
     }.start()
 }
 
@@ -541,6 +551,8 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                     Text(tr("Delete game", "Oyunu sil"), color = Color(0xFFFF5A5F), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            GameSaves.idFor(g.pkg)?.let { GameSaveRows(pal, it) }
+            HtmlGames.source(ctx, g.pkg)?.let { Text(tr("From $it", "Kaynak: $it"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
             Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     listOf(tr("Overview", "Genel bakış"), tr("Achievements", "Başarımlar"), tr("Screenshots", "Ekran görüntüleri"), tr("Settings", "Ayarlar")).forEachIndexed { i, label ->
@@ -654,7 +666,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // that was remembered on the old one began again each time (the covers came in, the screen redrew, the rack was emptied again: it stayed on "Loading" for good with many games)
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
     // one rack with every game on it, or one kind of them; it opens on the game played last
-    var rack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(WebRacks.ALL) }
+    var rack by WebRacks.chosen(games)
     val more by WebRacks.extras()
     val picked = WebRacks.pick(rack, games, more)
     val shownGames = picked.filter { query.isBlank() || !isWebGame(it.pkg) || it.name.contains(query, true) }.take(240)

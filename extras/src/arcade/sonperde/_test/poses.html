@@ -1,0 +1,4 @@
+<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><body style="margin:0"><canvas id="k" width="1500" height="900"></canvas>
+<script src="../base.js"></script><script src="../hide.js"></script><script src="../font.js"></script><script src="../icons.js"></script><script src="../rig.js"></script><script src="../puppets.js"></script>
+<script>const c=k.getContext('2d');c.fillStyle='#f0d49a';c.fillRect(0,0,1500,900);let x=70,y=190;const P=PUP.yamali;const L=[{},{vx:220,ph:1},{vx:220,ph:2.6},{ground:0,vy:-300},{ground:0,vy:300}];for(const b in BLOW)for(const st of['wind','hit'])L.push({blow:b,st,k:.6});
+for(const o of L){const e={tm:1.3,ph:0,vx:0,vy:0,ground:1,...o};paint2d(c,P,P.anim(e),x,y-22*2.2,1,2.2,o.blow==='bow'?{wp:1}:0);c.fillStyle='#000';c.fillText(JSON.stringify(o),x-50,y+14);x+=140;if(x>1450){x=70;y+=220}}document.title='ok'</script>

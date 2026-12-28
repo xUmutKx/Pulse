@@ -533,7 +533,7 @@ private fun rehideLaunched(c: Context) {
     prefs(c).edit().putStringSet("pendingHide", left).apply()
 }
 
-private fun toast(c: Context, s: String) = Toast.makeText(c, s, Toast.LENGTH_SHORT).show()
+internal fun toast(c: Context, s: String) = Toast.makeText(c, s, Toast.LENGTH_SHORT).show()
 
 /** Decoded pictures of the games, kept in memory: each picture is decoded once, at the size it is drawn (no decode on every scroll or return). */
 internal object GameArt {
@@ -992,9 +992,9 @@ fun GameHubHub(onBack: () -> Unit) {
         if (!p.getBoolean("startFix", false)) p.edit().putInt("start", 1).putBoolean("startFix", true).apply()
         mutableStateOf(p.getInt("start", 1))
     }
-    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WebRacks.ALL) }
-    var filter by remember { mutableStateOf(0) }                              // library: 0 all, 1 installed, 2 hidden
     var games by remember { mutableStateOf(GameHubState.games ?: emptyList()) }
+    var kind by WebRacks.chosen(games)
+    var filter by remember { mutableStateOf(0) }                              // library: 0 all, 1 installed, 2 hidden
     var hidden by remember { mutableStateOf(hiddenSet(ctx)) }
     var mode by remember { mutableStateOf(Privilege.mode) }
     var profile by remember { mutableStateOf<GameRow?>(null) }
@@ -1335,6 +1335,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     ChoiceRow(pal, "photos", tr("Icons", "Simgeler"), listOf(0 to tr("Cover, else APK icon", "Kapak, yoksa APK simgesi"), 1 to tr("APK icon only", "Yalnız APK simgesi")), prefs(ctx).getInt("iconMode", 0)) { k -> prefs(ctx).edit().putInt("iconMode", k).apply(); page = page }
                     ChoiceRow(pal, "home", tr("Start page", "Açılış sayfası"), listOf(0 to tr("Home", "Ana sayfa"), 1 to tr("Library", "Kütüphane")), prefs(ctx).getInt("start", 1)) { k -> prefs(ctx).edit().putInt("start", k).apply(); page = page }
                     PackRows(pal)
+                    SectionTitle(pal, tr("Game saves", "Oyun kayıtları"))
+                    GameSaveRows(pal)
                     SectionTitle(pal, tr("In-game menu", "Oyun içi menü"))
                     var menuOn by remember { mutableStateOf(GameMenuService.enabled(ctx)) }
                     SettingRow(pal, tr("Show the menu over a game", "Oyunun üstünde menüyü göster"), menuOn, true, icon = "more") { on ->
@@ -1444,6 +1446,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     .clickable { uninstallGame(ctx, g.pkg) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Delete game", "Oyunu sil"), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
+                GameSaves.idFor(g.pkg)?.let { Column(Modifier.padding(horizontal = 16.dp)) { GameSaveRows(pal, it) } }
+                HtmlGames.source(ctx, g.pkg)?.let { Text(tr("From $it", "Kaynak: $it"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 // the size of the app, and its data folder opened straight in Pulse's Files
                 Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Size", "Boyut"), color = pal.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))

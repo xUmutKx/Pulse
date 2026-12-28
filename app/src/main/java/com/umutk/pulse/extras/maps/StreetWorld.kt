@@ -16,6 +16,7 @@ import kotlin.math.sqrt
 /** What stops whoever walks: pieces of wall in a grid of 8 m squares, so only the ones at hand are asked. */
 internal class SWalls {
     val plates = SPlates()
+    /** Cash machines: x, y of the ground before them. */ val tills = ArrayList<FloatArray>()
     var a = FloatArray(4096); var n = 0; private val grid = SCells(8f)
     fun add(x0: Float, y0: Float, x1: Float, y1: Float) { if (n + 4 > a.size) a = a.copyOf(a.size * 2); val i = n; a[n++] = x0; a[n++] = y0; a[n++] = x1; a[n++] = y1
         for (gx in floor((min(x0, x1) - .4f) / 8).toInt()..floor((max(x0, x1) + .4f) / 8).toInt()) for (gy in floor((min(y0, y1) - .4f) / 8).toInt()..floor((max(y0, y1) + .4f) / 8).toInt()) grid.add(gx, gy, i) }
@@ -230,7 +231,7 @@ internal object StreetWorld {
         for ((w, old) in waits) if (w != null && !old) runCatching { w.get(max(1L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) }
         late = false; missing = if (dir == null) emptySet() else need.map { file(dir, it.first, it.second) }.filter { !it.exists() }.map { it.path }.toSet(); val got = need.map { (i, j) -> dir?.let { piece(it, i, j, kx, ky, lat0, lon0) } }; val rough = got.any { it == null }
         val wide = city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(); if (got.all { it == null } && wide.isEmpty()) throw java.io.IOException("no map")
-        val seen = HashSet<Long>(); val things = ArrayList<Thing>(); for (l in got) l?.forEach { if (seen.add(it.id)) things += it }
+        val seen = HashSet<Long>(); val things = ArrayList<Thing>(); for (l in got) l?.forEach { if (seen.add(it.id)) things += it }; StreetPlace.missing(lat0, lon0) { t, p, id -> things += Thing(t, p, false, id) }
         // a piece that is missing is filled from the simple map
         if (rough) { val gone = need.indices.filter { got[it] == null }.map { need[it] }.toSet(); for (t in wide) { val i = floor((lat0 + t.p[1] / ky) / CLAT).toInt(); val j = floor((lon0 + t.p[0] / kx) / CLON).toInt(); if (i to j in gone) things += t } }
         // what lies round about is fetched quietly, so the next piece is there before one arrives
@@ -443,7 +444,9 @@ internal object StreetWorld {
         // a shopping centre is often drawn as a ground or a mere point over a building without a word on it
         val centres = things.filter { it.s("shop") == "mall" && !it.has("building") }.map { t -> t to (if (t.node) null else ring(t.p, false)?.let { SBuilding(it, "", "", 0f, 1, 0, t.t) }) }
         val whats = setOf("mosque", "church", "school", "hospital", "hotel"); val telling = spots.withIndex().filter { kindOf(it.value.t) in whats }
-        fun house(t: Thing, p: FloatArray): SBuilding {
+        fun house(t9: Thing, p: FloatArray): SBuilding {
+            // what is known of a house of Değirmenaltı and the campus and the map leaves out
+            val t = StreetPlace.known(p, lat0, lon0)?.let { Thing(t9.t - "height" + it, t9.p, t9.node, t9.id) } ?: t9
             val s = t.n; var kind = kindOf(t.t); var tags = t.t; val probe = SBuilding(p, kind, "", 0f, 1, s, t.t); var name = t.s("name"); val roofOnly = t.s("building") == "roof"
             if (t.s("shop") == "mall") kind = "mall"
             else if (centres.isNotEmpty() && probe.area > 900f && !roofOnly && kind != "mosque") centres.firstOrNull { (c, q) -> if (q == null) probe.has(c.p[0], c.p[1]) else q.has(probe.mx, probe.my) }?.let { (c, _) -> kind = "mall"; if (name.isBlank()) name = c.s("name") }
@@ -519,7 +522,7 @@ internal object StreetWorld {
             if (has == null) { val order = ws.indices.sortedBy { street(ws[it]) }; for ((least, room) in listOf(1.5f to 1.2f, 1.1f to .8f, .85f to .55f)) { if (order.any { i -> val w = ws[i]; put(b, i, hypot(w[2] - w[0], w[3] - w[1]) / 2, if (shop) 4f else 1.5f, kd, b.name, least, room) }) break } }
             else if (b.area > 260f && !shop) { val w0 = ws.getOrNull(has) ?: continue; val l0 = hypot(w0[2] - w0[0], w0[3] - w0[1]).coerceAtLeast(.1f); val i = ws.indices.filter { val w = ws[it]; val l = hypot(w[2] - w[0], w[3] - w[1]); l > 5f && ((w[2] - w[0]) * (w0[2] - w0[0]) + (w[3] - w[1]) * (w0[3] - w0[1])) / (l * l0) < .5f && street(w) < 18f }.minByOrNull { street(ws[it]) } ?: continue; val w = ws[i]; put(b, i, hypot(w[2] - w[0], w[3] - w[1]) / 2, 1.7f, b.kind, b.name) } }
         // the ground floors of the students' streets are shops from end to end, also where the map has no name for them
-        for (b in buildings) if (b.kind == "home" && b.area in 90f..1500f && StreetPlace.busy(b.mx, b.my, lat0, lon0)) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 16f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); val n = (l / 6.2f).toInt().coerceIn(1, 4); for (k in 0 until n) { val (kd, nm) = StreetPlace.shop(mix(b.seed, k)); put(b, i, l * (k + .5f) / n, min(5.8f, l / n - .3f), kd, nm) } }
+        for (b in buildings) if (b.kind == "home" && b.area in 90f..1500f && (StreetPlace.busy(b.mx, b.my, lat0, lon0) || StreetPlace.eats(b.name))) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 16f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); val n = (l / 6.2f).toInt().coerceIn(1, if (StreetPlace.eats(b.name)) 6 else 4); for (k in 0 until n) { val (kd, nm) = if (StreetPlace.eats(b.name)) StreetPlace.eat(k) else StreetPlace.shop(mix(b.seed, k)); put(b, i, l * (k + .5f) / n, min(5.8f, l / n - .3f), kd, nm) } }
         if (lat0 in 35.8..42.2 && lon0 in 25.6..45.0) for (b in buildings) if (b.kind == "home" && b.area in 70f..1500f && mix(b.seed, 9) % 2 == 0 && close(b.mx, b.my, 215f) && doors.none { it.b === b && it.kind != "home" }) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 14f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); if (l < 4f) continue; val (kd, nm) = StreetPlace.shop(mix(b.seed, 5)); put(b, i, l / 2, min(5.2f, l - .6f), kd, nm) }
         val plays = spots.filter { it.s("amenity") == "theatre" }.map { it.s("name") }.toSet(); if (plays.isNotEmpty()) for (d in doors) if (d.name.isNotBlank() && d.name in plays) d.trade = "stage"
         // the boards, the nearest first; what is left over names the streets
@@ -618,11 +621,11 @@ internal object StreetWorld {
         for (t in nodes) if (t.s("natural") == "tree") { val v = t.s("species") + t.s("genus") + t.s("species:tr"); val q = t.n; when { "Platanus" in v || "ınar" in v -> plant(t.p[0], t.p[1], StreetTrees.PLANE, 1f, q); "Pinus" in v || t.s("leaf_type") == "needleleaved" -> plant(t.p[0], t.p[1], StreetTrees.PINE, .9f + q % 30 / 100f, q); "Betula" in v -> plant(t.p[0], t.p[1], StreetTrees.BIRCH, 1f, q); "Prunus" in v -> plant(t.p[0], t.p[1], StreetTrees.CHERRY, 1f, q); "Cupressus" in v -> plant(t.p[0], t.p[1], StreetTrees.CYPRESS, 1f, q); "Populus" in v -> plant(t.p[0], t.p[1], StreetTrees.POPLAR, 1f, q); "Olea" in v -> plant(t.p[0], t.p[1], StreetTrees.OLIVE, 1f, q); "Phoenix" in v || "alm" in v -> plant(t.p[0], t.p[1], StreetTrees.PALM, 1f, q); else -> tree(t.p[0], t.p[1], q) } }
         // kerbs, lamps, street trees, bins, benches and parked cars
         val lights = ArrayList<FloatArray>(); val posts = ArrayList<SSpot>(); val hires = ArrayList<FloatArray>(); val cranes = ArrayList<SCrane>()
-        val painted = sea || mix((lat0 * 100).toInt(), (lon0 * 100).toInt()) % 3 == 0; val alt = if (sea) 0x3F8478 else 0xD6B23A; val names = HashSet<String>()
+         val names = HashSet<String>()
         for ((ri, r) in roads.withIndex()) { if (r.rank < 2 || !r.walk) continue; var acc = 4f; var k = 0; if (r.p.size < 4) continue; val poles = HashMap<Int, FloatArray>()
             for (i in 0 until r.p.size / 2 - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < .1f) continue; val ux = dx / l; val uy = dy / l
-                for (sd in floatArrayOf(-1f, 1f)) { val nx = -uy * sd; val ny = ux * sd; val o = r.w / 2 + .08f; var a = 0f; var c = 0; val step = if (painted && r.rank >= 3) 1f else 1.5f
-                    while (a < l) { val b = min(a + step, l); val mx = x0 + ux * (a + b) / 2 + nx * o; val my = y0 + uy * (a + b) / 2 + ny * o; if (close(mx, my, fine) && !onRoad(mx, my, r, .15f) && !onRoad(x0 + ux * a + nx * o, y0 + uy * a + ny * o, r, 0f) && !onRoad(x0 + ux * b + nx * o, y0 + uy * b + ny * o, r, 0f)) small(mx, my).block(mx, my, ux, uy, b - a, .16f, 0f, .13f, if (step == 1f && c % 2 == 0) alt else 0xD2CEC4, K.PLASTER); a = b; c++ } }
+                for (sd in floatArrayOf(-1f, 1f)) { val nx = -uy * sd; val ny = ux * sd; val o = r.w / 2 + .08f; var a = 0f; var c = 0; val step = 1.5f
+                    while (a < l) { val b = min(a + step, l); val mx = x0 + ux * (a + b) / 2 + nx * o; val my = y0 + uy * (a + b) / 2 + ny * o; if (close(mx, my, fine) && !onRoad(mx, my, r, .15f) && !onRoad(x0 + ux * a + nx * o, y0 + uy * a + ny * o, r, 0f) && !onRoad(x0 + ux * b + nx * o, y0 + uy * b + ny * o, r, 0f)) small(mx, my).block(mx, my, ux, uy, b - a, .16f, 0f, .13f, if (c % 3 == 0) 0xC9C5BB else 0xD2CEC4, K.PLASTER); a = b; c++ } }
                 while (acc < l) { for (sd in floatArrayOf(-1f, 1f)) { val s = mix(r.id + k * 2 + (if (sd > 0) 1 else 0), 977); val nx = -uy * sd; val ny = ux * sd; val px = x0 + ux * acc; val py = y0 + uy * acc; val o = r.w / 2 + .75f; val x = px + nx * o; val y = py + ny * o; val turn = (k + if (sd > 0) 0 else 3) % 7
                     if (close(x, y, near) && free(x, y) && !(canals.isNotEmpty() && canalNear(x, y, .5f)) && waters.none { it.has(x, y) }) { val clear = !onRoad(x, y, r, .8f); val roomy = free(x + nx * 1.4f, y + ny * 1.4f); val pr = StreetProps(solid(x, y), walls, seats); val by = true
                         when { !clear -> {}

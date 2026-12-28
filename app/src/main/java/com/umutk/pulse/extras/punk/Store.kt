@@ -688,6 +688,8 @@ class Store(app: Application) : AndroidViewModel(app) {
     var loading by mutableStateOf(false); private set
     var progress by mutableStateOf(0f); private set
     var error by mutableStateOf<String?>(null); private set
+    /** The last message that is good news: it is not shown in the colour of an error. */
+    var good by mutableStateOf<String?>(null); private set
     fun dismissError() { error = null }
 
     /** pkg -> indirme ilerlemesi (0..1); -1 = kuruluyor */
@@ -1215,6 +1217,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         dl.enqueue(a, save = true)
     }
     fun report(msg: String) { error = msg }
+    fun tell(msg: String) { good = msg; error = msg }
     /** Kurulum bitti: kütüphaneye ekle (Steam gibi), geçmiş, istatistik. */
     fun onInstalled(a: AppItem) {
         noteGet(); noteHistory(a)

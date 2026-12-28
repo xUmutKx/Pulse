@@ -250,7 +250,7 @@ fun Root(s: Store) {
             Browser.onApk = { u, name, size ->
                 val label = name.removeSuffix(".apk").removeSuffix(".APK").removeSuffix(".xapk").removeSuffix(".apks").replace('_', ' ')
                 s.getOrUpdate(AppItem("web:" + Integer.toHexString(u.hashCode()), label, summary = android.net.Uri.parse(u).host.orEmpty(), apkUrl = u, apkSize = if (size > 0) size else 0, source = "WEB", web = u), webCtx)
-                s.report(t("$label indiriliyor", "Downloading $label"))
+                s.tell(t("$label indiriliyor", "Downloading $label"))
                 Browser.url = null
             }
         }
@@ -263,7 +263,7 @@ fun Root(s: Store) {
         }
         s.error?.let { e ->
             LaunchedEffect(e) { kotlinx.coroutines.delay(6000); s.dismissError() }
-            Snackbar(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(16.dp).padding(bottom = 72.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF3A1E1E), contentColor = androidx.compose.ui.graphics.Color.White,
+            Snackbar(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(16.dp).padding(bottom = 72.dp), containerColor = if (s.good == e) Steam.row else androidx.compose.ui.graphics.Color(0xFF3A1E1E), contentColor = androidx.compose.ui.graphics.Color.White,
                 action = { TextButton({ s.dismissError() }) { Text(if (java.util.Locale.getDefault().language == "tr") "Tamam" else "OK", color = androidx.compose.ui.graphics.Color(0xFF67C1F5)) } }) { Text(e, color = androidx.compose.ui.graphics.Color.White, maxLines = 6) }
         }
     }

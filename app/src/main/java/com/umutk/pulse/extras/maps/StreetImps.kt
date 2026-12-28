@@ -1,0 +1,131 @@
+package com.umutk.pulse.extras.maps
+
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+
+/** One creature of Imp Hunt that has come out into the street. */
+internal class SImp(val id: Int, val size: Float, var x: Float, var y: Float) { var head = 0f; var phase = 0f; var wait = 2f; var gx = x; var gy = y; var age = 0f; var hop = 0f
+    /** How its feet and wings stand, how far it is pressed together or drawn out, and how much of it there is to see (none while it is in the bead). */
+    var swing = 0f; var press = 0f; var show = 1f
+    /** Going about: 0 on feet, 1 swimming through the air, 2 winding along the ground, 3 floating. */
+    val gait = StreetImps.gait(id); /** How often a bead has hit it, and what it is up to by itself: 0 nothing, 1 jumps for joy, 2 turns on the spot. */ var tries = 0; var mood = 0; var moodFor = 0f }
+/** A bead on its way to a creature: it flies, takes the creature in, rocks on the ground and then holds or bursts open. */
+internal class SToss(val m: SImp, val x0: Float, val y0: Float) { var t = 0f; var x = x0; var y = y0; var z = 1.3f; var rocks = 0; var holds = false; var stage = 0; var tilt = 0f; var spin = 0f }
+
+/** The creatures of Imp Hunt (extras/src/arcade/yumurcak) as they stand about in the streets: a few near the player, the same ones by number as in that game, drawn plainer. Walking up to one and touching the button goes on in the game itself. */
+internal object StreetImps {
+    /** body, ears, tail, what the last one has more, three colours, element: one line a family, as the game's own table has them. */
+    private val FAM = "1cfm,e8682cffe0b07a2a1a,0 3sfw,d8402affc84a6a1a2a,0 7fnk,4a4246ff7a2affb84a,0 9fkr,b8703af0d0a04a2a1a,0 0iir,3f9fe8c8ecff1f5aa8,1 4iip,5a8ab8eef4f824486e,1 aaop,4ab0a8f4e0c86a5a8a,1 8onr,a8d8e8ffffffe08a5a,1 1llk,8ab85af0e8c05a3a24,2 9mnw,f0dcc0fff6e4c8403a,2 2lkp,c89a5af0d8a85a8a3a,2 6anw,9ac83af4f0a0e06aa8,2 0rzm,6a5ae0ffe45affe45a,3 2ozr,f8e08affffff6a7078,3 6asp,f0c0203a3a42a8e4ff,3 7hsk,a08a6ac8b4905a4a3a,4 5wsm,dcb878f4e4bc8a5a2a,4 9xnr,d8b890f0dcc0c85a3a,4 0xnk,e8f4faffffff5ab4d8,5 3sip,2a3e5af4fafc5ac8e8,5 9okw,f8d8e4fff4e8c88a4a,5 8ckm,dce8f4ffffff7a94b8,6 3ncw,f4f4f0ffffff8a98a4,6 4azw,e85a7affe48a3a8ad8,6 8hfr,4a3a6a8a6ac8e05a8a,7 1ccw,5a5462c8bcc82a2432,7 brsp,5a3a78c89ad82a1a3a,7 0xor,ffd45afff4c8f08a2a,8 9uok,e8c070fff0b8a85a8a,8 1rbr,f4ece0ffffffe8a8b8,8 7anp,8a96a2c8d2dae8a02a,9 2uom,b8c2caeef2f4c8483a,9 aoks,c03a32f4e4c03a3e46,9 bhfw,3a9a6af4e0a0e0642a,0 5xlw,3aa88af4e8b0b84a8a,2 2oim,8a5a3ae8c8a03a7ab8,1".split(' ')
+    const val COUNT = 108
+    private val NAMES = "Kıvılcık,Korcan,Alevhan Közgaga,Tutuşgaga,Ankagaga Mangalak,Kömürak,Volkanak Cezvecik,Fokurdak,Telvehan Damlacık,Şırıldak,Sağanak Hamsik,Lüferik,Köpekdiş Midyecik,İncikabuk,Deryakabuk Kaplıcan,Buharcan,Hamamcan Filizik,Yapraklı,Ormanbey Mantarcık,Şapkalı,Zehirbaş Fıstıkcık,Kabuklu,Çınarbey Tırtılık,Kozalı,Sultankanat Çıtçıt,Cızırdak,Yıldırgan Ampulcuk,Fenerik,Projektan Vızvız,Dinamik,Turbovız Çakılcık,Kayacan,Dağdelen Kumcuk,Kumsarmal,Kumtufan Kapadok,Peribaca,Balontaş Kartopik,Buzkafa,Çığbey Penguş,Kutupaş,Buzulhan Donduk,Külahçı,Karamelhan Pufidik,Bulutçuk,Fırtınabey Martık,Simitgaga,Poyrazgaga Uçurtuk,Kuyruklu,Göksüzen Karabasık,Geceyür,Kâbusan Tekirik,Sokakbey,Gölgepençe Yarasık,Kanatkara,Geceprens Işılcık,Parıldak,Güneşbey Kandilik,Fanusan,Avizehan Tavşık,Aypati,Dolunay Vidacık,Somuncuk,Çelikbey Kaşıkçık,Kepçebey,Tencerehan Raycık,Vagonbey,Lokomotan Ejdercik,Ejdertay,Ejderhan Çıngırık,Pullubey,Şahmaran Kunduzcuk,Barajcı,Setbey".split(' ')
+    fun name(id: Int) = NAMES[(id / 3).coerceIn(0, NAMES.size - 1)].split(',')[id % 3]
+    fun gait(id: Int) = when (FAM[(id / 3).coerceIn(0, FAM.size - 1)][0]) { '4' -> 1; '5' -> 2; '8' -> 3; else -> 0 }
+
+    @Volatile var toss: SToss? = null; private set
+    /** Throws a bead at the creature the player stands by. */
+    fun hurl(x: Float, y: Float) { if (toss != null) return; val m = near(x, y) ?: return; m.gx = m.x; m.gy = m.y; toss = SToss(m, x, y); StreetSound.hit(4, .5f) }
+    /** One step of the throw. [done] hears how it ended: caught or not. */
+    private fun fly(q: SToss, dt: Float, done: (SImp, Boolean) -> Unit) { q.t += dt; val m = q.m; when (q.stage) {
+        0 -> { val u = min(1f, q.t / .5f); q.x = q.x0 + (m.x - q.x0) * u; q.y = q.y0 + (m.y - q.y0) * u; q.z = 1.3f + (.7f * m.size - 1.3f) * u + sin(u * PI.toFloat()) * .75f; q.spin += dt * 900f; if (u >= 1f) { q.stage = 1; q.t = 0f; StreetSound.hit(4, .8f) } }
+        1 -> { val u = min(1f, q.t / .38f); m.show = (1f - u) * (1f - u); m.press = u * .5f; q.z = .13f + (.7f * m.size - .13f) * (1f - u * u); if (u >= 1f) { m.show = 0f; q.z = .13f; q.stage = 2; q.t = 0f; q.holds = kotlin.random.Random.nextFloat() < floatArrayOf(.74f, .52f, .36f)[m.id % 3] + m.tries * .12f; q.rocks = if (q.holds) 3 else 1 + kotlin.random.Random.nextInt(2) } }
+        2 -> { val u = q.t / .72f; val f = u - kotlin.math.floor(u); q.tilt = if (f < .55f) sin(f / .55f * T) * .09f else 0f; if (u >= q.rocks) { q.tilt = 0f; q.stage = 3; q.t = 0f; m.tries++; done(m, q.holds); if (q.holds) { out.remove(m); StreetSound.hit(4, 1f) } } }
+        else -> if (q.holds) { q.z = .13f + kotlin.math.abs(sin(min(1f, q.t / .8f) * T)) * .22f; q.spin += dt * 500f; if (q.t > .9f) toss = null } else { val u = min(1f, q.t / .35f); m.show = u; m.press = (1f - u) * -.4f; if (u >= 1f) { m.press = 0f; m.mood = 0; toss = null; if (kotlin.random.Random.nextInt(4) == 0) out.remove(m) } } } }
+    /** The bead itself: blue glass with an eye, as they hang over doors. */
+    fun bead(): SMesh { val m = SMesh(1 shl 12); m.ball(0f, 0f, 0f, .13f, .13f, .13f, 0x1F55C8, K.FLAT, 14, 10); for (a in floatArrayOf(-1f, 1f)) { m.ball(0f, a * .085f, 0f, .085f, .05f, .085f, 0xF4F7FA, K.FLAT, 12, 8); m.ball(0f, a * .112f, 0f, .052f, .032f, .052f, 0x58B4EE, K.FLAT, 10, 7); m.ball(0f, a * .13f, 0f, .024f, .018f, .024f, 0x101218, K.FLAT, 8, 5) }; return m }
+
+    // the bodies are put together away from the picture's own thread, so that nothing stands still when a new one comes round the corner
+    private val made = java.util.concurrent.ConcurrentHashMap<Int, SMesh>(); private val asked = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Int, Boolean>())
+    private val maker by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "imps").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } } }
+    /** The body of [id] when it is ready, once; asks for it otherwise. */
+    fun ready(id: Int): SMesh? { made.remove(id)?.let { asked.remove(id); return it }; if (asked.add(id)) maker.execute { runCatching { made[id] = mesh(id) } }; return null }
+    private const val T = (PI * 2).toFloat()
+
+    val out = java.util.concurrent.CopyOnWriteArrayList<SImp>(); private var next = 3f; private var at: SWorld? = null
+    /** The one the player stands by, for the button. */
+    fun near(x: Float, y: Float) = out.minByOrNull { hypot(it.x - x, it.y - y) }?.takeIf { hypot(it.x - x, it.y - y) < 3.2f }
+    /** Who comes, who goes and where they hop. [open]: whether there is room to stand. */
+    fun step(w: SWorld, x: Float, y: Float, dt: Float, on: Boolean, done: (SImp, Boolean) -> Unit, open: (Float, Float) -> Boolean) {
+        if (!on) { if (out.isNotEmpty()) out.clear(); toss = null; return }; if (at !== w) { at = w; out.clear(); toss = null }; toss?.let { fly(it, dt, done) }
+        next -= dt; if (next < 0f) { next = 1.5f; out.removeAll { hypot(it.x - x, it.y - y) > 95f || it.age > 240f && hypot(it.x - x, it.y - y) > 30f }
+            val r = kotlin.random.Random; if (out.size < 4) { val a = r.nextFloat() * T; val d = 11f + r.nextFloat() * 34f; val px = x + cos(a) * d; val py = y + sin(a) * d
+                if (open(px, py) && w.roads.none { !it.walk && StreetShapes.near(it.p, px, py) < it.w / 2 + .9f } && out.none { hypot(it.x - px, it.y - py) < 9f }) { val s = r.nextInt(100).let { if (it < 82) 0 else if (it < 97) 1 else 2 }; out += SImp(r.nextInt(FAM.size) * 3 + s, .72f + s * .22f, px, py).also { it.head = r.nextFloat() * 360 } } } }
+        for (m in out) { m.age += dt; if (m === toss?.m) continue; m.phase += dt; val dx = m.gx - m.x; val dy = m.gy - m.y; val l = hypot(dx, dy); val by = hypot(m.x - x, m.y - y); val t = m.phase; val breath = sin(t * 2.5f) * .022f
+            // a leap: down into the knees, up, long in the air, flat as it lands
+            fun leap(high: Float, pace: Float) { val u = (t * pace) % 1f; if (u < .22f) { m.hop = 0f; m.press = -.13f * sin(u / .22f * PI.toFloat()) } else { val f = (u - .22f) / .78f; m.hop = 4f * f * (1f - f) * high; m.press = .10f * (1f - 2f * kotlin.math.abs(f - .5f)) } }
+            val air = when (m.gait) { 1 -> .16f + sin(t * 1.7f) * .05f; 3 -> .10f + sin(t * 1.3f) * .06f; else -> 0f }
+            if (by < 4.5f) { turn(m, x - m.x, y - m.y, dt); m.gx = m.x; m.gy = m.y; m.swing = sin(t * 5f) * .25f; if (t % 5f < 2.2f) leap(.22f, 1.5f) else { m.hop = 0f; m.press = breath }; m.hop += air; continue }
+            if (l < .15f) { m.press = breath; m.hop = air; m.swing = sin(t * 2.2f) * .14f; if (m.moodFor > 0f) { m.moodFor -= dt; if (m.mood == 1) { leap(.26f, 1.6f); m.hop += air } else { m.head += dt * 400f; m.press = .05f; m.swing = sin(t * 14f) * .6f } }
+                m.wait -= dt; if (m.wait < 0f) { m.wait = 1.5f + (t * 3.1f) % 4f; val r = kotlin.random.Random.nextInt(5); if (r < 2) { m.mood = 1 + r; m.moodFor = if (r == 0) 1.9f else .9f } else { val a = (t * 7.3f) % T; val nx = m.x + cos(a) * 2.8f; val ny = m.y + sin(a) * 2.8f; if (open(nx, ny) && w.roads.none { !it.walk && StreetShapes.near(it.p, nx, ny) < it.w / 2 + .6f }) { m.gx = nx; m.gy = ny } } } }
+            else { val v = min(l, 1.05f * dt); m.x += dx / l * v; m.y += dy / l * v; turn(m, dx, dy, dt); m.swing = sin(t * 9f); when (m.gait) { 0 -> { m.hop = kotlin.math.abs(sin(t * 9f)) * .045f; m.press = cos(t * 18f) * .035f }; 2 -> { m.hop = 0f; m.press = sin(t * 7f) * .06f }; else -> { m.hop = air + .05f; m.press = sin(t * 5f) * .04f } } } } }
+    private fun turn(m: SImp, dx: Float, dy: Float, dt: Float) { var d = Math.toDegrees(atan2(dx, dy).toDouble()).toFloat() - m.head; while (d > 180) d -= 360; while (d < -180) d += 360; m.head += d * min(1f, dt * 6f) }
+
+    private fun shade(c: Int, f: Float) = StreetWorld.shade(c, f)
+    /** The creature of number [id], a metre or so high, looking along y. */
+    fun mesh(id: Int): SMesh { val l = FAM[(id / 3).coerceIn(0, FAM.size - 1)].split(','); val st = id % 3; val q = l[0]; val plan = q[0].digitToInt(16); val ear = q[1]; val tail = q[2]; val el = l[2].toInt(); val m = SMesh(1 shl 13)
+        val c = shade(l[1].substring(0, 6).toInt(16), 1f - st * .06f); val b = l[1].substring(6, 12).toInt(16); val d = l[1].substring(12).toInt(16); val g = 1f + st * .22f
+        // what a call adds may move: feet step in turn (7, 8), wings beat (5), eyes blink (9)
+        var keep = 0; val walks = gait(id) == 0; val four = plan == 1 || plan == 6 || plan == 10
+        fun foot(x: Float, z: Float, y: Float) { m.part = if (keep > 0) keep else if (walks && z < .2f && (x > .05f || x < -.05f)) (if ((x > 0f) == (!four || y > -.1f)) 7 else 8) else 0 }
+        fun ball(col: Int, x: Float, z: Float, y: Float, a: Float, h: Float = a, e: Float = a, k: Float = K.FLAT, n: Int = 14, r: Int = 9) { foot(x, z, y); m.ball(x, y, z, a, e, h, col, k, if (n > 12) n - 3 else if (n > 8) n - 1 else n, if (r > 7) r - 2 else r); m.part = keep }
+        fun limb(col: Int, x0: Float, z0: Float, y0: Float, x1: Float, z1: Float, y1: Float, r0: Float, r1: Float = r0, k: Float = K.FLAT) { foot(x1, min(z0, z1), y1); m.limb(x0, y0, z0, x1, y1, z1, r0, r0, r1, r1, 7, col, k); m.part = keep }
+        fun wing(col: Int, x0: Float, z0: Float, y0: Float, x1: Float, z1: Float, y1: Float, w: Float) { m.part = 5; m.quad(x0, y0, z0 - w * .4f, x1, y1, z1 - w * .3f, x1, y1, z1 + w * .15f, x0, y0, z0 + w * .6f, col); m.quad(x0, y0 - .01f, z0 + w * .6f, x1, y1 - .01f, z1 + w * .15f, x1, y1 - .01f, z1 - w * .3f, x0, y0 - .01f, z0 - w * .4f, col); m.part = keep }
+        fun flame(x: Float, z: Float, y: Float, r: Float) { for (i in 0..2) { val u = 1f - i * .3f; val f = intArrayOf(0xF0482A, 0xFF962A, 0xFFE27A)[i]; ball(f, x, z + r * u * .6f, y + i * .03f, r * u, k = K.GLOW, n = 9, r = 6); limb(f, x, z + r * u * .9f, y + i * .03f, x, z + r * u * 2.9f, y + i * .03f, r * u * .8f, .006f, K.GLOW) } }
+        val s = floatArrayOf(-1f, 1f); var hz = 1f; var hy = .3f; var hr = .36f; var flat = false; val back = floatArrayOf(.6f, -.45f)
+        when (plan) {
+            0 -> { ball(c, 0f, .52f, 0f, .56f, .52f, .52f, n = 18, r = 12); ball(b, 0f, .42f, .16f, .4f, .36f, .41f); for (a in s) { ball(d, a * .25f, .07f, .16f, .17f, .09f, .23f); ball(c, a * .54f, .44f, .1f, .13f, .2f, .13f) }; hz = .66f; hy = .12f; hr = .46f; flat = true; back[0] = .42f }
+            1 -> { ball(c, 0f, .52f, -.12f, .32f, .31f, .5f); ball(b, 0f, .44f, .02f, .25f, .27f, .4f); for (a in s) for (y in floatArrayOf(.2f, -.42f)) { limb(c, a * .2f, .42f, y, a * .22f, .09f, y + .03f, .115f, .085f); ball(d, a * .22f, .06f, y + .07f, .1f, .07f, .13f) }; ball(c, 0f, .98f, .36f, .37f, .34f, .33f); ball(b, 0f, .88f, .6f, .18f, .14f, .15f); ball(0x201A1E, 0f, .94f, .735f, .045f, .035f, .03f); hy = .36f; hr = .35f; back[1] = -.58f }
+            2 -> { for (a in s) { limb(c, a * .16f, .4f, 0f, a * .19f, .1f, .02f, .13f, .1f); ball(d, a * .2f, .07f, .08f, .13f, .08f, .18f); limb(c, a * .3f, .72f, .02f, a * .46f, .46f, .16f, .1f, .085f); ball(b, a * .47f, .42f, .18f, .105f) }; ball(c, 0f, .58f, 0f, .34f, .36f, .29f); ball(b, 0f, .55f, .1f, .25f, .29f, .22f); ball(c, 0f, 1.12f, .05f, .38f, .36f, .35f); hz = 1.14f; hy = .05f; hr = .37f; flat = true; back[0] = .42f; back[1] = -.26f }
+            3 -> { for (a in s) { limb(d, a * .14f, .28f, 0f, a * .15f, .04f, .04f, .045f, .04f); ball(d, a * .15f, .03f, .11f, .1f, .03f, .12f, n = 8, r = 4); ball(shade(c, .86f), a * .39f, .56f, -.06f, .09f, .32f, .22f) }; ball(c, 0f, .56f, 0f, .35f, .38f, .36f); ball(b, 0f, .5f, .11f, .27f, .31f, .28f); ball(c, 0f, 1.03f, .08f, .31f, .3f, .3f); limb(0xF0A02A, 0f, .98f, .34f, 0f, .96f, .58f, .1f, .012f); hz = 1.08f; hy = .08f; hr = .3f; back[0] = .42f; back[1] = -.33f }
+            4 -> { ball(c, 0f, .72f, 0f, .29f, .35f, .54f); ball(b, 0f, .62f, .08f, .23f, .25f, .46f); for (a in s) { ball(d, a * .38f, .6f, .05f, .2f, .05f, .13f); ball(d, 0f, .72f + a * .17f, -.68f, .05f, .15f, .22f) }; ball(d, 0f, 1.1f, -.1f, .045f, .2f, .22f); hz = .8f; hy = .24f; hr = .29f; back[0] = .72f; back[1] = -.7f }
+            5 -> { var p = floatArrayOf(0f, .13f, .4f); for (i in 0..14) { val t = i / 14f; val a = t * 5.4f; val r = .5f * (1 - t * .55f); val n = floatArrayOf(sin(a) * r, .13f + (t - .55f).coerceAtLeast(0f) * 1.75f, cos(a) * r * .7f - .1f + t * .12f); val w = .07f + .15f * min(1f, t * 2.2f); ball(if (i % 3 == 1) d else c, n[0], n[1], n[2], w, n = 10, r = 7); if (i > 0) limb(c, p[0], p[1], p[2], n[0], n[1], n[2], w * .92f); p = n }; ball(c, 0f, 1.12f, .2f, .33f, .29f, .33f); ball(b, 0f, 1.03f, .33f, .23f, .17f, .24f); limb(b, p[0], p[1] - .05f, p[2] + .08f, 0f, 1f, .25f, .13f, .15f); hz = 1.16f; hy = .2f; hr = .31f; back[0] = .14f }
+            6 -> { ball(c, 0f, .48f, -.4f, .31f, .27f, .38f); for (y in floatArrayOf(-.24f, -.5f)) ball(b, 0f, .48f, y, .3f, .265f, .05f); ball(d, 0f, .55f, .02f, .22f); for (a in s) { for (y in floatArrayOf(-.12f, .04f, .18f)) { limb(d, a * .14f, .5f, y, a * .42f, .5f, y * 1.6f, .035f, .03f); limb(d, a * .42f, .5f, y * 1.6f, a * .5f, .03f, y * 2.1f, .03f, .018f) }; wing(0xDFF2FA, a * .08f, .82f, -.2f, a * (.42f + st * .14f), 1.12f, -.34f, .24f) }; ball(c, 0f, .76f, .28f, .31f, .29f, .28f); hz = .8f; hy = .28f; hr = .29f; back[0] = .48f; back[1] = -.78f }
+            7 -> { m.box(0f, 0f, .72f, .5f, .33f, .91f, c); m.box(0f, .24f, .42f, .06f, .43f, .77f, b); for (a in s) { m.box(a * .2f, .03f, .24f, .3f, 0f, .33f, d); m.box(a * .52f, 0f, .25f, .3f, .66f, .9f, c); limb(d, a * .54f, .72f, 0f, a * .58f, .42f, .08f, .085f); m.box(a * .59f, .12f, .27f, .29f, .2f, .45f, shade(c, 1.1f)) }; m.box(0f, .05f, .5f, .42f, .92f, 1.28f, c); hz = 1.12f; hy = .1f; hr = .28f; back[0] = .5f; back[1] = -.25f }
+            8 -> { ball(c, 0f, .86f, 0f, .44f, .44f, .4f, n = 18, r = 11); limb(c, 0f, .36f, 0f, 0f, .84f, 0f, .37f, .43f); for (i in 0 until 9) { val a = i / 9f * T; ball(if (i % 2 > 0) c else shade(c, .93f), sin(a) * .3f, .34f + i % 2 * .06f, cos(a) * .28f, .13f, .17f, .13f, n = 9, r = 6) }; for (a in s) { ball(b, a * .52f, .68f, .16f, .11f, .13f, .11f); if (el == 6 || el == 1) { ball(b, a * .36f, 1.01f, -.05f, .23f); ball(b, a * .3f, .72f, -.16f, .24f) } }; hz = .92f; hy = .08f; hr = .41f; flat = true; back[0] = .4f; back[1] = -.3f }
+            9 -> { limb(c, 0f, .13f, 0f, 0f, .63f, 0f, .3f, .4f); ball(c, 0f, .62f, 0f, .41f, .26f, .4f); ball(b, 0f, .5f, .13f, .3f, .27f, .3f); for (a in s) { ball(d, a * .2f, .08f, .1f, .14f, .09f, .18f); limb(c, a * .36f, .56f, .05f, a * .52f, .42f, .18f, .06f, .05f); ball(b, a * .53f, .4f, .2f, .075f) }; hz = .62f; hy = .08f; hr = .37f; flat = true; back[0] = .38f; back[1] = -.33f }
+            10 -> { ball(d, 0f, .34f, -.08f, .5f, .12f, .56f); m.ball(0f, -.08f, .34f, .48f, .54f, .48f, c, K.FLAT, 16, 7, .5f); for (i in 0 until 6) { val a = i / 6f * T; ball(b, sin(a) * .3f, .66f, -.08f + cos(a) * .33f, .1f, .05f, .1f, n = 8, r = 5) }; for (a in s) for (y in floatArrayOf(.28f, -.42f)) { limb(b, a * .36f, .26f, y, a * .46f, .08f, y * 1.1f, .11f, .1f); ball(b, a * .47f, .07f, y * 1.1f + .04f, .12f, .075f, .14f) }; ball(b, 0f, .56f, .62f, .28f, .27f, .27f); hz = .6f; hy = .62f; hr = .27f; back[0] = .3f; back[1] = -.6f }
+            else -> { for (a in s) { limb(c, a * .17f, .42f, -.05f, a * .22f, .1f, 0f, .15f, .1f); ball(c, a * .23f, .07f, .09f, .12f, .075f, .19f); limb(c, a * .27f, .74f, .08f, a * .38f, .55f, .28f, .075f, .055f); wing(shade(d, 1.12f), a * .14f, .78f, -.2f, a * (.62f + st * .2f), 1.02f, -.34f, .34f) }; ball(c, 0f, .58f, -.02f, .31f, .38f, .3f); ball(b, 0f, .55f, .09f, .22f, .31f, .22f); limb(c, 0f, .8f, .02f, 0f, 1.04f, .14f, .2f); ball(c, 0f, 1.14f, .16f, .33f, .29f, .33f); ball(c, 0f, 1.04f, .44f, .19f, .14f, .19f); hz = 1.18f; hy = .16f; hr = .31f; back[0] = .36f; back[1] = -.3f }
+        }
+        // the face
+        keep = 9; run { val ez = hz + if (flat) .02f else .03f; val dx = hr * if (plan == 3) .47f else .42f; val y = if (plan == 7) .27f else hy + hr * (if (flat) .86f else .8f); val w = hr * (.255f - st * .018f); for (a in s) { if (el == 7) { ball(0xFFE25A, a * dx, ez, y, w, w, w * .5f, K.GLOW, 10, 7); ball(0x140C14, a * dx, ez, y + w * .4f, w * .32f, w * .75f, w * .3f, n = 7, r = 5) } else { ball(0xFFFFFF, a * dx, ez, y, w, w * 1.18f, w * .55f, n = 10, r = 7); ball(shade(d, .5f), a * dx * .94f, ez - w * .06f, y + w * .32f, w * .66f, w * .86f, w * .34f, n = 9, r = 6); ball(0x120C12, a * dx * .94f, ez - w * .06f, y + w * .52f, w * .4f, w * .56f, w * .2f, n = 7, r = 5); ball(0xFFFFFF, a * dx * .94f + w * .2f, ez + w * .34f, y + w * .7f, w * .18f, w * .18f, w * .1f, n = 5, r = 4) }; if (st > 1 || el == 7) limb(shade(d, .7f), a * dx * .45f, ez + w * 1.02f, y + w * .4f, a * dx * 1.55f, ez + w * 1.62f, y + w * .05f, w * .16f, w * .1f) }
+            if (flat || plan == 7) { var p = FloatArray(0); for (i in 0..6) { val u = (i - 3f); val n = floatArrayOf(u * hr * .095f, ez - hr * .44f - cos(u / 3f * 1.3f) * hr * .075f, y + if (plan == 7) .03f else hr * .09f); if (i > 0) limb(0x3A1C22, p[0], p[1], p[2], n[0], n[1], n[2], hr * .03f); p = n } } }
+        keep = 0
+        // ears, horns and what grows on a head
+        run { val z = hz + if (plan == 7) .16f else hr * .72f; val y = hy - if (flat) .06f else .03f; val r = hr; fun cone(col: Int, x: Float, z0: Float, y0: Float, a: Float, h: Float, side: Float = 0f, k: Float = K.FLAT) = limb(col, x, z0, y0, x + sin(side) * h, z0 + cos(side) * h, y0, a, .006f, k)
+            when (ear) {
+                'c' -> for (a in s) { cone(c, a * r * .58f, z - .03f, y, .13f * g, .3f * g, a * .28f); cone(b, a * r * .58f, z - .03f, y + .06f, .08f * g, .2f * g, a * .28f) }
+                'r' -> for (a in s) { ball(c, a * (r * .42f + .05f), z + .24f * g, y - .02f, .1f, .34f * g, .07f); ball(b, a * (r * .42f + .05f), z + .24f * g, y + .035f, .055f, .25f * g, .035f) }
+                'o' -> for (a in s) { ball(c, a * r * .78f, z + .06f, y, .13f * g, .13f * g, .07f); ball(b, a * r * .78f, z + .06f, y + .035f, .08f * g, .08f * g, .05f) }
+                'h' -> for (a in s) { limb(0xF0E4CC, a * r * .55f, z - .02f, y, a * (r * .95f + .03f * st), z + .18f * g, y + .02f, .075f, .05f); limb(0xF0E4CC, a * (r * .95f + .03f * st), z + .18f * g, y + .02f, a * r * .95f, z + .36f * g, y + .1f, .05f, .006f) }
+                'u' -> cone(if (el == 9) 0xE8ECF0 else 0xFFE08A, 0f, z, y + .1f, .075f * g, .42f * g)
+                'a' -> for (a in s) { limb(d, a * r * .3f, z - .02f, y + .05f, a * r * .75f, z + .26f * g, y + .12f, .022f, .016f); ball(if (el == 3 || el == 9) 0xFFE45A else b, a * r * .75f, z + .29f * g, y + .12f, .065f * g, k = if (el == 3 || el == 9) K.GLOW else K.FLAT, n = 9, r = 6) }
+                'l' -> { limb(0x5A8A3A, 0f, z - .05f, y, 0f, z + .16f, y, .03f, .022f); for (i in 0 until 2 + st * 2) { val a = i / (2f + st * 2) * T; ball(if (i % 2 > 0) 0x6AC04A else 0x4A9A3A, cos(a) * .15f * g, z + .2f + st * .05f, y + sin(a) * .12f * g, .16f * g, .04f, .11f * g, n = 9, r = 5) } }
+                'f' -> flame(0f, z - .08f, y, .17f * g)
+                'x' -> for (i in -2..2) cone(if (el == 5) 0xA8E8FA else if (el == 4) 0xD8A878 else 0xFFD23A, i * .14f * (r / .36f), z - .06f - kotlin.math.abs(i) * .035f, y, .07f * g, (.42f - kotlin.math.abs(i) * .11f) * g, i * .3f, if (el == 8) K.GLOW else K.FLAT)
+                'i' -> { for (a in s) ball(d, a * (r + .05f), hz + .06f, y, .13f * g, .15f * g, .04f); ball(d, 0f, z + .08f * g, y - .06f, .03f, .18f * g, .17f * g) }
+                'w' -> for (a in s) { var p = floatArrayOf(a * r * .55f, z - .02f, y); for (i in 1..8) { val t = i / 8f * 4.7f; val q0 = .17f * g * (1 - i * .055f); val n = floatArrayOf(a * (r * .72f + .02f * i), z - .03f + sin(t + .5f) * q0, y + .06f - cos(t + .5f) * q0); limb(if (i % 2 > 0) 0xE8D8B8 else 0xCDB890, p[0], p[1], p[2], n[0], n[1], n[2], .06f - i * .004f); p = n } }
+                'm' -> { m.ball(0f, y - .02f, z - .02f, r * 1.55f, r * 1.5f, r * (.95f + st * .1f), d, K.FLAT, 18, 6, .5f); m.limb(0f, y - .02f, z - .04f, 0f, y - .02f, z - .01f, r * 1.1f, r * 1.1f, r * 1.52f, r * 1.48f, 18, shade(b, .96f)); for (i in 0 until 7) { val a = i * 2.4f; val u = .3f + i % 3 * .25f; ball(0xFFFFFF, sin(a) * r * 1.5f * u, z - .03f + r * (.95f + st * .1f) * kotlin.math.sqrt(1 - u * u), y + cos(a) * r * 1.45f * u, .07f, .04f, .07f, n = 8, r = 5) } }
+                's' -> for (i in 0 until 3 + st) ball(if (i % 2 > 0) b else d, 0f, z + .1f * g - i * .02f, y - .02f - i * .1f, .035f, .15f * g, .07f, if (el == 0) K.GLOW else K.FLAT, 7, 5)
+            } }
+        // the tail
+        run { val z = back[0]; val y = back[1]; when (tail) {
+            'c' -> { var p = floatArrayOf(0f, z, y); for (i in 1..8) { val n = floatArrayOf(sin(i * .5f) * .07f, z + i * .075f * g, y - .1f - sin(i * .42f) * .2f * g); limb(if (i > 6) d else c, p[0], p[1], p[2], n[0], n[1], n[2], .06f - i * .002f); p = n } }
+            'b' -> { ball(c, 0f, z + .05f, y - .1f, .14f); ball(b, 0f, z + .2f * g, y - .24f * g, .18f * g, .22f * g, .18f * g) }
+            'f' -> { limb(c, 0f, z, y, 0f, z + .12f, y - .26f * g, .08f, .05f); flame(0f, z + .1f, y - .3f * g, .12f * g) }
+            'z' -> { val u = floatArrayOf(0f, .17f, .06f, .28f, .14f, .48f); val v = floatArrayOf(0f, -.18f, -.2f, -.42f, -.42f, -.72f); for (i in 0..4) limb(if (el == 6) d else 0xFFE04A, 0f, z + u[i] * g, y + v[i] * g, 0f, z + u[i + 1] * g, y + v[i + 1] * g, .05f, if (i == 4) .008f else .05f, if (el == 3) K.GLOW else K.FLAT) }
+            'l' -> { limb(0x5A7A34, 0f, z, y, 0f, z + .12f, y - .22f, .04f, .03f); ball(0x5AB04A, 0f, z + .24f * g, y - .34f * g, .15f * g, .12f * g, .17f * g) }
+            'i' -> for (a in s) ball(d, a * .09f, z + .04f, y - .22f * g, .09f * g, .04f, .22f * g)
+            's' -> { var p = floatArrayOf(z, y); for (i in 1..6) { val n = floatArrayOf(z - .02f + i * i * .012f * g, y - i * .11f * g); limb(c, 0f, p[0], p[1], 0f, n[0], n[1], .12f - i * .013f); p = n }; ball(d, 0f, p[0], p[1], .09f * g) }
+            'k' -> { var p = floatArrayOf(0f, z, y); for (i in 1..11) { val t = i * .52f; val u = .15f * g * (1 - i * .05f); val n = floatArrayOf(sin(t) * u * .25f, z + .1f + sin(t) * u, y - .14f - i * .012f - (1 - cos(t)) * u * .5f); limb(if (plan == 9) d else c, p[0], p[1], p[2], n[0], n[1], n[2], .045f); p = n } }
+            'o' -> { limb(d, 0f, z, y, 0f, z + .16f * g, y - .26f * g, .03f, .025f); ball(if (el == 8) 0xFFE88A else d, 0f, z + .2f * g, y - .34f * g, .1f * g, k = if (el == 8) K.GLOW else K.FLAT) } } }
+        if (st > 1) when (q[3]) {
+            'w' -> if (plan != 11) for (a in s) for (i in 0..2) wing(if (i % 2 > 0) b else d, a * .2f, hz * .72f + i * .05f, -.12f, a * (.72f - i * .08f), hz * .8f + i * .2f, -.34f, .18f)
+            'r' -> for (i in 0 until 20) { val a = i / 20f * T; val e = (i + 1) / 20f * T; val u = hr * 1.25f; val z = hz + hr * if (ear == 'r' || ear == 'm') 1f else 1.35f; limb(if (el == 7) 0xE04A9A else 0xFFE07A, sin(a) * u, z, hy - .05f + cos(a) * u, sin(e) * u, z, hy - .05f + cos(e) * u, .028f, k = K.GLOW) }
+            'm' -> for (i in 0 until 14) { val a = i / 14f * T; ball(if (i % 2 > 0) d else shade(d, 1.25f), sin(a) * hr * 1.2f, hz - .04f + cos(a) * hr * 1.2f, hy - hr * .55f, .1f, k = if (el == 0) K.GLOW else K.FLAT, n = 8, r = 5) }
+            'k' -> for (i in -2..2) limb(if (el == 0) 0xFF7A2A else if (el == 5) 0xA8E8FA else if (el == 2) 0xF0B0D0 else 0xC8E07A, i * .12f, .8f, -.2f, i * .24f, 1.15f - kotlin.math.abs(i) * .1f, -.42f, .075f, .004f)
+            'p' -> for (a in s) { ball(d, a * .42f, .84f, 0f, .18f, .1f, .18f); limb(0xF0E8D8, a * .48f, .88f, 0f, a * .62f, 1.05f, 0f, .05f, .004f) } }
+        return m }
+}

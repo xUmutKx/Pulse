@@ -756,7 +756,7 @@ object Downloads {
 
     /** What opening [f] starts: the installer for an APK, else its app or the phone's chooser. */
     internal fun openIntent(c: Context, f: File): Intent {
-        val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+        val uri = com.umutk.pulse.PulsePick.uriOf(c, f)
         if (f.extension.equals("apk", true))
             return Intent(c, InstallActivity::class.java).setDataAndType(uri, APK_MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, fileMime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1130,6 +1130,8 @@ private suspend fun DlTask.fetch() {
         } catch (e: Exception) {
             if (cancelled || paused) return
             if (e is Changed) { startOver(); continue }
+            // the file and its folder were cleared away meanwhile: made again and begun from the start, else every try ends in ENOENT
+            if (e is java.io.FileNotFoundException && !file.exists()) { runCatching { file.parentFile?.mkdirs() }; startOver() }
             if (e is SwitchStream) {
                 val next = synchronized(alts) { if (alts.isEmpty()) null else alts.removeAt(0) }
                 if (next != null) {

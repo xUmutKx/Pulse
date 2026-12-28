@@ -282,7 +282,7 @@ object Installer {
     fun inspectAll(c: Context, uris: List<Uri>): Pair<List<Picked>, String> {
         if (!(com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE)) return Pair(emptyList(), com.umutk.pulse.tr("This version cannot install apps", "Bu sürüm uygulama kuramaz"))
         // the copies of an earlier pick go, but never while a batch still installs from them (that broke the rest of a big batch)
-        if (!busy) File(c.cacheDir, "installer").deleteRecursively()
+        if (!busy) com.umutk.pulse.extras.store.StoreInstaller.sweep(c)
         val ok = ArrayList<Picked>()
         val bad = ArrayList<String>()
         val all = joinParts(c, uris)

@@ -74,7 +74,7 @@ async function run(){const quick=T.speed>4;for(;;){
 function words0(){for(let j=0;j<3;j++)T.name(CH[j],j?'<b>'+name(j)+'</b>':null,false)}
 function fresh(m){S=Rules.make(LEN[m]);S.mode=m;go()}
 function go(){T.people=[null,{who:0},{who:1},{who:2}];IT=new Map();chips=[[],[],[]];T.laid=()=>{if(S.phase!=='put'){lay(.01);words()}};if(S.seat.length&&S.phase!=='put')lay(.01);const s=shoe();T.add(0,{model:'shoe',x:s.x,y:0,z:s.z,ry:.5,rz:0,s:T.tall?.66:.86});run()}
-T.kit({id:'yirmibir',name:t('Twenty-One','Yirmi Bir'),about:t('Near enough to 21. Never over.','21’e yaklaş. Geçme.'),accent:'#ffb347',dark:'#2c1602',back:'#120c0c',
+T.kit({bird:true,id:'yirmibir',name:t('Twenty-One','Yirmi Bir'),about:t('Near enough to 21. Never over.','21’e yaklaş. Geçme.'),accent:'#ffb347',dark:'#2c1602',back:'#120c0c',
   table:()=>({...Deck.sheet(),id:21,people:[FOLK[0],FOLK[1],FOLK[5]],felt:0x6a2434,line:0xe0c080,rim:0x3f2414,wall:0x8c7f8a,dado:0x35222a,rugA:0x2c4a44,rugB:0xcaa35e,rugC:0x5a2a3a,backA:'#2f5a4a',backB:'#143028',tea:[[10.6,4.2,null,null,0],[-10.8,3.6,null,null,1]],
     eye:(tall,as,k)=>tall?{y:23.4*k,z:9.4*k,pitch:-1.14}:{y:18*k,z:15.4*k,pitch:-.86},
     models(M){const m=new Mesh();m.ink(0xffffff,WOOD).post(.72,.72,.12,24).push().move(0,.08,0).post(.72,.64,.05,24).pop().push().move(0,-.08,0).post(.64,.72,.05,24).pop();m.ink(0x6a4a30,WOOD).push().move(0,.102,0).post(.47,.47,.012,24).pop().ink(0xffffff,WOOD).push().move(0,.108,0).post(.4,.4,.012,24).pop();M.chip=m.done();const s=new Mesh();s.ink(0x2a1a16,GLOSS).push().move(0,.9,-1.2).box(3,1.8,4.6,.94,.9).pop().ink(0xc9a04a,GLOSS).push().move(0,1.82,-1.2).box(2.3,.06,3.4).pop().ink(0xf6f2e8).push().move(0,.62,1.16).rx(.35).box(2.5,.06,1.2).pop();M.shoe=s.done()}}),
@@ -82,5 +82,6 @@ T.kit({id:'yirmibir',name:t('Twenty-One','Yirmi Bir'),about:t('Near enough to 21
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.score.join(' · '),2]);return l},
   start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;T.over()}});
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>
