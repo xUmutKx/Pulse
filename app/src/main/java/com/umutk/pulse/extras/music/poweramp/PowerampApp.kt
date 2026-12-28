@@ -368,7 +368,7 @@ fun PowerampApp(
                         PowerampTabBar(
                             selected = tab,
                             style = style,
-                            onSelect = { tab = if (tab == it) null else it },
+                            onSelect = { /* the search was asked for: its keyboard comes up, however short ago the page was pulled down */ com.umutk.pulse.extras.music.MusicNav.pulledBackAt = 0L; tab = if (tab == it) null else it },
                             plate = false,
                         )
                     }

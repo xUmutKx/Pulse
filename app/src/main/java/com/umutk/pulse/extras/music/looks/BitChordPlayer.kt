@@ -166,9 +166,10 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         var q by remember { androidx.compose.runtime.mutableStateOf("") }
                         val shown = remember(q, library) { if (q.isBlank()) library else library.filter { t -> listOfNotNull(t.title, t.artist, t.album, t.path.substringAfterLast('/')).any { it.contains(q.trim(), ignoreCase = true) } } }
                         Column(Modifier.fillMaxSize()) {
-                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(white.copy(alpha = .14f)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val keys = com.umutk.pulse.extras.music.rememberSearchKeys()
+                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(white.copy(alpha = .14f)).then(keys.box).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 PIcon("search", white.copy(alpha = .75f), 18.dp)
-                                androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true, modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true, modifier = Modifier.weight(1f).padding(start = 10.dp).then(keys.field),
                                     textStyle = androidx.compose.ui.text.TextStyle(color = white, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(white),
                                     decorationBox = { inner -> Box { if (q.isEmpty()) Text(tr("Songs, artists, albums", "Şarkı, sanatçı, albüm"), color = white.copy(alpha = .5f), fontSize = 16.sp); inner() } })
                                 if (q.isNotEmpty()) Box(Modifier.size(24.dp).clickable { q = "" }, contentAlignment = Alignment.Center) { PIcon("close", white.copy(alpha = .75f), 16.dp) }

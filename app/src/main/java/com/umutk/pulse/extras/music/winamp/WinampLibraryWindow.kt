@@ -129,9 +129,10 @@ fun WinampLibraryWindow(skin: WinampSkin, engine: MusicPlayerEngine, onClose: ()
                     }
                 }
                 item {
+                    val keys = com.umutk.pulse.extras.music.rememberSearchKeys()
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = c.current, fontFamily = font, fontSize = fs),
                         cursorBrush = SolidColor(c.current),
-                        modifier = Modifier.fillMaxWidth().background(c.selectedBg).padding(4.dp),
+                        modifier = Modifier.fillMaxWidth().background(c.selectedBg).then(keys.box).padding(4.dp).then(keys.field),
                         decorationBox = { inner -> if (query.isEmpty()) Text(tr("SEARCH STATIONS", "İSTASYON ARA"), color = c.normal, fontFamily = font, fontSize = fs); inner() })
                 }
                 if (loading) item { Text(tr("LOADING…", "YÜKLENİYOR…"), color = c.normal, fontFamily = font, fontSize = fs, modifier = Modifier.padding(4.dp)) }

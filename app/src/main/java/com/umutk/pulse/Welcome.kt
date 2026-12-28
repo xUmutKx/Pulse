@@ -400,6 +400,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Street View: earlier years, and a small map that shows where you look.", "Sokak Görünümü: geçmiş yıllar ve nereye baktığını gösteren küçük harita."),
         tr("The location button looks again when the place is old.", "Konum eskiyse düğme yeniden arıyor."),
         tr("Street game: a bazaar and couriers in Değirmenaltı, a campus with a seven-floor hospital, twin faculties and a festival hall.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler; yedi katlı hastanesi, ikiz fakülteleri ve şenlik salonuyla kampüs."),
+        tr("Street game: students' halls with rooms to walk into.", "Sokak oyunu: odalarına kadar gezilen öğrenci yurtları."),
         tr("An open bus line has a simpler bar.", "Açık otobüs hattının çubuğu sadeleşti."),
         tr("Street game: a corner for Ferhan Şensoy in the theatre of 1885.", "Sokak oyunu: Ses Tiyatrosu 1885'te Ferhan Şensoy köşesi."),
         tr("A turn card that draws the road; a shared route picture of your own.", "Yolu çizen dönüş kartı; kendine göre rota paylaşım resmi."),
@@ -414,6 +415,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("Far fewer right words are changed.", "Doğru yazılan kelimeler çok daha az değişiyor."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Opening the search brings the keyboard up.", "Arama açılınca klavye kendiliğinden geliyor."),
     )),
     Triple("image", tr("Photos", "Fotoğraflar"), listOf(
         tr("Merging albums takes effect at once.", "Albüm birleştirme hemen görünüyor."),
