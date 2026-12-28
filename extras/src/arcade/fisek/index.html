@@ -117,5 +117,6 @@ T.more=(st,dt)=>{let mv=Rods.step(dt);for(const k in gun)mv=gun[k].step(dt)||mv;
   if(S&&T.playing&&S.max)for(const s of[0,1])for(let i=0;i<S.max;i++){const a=(i-(S.max-1)/2)*1.15,x=T.tall?(s?-1:1)*5.4:(s?-1:1)*11.2,z=(T.tall?(s?-1:1)*.2:0)+a;st.push().move(x,0,z).size(1.1);G3.draw(M.bulb);st.push().move(0,.72,0);if(i<S.life[s])G3.draw(M.glow,s?0xff4020:0xffa028);else G3.draw(M.dead);st.pop();st.pop()}};
 </script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

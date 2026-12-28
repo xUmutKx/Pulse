@@ -79,5 +79,6 @@ const idle=Rules.make(5);T.more=(st,dt)=>{const M=T.M,on=S&&T.playing;if(on){T.c
   for(const q of G.r){const d=q.j?-1:1,w=W+1.5;st.push().move(q.u,H,q.s*.9).size(1,1,w+.6);G3.draw(M.rod);st.pop();st.push().move(q.u,H,q.s*.9+(q.j?-1:1)*(w+.4));if(q.j)st.ry(PI);G3.draw(M.grip,TWO[q.j]);st.pop();for(const p of q.base){st.push().move(q.u,H,p+q.s);if(q.j)st.ry(PI);st.rz(q.a);G3.draw(q.j?M.man1:M.man0);st.pop()}}st.pop()};
 </script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

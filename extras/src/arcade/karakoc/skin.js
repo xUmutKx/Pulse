@@ -15,7 +15,8 @@ function texture(x,w,h,base,seed,o){o=o||{};const r=rng(seed);x.fillStyle=base;x
   x.lineCap='round';for(let i=0;i<(o.fibre||w*h/130);i++){const px=r()*w,py=r()*h,a=r()*6.3,l=3+r()*9,bend=(r()-.5)*5,light=r()<.5;
     x.lineWidth=.5+r()*.8;x.strokeStyle=light?`rgba(255,235,220,${.05+r()*(o.hair||.13)})`:`rgba(12,0,20,${.07+r()*.18})`;
     wrap(px,py,14,(X,Y)=>{x.beginPath();x.moveTo(X,Y);x.quadraticCurveTo(X+Math.cos(a)*l*.5-Math.sin(a)*bend,Y+Math.sin(a)*l*.5+Math.cos(a)*bend,X+Math.cos(a)*l,Y+Math.sin(a)*l);x.stroke()})}
-  const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(r()-.5)*(o.grain||20);p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0)}
+  // the grain is laid over as specks of light and dark: the canvas is never read back
+  const g=canvas(w,h),y=g.getContext('2d'),d=y.createImageData(w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(r()-.5)*(o.grain||20);p[i]=p[i+1]=p[i+2]=n>0?255:0;p[i+3]=Math.abs(n)*1.6}y.putImageData(d,0,0);x.save();x.globalCompositeOperation='source-atop';x.drawImage(g,0,0);x.restore()}
 function tile(base,seed,o){const c=canvas(256,256);texture(c.getContext('2d'),256,256,base,seed,o);return c}
 /** A closed outline torn by hand inside a box. */
 function torn(x0,y0,x1,y1,j,seed){const r=rng(seed),P=new Path2D(),step=7;let first=1;const to=(a,b)=>{if(first){P.moveTo(a,b);first=0}else P.lineTo(a,b)},w=()=>(r()-.5)*j*2;

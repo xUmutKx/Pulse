@@ -352,7 +352,9 @@ function stage(o){const used=new Set(),one=s=>{if(s==='*'){const c=used.has(104)
   const r=Coach.seeded(o.seed||7),bag=[];for(let c=0;c<106;c++)if(!used.has(c)&&!(c<104&&c%52===R.ok))bag.push(c);shuffle(bag,r);for(const j of[1,2,3])R.hands[j]=bag.splice(0,(o.left||[0,21,21,21])[j]);R.stock=[...next,...bag.splice(0,o.stock??18)];
   S=R;sel=sure=-1;drag=null;ask=null;over=new Set();Ders.off();Ders.calm=o.calm|0;T.clear();table();geo();slots=[];slots.cols=G.cols;const n=G.cols*G.rows;slots=new Array(n).fill(null);
   // the groups stand as they were written, as far as the rack has room
-  let c=0,row=0;for(const g of gs){if(c&&c%G.cols+g.length>G.cols||c>=G.cols&&!row){row=1;c=Math.max(c,G.cols)}if(c+g.length>n)break;for(const t of g)slots[c++]=t;c++}slots.cols=G.cols;for(const t of R.hands[0])if(!slots.includes(t))slots[slots.lastIndexOf(null)]=t;IT.forEach(i=>Object.assign(i,{x:G.stock.x,y:1,z:G.stock.z}));lay(.45);words();T.stir()}
+  let c=0,row=0;for(const g of gs){if(c&&c%G.cols+g.length>G.cols||c>=G.cols&&!row){row=1;c=Math.max(c,G.cols)}if(c+g.length>n)break;for(const t of g)slots[c++]=t;c++}slots.cols=G.cols;for(const t of R.hands[0])if(!slots.includes(t))slots[slots.lastIndexOf(null)]=t;mid();Object.assign(T.cam,T.eye);IT.forEach(i=>Object.assign(i,{x:G.stock.x,y:1,z:G.stock.z}));lay(.45);words();T.stir()}
+/** The tiles of a lesson stand in the middle of the rack, away from the edges of the screen; the eye is at its place at once. */
+function mid(){for(let r=0;r<G.rows;r++){const l=slots.slice(r*G.cols,(r+1)*G.cols),a=l.findIndex(v=>v!=null);if(a<0)continue;let b=G.cols-1;while(l[b]==null)b--;const w=b-a+1,o=(G.cols-w)>>1;for(let i=0;i<G.cols;i++)slots[r*G.cols+i]=null;for(let i=0;i<w;i++)slots[r*G.cols+o+i]=l[a+i]}}
 const own=s=>{const l=s==='*'?S.hands[0].filter(Rules.FALSE):S.hands[0].filter(c=>c<104&&c%52==='ybkr'.indexOf(s[0])*13+ +s.slice(1)-1);return l[0]};
 const Y={
   /** The finger may do what a player does; ok(m) says true or why not. The right move is then made. */
@@ -362,7 +364,7 @@ const Y={
   /** Tiles are to be put together on the rack. */
   async build(L,p,ok,show){Ders.bar=[];words();await L.want(p,(yes)=>{Ders.moved=()=>{if(ok()){Ders.off();lay(.2);Kit.tune([659,880],.08,.08);yes()}}},show?y=>{Ders.off();show();lay(.3);y()}:null)},
   async others(l){for(const[j,s]of l){await act(j,{m:'draw'});const one='ybkr'.indexOf(s[0])*13+ +s.slice(1)-1,h=S.hands[j];let c=h.find(x=>x<104&&x%52===one);if(c==null){for(const p of[S.stock,...S.hands.filter((_,i)=>i&&i!==j)]){const k=p.findIndex(x=>x<104&&x%52===one);if(k>=0){c=p[k];p[k]=h[0];h[0]=c;break}}}if(c==null)c=h[0];await act(j,{m:'drop',t:c})}},
-  sort(gs,rest=[]){pack(gs,rest);slots.cols=G.cols}};
+  sort(gs,rest=[]){pack(gs,rest);slots.cols=G.cols;mid()}};
 const has=l=>mel().some(g=>l.every(c=>g.includes(c))),T2=s=>s.split(' ').map(q=>q==='*'?104:'ybkr'.indexOf(q[0])*13+ +q.slice(1)-1),ch=s=>chips(T2(s)),B=s=>'<b>'+s+'</b>';
 const noDraw=t('First draw a tile.','Önce bir taş çek.'),noTake=()=>t('You could not use that tile this turn, and it has to be used at once.','O taşı bu tur kullanamazsın; yandan alınan hemen kullanılır.');
 /** Any tile that hurts nothing may go; else the reason. */
