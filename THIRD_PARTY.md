@@ -243,3 +243,4 @@ All under the SIL Open Font License 1.1; the licence text lies beside the files 
 ## A Share of the Candle (Mum Payı): the 3D heads and hands
 
 Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https://github.com/makehumancommunity/mpfb2), given to everyone under CC0 1.0 (`extras/src/arcade/mumpayi/CREDITS.txt`).
+- **Outfit** (`app/src/main/res/font/outfit_medium.ttf`, `outfit_heavy.ttf`): by the Outfit Project Authors (SIL Open Font License 1.1), two weights cut from the variable font; used on Game Hub's console page.

@@ -1124,7 +1124,7 @@ fun GameHubHub(onBack: () -> Unit) {
     ModalNavigationDrawer(
         drawerState = drawer,
         // the shelf's own swipes (between the games, turning a case) are not taken by the side menu
-        gesturesEnabled = !(page == 1 && theme == "shelf" && ghLook == "boxshelf" && (webShelfOk || (nativeShelf && NativeShelf.AVAILABLE))) || drawer.isOpen,
+        gesturesEnabled = !(page == 1 && ghLook == "console") && !(page == 1 && theme == "shelf" && ghLook == "boxshelf" && (webShelfOk || (nativeShelf && NativeShelf.AVAILABLE))) || drawer.isOpen,
         drawerContent = {
             // a dark look's side menu is AMOLED black (no grey sheet), the picked row a soft tint of the accent
             val dark = pal.bg.red + pal.bg.green + pal.bg.blue < 1.2f
@@ -1151,7 +1151,7 @@ fun GameHubHub(onBack: () -> Unit) {
         },
     ) {
         Column(Modifier.fillMaxSize().hubGround(theme, pal)) {
-            if (!(page == 1 && theme == "shelf" && boxOn)) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!(page == 1 && (ghLook == "console" || theme == "shelf" && boxOn))) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { FluentIcon("menu", pal.text, 24.dp) }
                 Text(
                     when (page) { 0 -> tr("Home", "Ana sayfa"); 2 -> tr("Settings", "Ayarlar"); 3 -> "Steam"; else -> when (filter) { 1 -> tr("Installed", "Yüklü"); 2 -> tr("Hidden", "Gizli"); else -> tr("Library", "Kütüphane") } },
@@ -1214,9 +1214,9 @@ fun GameHubHub(onBack: () -> Unit) {
                     // a new order starts at the top, so the list does not jump to a row that moved
                     LaunchedEffect(sort, filter, kind) { gridState.scrollToItem(0) }
                     // the classic page holds every game too, one kind of them at a time when asked for
-                    val classic = ghLook == "classic"; val more by WebRacks.extras(); val everything = WebRacks.pick(if (classic) kind else WebRacks.ALL, games, if (classic && filter == 0) more else emptyList())
+                    val classic = ghLook == "classic"; val more by WebRacks.extras(); val everything = WebRacks.pick(if (classic) kind else WebRacks.ALL, games, if ((classic || ghLook == "console") && filter == 0) more else emptyList())
                     val shown = everything.filter { g ->
-                        (libQuery.isBlank() || ghLook == "cdrack" || g.name.contains(libQuery, true)) && when (filter) {
+                        (libQuery.isBlank() || ghLook == "cdrack" || ghLook == "console" || g.name.contains(libQuery, true)) && when (filter) {
                             1 -> g.pkg !in hidden
                             2 -> g.pkg in hidden
                             else -> showHidden || g.pkg !in hidden
@@ -1226,7 +1226,10 @@ fun GameHubHub(onBack: () -> Unit) {
                     if (shown.isEmpty() && (classic || filter != 0 || more.isEmpty())) { if (GameHubState.games != null || games.isNotEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(tr("No games here yet", "Burada henüz oyun yok"), color = pal.sub, fontSize = 15.sp, modifier = Modifier.padding(top = 40.dp))
                         Text(tr("Add a game in Boxshelf's settings", "Boxshelf ayarlarında oyun ekle"), color = pal.sub, fontSize = 13.sp)
-                    } } else if (ghLook == "cdrack") CdShelf(
+                    } } else if (ghLook == "console") ConsoleShelf(
+                        remember(shown, sort, usage, sizes, favs) { sortGames(shown.filter { !isWebGame(it.pkg) }, sort, usage, sizes).sortedByDescending { it.pkg in favs } + shown.filter { isWebGame(it.pkg) } },
+                        onPlay = { g -> openGame(ctx, g.pkg) }, onDetails = { g -> profile = g }, onMenu = { scope.launch { drawer.open() } }, onSettings = { go(2) },
+                    ) else if (ghLook == "cdrack") CdShelf(
                         sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, hidden, pal,
                         onPlay = { g -> openGame(ctx, g.pkg) }, onDetails = { g -> profile = g }, query = libQuery, onSelect = { selectOpen = true },
                     ) else if (ghLook != "classic" && theme == "shelf" && nativeShelf && NativeShelf.AVAILABLE) androidx.compose.runtime.key(ShelfSync.rev.intValue, shown.size) { NativeShelfScreen(
@@ -1266,7 +1269,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     val webShelf = theme == "shelf" && boxOn
                     // the sort row, like the library bar of a store: name, play time, size
                     // the CD shelf is a rack of cases of its own: no sort row over it
-                    if (!webShelf && ghLook != "cdrack") Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!webShelf && ghLook != "cdrack" && ghLook != "console") Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0 to tr("Name", "Ad"), 1 to tr("Play time", "Süre"), 2 to tr("Size", "Boyut")).forEach { (k, label) ->
                             Chip(pal, if (sort == k) "● $label" else label) { sort = k; prefs(ctx).edit().putInt("sort", k).apply() }
                         }
@@ -1275,7 +1278,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     }
                     if (classic && filter == 0) WebRacks.Switch(kind, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = 52.dp)) { kind = it }
                     // the search: a round button on the right; the field opens under the sort row
-                    val caseOut = ghLook == "cdrack" && CdShelfUi.inspecting.value
+                    val caseOut = ghLook == "console" || ghLook == "cdrack" && CdShelfUi.inspecting.value
                     if (libSearch && !webShelf && !caseOut) PField(libQuery, { libQuery = it }, tr("Search games", "Oyun ara"),
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (classic && filter == 0) 98.dp else 56.dp).focusRequester(libFocus))
                     // AMOLED black round buttons with a thin line and line icons
@@ -1303,7 +1306,7 @@ fun GameHubHub(onBack: () -> Unit) {
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     // every setting is a row with its icon, its name and its value; a list of choices opens as a dialog of radio rows (no rows of pills)
                     SectionTitle(pal, tr("Look", "Görünüm"))
-                    ChoiceRow(pal, "view", tr("Shelf", "Raf"), listOf("boxshelf" to tr("Boxshelf 3D (default)", "Boxshelf 3B (varsayılan)"), "cdrack" to tr("CD shelf", "CD rafı"), "classic" to tr("Classic grid", "Klasik ızgara")), ghLook) { k ->
+                    ChoiceRow(pal, "view", tr("Shelf", "Raf"), listOf("boxshelf" to tr("Boxshelf 3D (default)", "Boxshelf 3B (varsayılan)"), "console" to tr("Console", "Konsol"), "cdrack" to tr("CD shelf", "CD rafı"), "classic" to tr("Classic grid", "Klasik ızgara")), ghLook) { k ->
                         ghLook = k; prefs(ctx).edit().putString("ghLook", k).apply(); ShelfSync.bump()
                     }
                     IconRow(pal, "palette", tr("Colours", "Renkler"), themeName(theme)) { themeOpen = true }
