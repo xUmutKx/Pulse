@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Black Ram</title>
+<meta name="description" content="Black Ram: run a paper camp of loyal animals by day, take the bell back from four old spirits by night.">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#170a1e;color:#f3e6ca;font:14px/1.35 system-ui,Roboto,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+img{display:block;pointer-events:none}
+[hidden]{display:none!important}
+.p{background:#2b1337f0;border:2px solid #170a1e;outline:1px solid #8846a0;border-radius:12px 9px 13px 8px;box-shadow:3px 5px 0 #0007}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#res{display:flex;flex-wrap:wrap;gap:2px 8px;padding:3px 9px;max-width:calc(100% - 52px)}
+#res span{display:flex;align-items:center;gap:2px;font-weight:700;font-size:13px}#res img{width:20px;height:20px}
+#res span.z{color:#ffb347}
+#gear{margin-left:auto;width:42px;height:42px;font-size:20px;font-weight:700;display:grid;place-items:center}
+#goal{padding:4px 10px;font-size:13px;max-width:min(78vw,460px);border-left:4px solid #c3202f}
+#goal small{display:block;color:#c08fce;font-size:11px}
+#hp{display:flex;align-items:center;gap:2px;padding:3px 8px;flex-wrap:wrap}#hp img{width:22px;height:22px}#hp img.off{opacity:.22;filter:grayscale(1)}
+#ink{width:110px;height:10px;background:#000a;border-radius:5px;overflow:hidden;margin-left:8px;border:1px solid #8846a0}#ink i{display:block;height:100%;background:#8846a0}
+#boss{position:absolute;left:12%;right:12%;top:calc(96px + env(safe-area-inset-top));text-align:center;pointer-events:none;font-weight:700;text-shadow:0 2px 3px #000}
+#boss i{display:block;height:12px;border:2px solid #170a1e;background:#000a;border-radius:7px;overflow:hidden;margin-top:3px}#boss s{display:block;height:100%;background:#c3202f}
+#say{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;font:700 18px Georgia,serif;text-shadow:0 2px 2px #000,0 0 10px #000;padding:0 20px}
+#pad{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:196px;height:172px;pointer-events:none}
+#pad button{position:absolute;pointer-events:auto;border-radius:50%;background:#3a1a49e8;border:3px solid #170a1e;outline:2px solid #c08fce66;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:3px 5px 0 #0007}
+#pad button img{max-width:58%;max-height:58%}
+#pad button span{font-size:10px;line-height:1.05;text-align:center;max-width:90%;overflow:hidden;max-height:22px}
+#pad button:active,#pad button.down{transform:translate(2px,3px);box-shadow:none;background:#5b2a72}
+#pad button.no{opacity:.4}
+#b0{right:0;bottom:0;width:100px;height:100px;background:#5e1226ee!important}
+#b1{right:108px;bottom:4px;width:74px;height:74px}
+#b2{right:34px;bottom:108px;width:66px;height:66px}
+#stick{position:absolute;width:118px;height:118px;border-radius:50%;border:2px dashed #e3c8e688;background:#170a1e44;pointer-events:none;transform:translate(-50%,-50%)}
+#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#f3e6cacc;border:3px solid #170a1e}
+#veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));background:#170a1e99;z-index:5}
+#veil.low{align-items:flex-end;background:linear-gradient(#0000 45%,#170a1ecc)}
+#veil.full{background:#170a1e}
+.card{width:min(560px,100%);max-height:100%;overflow-y:auto;padding:14px;text-align:center}
+.card h1{font:700 40px/1 Georgia,serif;color:#f3e6ca;text-shadow:3px 4px 0 #c3202f;margin-bottom:8px;letter-spacing:1px}
+.card h2{font:700 20px Georgia,serif;color:#ffe08a;margin-bottom:6px}
+.card p{margin:5px 0 8px}
+.card .dim{opacity:.7;font-size:12px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.btn{padding:10px 16px;border-radius:11px 8px 12px 9px;background:#5b2a72;border:2px solid #170a1e;box-shadow:2px 4px 0 #0008;min-width:92px;min-height:44px}
+.btn.go{background:#c3202f;font-weight:700}
+.btn small{display:block;font-size:11px;opacity:.82}
+.btn:disabled{opacity:.38}
+.btn.on{background:#f3e6ca;color:#170a1e}
+#talk{width:min(600px,100%);min-height:120px;text-align:left;background:#f3e6ca;color:#170a1e;outline-color:#170a1e;padding:12px 16px}
+#talk b{display:block;color:#c3202f;margin-bottom:3px}#talk p{font-size:16px;line-height:1.45;margin:0}
+#talk.tale p{font-family:Georgia,serif;font-style:italic}
+#talk .row{justify-content:flex-end;margin-top:6px}
+.it{display:flex;gap:9px;align-items:center;text-align:left;border-bottom:1px solid #c08fce33;padding:7px 0}
+.it>img{width:40px;height:40px;object-fit:contain;flex:none}
+.it div{flex:1;min-width:0}.it small{display:block;opacity:.75;font-size:12px}
+.it .btn{flex:none;padding:7px 10px;min-width:76px}
+.cost{display:inline-flex;align-items:center;gap:1px;margin-right:7px;font-weight:700}.cost img{width:16px;height:16px;display:inline}.cost.bad{color:#ee5a44}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.bar em{width:70px;text-align:right;font-style:normal;opacity:.8}.bar i{flex:1;height:9px;background:#000a;border-radius:5px;overflow:hidden}.bar s{display:block;height:100%}
+.pick{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.tarot{width:150px;min-height:200px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;background:#f3e6ca;color:#170a1e;border:3px solid #c3202f;outline:3px solid #170a1e;border-radius:10px;box-shadow:4px 7px 0 #0008}
+.tarot img{width:64px;height:64px;object-fit:contain}.tarot b{font-family:Georgia,serif;font-size:15px}.tarot small{font-size:12px}
+.tree{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tree button{padding:7px 4px;min-height:58px;border-radius:10px;border:2px solid #170a1e;background:#3a1a49;font-size:12px}
+.tree button small{display:block;opacity:.7;font-size:10px}
+.tree button.got{background:#f3e6ca;color:#170a1e}.tree button.can{background:#c3202f}.tree button.shut{opacity:.4}
+@media (orientation:landscape) and (max-height:520px){.tarot{min-height:150px;width:140px}.tarot img{width:44px;height:44px}.card{padding:10px}.card h1{font-size:32px}#boss{top:calc(48px + env(safe-area-inset-top));left:28%;right:28%}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" hidden></div>
+<div id="boss" hidden></div>
+<div id="say"></div>
+<div id="stick" hidden><i></i></div>
+<div id="pad" hidden><button id="b0"></button><button id="b1"></button><button id="b2"></button></div>
+<div id="veil" hidden></div>
+<script src="art.js"></script>
+<script src="art_camp.js"></script>
+<script src="art_lands.js"></script>
+<script src="data.js"></script>
+<script src="gl.js"></script>
+<script src="rig.js"></script>
+<script src="audio.js"></script>
+<script src="core.js"></script>
+<script src="camp.js"></script>
+<script src="run.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
