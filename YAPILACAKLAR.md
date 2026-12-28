@@ -2778,3 +2778,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 2.8.51: Yumurcak Avı, Oba, Yasak Kelime, kamera ön ışık ve siyah ekran, Değirmenaltı çarşısı, tiyatro anı köşesi, tıp fakültesi (derlenmedi)
 - 2.8.51: kutu kapakları, oyun odası, Söğüt Kurbağaları, satranç, misafir oranları, gotik misafirler (durdurmaya basılı tut), VoxelCraft 1.6.1 eli, sokakta yeni modeller (derlenmedi). Kalanlar ve oyun promptları: DEVAM.md
 - 2.8.51: İksirhane (altı oda, 52 etki, 2B/3B, koyu raf) ve Katmer (120 uğur, 15 deste, günün eli) bitti (derlenmedi)
+- YAPILACAK: dedektiflik oyunu "Kapanmamış Dosyalar": 10 dosya, ölenin telefonu ve sosyal hesabı, kanıt panosu, sorgu (promptu DEVAM.md B17). Köz Tacı'nın ekranı ve altı yarım oyun da sırada (DEVAM.md)

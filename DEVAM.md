@@ -5,10 +5,14 @@ Her prompt tek başına yeter. Bir oturumda bir ya da iki oyun yaptır; böylece
 
 ## Durum
 - Çalışma dalı: `ccr-bb265349-4k1qwr`, taslak PR #311 (2.8.51). `main` hâlâ 2.8.50.
-- 2.8.51 için Kotlin derleme kontrolü daha yapılmadı, APK derlenmedi, telefonda denenmedi.
+- 2.8.51 telefonda denenmedi. `main`'e itmek ve sürüm çıkarmak için sahibin onayı gerekiyor.
 - Bitenler: kutu kapakları, oyun odası (raf, kutudan çıkma), Söğüt Kurbağaları, satranç, Tapu ve Son Kaşık yenilikleri, Yumurcak Avı, Oba,
   masadaki kişilerin oranları, durdurmaya basılı tutunca gelen dört gotik misafir, VoxelCraft eli, sokakta herkesin yeni modellerden olması.
-- Yarım: Köz Tacı (kurallar ve 32 tahta yazıldı; ekran, hikâye ve harita yok). Oyun listesinde görünmüyor.
+- Bitti: İksirhane (altı oda, 52 etki, 2B/3B) ve Katmer (120 uğur, 15 deste, günün eli).
+- Yarım, oyun listesinde görünmüyor:
+  - Köz Tacı: `rules.js`, `boards.js` (32 tahtanın hepsi bitirilebiliyor), `g3k.js`, `minis.js`, `sculpt.js`, `land.js` (arazi, eşyalar, sayıları kazınmış d20), `story.js` (32 durak, seçimler, sonlar EN/TR) hazır.
+    Eksik: `game.js` + `index.html` (sahne, olayların oynatılması, dokunma, dünya haritası, kamp ve dükkân, kayıt), kapak, kayıt satırları. `land.js` ekranda daha görülmedi.
+  - `mumpayi`, `karakoc`, `lufer`, `kovanalti`, `erlik`, `sogutlu`: veri, motor ve çizimler var; hiçbirinde `index.html`, oyun döngüsü ve kapak yok.
 
 ---
 
@@ -224,6 +228,18 @@ extras/src/arcade/katmer var, yeniden yazma; büyüt. 26 uğuru 120'ye çıkar, 
 Birinci gözle fizikli kavga oyunu yap: "Panayır Kavgası". Görünüm: iri voxel karakterler. Kan yok: vurulunca renkli boya ve konfeti sıçrar, parçalar oyuncak gibi dağılıp sersemler.
 - Sandalye, tepsi, balon, tava; masa ve raf devirme. Meyhane, disko, korsan gemisi, panayır, uzay istasyonu.
 - 40 kişiye kadar kalabalık, birbirine de girişir. Kısa hikâye modu: 5 kat, her katta başka bir kavga ustası ve yetenekler.
+```
+
+## B17. Dedektiflik dosyaları (yeni istek): "Kapanmamış Dosyalar"
+```
+Etkileşimli bir cinayet çözme oyunu yap: "Kapanmamış Dosyalar" (Cold Files). 10 ayrı dosya, her biri 20-40 dakika, zorluk gittikçe artsın. Kişiler, adlar, yerler ve uygulamalar uydurma; gerçek kişi, olay ya da marka yok.
+- Masa: karton dosya açılır; olay yeri fotoğrafları (kendi çizimimiz), otopsi raporu, ifadeler, gazete kesiği, harita, fişler. Kâğıtlar parmakla çekilir, çevrilir, büyütülür.
+- Ölen kişinin telefonu: kilidi ipucuyla açılır. İçinde mesajlar, arama kaydı, galeri, notlar, konum geçmişi, takvim, banka ve kendi uydurma sosyal uygulamamız
+  (gönderiler, hikâyeler, özel mesajlar, takip edilenler). Silinen mesaj geri gelebilir, fotoğrafın saati ve yeri okunur.
+- Kanıt panosu: kâğıt ve ekranlardan parça iğnelenir, aralarına ip çekilir; doğru bağ yeni soru açar. Zaman çizelgesi kurulur.
+- Sorgu: şüpheliye kanıt gösterilir, yalanı kanıtla çürütülür. Kan şiddeti yok, olay yerleri ölçülü çizilsin.
+- Bitiş: kim, neden, nasıl, hangi üç kanıt. Yanlış suçlamada dosya açık kalır ve sonucu görülür. Her dosyanın tek ve ipuçlarından çıkarılabilir bir çözümü olsun; hepsi testle doğrulansın.
+- 10 dosya farklı tür olsun: apartman, yalı, tiyatro kulisi, dağ oteli, yazılım şirketi, düğün, vapur, sahaf, dizi seti, yirmi yıllık soğuk dosya.
 ```
 
 ---
