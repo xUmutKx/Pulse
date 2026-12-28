@@ -493,5 +493,7 @@ T.more=(st,dt)=>{if(S&&T.playing){if(S.log&&S.ckn!==S.log.length&&S.B[0]!==undef
   if(S&&T.playing)Koc.arrows.forEach((w,i)=>{const a=xz(w.a),b=xz(w.b),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,y=.5+i*.012;st.push().move(a.x,y,a.z).ry(Math.atan2(dx,dz));st.push().size(1,1,Math.max(.2,l-.75));G3.draw(T.M.shaft,w.c,.4);st.pop();st.push().move(0,.01,l);G3.draw(T.M.head,w.c,.4);st.pop();st.pop()});for(const m of men)piece(st,m,dt);for(const c of took)for(const m of c)piece(st,m,dt);if(wreck.length)ruins(st,dt);st.pop();
   if(T.zap){T.zap.t-=dt;if(T.zap.t<=0)T.zap=null;else{st.push().move(T.zap.x,TOP,T.zap.z).size(1+T.zap.t*3,1,1+T.zap.t*3);G3.draw(T.M.beam,0xd8ecff,1);st.pop();T.calm=0}}};
 </script>
+<script src="../_net.js"></script>
+<script src="../_online.js"></script>
 </body>
 </html>
