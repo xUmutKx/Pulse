@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#72a848"><script src="../pix.js"></script><script src="../ground.js"></script><script src="../objs.js"></script><script src="../people.js"></script><script>
+const ids=Object.keys(FOLKART),c=mkc(750,560),x=c.getContext('2d');ids.forEach((id,i)=>{const px=(i%11)*67+4,py=(i/11|0)*108+2;x.fillStyle='#e6d3a8';x.fillRect(px,py,64,64);x.drawImage(face(id,'nhsa'[i%4>2?0:0]),px,py);x.drawImage(fig(id,0,0),px-2,py+68);x.drawImage(fig(id,1,1),px+20,py+68);x.drawImage(fig(id,2,1),px+42,py+68)});
+let q=0;for(const m of 'nhsa'){x.drawImage(face('defne',m),q*66+4,330);x.drawImage(face('haydar',m),q*66+280,330);q++}for(let d=0;d<4;d++)for(let o=0;o<6;o++)x.drawImage(fig('me0',d,o),d*170+o*26,400);
+c.style.cssText='image-rendering:pixelated;width:1500px';document.body.append(c)</script>

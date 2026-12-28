@@ -7,7 +7,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}svg{fl
 .land #top{height:46px}.port #top{flex-direction:column;align-items:stretch;height:92px}
 .nums,nav{display:flex;align-items:center;gap:5px;pointer-events:auto}.nums{background:#ecdcb4;border:2px solid #3a2416;border-radius:12px;padding:0 5px;height:36px;box-shadow:0 2px 0 #3a241666}
 .nums span{display:flex;align-items:center;gap:3px;padding:0 4px;white-space:nowrap}.nums b{font-weight:800}
-.nums button{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;position:relative}.nums #gl{margin-left:auto}.nums #gl.on{color:#a83c28;animation:pl 1.2s infinite}
+.nums button{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;position:relative}.nums .cn{width:auto;display:flex;gap:3px;padding:0 5px;align-items:center}.nums #gl{margin-left:auto}.nums #gl.on{color:#a83c28;animation:pl 1.2s infinite}
 .nums .lv{position:relative;min-width:30px;justify-content:center;height:22px;border:1.6px solid #3a2416;border-radius:7px;background:linear-gradient(90deg,#d8a83c var(--p),#f6ecd2 var(--p))}
 nav{flex:1;justify-content:space-between}.land nav{justify-content:flex-end}
 nav button{position:relative;width:44px;height:36px;display:grid;place-items:center;background:#d8c090;border:2px solid #3a2416;border-radius:11px;box-shadow:0 2px 0 #3a241666}.port nav button{flex:1}
@@ -52,7 +52,7 @@ input{font:700 18px Georgia;color:inherit;background:#fbf3dc;border:2px solid #3
 </style></head><body><iframe id="d3" title="3D"></iframe><canvas id="cv"></canvas><div id="top"></div><div id="act"></div><div id="say" hidden></div><div id="inv"></div><div id="toast"></div>
 <svg id="finger" hidden viewBox="0 0 48 48"><path d="M16 40c-5-5-9-10-10-14 0-3 4-4 6-1l3 4V8c0-5 7-5 7 0v11c1-3 6-3 7 0 2-2 6-1 6 2 3-1 6 1 6 4v7c0 6-3 8-4 12H20z" fill="#fbf3dc" stroke="#3a2416" stroke-width="2.600" stroke-linejoin="round"/></svg>
 <div id="veil" hidden></div><div id="night"></div>
-<script src="data.js"></script><script src="core.js"></script><script src="art.js"></script><script src="scenes.js"></script><script src="people.js"></script><script src="rooms.js"></script><script src="game.js"></script><script src="rooms2.js"></script><script>
+<script src="data.js"></script><script src="lines.js"></script><script src="core.js"></script><script src="art.js"></script><script src="scenes.js"></script><script src="people.js"></script><script src="rooms.js"></script><script src="nature.js"></script><script src="game.js"></script><script src="rooms2.js"></script><script>
 hands($('cv'));addEventListener('resize',()=>{if(S)layout();else title()});document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else stir(1)});document.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('pagehide',save);
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(open_){const x=document.querySelector('#veil [data-k=x]');if(x)x.click()}else if(S)pause()});history.pushState(1,'');addEventListener('popstate',()=>{history.pushState(1,'');if(!S)return;if(open_){const x=document.querySelector('#veil [data-k=x]');if(x)x.click()}else pause()});
 Snd.on=set.sound;layout();title()</script></body></html>
