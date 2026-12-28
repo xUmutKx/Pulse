@@ -363,6 +363,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
         tr("Imp Hunt: 116 creatures to find, catch and fight. They walk the street game too.", "Yumurcak Avı: bulunacak, yakalanacak, savaşacak 116 yaratık. Sokak oyununda da geziyorlar."),
         tr("Oba: a strategy game with villagers, four ages, one to three rivals.", "Oba: köylülü strateji oyunu, dört çağ, bir ile üç arası rakip."),
+        tr("Potion House: six rooms, 52 effects, a map to brew on, 2D or 3D.", "İksirhane: altı oda, 52 etki, haritada iksir pişirme, 2B ya da 3B."),
+        tr("Katmer: 120 charms, fifteen decks, a hand of the day.", "Katmer: 120 uğur, on beş deste, günün eli."),
         tr("Hush Word: tell the word without the five that are locked.", "Yasak Kelime: beş yasağı söylemeden kelimeyi anlat."),
         tr("Air hockey and table football.", "Hava hokeyi ve langırt."),
         tr("Two people at one table over Wi-Fi, a browser or Bluetooth.", "Wi-Fi, tarayıcı ya da Bluetooth ile aynı masada iki kişi."),

@@ -62,4 +62,9 @@ const People=(()=>{const{P,R,sh,line,dot,ell,rect,at,hatch,mixc}=Art,sin=Math.si
     if(p.scarf&&p.hat!=='hood'&&p.top!=='mail'&&p.top!=='cloak'){sh(c,`M${X(-24,s0-6)}C${X(-14,s0+8)} ${X(14,s0+10)} ${X(24,s0-4)}L${X(26,s0+8)}C${X(12,s0+20)} ${X(-14,s0+18)} ${X(-26,s0+6)}z`,p.d,[-28*W,s0-6,56*W,24],{g:2});sh(c,`M${X(-14,s0+12)}L${X(-22,s0+50)}L${X(-8,s0+52)}L${X(-2,s0+14)}z`,p.d,[-24*W,s0+12,24*W,40],{g:2,a:.2})}
     if(!['mail','cloak','poncho','leather'].includes(p.top)){if(p.extra===1){line(c,`M${X(-20,s0)}L${X(34,hip-6)}`,6);line(c,`M${X(-20,s0)}L${X(34,hip-6)}`,3.6,'#7c5430');sh(c,rect(24*W,hip-10,24,26),'#94683c',[24*W,hip-10,24,26],{g:2.2});line(c,`M${24*W} ${hip+2}h24`,1.4)}if(p.extra===2)for(let i=0;i<9;i++)dot(c,(-18+i*4.6)*W,s0+6+sin(i/8*PI)*18,2.6,i===4?'#a83c34':'#d8b45c');if(p.extra===3)sh(c,`M${X(-34,hip-14)}C${X(-10,hip-4)} ${X(16,hip-4)} ${X(33,hip-14)}L${X(33,hip+1)}C${X(16,hip+10)} ${X(-10,hip+10)} ${X(-34,hip+1)}z`,p.d,[-36*W,hip-14,72*W,24],{g:2,a:.2})}
     at(c,2,shy+17,(w?sin(q*2)*.02:0)+(o.nod||0),.66,()=>head(c,p,o.mood||0,o.blink,o.talk));arm(-1,true);c.restore()}
-  return{make,draw,head,ROLE}})();
+  /** Somebody far off who walks: twelve steps drawn once and kept, at most one new one a frame, so a full street stays light. */
+  const film=new Map();let made=0,when=-1;
+  function walk(c,who,seed,x,y,k,o={}){if(o.walk==null)return draw(c,who,seed,x,y,k,o);const p=make(who,seed),z=Math.round(k*(window.devicePixelRatio||1)*20)/20||.1,q=((o.walk*p.step)%TAU+TAU)%TAU,i=(q/TAU*12+.5|0)%12,key=who+seed+'_'+z;let f=film.get(key);if(!f){f=[];film.set(key,f);if(film.size>40)film.delete(film.keys().next().value)}
+    if(!f[i]){if(when!==time){when=time;made=0}const near=f.findIndex(e=>e);if(made&&near>=0)return put(f[near]);made=1;const e=document.createElement('canvas');e.width=300*z;e.height=430*z;const g=e.getContext('2d');draw(g,who,seed,150*z,405*z,z,{walk:i/12*TAU/p.step});f[i]=e}
+    function put(e){c.save();c.translate(x,y);c.scale((o.flip?-1:1)*k,k);c.drawImage(e,-150,-405,300,430);c.restore()}put(f[i])}
+  return{make,draw,walk,head,ROLE}})();

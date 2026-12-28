@@ -63,12 +63,10 @@ elif sys.argv[1] in ('--own', '--tables'):
     src = os.path.join(root, 'extras', 'src', 'arcade'); few = sys.argv[1] == '--tables'
     t = tempfile.mkdtemp()
     if few:
-        for d in TABLES: shutil.copytree(os.path.join(src, d), os.path.join(t, d))
+        for d in TABLES: shutil.copytree(os.path.join(src, d), os.path.join(t, d), ignore=shutil.ignore_patterns('_*', 'tools'))
     else: zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*'))
     # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
-    for d in os.listdir(src):
-        p = os.path.join(t, d, 'index.html')
-        if d.startswith('_') or not os.path.isfile(p): continue
+    for p in [os.path.join(t, d, f) for d in os.listdir(src) if not d.startswith('_') and os.path.isdir(os.path.join(t, d)) for f in os.listdir(os.path.join(t, d)) if f.endswith('.html')]:
         s = open(p, encoding='utf-8').read()
         s = re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
         open(p, 'w', encoding='utf-8').write(s)

@@ -56,7 +56,7 @@ Kart oyunu değil, tahta oyunu olacak.
 6. Kapak, rafa kutu, kayıt, dik ve yatay ekran.
 ```
 
-## A2. İksirhane büyütme (gönderdiğin yedi görüntüye göre)
+## A2. (BİTTİ) İksirhane büyütme (gönderdiğin yedi görüntüye göre)
 ```
 extras/src/arcade/iksir oyununu büyük bir iksirci dükkânı oyununa çevir. İki görünüm olsun: şimdiki 3B ve ayrıca 2B "eski kitap gravürü".
 2B görünüm: sararmış parşömen, kahverengi mürekkeple tarama çizgileri, soluk doğal renkler, sarmaşık desenli çerçeve, sağda sayfa sekmeli envanter. Hepsi kendi çizimimiz (SVG/canvas).
@@ -213,7 +213,7 @@ Ziyaretçi coşkusu, bağış kutusu, tur rehberi, hırsızlar, restorasyon kü�
 B12, B13 ve B14 tek pakette ortak motorla dursun.
 ```
 
-## B15. Katmer'i büyütme (Balatro havasında olan kendi oyunumuz)
+## B15. Katmer'i büyütme: BİTTİ (120 uğur, 15 deste, 8 basamak, günün eli)
 ```
 extras/src/arcade/katmer var, yeniden yazma; büyüt. 26 uğuru 120'ye çıkar, 15 deste, 8 zorluk basamağı, gezegen yerine "yemek" kartlarıyla el yükseltme, kart baskıları
 (yaldız, cam, taş), günün eli, koleksiyon defteri. Görünüm: hafif bombeli ekran, dönen boya fonu, sallanan kartlar, büyüyen sayaç ve alev. Kumar parası ve gerçek para yok.
