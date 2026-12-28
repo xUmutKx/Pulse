@@ -1,0 +1,17 @@
+// VoxelCraft's textures and item pictures, drawn once in a normal browser so that the site never has to read a canvas back
+import {open} from './shot.mjs';import fs from 'fs';
+const O='/tmp/look/bake/';fs.rmSync(O,{recursive:true,force:true});fs.mkdirSync(O+'icons',{recursive:true});
+const b=await open();const c=await b.newContext({viewport:{width:480,height:300},locale:'en-US'});const p=await c.newPage();p.setDefaultTimeout(100000);p.on('pageerror',e=>console.log('PE',e.message.slice(0,150)));
+await p.goto('http://127.0.0.1:8099/BK/Pulse/mega/?g=voxel',{timeout:60000,waitUntil:'domcontentloaded'});
+await p.waitForFunction(()=>typeof Voxel!=='undefined'&&Voxel.atlasCanvas&&Voxel.itemsImg&&Voxel.ready,{timeout:80000}).catch(e=>console.log('wait',e.message.slice(0,60)));
+await p.waitForTimeout(2500);console.log(await p.evaluate(()=>[Voxel.ready,!!Voxel.itemsImg,!!Voxel.atlas,Object.keys(Voxel.B).length,Object.keys(Voxel.I).length]));
+const r=await p.evaluate(()=>{Voxel.loop=()=>{};const V=Voxel,o={at:{}};const g=()=>V.atlasCanvas.toDataURL();o.at.modern=g();const m=document.createElement('canvas');m.width=256;m.height=768;m.getContext('2d').drawImage(V._atlasOrig,0,0);o.at.classic=m.toDataURL();
+const x=V.atlasCanvas.getContext('2d');o.avg=[];for(let t=0;t<768;t++){const d=x.getImageData(t%16*16,(t>>4)*16,16,16).data;let s=[0,0,0],n=0;for(let i=0;i<1024;i+=4)if(d[i+3]>100){n++;for(let k=0;k<3;k++)s[k]+=d[i+k]}o.avg.push(n?s.map(v=>Math.round(v/n)):0)}
+o.drops=V.dropIcons();o.logo=[V.logoImg()];o.ids=[...new Set([...Object.keys(V.B),...Object.keys(V.I),...Object.keys(V.FURN)].map(Number))].filter(n=>n>0);return o});
+const save=(f,u)=>fs.writeFileSync(O+f,Buffer.from(u.split(',')[1],'base64'));for(const k in r.at)save('atlas_'+k+'.png',r.at[k]);r.drops.forEach((u,i)=>save('icons/drop'+i+'.png',u));save('icons/logo-w.png',r.logo[0]);
+await p.setViewportSize({width:300,height:480});save('icons/logo-u.png',await p.evaluate(()=>{Voxel._logo={};return Voxel.logoImg()}));
+const pix={};console.log(r.ids.length,'ids');let n3=0;const t0=Date.now();
+for(let i=0;i<r.ids.length;i+=20){const a=await p.evaluate(async ids=>{const out=[];for(const id of ids){try{const f=Voxel.icon(id);const im=new Image();await new Promise(r=>{im.onload=im.onerror=r;im.src=f});const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(im,0,0,16,16);const d=x.getImageData(0,0,16,16).data,P=[],Q=[];for(let k=0;k<1024;k+=4){if(d[k+3]<=100){Q.push(-1);continue}const h=(d[k]<<16|d[k+1]<<8|d[k+2]).toString(16).padStart(6,'0');let j=P.indexOf(h);if(j<0)j=P.push(h)-1;Q.push(j)}
+let g=Voxel.icon3(id);if(g!==f){const i3=new Image();await new Promise(r=>{i3.onload=i3.onerror=r;i3.src=g});const w=document.createElement('canvas');w.width=i3.width;w.height=i3.height;w.getContext('2d').drawImage(i3,0,0);g=w.toDataURL('image/webp',.9)}else g=0;out.push([id,f,g,P,Q])}catch(e){out.push([id,0,0,String(e).slice(0,80)])}}return out},r.ids.slice(i,i+20));
+for(const [id,f,g,P,Q] of a){if(!f){console.log(id,P);continue}save('icons/'+id+'.png',f);if(g){save('icons/'+id+'.webp',g);n3++}pix[id]=[P.join(''),Q.map(v=>String.fromCharCode(v+36)).join('')]}}
+fs.writeFileSync(O+'bake.json',JSON.stringify({avg:r.avg,three:Object.keys(pix).filter(i=>fs.existsSync(O+'icons/'+i+'.webp')).map(Number),flat:Object.keys(pix).map(Number),pix}));console.log('3d',n3,(Date.now()-t0)/1000,'s');await b.close()

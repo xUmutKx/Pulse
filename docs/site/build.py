@@ -6,7 +6,7 @@ Needs nothing but Python. .github/workflows/site.yml runs it and puts the result
 - the built-in games (extras/src/megagames, VoxelCraft) are one page, mega/, opened on one game with ?g=<id>; the big ones have a short address that leads there; their list comes from MegaGames.kt;
 - each page gets shim.js in front, so that every game keeps a storage of its own.
 Left out: extras/packs/arcade.zip's games by others (their site allows playing them, not handing them out), and VoxelCraft's texture pack (voxel/ has our own)."""
-import html, json, os, re, shutil, sys
+import hashlib, html, importlib.util, json, os, re, shutil, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.normpath(os.path.join(here, '..', '..'))
 out = os.path.abspath(sys.argv[1]); src = sys.argv[sys.argv.index('--src') + 1] if '--src' in sys.argv else os.path.join(root, 'extras', 'src')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
@@ -46,20 +46,54 @@ for f in sorted(os.listdir(arc)):
 s = page(read(root, 'app/src/main/assets/lostpath/index.html'), 'lostpath')
 write(os.path.join(G, 'lostpath', 'index.html'), re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">', '<link rel="stylesheet" href="../_site/fonts/lostpath.css">', s)); found['lostpath'] = ('The Lost Path', '')
 
-# ---- the built-in games and VoxelCraft
+# ---- the built-in games and VoxelCraft: they come from one file of the app, here each is a page of its own on a shared engine (_site/engine/)
 kt = read(root, 'app/src/main/java/com/umutk/pulse/extras/gamehub/MegaGames.kt')
 items = [(m[1], m[2], bool(m[3])) for m in re.finditer(r'Item\("([^"]+)", "([^"]+)"(, true)?', kt)]
-M = os.path.join(G, 'mega'); mega = read(src, 'megagames', 'mega.html')
+M = os.path.join(out, '_site', 'engine'); mega = read(src, 'megagames', 'mega.html'); big = [i for i, _, b in items if b]
 for a, b in LIST['rename'].items(): mega = re.sub(r'(["\'])' + re.escape(a) + r'\1', lambda m: m[1] + b + m[1], mega)
-big = [i for i, _, b in items if b]; boot = read(here, 'mega.js').replace('/*BIG*/[]', json.dumps(big))
-tail = mega.rfind('</body>'); mega = mega[:tail] + '<style>' + read(here, 'voxel', 'menu.css') + '</style><script>' + boot + '</script>' + mega[tail:]
-write(os.path.join(M, 'index.html'), page(mega, 'mega')); shutil.copy(os.path.join(root, 'app/src/main/assets/mega/three.min.js'), M)
+def swap(text, a, b):
+    if text.count(a) != 1: warn(f'mega.html: {a[:50]!r} is there {text.count(a)} times, docs/site/build.py wants looking at')
+    return text.replace(a, b)
+mega = swap(mega, 'function renderHub(){', 'function renderHub(){return;')  # no list
+mega = swap(mega, 'out[t[0]]=r.domElement.toDataURL("image/jpeg",.8)}', 'const q=out[t[0]]=document.createElement("canvas");q.width=q.height=220;q.getContext("2d").drawImage(r.domElement,0,0,220,220)}')  # no canvas is read back
+mega = swap(mega, '"><img src="\'+th[t[0]]+\'" style="border-radius:50%;clip-path:circle(46%)"></button>\'', '"><b data-th="\'+t[0]+\'"></b></button>\'')
+mega = swap(mega, 'L.innerHTML=html;L.classList.add("on");this.shelfOn=true;', 'L.innerHTML=html;L.querySelectorAll("[data-th]").forEach(e=>{const q=th[e.dataset.th];q.style.cssText="width:100%;height:100%;display:block;border-radius:50%;clip-path:circle(46%)";e.replaceWith(q)});L.classList.add("on");this.shelfOn=true;')
+css = []; js = []; i = mega.index('>', mega.index('<body')) + 1
+def cut(text):
+    """takes the scripts and styles out, gives what is left"""
+    left = ''; j = 0
+    while (m := re.compile(r'<(script|style)\b([^>]*)>').search(text, j)):
+        e = text.index('</' + m[1] + '>', m.end()); left += text[j:m.start()]; j = e + len(m[1]) + 3
+        if 'src=' not in m[2]: (js if m[1] == 'script' else css).append(text[m.end():e])
+    return left + text[j:]
+cut(mega[:i]); markup = cut(mega[i:mega.rindex('</body>')])
+h0 = markup.index('<div id="hubScreen">'); h1 = markup.index('<div id="gameScreen"')
+ids = re.findall(r'<(\w+)[^>]*\bid="([^"]+)"', markup[h0:h1])[1:]
+markup = markup[:h0] + '<div id="hubScreen" style="display:none">' + ''.join(f'<{t} id="{n}"></{t}>' for t, n in ids) + '</div>' + markup[h1:]
+markup = re.sub(r'<!--.*?-->', '', markup, flags=re.S)
+css.append('#pload{position:fixed;inset:0;z-index:99999;background:#0a1430;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;font:600 22px/1.4 system-ui,sans-serif}#pload p{max-width:22em;margin:0}#pload button{min-height:56px;padding:0 28px;border:0;border-radius:14px;background:#2e7bff;color:#fff;font:700 19px system-ui,sans-serif}#pload i{width:44px;height:44px;border-radius:50%;border:5px solid #2b4386;border-top-color:#fff;animation:pld 1s linear infinite}@keyframes pld{to{transform:rotate(1turn)}}')
+write(os.path.join(M, 'games.css'), '\n'.join(css)); vers = lambda t: hashlib.sha1(t.encode()).hexdigest()[:8]
+write(os.path.join(M, 'body.js'), 'document.body.insertAdjacentHTML("afterbegin",' + json.dumps(markup, ensure_ascii=False) + ');\nif(!window.tr)window.tr=function(e,t){return /^tr/i.test(navigator.language||"")?t:e};')
+first, rest = js[0], js[1:]
+write(os.path.join(M, 'save.js'), first)
+for n, t in enumerate(rest): write(os.path.join(M, f'g{n}.js'), t)
+shutil.copy(os.path.join(root, 'app/src/main/assets/mega/three.min.js'), M)
 V = os.path.join(src, 'voxelcraft'); vox = os.path.join(here, 'voxel')
+spec = importlib.util.spec_from_file_location('vpatch', os.path.join(vox, 'patch.py')); vp = importlib.util.module_from_spec(spec); sys.dont_write_bytecode = True; spec.loader.exec_module(vp)
 for f in os.listdir(V):
     if f.endswith('.js'):
         code = read(V, f)
         for a, b in LIST['words'].items(): code = code.replace(a, b)
+        if f == 'voxel.js': code = vp.patch(code, read(vox, 'baked', 'bake.json'), warn)
         write(os.path.join(M, 'voxel', f), code)
+shutil.copytree(os.path.join(vox, 'baked'), os.path.join(M, 'voxel', 'baked'), ignore=shutil.ignore_patterns('*.json'))
+write(os.path.join(M, 'voxel', 'menu.css'), read(here, 'voxel', 'menu.css'))
+VER = vers(mega + read(here, 'mega.js') + read(V, 'voxel.js') + read(vox, 'patch.py')); URLS = {}
+def single(gid, title, desc, url, pic=''):
+    up = '../' * url.count('/'); e = html.escape
+    tags = ''.join(f'<script src="{f}?{VER}"></script>' for f in ['three.min.js', 'save.js', 'body.js'] + [f'g{n}.js' for n in range(len(rest))] + ['start.js'])
+    write(os.path.join(out, url, 'index.html'), f'<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="{up}_site/engine/"><script data-game="mega">{SHIM}</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">' + (f'<meta property="og:image" content="https://xumutkx.github.io/Pulse/{pic}">' if pic else '') + f'<link rel="canonical" href="https://xumutkx.github.io/Pulse/{url}"><link rel="icon" href="../icon.png"><link rel="stylesheet" href="games.css?{VER}"><script>window.GAME={json.dumps(gid)}</script></head><body><div id="pload"><i></i><p>{e(title)}</p></div>{tags}{'<link rel="stylesheet" href="voxel/menu.css?' + VER + '">' if gid == 'voxel' else ''}</body></html>')
+    URLS[gid] = url
 # only our own pictures go out; one the game has and we do not is told, never copied
 for d, _, fs in os.walk(V):
     for f in fs:
@@ -94,19 +128,29 @@ for key, meta in LIST['games'].items():
         if i not in [x[0] for x in items]: warn(f'{key} is not in MegaGames.kt any more'); continue
         add(key, meta, slug + '/')
         if os.path.exists(os.path.join(out, slug)): raise SystemExit(slug + ': the address is taken')
-        write(os.path.join(out, slug, 'index.html'), f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{esc(meta["t"][0])}</title><meta property="og:title" content="{esc(meta["t"][0])}"><meta property="og:description" content="{esc(meta["d"][0])}"><meta property="og:image" content="{BASE}_site/art/{i}.jpg"><meta http-equiv="refresh" content="0;url=../mega/?g={i}"><script>location.replace("../mega/?g={i}")</script><a href="../mega/?g={i}">{esc(meta["t"][0])}</a></html>')
+        single(i, meta['t'][0], meta['d'][0], slug + '/', f'_site/art/{i}.jpg')
     elif key in found: add(key, meta, key + '/')
 for f, (t, d) in found.items():
     if f not in seen: line = re.sub(r'^[^:]{1,40}: ', '', d).split('. ')[0][:140]; add(f, {'g': 'short', 'k': 'act', 'c': '#2e6bd8', 'd2': '#0c1a3a', 't': [t, t], 'd': [line, line]}, f + '/'); warn(f'{f} has no entry in docs/site/games.json (it is on the page with its own title)')
-names = LIST['rename']; minis = sorted([[i, names.get(n, n)] for i, n, b in items if not b and 'mega/' + i not in seen], key=lambda m: m[1].lower()); same = {}
+names = LIST['rename']; minis = sorted([[i, names.get(n, n)] for i, n, *_ in json.loads(read(here, 'minis.json')) if 'mega/' + i not in seen], key=lambda m: m[1].lower()); same = {}
 for m in minis: same[m[1]] = same.get(m[1], 0) + 1; m[1] += f' {same[m[1]]}' if same[m[1]] > 1 else ''
+for i, n, b in items:
+    if not b and i not in [m[0] for m in minis] and i not in found and 'mega/' + i not in seen: warn(f'the mini game {i} has no entry in docs/site/minis.json')
+taken = set()
+for m in minis:
+    slug = re.sub(r'[^a-z0-9]+', '-', m[1].lower()).strip('-') or m[0]
+    while slug in taken: slug += '-2'
+    taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); m[0] = slug
+write(os.path.join(M, 'start.js'), read(here, 'mega.js').replace('/*URLS*/{}', json.dumps(URLS)).replace('/*BIG*/[]', json.dumps(big)))
+# the old addresses (mega/?g=voxel) lead to the new ones
+write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#0a1430}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
 def fill(page, parts):
     for k, v in parts.items(): page = page.replace(f'/*{k}*/null', v).replace(f'/*{k}*/', v)
     return page
 data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'COVERS': json.dumps([{k: c[k] for k in ('u', 'v', 't', 'c')} for c in sorted(cards, key=lambda c: LIST['front'].index(c['id']) if c['id'] in LIST['front'] else 99) if c['v'] and c['id'] != 'erlik'][:34], ensure_ascii=False), 'SIZES': json.dumps({f[:-5]: webp(os.path.join(here, 'app', 'shots', f)) for f in sorted(os.listdir(os.path.join(here, 'app', 'shots')))})}))
+if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'COVERS': json.dumps([{k: c[k] for k in ('u', 'v', 't', 'c')} for c in sorted(cards, key=lambda c: LIST['front'].index(c['id']) if c['id'] in LIST['front'] else 99) if c['v'] and c['id'] != 'erlik'][:34], ensure_ascii=False), 'NALL': str(len(cards) + len(minis)), 'SIZES': json.dumps({f[:-5]: webp(os.path.join(here, 'app', 'shots', f)) for f in sorted(os.listdir(os.path.join(here, 'app', 'shots')))})}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs)
 print(f'{len(cards)} games, {len(minis)} mini games, {total / 1e6:.1f} MB in {out}')
