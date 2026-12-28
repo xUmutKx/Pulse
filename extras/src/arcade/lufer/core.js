@@ -6,6 +6,8 @@ const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(OPT))}catc
 const save=()=>{if(!S)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* an older save is read into today's shape, so nothing is lost and nothing is missing */
 const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s||s.v!==1)return null;const f=fresh(),o=Object.assign(f,s);for(const k of['gear','mats','stats','veg','ammo','items'])o[k]=Object.assign(fresh()[k],s[k]);if(s.engine==null){o.engine=[0,0,1,2,2,3,4][Math.min(6,o.done?6:o.ch)];o.fuel=6;if(o.engine>=2)o.gear.lamp=Math.max(o.gear.lamp,o.engine>=3?3:2)}return o}catch(e){return null}};
+// a save that cannot be read is set aside, never written over
+try{const r=localStorage.getItem(KEY);if(r){let ok=false;try{ok=JSON.parse(r).v===1}catch(e){}if(!ok)localStorage.setItem(KEY+'.old',r)}}catch(e){}
 const fresh=()=>({v:1,day:1,phase:'morning',ch:0,step:-1,prog:[],coin:200,fame:0,done:0,
   gear:{tank:1,suit:1,gun:1,net:1,bag:1,fins:1,lamp:1},mats:{brass:1,rope:1,cloth:2,plank:0,pearl:0,weed:0},
   stock:{istavrit:4,midye:3},veg:{maydanoz:3,sogan:3,domates:2,biber:1},plots:[null,null,null,null],

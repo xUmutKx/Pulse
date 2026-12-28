@@ -551,6 +551,7 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                     Text(tr("Delete game", "Oyunu sil"), color = Color(0xFFFF5A5F), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            GameSaves.idFor(g.pkg)?.let { GameSaveRows(pal, it) }
             Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     listOf(tr("Overview", "Genel bakış"), tr("Achievements", "Başarımlar"), tr("Screenshots", "Ekran görüntüleri"), tr("Settings", "Ayarlar")).forEachIndexed { i, label ->

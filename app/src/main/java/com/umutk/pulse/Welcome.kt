@@ -363,7 +363,11 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
         tr("Willow Creek: a pixel farm with a village, animals, fishing, a sixty-floor mine and a mill to bring back.", "Söğütlü: köyü, hayvanları, balığı, altmış katlı madeni ve canlandırılacak değirmeniyle piksel çiftlik."),
         tr("Ember Crown: a die-rolling adventure on 32 boards.", "Köz Tacı: 32 tahtada zarlı bir macera."),
-        tr("A Share of the Candle: cards across a dark table, nine hosts.", "Mum Payı: karanlık bir masada kart oyunu, dokuz ev sahibi."),
+        tr("A Share of the Candle: cards on a kilim in a snowed-in village room.", "Mum Payı: karda kapanmış bir köy odasında, kilim üstünde kart oyunu."),
+        tr("Black Ram: a camp of loyal animals by day, old spirits by night.", "Kara Koç: gündüz sadık hayvanlardan bir kamp, gece eski ruhlar."),
+        tr("Lüfer: dive by day, run a fish house by night.", "Lüfer: gündüz dal, gece balık lokantasını işlet."),
+        tr("Erlik's Gate: fight your way up out of the underworld.", "Erlik'in Kapısı: yeraltından yukarı savaşarak çık."),
+        tr("Game saves can be exported and imported.", "Oyun kayıtları dışa ve içe aktarılabiliyor."),
         tr("Imp Hunt: 116 creatures to find, catch and fight. They walk the street game too.", "Yumurcak Avı: bulunacak, yakalanacak, savaşacak 116 yaratık. Sokak oyununda da geziyorlar."),
         tr("Oba: a strategy game with villagers, four ages, one to three rivals.", "Oba: köylülü strateji oyunu, dört çağ, bir ile üç arası rakip."),
         tr("Potion House: six rooms, 52 effects, a map to brew on, 2D or 3D.", "İksirhane: altı oda, 52 etki, haritada iksir pişirme, 2B ya da 3B."),
@@ -379,7 +383,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("VoxelCraft: the old arm is back, tools sit in the fist.", "VoxelCraft: eski kol geri geldi, aletler yumrukta duruyor."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("On its side: search and route at the left, the map in all the rest.", "Yatayda: arama ve rota solda, geri kalan her yer harita."),
+        tr("On its side: search and route at the left, the map in all the rest. Swipe the column away for the whole map.", "Yatayda: arama ve rota solda, geri kalan her yer harita. Paneli sola kaydırınca harita tam ekran olur."),
         tr("Your place has a thin ring instead of a blue sheet over the map.", "Konumda haritayı kaplayan mavi leke yerine ince halka."),
         tr("Touch the little person to pick the street view: Google or the game. Mapillary is in the settings.", "Küçük adama dokun, sokak görünümünü seç: Google ya da oyun. Mapillary ayarlarda."),
         tr("A whole address is found, with its quarter, building and door.", "Mahallesi, apartmanı ve kapı numarasıyla tam adres bulunuyor."),

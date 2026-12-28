@@ -44,7 +44,7 @@ async function ending(){const k=S.lean>-15,f=S.lean<15;const v=await ask(T(DB.en
 // ---------------------------------------------------------------- the back button of the app: true when there was something to step out of
 window.back=()=>{if(busy){if(closer){closer();return true}return M.mode!=='title'}if(M.mode==='title')return false;pause();return true};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){SND.hush(true);save();if(!busy&&M.mode!=='title')pause()}else SND.hush(false)});
-addEventListener('pagehide',save);
+addEventListener('pagehide',save);setInterval(save,20000);
 
 // ---------------------------------------------------------------- the clock
 function titleDraw(dt){titleT+=dt;const c=G.cam,e=G.env;frame(c,1.05);c.x=Math.sin(titleT*.08)*2.5;c.z=-3.5;c.y=1.2;c.yaw=0;c.sh=0;

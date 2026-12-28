@@ -3,6 +3,8 @@
 const KEY='erlik1';
 const NEWSAVE=()=>({v:1,night:0,nail:0,key:0,bead:0,mirror:{},wlv:{sabre:0},own:{sabre:1},weapon:'sabre',decor:{},keeps:{},keep:'',runs:0,wins:0,deaths:0,kills:0,best:0,talk:{},seen:{},heat:0,opt:{sfx:1,music:1,shake:1},run:null});
 let SV=NEWSAVE();
+// a save that cannot be read is set aside, never written over
+try{const r=localStorage.getItem(KEY);if(r){let ok=false;try{ok=JSON.parse(r).v===1}catch(e){}if(!ok)localStorage.setItem(KEY+'.old',r)}}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===1)SV={...SV,...s,opt:{...SV.opt,...s.opt}}}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(SV))}catch(e){}};
 const G={mode:'boot',room:null,p:null,foes:[],spots:[],visit:{},shots:[],haz:[],parts:[],orbs:[],npcs:[],jars:[],bolts:[],run:null,paused:false,time:0,freeze:0,cleared:false,waves:[],waveT:0,fade:1,fadeTo:0,fadeCb:null,red:0,busy:false,frameDue:true};

@@ -1,7 +1,12 @@
 package com.umutk.pulse.extras.maps
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -9,42 +14,60 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PIcon
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.ln
 import kotlin.math.log2
-import kotlin.math.sinh
 import kotlin.math.sin
+import kotlin.math.sinh
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 
 /**
  * A screen lying on its side: the search and the sheets stand in one column at the left, from the top of the screen to its foot, and all the rest is the map.
@@ -58,8 +81,21 @@ internal class MapDock(val on: Boolean, val width: Dp) {
     /** The sheet was pulled down: only its foot is left, with the name and the button that starts the way. */
     var down by mutableStateOf(false)
     val whole: Dp get() = width + 20.dp
+    /** The column was swiped off the left edge: the map has the whole screen, a small tab at the edge brings it back. */
+    var away by mutableStateOf(false)
+    /** The finger is moving it. */
+    var held by mutableStateOf(false)
+    /** How far it stands out of its place, in pixels (0 or less). */
+    var slid by mutableFloatStateOf(0f)
+    /** What the column takes of the screen's width now. */
+    val taken: Dp get() = if (on && !away) whole else 0.dp
+    /** The finger is off after [far] pixels: a clear pull sends the column off or fetches it, a short one leaves it where it was. */
+    fun rest(far: Float, px: Float) { if (far < -44 * px) away = true else if (far > 28 * px) away = false; held = false }
 
     companion object {
+        /** The screen lies on its side, whether the column is in sight or not. */
+        @Volatile var wide = false
+
         /** The width at the left that the column covers, in pixels; 0 when the screen stands upright. */
         @Volatile var side = 0
 
@@ -88,6 +124,10 @@ internal fun rememberMapDock(box: IntSize): MapDock {
     val on = w >= 560 && w > h * 1.15f; val col = (w * .37f).toInt().coerceIn(290, 380)
     val dock = remember(on, col) { MapDock(on, col.dp) }
     SideEffect { if (dock.tall != h) dock.tall = h }
+    // let go: it glides to the side it was pulled to
+    LaunchedEffect(dock, dock.away, dock.held) {
+        if (!dock.held) animate(dock.slid, if (dock.away) -dock.whole.value * d else 0f, animationSpec = tween(220)) { v, _ -> dock.slid = v }
+    }
     return dock
 }
 
@@ -99,6 +139,58 @@ internal fun Modifier.dockFoot(d: MapDock): Modifier {
     return padding(top = min(top, d.tall.dp * .62f)).width(d.whole)
 }
 
+/** A part of the column: it moves with the others, and a sideways pull on it (where nothing of its own slides sideways) takes the whole column along. */
+@Composable
+internal fun Modifier.dockSlide(d: MapDock): Modifier {
+    if (!d.on) return this
+    val px = LocalDensity.current.density
+    // a row that could slide sideways but has nothing more to show hands the pull on to the column; one that did move keeps it to itself
+    val row = remember(d, px) { object : NestedScrollConnection {
+        var far = 0f; var own = false
+        fun by(x: Float): Offset { far += x; d.slid = (d.slid + x).coerceIn(-d.whole.value * px, 0f); return Offset(x, 0f) }
+        override fun onPreScroll(available: Offset, source: NestedScrollSource) = if (source == NestedScrollSource.UserInput && d.held && far != 0f && available.x != 0f) by(available.x) else Offset.Zero
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput) return Offset.Zero
+            if (consumed.x != 0f) own = true
+            if (own || available.x >= 0f) return Offset.Zero
+            d.held = true; return by(available.x)
+        }
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            val mine = far != 0f; if (mine) { d.rest(far, px); far = 0f }; own = false
+            return if (mine) available else Velocity.Zero
+        }
+    } }
+    return graphicsLayer { translationX = d.slid }.nestedScroll(row).dockPull(d)
+}
+
+private fun Modifier.dockPull(d: MapDock) = pointerInput(d) {
+    val full = d.whole.toPx(); var far = 0f
+    detectHorizontalDragGestures(onDragStart = { far = 0f; d.held = true }, onDragCancel = { d.held = false }, onDragEnd = { d.rest(far, density) }) { c, x -> c.consume(); far += x; d.slid = (d.slid + x).coerceIn(-full, 0f) }
+}
+
+/** The small tab at the column's edge: a tap or a pull sends the column off the screen and brings it back. [say]: a word for the person, whose own place went with the column. */
+@Composable
+internal fun BoxScope.DockTab(d: MapDock, show: Boolean, say: String, glass: Color, ink: Color) {
+    if (!d.on || !(show || d.away || d.held)) return
+    Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(bottom = 14.dp).offset { IntOffset((d.width + 10.dp).roundToPx() + d.slid.toInt().coerceAtLeast(-(d.width + 10.dp).roundToPx()), 0) }
+        // (at the edge the phone's own back gesture would take the pull)
+        .systemGestureExclusion().size(width = 34.dp, height = 56.dp).dockPull(d).clickable(remember { MutableInteractionSource() }, null) { d.away = !d.away }, contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.size(width = 22.dp, height = 56.dp).clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp)).background(glass), contentAlignment = Alignment.Center) { PIcon("up", ink, 16.dp, Modifier.rotate(if (d.away) 90f else -90f)) }
+    }
+    if (d.away && say.isNotBlank()) Text(say, color = Color.White, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp).clip(RoundedCornerShape(50)).background(Color(0xCC000000)).padding(horizontal = 14.dp, vertical = 6.dp))
+}
+
+/** A panel at the left that a pull to the left shuts. */
+@Composable
+internal fun Modifier.slideShut(on: Boolean, shut: () -> Unit): Modifier {
+    if (!on) return this
+    var x by remember { mutableFloatStateOf(0f) }; var held by remember { mutableStateOf(false) }; val done by rememberUpdatedState(shut)
+    LaunchedEffect(held) { if (!held && x != 0f) animate(x, 0f, animationSpec = tween(180)) { v, _ -> x = v } }
+    return graphicsLayer { translationX = x }.pointerInput(Unit) {
+        detectHorizontalDragGestures(onDragStart = { held = true }, onDragCancel = { held = false }, onDragEnd = { if (x < -44.dp.toPx()) done() else held = false }) { c, dx -> c.consume(); x = (x + dx).coerceAtMost(0f) }
+    }
+}
+
 /** The cards that rise from the bottom (a stop, a line, the buses, the pharmacies): in the column when the screen lies on its side, where they may be as tall as it. */
 @Composable
 internal fun BoxScope.DockCards(d: MapDock, content: @Composable BoxScope.() -> Unit) {
@@ -106,7 +198,7 @@ internal fun BoxScope.DockCards(d: MapDock, content: @Composable BoxScope.() -> 
     // they measure themselves by the screen's height, a part of it: beside the map that part may be larger
     val own = remember(c, d.on, tall) { if (d.on) Configuration(c).apply { screenHeightDp = (tall * 1.7f).toInt() } else c }
     CompositionLocalProvider(LocalConfiguration provides own) {
-        Box((if (d.on) Modifier.align(Alignment.BottomStart).dockFoot(d) else Modifier.fillMaxSize()), content = content)
+        Box((if (d.on) Modifier.align(Alignment.BottomStart).dockFoot(d).dockSlide(d) else Modifier.fillMaxSize()), content = content)
     }
 }
 

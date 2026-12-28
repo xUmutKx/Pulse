@@ -1335,6 +1335,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     ChoiceRow(pal, "photos", tr("Icons", "Simgeler"), listOf(0 to tr("Cover, else APK icon", "Kapak, yoksa APK simgesi"), 1 to tr("APK icon only", "Yalnız APK simgesi")), prefs(ctx).getInt("iconMode", 0)) { k -> prefs(ctx).edit().putInt("iconMode", k).apply(); page = page }
                     ChoiceRow(pal, "home", tr("Start page", "Açılış sayfası"), listOf(0 to tr("Home", "Ana sayfa"), 1 to tr("Library", "Kütüphane")), prefs(ctx).getInt("start", 1)) { k -> prefs(ctx).edit().putInt("start", k).apply(); page = page }
                     PackRows(pal)
+                    SectionTitle(pal, tr("Game saves", "Oyun kayıtları"))
+                    GameSaveRows(pal)
                     SectionTitle(pal, tr("In-game menu", "Oyun içi menü"))
                     var menuOn by remember { mutableStateOf(GameMenuService.enabled(ctx)) }
                     SettingRow(pal, tr("Show the menu over a game", "Oyunun üstünde menüyü göster"), menuOn, true, icon = "more") { on ->
@@ -1444,6 +1446,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     .clickable { uninstallGame(ctx, g.pkg) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Delete game", "Oyunu sil"), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
+                GameSaves.idFor(g.pkg)?.let { Column(Modifier.padding(horizontal = 16.dp)) { GameSaveRows(pal, it) } }
                 // the size of the app, and its data folder opened straight in Pulse's Files
                 Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Size", "Boyut"), color = pal.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))

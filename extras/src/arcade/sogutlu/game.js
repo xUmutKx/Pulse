@@ -19,6 +19,8 @@ function music(dt){if(!AC||!S||S.music===0)return;musT-=dt;if(musT>0)return;cons
 const HAS=()=>{try{return!!localStorage.getItem(KEY)}catch(e){return false}};
 function save(){if(!S)return;try{const o=Object.assign({},S);if(S.map==='mine'){o.map='hills';o.px=18*TS+8;o.py=10*TS}delete o.ride;localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+// a save that cannot be read is set aside, never written over
+try{const r=localStorage.getItem(KEY);if(r){let ok=false;try{ok=JSON.parse(r).v===1}catch(e){}if(!ok)localStorage.setItem(KEY+'.old',r)}}catch(e){}
 function fresh(look){const s={v:1,look,day:1,season:0,year:1,min:360,money:500,energy:100,maxE:100,hp:100,map:'farm',px:8*TS+8,py:12*TS+8,dir:0,
  inv:{t_turp:12,t_marul:6,odun:10},tools:{capa:0,kova:0,balta:0,kazma:0,olta:0,kilic:0},sel:'t_turp',ship:{},soil:{farm:{},sera:{}},placed:{farm:[],sera:[],village:[],hills:[],lake:[]},deb:{farm:[],hills:[]},forage:{},npc:{},flags:{},quest:0,given:{},build:{},house:1,animals:[],feed:{kumes:0,ahir:0},nest:{kumes:{},ahir:{}},weather:'sun',tomorrow:'sun',skills:{ciftci:0,maden:0,orman:0,balikci:0,guc:0},deep:1,fest:{},sound:1,music:1,buff:null,stats:{ship:0,fish:0,days:0}};grow(s);
  const r=rng(Date.now()%99991);
@@ -463,6 +465,7 @@ addEventListener('keydown',e=>{keys[e.code]=1;if(!S||!$('#title').hidden)return;
 addEventListener('keyup',e=>{keys[e.code]=0;if((e.code==='Space'||e.code==='KeyE')&&fishing&&fishing.game)fishing.game.hold=0});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden||!S||!$('#title').hidden)return;joyEnd();holdAct=0;save();if(!paused&&!fishing)menu('set')});
 addEventListener('pagehide',()=>{if(S&&$('#title').hidden)save()});
+setInterval(()=>{if(S&&$('#title').hidden&&!fishing)save()},20000);
 addEventListener('resize',resize);
 
 /* ---------- title ---------- */
