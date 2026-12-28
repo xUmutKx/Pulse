@@ -24,7 +24,6 @@ jobs:
         with:
           gradle-version: 8.9
           cache-read-only: false
-          cache-read-only: false
       - name: Compile
         shell: bash
         run: |
