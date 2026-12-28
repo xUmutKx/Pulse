@@ -26,7 +26,9 @@ var Pics=(()=>{
     if(n.of===c&&n.v===c.v)return;n.of=c;n.v=c.v;n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0)}
   const scan=e=>{if(e.matches&&e.matches(ALL))lay(e);if(e.querySelectorAll)e.querySelectorAll(ALL).forEach(lay)};
   const set=(k,c)=>{k=id(k);c.v=(c.v||0)+1;live.set(k,c);document.querySelectorAll('[style*="#pic~'+k+'~"],img[src*="#pic~'+k+'~"]').forEach(lay)};
-  const css=document.createElement('style');css.textContent='img[data-pic]{display:none!important}canvas.pic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;margin:0;padding:0}'
+  const css=document.createElement('style');
+  /* a rule of the page for its own canvas (the whole screen) must not reach a picture that became one */
+  css.textContent='img[data-pic]{display:none!important}html canvas:where(.picimg){position:static;inset:auto;width:auto;height:auto}canvas.pic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;margin:0;padding:0}'
     // a picture that did not come still leaves panels and buttons to be seen and pressed
     +'.noart button,.noart .btn{background:#2c3a66!important;color:#fff!important;border-style:solid!important;border-color:#c9a35a!important}.noart .p,.noart .pap,.noart .card,.noart .box{background:#1b1f33!important;color:#fff!important;border-color:#c9a35a!important}';
   (document.head||document.documentElement).appendChild(css);
