@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 internal object StreetArcadeUi {
     private class Row1(val pkg: String, val name: String)
     /** The bigger ones of that pack: in the row with all the games, not on the tea house's table. */ private val PLAYS = listOf("yumurcak", "oba")
-    private val CARDS = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "yirmibir", "lastspoon", "yasak", "tepsi")
+    private val CARDS = listOf("tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "lastspoon", "yasak", "tepsi")
 
     @Composable fun Shelf(cards: Boolean, close: () -> Unit) { val ctx = LocalContext.current; var all by remember { mutableStateOf<List<Row1>?>(null) }; var tries by remember { mutableIntStateOf(0) }
         // the pack of small games fetches itself the first time: it is looked for again until it is there
