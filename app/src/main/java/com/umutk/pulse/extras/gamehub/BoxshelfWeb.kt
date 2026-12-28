@@ -202,7 +202,10 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
     /** The guide kept for a game (empty until it was read), and the start of reading it in the background. */
     @JavascriptInterface fun guideCached(pkg: String): String = when {
         MegaGames.isMega(pkg) -> MegaGames.desc(pkg)
-        HtmlGames.isHtml(pkg) -> HtmlGames.get(c, pkg)?.desc.orEmpty().ifEmpty { com.umutk.pulse.tr("A web game of your own.", "Kendi eklediğin bir web oyunu.") }
+        HtmlGames.isHtml(pkg) -> HtmlGames.source(c, pkg).let { from ->
+            val desc = HtmlGames.get(c, pkg)?.desc.orEmpty()
+            if (from == null) desc.ifEmpty { com.umutk.pulse.tr("A web game of your own.", "Kendi eklediğin bir web oyunu.") } else (desc + "\n\n" + com.umutk.pulse.tr("From $from", "Kaynak: $from")).trim()
+        }
         else -> GameGuide.cached(c, pkg)
     }
     /** The back cover's button: an app is uninstalled (the system asks first), a built-in game leaves the shelf, a game of your own is deleted. */

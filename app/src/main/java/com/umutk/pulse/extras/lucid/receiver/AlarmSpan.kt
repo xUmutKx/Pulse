@@ -20,9 +20,9 @@ object AlarmSpan {
         val days = a.daysOfWeek; val start = a.hour * 60 + a.minute; val count = length(a) / a.everyMinutes
         val dated = days.isEmpty() && a.onDate > 0L
         // yesterday's span may still go on past midnight
-        for (d in (if (dated) 0..0 else -1..8)) {
+        for (d in (if (dated) 0..0 else -1..(if (days.isEmpty()) 8 else 7 * a.weekInterval.coerceIn(1, 52) + 8))) {
             val day = Calendar.getInstance().apply { timeInMillis = if (dated) a.onDate else after; set(Calendar.HOUR_OF_DAY, 12); add(Calendar.DAY_OF_YEAR, d) }
-            if (days.isNotEmpty() && day.get(Calendar.DAY_OF_WEEK) !in days) continue
+            if (days.isNotEmpty() && (day.get(Calendar.DAY_OF_WEEK) !in days || !AlarmScheduler.weekActive(java.time.LocalDate.of(day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH)), a.weekInterval, a.anchorWeekStartEpochDay))) continue
             for (k in 0..count) {
                 val m = start + k * a.everyMinutes
                 val t = (day.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, m / 1440); set(Calendar.HOUR_OF_DAY, m % 1440 / 60); set(Calendar.MINUTE, m % 60); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
@@ -32,8 +32,6 @@ object AlarmSpan {
         return 0L
     }
 
-    /** The next ring, past the one that was skipped on purpose. */
-    fun nextRing(a: AlarmEntity): Long { val t = next(a); return if (t > 0L && a.skipRingAt >= t) next(a, a.skipRingAt) else t }
 
     /** Is [at] the first ring of a day's span? */
     fun first(a: AlarmEntity, at: Long): Boolean = Calendar.getInstance().apply { timeInMillis = at }.let { it.get(Calendar.HOUR_OF_DAY) == a.hour && it.get(Calendar.MINUTE) == a.minute }

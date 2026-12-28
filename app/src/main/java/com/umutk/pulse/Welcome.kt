@@ -362,11 +362,14 @@ private fun PermissionsCard() {
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
         tr("Willow Creek: a pixel farm with a village, animals, fishing, a sixty-floor mine and a mill to bring back.", "Söğütlü: köyü, hayvanları, balığı, altmış katlı madeni ve canlandırılacak değirmeniyle piksel çiftlik."),
-        tr("Ember Crown: a die-rolling adventure on 32 boards.", "Köz Tacı: 32 tahtada zarlı bir macera."),
-        tr("A Share of the Candle: cards on a kilim in a snowed-in village room.", "Mum Payı: karda kapanmış bir köy odasında, kilim üstünde kart oyunu."),
+        tr("Ember Crown: a die-rolling tale with your own hero and companions.", "Köz Tacı: kendi kahramanın ve yoldaşlarınla zarlı bir masal."),
+        tr("A Share of the Candle: cards on a kilim, flasks, charms and a story with five endings.", "Mum Payı: kilim üstünde kart, şişeler, nişanlar ve beş sonlu bir hikâye."),
         tr("Black Ram: a camp of loyal animals by day, old spirits by night.", "Kara Koç: gündüz sadık hayvanlardan bir kamp, gece eski ruhlar."),
         tr("Lüfer: dive by day, run a fish house by night.", "Lüfer: gündüz dal, gece balık lokantasını işlet."),
         tr("Erlik's Gate: fight your way up out of the underworld.", "Erlik'in Kapısı: yeraltından yukarı savaşarak çık."),
+        tr("Son Perde: a shadow play that starts again every night.", "Son Perde: her gece yeniden başlayan bir gölge oyunu."),
+        tr("Under the Hive: a little bee explores 170 rooms under an old comb.", "Kovan Altı: küçük bir arı eski bir peteğin altındaki 170 odayı keşfeder."),
+        tr("Cold Files: ten cases to solve from a phone, the papers and questioning.", "Kapanmamış Dosyalar: telefon, evrak ve sorguyla çözülecek on dosya."),
         tr("Game saves can be exported and imported.", "Oyun kayıtları dışa ve içe aktarılabiliyor."),
         tr("Imp Hunt: 116 creatures to find, catch and fight. They walk the street game too.", "Yumurcak Avı: bulunacak, yakalanacak, savaşacak 116 yaratık. Sokak oyununda da geziyorlar."),
         tr("Oba: a strategy game with villagers, four ages, one to three rivals.", "Oba: köylülü strateji oyunu, dört çağ, bir ile üç arası rakip."),

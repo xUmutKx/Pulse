@@ -1447,6 +1447,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     Text(tr("Delete game", "Oyunu sil"), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 GameSaves.idFor(g.pkg)?.let { Column(Modifier.padding(horizontal = 16.dp)) { GameSaveRows(pal, it) } }
+                HtmlGames.source(ctx, g.pkg)?.let { Text(tr("From $it", "Kaynak: $it"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 // the size of the app, and its data folder opened straight in Pulse's Files
                 Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Size", "Boyut"), color = pal.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))

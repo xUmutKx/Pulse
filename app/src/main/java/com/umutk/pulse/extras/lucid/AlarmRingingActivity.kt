@@ -24,15 +24,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,15 +45,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
 import com.umutk.pulse.extras.lucid.data.AppDatabase
 import com.umutk.pulse.extras.lucid.data.prefs.AccentColor
@@ -72,12 +70,10 @@ import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.receiver.AlarmReceiver
 import com.umutk.pulse.extras.lucid.service.AlarmAudioService
 import com.umutk.pulse.extras.lucid.ui.LocalAppFont
-import com.umutk.pulse.extras.lucid.ui.components.AlarmClockBox
+import com.umutk.pulse.extras.lucid.ui.components.AlarmClockDateLayer
 import com.umutk.pulse.extras.lucid.ui.components.AlarmLockBackground
 import com.umutk.pulse.extras.lucid.ui.components.AlarmLockPalette
-import com.umutk.pulse.extras.lucid.ui.components.ClockDateText
 import com.umutk.pulse.extras.lucid.ui.components.DragDismissPill
-import com.umutk.pulse.extras.lucid.ui.components.RingingActionPill
 import com.umutk.pulse.extras.lucid.ui.components.SnoozePill
 import com.umutk.pulse.extras.lucid.ui.components.clockTextBrush
 import com.umutk.pulse.extras.lucid.ui.components.resolveDateFontFamily
@@ -85,10 +81,13 @@ import com.umutk.pulse.extras.lucid.ui.components.resolveRingingFontFamily
 import com.umutk.pulse.extras.lucid.ui.theme.LucidAlarmTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import kotlin.math.roundToInt
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 class AlarmRingingActivity : ComponentActivity() {
 
@@ -133,8 +132,22 @@ class AlarmRingingActivity : ComponentActivity() {
 
         applyIntent(intent)
         val settingsDataStore = SettingsDataStore(applicationContext)
+        val isRtl = android.text.TextUtils.getLayoutDirectionFromLocale(LucidLang.locale(this)) == android.view.View.LAYOUT_DIRECTION_RTL
+        window.decorView.layoutDirection = if (isRtl) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
 
         setContent {
+            LaunchedEffect(Unit) {
+                AlarmAudioService.ringingState.collect { state ->
+                    if (state != null) {
+                        alarmId = state.alarmId
+                        alarmLabel = state.label
+                        snoozeCount = state.snoozeCount
+                        snoozeLimit = state.snoozeLimit
+                        isAwakeCheckActive = state.isAwakeCheckActive
+                    }
+                }
+            }
+
             val appFontStyle by settingsDataStore.appFontStyleFlow.collectAsState(
                 initial = AppFontStyle.SYSTEM_DEFAULT
             )
@@ -172,39 +185,50 @@ class AlarmRingingActivity : ComponentActivity() {
                 }
             }
 
-            LucidAlarmTheme(
-                accentColor = accentColor,
-                backgroundPalette = backgroundPalette,
-                appFontStyle = appFontStyle,
-                dark = darkTheme,
-                settingsDataStore = settingsDataStore
-            ) {
-                AlarmRingingScreen(
-                    alarmId = alarmId,
-                    alarmLabel = alarmLabel,
-                    snoozeCount = snoozeCount,
-                    snoozeLimit = snoozeLimit,
-                    settingsDataStore = settingsDataStore,
-                    onSnooze = { snoozeMinutes ->
-                        val snoozeIntent = Intent(this, AlarmAudioService::class.java).apply {
-                            action = AlarmAudioService.ACTION_SNOOZE_ALARM
-                            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-                            putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
-                        }
-                        // the service is asked in either way a foreground service can be reached; the screen closes whatever the answer
-                        runCatching { startService(snoozeIntent) }.onFailure { runCatching { ContextCompat.startForegroundService(this, snoozeIntent) } }
-                        finishAndRemoveTask()
-                    },
-                    onDismiss = {
-                        val stopIntent = Intent(this, AlarmAudioService::class.java).apply {
-                            action = AlarmAudioService.ACTION_STOP_ALARM
-                            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-                            putExtra(AlarmReceiver.EXTRA_IS_AWAKE_CHECK_ACTIVE, isAwakeCheckActive)
-                        }
-                        runCatching { startService(stopIntent) }.onFailure { runCatching { ContextCompat.startForegroundService(this, stopIntent) } }
-                        finishAndRemoveTask()
-                    }
+            val uiScale by settingsDataStore.uiScaleFlow.collectAsState(
+                initial = SettingsDataStore.DEFAULT_UI_SCALE
+            )
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = baseDensity.density * uiScale,
+                    fontScale = baseDensity.fontScale * uiScale
                 )
+            ) {
+                LucidAlarmTheme(
+                    accentColor = accentColor,
+                    backgroundPalette = backgroundPalette,
+                    appFontStyle = appFontStyle,
+                    dark = darkTheme,
+                    settingsDataStore = settingsDataStore
+                ) {
+                    AlarmRingingScreen(
+                        alarmId = alarmId,
+                        alarmLabel = alarmLabel,
+                        snoozeCount = snoozeCount,
+                        snoozeLimit = snoozeLimit,
+                        settingsDataStore = settingsDataStore,
+                        onSnooze = { snoozeMinutes ->
+                            val snoozeIntent = Intent(this, AlarmAudioService::class.java).apply {
+                                action = AlarmAudioService.ACTION_SNOOZE_ALARM
+                                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+                                putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
+                            }
+                            // the service is asked in either way a foreground service can be reached; the screen closes whatever the answer
+                            runCatching { startService(snoozeIntent) }.onFailure { runCatching { ContextCompat.startForegroundService(this, snoozeIntent) } }
+                            finishAndRemoveTask()
+                        },
+                        onDismiss = {
+                            val stopIntent = Intent(this, AlarmAudioService::class.java).apply {
+                                action = AlarmAudioService.ACTION_STOP_ALARM
+                                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+                                putExtra(AlarmReceiver.EXTRA_IS_AWAKE_CHECK_ACTIVE, isAwakeCheckActive)
+                            }
+                            runCatching { startService(stopIntent) }.onFailure { runCatching { ContextCompat.startForegroundService(this, stopIntent) } }
+                            finishAndRemoveTask()
+                        }
+                    )
+                }
             }
         }
     }
@@ -471,8 +495,8 @@ fun AlarmRingingScreen(
     val clockGradientDir = appearance?.customClockGradientDir?.takeIf { it.isNotBlank() }
         ?.let { raw -> runCatching { GradientDirection.valueOf(raw) }.getOrNull() }
         ?: globalClockGradientDir
-    val effectiveOffsetX = if (appearance != null) appearance.customClockOffsetX else savedOffsetX
-    val effectiveOffsetY = if (appearance != null) appearance.customClockOffsetY else savedOffsetY
+    val effectiveOffsetX = if (appearance != null && (appearance.customClockOffsetX != 0f || appearance.customClockOffsetY != 0f)) appearance.customClockOffsetX else savedOffsetX
+    val effectiveOffsetY = if (appearance != null && (appearance.customClockOffsetX != 0f || appearance.customClockOffsetY != 0f)) appearance.customClockOffsetY else savedOffsetY
     val effectiveBoxWidth = appearance?.customBoxWidth?.takeIf { it > 0f } ?: boxWidth
     val effectiveBoxHeight = appearance?.customBoxHeight?.takeIf { it > 0f } ?: boxHeight
     val effectiveClockStyle = appearance?.customClockStyle
@@ -492,9 +516,9 @@ fun AlarmRingingScreen(
     val effectiveDateFontPath = appearance?.customDateFontPath?.takeIf { it.isNotBlank() }
         ?: dateCustomFontPath
     val effectiveDateVisible = if (appearance != null) appearance.customDateVisible else dateVisible
-    val effectiveDateOffsetX = if (appearance != null) appearance.customDateOffsetX else dateOffsetX
-    val effectiveDateOffsetY = if (appearance != null) appearance.customDateOffsetY else dateOffsetY
-    val effectiveDateScale = if (appearance != null) appearance.customDateScale else dateScale
+    val effectiveDateOffsetX = if (appearance != null && (appearance.customDateOffsetX != 0f || appearance.customDateOffsetY != 0f)) appearance.customDateOffsetX else dateOffsetX
+    val effectiveDateOffsetY = if (appearance != null && (appearance.customDateOffsetX != 0f || appearance.customDateOffsetY != 0f)) appearance.customDateOffsetY else dateOffsetY
+    val effectiveDateScale = appearance?.customDateScale?.takeIf { it > 0f && it != 1f } ?: dateScale
     val effectiveRemoveLeadingZero = removeLeadingZero
     val effectiveBlur = appearance?.customBlur?.takeIf { it >= 0f } ?: ringingBlur
     val effectiveDim = appearance?.customDim?.takeIf { it >= 0f } ?: ringingDim
@@ -605,10 +629,6 @@ fun AlarmRingingScreen(
         ?: globalSolidColor
     val solidColor = solidColorLong.takeIf { it != 0L }?.let { Color(it) }
 
-    var clockH by remember { mutableFloatStateOf(0f) }
-    var dateH by remember { mutableFloatStateOf(0f) }
-    val dateGapPx = with(LocalDensity.current) { 14.dp.toPx() }
-
     // the dismiss circle: its progress (0 to 1) and centre, drawn over the screen while the Dismiss button is dragged
     var revealProgress by remember { mutableFloatStateOf(0f) }
     var revealCenter by remember { mutableStateOf(Offset.Zero) }
@@ -627,12 +647,10 @@ fun AlarmRingingScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
             if (effectiveLabelVisible) {
                 Text(
-                    text = "Alarm",
+                    text = ls(R.string.lucid_ringing_alarm_title),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = LocalAppFont.current,
                         fontWeight = FontWeight.SemiBold,
@@ -641,66 +659,36 @@ fun AlarmRingingScreen(
                     color = clockColor,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .statusBarsPadding()
                         .padding(top = 28.dp)
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(effectiveOffsetX.roundToInt(), effectiveOffsetY.roundToInt())
-                        }
-                        .wrapContentSize(Alignment.Center, unbounded = true)
-                        .onSizeChanged { clockH = it.height.toFloat() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AlarmClockBox(
-                        calendar = nowCalendar,
-                        style = effectiveClockStyle,
-                        fontFamily = fontFamily,
-                        is24Hour = is24Hour,
-                        showAmPm = effShowAmPm,
-                        amPmFontFamily = LocalAppFont.current,
-                        amPmBrush = null,
-                        contentColor = clockColor,
-                        textBrush = effectiveClockBrush,
-                        removeLeadingZero = effectiveRemoveLeadingZero,
-                        fontSize = (clockFontSize * clockScale).sp,
-                        autoFit = false,
-                        showContainerBorder = false,
-                        clockFont = effectiveClockFont,
-                        customFontPath = effectiveClockFontPath,
-                        clockScale = clockScale,
-                        modifier = Modifier.wrapContentSize(Alignment.Center, unbounded = true)
-                    )
-                }
-
-                if (effectiveDateVisible) {
-                    ClockDateText(
-                        calendar = nowCalendar,
-                        fontFamily = dateFontFamily,
-                        fontSize = (18f * effectiveDateScale).sp,
-                        contentColor = dateColorBase,
-                        textBrush = effectiveDateBrush,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset {
-                                IntOffset(
-                                    effectiveDateOffsetX.roundToInt(),
-                                    (clockH / 2f + dateGapPx + dateH / 2f + effectiveDateOffsetY)
-                                        .roundToInt()
-                                )
-                            }
-                            .wrapContentSize(Alignment.Center, unbounded = true)
-                            .onSizeChanged { dateH = it.height.toFloat() }
-                    )
-                }
-            }
+            AlarmClockDateLayer(
+                calendar = nowCalendar,
+                clockStyle = effectiveClockStyle,
+                clockFontFamily = fontFamily,
+                is24Hour = is24Hour,
+                showAmPm = effShowAmPm,
+                amPmFontFamily = LocalAppFont.current,
+                amPmBrush = null,
+                clockColor = clockColor,
+                clockBrush = effectiveClockBrush,
+                removeLeadingZero = effectiveRemoveLeadingZero,
+                clockFontSizeSp = clockFontSize,
+                clockScale = clockScale,
+                clockFont = effectiveClockFont,
+                clockCustomFontPath = effectiveClockFontPath,
+                clockOffsetX = effectiveOffsetX,
+                clockOffsetY = effectiveOffsetY,
+                dateVisible = effectiveDateVisible,
+                dateFontFamily = dateFontFamily,
+                dateScale = effectiveDateScale,
+                dateColor = dateColorBase,
+                dateBrush = effectiveDateBrush,
+                dateOffsetX = effectiveDateOffsetX,
+                dateOffsetY = effectiveDateOffsetY
+            )
 
             if (revealProgress > 0f) Canvas(
                 Modifier
@@ -724,18 +712,20 @@ fun AlarmRingingScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxSize()
+                    .navigationBarsPadding()
                     .padding(horizontal = 28.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (alarmLabel.isNotBlank()) {
+                val displayLabel = if (alarmLabel.equals("Are you awake?", ignoreCase = true)) ls(R.string.lucid_notification_awake_title) else alarmLabel
+                if (displayLabel.isNotBlank()) {
                     Surface(
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                         color = Color.White.copy(alpha = 0.12f)
                     ) {
                         Text(
-                            text = alarmLabel,
+                            text = displayLabel,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold
@@ -751,7 +741,7 @@ fun AlarmRingingScreen(
                 if (taskOpen && alarmTaskOn) AlarmMathTask(alarmTaskLevel, onSolved = onDismiss)
                 else {
                     DragDismissPill(
-                        text = "Dismiss",
+                        text = ls(R.string.lucid_action_dismiss),
                         onDismiss = { if (alarmTaskOn) taskOpen = true else onDismiss() },
                         onReveal = { p, c -> revealProgress = p; revealCenter = c },
                         containerColor = if (dismissContainerColorLong != 0L) {
@@ -772,7 +762,7 @@ fun AlarmRingingScreen(
 
                 if (snoozeExhausted) {
                     Text(
-                        text = "Snooze limit reached",
+                        text = ls(R.string.lucid_snooze_limit_reached),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.7f)
                     )
@@ -781,14 +771,14 @@ fun AlarmRingingScreen(
                         snoozeMinutes = snoozeMinutes,
                         onSnooze = { onSnooze(snoozeMinutes) },
                         containerColor = if (snoozeContainerColorLong != 0L) {
-                            Color(snoozeContainerColorLong.toInt())
+                            Color(snoozeContainerColorLong)
                         } else {
-                            Color.White.copy(alpha = 0.12f)
+                            MaterialTheme.colorScheme.secondaryContainer
                         },
                         contentColor = if (snoozeTextColorLong != 0L) {
-                            Color(snoozeTextColorLong.toInt())
+                            Color(snoozeTextColorLong)
                         } else {
-                            Color.White
+                            MaterialTheme.colorScheme.onSecondaryContainer
                         },
                         fontFamily = snoozeTypeface,
                         onMinus = {
@@ -815,7 +805,7 @@ private fun AlarmMathTask(level: Int, onSolved: () -> Unit) {
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(com.umutk.pulse.tr("Solve to stop the alarm", "Alarmı durdurmak için çöz"), color = Color.White, fontSize = 16.sp)
+        Text(lt("Solve to stop the alarm", "Alarmı durdurmak için çöz"), color = Color.White, fontSize = 16.sp)
         Spacer(modifier = Modifier.height(8.dp))
         Text(q.first, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
@@ -825,11 +815,11 @@ private fun AlarmMathTask(level: Int, onSolved: () -> Unit) {
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
         )
-        if (wrong) Text(com.umutk.pulse.tr("Wrong, try again", "Yanlış, tekrar dene"), color = Color(0xFFFF7070), fontSize = 13.sp)
+        if (wrong) Text(lt("Wrong, try again", "Yanlış, tekrar dene"), color = Color(0xFFFF7070), fontSize = 13.sp)
         Spacer(modifier = Modifier.height(10.dp))
         androidx.compose.material3.Button(onClick = {
             if (answer.toIntOrNull() == q.second) onSolved() else { wrong = true; answer = "" }
-        }) { Text(com.umutk.pulse.tr("OK", "Tamam")) }
+        }) { Text(lt("OK", "Tamam")) }
     }
 }
 

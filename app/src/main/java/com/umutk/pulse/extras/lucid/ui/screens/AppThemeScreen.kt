@@ -5,11 +5,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.extras.lucid.ui.theme.LucidLookState
 import com.umutk.pulse.extras.lucid.ui.theme.LucidLook
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
@@ -36,12 +33,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -56,7 +53,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,8 +89,11 @@ import com.umutk.pulse.extras.lucid.ui.rememberFontPicker
 import com.umutk.pulse.extras.lucid.ui.theme.backgroundBrushFor
 import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
 import com.umutk.pulse.extras.lucid.ui.theme.toColor
+import com.umutk.pulse.R
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -143,7 +142,10 @@ fun AppThemeScreen(
     val pickAppFont = rememberFontPicker(
         baseName = FontManager.APP_FONT_BASE
     ) { path ->
-        scope.launch { settingsDataStore.setAppCustomFontPath(path) }
+        scope.launch {
+            settingsDataStore.setAppCustomFontPath(path)
+            settingsDataStore.setAppFontStyle(AppFontStyle.CUSTOM_FILE)
+        }
     }
 
     var showAccentPicker by remember { mutableStateOf(false) }
@@ -190,8 +192,8 @@ fun AppThemeScreen(
                         )
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = lt("Back", "Geri"),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
@@ -222,15 +224,15 @@ fun AppThemeScreen(
                         modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = lt("Back", "Geri"),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Appearance",
+                        text = lt("Appearance", "Görünüm"),
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold
                         ),
@@ -242,7 +244,7 @@ fun AppThemeScreen(
             }
             item(key = "look") {
                 val lookCtx = androidx.compose.ui.platform.LocalContext.current
-                SettingsSectionCard(title = "Look", icon = Icons.Outlined.Palette) {
+                SettingsSectionCard(title = lt("Look", "Tarz"), icon = Icons.Rounded.Palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         LucidLook.entries.forEach { look ->
                             val selected = LucidLookState.current == look
@@ -278,14 +280,19 @@ fun AppThemeScreen(
             }
             item {
                 SettingsSectionCard(
-                    title = "Theme Mode",
-                    icon = Icons.Outlined.DarkMode
+                    title = lt("Theme Mode", "Tema"),
+                    icon = Icons.Rounded.DarkMode
             ) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
                             selected = themeMode == mode,
-                            onClick = { scope.launch { settingsDataStore.setThemeMode(mode) } },
+                            onClick = {
+                                scope.launch {
+                                    settingsDataStore.setThemeMode(mode)
+                                    com.umutk.pulse.extras.lucid.AlarmApplication.contextOrNull?.let { com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(it) }
+                                }
+                            },
                             shape = SegmentedButtonDefaults.itemShape(
                                 index = index,
                                 count = ThemeMode.entries.size
@@ -310,8 +317,8 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Display Size",
-                icon = Icons.Outlined.FormatSize
+                title = lt("Display Size", "Ekran boyutu"),
+                icon = Icons.Rounded.FormatSize
             ) {
                 var tempUiScale by remember { mutableFloatStateOf(uiScale) }
                 LaunchedEffect(uiScale) { tempUiScale = uiScale }
@@ -321,7 +328,7 @@ fun AppThemeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Display scale",
+                        text = lt("Display scale", "Ekran ölçeği"),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -341,7 +348,7 @@ fun AppThemeScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Scales the whole app uniformly. Larger text and spacing make alarms easier to read.",
+                    text = lt("Scales the whole app uniformly. Larger text and spacing make alarms easier to read.", "Bütün saati aynı oranda büyütür veya küçültür."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -350,11 +357,11 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Colors",
-                icon = Icons.Outlined.Palette
+                title = lt("Colors", "Renkler"),
+                icon = Icons.Rounded.Palette
             ) {
                 Text(
-                    text = "Accent Color",
+                    text = lt("Accent Color", "Vurgu rengi"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -373,14 +380,12 @@ fun AppThemeScreen(
                                 .size(46.dp)
                                 .clip(CircleShape)
                                 .background(swatchColor)
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                    shape = CircleShape
+                                        Modifier
+                                    }
                                 )
                                 .clickable {
                                     if (accent == AccentColor.CUSTOM) {
@@ -388,6 +393,7 @@ fun AppThemeScreen(
                                     } else {
                                         scope.launch {
                                             settingsDataStore.setAccentColor(accent)
+                                            com.umutk.pulse.extras.lucid.AlarmApplication.contextOrNull?.let { com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(it) }
                                         }
                                     }
                                 },
@@ -395,7 +401,7 @@ fun AppThemeScreen(
                         ) {
                             if (selected) {
                                 Icon(
-                                    imageVector = Icons.Filled.Check,
+                                    imageVector = Icons.Rounded.Check,
                                     contentDescription = accent.label,
                                     tint = onColorFor(swatchColor)
                                 )
@@ -414,11 +420,11 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Background Style",
-                icon = Icons.Outlined.Palette
+                title = lt("Background Style", "Arka plan stili"),
+                icon = Icons.Rounded.Palette
             ) {
                 Text(
-                    text = "Living, touch-reactive backgrounds that span the whole app.",
+                    text = lt("Living, touch-reactive backgrounds that span the whole app.", "Dokununca tepki veren canlı arka planlar."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -430,6 +436,7 @@ fun AppThemeScreen(
                         FilterChip(
                             selected = appBackgroundStyle == style,
                             shape = SelectionChipShape,
+                            border = null,
                             colors = selectedChipColors(),
                             onClick = {
                                 scope.launch { settingsDataStore.setAppBackgroundStyle(style) }
@@ -440,7 +447,7 @@ fun AppThemeScreen(
                 }
                 if (appBackgroundStyle == AppBackgroundStyle.STATIC_GRADIENT) {
                     Text(
-                        text = "Gradient Colors",
+                        text = lt("Gradient Colors", "Geçiş renkleri"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -460,7 +467,7 @@ fun AppThemeScreen(
                     appBackgroundStyle == AppBackgroundStyle.FIREFLIES
                 ) {
                     Text(
-                        text = "Background Colors",
+                        text = lt("Background Colors", "Arka plan renkleri"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -480,8 +487,8 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Background",
-                icon = Icons.Outlined.Palette
+                title = lt("Background", "Arka plan"),
+                icon = Icons.Rounded.Palette
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -499,14 +506,16 @@ fun AppThemeScreen(
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(swatchBrush)
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(
+                                            3.dp,
+                                            MaterialTheme.colorScheme.primary,
+                                            RoundedCornerShape(16.dp)
+                                        )
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                    shape = RoundedCornerShape(16.dp)
+                                        Modifier
+                                    }
                                 )
                                 .clickable {
                                     if (palette == BackgroundPalette.CUSTOM) {
@@ -521,7 +530,7 @@ fun AppThemeScreen(
                         ) {
                             if (selected) {
                                 Icon(
-                                    imageVector = Icons.Filled.Check,
+                                    imageVector = Icons.Rounded.Check,
                                     contentDescription = palette.label,
                                     tint = if (palette == BackgroundPalette.CUSTOM) {
                                         onColorFor(Color(backgroundCustomArgb))
@@ -546,18 +555,18 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Navigation Bar",
-                icon = Icons.Outlined.Palette
+                title = lt("Navigation Bar", "Alt çubuk"),
+                icon = Icons.Rounded.Palette
             ) {
                 Text(
-                    text = "Color of the floating tab bar at the bottom",
+                    text = lt("Color of the floating tab bar at the bottom", "Alttaki sekme çubuğunun rengi"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 ColorSwatchGrid(
-                    selectedArgb = navBarColor,
-                    defaultColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    selectedArgb = if (navBarColor == 0xFF2C2D35L || navBarColor == 0xFF2D2D2EL || navBarColor == 0xFF181920L) 0L else navBarColor,
+                    defaultColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
                     onSelectPreset = { argb ->
                         scope.launch { settingsDataStore.setNavBarColor(argb) }
                     },
@@ -568,8 +577,8 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "Card Colors",
-                icon = Icons.Outlined.Palette
+                title = lt("Card Colors", "Kart renkleri"),
+                icon = Icons.Rounded.Palette
             ) {
                 Text(
                     text = "Container Colors for the cards used across the app. Text and icons " +
@@ -579,12 +588,12 @@ fun AppThemeScreen(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Settings panels",
+                    text = lt("Settings panels", "Ayar panelleri"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Section cards on Settings and Appearance",
+                    text = lt("Section cards on Settings and Appearance", "Ayarlar ve Görünüm kartları"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -599,19 +608,19 @@ fun AppThemeScreen(
                 )
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "Alarm cards",
+                    text = lt("Alarm cards", "Alarm kartları"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Cards in the alarm list",
+                    text = lt("Cards in the alarm list", "Alarm listesindeki kartlar"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 ColorSwatchGrid(
                     selectedArgb = alarmCardColor,
-                    defaultColor = MaterialTheme.colorScheme.surfaceVariant,
+                    defaultColor = if (isLight) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.surfaceVariant,
                     onSelectPreset = { argb ->
                         scope.launch { settingsDataStore.setAlarmCardColor(argb) }
                     },
@@ -619,19 +628,19 @@ fun AppThemeScreen(
                 )
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "World clock cards",
+                    text = lt("World clock cards", "Dünya saati kartları"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Cards in the world clock list",
+                    text = lt("Cards in the world clock list", "Dünya saati listesindeki kartlar"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 ColorSwatchGrid(
                     selectedArgb = worldClockCardColor,
-                    defaultColor = MaterialTheme.colorScheme.surfaceVariant,
+                    defaultColor = if (isLight) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.surfaceVariant,
                     onSelectPreset = { argb ->
                         scope.launch { settingsDataStore.setWorldClockCardColor(argb) }
                     },
@@ -642,11 +651,11 @@ fun AppThemeScreen(
 
         item {
             SettingsSectionCard(
-                title = "App Font",
-                icon = Icons.Outlined.TextFields
+                title = lt("App Font", "Uygulama yazı tipi"),
+                icon = Icons.Rounded.TextFields
             ) {
                 Text(
-                    text = "Separate from the alarm clock font",
+                    text = lt("Separate from the alarm clock font", "Alarm saatinin yazı tipinden ayrı"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -695,12 +704,12 @@ fun AppThemeScreen(
                         onClick = { pickAppFont() },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Choose custom font")
+                        Text(lt("Choose custom font", "Yazı tipi dosyası seç"))
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (appCustomFontPath.isBlank()) {
-                            "No custom font selected yet"
+                            lt("No custom font selected yet", "Henüz yazı tipi seçilmedi")
                         } else {
                             "Font: ${appCustomFontPath.substringAfterLast('/')}"
                         },
@@ -724,6 +733,7 @@ fun AppThemeScreen(
 
                     settingsDataStore.setAccentCustomColor(argb)
                     settingsDataStore.setAccentColor(AccentColor.CUSTOM)
+                    com.umutk.pulse.extras.lucid.AlarmApplication.contextOrNull?.let { com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(it) }
                 }
             }
         )
@@ -748,10 +758,10 @@ fun AppThemeScreen(
 
     if (showNavBarPicker) {
         CustomColorPickerDialog(
-            initialColor = if (navBarColor != 0L) {
+            initialColor = if (navBarColor != 0L && navBarColor != 0xFF2C2D35L && navBarColor != 0xFF2D2D2EL && navBarColor != 0xFF181920L) {
                 navBarColor
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest.toArgb().toLong() and 0xFFFFFFFFL
+                if (isLight) 0xFFFFFFFFL else 0xFF2C2D35L
             },
             onDismiss = { showNavBarPicker = false },
             onConfirm = { argb ->
@@ -780,6 +790,8 @@ fun AppThemeScreen(
         CustomColorPickerDialog(
             initialColor = if (alarmCardColor != 0L) {
                 alarmCardColor
+            } else if (isLight) {
+                0xFFFFFFFFL
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.toArgb().toLong() and 0xFFFFFFFFL
             },
@@ -795,6 +807,8 @@ fun AppThemeScreen(
         CustomColorPickerDialog(
             initialColor = if (worldClockCardColor != 0L) {
                 worldClockCardColor
+            } else if (isLight) {
+                0xFFFFFFFFL
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.toArgb().toLong() and 0xFFFFFFFFL
             },
@@ -837,7 +851,7 @@ private fun ColorSwatchGrid(
         PaletteSwatch(
             color = defaultColor,
             selected = !isCustom,
-            contentDescription = "Default"
+            contentDescription = ls(R.string.lucid_color_default)
         ) {
             onSelectPreset(0L)
         }
@@ -854,7 +868,7 @@ private fun ColorSwatchGrid(
         PaletteSwatch(
             color = customSwatchColor,
             selected = customSelected,
-            contentDescription = "Custom Color",
+            contentDescription = ls(R.string.lucid_appearance_custom_color),
             showPlus = !customSelected,
             onClick = onChooseCustom
         )
@@ -874,21 +888,19 @@ private fun PaletteSwatch(
             .size(42.dp)
             .clip(CircleShape)
             .background(color)
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
+            .then(
+                if (selected) {
+                    Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                },
-                shape = CircleShape
+                    Modifier
+                }
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (selected) {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = Icons.Rounded.Check,
                 contentDescription = contentDescription,
                 tint = onColorFor(color)
             )

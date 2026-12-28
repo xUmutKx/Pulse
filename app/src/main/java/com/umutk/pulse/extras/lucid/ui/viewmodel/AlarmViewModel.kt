@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.umutk.pulse.extras.lucid.AlarmApplication
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.receiver.AlarmScheduler
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
 
 class AlarmViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -97,6 +100,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
     fun updateAlarm(alarm: AlarmEntity) {
         forgetReenable(listOf(alarm.id))
         viewModelScope.launch {
+            scheduler.cancelAllAuxiliaryTimers(alarm.id)
             repository.update(alarm)
             if (alarm.isEnabled) {
                 scheduler.scheduleAlarm(alarm, effectiveLeadMinutes(alarm, upcomingConfig()))
@@ -139,7 +143,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             ids.forEach { scheduler.cancelAlarm(it) }
             repository.moveToTrash(ids)
-            showToast("Moved ${ids.size} alarm(s) to recycle bin")
+            showToast(lt("Moved ${ids.size} alarm(s) to recycle bin", "${ids.size} alarm geri dönüşüm kutusunda"))
         }
     }
 
@@ -151,7 +155,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
             val affected = repository.trashSelection(deletableGroups, alarmIds.toList())
             affected.forEach { scheduler.cancelAlarm(it) }
             val total = affected.size
-            showToast("Moved $total alarm(s) to recycle bin")
+            showToast(lt("Moved $total alarm(s) to recycle bin", "$total alarm geri dönüşüm kutusunda"))
         }
     }
 
@@ -167,7 +171,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            showToast("Restored ${ids.size} alarm(s)")
+            showToast(lt("Restored ${ids.size} alarm(s)", "${ids.size} alarm geri yüklendi"))
         }
     }
 
@@ -176,7 +180,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
         forgetReenable(ids)
         viewModelScope.launch {
             repository.deletePermanently(ids)
-            showToast("Deleted ${ids.size} alarm(s)")
+            showToast(lt("Deleted ${ids.size} alarm(s)", "${ids.size} alarm silindi"))
         }
     }
 
@@ -221,7 +225,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.assignGroup(ids, groupName)
-            showToast("Moved ${ids.size} alarm(s) to \"$groupName\"")
+            showToast(lt("Moved ${ids.size} alarm(s) to \"$groupName\"", "${ids.size} alarm \"$groupName\" grubunda"))
         }
     }
 
@@ -238,7 +242,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val ids = repository.trashGroup(groupName)
             ids.forEach { scheduler.cancelAlarm(it) }
-            showToast("Moved ${ids.size} alarm(s) to recycle bin")
+            showToast(lt("Moved ${ids.size} alarm(s) to recycle bin", "${ids.size} alarm geri dönüşüm kutusunda"))
         }
     }
 
@@ -279,7 +283,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            showToast("Copied ${ids.size} alarm(s)")
+            showToast(lt("Copied ${ids.size} alarm(s)", "${ids.size} alarm kopyalandı"))
         }
     }
 
@@ -298,17 +302,12 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun relativeTimeText(alarm: AlarmEntity): String {
-        val triggerAt = if (com.umutk.pulse.extras.lucid.receiver.AlarmSpan.on(alarm)) com.umutk.pulse.extras.lucid.receiver.AlarmSpan.nextRing(alarm) else com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(appContext, alarm.id, alarm.hour, alarm.minute, alarm.daysOfWeek, scheduler.calculateTriggerTimeMillis(
-            onDate = alarm.onDate,
-            hour24 = alarm.hour,
-            minute = alarm.minute,
-            daysOfWeek = alarm.daysOfWeek
-        ), clearOld = false)
+        val triggerAt = AlarmScheduler.nextRing(alarm)
         val diff = (triggerAt - System.currentTimeMillis()).coerceAtLeast(0L)
         return if (TimeLeftFormatter.remainingMinutes(diff) <= 0L) {
-            "Alarm set for less than a minute from now."
+            appContext.ls(R.string.lucid_toast_alarm_less_than_minute)
         } else {
-            "Alarm set for ${TimeLeftFormatter.humanized(diff)} from now."
+            appContext.ls(R.string.lucid_toast_alarm_set_for, TimeLeftFormatter.humanized(appContext, diff))
         }
     }
 

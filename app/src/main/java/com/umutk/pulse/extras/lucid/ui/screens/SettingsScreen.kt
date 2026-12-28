@@ -1,7 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.umutk.pulse.extras.lucid.ui.screens
 
-import com.umutk.pulse.tr
+import com.umutk.pulse.extras.lucid.util.lt
 import com.umutk.pulse.extras.lucid.ui.theme.clockFontFamilyOf
 import com.umutk.pulse.extras.lucid.ui.theme.appFontFamilyOf
 import com.umutk.pulse.extras.lucid.ui.theme.FontCards
@@ -21,10 +21,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +38,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -52,12 +49,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -70,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -81,8 +79,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,7 +88,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,20 +96,86 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import java.util.Locale
 import com.umutk.pulse.extras.lucid.BackupManager
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.prefs.AccentColor
+import com.umutk.pulse.extras.lucid.data.prefs.AlarmVibrationPolicy
+import com.umutk.pulse.extras.lucid.data.prefs.AlarmVibrationPreset
 import com.umutk.pulse.extras.lucid.data.prefs.AppFontStyle
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.data.prefs.ThemeMode
 import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.data.prefs.TimerVibrationPattern
+import com.umutk.pulse.extras.lucid.data.prefs.TimerVibrationPolicy
+import com.umutk.pulse.extras.lucid.data.prefs.TimerVolumePolicy
 import com.umutk.pulse.extras.lucid.data.prefs.VolumePolicy
 import com.umutk.pulse.extras.lucid.ui.FontManager
+import com.umutk.pulse.extras.lucid.ui.localizedLabel
+import com.umutk.pulse.extras.lucid.ui.localizedName
 import com.umutk.pulse.extras.lucid.ui.components.CustomColorPickerDialog
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import com.umutk.pulse.extras.lucid.ui.components.FrostedBlurBox
+import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
 import com.umutk.pulse.extras.lucid.ui.theme.toColor
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.umutk.pulse.extras.lucid.util.ls
+
+@Composable
+private fun AccentColor.localizedLabel(): String = lt(label, when (this) {
+    AccentColor.DEFAULT -> "Mor"
+    AccentColor.SUNSET -> "Gün batımı"
+    AccentColor.PINK -> "Gül pembesi"
+    AccentColor.TURQUOISE -> "Turkuaz"
+    AccentColor.CYAN -> "Gök mavisi"
+    AccentColor.MINT -> "Nane yeşili"
+    AccentColor.PURPLE -> "Parlak mor"
+    AccentColor.BLUE -> "Kobalt mavisi"
+    AccentColor.AMBER -> "Kehribar"
+    AccentColor.CORAL -> "Mercan"
+    AccentColor.EMERALD -> "Zümrüt"
+    AccentColor.LAVENDER -> "Lavanta"
+    AccentColor.CRIMSON -> "Koyu kırmızı"
+    AccentColor.SILVER -> "Gümüş"
+    AccentColor.CHAMPAGNE -> "Şampanya"
+    AccentColor.RADIANT_ROSE -> "Canlı gül"
+    AccentColor.ELECTRIC_VIOLET -> "Menekşe"
+    AccentColor.AURORA_TEAL -> "Deniz yeşili"
+    AccentColor.SAPPHIRE -> "Safir"
+    AccentColor.NEON_LIME -> "Neon yeşil"
+    AccentColor.HOT_MAGENTA -> "Fuşya"
+    AccentColor.CUSTOM -> "Özel"
+})
+
+@Composable
+private fun ThemeMode.localizedLabel(): String = when (this) {
+    ThemeMode.SYSTEM -> ls(R.string.lucid_theme_system)
+    ThemeMode.LIGHT -> ls(R.string.lucid_theme_light)
+    ThemeMode.DARK -> ls(R.string.lucid_theme_dark)
+}
+
+@Composable
+private fun AppFontStyle.localizedLabel(): String = when (this) {
+    AppFontStyle.SYSTEM_DEFAULT -> ls(R.string.lucid_font_system_default)
+    AppFontStyle.SERIF -> ls(R.string.lucid_font_editorial_serif)
+    AppFontStyle.CURSIVE -> ls(R.string.lucid_font_minimalist_cursive)
+    AppFontStyle.CUSTOM_FILE -> ls(R.string.lucid_font_custom_file)
+    else -> label
+}
+
+@Composable
+private fun VolumePolicy.localizedLabel(): String = when (this) {
+    VolumePolicy.UNIFIED -> ls(R.string.lucid_volume_policy_unified)
+    VolumePolicy.PER_ALARM -> ls(R.string.lucid_volume_policy_per_alarm)
+}
+
+@Composable
+private fun TimerVolumePolicy.localizedLabel(): String = when (this) {
+    TimerVolumePolicy.UNIFIED -> ls(R.string.lucid_volume_policy_unified)
+    TimerVolumePolicy.PER_TIMER -> ls(R.string.lucid_volume_policy_per_timer)
+}
 
 @Composable
 fun SettingsScreen(
@@ -131,6 +193,7 @@ fun SettingsScreen(
 
     val screenBg = if (isLight) Color(0xFFF2F2F7) else Color(0xFF000000)
     val cardBg = if (isLight) Color(0xFFFFFFFF) else Color(0xFF17171C)
+    val cardContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
     val cardBorder = if (isLight) Color(0xFFE5E7EB) else Color.Transparent
     val accentColor = MaterialTheme.colorScheme.primary
 
@@ -147,7 +210,12 @@ fun SettingsScreen(
     val volumePolicy by settingsDataStore.volumePolicyFlow.collectAsState(initial = VolumePolicy.UNIFIED)
     val unifiedVolume by settingsDataStore.unifiedVolumeFlow.collectAsState(initial = 0.85f)
     val awakeEmergencyVolume by settingsDataStore.awakeEmergencyVolumeFlow.collectAsState(initial = 1f)
+    val alarmVibrationPolicy by settingsDataStore.alarmVibrationPolicyFlow.collectAsState(initial = AlarmVibrationPolicy.PER_ALARM)
     val vibrateAlarmsAndTimers by settingsDataStore.vibrateAlarmsAndTimersFlow.collectAsState(initial = true)
+    val alarmVibrationPreset by settingsDataStore.alarmVibrationPresetFlow.collectAsState(initial = AlarmVibrationPreset.HEARTBEAT)
+    val timerVolumePolicy by settingsDataStore.timerVolumePolicyFlow.collectAsState(initial = TimerVolumePolicy.UNIFIED)
+    val timerUnifiedVolume by settingsDataStore.timerUnifiedVolumeFlow.collectAsState(initial = 1f)
+    val timerVibrationPolicy by settingsDataStore.timerVibrationPolicyFlow.collectAsState(initial = TimerVibrationPolicy.UNIFIED)
     val defaultAlarmRingtoneUri by settingsDataStore.defaultAlarmRingtoneUriFlow.collectAsState(initial = "")
     val defaultAlarmRingtoneTitle by settingsDataStore.defaultAlarmRingtoneTitleFlow.collectAsState(
         initial = "System default"
@@ -173,9 +241,33 @@ fun SettingsScreen(
         initial = TimerVibrationPattern.TICK_TICK
     )
 
+    val appLanguage by settingsDataStore.appLanguageFlow.collectAsState(initial = "")
     var showAccentMenu by remember { mutableStateOf(false) }
     var showCustomPicker by remember { mutableStateOf(false) }
     var showAppFontMenu by remember { mutableStateOf(false) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
+
+    val systemDefaultLabel = ls(R.string.lucid_language_system_default)
+    val languageOptions = listOf(
+        "" to systemDefaultLabel,
+        "en" to "English",
+        "ar" to "العربية",
+        "tr" to "Türkçe",
+        "it" to "Italiano",
+        "es" to "Español",
+        "fr" to "Français",
+        "de" to "Deutsch"
+    )
+    val currentLanguageLabel = when (appLanguage) {
+        "en" -> "English"
+        "ar" -> "العربية"
+        "tr" -> "Türkçe"
+        "it" -> "Italiano"
+        "es" -> "Español"
+        "fr" -> "Français"
+        "de" -> "Deutsch"
+        else -> systemDefaultLabel
+    }
 
     val appFontFilePickerLauncher = rememberLauncherForActivityResult(
         contract = com.umutk.pulse.PulsePick.OpenDocument()
@@ -186,9 +278,9 @@ fun SettingsScreen(
                 if (importedPath.isNotBlank()) {
                     settingsDataStore.setAppCustomFontPath(importedPath)
                     settingsDataStore.setAppFontStyle(AppFontStyle.CUSTOM_FILE)
-                    Toast.makeText(context, "App font applied successfully", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.ls(R.string.lucid_font_applied_success), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Failed to load font file", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.ls(R.string.lucid_font_load_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -261,9 +353,9 @@ fun SettingsScreen(
             scope.launch {
                 val result = BackupManager.export(context, uri, currentSelection())
                 val message = if (result.success) {
-                    "Backup saved (${result.applied.joinToString(", ")})"
+                    context.ls(R.string.lucid_toast_backup_saved, result.applied.joinToString(", "))
                 } else {
-                    "Backup failed: ${result.error}"
+                    context.ls(R.string.lucid_toast_backup_failed, result.error ?: "")
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -277,9 +369,9 @@ fun SettingsScreen(
             scope.launch {
                 val result = BackupManager.import(context, uri, currentSelection())
                 val message = if (result.success) {
-                    "Restored (${result.applied.joinToString(", ")})"
+                    context.ls(R.string.lucid_toast_restore_saved, result.applied.joinToString(", "))
                 } else {
-                    "Restore failed: ${result.error}"
+                    context.ls(R.string.lucid_toast_restore_failed, result.error ?: "")
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -290,39 +382,10 @@ fun SettingsScreen(
     val cardShape = RoundedCornerShape(26.dp)
     val listState = rememberLazyListState()
 
-    var isScrollingUp by remember { mutableStateOf(false) }
-    var prevIndex by remember { mutableIntStateOf(listState.firstVisibleItemIndex) }
-    var prevOffset by remember { mutableIntStateOf(listState.firstVisibleItemScrollOffset) }
-
-    LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-        val curIndex = listState.firstVisibleItemIndex
-        val curOffset = listState.firstVisibleItemScrollOffset
-        if (curIndex < prevIndex || (curIndex == prevIndex && curOffset < prevOffset)) {
-            isScrollingUp = true
-        } else if (curIndex > prevIndex || (curIndex == prevIndex && curOffset > prevOffset)) {
-            isScrollingUp = false
-        }
-        prevIndex = curIndex
-        prevOffset = curOffset
-    }
-
     val showScrollToTop by remember {
         derivedStateOf {
-            val pastThreshold = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 220
-            pastThreshold && (!listState.isScrollInProgress || isScrollingUp)
+            !listState.isScrollInProgress && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 220)
         }
-    }
-
-    val itemHeights = remember { mutableMapOf<Int, Int>() }
-    val spacingPx = with(LocalDensity.current) { 16.dp.roundToPx() }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo }
-            .collect { visibleItems ->
-                for (item in visibleItems) {
-                    itemHeights[item.index] = item.size
-                }
-            }
     }
 
     val showFloatingBack by remember {
@@ -362,8 +425,8 @@ fun SettingsScreen(
                         )
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = ls(R.string.lucid_action_back),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
@@ -395,15 +458,15 @@ fun SettingsScreen(
                         modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = ls(R.string.lucid_action_back),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Clock settings",
+                        text = ls(R.string.lucid_clock_settings),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -415,6 +478,7 @@ fun SettingsScreen(
                 Surface(
                     shape = cardShape,
                     color = cardBg,
+                    contentColor = cardContentColor,
                     border = null,
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -425,7 +489,7 @@ fun SettingsScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
-                            text = "General & Appearance",
+                            text = ls(R.string.lucid_section_general_appearance),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
@@ -439,13 +503,13 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Theme mode",
+                                    text = ls(R.string.lucid_theme_mode),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = themeMode.label,
+                                    text = themeMode.localizedLabel(),
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1
@@ -462,7 +526,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(50))
-                                            .background(if (isSelected) accentColor else if (isLight) Color(0xFFE5E7EB) else Color(0xFF282830))
+                                            .background(if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                             .clickable {
                                                 scope.launch { settingsDataStore.setThemeMode(mode) }
                                             }
@@ -470,7 +534,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = mode.label.substringBefore(" "),
+                                            text = mode.localizedLabel(),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -495,8 +559,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Background glow (off = AMOLED black)", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                                Text(text = if (glowOn) "The colour glow at the top of the dark screens" else "Plain black background", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = lt("Background glow (off = AMOLED black)", "Arka plan parıltısı (kapalı = AMOLED siyah)"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(text = if (glowOn) lt("The colour glow at the top of the dark screens", "Koyu ekranların üstündeki renkli parıltı") else lt("Plain black background", "Düz siyah arka plan"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = glowOn, onCheckedChange = { on -> glowOn = on; glowPrefs.edit().putBoolean("on", on).apply() })
                         }
@@ -513,13 +577,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "24-hour format",
+                                    text = ls(R.string.lucid_setting_24_hour_format),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (timeFormat.is24Hour) "Using 24-hour time (13:00)" else "Using 12-hour time (1:00 pm)",
+                                    text = if (timeFormat.is24Hour) ls(R.string.lucid_desc_24_hour_on) else ls(R.string.lucid_desc_24_hour_off),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -531,6 +595,7 @@ fun SettingsScreen(
                                         settingsDataStore.setTimeFormat(
                                             if (is24) TimeFormat.TWENTY_FOUR_HOUR else TimeFormat.TWELVE_HOUR
                                         )
+                                        com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(context.applicationContext)
                                     }
                                 }
                             )
@@ -548,13 +613,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Remove leading zero",
+                                    text = ls(R.string.lucid_setting_remove_leading_zero),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Show 9:00 instead of 09:00",
+                                    text = ls(R.string.lucid_desc_remove_leading_zero),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -562,7 +627,10 @@ fun SettingsScreen(
                             Switch(
                                 checked = removeLeadingZero,
                                 onCheckedChange = { checked ->
-                                    scope.launch { settingsDataStore.setRemoveLeadingZero(checked) }
+                                    scope.launch {
+                                        settingsDataStore.setRemoveLeadingZero(checked)
+                                        com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(context.applicationContext)
+                                    }
                                 }
                             )
                         }
@@ -584,13 +652,13 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Accent color",
+                                        text = ls(R.string.lucid_accent_color),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (currentAccent == AccentColor.CUSTOM) "Custom" else currentAccent.label,
+                                        text = if (currentAccent == AccentColor.CUSTOM) ls(R.string.lucid_sort_custom) else currentAccent.localizedLabel(),
                                         fontSize = 13.sp,
                                         color = accentColor
                                     )
@@ -631,9 +699,9 @@ fun SettingsScreen(
                                             ) {
                                                 if (selected) {
                                                     Icon(
-                                                        imageVector = Icons.Filled.Check,
+                                                        imageVector = Icons.Rounded.Check,
                                                         contentDescription = null,
-                                                        tint = Color.White,
+                                                        tint = onColorFor(accent.toColor()),
                                                         modifier = Modifier.size(20.dp)
                                                     )
                                                 }
@@ -687,7 +755,7 @@ fun SettingsScreen(
                                         ) {
                                             if (isCustomSelected) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Check,
+                                                    imageVector = Icons.Rounded.Check,
                                                     contentDescription = null,
                                                     tint = Color.White,
                                                     modifier = Modifier.size(18.dp)
@@ -697,20 +765,20 @@ fun SettingsScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = "Custom Color",
+                                                text = ls(R.string.lucid_custom_color),
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (isLight) Color(0xFF111318) else Color.White
                                             )
                                             Text(
-                                                text = "HSV spectrum & Hex",
+                                                text = ls(R.string.lucid_desc_custom_color),
                                                 fontSize = 12.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                     Icon(
-                                        imageVector = Icons.Outlined.ChevronRight,
+                                        imageVector = Icons.Rounded.ChevronRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
@@ -736,19 +804,19 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "App font",
+                                        text = ls(R.string.lucid_app_font),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = appFontStyle.label,
+                                        text = appFontStyle.localizedLabel(),
                                         fontSize = 13.sp,
                                         color = accentColor
                                     )
                                 }
                                 Icon(
-                                    imageVector = Icons.Outlined.ChevronRight,
+                                    imageVector = Icons.Rounded.ChevronRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -760,8 +828,8 @@ fun SettingsScreen(
                                 modifier = Modifier.widthIn(min = 290.dp, max = 330.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(8.dp)) {
-                                    Text(tr("App font", "Uygulama yazı tipi"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                                    FontCards(AppFontStyle.entries, appFontStyle, { it.label }, { appFontFamilyOf(it) }) { style ->
+                                    Text(lt("App font", "Uygulama yazı tipi"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    FontCards(AppFontStyle.entries, appFontStyle, { it.localizedLabel() }, { appFontFamilyOf(it) }) { style ->
                                         if (style == AppFontStyle.CUSTOM_FILE) {
                                             showAppFontMenu = false
                                             appFontFilePickerLauncher.launch(FontManager.FONT_MIME_TYPES)
@@ -769,8 +837,8 @@ fun SettingsScreen(
                                             scope.launch { settingsDataStore.setAppFontStyle(style) }
                                         }
                                     }
-                                    Text(tr("Alarm clock font", "Alarm saati yazı tipi"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                                    FontCards(RingingClockFont.entries.filter { it != RingingClockFont.CUSTOM_FILE }, ringingClockFont, { it.label }, { clockFontFamilyOf(it) }) { font ->
+                                    Text(lt("Alarm clock font", "Alarm saati yazı tipi"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    FontCards(RingingClockFont.entries.filter { it != RingingClockFont.CUSTOM_FILE }, ringingClockFont, { it.localizedLabel() }, { clockFontFamilyOf(it) }) { font ->
                                         scope.launch { settingsDataStore.setRingingClockFont(font) }
                                     }
                                 }                                }
@@ -792,19 +860,19 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Alarm appearance",
+                                    text = ls(R.string.lucid_setting_alarm_appearance),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Customize layout, clock font, size & colors",
+                                    text = ls(R.string.lucid_desc_alarm_appearance),
                                     fontSize = 13.sp,
                                     color = accentColor
                                 )
                             }
                             Icon(
-                                imageVector = Icons.Outlined.ChevronRight,
+                                imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -821,10 +889,100 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(tr("Live notifications", "Canlı bildirimler"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(if (on) tr("On", "Açık") else tr("Off", "Kapalı"), fontSize = 13.sp, color = accentColor)
+                                    Text(lt("Live notifications", "Canlı bildirimler"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(if (on) lt("On", "Açık") else lt("Off", "Kapalı"), fontSize = 13.sp, color = accentColor)
                                 }
-                                Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(imageVector = Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        )
+
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { showLanguageMenu = true }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ls(R.string.lucid_settings_app_language),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = currentLanguageLabel,
+                                        fontSize = 13.sp,
+                                        color = accentColor
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            FrostedDropdownMenu(
+                                expanded = showLanguageMenu,
+                                onDismissRequest = { showLanguageMenu = false },
+                                modifier = Modifier.widthIn(min = 260.dp, max = 300.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    languageOptions.forEach { (code, label) ->
+                                        val isSelected = appLanguage == code
+                                        val interactionSource = remember { MutableInteractionSource() }
+                                        val isPressed by interactionSource.collectIsPressedAsState()
+                                        val itemBg = when {
+                                            isSelected -> accentColor.copy(alpha = 0.14f)
+                                            isPressed -> if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.08f)
+                                            else -> Color.Transparent
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(itemBg)
+                                                .clickable(
+                                                    interactionSource = interactionSource,
+                                                    indication = null
+                                                ) {
+                                                    showLanguageMenu = false
+                                                    scope.launch {
+                                                        settingsDataStore.setAppLanguage(code)
+                                                        com.umutk.pulse.extras.lucid.widget.WidgetUpdater.updateAllWidgets(context.applicationContext)
+                                                    }
+                                                }
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isSelected) accentColor else (if (isLight) Color(0xFF111318) else Color.White)
+                                            )
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = accentColor,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -835,6 +993,7 @@ fun SettingsScreen(
                 Surface(
                     shape = cardShape,
                     color = cardBg,
+                    contentColor = cardContentColor,
                     border = null,
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -845,36 +1004,158 @@ fun SettingsScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
-                            text = "Audio & Volume Policy",
+                            text = ls(R.string.lucid_section_audio_volume),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
                             modifier = Modifier.padding(bottom = 12.dp)
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "Vibrate for alarms and timers",
+                                    text = ls(R.string.lucid_setting_alarm_vibration_policy),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Vibrate device while alerts sound",
+                                    text = alarmVibrationPolicy.localizedLabel(),
                                     fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = accentColor
                                 )
                             }
-                            Switch(
-                                checked = vibrateAlarmsAndTimers,
-                                onCheckedChange = { checked ->
-                                    scope.launch { settingsDataStore.setVibrateAlarmsAndTimers(checked) }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isLight) Color(0xFFE4E6EB) else Color(0xFF282830))
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AlarmVibrationPolicy.entries.forEach { policy ->
+                                    val isSelected = alarmVibrationPolicy == policy
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (isSelected) accentColor else Color.Transparent)
+                                            .clickable {
+                                                scope.launch { settingsDataStore.setAlarmVibrationPolicy(policy) }
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = policy.localizedLabel(),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
+                            }
+                        }
+
+                        if (alarmVibrationPolicy == AlarmVibrationPolicy.UNIFIED) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ls(R.string.lucid_setting_vibrate_alerts),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = ls(R.string.lucid_desc_vibrate_alerts),
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = vibrateAlarmsAndTimers,
+                                    onCheckedChange = { checked ->
+                                        scope.launch { settingsDataStore.setVibrateAlarmsAndTimers(checked) }
+                                    }
+                                )
+                            }
+
+                            if (vibrateAlarmsAndTimers) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = ls(R.string.lucid_vibration_pattern),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = alarmVibrationPreset.localizedName(),
+                                            fontSize = 13.sp,
+                                            color = accentColor,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AlarmVibrationPreset.entries.forEach { preset ->
+                                            val isSelected = alarmVibrationPreset == preset
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                                    .clickable {
+                                                        scope.launch { settingsDataStore.setAlarmVibrationPreset(preset) }
+                                                    }
+                                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = preset.localizedName(),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = ls(R.string.lucid_desc_vibration_per_alarm),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -890,22 +1171,26 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Volume policy",
+                                    text = ls(R.string.lucid_setting_volume_policy),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = volumePolicy.label,
+                                    text = volumePolicy.localizedLabel(),
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1
                                 )
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isLight) Color(0xFFE4E6EB) else Color(0xFF282830))
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 VolumePolicy.entries.forEach { policy ->
                                     val isSelected = volumePolicy == policy
@@ -913,7 +1198,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(50))
-                                            .background(if (isSelected) accentColor else if (isLight) Color(0xFFE5E7EB) else Color(0xFF282830))
+                                            .background(if (isSelected) accentColor else Color.Transparent)
                                             .clickable {
                                                 scope.launch { settingsDataStore.setVolumePolicy(policy) }
                                             }
@@ -921,7 +1206,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = if (policy == VolumePolicy.UNIFIED) "Unified" else "Per-alarm",
+                                            text = policy.localizedLabel(),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -942,12 +1227,12 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Unified alarm volume",
+                                    text = ls(R.string.lucid_setting_unified_volume),
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "${(tempVolume * 100).roundToInt()}%",
+                                    text = "${String.format(Locale.US, "%d", (tempVolume * 100).roundToInt())}%",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor
@@ -974,7 +1259,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Final \"Are you awake?\" volume",
+                                text = lt("Final \"Are you awake?\" volume", "Son \"Uyanık mısın?\" sesi"),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1024,13 +1309,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Default alarm sound",
+                                    text = ls(R.string.lucid_default_alarm_sound),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = defaultAlarmRingtoneTitle,
+                                    text = if (defaultAlarmRingtoneTitle == "System default") ls(R.string.lucid_default_ringtone) else defaultAlarmRingtoneTitle,
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1,
@@ -1038,7 +1323,7 @@ fun SettingsScreen(
                                 )
                             }
                             Icon(
-                                imageVector = Icons.Outlined.ChevronRight,
+                                imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1051,6 +1336,7 @@ fun SettingsScreen(
                 Surface(
                     shape = cardShape,
                     color = cardBg,
+                    contentColor = cardContentColor,
                     border = null,
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -1061,7 +1347,7 @@ fun SettingsScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
-                            text = "Alarm Behavior",
+                            text = ls(R.string.lucid_section_alarm_behavior),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
@@ -1075,13 +1361,13 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Snooze duration",
+                                    text = ls(R.string.lucid_setting_snooze_duration),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "$ringingSnoozeMinutes minutes",
+                                    text = ls(R.string.lucid_snooze_duration_mins, ringingSnoozeMinutes),
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1
@@ -1098,7 +1384,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(50))
-                                            .background(if (isSelected) accentColor else if (isLight) Color(0xFFE5E7EB) else Color(0xFF282830))
+                                            .background(if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                             .clickable {
                                                 scope.launch { settingsDataStore.setRingingSnoozeMinutes(min) }
                                             }
@@ -1106,7 +1392,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "${min}m",
+                                            text = ls(R.string.lucid_min_short_x, min),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -1129,13 +1415,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Upcoming alarm notification",
+                                    text = ls(R.string.lucid_upcoming_alarm_notification),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Show pre-alarm heads-up reminder",
+                                    text = ls(R.string.lucid_desc_upcoming_notification),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1160,12 +1446,12 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Lead time",
+                                    text = ls(R.string.lucid_lead_time),
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "$tempUpcomingMinutes min before",
+                                    text = ls(R.string.lucid_lead_time_min_before, tempUpcomingMinutes),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor
@@ -1198,8 +1484,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Alarm task", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                                Text(text = "Solve a sum to stop the alarm", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = lt("Alarm task", "Alarm görevi"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(text = lt("Solve a sum to stop the alarm", "Alarmı susturmak için işlem çöz"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = alarmTaskOn,
@@ -1208,7 +1494,7 @@ fun SettingsScreen(
                         }
                         if (alarmTaskOn) {
                             Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0 to "Easy", 1 to "Medium", 2 to "Hard").forEach { (lv, label) ->
+                                listOf(0 to lt("Easy", "Kolay"), 1 to lt("Medium", "Orta"), 2 to lt("Hard", "Zor")).forEach { (lv, label) ->
                                     Button(
                                         onClick = { scope.launch { settingsDataStore.setAlarmTaskLevel(lv) } },
                                         colors = ButtonDefaults.buttonColors(
@@ -1225,13 +1511,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Are you awake? check",
+                                    text = ls(R.string.lucid_awake_check_title),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Confirm you're awake after dismissing",
+                                    text = ls(R.string.lucid_desc_awake_check),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1256,12 +1542,12 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Check delay",
+                                    text = ls(R.string.lucid_awake_check_delay),
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "$tempAwakeMinutes min",
+                                    text = ls(R.string.lucid_awake_check_delay_min, tempAwakeMinutes),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor
@@ -1286,6 +1572,7 @@ fun SettingsScreen(
                 Surface(
                     shape = cardShape,
                     color = cardBg,
+                    contentColor = cardContentColor,
                     border = null,
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -1296,7 +1583,7 @@ fun SettingsScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
-                            text = "Timer & Stopwatch",
+                            text = ls(R.string.lucid_section_timer_stopwatch),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
@@ -1327,13 +1614,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Timer sound",
+                                    text = ls(R.string.lucid_timer_sound),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = timerRingtoneTitle,
+                                    text = if (timerRingtoneTitle == "Default Timer Sound") lt("Default timer sound", "Varsayılan zamanlayıcı sesi") else timerRingtoneTitle,
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1,
@@ -1348,85 +1635,55 @@ fun SettingsScreen(
                             )
                         }
 
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Timer vibration",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Vibrate when timer completes",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = timerVibrationEnabled,
-                                onCheckedChange = { checked ->
-                                    scope.launch { settingsDataStore.setTimerVibrationEnabled(checked) }
-                                }
-                            )
-                        }
-
-                        if (timerVibrationEnabled) {
+                        if (timerSoundEnabled) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 12.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
 
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Vibration pattern",
+                                        text = ls(R.string.lucid_setting_timer_volume_policy),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = timerVibrationPattern.label,
+                                        text = timerVolumePolicy.localizedLabel(),
                                         fontSize = 13.sp,
                                         color = accentColor,
                                         maxLines = 1
                                     )
                                 }
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isLight) Color(0xFFE4E6EB) else Color(0xFF282830))
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    TimerVibrationPattern.entries.forEach { pattern ->
-                                        val isSelected = timerVibrationPattern == pattern
+                                    TimerVolumePolicy.entries.forEach { policy ->
+                                        val isSelected = timerVolumePolicy == policy
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(50))
-                                                .background(if (isSelected) accentColor else if (isLight) Color(0xFFE5E7EB) else Color(0xFF282830))
+                                                .background(if (isSelected) accentColor else Color.Transparent)
                                                 .clickable {
-                                                    scope.launch { settingsDataStore.setTimerVibrationPattern(pattern) }
+                                                    scope.launch { settingsDataStore.setTimerVolumePolicy(policy) }
                                                 }
                                                 .padding(vertical = 10.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = pattern.label.substringBefore(" "),
+                                                text = policy.localizedLabel(),
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -1436,6 +1693,193 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+
+                            if (timerVolumePolicy == TimerVolumePolicy.UNIFIED) {
+                                var tempTimerVolume by remember { mutableFloatStateOf(timerUnifiedVolume) }
+                                LaunchedEffect(timerUnifiedVolume) { tempTimerVolume = timerUnifiedVolume }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = ls(R.string.lucid_setting_timer_unified_volume),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${String.format(Locale.US, "%d", (tempTimerVolume * 100).roundToInt())}%",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor
+                                    )
+                                }
+                                Slider(
+                                    value = tempTimerVolume,
+                                    onValueChange = { tempTimerVolume = it },
+                                    onValueChangeFinished = {
+                                        scope.launch { settingsDataStore.setTimerUnifiedVolume(tempTimerVolume) }
+                                    },
+                                    valueRange = 0f..1f,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        )
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = ls(R.string.lucid_setting_timer_vibration_policy),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = timerVibrationPolicy.localizedLabel(),
+                                    fontSize = 13.sp,
+                                    color = accentColor
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isLight) Color(0xFFE4E6EB) else Color(0xFF282830))
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                TimerVibrationPolicy.entries.forEach { policy ->
+                                    val isSelected = timerVibrationPolicy == policy
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (isSelected) accentColor else Color.Transparent)
+                                            .clickable {
+                                                scope.launch { settingsDataStore.setTimerVibrationPolicy(policy) }
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = policy.localizedLabel(),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (timerVibrationPolicy == TimerVibrationPolicy.UNIFIED) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ls(R.string.lucid_timer_vibration),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = ls(R.string.lucid_desc_timer_vibration),
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = timerVibrationEnabled,
+                                    onCheckedChange = { checked ->
+                                        scope.launch { settingsDataStore.setTimerVibrationEnabled(checked) }
+                                    }
+                                )
+                            }
+
+                            if (timerVibrationEnabled) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = ls(R.string.lucid_vibration_pattern),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = timerVibrationPattern.localizedName(),
+                                            fontSize = 13.sp,
+                                            color = accentColor,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        TimerVibrationPattern.entries.forEach { pattern ->
+                                            val isSelected = timerVibrationPattern == pattern
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                                    .clickable {
+                                                        scope.launch { settingsDataStore.setTimerVibrationPattern(pattern) }
+                                                    }
+                                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = pattern.localizedName(),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = ls(R.string.lucid_desc_vibration_per_timer),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -1445,6 +1889,7 @@ fun SettingsScreen(
                 Surface(
                     shape = cardShape,
                     color = cardBg,
+                    contentColor = cardContentColor,
                     border = null,
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -1455,7 +1900,7 @@ fun SettingsScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
-                            text = "Data & Storage",
+                            text = ls(R.string.lucid_section_data_storage),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
@@ -1474,19 +1919,19 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Backup & restore",
+                                        text = ls(R.string.lucid_setting_backup_restore),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Export or restore clock data",
+                                        text = ls(R.string.lucid_desc_backup_restore),
                                         fontSize = 13.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Icon(
-                                    imageVector = Icons.Outlined.ChevronRight,
+                                    imageVector = Icons.Rounded.ChevronRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1524,14 +1969,14 @@ fun SettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.FileUpload,
+                                            imageVector = Icons.Rounded.FileUpload,
                                             contentDescription = null,
                                             tint = if (hasSelection) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
-                                            text = "Export Backup (.json)",
+                                            text = ls(R.string.lucid_btn_export_backup),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = if (hasSelection) (if (isLight) Color(0xFF111318) else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1562,14 +2007,14 @@ fun SettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.FileDownload,
+                                            imageVector = Icons.Rounded.FileDownload,
                                             contentDescription = null,
                                             tint = if (hasSelection) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
-                                            text = "Import Backup (.json)",
+                                            text = ls(R.string.lucid_btn_import_backup),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = if (hasSelection) (if (isLight) Color(0xFF111318) else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1582,7 +2027,7 @@ fun SettingsScreen(
                                     )
 
                                     Text(
-                                        text = "Include in backup / restore:",
+                                        text = ls(R.string.lucid_desc_include_backup),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1594,7 +2039,7 @@ fun SettingsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         CompactBackupPill(
-                                            label = "Settings",
+                                            label = ls(R.string.lucid_chip_settings),
                                             checked = backupSettings,
                                             onToggle = { backupSettings = !backupSettings },
                                             accentColor = accentColor,
@@ -1602,7 +2047,7 @@ fun SettingsScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         CompactBackupPill(
-                                            label = "Alarms",
+                                            label = ls(R.string.lucid_tab_alarms),
                                             checked = backupAlarms,
                                             onToggle = { backupAlarms = !backupAlarms },
                                             accentColor = accentColor,
@@ -1616,7 +2061,7 @@ fun SettingsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         CompactBackupPill(
-                                            label = "World Clock",
+                                            label = ls(R.string.lucid_tab_world_clock),
                                             checked = backupWorldClock,
                                             onToggle = { backupWorldClock = !backupWorldClock },
                                             accentColor = accentColor,
@@ -1624,7 +2069,7 @@ fun SettingsScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         CompactBackupPill(
-                                            label = "Recycle Bin",
+                                            label = ls(R.string.lucid_recycle_bin),
                                             checked = backupRecycleBin,
                                             onToggle = { backupRecycleBin = !backupRecycleBin },
                                             accentColor = accentColor,
@@ -1642,21 +2087,19 @@ fun SettingsScreen(
 
         AnimatedVisibility(
             visible = showScrollToTop,
-            enter = fadeIn(animationSpec = tween(150)) + scaleIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(150)) + scaleOut(animationSpec = tween(150)),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 96.dp)
                 .zIndex(5f)
         ) {
             Surface(
                 onClick = {
                     scope.launch {
                         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) return@launch
-                        if (listState.firstVisibleItemIndex > 6) {
-                            listState.scrollToItem(6)
-                        }
-                        listState.animateScrollToItem(0, 0)
+                        listState.animateScrollToItem(0)
                     }
                 },
                 shape = CircleShape,
@@ -1668,8 +2111,8 @@ fun SettingsScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Back to top",
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = ls(R.string.lucid_action_back_to_top),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -1703,6 +2146,7 @@ private fun FrostedDropdownMenu(
     if (!expanded) return
 
     val menuShape = RoundedCornerShape(20.dp)
+    val layoutDir = LocalLayoutDirection.current
 
     DropdownMenu(
         expanded = expanded,
@@ -1715,35 +2159,37 @@ private fun FrostedDropdownMenu(
         shadowElevation = 8.dp,
         border = null
     ) {
-        val view = LocalView.current
-        SideEffect {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                var current: ViewParent? = view.parent
-                while (current != null) {
-                    if (current is View) {
-                        val lp = current.layoutParams
-                        if (lp is WindowManager.LayoutParams) {
-                            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                            lp.blurBehindRadius = 60
-                            val wm = current.context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                            wm?.updateViewLayout(current, lp)
-                            break
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+            val view = LocalView.current
+            SideEffect {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    var current: ViewParent? = view.parent
+                    while (current != null) {
+                        if (current is View) {
+                            val lp = current.layoutParams
+                            if (lp is WindowManager.LayoutParams) {
+                                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                                lp.blurBehindRadius = 60
+                                val wm = current.context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                                wm?.updateViewLayout(current, lp)
+                                break
+                            }
                         }
+                        current = current.parent
                     }
-                    current = current.parent
                 }
             }
-        }
 
-        FrostedBlurBox(
-            modifier = Modifier.fillMaxWidth().then(if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Modifier.border(1.dp, Color.White.copy(alpha = .16f), menuShape) else Modifier),
-            shape = menuShape,
-            tintColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.Black else null
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp)
+            FrostedBlurBox(
+                modifier = Modifier.fillMaxWidth().then(if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Modifier.border(1.dp, Color.White.copy(alpha = .16f), menuShape) else Modifier),
+                shape = menuShape,
+                tintColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.Black else null
             ) {
-                content()
+                Column(
+                    modifier = Modifier.padding(14.dp)
+                ) {
+                    content()
+                }
             }
         }
     }
@@ -1761,7 +2207,7 @@ private fun CompactBackupPill(
     val pillBg = if (checked) {
         accentColor.copy(alpha = 0.16f)
     } else {
-        if (isLight) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f)
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
     val contentColor = if (checked) {
         accentColor
@@ -1780,7 +2226,7 @@ private fun CompactBackupPill(
     ) {
         if (checked) {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = Icons.Rounded.Check,
                 contentDescription = null,
                 tint = accentColor,
                 modifier = Modifier.size(16.dp)

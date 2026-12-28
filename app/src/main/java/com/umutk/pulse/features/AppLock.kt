@@ -112,6 +112,7 @@ object AppLock {
     var useBio by mutableStateOf(true)            // fingerprint first, the secret as fallback
     var lockBubbles by mutableStateOf(false)      // a chat bubble (a small floating window of a locked app) asks for the lock only when this is on; off by default
     var fast by mutableStateOf(true)              // fast mode: root/Shizuku event-log watcher (used only when one of them is available)
+    var black by mutableStateOf(true)             // Android 14+: a locked app turns black in recents and while it closes (applock/BlackCover.kt)
     @Volatile var fails = 0                       // wrong tries in a row
     @Volatile var lockedUntil = 0L                // no tries before this time (every fifth wrong try)
     private var secret: String? = null            // "iterations:saltB64:hashB64"
@@ -129,6 +130,7 @@ object AppLock {
         secretKind = p.getString("kind", "pin") ?: "pin"
         useBio = p.getBoolean("bio", true)
         fast = p.getBoolean("fast", true)
+        black = p.getBoolean("black", true)
         lockBubbles = p.getBoolean("lockBubbles", false)
         secret = p.getString("secret", null)
         hasSecret = secret != null
@@ -136,7 +138,7 @@ object AppLock {
 
     fun save(c: Context) {
         sp(c).edit().putStringSet("locked", HashSet(locked)).putInt("grace2", graceMin).putString("look", look)
-            .putInt("blur", blurDp).putInt("tint", tintA).putString("kind", secretKind).putString("secret", secret).putBoolean("bio", useBio).putBoolean("fast", fast).putBoolean("lockBubbles", lockBubbles).apply()
+            .putInt("blur", blurDp).putInt("tint", tintA).putString("kind", secretKind).putString("secret", secret).putBoolean("bio", useBio).putBoolean("fast", fast).putBoolean("black", black).putBoolean("lockBubbles", lockBubbles).apply()
         rev++
     }
 
@@ -153,6 +155,8 @@ object AppLock {
     fun setBio(c: Context, on: Boolean) { useBio = on; save(c) }
 
     fun setFast(c: Context, on: Boolean) { fast = on; save(c) }
+
+    fun setBlack(c: Context, on: Boolean) { black = on; save(c) }
 
     fun setLockBubbles(c: Context, on: Boolean) { lockBubbles = on; save(c) }
 
@@ -389,6 +393,14 @@ fun AppLockPage() {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Fast mode (root/Shizuku)", "Hızlı mod (root/Shizuku)"), color = t.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     PSwitch(AppLock.fast, { AppLock.setFast(ctx, it) })
+                }
+            }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 34) item {
+            PCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Black in recent apps", "Son uygulamalarda siyah"), color = t.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    PSwitch(AppLock.black, { AppLock.setBlack(ctx, it) })
                 }
             }
         }

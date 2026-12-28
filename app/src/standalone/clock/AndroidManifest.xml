@@ -570,6 +570,7 @@
         <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ytx.YtxDownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.NavKeepService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
@@ -711,7 +712,6 @@
         <receiver android:name="com.umutk.pulse.extras.punk.RecentWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.RecentMaterialWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ytx.YtxDownloadReceiver" tools:node="remove" />
-        <service android:name="com.umutk.pulse.extras.ytx.YtxDownloadService" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.UsageWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.BatteryWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.StorageWidget" tools:node="remove" />

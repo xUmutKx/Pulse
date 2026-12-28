@@ -81,6 +81,7 @@
         <activity android:name="com.umutk.pulse.extras.ytx.YtxActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.lucid.MainActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.lucid.AlarmRingingActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.lucid.widget.ClockWidgetSettingsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.widgets.WidgetConfigActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.stickynote.StickyQuickActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.stickynote.StickyNoteActivity" tools:node="remove" />
@@ -571,10 +572,21 @@
         <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ytx.YtxDownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.AlarmAudioService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.TimerService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.StopwatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot1Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot2Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot3Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot4Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot5Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot6Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot7Service" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.widget.NextAlarmRemoteViewsService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.widget.StopwatchLapsRemoteViewsService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lucid.widget.WorldClockRemoteViewsService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.NavKeepService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
@@ -715,11 +727,15 @@
         <receiver android:name="com.umutk.pulse.extras.punk.RecentWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.RecentMaterialWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ytx.YtxDownloadReceiver" tools:node="remove" />
-        <service android:name="com.umutk.pulse.extras.ytx.YtxDownloadService" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.AlarmReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.AwakeCheckReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.NowBarActionReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.BootReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.NextAlarmWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.TimerWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.StopwatchWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.WorldClockWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.ClockWidgetProvider" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.UsageWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.BatteryWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.StorageWidget" tools:node="remove" />

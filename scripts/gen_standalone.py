@@ -201,8 +201,8 @@ def others(i, already):
             out += f'        <{tag} android:name="{n}" tools:node="remove" />\n'
             continue
         if o is None or n in already: continue
-        # the Widgets app keeps the widgets that belong to other apps too (weather, photo, contacts, voice, clock, health); not the players', which need their player
-        if i == "widgets" and o in ("weather", "photos", "contacts", "voice", "clock", "health") and ("Widget" in n.split(".")[-1] or n.startswith("com.umutk.pulse.widgets.")): continue
+        # the Widgets app keeps the widgets that belong to other apps too (weather, photo, contacts, voice, clock, health); not the players', which need their player, nor Lucid's, which start the clock's own services and pages
+        if i == "widgets" and o in ("weather", "photos", "contacts", "voice", "clock", "health") and ("Widget" in n.split(".")[-1] or n.startswith("com.umutk.pulse.widgets.")) and not n.startswith("com.umutk.pulse.extras.lucid."): continue
         # Pulse Core keeps no app of its own; an app keeps its own components; the launcher app keeps its own folder
         if i == "core" or o != i:
             out += f'        <{tag} android:name="{n}" tools:node="remove" />\n'

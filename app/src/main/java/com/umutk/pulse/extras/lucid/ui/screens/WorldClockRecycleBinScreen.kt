@@ -3,15 +3,10 @@ package com.umutk.pulse.extras.lucid.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,20 +29,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.RestoreFromTrash
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.umutk.pulse.extras.lucid.ui.components.SelectionBarContainer
+import com.umutk.pulse.extras.lucid.ui.components.SelectionIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.umutk.pulse.R
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -58,17 +56,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalContext
 import com.umutk.pulse.extras.lucid.ui.amPmSuffix
+import com.umutk.pulse.extras.lucid.ui.WorldClockLocalization
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import com.umutk.pulse.extras.lucid.ui.components.FrostedBlurBox
 import com.umutk.pulse.extras.lucid.ui.components.SelectionCheckbox
 import com.umutk.pulse.extras.lucid.ui.components.edgeFadeMask
@@ -78,6 +78,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import com.umutk.pulse.extras.lucid.util.ls
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -155,8 +156,8 @@ fun WorldClockRecycleBinScreen(
                         )
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = ls(R.string.lucid_action_back),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
@@ -193,7 +194,7 @@ fun WorldClockRecycleBinScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Recycle bin is empty",
+                            text = ls(R.string.lucid_recycle_bin_empty),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -266,8 +267,8 @@ fun WorldClockRecycleBinScreen(
 
         AnimatedVisibility(
             visible = showScrollToTop && !selectionMode,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -285,8 +286,8 @@ fun WorldClockRecycleBinScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Back to top",
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = ls(R.string.lucid_action_back_to_top),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -295,23 +296,28 @@ fun WorldClockRecycleBinScreen(
     }
 
     if (showDeleteAllDialog) {
+        val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+        val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
         AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("Delete all cities?") },
+            containerColor = dialogBg,
+            titleContentColor = dialogContentColor,
+            textContentColor = dialogContentColor,
+            title = { Text(ls(R.string.lucid_dialog_delete_all_cities)) },
             text = {
-                Text("Permanently delete all ${trashed.size} trashed cities? This cannot be undone.")
+                Text(ls(R.string.lucid_dialog_delete_all_cities_msg, trashed.size))
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.emptyTrash()
                     showDeleteAllDialog = false
                 }) {
-                    Text("Delete all", color = MaterialTheme.colorScheme.error)
+                    Text(ls(R.string.lucid_action_delete_all))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteAllDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteAllDialog = false }) { Text(ls(R.string.lucid_action_cancel)) }
             }
         )
     }
@@ -335,8 +341,8 @@ private fun WorldClockBinHeader(
             modifier = Modifier.size(40.dp)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back",
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = ls(R.string.lucid_action_back),
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(24.dp)
             )
@@ -344,16 +350,16 @@ private fun WorldClockBinHeader(
         Spacer(modifier = Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Recycle Bin",
+                text = ls(R.string.lucid_recycle_bin),
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             Text(
                 text = if (selectionCount != null) {
-                    "$selectionCount selected"
+                    ls(R.string.lucid_count_selected, selectionCount)
                 } else {
-                    "$itemCount item" + if (itemCount == 1) "" else "s"
+                    ls(R.string.lucid_count_items, itemCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -375,6 +381,7 @@ private fun TrashedWorldClockCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val zone = remember(zoneId) { runCatching { ZoneId.of(zoneId) }.getOrNull() }
     val now = remember(zone, nowMillis) {
         zone?.let { Instant.ofEpochMilli(nowMillis).atZone(it) }
@@ -386,31 +393,12 @@ private fun TrashedWorldClockCard(
     val mutedColor = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     val localZone = remember { ZoneId.systemDefault() }
-    val subtitleText = remember(now, nowMillis) {
-        if (now == null) ""
-        else {
-            val targetOffsetSec = now.offset.totalSeconds
-            val localOffsetSec = localZone.rules.getOffset(Instant.ofEpochMilli(nowMillis)).totalSeconds
-            val diffSec = targetOffsetSec - localOffsetSec
-            val diffHours = diffSec / 3600
-            val diffMinutes = (kotlin.math.abs(diffSec) % 3600) / 60
-            val offsetSign = if (diffSec >= 0) "+" else "-"
-            val diffText = if (diffMinutes > 0) {
-                "$offsetSign${kotlin.math.abs(diffHours)}h ${diffMinutes}m"
-            } else if (diffHours == 0) {
-                "0 hrs"
-            } else {
-                "$offsetSign${kotlin.math.abs(diffHours)} hrs"
-            }
-            val localDate = Instant.ofEpochMilli(nowMillis).atZone(localZone).toLocalDate()
-            val targetDate = now.toLocalDate()
-            val dayText = when {
-                targetDate.isEqual(localDate) -> "Today"
-                targetDate.isAfter(localDate) -> "Tomorrow"
-                else -> "Yesterday"
-            }
-            "$dayText, $diffText"
-        }
+    val cityName = remember(zoneId, context) {
+        WorldClockLocalization.getLocalizedCity(zoneId, context)
+    }
+    val subtitleText = remember(now, nowMillis, context) {
+        if (now == null || zone == null) ""
+        else WorldClockLocalization.formatWorldClockSubtitle(nowMillis, zone, localZone, context)
     }
 
     FrostedBlurBox(
@@ -434,7 +422,7 @@ private fun TrashedWorldClockCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = clockCityName(zoneId),
+                    text = cityName,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = textColor,
@@ -464,7 +452,7 @@ private fun TrashedWorldClockCard(
                     if (!is24Hour && now != null) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = amPmSuffix(now.hour, is24Hour),
+                            text = amPmSuffix(now.hour, is24Hour, context),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = textColor,
@@ -486,7 +474,7 @@ private fun TrashedWorldClockCard(
 }
 
 private fun clockCityName(zoneId: String): String =
-    zoneId.substringAfter("/").substringAfterLast("/").replace("_", " ")
+    WorldClockLocalization.rawCityName(zoneId)
 
 @Composable
 private fun WorldClockBinBottomBar(
@@ -502,105 +490,76 @@ private fun WorldClockBinBottomBar(
     modifier: Modifier = Modifier
 ) {
     val lightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    Surface(
-        border = null,
+    SelectionBarContainer(
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        color = if (lightMode) {
-            Color(0xFFFFFFFF)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        contentColor = MaterialTheme.colorScheme.primary,
-        shape = RoundedCornerShape(999.dp),
-        tonalElevation = 0.dp,
-        shadowElevation = 8.dp
+            .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (selectionMode) {
-                WorldClockBinBarAction(
-                    icon = Icons.Outlined.SelectAll,
-                    label = if (allSelected) "Deselect" else "Select all",
-                    enabled = hasEntries,
-                    onClick = onSelectAllToggle
-                )
-                WorldClockBinBarAction(
-                    icon = Icons.Filled.RestoreFromTrash,
-                    label = "Restore",
-                    enabled = selectedCount > 0,
-                    onClick = onRestore
-                )
-                WorldClockBinBarAction(
-                    icon = Icons.Filled.Delete,
-                    label = "Delete",
-                    enabled = selectedCount > 0,
-                    onClick = onDelete
-                )
-                WorldClockBinBarAction(
-                    icon = Icons.Outlined.Close,
-                    label = "Cancel",
-                    enabled = true,
-                    onClick = onCancel
-                )
+        Surface(
+            border = null,
+            color = if (lightMode) {
+                Color(0xFFFFFFFF)
             } else {
-                WorldClockBinBarAction(
-                    icon = Icons.Outlined.SelectAll,
-                    label = "Select",
-                    enabled = hasEntries,
-                    onClick = onSelect
-                )
-                WorldClockBinBarAction(
-                    icon = Icons.Filled.RestoreFromTrash,
-                    label = "Restore all",
-                    enabled = hasEntries,
-                    onClick = onRestore
-                )
-                WorldClockBinBarAction(
-                    icon = Icons.Filled.Delete,
-                    label = "Delete all",
-                    enabled = hasEntries,
-                    onClick = onDelete
-                )
+                Color(0xFF2C2D35)
+            },
+            contentColor = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(999.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(52.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                if (selectionMode) {
+                    SelectionIconButton(
+                        icon = Icons.Rounded.SelectAll,
+                        label = if (allSelected) ls(R.string.lucid_action_deselect) else ls(R.string.lucid_action_select_all),
+                        enabled = hasEntries,
+                        onClick = onSelectAllToggle
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.RestoreFromTrash,
+                        label = ls(R.string.lucid_action_restore),
+                        enabled = selectedCount > 0,
+                        onClick = onRestore
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.Delete,
+                        label = ls(R.string.lucid_action_delete),
+                        enabled = selectedCount > 0,
+                        onClick = onDelete
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.Close,
+                        label = ls(R.string.lucid_action_cancel),
+                        enabled = true,
+                        onClick = onCancel
+                    )
+                } else {
+                    SelectionIconButton(
+                        icon = Icons.Rounded.SelectAll,
+                        label = ls(R.string.lucid_action_select),
+                        enabled = hasEntries,
+                        onClick = onSelect
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.RestoreFromTrash,
+                        label = ls(R.string.lucid_action_restore_all),
+                        enabled = hasEntries,
+                        onClick = onRestore
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.Delete,
+                        label = ls(R.string.lucid_action_delete_all),
+                        enabled = hasEntries,
+                        onClick = onDelete
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun WorldClockBinBarAction(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.35f)
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(20.dp),
-            tint = tint
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
