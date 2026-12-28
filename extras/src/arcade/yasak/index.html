@@ -75,5 +75,6 @@ function solo(){alone={sec:90,pts:0};left=90;$('main').dataset.p='';back('#8a3fd
   ask();clock(()=>{const p=alone.pts,b=p>keep.best;if(b)keep.best=p;save();$('main').innerHTML='<div class="sc">'+p+'</div><div class="tm">'+(b?t('New best','Yeni rekor'):t('Best ','Rekor ')+keep.best)+'</div>';$('bar').innerHTML=btn('home','w',ic('home',24))+btn('go','g',ic('play',26)+t('Again','Yeniden'));on($('bar'),{home,go:solo})})}
 home();
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

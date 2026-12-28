@@ -108,7 +108,7 @@ function Night(){
     const up=e=>{e.preventDefault();const tea=o.tea;if(!tea||!tea.hold)return;tea.hold=false;const d=Math.abs(tea.v-T.v);if(tea.v<.12)return;endTea(clamp(1-Math.max(0,d-.05)*3,.1,1))};
     b.addEventListener('pointerdown',e=>{e.preventDefault();if(o.tea){o.tea.hold=true;b.setPointerCapture(e.pointerId)}});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}
   function endTea(q){const tea=o.tea;if(!tea)return;o.tea=null;veil.hidden=true;veil.innerHTML='';const p=tea.p;if(p.state!=='drink'||!p.drink)return;p.drink.made=1;p.drink.q=q;p.drink.col=TEA[p.drink.lvl].k;me.tray.push({party:p,drink:p.drink})}
-  o.endTea=endTea;o.showTea=()=>{if(o.tea){teaUI();veil.querySelector('.cup i').style.height=(o.tea.v*100)+'%'}};
+  o.marks=()=>marks;o.endTea=endTea;o.showTea=()=>{if(o.tea){teaUI();veil.querySelector('.cup i').style.height=(o.tea.v*100)+'%'}};
   /* Halil's own list of things to do, in the order tapped */
   function order(job){if(o.over||o.tea)return;if(me.q.length<6&&!me.q.some(j=>j.kind===job.kind&&j.tb===job.tb))me.q.push(job);A.play('tap')}
   const goTable=tb=>order({kind:'table',tb,spots:around(tb)}),goCounter=()=>order({kind:'counter',spots:counterSpots}),goSamo=()=>order({kind:'samo',spots:samoSpots});
