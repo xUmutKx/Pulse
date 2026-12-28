@@ -4,16 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
@@ -40,21 +33,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.SelectAll
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
+import com.umutk.pulse.R
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -83,11 +77,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
@@ -102,41 +96,42 @@ import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.data.prefs.WorldClockSortMode
 import com.umutk.pulse.extras.lucid.ui.components.AppDropdownMenu
 import com.umutk.pulse.extras.lucid.ui.components.AppMenuItem
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarExitTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import com.umutk.pulse.extras.lucid.ui.components.FrostedBlurBox
-import com.umutk.pulse.extras.lucid.ui.components.edgeFadeMask
+import com.umutk.pulse.extras.lucid.ui.components.SelectionBarContainer
 import com.umutk.pulse.extras.lucid.ui.components.SelectionCheckbox
+import com.umutk.pulse.extras.lucid.ui.components.SelectionIconButton
+import com.umutk.pulse.extras.lucid.ui.components.edgeFadeMask
 import com.umutk.pulse.extras.lucid.ui.viewmodel.WorldClockViewModel
 import com.umutk.pulse.extras.lucid.ui.amPmSuffix
 import com.umutk.pulse.extras.lucid.ui.formatHourMinute
-import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
+import com.umutk.pulse.extras.lucid.ui.theme.onAccentFabIconColor
+import com.umutk.pulse.extras.lucid.ui.WorldClockLocalization
+import com.umutk.pulse.extras.lucid.ui.WorldCity
+import android.content.Context
+import java.text.Collator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import com.umutk.pulse.extras.lucid.util.ls
 
-data class WorldCity(
-    val zoneId: String,
-    val city: String,
-    val region: String
-)
-
-private fun buildWorldCities(): List<WorldCity> =
-    ZoneId.getAvailableZoneIds()
-        .filter { it.contains("/") }
-        .map { zoneId ->
-            WorldCity(
-                zoneId = zoneId,
-                city = zoneCityName(zoneId),
-                region = zoneId.substringBefore("/").replace("_", " ")
-            )
-        }
-        .distinctBy { it.zoneId }
-        .sortedBy { it.city.lowercase(Locale.getDefault()) }
+private fun buildWorldCities(context: Context): List<WorldCity> {
+    val collator = Collator.getInstance(WorldClockLocalization.resolveLocale(context))
+    return ZoneId.getAvailableZoneIds()
+        .filter { WorldClockLocalization.isValidCityZone(it) }
+        .map { zoneId -> WorldClockLocalization.createWorldCity(zoneId, context) }
+        .distinctBy { "${it.city.lowercase(Locale.ROOT)}__${it.country.lowercase(Locale.ROOT)}" }
+        .sortedWith { a, b -> collator.compare(a.city, b.city) }
+}
 
 private fun zoneCityName(zoneId: String): String =
-    zoneId.substringAfter("/").substringAfterLast("/").replace("_", " ")
+    WorldClockLocalization.rawCityName(zoneId)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -177,15 +172,27 @@ fun WorldClockScreen(
 
     LaunchedEffect(selectionActive) { onSelectionModeChange(selectionActive) }
 
+    val context = LocalContext.current
     val validZones = remember(savedZones) { savedZones.filter { it.contains("/") } }
-    val displayZones = remember(savedZones, sortMode) {
+    val displayZones = remember(savedZones, sortMode, context) {
+        val collator = Collator.getInstance(WorldClockLocalization.resolveLocale(context))
         when (sortMode) {
             WorldClockSortMode.CITY_AZ -> savedZones
                 .filter { it.contains("/") }
-                .sortedBy { zoneCityName(it).lowercase(Locale.getDefault()) }
+                .sortedWith { a, b ->
+                    collator.compare(
+                        WorldClockLocalization.getLocalizedCity(a, context),
+                        WorldClockLocalization.getLocalizedCity(b, context)
+                    )
+                }
             WorldClockSortMode.CITY_ZA -> savedZones
                 .filter { it.contains("/") }
-                .sortedByDescending { zoneCityName(it).lowercase(Locale.getDefault()) }
+                .sortedWith { a, b ->
+                    collator.compare(
+                        WorldClockLocalization.getLocalizedCity(b, context),
+                        WorldClockLocalization.getLocalizedCity(a, context)
+                    )
+                }
             WorldClockSortMode.CUSTOM -> savedZones.filter { it.contains("/") }
         }
     }
@@ -279,17 +286,18 @@ fun WorldClockScreen(
     val localZonedDateTime = remember(nowMillis) { Instant.ofEpochMilli(nowMillis).atZone(localZone) }
     val heroTimeText = remember(localZonedDateTime, timeFormat) {
         if (timeFormat.is24Hour) {
-            String.format(Locale.getDefault(), "%02d:%02d:%02d", localZonedDateTime.hour, localZonedDateTime.minute, localZonedDateTime.second)
+            String.format(Locale.US, "%02d:%02d:%02d", localZonedDateTime.hour, localZonedDateTime.minute, localZonedDateTime.second)
         } else {
             val h = if (localZonedDateTime.hour % 12 == 0) 12 else localZonedDateTime.hour % 12
-            String.format(Locale.getDefault(), "%d:%02d:%02d", h, localZonedDateTime.minute, localZonedDateTime.second)
+            String.format(Locale.US, "%d:%02d:%02d", h, localZonedDateTime.minute, localZonedDateTime.second)
         }
     }
-    val heroAmPm = remember(localZonedDateTime, timeFormat) {
-        if (timeFormat.is24Hour) "" else if (localZonedDateTime.hour < 12) "am" else "pm"
+    val heroAmPm = remember(localZonedDateTime, timeFormat, context) {
+        amPmSuffix(localZonedDateTime.hour, timeFormat.is24Hour, context)
     }
-    val heroTzName = remember(localZone) {
-        localZone.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+    val heroTzName = remember(localZone, context) {
+        val loc = WorldClockLocalization.resolveLocale(context)
+        localZone.getDisplayName(java.time.format.TextStyle.FULL, loc)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -343,13 +351,13 @@ fun WorldClockScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "No cities added",
+                                text = ls(R.string.lucid_no_cities_added),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Add time zones to see them here",
+                                text = ls(R.string.lucid_add_time_zones_desc),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -499,13 +507,13 @@ fun WorldClockScreen(
 
         AnimatedVisibility(
             visible = selectionActive,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = FloatingBarEnterTransition,
+            exit = FloatingBarExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(2f)
-                .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
             WorldClockSelectionBar(
                 selectedCount = selectedZones.size,
                 allSelected = renderZones.isNotEmpty() &&
@@ -528,12 +536,13 @@ fun WorldClockScreen(
                     selectedZones = emptySet()
                 }
             )
+            }
         }
 
         AnimatedVisibility(
             visible = !selectionActive && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -543,17 +552,16 @@ fun WorldClockScreen(
             val accentColor = MaterialTheme.colorScheme.primary
             SmallFloatingActionButton(
                 onClick = {
-                    if (!fabInteractive) return@SmallFloatingActionButton
                     showAddDialog = true
                 },
                 containerColor = accentColor,
-                contentColor = onColorFor(accentColor),
+                contentColor = onAccentFabIconColor(accentColor),
                 shape = CircleShape,
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "Add city",
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = ls(R.string.lucid_add_city),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -561,8 +569,8 @@ fun WorldClockScreen(
 
         AnimatedVisibility(
             visible = showScrollToTop && !selectionActive && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -574,10 +582,7 @@ fun WorldClockScreen(
                 onClick = {
                     scope.launch {
                         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) return@launch
-                        if (listState.firstVisibleItemIndex > 6) {
-                            listState.scrollToItem(6)
-                        }
-                        listState.animateScrollToItem(0, 0)
+                        listState.animateScrollToItem(0)
                     }
                 },
                 shape = CircleShape,
@@ -589,8 +594,8 @@ fun WorldClockScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Back to top",
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = ls(R.string.lucid_action_back_to_top),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -599,8 +604,8 @@ fun WorldClockScreen(
 
         AnimatedVisibility(
             visible = !selectionActive && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
@@ -609,30 +614,34 @@ fun WorldClockScreen(
         ) {
             val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
             Box {
-                SmallFloatingActionButton(
+                Surface(
                     onClick = {
-                        if (!fabInteractive) return@SmallFloatingActionButton
                         showOverflowMenu = true
                     },
-                    containerColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
+                    color = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
                     contentColor = if (isLight) Color(0xFF1E1E1E) else Color.White,
                     shape = CircleShape,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 6.dp,
+                    border = null,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "More options",
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = ls(R.string.lucid_action_more_options),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
                 AppDropdownMenu(
                     expanded = showOverflowMenu,
                     onDismissRequest = { showOverflowMenu = false },
                     items = listOf(
-                        AppMenuItem("Select", Icons.Outlined.Checklist) { selectionActive = true },
-                        AppMenuItem("Sort", Icons.AutoMirrored.Outlined.Sort) { showSortDialog = true },
-                        AppMenuItem("Recycle Bin", Icons.Outlined.DeleteOutline) { onOpenRecycleBin() },
-                        AppMenuItem("Settings", Icons.Outlined.Settings) { onOpenSettings() }
+                        AppMenuItem(ls(R.string.lucid_action_select), Icons.Rounded.Checklist) { selectionActive = true },
+                        AppMenuItem(ls(R.string.lucid_action_sort), Icons.AutoMirrored.Rounded.Sort) { showSortDialog = true },
+                        AppMenuItem(ls(R.string.lucid_recycle_bin), Icons.Rounded.DeleteOutline) { onOpenRecycleBin() },
+                        AppMenuItem(ls(R.string.lucid_clock_settings), Icons.Rounded.Settings) { onOpenSettings() }
                     )
                 )
             }
@@ -677,13 +686,23 @@ private fun WorldClockSortDialog(
     onDismiss: () -> Unit,
     onSelect: (WorldClockSortMode) -> Unit
 ) {
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
     AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
-        title = { Text("Sort cities by") },
+        containerColor = dialogBg,
+        titleContentColor = dialogContentColor,
+        textContentColor = dialogContentColor,
+        title = { Text(ls(R.string.lucid_sort_cities_by)) },
         text = {
             Column {
                 WorldClockSortMode.entries.forEach { mode ->
+                    val modeLabel = when (mode) {
+                        WorldClockSortMode.CUSTOM -> ls(R.string.lucid_sort_custom)
+                        WorldClockSortMode.CITY_AZ -> ls(R.string.lucid_sort_city_az)
+                        WorldClockSortMode.CITY_ZA -> ls(R.string.lucid_sort_city_za)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -695,7 +714,7 @@ private fun WorldClockSortDialog(
                             onClick = { onSelect(mode) }
                         )
                         Text(
-                            text = mode.label,
+                            text = modeLabel,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
@@ -705,7 +724,7 @@ private fun WorldClockSortDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_close)) }
         }
     )
 }
@@ -718,101 +737,75 @@ private fun WorldClockSelectionBar(
     onSelectAllToggle: () -> Unit,
     onRemove: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    SelectionBarContainer(
+        tooltipOffsetY = (-116).dp
     ) {
-        val lightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
-
-        Surface(
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(999.dp),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.padding(start = 18.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            val lightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(999.dp),
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp
             ) {
-                Text(
-                    text = "$selectedCount selected",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                TextButton(onClick = onClose) {
+                Row(
+                    modifier = Modifier.padding(start = 18.dp, end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Cancel",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontWeight = FontWeight.Bold
+                        text = ls(R.string.lucid_count_selected, selectedCount),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    TextButton(onClick = onClose) {
+                        Text(
+                            text = ls(R.string.lucid_action_cancel),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                border = null,
+                color = if (lightMode) {
+                    Color(0xFFFFFFFF)
+                } else {
+                    Color(0xFF2C2D35)
+                },
+                contentColor = MaterialTheme.colorScheme.primary,
+                shape = RoundedCornerShape(999.dp),
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(52.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                ) {
+                    SelectionIconButton(
+                        icon = Icons.Rounded.SelectAll,
+                        label = if (allSelected) ls(R.string.lucid_action_deselect) else ls(R.string.lucid_action_select),
+                        onClick = onSelectAllToggle
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = ls(R.string.lucid_action_remove),
+                        onClick = onRemove
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Surface(
-            border = null,
-            color = if (lightMode) {
-                Color(0xFFFFFFFF)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            },
-            contentColor = MaterialTheme.colorScheme.primary,
-            shape = RoundedCornerShape(999.dp),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(52.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                WorldClockSelectionAction(
-                    icon = Icons.Outlined.SelectAll,
-                    label = if (allSelected) "Deselect" else "Select",
-                    onClick = onSelectAllToggle
-                )
-                WorldClockSelectionAction(
-                    icon = Icons.Outlined.DeleteOutline,
-                    label = "Remove",
-                    onClick = onRemove
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorldClockSelectionAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -829,6 +822,7 @@ private fun WorldClockCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val zone = remember(zoneId) { ZoneId.of(zoneId) }
     val now = remember(zone, nowMillis) {
         Instant.ofEpochMilli(nowMillis).atZone(zone)
@@ -851,27 +845,12 @@ private fun WorldClockCard(
     val mutedColor = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     val localZone = remember { ZoneId.systemDefault() }
-    val targetOffsetSec = remember(now) { now.offset.totalSeconds }
-    val localOffsetSec = remember(nowMillis) { localZone.rules.getOffset(Instant.ofEpochMilli(nowMillis)).totalSeconds }
-    val diffSec = targetOffsetSec - localOffsetSec
-    val diffHours = diffSec / 3600
-    val diffMinutes = (kotlin.math.abs(diffSec) % 3600) / 60
-    val offsetSign = if (diffSec >= 0) "+" else "-"
-    val diffText = if (diffMinutes > 0) {
-        "$offsetSign${kotlin.math.abs(diffHours)}h ${diffMinutes}m"
-    } else if (diffHours == 0) {
-        "0 hrs"
-    } else {
-        "$offsetSign${kotlin.math.abs(diffHours)} hrs"
+    val cityName = remember(zoneId, context) {
+        WorldClockLocalization.getLocalizedCity(zoneId, context)
     }
-    val localDate = remember(nowMillis) { Instant.ofEpochMilli(nowMillis).atZone(localZone).toLocalDate() }
-    val targetDate = now.toLocalDate()
-    val dayText = when {
-        targetDate.isEqual(localDate) -> "Today"
-        targetDate.isAfter(localDate) -> "Tomorrow"
-        else -> "Yesterday"
+    val subtitleText = remember(now, nowMillis, context) {
+        WorldClockLocalization.formatWorldClockSubtitle(nowMillis, zone, localZone, context)
     }
-    val subtitleText = "$dayText, $diffText"
 
     FrostedBlurBox(
         modifier = modifier
@@ -894,7 +873,7 @@ private fun WorldClockCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = zoneCityName(zoneId),
+                    text = cityName,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = textColor,
@@ -922,7 +901,7 @@ private fun WorldClockCard(
                     if (!is24Hour) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = amPmSuffix(now.hour, is24Hour),
+                            text = amPmSuffix(now.hour, is24Hour, context),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = textColor,
@@ -950,19 +929,28 @@ private fun AddWorldClockDialog(
     onDismiss: () -> Unit,
     onAdd: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val allCities = remember { buildWorldCities() }
+    val allCities = remember(context) { buildWorldCities(context) }
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val filtered = remember(query, allCities) {
         if (query.isBlank()) {
             allCities
         } else {
-            allCities.filter {
-                it.city.contains(query, ignoreCase = true) ||
-                    it.region.contains(query, ignoreCase = true) ||
-                    it.zoneId.contains(query, ignoreCase = true)
-            }
+            val q = WorldClockLocalization.normalizeForSearch(query)
+            val qWithoutAl = if (q.startsWith("ال") && q.length > 2) q.substring(2).trim() else q
+            allCities
+                .mapNotNull { city ->
+                    val score = WorldClockLocalization.calculateSearchScore(city, q, qWithoutAl)
+                    if (score > 0) Pair(city, score) else null
+                }
+                .sortedWith(
+                    compareByDescending<Pair<WorldCity, Int>> { it.second }
+                        .thenBy { it.first.city.length }
+                        .thenBy { it.first.city }
+                )
+                .map { it.first }
         }
     }
 
@@ -1000,7 +988,7 @@ private fun AddWorldClockDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Add City",
+                        text = ls(R.string.lucid_add_city),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp
@@ -1017,8 +1005,8 @@ private fun AddWorldClockDialog(
                             )
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = ls(R.string.lucid_action_close),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1040,7 +1028,7 @@ private fun AddWorldClockDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Search,
+                            imageVector = Icons.Rounded.Search,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
@@ -1049,7 +1037,7 @@ private fun AddWorldClockDialog(
                         Box(modifier = Modifier.weight(1f)) {
                             if (query.isEmpty()) {
                                 Text(
-                                    text = "Search city, region or timezone",
+                                    text = ls(R.string.lucid_search_city_placeholder),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     maxLines = 1
@@ -1073,8 +1061,8 @@ private fun AddWorldClockDialog(
                                 modifier = Modifier.size(20.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear search",
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = ls(R.string.lucid_action_clear_search),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1093,7 +1081,7 @@ private fun AddWorldClockDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No cities found",
+                            text = ls(R.string.lucid_no_cities_found),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1107,8 +1095,10 @@ private fun AddWorldClockDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (query.isBlank()) {
-                            val grouped = filtered.groupBy { it.city.first().uppercaseChar() }
-                            grouped.keys.sorted().forEach { letter ->
+                            val grouped = filtered.groupBy { WorldClockLocalization.sectionHeaderFor(it.city) }
+                            val collator = Collator.getInstance(WorldClockLocalization.resolveLocale(context))
+                            val sortedHeaders = grouped.keys.sortedWith { a, b -> collator.compare(a.toString(), b.toString()) }
+                            sortedHeaders.forEach { letter ->
                                 item(key = "header_$letter") {
                                     Text(
                                         text = letter.toString(),
@@ -1122,7 +1112,8 @@ private fun AddWorldClockDialog(
                                             .padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
-                                items(grouped[letter].orEmpty(), key = { it.zoneId }) { city ->
+                                val citiesInHeader = grouped[letter].orEmpty().sortedWith { a, b -> collator.compare(a.city, b.city) }
+                                items(citiesInHeader, key = { it.zoneId }) { city ->
                                     CityListItem(
                                         city = city,
                                         is24Hour = is24Hour,
@@ -1158,11 +1149,12 @@ private fun CityListItem(
     isLight: Boolean,
     onSelect: () -> Unit
 ) {
-    val cityTime = remember(city.zoneId, nowMillis, is24Hour) {
+    val context = LocalContext.current
+    val cityTime = remember(city.zoneId, nowMillis, is24Hour, context) {
         runCatching {
             val zone = ZoneId.of(city.zoneId)
             val zdt = Instant.ofEpochMilli(nowMillis).atZone(zone)
-            formatHourMinute(zdt.hour, zdt.minute, is24Hour) + if (!is24Hour) " " + amPmSuffix(zdt.hour, is24Hour) else ""
+            formatHourMinute(zdt.hour, zdt.minute, is24Hour) + if (!is24Hour) " " + amPmSuffix(zdt.hour, is24Hour, context) else ""
         }.getOrDefault("")
     }
 
@@ -1190,8 +1182,13 @@ private fun CityListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val secondaryText = if (city.country.isNotBlank() && city.country != city.city) {
+                    "${city.country} \u00B7 ${city.zoneId}"
+                } else {
+                    "${city.region} \u00B7 ${city.zoneId}"
+                }
                 Text(
-                    text = "${city.region} \u00B7 ${city.zoneId}",
+                    text = secondaryText,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp
                     ),
@@ -1225,8 +1222,8 @@ private fun CityListItem(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "Add",
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = ls(R.string.lucid_action_add),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )

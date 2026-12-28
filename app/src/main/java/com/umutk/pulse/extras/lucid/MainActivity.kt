@@ -1,10 +1,6 @@
 package com.umutk.pulse.extras.lucid
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -24,21 +20,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
-import com.umutk.pulse.extras.lucid.receiver.AlarmReceiver
 import com.umutk.pulse.extras.lucid.receiver.AlarmScheduler
-import com.umutk.pulse.extras.lucid.receiver.AwakeCheckReceiver
 import com.umutk.pulse.extras.lucid.ui.theme.toColor
 import com.umutk.pulse.extras.lucid.service.AlarmAudioService
 import com.umutk.pulse.extras.lucid.service.NowBarNotification
 import com.umutk.pulse.extras.lucid.ui.ClockAppScaffold
 import com.umutk.pulse.extras.lucid.ui.theme.LucidAlarmTheme
 import com.umutk.pulse.extras.lucid.ui.viewmodel.AlarmViewModel
+import com.umutk.pulse.extras.lucid.ui.viewmodel.TimerViewModel
 import com.umutk.pulse.extras.lucid.ui.viewmodel.WorldClockViewModel
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 class MainActivity : ComponentActivity() {
 
@@ -66,7 +64,6 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-
             @Suppress("DEPRECATION")
             window.isNavigationBarContrastEnforced = false
             @Suppress("DEPRECATION")
@@ -79,6 +76,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val alarmViewModel: AlarmViewModel = viewModel()
             val worldClockViewModel: WorldClockViewModel = viewModel()
+            val timerViewModel: TimerViewModel = viewModel()
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission(),
@@ -164,8 +162,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(Unit) { settingsDataStore.appLanguageFlow.collect { LucidLang.set(it) } }
+            val layoutDirection = lucidLayoutDirection()
+            val isRtl = layoutDirection == LayoutDirection.Rtl
+
+            LaunchedEffect(isRtl) {
+                window.decorView.layoutDirection = if (isRtl) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+            }
+
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
+                LocalLayoutDirection provides layoutDirection,
                 LocalDensity provides Density(
                     density = baseDensity.density * uiScale,
                     fontScale = baseDensity.fontScale * uiScale
@@ -181,10 +188,13 @@ class MainActivity : ComponentActivity() {
                     ClockAppScaffold(
                         alarmViewModel = alarmViewModel,
                         worldClockViewModel = worldClockViewModel,
+                        timerViewModel = timerViewModel,
                         settingsDataStore = settingsDataStore,
                         navRequest = navRequest.value,
                         onNavRequestHandled = { navRequest.value = null }
                     )
+
+                    LucidBatteryPrompt(settingsDataStore)
                 }
             }
         }
@@ -204,53 +214,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun registerNotificationChannels() {
-        val notificationManager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        runCatching {
-            notificationManager.deleteNotificationChannel("lucid_high_priority_alarm_channel")
-        }
-
-        val audioAttributes = android.media.AudioAttributes.Builder()
-            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val alarmSound = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
-            ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
-
-        val firingAlarmChannel = NotificationChannel(
-            AlarmAudioService.ALARM_CHANNEL_ID,
-            "Firing Alarms",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "High priority alarm notifications and lock screen wakeups"
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 500, 250, 500)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setBypassDnd(true)
-            setSound(alarmSound, audioAttributes)
-        }
-
-        val upcomingAlarmChannel = NotificationChannel(
-            AlarmReceiver.UPCOMING_CHANNEL_ID,
-            "Upcoming Alarms",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Heads-up notification before scheduled alarms fire"
-            setShowBadge(false)
-        }
-
-        val awakeCheckChannel = NotificationChannel(
-            AwakeCheckReceiver.CHANNEL_ID,
-            "Awake Check",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Post-dismiss check confirming you are awake"
-            setBypassDnd(true)
-        }
-
-        notificationManager.createNotificationChannels(
-            listOf(firingAlarmChannel, upcomingAlarmChannel, awakeCheckChannel)
-        )
+        AlarmAudioService.initSilentAlarmChannels(this)
     }
 }

@@ -2,10 +2,6 @@ package com.umutk.pulse.extras.lucid.ui.screens
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,11 +27,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,11 +62,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.service.StopwatchService
 import com.umutk.pulse.extras.lucid.service.StopwatchSessionState
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
+import com.umutk.pulse.extras.lucid.util.ls
 
 @Composable
 fun StopwatchScreen(
@@ -192,14 +191,14 @@ fun StopwatchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Lap",
+                                    text = ls(R.string.lucid_stopwatch_lap_header),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(0.9f)
                                 )
                                 Text(
-                                    text = "Lap times",
+                                    text = ls(R.string.lucid_stopwatch_lap_times),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,7 +206,7 @@ fun StopwatchScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    text = "Overall time",
+                                    text = ls(R.string.lucid_stopwatch_overall_time),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -264,7 +263,7 @@ fun StopwatchScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = String.format(Locale.getDefault(), "%02d", lapNum),
+                                            text = String.format(Locale.US, "%02d", lapNum),
                                             style = TextStyle(
                                                 fontSize = 14.5.sp,
                                                 lineHeight = 18.sp,
@@ -274,7 +273,7 @@ fun StopwatchScreen(
                                             modifier = Modifier.weight(0.9f)
                                         )
                                         Text(
-                                            text = String.format(Locale.getDefault(), "%02d:%02d.%02d", dm, ds, dms),
+                                            text = String.format(Locale.US, "%02d:%02d.%02d", dm, ds, dms),
                                             style = TextStyle(
                                                 fontSize = 14.5.sp,
                                                 lineHeight = 18.sp,
@@ -287,7 +286,7 @@ fun StopwatchScreen(
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
-                                            text = String.format(Locale.getDefault(), "%02d:%02d.%02d", om, os, oms),
+                                            text = String.format(Locale.US, "%02d:%02d.%02d", om, os, oms),
                                             style = TextStyle(
                                                 fontSize = 14.5.sp,
                                                 lineHeight = 18.sp,
@@ -343,22 +342,22 @@ fun StopwatchScreen(
         ) {
             if (isRunning) {
                 RoundActionButton(
-                    label = "Lap",
+                    label = ls(R.string.lucid_action_lap),
                     color = neutralColor,
                     isLight = !dark
                 ) { StopwatchService.lap(context) }
             } else if (started) {
                 RoundActionButton(
-                    label = "Reset",
+                    label = ls(R.string.lucid_action_reset),
                     color = neutralColor,
                     isLight = !dark
                 ) { StopwatchService.cancel(context) }
             }
             RoundActionButton(
                 label = when {
-                    isRunning -> "Stop"
-                    started -> "Resume"
-                    else -> "Start"
+                    isRunning -> ls(R.string.lucid_action_stop)
+                    started -> ls(R.string.lucid_action_resume)
+                    else -> ls(R.string.lucid_action_start)
                 },
                 color = if (isRunning) redColor else accent,
                 isLight = !dark
@@ -374,32 +373,37 @@ fun StopwatchScreen(
         val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
         AnimatedVisibility(
             visible = barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
                 .padding(start = 24.dp, bottom = 96.dp)
                 .zIndex(4f)
         ) {
-            SmallFloatingActionButton(
+            Surface(
                 onClick = onOpenSettings,
-                containerColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
+                color = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
                 contentColor = if (isLight) Color(0xFF1E1E1E) else Color.White,
                 shape = CircleShape,
+                tonalElevation = 0.dp,
+                shadowElevation = 6.dp,
+                border = null,
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Settings",
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = ls(R.string.lucid_clock_settings),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
         AnimatedVisibility(
             visible = barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -494,7 +498,7 @@ private fun StopwatchDial(
         val s = (millis % 60000) / 1000
         val ms = (millis % 1000) / 10
         Text(
-            text = String.format(Locale.getDefault(), "%02d:%02d.%02d", m, s, ms),
+            text = String.format(Locale.US, "%02d:%02d.%02d", m, s, ms),
             style = TextStyle(
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
@@ -538,7 +542,7 @@ private fun StopwatchDigitalPage(
     Box(modifier = modifier.size(dialSize), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = String.format(Locale.getDefault(), "%02d:%02d.%02d", m, s, ms),
+                text = String.format(Locale.US, "%02d:%02d.%02d", m, s, ms),
                 style = TextStyle(
                     fontSize = 44.sp,
                     fontWeight = FontWeight.Bold,
@@ -554,8 +558,8 @@ private fun StopwatchDigitalPage(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = String.format(
-                        Locale.getDefault(),
-                        "Last lap %02d:%02d.%02d",
+                        Locale.US,
+                        ls(R.string.lucid_stopwatch_last_lap_pattern),
                         lapM,
                         lapS,
                         lapMs

@@ -5,6 +5,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,32 +23,31 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,43 +59,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
+import com.umutk.pulse.extras.lucid.data.prefs.AlarmVibrationPolicy
 import com.umutk.pulse.extras.lucid.data.prefs.AlarmVibrationPreset
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
+import com.umutk.pulse.extras.lucid.ui.localizedName
 import com.umutk.pulse.extras.lucid.ui.components.SelectionChipShape
 import com.umutk.pulse.extras.lucid.ui.components.selectedChipColors
+import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
-private data class RepeatDay(val calendarConstant: Int, val letter: String)
+private data class RepeatDay(val calendarConstant: Int)
 
 private val REPEAT_DAYS = listOf(
-    RepeatDay(Calendar.SUNDAY, "S"),
-    RepeatDay(Calendar.MONDAY, "M"),
-    RepeatDay(Calendar.TUESDAY, "T"),
-    RepeatDay(Calendar.WEDNESDAY, "W"),
-    RepeatDay(Calendar.THURSDAY, "T"),
-    RepeatDay(Calendar.FRIDAY, "F"),
-    RepeatDay(Calendar.SATURDAY, "S")
+    RepeatDay(Calendar.SUNDAY),
+    RepeatDay(Calendar.MONDAY),
+    RepeatDay(Calendar.TUESDAY),
+    RepeatDay(Calendar.WEDNESDAY),
+    RepeatDay(Calendar.THURSDAY),
+    RepeatDay(Calendar.FRIDAY),
+    RepeatDay(Calendar.SATURDAY)
 )
+
+private fun getDayLetter(calendarConstant: Int): String {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.DAY_OF_WEEK, calendarConstant)
+    }
+    return SimpleDateFormat("EEEEE", LucidLang.locale()).format(cal.time)
+}
 
 private val SNOOZE_INTERVAL_OPTIONS = listOf(0, 5, 10, 15, 20, 30)
-
-private val SNOOZE_LIMIT_OPTIONS = listOf(
-    -1 to "Continuous",
-    3 to "3 times",
-    5 to "5 times"
-)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -127,16 +142,40 @@ fun AlarmEditSheet(
     var every by remember { mutableIntStateOf(initialAlarm?.everyMinutes ?: 0) }
     var until by remember { mutableIntStateOf(initialAlarm?.untilMinute?.takeIf { it >= 0 } ?: (23 * 60 + 30)) }
     var speak by remember { mutableStateOf(initialAlarm?.speakLabel ?: false) }
+    var weekInterval by remember { mutableIntStateOf(initialAlarm?.weekInterval ?: 1) }
+    var anchorWeekStartEpochDay by remember {
+        val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        mutableLongStateOf(
+            if (initialAlarm != null && initialAlarm.anchorWeekStartEpochDay > 0L) {
+                initialAlarm.anchorWeekStartEpochDay
+            } else {
+                currentMonday.toEpochDay()
+            }
+        )
+    }
+    var showWeekIntervalMenu by remember { mutableStateOf(false) }
+    var showCustomIntervalDialog by remember { mutableStateOf(false) }
+    var customIntervalText by remember { mutableStateOf((initialAlarm?.weekInterval ?: 1).toString()) }
+    val snoozeLimitOptions = listOf(
+        -1 to ls(R.string.lucid_snooze_continuous),
+        3 to ls(R.string.lucid_snooze_3_times),
+        5 to ls(R.string.lucid_snooze_5_times)
+    )
+
     var soundUri by remember { mutableStateOf(initialAlarm?.soundUri ?: "") }
-    var soundTitle by remember { mutableStateOf(initialAlarm?.soundTitle ?: "Default Ringtone") }
+    var soundTitle by remember { mutableStateOf(initialAlarm?.soundTitle ?: "") }
+    val defaultRingtoneLabel = ls(R.string.lucid_default_ringtone)
     val defaultSoundTitle by settingsDataStore.defaultAlarmRingtoneTitleFlow.collectAsState(
         initial = "System default"
     )
     val displayedSoundTitle = when {
-        soundUri.isNotBlank() -> soundTitle
-        defaultSoundTitle == "System default" -> "Default Ringtone"
-        else -> "Default \u00B7 $defaultSoundTitle"
+        soundUri.isNotBlank() -> soundTitle.ifBlank { defaultRingtoneLabel }
+        defaultSoundTitle == "System default" -> defaultRingtoneLabel
+        else -> "$defaultRingtoneLabel \u00B7 $defaultSoundTitle"
     }
+    val alarmVibrationPolicy by settingsDataStore.alarmVibrationPolicyFlow.collectAsState(
+        initial = AlarmVibrationPolicy.PER_ALARM
+    )
     var vibrationEnabled by remember { mutableStateOf(initialAlarm?.vibrationEnabled ?: true) }
     var vibrationPattern by remember { mutableStateOf(initialAlarm?.vibrationPattern ?: "HEARTBEAT") }
     var volumeLevel by remember { mutableFloatStateOf(initialAlarm?.volumeLevel ?: 0.85f) }
@@ -284,7 +323,7 @@ fun AlarmEditSheet(
             if (uri != null) {
                 soundUri = uri.toString()
                 soundTitle = RingtoneManager.getRingtone(context, uri)?.getTitle(context)
-                    ?: "Custom Ringtone"
+                    ?: lt("Custom Ringtone", "Özel zil sesi")
             } else {
                 soundUri = ""
                 soundTitle = "Default Ringtone"
@@ -293,10 +332,13 @@ fun AlarmEditSheet(
     }
 
     // AMOLED: in the dark theme the sheet is pure black, the same as the screen behind it
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val sheetContentColor = MaterialTheme.colorScheme.onSurface
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
+        contentColor = sheetContentColor,
         // AMOLED: no white bar at the top of the sheet (the sheet can still be dragged from its top edge)
         dragHandle = if (androidx.compose.foundation.isSystemInDarkTheme()) null else ({
             BottomSheetDefaults.DragHandle(
@@ -320,7 +362,7 @@ fun AlarmEditSheet(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (initialAlarm == null) "New Alarm" else "Edit Alarm",
+                    text = if (initialAlarm == null) ls(R.string.lucid_new_alarm) else ls(R.string.lucid_edit_alarm),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -337,21 +379,6 @@ fun AlarmEditSheet(
                 )
             }
 
-            val consumeVerticalFlingConnection = remember {
-                object : NestedScrollConnection {
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset = Offset(0f, available.y)
-
-                    override suspend fun onPostFling(
-                        consumed: Velocity,
-                        available: Velocity
-                    ): Velocity = Velocity(0f, available.y)
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -364,9 +391,15 @@ fun AlarmEditSheet(
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Label") },
+                    label = { Text(ls(R.string.lucid_label)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = sheetContentColor,
+                        unfocusedTextColor = sheetContentColor,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = if (isLight) Color(0xFF757575) else Color(0xFFAAAAAA)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -394,36 +427,32 @@ fun AlarmEditSheet(
                                     selectedDays = emptySet()
                                 }
                                 showDatePick = false
-                            }) { Text(if (java.util.Locale.getDefault().language == "tr") "Tamam" else "OK") }
+                            }) { Text(lt("OK", "Tamam")) }
                         },
-                        dismissButton = { TextButton(onClick = { showDatePick = false }) { Text("Cancel") } }
+                        dismissButton = { TextButton(onClick = { showDatePick = false }) { Text(ls(R.string.lucid_action_cancel)) } }
                     ) {
                         androidx.compose.material3.DatePicker(state = dpState, colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = pickBg))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Date", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (pickedDate > 0L) TextButton(onClick = { pickedDate = 0L }) { Text("Clear") }
+                    Text(lt("Date", "Tarih"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (pickedDate > 0L) TextButton(onClick = { pickedDate = 0L }) { Text(lt("Clear", "Temizle")) }
                     TextButton(onClick = { showDatePick = true }) {
-                        Text(if (pickedDate > 0L) java.text.SimpleDateFormat("EEE, d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(pickedDate)) else "Pick a day")
+                        Text(if (pickedDate > 0L) java.text.SimpleDateFormat("EEE, d MMM yyyy", LucidLang.locale()).format(java.util.Date(pickedDate)) else lt("Pick a day", "Gün seç"))
                     }
                 }
 
                 Column {
-                    Text("Repeat", style = MaterialTheme.typography.titleMedium)
+                    val unselectedDayBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    Text(ls(R.string.lucid_repeat), style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
                         REPEAT_DAYS.forEach { day ->
                             val selected = selectedDays.contains(day.calendarConstant)
-                            val dayBg = when {
-                                selected -> MaterialTheme.colorScheme.primary
-                                isLight -> Color(0x1F000000)
-                                else -> MaterialTheme.colorScheme.surfaceVariant
-                            }
+                            val dayBg = if (selected) MaterialTheme.colorScheme.primary else unselectedDayBg
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -431,17 +460,18 @@ fun AlarmEditSheet(
                                     .clip(CircleShape)
                                     .background(dayBg)
                                     .clickable {
-                                        selectedDays = if (selected) {
+                                        val newDays = if (selected) {
                                             selectedDays - day.calendarConstant
                                         } else {
                                             selectedDays + day.calendarConstant
                                         }
-                                        if (selectedDays.isNotEmpty()) pickedDate = 0L
+                                        selectedDays = newDays
+                                        if (newDays.isEmpty()) weekInterval = 1 else pickedDate = 0L
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = day.letter,
+                                    text = getDayLetter(day.calendarConstant),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -449,6 +479,144 @@ fun AlarmEditSheet(
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     }
                                 )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = selectedDays.isNotEmpty()) {
+                        val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                        val currentMondayEpochDay = currentMonday.toEpochDay()
+                        val isStartThisWeek = anchorWeekStartEpochDay <= currentMondayEpochDay
+
+                        Column(modifier = Modifier.padding(top = 12.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showWeekIntervalMenu = true },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = ls(R.string.lucid_weekly_cycle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Box {
+                                    Surface(
+                                        onClick = { showWeekIntervalMenu = true },
+                                        shape = SelectionChipShape,
+                                        color = unselectedDayBg
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            val cycleLabel = when (weekInterval) {
+                                                1 -> ls(R.string.lucid_every_week)
+                                                2 -> ls(R.string.lucid_every_2_weeks)
+                                                3 -> ls(R.string.lucid_every_3_weeks)
+                                                else -> ls(R.string.lucid_every_x_weeks, weekInterval)
+                                            }
+                                            Text(
+                                                text = cycleLabel,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    AppDropdownMenu(
+                                        expanded = showWeekIntervalMenu,
+                                        onDismissRequest = { showWeekIntervalMenu = false },
+                                        items = listOf(
+                                            AppMenuItem(
+                                                label = ls(R.string.lucid_every_week),
+                                                onClick = {
+                                                    weekInterval = 1
+                                                    showWeekIntervalMenu = false
+                                                }
+                                            ),
+                                            AppMenuItem(
+                                                label = ls(R.string.lucid_every_2_weeks),
+                                                onClick = {
+                                                    val newInterval = 2
+                                                    if (anchorWeekStartEpochDay > currentMondayEpochDay) {
+                                                        anchorWeekStartEpochDay = currentMonday.plusWeeks(newInterval.toLong()).toEpochDay()
+                                                    }
+                                                    weekInterval = newInterval
+                                                    showWeekIntervalMenu = false
+                                                }
+                                            ),
+                                            AppMenuItem(
+                                                label = ls(R.string.lucid_every_3_weeks),
+                                                onClick = {
+                                                    val newInterval = 3
+                                                    if (anchorWeekStartEpochDay > currentMondayEpochDay) {
+                                                        anchorWeekStartEpochDay = currentMonday.plusWeeks(newInterval.toLong()).toEpochDay()
+                                                    }
+                                                    weekInterval = newInterval
+                                                    showWeekIntervalMenu = false
+                                                }
+                                            ),
+                                            AppMenuItem(
+                                                label = ls(R.string.lucid_custom_ellipsis),
+                                                onClick = {
+                                                    showWeekIntervalMenu = false
+                                                    customIntervalText = weekInterval.toString()
+                                                    showCustomIntervalDialog = true
+                                                }
+                                            )
+                                        )
+                                    )
+                                }
+                            }
+                            if (weekInterval > 1) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(CircleShape)
+                                        .background(unselectedDayBg)
+                                        .padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isStartThisWeek) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                            .clickable {
+                                                anchorWeekStartEpochDay = currentMondayEpochDay
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = ls(R.string.lucid_start_this_week),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isStartThisWeek) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isStartThisWeek) MaterialTheme.colorScheme.onPrimary else sheetContentColor.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(CircleShape)
+                                            .background(if (!isStartThisWeek) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                            .clickable {
+                                                anchorWeekStartEpochDay = currentMonday.plusWeeks(weekInterval.toLong()).toEpochDay()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = ls(R.string.lucid_start_next_time),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (!isStartThisWeek) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (!isStartThisWeek) MaterialTheme.colorScheme.onPrimary else sheetContentColor.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -468,12 +636,12 @@ fun AlarmEditSheet(
                             containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                             title = { Text(if (step > 0) everyText(step) else "\u2013") },
                             text = { VerticalWheelTimePicker(initialHour = step / 60, initialMinute = step % 60, is24Hour = true, onTimeChanged = { h, m -> step = h * 60 + m }) },
-                            confirmButton = { TextButton(enabled = step > 0, onClick = { setEvery(step); ownStep = false }) { Text(com.umutk.pulse.tr("OK", "Tamam")) } },
-                            dismissButton = { TextButton(onClick = { ownStep = false }) { Text(com.umutk.pulse.tr("Cancel", "İptal")) } }
+                            confirmButton = { TextButton(enabled = step > 0, onClick = { setEvery(step); ownStep = false }) { Text(lt("OK", "Tamam")) } },
+                            dismissButton = { TextButton(onClick = { ownStep = false }) { Text(lt("Cancel", "İptal")) } }
                         )
                     }
                     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(com.umutk.pulse.tr("Ring every", "Çalma aralığı"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(lt("Ring every", "Çalma aralığı"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (every > 0) Text("${com.umutk.pulse.extras.lucid.receiver.AlarmSpan.rings(hour * 60 + minute, until, every)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +651,7 @@ fun AlarmEditSheet(
                                 onClick = { setEvery(m) },
                                 shape = SelectionChipShape,
                                 colors = selectedChipColors(),
-                                label = { Text(if (m == 0) com.umutk.pulse.tr("Once", "Tek") else everyText(m)) }
+                                label = { Text(if (m == 0) lt("Once", "Tek") else everyText(m)) }
                             )
                         }
                         FilterChip(selected = false, onClick = { ownStep = true }, shape = SelectionChipShape, colors = selectedChipColors(), label = { com.umutk.pulse.PIcon("add", MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) })
@@ -500,22 +668,22 @@ fun AlarmEditSheet(
                                 onDismissRequest = { picking = false },
                                 containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                                 text = { VerticalWheelTimePicker(initialHour = until / 60, initialMinute = until % 60, is24Hour = is24Hour, onTimeChanged = { h, m -> at = h * 60 + m }) },
-                                confirmButton = { TextButton(onClick = { until = at; picking = false }) { Text(com.umutk.pulse.tr("OK", "Tamam")) } },
-                                dismissButton = { TextButton(onClick = { picking = false }) { Text(com.umutk.pulse.tr("Cancel", "İptal")) } }
+                                confirmButton = { TextButton(onClick = { until = at; picking = false }) { Text(lt("OK", "Tamam")) } },
+                                dismissButton = { TextButton(onClick = { picking = false }) { Text(lt("Cancel", "İptal")) } }
                             )
                         }
                     }
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(com.umutk.pulse.tr("Say the label aloud", "Başlığı sesli söyle"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(lt("Say the label aloud", "Başlığı sesli söyle"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = speak, onCheckedChange = { speak = it })
                 }
 
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Group",
+                            text = ls(R.string.lucid_group),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
@@ -532,8 +700,9 @@ fun AlarmEditSheet(
                                      selected = groupName == group,
                                      onClick = { groupName = group },
                                      shape = SelectionChipShape,
+                                     border = null,
                                      colors = selectedChipColors(),
-                                     label = { Text(group) }
+                                     label = { Text(if (group == AlarmEntity.DEFAULT_GROUP) ls(R.string.lucid_group_general) else group) }
                                  )
                             }
                     }
@@ -545,7 +714,7 @@ fun AlarmEditSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Sound", style = MaterialTheme.typography.bodyLarge)
+                        Text(ls(R.string.lucid_sound), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             displayedSoundTitle,
                             style = MaterialTheme.typography.bodyMedium,
@@ -563,11 +732,11 @@ fun AlarmEditSheet(
                         }
                         ringtoneLauncher.launch(intent)
                     }) {
-                        Text("Pick")
+                        Text(ls(R.string.lucid_action_pick))
                     }
                 }
 
-                run {
+                if (alarmVibrationPolicy == AlarmVibrationPolicy.PER_ALARM) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         AlarmVibrationPreset.entries.forEach { preset ->
                              FilterChip(
@@ -575,7 +744,7 @@ fun AlarmEditSheet(
                                  onClick = { vibrationPattern = preset.name },
                                  shape = SelectionChipShape,
                                  colors = selectedChipColors(),
-                                 label = { Text(preset.label) }
+                                 label = { Text(preset.localizedName()) }
                              )
                         }
                     }
@@ -583,11 +752,11 @@ fun AlarmEditSheet(
 
                 run {
                     Text(
-                        text = "Interval",
+                        text = ls(R.string.lucid_interval),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                                        val intervals = SNOOZE_INTERVAL_OPTIONS
+                    val intervals = SNOOZE_INTERVAL_OPTIONS
                     val at = intervals.indexOf(snoozeMinutes).coerceAtLeast(0)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Slider(
@@ -598,22 +767,23 @@ fun AlarmEditSheet(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            if (snoozeMinutes == 0) "Default" else "${snoozeMinutes}m",
+                            if (snoozeMinutes == 0) ls(R.string.lucid_language_system_default) else ls(R.string.lucid_min_short_x, snoozeMinutes),
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.width(64.dp).padding(start = 8.dp)
+                            modifier = Modifier.width(76.dp).padding(start = 8.dp)
                         )
                     }
                     Text(
-                        text = "Repeat limit",
+                        text = ls(R.string.lucid_repeat_limit),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SNOOZE_LIMIT_OPTIONS.forEach { (limit, text) ->
+                        snoozeLimitOptions.forEach { (limit, text) ->
                              FilterChip(
                                  selected = snoozeLimit == limit,
                                  onClick = { snoozeLimit = limit },
                                  shape = SelectionChipShape,
+                                 border = null,
                                  colors = selectedChipColors(),
                                  label = { Text(text) }
                              )
@@ -629,7 +799,7 @@ fun AlarmEditSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Alert Options", style = MaterialTheme.typography.bodyLarge)
+                        Text(ls(R.string.lucid_alert_options), style = MaterialTheme.typography.bodyLarge)
                     }
                     if (advancedNotificationsExpanded) {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -639,12 +809,12 @@ fun AlarmEditSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Are you awake?", style = MaterialTheme.typography.bodyLarge)
+                                Text(ls(R.string.lucid_awake_check_title), style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     text = if (hasCustomAreYouAwake) {
-                                        "Prompts you after the alarm rings"
+                                        ls(R.string.lucid_awake_check_prompts_desc)
                                     } else {
-                                        "Following global setting (${if (globalAreYouAwakeEnabled) "on" else "off"})"
+                                        ls(R.string.lucid_following_global_setting, if (globalAreYouAwakeEnabled) ls(R.string.lucid_setting_on) else ls(R.string.lucid_setting_off))
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -665,15 +835,15 @@ fun AlarmEditSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Check delay",
+                                    text = ls(R.string.lucid_awake_check_delay),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (areYouAwakeMinutes == 0) {
-                                        "Use global"
+                                        ls(R.string.lucid_use_global)
                                     } else {
-                                        "$areYouAwakeMinutes min"
+                                        ls(R.string.lucid_awake_check_delay_min, areYouAwakeMinutes)
                                     },
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold
@@ -700,12 +870,12 @@ fun AlarmEditSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Upcoming alert", style = MaterialTheme.typography.bodyLarge)
+                                Text(ls(R.string.lucid_upcoming_alarm_notification), style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     text = if (hasCustomUpcoming) {
-                                        "Notifies you before this alarm rings"
+                                        ls(R.string.lucid_upcoming_alert_desc)
                                     } else {
-                                        "Following global setting (${if (globalUpcomingEnabled) "on" else "off"})"
+                                        ls(R.string.lucid_following_global_setting, if (globalUpcomingEnabled) ls(R.string.lucid_setting_on) else ls(R.string.lucid_setting_off))
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -726,15 +896,15 @@ fun AlarmEditSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Lead time",
+                                    text = ls(R.string.lucid_lead_time),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (upcomingNotificationLeadMinutes == 0) {
-                                        "Use global"
+                                        ls(R.string.lucid_use_global)
                                     } else {
-                                        "$upcomingNotificationLeadMinutes min before"
+                                        ls(R.string.lucid_lead_time_min_before, upcomingNotificationLeadMinutes)
                                     },
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold
@@ -766,19 +936,19 @@ fun AlarmEditSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Alarm Appearance", style = MaterialTheme.typography.bodyLarge)
+                            Text(ls(R.string.lucid_setting_alarm_appearance), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 text = if (appearanceEnabled) {
-                                    "Custom wallpaper & clock"
+                                    ls(R.string.lucid_custom_wallpaper_clock)
                                 } else {
-                                    "Uses the global ringing look"
+                                    ls(R.string.lucid_uses_global_look)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         TextButton(onClick = { showAppearanceEditor = true }) {
-                            Text(if (appearanceEnabled) "Edit" else "Customize")
+                            Text(if (appearanceEnabled) ls(R.string.lucid_action_edit) else ls(R.string.lucid_action_customize))
                         }
                     }
                     if (appearanceEnabled) {
@@ -838,7 +1008,7 @@ fun AlarmEditSheet(
                             ),
                             contentPadding = PaddingValues(0.dp)
                         ) {
-                            Text("Reset to global appearance")
+                            Text(ls(R.string.lucid_reset_to_global_appearance))
                         }
                     }
                 }
@@ -850,9 +1020,9 @@ fun AlarmEditSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Alarm Volume", style = MaterialTheme.typography.bodyLarge)
+                            Text(ls(R.string.lucid_setting_alarm_volume), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                text = "${(volumeLevel * 100).roundToInt()}%",
+                                text = "${String.format(Locale.US, "%d", (volumeLevel * 100).roundToInt())}%",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -875,7 +1045,7 @@ fun AlarmEditSheet(
                     .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_cancel)) }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = {
                         val repeatDays = selectedDays.sorted().joinToString(",")
@@ -970,11 +1140,13 @@ fun AlarmEditSheet(
                             createdAt = base?.createdAt ?: System.currentTimeMillis(),
                             volumeLevel = volumeLevel,
                             sortOrder = base?.sortOrder ?: 0,
-                            deletedAt = base?.deletedAt ?: 0L
+                            deletedAt = base?.deletedAt ?: 0L,
+                            weekInterval = if (selectedDays.isEmpty()) 1 else weekInterval,
+                            anchorWeekStartEpochDay = if (selectedDays.isEmpty() || weekInterval <= 1) 0L else anchorWeekStartEpochDay
                         )
                         onSave(newAlarm)
                     }) {
-                    Text("Save")
+                    Text(ls(R.string.lucid_action_save))
                 }
             }
         }
@@ -982,14 +1154,14 @@ fun AlarmEditSheet(
 
     if (showNewGroupDialog) {
         AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
+            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showNewGroupDialog = false },
-            title = { Text("New group") },
+            title = { Text(ls(R.string.lucid_new_group)) },
             text = {
                 OutlinedTextField(
                     value = newGroupName,
                     onValueChange = { newGroupName = it },
-                    label = { Text("Group name") },
+                    label = { Text(ls(R.string.lucid_group_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -1003,15 +1175,97 @@ fun AlarmEditSheet(
                         groupName = name
                     }
                     showNewGroupDialog = false
-                }) {
-                    Text("Add")
-                }
+                }) { Text(ls(R.string.lucid_action_add)) }
             },
-            dismissButton = {
-                TextButton(onClick = { showNewGroupDialog = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { showNewGroupDialog = false }) { Text(ls(R.string.lucid_action_cancel)) } }
         )
     }
+
+    if (showCustomIntervalDialog) {
+        val focusRequester = remember { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val layoutDir = LocalLayoutDirection.current
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+        Dialog(onDismissRequest = { showCustomIntervalDialog = false }) {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+                FrostedCardSurface(
+                    modifier = Modifier.widthIn(min = 280.dp, max = 320.dp),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = ls(R.string.lucid_custom_interval_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = sheetContentColor
+                    )
+                    OutlinedTextField(
+                        value = customIntervalText,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }.take(2)
+                            customIntervalText = digits
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                val parsed = customIntervalText.toIntOrNull()?.coerceIn(1, 52) ?: 1
+                                val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                                val currentMondayEpochDay = currentMonday.toEpochDay()
+                                if (anchorWeekStartEpochDay > currentMondayEpochDay) {
+                                    anchorWeekStartEpochDay = currentMonday.plusWeeks(parsed.toLong()).toEpochDay()
+                                }
+                                weekInterval = parsed
+                                showCustomIntervalDialog = false
+                            }
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = sheetContentColor,
+                            unfocusedTextColor = sheetContentColor,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = if (isLight) Color(0x33000000) else Color(0x33FFFFFF)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showCustomIntervalDialog = false }) {
+                            Text(ls(R.string.lucid_action_cancel))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(onClick = {
+                            val parsed = customIntervalText.toIntOrNull()?.coerceIn(1, 52) ?: 1
+                            val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                            val currentMondayEpochDay = currentMonday.toEpochDay()
+                            if (anchorWeekStartEpochDay > currentMondayEpochDay) {
+                                anchorWeekStartEpochDay = currentMonday.plusWeeks(parsed.toLong()).toEpochDay()
+                            }
+                            weekInterval = parsed
+                            showCustomIntervalDialog = false
+                        }) {
+                            Text(ls(R.string.lucid_action_save))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
     if (showAppearanceEditor) {
         AlarmAppearanceEditor(
@@ -1066,6 +1320,7 @@ fun AlarmEditSheet(
             ),
             settingsDataStore = settingsDataStore,
             fontBaseSuffix = (initialAlarm?.id ?: 0).toString(),
+            usesGlobalLook = !appearanceEnabled,
             onDismiss = { showAppearanceEditor = false },
             onSave = { result ->
                 appearanceUri = result.backgroundUri

@@ -22,6 +22,7 @@ import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.prefs.AccentColor
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.ui.NowBarFormatting
+import com.umutk.pulse.extras.lucid.util.ls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,12 +49,13 @@ class StopwatchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        com.umutk.pulse.extras.lucid.AlarmApplication.of(this)
         nowBar = NowBarNotification(this)
         settings = SettingsDataStore(applicationContext)
         nowBar.ensureChannel(
             CHANNEL_ID,
-            getString(R.string.lucid_now_bar_channel_stopwatch),
-            getString(R.string.lucid_now_bar_channel_stopwatch_description)
+            ls(R.string.lucid_now_bar_channel_stopwatch),
+            ls(R.string.lucid_now_bar_channel_stopwatch_description)
         )
 
         scope.launch { preferences = settings.currentNowBarPreferences() }
@@ -206,7 +208,8 @@ class StopwatchService : Service() {
         val timeText = NowBarFormatting.stopwatchTime(state.liveMillis)
         val subtitle = NowBarFormatting.stopwatchSubtitle(
             lapCount = state.laps.size,
-            latestLapSplit = state.latestLapSplit
+            latestLapSplit = state.latestLapSplit,
+            context = this
         )
 
         val leftIcon: Int
@@ -217,17 +220,17 @@ class StopwatchService : Service() {
         val rightAction: String
         if (state.running) {
             leftIcon = R.drawable.lucid_ic_action_lap
-            leftLabel = com.umutk.pulse.tr("Lap", "Tur")
+            leftLabel = ls(R.string.lucid_action_lap)
             leftAction = ACTION_LAP
             rightIcon = R.drawable.lucid_ic_action_pause
-            rightLabel = com.umutk.pulse.tr("Stop", "Durdur")
+            rightLabel = ls(R.string.lucid_action_stop)
             rightAction = ACTION_STOP
         } else {
             leftIcon = R.drawable.lucid_ic_action_close
-            leftLabel = com.umutk.pulse.tr("Cancel", "İptal")
+            leftLabel = ls(R.string.lucid_action_cancel)
             leftAction = ACTION_CANCEL
             rightIcon = R.drawable.lucid_ic_action_play
-            rightLabel = com.umutk.pulse.tr("Resume", "Sürdür")
+            rightLabel = ls(R.string.lucid_action_resume)
             rightAction = ACTION_RESUME
         }
 
@@ -235,7 +238,7 @@ class StopwatchService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.lucid_ic_stat_nowbar)
-            .setContentTitle(com.umutk.pulse.tr("Stopwatch", "Kronometre"))
+            .setContentTitle(ls(R.string.lucid_tab_stopwatch))
             .setContentText(timeText)
             .setLargeIcon(badgeIcon)
             .setContentIntent(nowBar.openAppPendingIntent(NowBarNotification.INITIAL_TAB_STOPWATCH))
