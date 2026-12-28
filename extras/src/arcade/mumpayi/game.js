@@ -30,7 +30,7 @@ const SND={tap:()=>tone(330,.05,'triangle',.07),card:()=>hiss(.09,2600,.14,500,'
 // ---------------------------------------------------------------- words
 let sayT=0;function hint(s,n=2.6){const e=$('say');e.innerHTML=coins(s);e.style.opacity=1;clearTimeout(sayT);sayT=setTimeout(()=>e.style.opacity=0,n*1000)}
 const speak=(who,line,n)=>{SND.speak();hint((who?'<b>'+who+'</b> ':'')+line,n||3.4)};
-let toasts=0;function toast(k,s){const e=el('div','toast p',ico(k,22)+'<span>'+s+'</span>');e.style.bottom=(14+toasts*52)+'px';toasts++;document.body.append(e);SND.coin();setTimeout(()=>{e.remove();toasts--},3200)}
+let toasts=0;function toast(k,s){const e=el('div','toast chip',ico(k,22)+'<span>'+s+'</span>');e.style.bottom=(14+toasts*52)+'px';toasts++;document.body.append(e);SND.coin();setTimeout(()=>{e.remove();toasts--},3200)}
 /** Coins are drawn, never typed. */
 const coins=s=>s.replace(/\(?(\d+) ₵( [^)<]*)?\)?/g,(_,n,w)=>'<i class="cost">'+n+ico('coin',15)+(w&&w.trim()?w:'')+'</i>').replace(/ ?₵/g,' '+ico('coin',15));
 function panel(h,on={},cls=''){$('say').style.opacity=0;veil.className=cls;veil.innerHTML=coins(h);veil.hidden=false;for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();wake();SND.tap();on[e.dataset.k]&&on[e.dataset.k](e.dataset.v,e)}}
@@ -59,7 +59,7 @@ let G=null; // {D, node, sel, melts, item, busy, v, z riddle number}
 const isLand=()=>innerWidth>innerHeight;
 function sizeCards(){const W=innerWidth,H=innerHeight,land=isLand(),r=document.documentElement.style;let cw,hw;
   if(land){cw=Math.min((W*.56-44)/4,(H-96)/3.42,150);hw=Math.min(W*.4/4.3,(H*.42)/1.4,cw*1.06)}
-  else{const host=clamp(H*.17,84,190);hw=Math.min(W/4.7,H*.132,120);cw=Math.min((W-34)/4,(H-host-44-hw*1.4-118-62)/3.32,150)}
+  else{const host=H<660?H*.09:clamp(H*.17,84,190);hw=Math.min(W/4.7,H*.132,120);cw=Math.min((W-34)/4,(H-host-44-hw*1.4-118-62)/3.32,150)}
   r.setProperty('--cw',Math.floor(cw)+'px');r.setProperty('--gap',land?'5px':'6px');r.setProperty('--hw',Math.floor(hw)+'px')}
 addEventListener('resize',()=>{refit();sizeCards();if(G&&!G.busy)render()});
 function viewState(){const D=G.D,rows={};for(const w of['me','foe','q'])rows[w]=D[w].map((c,i)=>c&&{...snap(c),p:w==='q'?c.p:power(D,w,i),fz:c.fz});return{rows,hand:D.hand.map(c=>({...snap(c),black:c.black,free:c.free})),scale:D.scale,lit:D.lit,wick:D.wick}}
@@ -80,7 +80,7 @@ function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC
   $('ray').style.setProperty('--at',v.lit);$('ray').hidden=v.wick<=0;$('ray').classList.toggle('all',D.me.some(c=>has(c,'gunes')&&has(c,'isik')));
   drawBeam(true);
   // the hand
-  const h=$('hand');for(const c of v.hand){const b=el('button');b.dataset.u=c.u;const real=D.hand.find(q=>q.u===c.u),cost=real?costOf(D,real):price(c.e,m);b.append(faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost,black:c.black,pale:c.e.pale},m));b.className=(G.sel===c.u?'on ':'')+(real&&canPlay(D,real)?'':'no');h.append(b)}
+  const h=$('hand');for(const c of v.hand){const b=el('button');b.dataset.u=c.u;const real=D.hand.find(q=>q.u===c.u),cost=real?costOf(D,real):price(c.e,m);b.append(faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost,black:c.black,pale:c.e.pale},m));b.className=(G.sel===c.u?'on ':'')+(real&&canPlay(D,real)?'':'no');h.append(b)}h.classList.toggle('still',h.scrollWidth<=h.clientWidth+2);
   // things and charms
   const s=$('shelf');D.items.forEach((k,i)=>{const b=el('button','tok'+(G.item===i?' on':''));b.dataset.it=i;b.append(tokenFor(k,m));s.append(b)});for(const k of D.c){const b=el('button','chm',ico(k,18));b.dataset.ch=k;s.append(b)}
   // the bar: piles, what one can spend, the candle, the bell
@@ -171,8 +171,8 @@ ui.addEventListener('click',e=>{wake();const b=e.target.closest('button'),slot=e
   if(slot)tapSlot(slot.dataset.w,+slot.dataset.i)});
 // a card can also be carried to its lane
 let drag=null;
-ui.addEventListener('pointerdown',e=>{const b=e.target.closest('#hand button');if(!b||!G||G.busy)return;const u=+b.dataset.u;drag={u,x:e.clientX,y:e.clientY,b,on:false};drag.t=setTimeout(()=>{const c=G&&G.D.hand.find(q=>q.u===u);if(c&&drag&&!drag.on)info(c.e,c)},450)});
-addEventListener('pointermove',e=>{SC.look=clamp((e.clientX/innerWidth-.5)*2,-1,1);if(!drag||!G)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.on){if(dy<-16&&Math.abs(dy)>Math.abs(dx)*.8){const D=G.D,c=D.hand.find(q=>q.u===drag.u);clearTimeout(drag.t);if(!c||mustDraw(D)||!canPlay(D,c)){drag=null;return}drag.on=true;if(G.sel!==drag.u){G.sel=drag.u;G.melts=[]}$('info').hidden=true;render();drag.g=faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{}},D.mode);drag.g.className='ghost';document.body.append(drag.g)}else return}drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px'},{passive:true});
+ui.addEventListener('pointerdown',e=>{const b=e.target.closest('#hand button');if(!b||!G||G.busy)return;const u=+b.dataset.u;drag={u,x:e.clientX,y:e.clientY,b,on:false,free:$('hand').classList.contains('still')};drag.t=setTimeout(()=>{const c=G&&G.D.hand.find(q=>q.u===u);if(c&&drag&&!drag.on)info(c.e,c)},450)});
+addEventListener('pointermove',e=>{SC.look=clamp((e.clientX/innerWidth-.5)*2,-1,1);if(!drag||!G)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.on){if(drag.free?Math.hypot(dx,dy)>16:dy<-16&&Math.abs(dy)>Math.abs(dx)*(isLand()?.35:.8)){const D=G.D,c=D.hand.find(q=>q.u===drag.u);clearTimeout(drag.t);if(!c||mustDraw(D)||!canPlay(D,c)){drag=null;return}drag.on=true;if(G.sel!==drag.u){G.sel=drag.u;G.melts=[]}$('info').hidden=true;render();drag.g=faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{}},D.mode);drag.g.className='ghost';document.body.append(drag.g)}else return}drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px'},{passive:true});
 const dropCard=e=>{if(!drag)return;clearTimeout(drag.t);const d=drag;drag=null;if(!d.on)return;d.g.remove();if(!G||G.busy)return;G.dragged=e.pointerType==='mouse';const x=document.elementFromPoint(e.clientX,e.clientY),s=x&&x.closest('.slot');if(!s||s.dataset.w!=='me')return;const i=+s.dataset.i,D=G.D,c=D.hand.find(q=>q.u===d.u);if(!c)return;
   // what must be melted is chosen by itself when there is only one way
   if(needMelt(c)&&!G.melts.length){const ix=[0,1,2,3].filter(j=>meltable(D.me[j])),sets=[];for(let m=1;m<1<<ix.length;m++){const q=ix.filter((_,j)=>m>>j&1),w=q.reduce((a,j)=>a+waxOf(D.me[j]),D.wax),n=costOf(D,c).w;if(w>=n&&!q.some(j=>w-waxOf(D.me[j])>=n)&&(!D.me[i]||q.includes(i)&&!has(D.me[i],'dokuz')))sets.push(q)}if(sets.length===1)G.melts=sets[0]}

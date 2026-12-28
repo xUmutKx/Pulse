@@ -112,4 +112,4 @@ let ROOM=null,lastFrame=0,nextBlink=2;
 function openRoom(){let c=$('bg');try{ROOM=new Room3(c)}catch(err){const n=document.createElement('canvas');n.id='bg';c.replaceWith(n);ROOM=new Room2(n)}
   const loop=now=>{requestAnimationFrame(loop);if(document.hidden||!SC.on||now-lastFrame<48)return;lastFrame=now;const T=now/1000;SC.shut=T>nextBlink&&T<nextBlink+.13?1:0;if(T>nextBlink+.13)nextBlink=T+2+Math.random()*4;ROOM.draw(now);SC.after&&SC.after()};requestAnimationFrame(loop)}
 const refit=()=>{if(ROOM)ROOM.fit()};
-function look(v){if(SC.view!==v){SC.view=v;refit()}}
+function look(v){if(v==='room')$('ui').innerHTML='';if(SC.view!==v){SC.view=v;refit()}}
