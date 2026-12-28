@@ -38,8 +38,10 @@ let S=null,trail=[],flash=0,shake=0,fin=new Map(),busy=0;const {L,W,PR,MR,GOAL}=
 const at=(u,v)=>T.tall?{x:v,z:-u}:{x:u,z:v},un=(x,z)=>T.tall?[-z,x]:[x,z];
 function words(){Kit.hud([[S.score[0],who(0)],[S.score[1],who(1)],[S.goal,t('to win','hedef')]])}
 const save=()=>{Kit.keep.g=S.over?null:{score:S.score,goal:S.goal,two:S.two,mode:S.mode};Kit.save()};
+/** Goes on with a game that is under way. */
+function go(){S.two=false;trail=[];fin.clear();busy=0;T.people=[null,{who:0}];T.laid=()=>{};T.hold=1;words()}
 function fresh(m,g){S=Rules.make([7,11,7][m],m===2);S.mode=m;if(g)S.score=g.score;Rules.serve(S,Math.random()<.5?0:1);trail=[];fin.clear();T.people=[null,S.two?null:{who:0}];T.laid=()=>{};T.hold=1;words()}
-function end(){const w=S.score[0]>S.score[1]?0:1;if(!S.two){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(w?0:1),v[1]+1]}save();Kit.tune(w&&!S.two?[440,392,330]:[523,659,784,1047],.1);const m=S.mode,h=S.two?who(w)+t(' wins',' kazandı'):w?who(1)+t(' wins',' kazandı'):t('You win','Kazandın');T.hold=null;Kit.over(h,S.score.join(' : '),()=>{T.begin();fresh(m)})}
+function end(){const w=S.score[0]>S.score[1]?0:1;if(Link.room){Kit.tune(w?[440,392,330]:[523,659,784,1047],.1);T.hold=null;T.sheet(w?who(1)+t(' wins',' kazandı'):t('You win','Kazandın'),[who(0),who(1)],[],S.score.slice(),{last:1});return}if(!S.two){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(w?0:1),v[1]+1]}save();Kit.tune(w&&!S.two?[440,392,330]:[523,659,784,1047],.1);const m=S.mode,h=S.two?who(w)+t(' wins',' kazandı'):w?who(1)+t(' wins',' kazandı'):t('You win','Kazandın');T.hold=null;Kit.over(h,S.score.join(' : '),()=>{T.begin();fresh(m)})}
 /** What the table did: its sound, sparks, and a goal. */
 function happen(e){const p=at(S.p.u,S.p.v);if(e==='wall')Kit.tone(any(620,700),.05,'square',.035,300);else if(e==='hit'){Kit.tone(any(1300,1500),.05,'triangle',.12,600);Kit.hiss(.04,2600,.12,900,'bandpass');Bits.burst(5,p.x,.5,p.z,{c:0xffffff,v:3,s:.07,l:.3,g:6})}
     else{const j=+e[4],g=at(j?-L:L,0);flash=1;shake=j?-1:1;Bits.burst(60,g.x,.6,g.z,{c:TWO[j],v:8,s:.16,l:1,g:14});Kit.tune(j&&!S.two?[330,262]:[659,784,1047],.08,.1);if(navigator.vibrate)navigator.vibrate(30);words();save();trail=[];if(!S.two)T.speak(1,j?t('Goal!','Gol!'):t('Nice one','Güzel attın'),1.2);if(S.over)busy=1.1;return true}return false}
@@ -48,7 +50,7 @@ let said=[],sent=0,kicks=0;
 function show(){sent=performance.now();const n=x=>+x.toFixed(3),p=S.p,m=S.m;Link.send({k:'s',v:{p:[-p.u,-p.v,-p.a,-p.b].map(n),m:[-m[1].u,-m[1].v,-m[0].u,-m[0].v].map(n),s:[S.score[1],S.score[0]],o:S.over,w:n(S.wait),e:said}});said=[]}
 function lead(dt){if(S.wait<=0){S.p.u+=S.p.a*dt;S.p.v=clamp(S.p.v+S.p.b*dt,PR-W,W-PR)}const m=S.m[0],[u,v]=Rules.keep(0,m.tu,m.tv),d=Math.hypot(u-m.u,v-m.v),k=d>44*dt?44*dt/d:1;m.u+=(u-m.u)*k;m.v+=(v-m.v)*k;const o=S.m[1];if(o.nu!=null){const q=Math.min(1,dt*22);o.u+=(o.nu-o.u)*q;o.v+=(o.nv-o.v)*q}trail.unshift([S.p.u,S.p.v]);if(trail.length>9)trail.pop();if(performance.now()-sent>30){sent=performance.now();Link.send({k:'s',v:[+m.tu.toFixed(3),+m.tv.toFixed(3)]})}}
 Link.live=v=>{if(!S||!Link.on)return;if(Link.host){S.m[1].top=44;S.m[1].tu=-v[0]||0;S.m[1].tv=-v[1]||0;return}[S.p.u,S.p.v,S.p.a,S.p.b]=v.p.map(Number);S.m[1].nu=+v.m[2];S.m[1].nv=+v.m[3];S.score=v.s.map(Number);S.over=!!v.o;S.wait=+v.w;for(const e of v.e)if(/^(wall|hit|goal[01])$/.test(e))happen(e==='goal0'?'goal1':e==='goal1'?'goal0':e)};
-function sim(dt){if(busy>0){busy-=dt;if(busy<=0&&S.over){end();return}}if(S.over)return;if(Link.on&&!Link.host){lead(dt);return}if(!S.two&&!Link.on)Rules.mind(S,Kit.keep.lv??2,dt);const n=Math.max(1,Math.ceil(dt*240));for(let i=0;i<n;i++)for(const e of Rules.step(S,dt/n)){if(Link.on)said.push(e);if(happen(e))return}
+function sim(dt){if(busy>0){busy-=dt;if(busy<=0&&S.over){end();return}}if(S.over)return;if(Link.on&&!Link.host){lead(dt);return}if(!S.two&&!(Link.on&&Link.hear(1)))Rules.mind(S,Kit.keep.lv??2,dt);const n=Math.max(1,Math.ceil(dt*240));for(let i=0;i<n;i++)for(const e of Rules.step(S,dt/n)){if(Link.on)said.push(e);if(happen(e))return}
   if(Link.on&&performance.now()-sent>30)show();
   trail.unshift([S.p.u,S.p.v]);if(trail.length>9)trail.pop()}
 /** Each finger holds the mallet of the half it came down on. */
@@ -67,8 +69,9 @@ T.kit({link:{far:()=>1,skip:[2]},id:'hokey',name:t('Air Hockey','Hava Hokeyi'),a
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,cup=i=>s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8',14)+' '+s[i][0]+' / '+s[i][1]:'',l=[[t('To ','Hedef ')+7,cup(0),g?1:2],[t('To ','Hedef ')+11,cup(1),1],[t('Two players','İki kişi'),'',1]];if(g)l.unshift([t('Go on','Devam'),g.score.join(' : '),2]);return l},
   start(i){T.begin();const g=Kit.keep.g;if(g){if(i===0){fresh(g.mode,g);return}i--}fresh(i)},leave(){S=null;T.hold=null;T.over()},touch});
 T.more=(st,dt)=>{const M=T.M;st.push();if(T.tall)st.ry(PI/2);G3.draw(M.rink);st.pop();const put=(k,u,v,y=.12,c=0xffffff,s=1)=>{const p=at(u,v);st.push().move(p.x,y,p.z).size(s,1,s);G3.draw(M[k],c);st.pop()};if(!S||!T.playing){put('puck',-1.5,1);put('mal',-6,.6,.12,TWO[0]);put('mal',6.4,-.8,.12,TWO[1]);return}
-  T.calm=0;if(Kit.on)sim(Math.min(dt,.05));if(!S)return;flash=Math.max(0,flash-dt*2);const v=Math.hypot(S.p.a,S.p.b);if(v>9)trail.forEach(([u,w],i)=>{if(i)put('dot',u,w,.118,0xffffff,PR*(1-i/trail.length)*.8)});if(!S.over)put('puck',S.p.u,S.p.v);
+  T.calm=0;if(Kit.on||Link.room)sim(Math.min(dt,.05));if(!S)return;flash=Math.max(0,flash-dt*2);const v=Math.hypot(S.p.a,S.p.b);if(v>9)trail.forEach(([u,w],i)=>{if(i)put('dot',u,w,.118,0xffffff,PR*(1-i/trail.length)*.8)});if(!S.over)put('puck',S.p.u,S.p.v);
   for(const j of[0,1]){const m=S.m[j];put('mal',m.u,m.v,.12,TWO[j]);const c=T.chairs[1],p=at(m.u,m.v),r=j?S.two?(T.tall?PI:PI/2):Math.atan2(c.x-p.x,c.z-p.z):T.tall?0:-PI/2+.5;st.push().move(p.x+Math.sin(r)*.2,1.02,p.z+Math.cos(r)*.2).ry(r).size(.92);G3.draw(M.glove);G3.draw(M.sleeve,j?S.two?0x7a2a34:T.who[0].p.top:0x24507a);st.pop()}};
 </script>
+<script src="../_net.js"></script><script src="../_online.js"></script>
 </body>
 </html>

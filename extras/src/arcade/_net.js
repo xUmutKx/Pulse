@@ -54,13 +54,16 @@ const Net=(()=>{
       // the direct road went quiet: the relays are tried before the other is given up
       if(this.fast&&q>8000)this.drop();if((this.due&&t>this.due||q>21000)&&!this.dead)this.room.gone(this);
       if(this.first&&!this.pc&&this.tries&&this.tries<3&&t>this.again)this.direct()}
-    drop(){const d=this.dc,p=this.pc;if(d&&!this.dead){this.due=now()+8000;setTimeout(()=>this.dead||this.raw({n:0,a:this.got}),0)}this.dc=this.pc=null;this.again=now()+20000;try{d&&d.close();p&&p.close()}catch(e){}this.room.mood()}
+    drop(){const d=this.dc,p=this.pc;if(d&&!this.dead){this.due=now()+8000;setTimeout(()=>this.dead||this.raw({n:0,a:this.got}),0)}this.dc=this.pc=this.fc=null;this.again=now()+20000;try{d&&d.close();p&&p.close()}catch(e){}this.room.mood()}
     peer(){const p=new RTCPeerConnection({iceServers:STUN.length?[{urls:STUN}]:[]});this.pc=p;p.onconnectionstatechange=()=>{if(this.pc===p&&(p.connectionState==='failed'||p.connectionState==='closed'))this.drop()};return p}
     wire(d){d.onopen=()=>{if(this.dead)return d.close();this.dc=d;this.heard=now();for(const p of this.box)this.put(p);this.room.mood()};d.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>6e4)return;let o;try{o=JSON.parse(e.data)}catch(x){return}this.take(o)};d.onclose=()=>{if(this.dc===d)this.drop()}}
+    /** For what is worth nothing a moment later (where the puck is just now): lost ones stay lost, late ones are dropped. */
+    dash(d){this.fc=d;let last=0;d.onmessage=e=>{if(this.dead||typeof e.data!=='string'||e.data.length>4000)return;let o;try{o=JSON.parse(e.data)}catch(x){return}if(!Array.isArray(o)||!(o[0]>last))return;last=o[0];this.heard=now();this.room.flash(this,o[1])}}
+    hurl(m){const d=this.fc;if(!d||d.readyState!=='open'||d.bufferedAmount>4000)return false;try{d.send(JSON.stringify([this.fn=(this.fn||0)+1,m]))}catch(e){return false}return true}
     /** Every way to reach this page, gathered into one letter. */
     async sdp(p){await new Promise(ok=>{if(p.iceGatheringState==='complete')return ok();setTimeout(ok,2200);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete')ok()})});return{type:p.localDescription.type,sdp:p.localDescription.sdp}}
-    async direct(){this.tries++;this.again=now()+25000;if(this.room.hide||typeof RTCPeerConnection==='undefined')return;try{const p=this.peer();this.wire(p.createDataChannel('g',{ordered:true}));await p.setLocalDescription(await p.createOffer());this.send({k:'rtc',v:await this.sdp(p)});setTimeout(()=>{if(this.pc===p&&!this.fast)this.drop()},20000)}catch(e){this.drop()}}
-    async signal({v}){try{if(!v)return this.pc&&this.drop();if(v.type==='offer'){if(this.first)return;if(this.room.hide||typeof RTCPeerConnection==='undefined')return this.send({k:'rtc'});if(this.pc&&!this.fast)this.drop();const p=this.peer();p.ondatachannel=e=>this.wire(e.channel);await p.setRemoteDescription(v);await p.setLocalDescription(await p.createAnswer());this.send({k:'rtc',v:await this.sdp(p)})}else if(this.pc&&v.type==='answer')await this.pc.setRemoteDescription(v)}catch(e){this.drop()}}
+    async direct(){this.tries++;this.again=now()+25000;if(this.room.hide||typeof RTCPeerConnection==='undefined')return;try{const p=this.peer();this.wire(p.createDataChannel('g',{ordered:true}));this.dash(p.createDataChannel('f',{ordered:false,maxRetransmits:0}));await p.setLocalDescription(await p.createOffer());this.send({k:'rtc',v:await this.sdp(p)});setTimeout(()=>{if(this.pc===p&&!this.fast)this.drop()},20000)}catch(e){this.drop()}}
+    async signal({v}){try{if(!v)return this.pc&&this.drop();if(v.type==='offer'){if(this.first)return;if(this.room.hide||typeof RTCPeerConnection==='undefined')return this.send({k:'rtc'});if(this.pc&&!this.fast)this.drop();const p=this.peer();p.ondatachannel=e=>e.channel.label==='f'?this.dash(e.channel):this.wire(e.channel);await p.setRemoteDescription(v);await p.setLocalDescription(await p.createAnswer());this.send({k:'rtc',v:await this.sdp(p)})}else if(this.pc&&v.type==='answer')await this.pc.setRemoteDescription(v)}catch(e){this.drop()}}
     end(){this.dead=true;clearTimeout(this.t);this.drop()}}
 
   const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',LEN=8;
@@ -90,6 +93,10 @@ const Net=(()=>{
     async guest(l,d){if(l.known){if(d.k==='bye'){l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id);this.order=this.order.filter(x=>x!==l.id);this.on.away(l.id,true)}else this.on.msg(l.id,d);return}if(d.k!=='me')return;if(typeof d.v!=='string'||hex(await sha(enc.encode('id'+d.v))).slice(0,16)!==l.id){l.end();this.lines.delete(l.id);return}l.known=true;l.nick=nick(d.n);const back=this.order.includes(l.id);if(!back)this.order.push(l.id);this.on.here(l.id,back,l.nick);this.all({k:'order',v:this.order});this.mood()}
     /** To one of the room; a guest's letters all go to the host. */
     send(id,m){const l=this.lines.get(this.mine?id:this.hostId);if(l&&(!this.mine||l.known))l.send(m)}
+    /** Something short-lived to one of the room, only where there is a direct road. */
+    dart(id,m){const l=this.lines.get(this.mine?id:this.hostId);return!!l&&(!this.mine||l.known)&&l.hurl(m)}
+    flash(l,m){if(this.on.live&&(!this.mine||l.known))this.on.live(l.id,m)}
+    direct(id){const l=this.lines.get(this.mine?id:this.hostId);return!!l&&l.fast}
     all(m,but){for(const l of this.lines.values())if(l.known&&l.id!==but)l.send(m)}
     kick(id){const l=this.lines.get(id);if(!l)return;l.send({k:'kick'});this.order=this.order.filter(x=>x!==id);setTimeout(()=>{l.end();if(this.lines.get(id)===l)this.lines.delete(id)},1200)}
     gone(l){l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id);if(this.mine){if(l.known)this.on.away(l.id)}else this.hostGone()}
