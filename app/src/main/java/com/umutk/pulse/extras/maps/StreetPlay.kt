@@ -37,7 +37,7 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", FIRST)
     /** The animal the player is ([StreetBeasts]), -1 for a person. */ @Volatile var beast = sp.getInt("sg_beast", -1)
     /** How the picture is finished: 0 as it is, 1 like a film, 2 warm and faded, 3 vivid, 4 drawn. */ @Volatile var tone = sp.getInt("sg_tone", 0).coerceIn(0, 4)
-    /** Which people the town and the player are made of: 0 the ones the game always had, 1 the new modelled ones, 2 both. */ @Volatile var folk = sp.getInt("sg_folk", 0).coerceIn(0, 2)
+    /** Which people the town and the player are made of: 0 the ones the game always had, 1 the new modelled ones, 2 both. */ @Volatile var folk = sp.getInt("sg_folk", 1).coerceIn(0, 2)
     /** Whether the one of number [i] in the street is a new one. */ fun modelled(i: Int) = i >= StreetPeople.COUNT && (folk == 1 || folk == 2 && StreetShapes.mix(i, 77) % 2 == 0)
     /** Changes the people of the whole game, the player with them unless that one is somebody of that kind already. */
     fun people(k: Int) { folk = k; if (k == 0 && wear.doll != null) { who = FIRST; wear = START } else if (k == 1 && wear.doll == null) { who = FIRST; wear = NEW }; keep() }
@@ -47,7 +47,9 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** Which of the hidden things were found. */ val found: MutableSet<Int> = java.util.Collections.synchronizedSet((sp.getString("sg_eggs", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.toMutableSet())
     /** What the player wears. */ @Volatile var wear = sp.getString("sg_wear", null)?.let { SWear.read(it) } ?: START
     init { // whoever never chose anybody gets the new first one
-        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; if (!sp.contains("sg_folk") && wear.doll != null) { who = FIRST; wear = START }; sp.edit().putBoolean("sg_new", true).putInt("sg_folk", folk).apply() }
+        if (!sp.contains("sg_beast") && who == 0 && wear.copy(top = 0, low = 0) == SWear(top = 0, low = 0) || who == 48 && !sp.contains("sg_new") && wear == SWear(0x7C4C2A, 0x2F4870, weave = 2)) { who = FIRST; wear = START }; if (!sp.contains("sg_folk") && wear.doll != null) { who = FIRST; wear = START }; 
+        // the modelled people for everybody: once for those who played before, afterwards as it was chosen
+        if (!sp.contains("sg_folk1")) { folk = 1; if (beast < 0 && who == FIRST && wear == START) wear = NEW }; sp.edit().putBoolean("sg_folk1", true).putString("sg_wear", wear.text()).putBoolean("sg_new", true).putInt("sg_folk", folk).apply() }
     val body get() = StreetBeasts.of(beast)
     /** The people who write to the player, the money, the bag. */ val errands = StreetErrands(sp); /** What makes a game of it. */ val thrill = StreetThrill(sp); /** The story one may live through. */ val story = StreetStory(sp)
     fun find(id: Int): Boolean { if (!found.add(id)) return false; sp.edit().putString("sg_eggs", found.toList().joinToString(",")).apply(); return true }

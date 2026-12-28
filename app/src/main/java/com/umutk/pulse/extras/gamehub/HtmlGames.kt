@@ -272,8 +272,10 @@ class HtmlGameActivity : Activity() {
                 if (!host.endsWith(suffix)) return null
                 if (host != id + suffix) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val rel = (u.path ?: "/").trimStart('/').ifEmpty { "index.html" }
-                val f = File(base, rel)
-                if (!f.canonicalPath.startsWith(base.canonicalPath + File.separator) || !f.isFile) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                // the people of the night lie once in the pack, for all the tables
+                val people = rel == "people.bin"
+                val f = if (people) File(base.parentFile, "salon/people.bin") else File(base, rel)
+                if (!people && !f.canonicalPath.startsWith(base.canonicalPath + File.separator) || !f.isFile) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val ext = f.extension.lowercase()
                 val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: when (ext) { "js", "mjs" -> "application/javascript"; "wasm" -> "application/wasm"; "json" -> "application/json"; else -> "application/octet-stream" }
                 return WebResourceResponse(mime, if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) "utf-8" else null, f.inputStream())
