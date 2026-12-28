@@ -106,7 +106,7 @@ def hills(seed=3,sky=None,dusk=0):
 def dunes(day=0):
     """dunes: a sharp crest that wanders down towards the eye, one side lit, one in shade, soft hollows between"""
     X,Y,u,v=grid();sky=[(0,'2c6fb8'),(.5,'7db4dc'),(.85,'cfe2e4'),(1,'f3e6c8')] if day else [(0,'0b1638'),(.35,'2a3270'),(.6,'6a5590'),(.78,'c9788a'),(.92,'f2ab85'),(1,'ffd9a0')]
-    img=ramp(sky,ss(-.25,1.05,np.clip(Y/.62,0,1)));mx,my=(1.18 if W>H else X.min()+.70*(X.max()-X.min())),.22;r=np.hypot(X-mx,Y-my)
+    img=ramp(sky,ss(-.25,1.05,np.clip(Y/.62,0,1)));mx,my=(1.18 if W>H else X.min()+.70*(X.max()-X.min())),.22;r=np.hypot((X-mx)/(1 if W>H else 1.25),Y-my)
     if day:
         c=ss(.52,.85,fbm(X*1.1+3,Y*7,6,5))*np.clip((.55-Y)*4,0,1)*.6;img=img*(1-c[...,None])+c[...,None]*hexc('ffffff')
     else:img=img+ss(.051,.049,r)[...,None]*hexc('fff2dc')*(.75+.25*fbm(X*22,Y*22,4,3))[...,None]+np.exp(-(r/.12)**1.5)[...,None]*hexc('ffd9b0')*.22
