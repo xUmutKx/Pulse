@@ -303,5 +303,6 @@ function around(st){const M=T.M,l=T.tall?[[-2.9,8.6],[2.9,8.6],[0,8.4]]:[[-8.3,4
 T.more=st=>{T.calm=Math.min(T.calm,.6);st.push().move(0,0,ZC).ry(T.tall?0:PI/2);G3.draw(T.M.base);st.pop();const n=T.tall?1:.86;const big=city===0||city>5;st.push().move(0,.14,ZC-(T.tall?big?2:1.6:big?-.12:-.2)).size(big&&!T.tall?1:n,big?T.tall?1.4:1.02:n,big?T.tall?1.26:.93:n);G3.draw(T.M.land);alive(st);st.pop();around(st);if(!S)return;for(let i=0;i<32;i++){const o=S.own[i];if(o<0)continue;const p=at(i);st.push().move(p.x,TOP+.012,p.z+L*.43).size(L*.94,.07,S.mort[i]?.1:.27);G3.draw(T.M.disc,WHO[o]);st.pop();if(S.mort[i]){st.push().move(p.x,TOP+.015,p.z).ry(PI/4).size(L*1.1,.02,.12);G3.draw(T.M.disc,0x8a3030);st.pop()}}
   if(T.playing&&S.phase!=='end'){const p=at(S.phase==='bid'?S.bid.i:S.pl[S.turn].pos);st.push().move(p.x,TOP+.02,p.z);G3.draw(T.M.edge,WHO[S.turn],.9);st.pop()}};
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

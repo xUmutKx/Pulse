@@ -118,5 +118,6 @@ T.more=(st,dt)=>{const M=T.M,z=PZ(),tm=T.time;G3.put(M.pond,0,0,z,-orb);const A=
   for(const r of rip)for(let k=0;k<2;k++){const u=r.t-k*.25;if(u<0)continue;st.push().move(r.x,.25,r.z).size(.3+u*1.5);G3.draw(M.ring,0xbfe8f4,0);st.pop()}};
 function body(st,f,tm){const z=SZ[f.w],q=f.sq||0,b=1+Math.sin(tm*2.2+f.id*1.7)*.018-q*.34,air=f.st==='leap'||f.st==='back'?1:0;st.push().size(z*(1+q*.18-air*.06),z*b*(1+air*.1),z*(1+q*.18+air*.12));if(air)st.rx(-.35+(f.t||0)*.7);G3.draw(T.M['f'+f.w+f.by]);const c=Math.sin(tm*.8+f.id*2.3);if(c>.86&&!air){const s=(c-.86)*7;st.push().move(0,.4,.36).size(.5+s*.7);G3.draw(T.M.pouch);st.pop()}st.pop()}
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

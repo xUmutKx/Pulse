@@ -174,5 +174,6 @@ T.kit({bird:true,link:{far:()=>2},levels:[t('Easy','Kolay'),t('Normal','Orta'),t
 /** The way the round turns, and the jam that counts, lie round the pile. */
 T.more=(st,dt)=>{if(!S||S.over||!T.playing)return;const m=mid(),k=stock(),x=(m.x+k.x)/2;spin+=dt*T.life*S.dir*-.35;const c=parseInt(JAM[S.jam][0].slice(1),16);st.push().move(x,.02,m.z).ry(spin).size(1,1,S.dir>0?-1:1);G3.draw(T.M.ring,c,.0);st.pop()};
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

@@ -149,5 +149,6 @@ T.kit({bird:true,link:{far:()=>1},id:'tavla',name:'Tavla',about:t('Bring them ho
 T.more=(st)=>{const c=W(0,0);st.push().move(c.x,0,c.z).ry(T.tall?-PI/2:0);if(T.tall)st.size(1,1,-1);G3.draw(T.M.tav);st.pop();if(!S||!T.playing)return;for(const m of men[0])if(m.i.lit&&!(drag&&drag.mv)){st.push().move(m.i.x,m.i.y+.19,m.i.z);G3.draw(T.M.ring,m.i.lit>1?0xffe070:0x9fdc8a,m.i.lit>1?1:.5);st.pop()}
   if(sel)for(const p of tar.keys()){let q;if(p===0)q=W(OUT,3);else{const n=S.n[0][p],o=Rules.other(S.kind,p),h=S.kind!==2&&S.n[1][o]===1&&!n;q=pose(0,p,h?0:n,n+1);if(h)q.y+=.3}st.push().move(q.x,(q.y||.4)+(p?-.1:.3),q.z);G3.draw(T.M.dot,0xffd050,.9);G3.draw(T.M.ring,0xffd050,.9);st.pop()}};
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>
