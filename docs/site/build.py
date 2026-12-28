@@ -44,7 +44,7 @@ for f in sorted(os.listdir(arc)):
 
 # Lost Path lies with the app's own pages; its two fonts come from here and not from Google
 s = page(read(root, 'app/src/main/assets/lostpath/index.html'), 'lostpath')
-write(os.path.join(G, 'lostpath', 'index.html'), re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">', '<link rel="stylesheet" href="../_site/fonts/lostpath.css">', s)); found['lostpath'] = ('The Lost Path', '')
+write(os.path.join(G, 'lostpath', 'index.html'), re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">', '<link rel="stylesheet" href="../_site/fonts/lostpath.css">', s).replace('src="three.min.js"', 'src="../_site/engine/three.min.js"')); found['lostpath'] = ('The Lost Path', '')
 
 # ---- the built-in games and VoxelCraft: they come from one file of the app, here each is a page of its own on a shared engine (_site/engine/)
 kt = read(root, 'app/src/main/java/com/umutk/pulse/extras/gamehub/MegaGames.kt')
@@ -152,5 +152,10 @@ write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.
 byid = {c['id']: c for c in cards}
 if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'COVERS': json.dumps([{k: c[k] for k in ('u', 'v', 't', 'c')} for c in sorted(cards, key=lambda c: LIST['front'].index(c['id']) if c['id'] in LIST['front'] else 99) if c['v'] and c['id'] != 'erlik'][:34], ensure_ascii=False), 'NALL': str(len(cards) + len(minis)), 'SIZES': json.dumps({f[:-5]: webp(os.path.join(here, 'app', 'shots', f)) for f in sorted(os.listdir(os.path.join(here, 'app', 'shots')))})}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
+for d, _, fs in os.walk(out):
+    if 'index.html' not in fs or d.startswith(os.path.join(out, 'mini')): continue
+    t = read(d, 'index.html'); base = re.search(r'<base href="([^"]+)"', t); t = re.sub(r'(<script\b[^>]*>).*?</script>', r'\1', t, flags=re.S)
+    for u in set(re.findall(r'<(?:script|link|img)\b[^>]*?(?:src|href)="([^":{}+]+?)(?:\?[^"]*)?"', t)):
+        if not os.path.exists(os.path.join(d, base[1] if base else '', u)): warn(f'{os.path.relpath(d, out)}: {u} is not there')
 total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs)
 print(f'{len(cards)} games, {len(minis)} mini games, {total / 1e6:.1f} MB in {out}')
