@@ -37,7 +37,7 @@ const G=(()=>{
     for(let i=0;i<n*n;i++){const v=Math.max(0,Math.min(255,base[i]*255));im.data.set([v,v,v,255],i*4)}x.putImageData(im,0,0);grain=tex(c,true,true)}
   function tex(c,mip,rep){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
     const r=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,r);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,r);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    if(mip){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);return t}
+    if(mip&&!(c.width&(c.width-1))&&!(c.height&(c.height-1))){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);return t}
   function init(c){cv=c;gl=c.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:!!window.KEEP});if(!gl)return false;build();
     c.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});c.addEventListener('webglcontextrestored',()=>{lost=false;ftex=null;fw=0;build();if(G.onRestore)G.onRestore()});return true}
   function size(){const r=Math.min(2,devicePixelRatio||1)*q;const w=Math.round(innerWidth*r),h=Math.round(innerHeight*r);if(w!==W||h!==H||cv.width!==w){W=cv.width=w;H=cv.height=h}dpr=r;
