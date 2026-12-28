@@ -1,7 +1,7 @@
 'use strict';
 /* The same room seen from the chair: a real table in the dark, one flame, and an old man of whom one mostly sees the hands and the eyes.
    Uses the graphics chip that gl.js opened. The rules, the story and the save know nothing of it: it looks at the game under way and draws that. */
-const TILES3=()=>{const S=256,big=(f,seed)=>{const c=cv(S),g=c.getContext('2d');f(g,Rng(seed));return c},grit=(g,r,k)=>{const d=g.getImageData(0,0,S,S),a=d.data;for(let i=0;i<a.length;i+=4){const n=(r()-.5)*k;a[i]+=n;a[i+1]+=n;a[i+2]+=n}g.putImageData(d,0,0)};
+const TILES3=()=>{const S=256,big=(f,seed)=>{const c=cv(S),g=c.getContext('2d');f(g,Rng(seed));return c},grit=(g,r,k)=>dust(g,S,S,r,k);
   const old=TILES().map(c=>{const o=cv(S);const g=o.getContext('2d');g.drawImage(c,0,0,S,S);return o});
   const cutL=(g,p,w,a=1)=>{g.globalAlpha=a;g.fillStyle='#120a06';for(let i=0;i<p.length-1;i++){const[x,y]=p[i],[u,v]=p[i+1],l=Math.hypot(u-x,v-y)||1,q=i/(p.length-1),e=(i+1)/(p.length-1),A=w*Math.sin(q*PI)*.5+.2,B=w*Math.sin(e*PI)*.5+.2,nx=-(v-y)/l,ny=(u-x)/l;g.beginPath();g.moveTo(x+nx*A,y+ny*A);g.lineTo(u+nx*B,v+ny*B);g.lineTo(u-nx*B,v-ny*B);g.lineTo(x-nx*A,y-ny*A);g.fill()}g.globalAlpha=1};
   const arc=(x,y,w,h,n=12)=>[...Array(n+1)].map((_,i)=>{const u=i/n*2-1;return[x+u*w,y-(1-u*u)*h]});

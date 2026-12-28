@@ -32,11 +32,11 @@ class Den{
   tex(k,f,near){let t=this.tx.get(k);if(t){this.tx.delete(k);this.tx.set(k,t);return t}if(this.tx.size>150){const[q,o]=this.tx.entries().next().value;this.e.free(o);this.tx.delete(q)}this.e.g.activeTexture(this.e.g.TEXTURE0);t=this.e.picture(null,f(),near);this.tx.set(k,t);return t}
   who(){return SC.mask&&CAST[SC.mask]?SC.mask:'ziya'}
   sitter(){const id=this.who();if(!this.el||this.el.id!==id){if(this.el)this.el.free();this.el=new Elder(this.e,id);this.change=this.now;this.cast=1}return this.el}
-  fit(){const e=this.e;e.res=this.low?380:600;e.size();this.land=innerWidth>innerHeight;this.asp=innerWidth/innerHeight;this.cam=null;this.cast=1}
+  fit(){const e=this.e;e.res=[600,470,360][this.low||0];e.size();this.land=innerWidth>innerHeight;this.asp=innerWidth/innerHeight;this.cam=null;this.cast=1}
   eyeAt(){const v=SC.view,L=this.land,p=SC.px,u=this.up;
     const tall=clamp(this.asp/.5,.8,1.15);
     if(v==='table'){const a=L?{e:[.8,4.95,4.5],c:[.8,1.5,-.86],f:.83}:{e:[0,7.7,6.15],c:[0,.95,-.2],f:2*Math.atan(.295/clamp(this.asp,.44,.68))};const b=L?{e:[.5,4.0,5.2],c:[.35,2.3,-2.6],f:.8}:{e:[0,5.3,6.3],c:[0,2.0,-1.8],f:a.f};return{e:V3.mix(a.e,b.e,u),c:V3.mix(a.c,b.c,u),f:a.f}}
-    if(v==='map')return L?{e:[0,5.3,4.9],c:[0,1.55,-1.0],f:.86}:{e:[0,7.2,5.7],c:[0,1.0,-.2],f:2*Math.atan(.285/clamp(this.asp,.44,.68))};
+    if(v==='map')return L?{e:[0,5.25,4.85],c:[0,1.42,-.85],f:.81}:{e:[0,7.2,5.7],c:[0,1.0,-.2],f:2*Math.atan(.285/clamp(this.asp,.44,.68))};
     if($('roomui'))return L?{e:[p*1.5,3.6,8],c:[p*3.4,2.6,-3],f:.74}:{e:[p*3.4,3.7,8.6],c:[p*5.3,3.05,-3],f:.98};
     const ttl=veil.className==='title'&&L?-1.7:0,low=veil.className==='low'&&!veil.hidden?.75:0;return L?{e:[p*1.2,3.5,4.4],c:[p*4.4+ttl,2.85-low,-3.2],f:.78}:{e:[p*1.6,3.5,3.7],c:[p*5.2,2.0,-3.2],f:1.0}}
   /** From the camera's own measure to the world's. */
@@ -61,7 +61,7 @@ class Den{
     const col=S.mode==='volt'?[.45,.8,1]:S.mode==='ink'?[1,.88,.66]:[1,.58,.18],ey=e.e,f=[cp[0],top+.17,cp[2]],ry=Math.atan2(ey[0]-f[0],ey[2]-f[2]),rx=-Math.atan2(ey[1]-f[1],Math.hypot(ey[0]-f[0],ey[2]-f[2]));
     if(!out)so.push({m:M4.pose(...f,rx*.4,ry,0,.5,.62,1),k:2,c:[...col,1],e:[Math.sin(T*2.1)*.3,.95+Math.random()*.08,1.15,0]},{m:M4.pose(...f,rx,ry,0,3.2),k:1,c:[...col,.26*e.flick]},{m:M4.pose(...f,rx,ry,0,1.1),k:1,c:[...col,.4*e.flick]});
     so.push({m:M4.pose(6.0,.6,-3.4,0,-PI/3,0,2.6),k:1,c:[1,.32,.08,.22+Math.sin(T*3)*.05]});
-    if(this.cast||Math.abs(Lp[1]-(this.ly||0))>.06||V3.len(V3.sub(Lp,e.L))>.05||this.n%(this.low?20:5)===0&&this.stir>now){this.ly=Lp[1];e.L=Lp;e.needCast=1;this.cast=0}
+    if(this.cast||Math.abs(Lp[1]-(this.ly||0))>.06||V3.len(V3.sub(Lp,e.L))>.05||this.n%[5,8,16][this.low||0]===0&&this.stir>now){this.ly=Lp[1];e.L=Lp;e.needCast=1;this.cast=0}
     sh.sort((a,b)=>(a.top?1:0)-(b.top?1:0)||(a.top?a.z-b.z:0)||b.d-a.d);e.L2=this.l2||[0,-9,0];e.frame3(sh,so,em)}
   /** The man himself. */
   elder(sol,em,so,T,dt,ease){const e=this.e,S=SC,E=this.sitter(),r=E.r,b=(r.big||1),k=.76*b,room=S.view==='room',map=S.view==='map',age=Math.min(1,(this.now-(this.change||0))/900);if(S.leave||S.view==='room'&&Math.abs(S.px)>.98&&0)return;
@@ -76,7 +76,7 @@ class Den{
     const ec=e.e;E.eyes().forEach((p,i)=>{const c=r.e[i];if(!c)return;const q=M4p(Hm,[p[0],p[1]+.005,p[2]+.13]),d=V3.sub(ec,q),ry=Math.atan2(d[0],d[2]),rx=-Math.atan2(d[1],Math.hypot(d[0],d[2]))*.7;const w=bl?0:1,g=(S.dark?1.5:1)*(.9+Math.sin(T*2.3+i)*.1+(mood<0?.35:0));em.push({m:M4.pose(...q,rx,ry,0,.235*k),k:0,top:r.veil,c:[...c,w*Math.min(2.2,g*1.7)],e:[clamp(S.look*.16-this.hr[0]*.3,-.2,.2),-.08,0,0]});if(w){const q2=V3.add(q,V3.mul(d,.05/V3.len(d)*3));em.push({m:M4.pose(...q2,rx,ry,0,2.3*k,1.4*k,1),k:1,c:[...c,.95*g]})}});
     if(r.fl)for(let i=0;i<5;i++){const a=(i-2)*.52,x=Math.sin(a)*1.05,z=-.08+Math.cos(a)*1.05,hh=.42+(i===2?.3:(i%2)*.14),p=M4p(Hm,M4p(E.hm,[x,.78+hh+.12,z]));if(!S.dark)so.push({m:M4.pose(...p,0,0,0,.2,.3,1),k:2,c:[1,.6,.2,1],e:[Math.sin(T*2+i)*.3,1,1.1,0]},{m:M4.pose(...p,0,0,0,.9),k:1,c:[1,.5,.15,.22]})}
     // sleeves and hands
-    const rc=hex(r.r[0]),sk=hex(r.s);for(const s of[1,-1]){const h=s>0?this.hand.l:this.hand.r,rest=room?[s*1.1,1.72,$('roomui')?-1.6:-1.95]:map?[s*(this.land?2.75:1.75),1.72,-2.75]:[s*(this.land?2.35:2.2),1.72,-2.98];let to=rest,curl=.25+Math.sin(T*.7+s)*.1;const tap=Math.max(0,Math.sin(T*2.2+s*2)-.86)*5;if(h.go){const a=(this.now-h.go.t)/620;if(a>1)h.go=null;else{const u=a<.45?smooth(a/.45):a<.6?1:1-smooth((a-.6)/.4);to=V3.mix(rest,h.go.p,u);to[1]+=Math.sin(Math.min(1,a/.45)*PI)*.35;curl=1+u*.99;this.stir=this.now+120}}
+    const rc=hex(r.r[0]),sk=hex(r.s);for(const s of[1,-1]){const h=s>0?this.hand.l:this.hand.r,rest=room?[s*1.1,1.72,$('roomui')?-1.6:-1.95]:map?[s*(this.land?2.75:1.75),1.72,-3.05]:[s*(this.land?2.35:2.2),1.72,-2.98];let to=rest,curl=.25+Math.sin(T*.7+s)*.1;const tap=Math.max(0,Math.sin(T*2.2+s*2)-.86)*5;if(h.go){const a=(this.now-h.go.t)/620;if(a>1)h.go=null;else{const u=a<.45?smooth(a/.45):a<.6?1:1-smooth((a-.6)/.4);to=V3.mix(rest,h.go.p,u);to[1]+=Math.sin(Math.min(1,a/.45)*PI)*.35;curl=1+u*.99;this.stir=this.now+120}}
       h.p=V3.mix(h.p,to,h.go?1:ease(.12));h.k+=(curl-h.k)*ease(.2);const m=this.hg[s>0?0:1];if(Math.abs(m.k-h.k)>.02||m.c!==E.id){m.k=h.k;const a=this.hm[s>0?0:1],i0=h.k<1?0:1,A=h.k<1?a[0]:a[1],B=h.k<1?a[1]:a[2],u=h.k-i0;for(let i=0;i<m.P.length;i++)m.P[i]=A.P[i]+(B.P[i]-A.P[i])*u;normals(m.P,A.T,Folk.hand.n,m.N);m.c=E.id;knit(m.P,m.N,Folk.hand.n,HT.paper,(x,y,z,i)=>{const a=i*3,sd=Math.abs(m.N[a]),up=m.N[a+1],f=z>.42,cr=f?1-.72*smooth(clamp((sd-.35)/.5,0,1))*(up<.75?1:0)-(up<-.1?.5:0):1,kn=f&&up>.6&&Math.sin(z*15+x*2)>.86?.62:1,ten=!f&&up>.6&&z>-.1&&Math.sin(x*21)>.7?.8:1,n=Math.max(.16,cr)*kn*ten;return[sk[0]*n,sk[1]*n*.95,sk[2]*n*.92]},(x,y,z)=>[x*1.1,z*1.1],m.d);e.reweave(m.g,m.d)}
       const S0=M4p(M,[s*1.6,-2.15,-.2]),wr=V3.add(h.p,[s*.1,.05,-.62]),D=V3.sub(wr,S0),dl=V3.len(D),l1=Math.max(1.25*b,dl*.54),mid=V3.mul(V3.add(S0,wr),.5),off=Math.sqrt(Math.max(.02,l1*l1-dl*dl/4)),el=V3.add(mid,[s*off*.75,-off*.35,-off*.25]);
       sol.push({g:this.g.arm,m:span(S0,el,.44*b,.42*b),ink:rc},{g:this.g.knob,m:M4.pose(...el,0,0,0,.41*b),ink:rc},{g:this.g.knob,m:M4.pose(...S0,0,0,0,.5*b),ink:rc},{g:this.g.cuff,m:span(el,wr,.37*b,.27*b),ink:rc});
@@ -161,14 +161,14 @@ const JUICE=k=>['#e8a020','#d03018','#2f9aa8','#e8dcc0'][VIAL[k][2]];
 let FLAT=null,DEN=null;
 const d3=()=>!!DEN&&ROOM===DEN;
 /** Sits down in the 3D room or goes back to the printed one; the game under way is not touched. */
-function seat3(on,quiet){if(!FLAT||!FLAT.e){M.d3=0;return false}if(on&&!DEN){try{DEN=new Den(FLAT)}catch(e){console.warn(e);DEN=null;M.d3=0;if(!quiet)hint(t('This phone cannot draw it in 3D.','Bu telefon 3B çizemiyor.'),3);return false}}
-  M.d3=on?1:0;ROOM=on?DEN:FLAT;FLAT.e.res=0;dressed='';if(!on)FLAT.hk='';ROOM.fit();document.documentElement.classList.toggle('deep',!!on);save();return true}
+function seat3(on,quiet){if(!FLAT||!FLAT.e){M.d3=0;document.documentElement.classList.remove('deep');return false}if(on&&!DEN){try{DEN=new Den(FLAT)}catch(e){console.warn(e);DEN=null;M.d3=0;if(!quiet)hint(t('This phone cannot draw it in 3D.','Bu telefon 3B çizemiyor.'),3);return false}}
+  M.d3=on?1:0;PACE.n=-40;PACE.sum=PACE.bad=0;if(on)DEN.low=0;ROOM=on?DEN:FLAT;FLAT.e.res=0;dressed='';if(!on)FLAT.hk='';ROOM.fit();document.documentElement.classList.toggle('deep',!!on);save();return true}
 /** Everything on the screen once more, in the other view. */
 function turnSeat(then){seat3(!M.d3);if(G&&$('table')){G.v=viewState();render()}else if($('walk'))backToWalk();else if($('roomui'))room();if(then)then()}
 const seatBtn=k=>'<button class="sq seat" data-k="'+k+'" aria-label="'+t('2D or 3D','2B ya da 3B')+'">'+(M.d3?t('3D','3B'):t('2D','2B'))+'</button>';
 /** How fast the pictures come. Too slow for too long: first a coarser picture, then the printed table. */
 const PACE={n:0,sum:0,bad:0};
-function pace(ms){if(!d3()||window.KEEP3)return;if(ms>1500)return;PACE.n++;PACE.sum+=ms;if(PACE.n<45)return;const a=PACE.sum/PACE.n;PACE.n=PACE.sum=0;if(a<88){PACE.bad=0;return}if(++PACE.bad===1&&!DEN.low){DEN.low=1;DEN.fit();return}if(PACE.bad>=2&&DEN.low){PACE.bad=0;const go=()=>{seat3(false);hint(t('The 3D room is too slow here, so the table is back in 2D. The menu switches it.','3B oda bu telefonda yavaş kaldı, masa 2B\'ye döndü. Menüden değiştirebilirsin.'),6)};if(G&&$('table')){seat3(false);G.v=viewState();if(!G.busy)render();go()}else if($('walk')&&veil.hidden){go();backToWalk()}else go()}}
+function pace(ms){if(!d3()||window.KEEP3)return;if(ms>1500)return;if(++PACE.n<=0)return;PACE.sum+=ms;if(PACE.n<40)return;const a=PACE.sum/PACE.n,lw=DEN.low||0;PACE.n=PACE.sum=0;if(a<(lw<2?46:60)){PACE.bad=0;return}if(++PACE.bad<2)return;if(lw<2){PACE.bad=0;PACE.n=-12;DEN.low=a>90?2:lw+1;DEN.fit();return}if(PACE.bad>=3){PACE.bad=0;const go=()=>{seat3(false);hint(t('The 3D room is too slow here, so the table is back in 2D. The menu switches it.','3B oda bu telefonda yavaş kaldı, masa 2B\'ye döndü. Menüden değiştirebilirsin.'),6)};if(G&&$('table')){seat3(false);G.v=viewState();if(!G.busy)render();go()}else if($('walk')&&veil.hidden){go();backToWalk()}else go()}}
 /** A finger on the 3D table does what a finger on the printed one would. */
 function press3(a){if(!a)return false;const c=s=>{const e=ui.querySelector(s);if(e){e.dispatchEvent(new MouseEvent('click',{bubbles:true}));return true}return false};DEN.stir=performance.now()+900;
   if(a.k==='host'){DEN.lookUp=!DEN.lookUp;SND.tap();return true}if(a.k==='node')return c('.node[data-r="'+a.r+'"][data-i="'+a.i+'"]');if(!G)return false;

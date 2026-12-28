@@ -14,7 +14,7 @@ const markSvg=(k,s=24)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fil
 // ------------------------------------------------------------------ paper
 const FW=256,FH=358;
 function blot(c,w,h,r,n,col,a,s=1){for(let i=0;i<n;i++){const x=r()*w,y=r()*h,q=(6+r()*r()*60)*s,g=c.createRadialGradient(x,y,0,x,y,q);g.addColorStop(0,col+a+')');g.addColorStop(.75,col+a*.7+')');g.addColorStop(.86,col+a*1.2+')');g.addColorStop(1,col+'0)');c.fillStyle=g;c.fillRect(x-q,y-q,q*2,q*2)}}
-function grain(c,w,h,r,k){const d=c.getImageData(0,0,w,h),a=d.data;for(let i=0;i<a.length;i+=4){const n=(r()-.5)*k;a[i]+=n;a[i+1]+=n;a[i+2]+=n}c.putImageData(d,0,0)}
+function grain(c,w,h,r,k){dust(c,w,h,r,k)}
 /** A cut-out with chewed edges. */
 function chew(c,w,h,r,k){c.globalCompositeOperation='destination-in';c.beginPath();const P=[];const e=(x0,y0,x1,y1)=>{const n=26;for(let i=0;i<n;i++){const q=i/n,b=r()<.06?k*2.4:0;P.push([mix(x0,x1,q)+(r()-.5)*k+(x0===x1?(x0<w/2?b:-b):0),mix(y0,y1,q)+(r()-.5)*k+(y0===y1?(y0<h/2?b:-b):0)])}};const m=k+1,q=9;e(m+q,m,w-m-q,m);e(w-m,m+q,w-m,h-m-q);e(w-m-q,h-m,m+q,h-m);e(m,h-m-q,m,m+q);P.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fillStyle='#000';c.globalAlpha=1;c.fill();c.globalCompositeOperation='source-over'}
 const PAPER={};
