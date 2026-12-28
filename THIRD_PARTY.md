@@ -239,3 +239,7 @@ All under the SIL Open Font License 1.1; the licence text lies beside the files 
 - Köz Tacı: Almendra and Alegreya.
 - Kara Koç: Grenze and Alegreya.
 - Kapanmamış Dosyalar (Cold Files): Courier Prime, Caveat and Alegreya.
+
+## A Share of the Candle (Mum Payı): the 3D heads and hands
+
+Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https://github.com/makehumancommunity/mpfb2), given to everyone under CC0 1.0 (`extras/src/arcade/mumpayi/CREDITS.txt`).
