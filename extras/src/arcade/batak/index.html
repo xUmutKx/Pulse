@@ -66,7 +66,7 @@ function lay(d=.36,o={}){S.trick.forEach(([j,c],k)=>T.to(IT[c],onTable(j,k,c),d)
   S.took.forEach((l,j)=>{const w=wonAt(j);l.forEach((c,i)=>{const k=i>>2;T.to(IT[c],{x:w.x+(k%5)*.42-.8,y:.05+k*.02+(i&3)*.031,z:w.z+(k/5|0)*.5,ry:(j&1?PI/2:0)+(k%3-1)*.03,rx:0,rz:PI,s:.62},d,0,1)})});
   S.hands.forEach((h,j)=>{const l=h.map(c=>IT[c]);if(j===0)T.reach=fan(l,{low:14,d,...o});else held(l,j,{d,...o})})}
 function words(){const bidp=S.phase==='bid',on=j=>S.phase!=='end'&&S.turn===j;for(let j=0;j<4;j++){let s='';if(bidp)s=S.said[j]<0?'':S.said[j]?''+S.said[j]:t('Pass','Pas');else s=S.won[j]+(j===S.by?' / '+S.high:'');T.low=(T.reach||120)+20+(bidding?54:0);T.name(j,bidding&&!j?null:'<b>'+name(j)+'</b>'+(s?'<small>'+s+'</small>':''),on(j))}
-  if(S.trump>=0){const p=T.tall?[-6.4,2.4]:[-8.6,2.2];T.tag('koz',suitIcon(S.trump,26)+'<small>'+S.high+'</small>',p[0],.2,p[1])}else T.tag('koz',null);
+  if(S.trump>=0){const p=T.tall?[-3.9,4.8]:[-8.6,2.2];T.tag('koz',suitIcon(S.trump,26)+'<small>'+S.high+'</small>',p[0],.2,p[1])}else T.tag('koz',null);
   Kit.hud([...S.total.map((v,j)=>[v,name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
 function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{x:0,y:1,z:mid().z,rz:PI})}
 const save=()=>{Kit.keep.g=S;Kit.save()},by=()=>document.documentElement.style.setProperty('--by',(T.reach+8)+'px');

@@ -1,9 +1,11 @@
 /* A private room for up to a dozen people, from page to page, with no server of ours.
    Finding each other: a few public Nostr relays carry short-lived notes (kinds 20000..29999, which relays pass on and do not keep). All they see is a topic and sealed
    letters: topic and key both come from the room's code (PBKDF2), and what is meant for one player only is sealed once more with a key those two alone share (ECDH).
-   Then the pages talk to each other directly (WebRTC). Where a network does not allow that, or somebody hides their address, the same letters go on over the relays.
+   Who comes with the code only knocks, with a name and nothing else; the host lets them in or not, and while a game goes on the door is shut to strangers. A relay sees the
+   network address of whoever talks to it, a topic that means nothing, and sealed letters; the others at the table see no address at all. Only when BOTH the host and a guest have said so
+   (a game that is too fast for the relays) do those two connect directly (WebRTC), and then these two can see each other's address; guests never connect to each other.
    One of the room is its host. Everyone else talks to the host alone; when the host is gone the one who came next takes over.
-   Nothing here knows of any game: Net.open({code, nick, host, hide, on}) gives a room; [on] is told room(), msg(id, m), here(id, back), away(id), host(mine), state(word). */
+   Nothing here knows of any game: Net.open({code, nick, host, hide, on}) gives a room; [on] is told room(), knock(id, name), msg(id, m), here(id, back), away(id), host(mine), state(word). */
 const Net=(()=>{
   const RELAYS=window.NET_RELAYS||['wss://relay.primal.net','wss://relay.damus.io','wss://relay.ditto.pub','wss://relay.snort.social','wss://nostr.data.haus','wss://nostr-pub.wellorder.net'],STUN=window.NET_STUN||['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302'];
   const enc=new TextEncoder(),dec=new TextDecoder(),C=()=>crypto.subtle,rnd=n=>crypto.getRandomValues(new Uint8Array(n)),hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join(''),sha=async b=>new Uint8Array(await C().digest('SHA-256',b)),now=()=>Date.now();
@@ -22,35 +24,39 @@ const Net=(()=>{
 
   // ---------------------------------------------------------------- relays
   /** Some relays at once: whatever is said goes to several, whatever comes is heard once. */
-  class Relays{constructor(topic,hear,change){this.topic=topic;this.hear=hear;this.change=change;this.me=null;this.seen=new Set();this.kind=20000+parseInt(topic.slice(0,6),16)%9999;this.l=RELAYS.map(u=>({u,s:null,up:false,wait:1500,rest:0,at:0,no:false}));this.l.forEach(r=>this.dial(r))}
-    dial(r){if(this.shut||r.no)return;let s;try{s=new WebSocket(r.u)}catch(e){r.no=true;return}r.s=s;const late=setTimeout(()=>{if(s.readyState===0)s.close()},9000);
+  class Relays{constructor(topic,hear,change){this.topic=topic;this.hear=hear;this.change=change;this.me=null;this.sent=new Map();this.seen=new Set();this.kind=20000+parseInt(topic.slice(0,6),16)%9999;this.l=RELAYS.map(u=>({u,s:null,up:false,wait:1500,rest:0,at:0,no:false}));this.l.forEach(r=>this.dial(r));this.back=()=>{if(!document.hidden)this.wake()};document.addEventListener('visibilitychange',this.back);addEventListener('online',this.back)}
+    dial(r){clearTimeout(r.t);if(this.shut||r.no||r.s)return;let s;try{s=new WebSocket(r.u)}catch(e){r.no=true;return}r.s=s;const late=setTimeout(()=>{if(s.readyState===0)s.close()},9000);
       s.onopen=()=>{clearTimeout(late);r.up=true;this.want(r);this.change()};
       s.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>6e4)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!Array.isArray(m))return;r.last=now();if(m[0]==='EOSE'){r.ask=0;r.wait=1500}else if(m[0]==='EVENT')r.ask=0;if(m[0]==='EVENT'&&m[2]&&typeof m[2].content==='string'){const id=String(m[2].id);r.at=now();if(this.seen.has(id))return;this.seen.add(id);if(this.seen.size>3000)this.seen=new Set([...this.seen].slice(1500));if(!this.me||m[2].pubkey!==this.me.pub)this.hear(m[2].content)}
-        else if(m[0]==='OK'&&m[2]===false){if(/rate|slow|many|noting/i.test(m[3]))r.rest=now()+15000;else if(/block|restrict|auth|pay|pow|invalid|not.*(allow|accept)/i.test(m[3]))this.off(r)}else if(m[0]==='CLOSED'&&/auth|restrict|pay/i.test(m[2]))this.off(r)};
-      s.onclose=s.onerror=()=>{clearTimeout(late);if(r.s!==s)return;r.s=null;r.up=false;this.change();r.wait=Math.min(60000,r.wait*1.8);setTimeout(()=>this.dial(r),r.wait*(.7+Math.random()*.6))}}
+        else if(m[0]==='OK'&&m[2]!==false){const q=this.sent.get(m[1]);if(q)r.ms=r.ms?r.ms*.7+(now()-q)*.3:now()-q}else if(m[0]==='OK'&&m[2]===false){if(/rate|slow|many|noting/i.test(m[3]))r.rest=now()+15000;else if(/block|restrict|auth|pay|pow|invalid|not.*(allow|accept)/i.test(m[3]))this.off(r)}else if(m[0]==='CLOSED'&&/auth|restrict|pay/i.test(m[2]))this.off(r)};
+      s.onclose=s.onerror=()=>{clearTimeout(late);if(r.s!==s)return;r.s=null;r.up=false;this.change();r.wait=Math.min(60000,r.wait*1.8);r.t=setTimeout(()=>this.dial(r),r.wait*(.7+Math.random()*.6))}}
     /** Asks for this room's letters. A relay answers at once (EOSE); asked again when it has been quiet for long, which also shows that the road is still there. */
     want(r){r.ask=r.last=now();r.s.send(JSON.stringify(['REQ','r',{kinds:[this.kind],'#x':[this.topic],since:Math.floor(now()/1000)-20}]))}
     tick(){const t=now();for(const r of this.l){if(!r.up||!r.s||r.s.readyState!==1)continue;if(r.ask?t-r.ask>7000:false){const s=r.s;s.onclose();try{s.close()}catch(e){}}else if(!r.ask&&t-r.last>30000)this.want(r)}}
     off(r){r.no=true;r.up=false;const s=r.s;r.s=null;if(s)s.close();this.change()}
+    /** The page is looked at again, or the phone has a network again (Wi-Fi left for mobile data): roads that broke are laid at once instead of when their turn comes, and the others have three seconds to show that they still lead somewhere. */
+    wake(){const t=now();for(const r of this.l){if(r.no)continue;if(!r.s){r.wait=1500;this.dial(r)}else if(r.up&&r.s.readyState===1&&t-r.last>2500&&!r.ask){this.want(r);r.ask=t-4000}}}
     get open(){return this.l.filter(r=>r.up).length}
     /** [few]: only the two relays the others were heard on last, once there are such. */
     async say(content,few){if(!this.me)this.me=signer();const t=Math.floor(now()/1000),tags=[['x',this.topic]],id=await sha(enc.encode(JSON.stringify([0,this.me.pub,t,this.kind,tags,content]))),s=JSON.stringify(['EVENT',{id:hex(id),pubkey:this.me.pub,created_at:t,kind:this.kind,tags,content,sig:await this.me.sign(id)}]);
-      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>b.at-a.at);if(good.length)l=good.slice(0,2)}for(const r of l)r.s.send(s);return l.length}
+      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>b.at-a.at);if(good.length)l=good.slice(0,2)}this.sent.set(hex(id),now());if(this.sent.size>40)this.sent.delete(this.sent.keys().next().value);for(const r of l)r.s.send(s);return l.length}
+    /** How many milliseconds the quickest road takes. */
+    get ms(){const l=this.l.filter(r=>r.up&&r.ms).map(r=>r.ms);return l.length?Math.round(Math.min(...l)):0}
     /** Dials the ones that say nothing anew. */
     redo(){for(const r of this.l)if(r.up&&!r.ask&&now()-r.at>15000&&r.s&&r.s.readyState===1)this.want(r)}
-    close(){this.shut=true;for(const r of this.l){const s=r.s;r.s=null;r.up=false;if(s)s.close()}}}
+    close(){this.shut=true;document.removeEventListener('visibilitychange',this.back);removeEventListener('online',this.back);for(const r of this.l){const s=r.s;r.s=null;r.up=false;if(s)s.close()}}}
 
   const seal=async(k,o)=>{const iv=rnd(12),c=new Uint8Array(await C().encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(o)))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);return b64(b)},unseal=async(k,s)=>{const b=un64(s);return JSON.parse(dec.decode(await C().decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12))))},aes=b=>C().importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
 
   // ---------------------------------------------------------------- one line between two pages
   /** Letters arrive once and in order, whichever way they came: directly when that road is open, else over the relays. */
-  class Line{constructor(room,id,sid,key,first){Object.assign(this,{room,id,sid,key,first,n:0,got:0,box:[],early:new Map(),heard:now(),said:0,dc:null,pc:null,tries:0,busy:Promise.resolve(),due:0});if(first)this.direct()}
+  class Line{constructor(room,id,sid,key,first){Object.assign(this,{room,id,sid,key,first,n:0,got:0,box:[],early:new Map(),heard:now(),said:0,dc:null,pc:null,tries:0,busy:Promise.resolve(),due:0})}
     get fast(){return!!this.dc&&this.dc.readyState==='open'}
     send(d){const p={n:++this.n,d,at:0};this.box.push(p);this.put(p)}
     put(p){p.at=now();this.raw({n:p.n,a:this.got,d:p.d})}
-    raw(o){this.said=now();if(this.fast){try{this.dc.send(JSON.stringify(o));return}catch(e){}}this.busy=this.busy.then(async()=>{if(!this.dead)await this.room.post({k:'p',t:this.id,s:this.sid,c:await seal(this.key,o)},true)}).catch(()=>{})}
-    take(o){if(this.dead||!o||typeof o!=='object')return;this.heard=now();this.due=0;if(o.a>0)this.box=this.box.filter(p=>p.n>o.a);if(!(o.n>0))return;if(o.n<=this.got){this.owe=1;return}if(o.n>this.got+400)return;this.early.set(o.n,o.d);this.owe=1;while(this.early.has(this.got+1)){const d=this.early.get(++this.got);this.early.delete(this.got);if(d&&d.k==='rtc')this.signal(d);else this.room.got(this,d)}}
-    tick(){const t=now(),q=t-this.heard,rto=this.fast?1500:3500;for(const p of this.box)if(t-p.at>rto)this.put(p);if(this.owe&&t-this.said>(this.fast?250:1200)||t-this.said>(this.fast?3000:8000)){this.owe=0;this.raw({n:0,a:this.got})}
+    raw(o){this.said=now();if(this.fast){try{this.dc.send(JSON.stringify(o));return}catch(e){}}this.busy=this.busy.then(async()=>{if(!this.dead)this.room.mail({t:this.id,s:this.sid,c:await seal(this.key,o)})}).catch(()=>{})}
+    take(o){if(this.dead||!o||typeof o!=='object')return;this.heard=now();this.due=0;if(o.a>0)this.box=this.box.filter(p=>p.n>o.a);if(!(o.n>0))return;if(o.n<=this.got){this.owe=1;return}if(o.n>this.got+400)return;this.early.set(o.n,o.d);this.owe=1;while(this.early.has(this.got+1)){const d=this.early.get(++this.got);this.early.delete(this.got);if(d&&d.k==='rtc'){if(!this.room.mine||this.known)this.signal(d)}else this.room.got(this,d)}}
+    tick(){const t=now(),q=t-this.heard,rto=this.fast?1500:4200;for(const p of this.box)if(t-p.at>rto)this.put(p);if(this.owe&&t-this.said>(this.fast?250:1200)||t-this.said>(this.fast?3000:8000)){this.owe=0;this.raw({n:0,a:this.got})}
       // the direct road went quiet: the relays are tried before the other is given up
       if(this.fast&&q>8000)this.drop();if((this.due&&t>this.due||q>21000)&&!this.dead)this.room.gone(this);
       if(this.first&&!this.pc&&this.tries&&this.tries<3&&t>this.again)this.direct()}
@@ -62,7 +68,7 @@ const Net=(()=>{
     hurl(m){const d=this.fc;if(!d||d.readyState!=='open'||d.bufferedAmount>4000)return false;try{d.send(JSON.stringify([this.fn=(this.fn||0)+1,m]))}catch(e){return false}return true}
     /** Every way to reach this page, gathered into one letter. */
     async sdp(p){await new Promise(ok=>{if(p.iceGatheringState==='complete')return ok();setTimeout(ok,2200);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete')ok()})});return{type:p.localDescription.type,sdp:p.localDescription.sdp}}
-    async direct(){this.tries++;this.again=now()+25000;if(this.room.hide||typeof RTCPeerConnection==='undefined')return;try{const p=this.peer();this.wire(p.createDataChannel('g',{ordered:true}));this.dash(p.createDataChannel('f',{ordered:false,maxRetransmits:0}));await p.setLocalDescription(await p.createOffer());this.send({k:'rtc',v:await this.sdp(p)});setTimeout(()=>{if(this.pc===p&&!this.fast)this.drop()},20000)}catch(e){this.drop()}}
+    async direct(){if(!this.first||this.fast||this.pc)return;this.tries++;this.again=now()+25000;if(this.room.hide||typeof RTCPeerConnection==='undefined')return;try{const p=this.peer();this.wire(p.createDataChannel('g',{ordered:true}));this.dash(p.createDataChannel('f',{ordered:false,maxRetransmits:0}));await p.setLocalDescription(await p.createOffer());this.send({k:'rtc',v:await this.sdp(p)});setTimeout(()=>{if(this.pc===p&&!this.fast)this.drop()},20000)}catch(e){this.drop()}}
     async signal({v}){try{if(!v)return this.pc&&this.drop();if(v.type==='offer'){if(this.first)return;if(this.room.hide||typeof RTCPeerConnection==='undefined')return this.send({k:'rtc'});if(this.pc&&!this.fast)this.drop();const p=this.peer();p.ondatachannel=e=>e.channel.label==='f'?this.dash(e.channel):this.wire(e.channel);await p.setRemoteDescription(v);await p.setLocalDescription(await p.createAnswer());this.send({k:'rtc',v:await this.sdp(p)})}else if(this.pc&&v.type==='answer')await this.pc.setRemoteDescription(v)}catch(e){this.drop()}}
     end(){this.dead=true;clearTimeout(this.t);this.drop()}}
 
@@ -71,16 +77,20 @@ const Net=(()=>{
   /** A name to be shown to others: letters, digits, blanks; short. */
   const nick=s=>(typeof s==='string'?s.slice(0,60):'').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,14);
 
-  class Room{constructor(o){Object.assign(this,{code:o.code,nick:nick(o.nick),hide:!!o.hide,on:o.on,lines:new Map(),mine:!!o.host,epoch:o.host?1:0,order:[],last:{},live:true,phase:o.host?'host':'seek'})}
-    async start(secret){this.secret=secret;this.id=hex(await sha(enc.encode('id'+secret))).slice(0,16);const base=await C().importKey('raw',enc.encode('pulse-table:'+this.code),'PBKDF2',false,['deriveBits']),k=new Uint8Array(await C().deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('pulse rooms 1'),iterations:250000},base,512));this.key=await aes(k.slice(0,32));this.salt=k.slice(48);this.pair=await C().generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);this.pk=b64(new Uint8Array(await C().exportKey('raw',this.pair.publicKey)));if(!this.live)return this;
+  class Room{constructor(o){Object.assign(this,{code:o.code,nick:nick(o.nick),hide:!o.direct,on:o.on,shut:false,pass:new Set(o.pass||[]),barred:new Set(),hits:[],outbox:[],no:0,proof:o.proof||'',lines:new Map(),mine:!!o.host,epoch:o.host?1:0,order:[],last:{},live:true,phase:o.host?'host':'seek'})}
+    async start(secret){/* another name in every room, so that nobody is known again by it */if(!/^[0-9a-f]{64}$/.test(this.proof))this.proof=hex(await sha(enc.encode('me'+this.code+secret)));this.id=hex(await sha(enc.encode('id'+this.proof))).slice(0,16);const base=await C().importKey('raw',enc.encode('pulse-table:'+this.code),'PBKDF2',false,['deriveBits']),k=new Uint8Array(await C().deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('pulse rooms 2'),iterations:600000},base,512));this.key=await aes(k.slice(0,32));this.salt=k.slice(48);this.pair=await C().generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);this.pk=b64(new Uint8Array(await C().exportKey('raw',this.pair.publicKey)));if(!this.live)return this;
       if(this.mine){this.hostId=this.id;this.order=[this.id]}this.relays=new Relays(hex(k.slice(32,48)),s=>this.hear(s),()=>this.mood());this.t=setInterval(()=>this.tick(),500);this.began=this.met=now();if(this.mine)this.beacon=now()+4000;return this}
     async post(o,few){if(!this.live)return;return this.relays.say(await seal(this.key,{...o,f:this.id}),few)}
+    /** Letters for lines: those of one moment travel in one envelope. */
+    mail(o){this.outbox.push(o);if(this.outbox.length===1)setTimeout(()=>{let l=[],n=0;const go=()=>{if(l.length)this.post({k:'b',l},true).catch(()=>{});l=[];n=0};for(const x of this.outbox.splice(0)){if(n+x.c.length>40000)go();l.push(x);n+=x.c.length}go()},35)}
+    /** Too many of one kind in ten seconds are not answered. */
+    calm(k,max){const t=now();this.hits=this.hits.filter(h=>t-h[1]<10000);if(this.hits.filter(h=>h[0]===k).length>=max)return false;this.hits.push([k,t]);return true}
     async with(pk){const k=await C().importKey('raw',un64(pk),{name:'ECDH',namedCurve:'P-256'},false,[]),b=new Uint8Array(await C().deriveBits({name:'ECDH',public:k},this.pair.privateKey,256)),x=new Uint8Array(48);x.set(b);x.set(this.salt,32);return aes(await sha(x))}
     async hear(s){let m;try{m=await unseal(this.key,s)}catch(e){return}if(!this.live||!m||typeof m!=='object'||typeof m.f!=='string'||!/^[0-9a-f]{16}$/.test(m.f)||m.f===this.id||m.t&&m.t!==this.id)return;try{await this.letter(m)}catch(e){}}
-    async letter(m){if(this.going&&m.k!=='p')return;if(m.k==='p'){const l=this.lines.get(m.f);if(l&&l.sid===m.s)l.take(await unseal(l.key,m.c));else if(!this.mine&&m.f===this.hostId&&!l)this.phase='seek';return}
-      if(m.k==='hi'&&this.mine){if(m.e>this.epoch){this.post({k:'who'});return}if(typeof m.pk!=='string'||typeof m.s!=='string'||m.s.length>40)return;const l=this.lines.get(m.f);if(l&&l.sid===m.s){this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}if(!l&&this.lines.size>=11)return;const key=await this.with(m.pk);if(l)l.end();const L=new Line(this,m.f,m.s,key,false);L.known=false;this.lines.set(m.f,L);await this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}
-      if(m.k==='yo'&&!this.mine){if(m.s!==this.sid||this.phase!=='call'||m.e<this.epoch)return;this.phase='in';this.epoch=m.e;this.hostId=m.f;const L=new Line(this,m.f,m.s,await this.with(m.pk),true);this.lines.set(m.f,L);L.send({k:'me',v:this.secret,n:this.nick,e:this.epoch});this.mood();return}
-      if(m.k==='who'&&this.mine){this.post({k:'host',e:this.epoch});return}
+    async letter(m){if(this.going&&m.k!=='b')return;if(m.k==='b'){if(!Array.isArray(m.l))return;for(const x of m.l.slice(0,40)){if(!x||x.t!==this.id||typeof x.c!=='string')continue;const l=this.lines.get(m.f);if(l&&l.sid===x.s)try{l.take(await unseal(l.key,x.c))}catch(e){}else if(!this.mine&&m.f===this.hostId&&!l)this.phase='seek'}return}
+      if(m.k==='hi'&&this.mine){if(m.e>this.epoch){this.post({k:'who'});return}if(typeof m.pk!=='string'||typeof m.s!=='string'||m.s.length>40||m.pk.length>120||this.barred.has(m.f))return;const old=this.order.includes(m.f)||this.pass.has(m.f);if(!this.calm(old?'old':'hi',old?30:8))return;const l=this.lines.get(m.f);if(l&&l.sid===m.s){this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}if(!l&&(this.lines.size>=11||!old&&[...this.lines.values()].filter(x=>!x.known).length>=3))return;const key=await this.with(m.pk);if(l)l.end();const L=new Line(this,m.f,m.s,key,false);L.known=false;this.lines.set(m.f,L);await this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}
+      if(m.k==='yo'&&!this.mine){if(m.s!==this.sid||this.phase!=='call'||m.e<this.epoch)return;this.phase='in';this.epoch=m.e;this.hostId=m.f;const L=new Line(this,m.f,m.s,await this.with(m.pk),true);this.lines.set(m.f,L);L.send({k:'me',v:this.proof,n:this.nick,e:this.epoch});this.mood();return}
+      if(m.k==='who'&&this.mine){if(this.calm('who',6))this.post({k:'host',e:this.epoch});return}
       if(m.k==='host'){this.met=now();const e=m.e|0;if(e<this.epoch)return;if(this.mine){if(e===this.epoch&&this.id<m.f){this.post({k:'host',e});return}this.yield(e,m.f);return}if(m.f===this.hostId&&e===this.epoch&&this.phase==='in')return;if(m.f===this.hostId&&e===this.epoch&&(this.phase==='call'))return;this.epoch=e;this.hostId=m.f;this.leave();this.call();return}
       if(m.k==='bye'&&m.f===this.hostId&&!this.mine){this.hostGone();return}}
     /** Someone else is the host by now: this page goes back to being a guest. */
@@ -89,8 +99,17 @@ const Net=(()=>{
     call(){this.phase='call';this.sid=hex(rnd(8));this.rang=0;this.mood()}
     /** Letters of one line are dealt with one after the other: the first says who it is, and nothing counts before that is proven. */
     got(l,d){if(!d||typeof d!=='object')return;if(this.mine){l.turn=(l.turn||Promise.resolve()).then(()=>this.guest(l,d)).catch(()=>{});return}
-      if(d.k==='order'){this.order=Array.isArray(d.v)?d.v.filter(x=>typeof x==='string').slice(0,16):[];return}if(d.k==='heir'){this.on.msg(l.id,d);this.take();return}if(d.k==='kick'){this.on.state('kicked');this.close();return}this.on.msg(l.id,d)}
-    async guest(l,d){if(l.known){if(d.k==='bye'){l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id);this.order=this.order.filter(x=>x!==l.id);this.on.away(l.id,true)}else this.on.msg(l.id,d);return}if(d.k!=='me')return;if(typeof d.v!=='string'||hex(await sha(enc.encode('id'+d.v))).slice(0,16)!==l.id){l.end();this.lines.delete(l.id);return}l.known=true;l.nick=nick(d.n);const back=this.order.includes(l.id);if(!back)this.order.push(l.id);this.on.here(l.id,back,l.nick);this.all({k:'order',v:this.order});this.mood()}
+      if(d.k==='order'){this.order=Array.isArray(d.v)?d.v.filter(x=>typeof x==='string').slice(0,16):[];return}if(d.k==='heir'){this.on.msg(l.id,d);this.take();return}if(d.k==='kick'||d.k==='no'){this.on.state(d.k==='no'?d.v==='play'?'shut':'refused':'kicked');this.close();return}if(d.k==='in'){this.inside=true;this.order=Array.isArray(d.o)?d.o.filter(x=>typeof x==='string').slice(0,16):this.order;this.way=!!d.d;if(this.way&&!this.hide)l.direct();this.mood();return}if(d.k==='way'){this.way=!!d.v;if(this.way&&!this.hide){l.tries=0;l.direct()}return}this.on.msg(l.id,d)}
+    async guest(l,d){if(l.known){if(d.k==='bye'){l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id);this.order=this.order.filter(x=>x!==l.id);this.on.away(l.id,true)}else this.on.msg(l.id,d);return}if(d.k!=='me')return;if(typeof d.v!=='string'||hex(await sha(enc.encode('id'+d.v))).slice(0,16)!==l.id){l.end();this.lines.delete(l.id);return}l.nick=nick(d.n);if(this.order.includes(l.id)||this.pass.has(l.id)){this.admit(l.id,true);return}
+      // a stranger: nothing is told to them, and nothing asked, before the host has said yes
+      if(this.shut||this.no>7){this.refuse(l,'play');return}l.knocks=now();this.on.knock(l.id,l.nick)}
+    refuse(l,v){l.send({k:'no',v});setTimeout(()=>{l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id)},2500)}
+    /** Lets in the one who knocked, or not; one who was turned away does not get to knock again, and after eight of them nobody does. */
+    admit(id,yes){const l=this.lines.get(id);if(!l||l.known)return;l.knocks=0;if(!yes){this.no++;this.barred.add(id);this.refuse(l,'');return}l.known=true;const back=this.order.includes(id);if(!back)this.order.push(id);l.send({k:'in',d:this.hide?0:1,o:this.order});this.on.here(id,back||this.pass.has(id),l.nick);this.all({k:'order',v:this.order});this.mood()}
+    /** Those who wait at the door. */
+    get knocks(){return this.mine?[...this.lines.values()].filter(l=>l.knocks&&!l.dead).map(l=>({id:l.id,nick:l.nick})):[]}
+    /** A direct road is allowed on this side, or no longer. */
+    allow(v){this.hide=!v;for(const l of this.lines.values()){if(!v)l.drop();else if(l.first){l.tries=0;if(this.way)l.direct()}}if(this.mine)this.all({k:'way',v:v?1:0})}
     /** To one of the room; a guest's letters all go to the host. */
     send(id,m){const l=this.lines.get(this.mine?id:this.hostId);if(l&&(!this.mine||l.known))l.send(m)}
     /** Something short-lived to one of the room, only where there is a direct road. */
@@ -98,17 +117,17 @@ const Net=(()=>{
     flash(l,m){if(this.on.live&&(!this.mine||l.known))this.on.live(l.id,m)}
     direct(id){const l=this.lines.get(this.mine?id:this.hostId);return!!l&&l.fast}
     all(m,but){for(const l of this.lines.values())if(l.known&&l.id!==but)l.send(m)}
-    kick(id){const l=this.lines.get(id);if(!l)return;l.send({k:'kick'});this.order=this.order.filter(x=>x!==id);setTimeout(()=>{l.end();if(this.lines.get(id)===l)this.lines.delete(id)},1200)}
+    kick(id){const l=this.lines.get(id);this.barred.add(id);this.pass.delete(id);if(!l)return;l.send({k:'kick'});this.order=this.order.filter(x=>x!==id);setTimeout(()=>{l.end();if(this.lines.get(id)===l)this.lines.delete(id)},1200)}
     gone(l){l.end();if(this.lines.get(l.id)===l)this.lines.delete(l.id);if(this.mine){if(l.known)this.on.away(l.id)}else this.hostGone()}
-    hostGone(){if(this.phase!=='in'&&this.phase!=='call')return;this.leave();this.phase='seek';this.asked=0;this.cries=0;this.since=now();this.on.state('lost');this.mood()}
+    hostGone(){if(this.phase!=='in'&&this.phase!=='call')return;this.leave();this.inside=false;this.phase='seek';this.asked=0;this.cries=0;this.since=now();this.on.state('lost');this.mood()}
     /** This page becomes the host. */
     take(){this.leave();this.epoch++;const old=this.hostId;this.mine=true;this.phase='host';this.hostId=this.id;this.order=[this.id,...this.order.filter(x=>x!==this.id&&x!==old),...(old?[old]:[])];this.post({k:'host',e:this.epoch});this.beacon=now()+3000;this.on.host(true);this.mood()}
-    tick(){const t=now();this.relays.tick();for(const l of[...this.lines.values()])l.tick();if(!this.relays.open)this.since=t;if(this.mine){if(t>this.beacon){this.beacon=t+(this.epoch>1?12000:6e8);this.post({k:'host',e:this.epoch})}return}
+    tick(){const t=now();this.relays.tick();for(const l of[...this.lines.values()]){l.tick();if(l.knocks&&t-l.knocks>180000){l.knocks=0;this.refuse(l,'');this.on.state(this.state)}}if(!this.relays.open)this.since=t;if(this.mine){if(t>this.beacon){this.beacon=t+(this.epoch>1?12000:6e8);this.post({k:'host',e:this.epoch})}return}
       if(this.phase==='call'){if(t-this.rang>2600&&this.relays.open){this.rang=t;this.post({k:'hi',s:this.sid,pk:this.pk,e:this.epoch});if(++this.calls>9){this.calls=0;this.phase='seek';this.asked=0;this.since=t}}return}
       if(this.phase==='seek'&&this.relays.open){if(!this.epoch){this.calls=0;this.call();return}if(!(t-this.asked<2000)){this.asked=t;this.calls=0;this.post({k:'who'});if(++this.cries%8===0)this.relays.redo()}
         // nobody answers for the host: those who are left take over in the order in which they came
         const q=this.order.filter(x=>x!==this.hostId),i=q.indexOf(this.id);if(i>=0&&t-this.since>5000+i*5000)this.take()}}
-    get state(){if(this.mine)return this.relays&&this.relays.open||[...this.lines.values()].some(l=>l.fast)?'ok':'off';const l=this.lines.get(this.hostId);return this.phase==='in'&&l?l.fast?'fast':'ok':this.relays&&this.relays.open?'seek':'off'}
+    get state(){if(this.mine)return this.relays&&this.relays.open||[...this.lines.values()].some(l=>l.fast)?'ok':'off';const l=this.lines.get(this.hostId);return this.phase==='in'&&l?!this.inside?'knock':l.fast?'fast':'ok':this.relays&&this.relays.open?'seek':'off'}
     mood(){if(this.live&&this.on.state)this.on.state(this.state)}
     /** Leaves. The host hands [heir] (the game as it stands) to the next in line first. */
     async bye(heir){this.going=true;/* one who leaves answers nobody any more, least of all the new host */if(this.mine){const n=this.order.map(id=>this.lines.get(id)).find(l=>l&&l.known);if(n&&heir)n.send({k:'heir',v:heir(n.id)});else await this.post({k:'bye'})}else this.send(this.hostId,{k:'bye'});const l=[...this.lines.values()];for(let i=0;i<8&&l.some(x=>x.box.length);i++){await new Promise(ok=>setTimeout(ok,120))}this.close()}
