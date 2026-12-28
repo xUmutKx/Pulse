@@ -19,7 +19,7 @@ class P{constructor(w,h,ax,ay){this.w=w;this.h=h;this.ax=ax;this.ay=ay;this.d=ne
   canvas(z=1){const c=document.createElement('canvas');c.width=this.w;c.height=this.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.d),this.w,this.h),0,0);return c}
   trim(){let a=this.w,b=0,c=this.h,d=0;for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++)if(this.has(x,y)){a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}if(b<a)return this;const p=new P(b-a+1,d-c+1,(this.ax??this.w/2)-a,(this.ay??this.h/2)-c);for(let y=0;y<p.h;y++)p.d.set(this.d.subarray(((y+c)*this.w+a)*4,((y+c)*this.w+b+1)*4),y*p.w*4);return p}}
 const URLS=new Map();
-function url(key,make){let u=URLS.get(key);if(!u){u=make().canvas().toDataURL();URLS.set(key,u)}return u}
+function url(key,make){let u=URLS.get(key);if(!u){Pics.set('p-'+key,make().canvas());u=Pics.of('p-'+key);URLS.set(key,u)}return u}
 
 /* ---------- people ---------- */
 /* knee or elbow between two points */

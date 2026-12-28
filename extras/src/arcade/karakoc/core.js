@@ -16,7 +16,7 @@ function fresh(){return{v:1,day:1,tod:.2,res:{odun:6,tas:0,kemik:0,bez:0,yemis:4
 
 // ---------------------------------------------------------------- little pictures cut from the sheet
 const ICONS={};
-function icon(n){if(n[0]==='@')return Skin.ico(n.slice(1));if(ICONS[n])return ICONS[n];const s=G.SP[n];if(!s)return'';const src=G.page['c'+s.g],c=document.createElement('canvas'),A=src.width,w=(s.u1-s.u0)*A,h=(s.v1-s.v0)*A;c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);c.getContext('2d').drawImage(src,s.u0*A,s.v0*A,w,h,0,0,c.width,c.height);return ICONS[n]=c.toDataURL()}
+function icon(n){if(n[0]==='@')return Skin.ico(n.slice(1));if(ICONS[n])return ICONS[n];const s=G.SP[n];if(!s)return'';const src=G.page['c'+s.g],c=document.createElement('canvas'),A=src.width,w=(s.u1-s.u0)*A,h=(s.v1-s.v0)*A;c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);c.getContext('2d').drawImage(src,s.u0*A,s.v0*A,w,h,0,0,c.width,c.height);Pics.set('a-'+n,c);return ICONS[n]=Pics.of('a-'+n)}
 const img=(n,a)=>`<img src="${icon(n)}" alt="" ${a||''}>`;
 const costHTML=c=>Object.entries(c).map(([k,n])=>`<span class="cost${(S.res[k]||0)<n?' bad':''}">${img('i_'+k)}${n}</span>`).join('');
 const can=c=>Object.entries(c).every(([k,n])=>(S.res[k]||0)>=n);
