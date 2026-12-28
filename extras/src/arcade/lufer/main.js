@@ -24,6 +24,8 @@ addEventListener('keydown',e=>{A.init();if(!dlg.hidden){if(e.code==='Space'||e.c
 addEventListener('keyup',e=>{if(KEYS[e.code]){INPUT.keys[e.code]=0;keyMove()}if(e.code==='Space')INPUT.reel=false;if(e.code.startsWith('Shift'))INPUT.boost=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){A.hold(true);INPUT.clear();if(SC&&!SC.quay&&!SC.paused)pauseMenu()}else A.hold(false)});
 addEventListener('blur',()=>INPUT.clear());
+// whatever has happened is written when the game is left, and every so often
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);setInterval(save,20000);
 /* size: sharpness gives way if the phone cannot keep up */
 let quality=1,slowFor=0,frames=0;
 function resize(){const dpr=Math.min(2,devicePixelRatio||1);G.resize(Math.round(innerWidth*dpr),Math.round(innerHeight*dpr),quality*Math.min(1,1400/Math.max(innerWidth*dpr,innerHeight*dpr)));ov.width=Math.round(innerWidth*dpr);ov.height=Math.round(innerHeight*dpr)}

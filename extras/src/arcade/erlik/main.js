@@ -124,3 +124,5 @@ function boot(){const c=$('c');if(!Glx.init(c)){$('card').innerHTML=`<p>${t('Thi
 // a small window for tests
 window.__erlik={G,SV,In,UI,Cam,enterHall,newRun,goHome,goDawn,mkFoe,hitFoe,heal,offerGift,addBoon,giftChoices,BOONS,step,render,calcMods};
 boot();
+// whatever has happened is written when the game is left, and every so often
+addEventListener('pagehide',saveRun);setInterval(saveRun,20000);

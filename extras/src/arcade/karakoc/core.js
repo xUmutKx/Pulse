@@ -8,6 +8,8 @@ let S=null,opt={sound:1};
 try{opt={...opt,...JSON.parse(localStorage.getItem(KEY+'.opt')||'{}')}}catch(e){}
 const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(opt))}catch(e){}};
 const loadSave=()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');return s&&s.v===1?s:null}catch(e){return null}};
+// a save that cannot be read is set aside, never written over
+try{const r=localStorage.getItem(KEY);if(r){let ok=false;try{ok=JSON.parse(r).v===1}catch(e){}if(!ok)localStorage.setItem(KEY+'.old',r)}}catch(e){}
 const save=()=>{if(!S||!S.flags.intro)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function fresh(){return{v:1,day:1,tod:.2,res:{odun:6,tas:0,kemik:0,bez:0,yemis:4,kok:3,mantar:0,basak:0},meals:[],fol:[],nid:1,bld:[],gone:[],mourn:0,tree:[],pts:1,dev:0,lean:0,laws:{},lawQ:null,lawDay:2,cd:{},sermon:0,empty:0,awake:0,
   cloaks:['kara'],cloak:'kara',weps:['makas','degnek'],curses:['murekkep','karga'],guard:[],spirit:[],spare:{},flags:{},mess:[],cut:{},evT:70,runs:0,ended:0}}

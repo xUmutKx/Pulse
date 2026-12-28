@@ -277,12 +277,15 @@ class HtmlGameActivity : Activity() {
                 val f = if (people) File(base.parentFile, "salon/people.bin") else File(base, rel)
                 if (!people && !f.canonicalPath.startsWith(base.canonicalPath + File.separator) || !f.isFile) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val ext = f.extension.lowercase()
+                if (ext == "html" || ext == "htm") return WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(GameSaves.inject(f.readBytes())))
                 val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: when (ext) { "js", "mjs" -> "application/javascript"; "wasm" -> "application/wasm"; "json" -> "application/json"; else -> "application/octet-stream" }
                 return WebResourceResponse(mime, if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) "utf-8" else null, f.inputStream())
             }
         }
         // our own table games can be played by two people, each on a phone of their own
         if (ArcadePack.table(id)) link = GameLink(this, w, id, base).also { w.addJavascriptInterface(it, "PulseLink") }
+        // what the game saves is copied into a file of Pulse's as it is written (GameSaves)
+        w.addJavascriptInterface(GameSaves.Bridge(this, id), "PulseSave")
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
         w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: ""))
@@ -330,7 +333,13 @@ class HtmlGameActivity : Activity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
-    override fun onPause() { super.onPause(); web?.onPause() }
+    /** The game is told it is being left, so that it saves, and its save is copied at once. */
+    private fun keepSave(then: (() -> Unit)? = null) {
+        val w = web
+        if (w == null || HtmlGames.Online.of(intent.getStringExtra("id").orEmpty()) != null) { then?.invoke(); return }
+        w.evaluateJavascript(if (then == null) "window.__pulseSave&&__pulseSave()" else "try{dispatchEvent(new Event('pagehide'))}catch(e){}window.__pulseSave&&__pulseSave()", then?.let { t -> android.webkit.ValueCallback<String> { t() } })
+    }
+    override fun onPause() { super.onPause(); keepSave(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, got: IntArray) { super.onRequestPermissionsResult(code, names, got); if (code == GameLink.ASK) link?.allowed() }
     override fun onDestroy() { runner?.stop(save = true); runner = null; link?.close(); link = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
@@ -339,8 +348,17 @@ class HtmlGameActivity : Activity() {
     override fun onBackPressed() {
         // a game taken off the shelf goes back to the games room
         val id = intent.getStringExtra("id")
-        if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", "from=${id.removePrefix("arc")}"))
-        finish()
+        var left = false
+        val leave = {
+            if (!left && !isFinishing) {
+                left = true
+                if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", "from=${id.removePrefix("arc")}"))
+                finish()
+            }
+        }
+        keepSave(leave)
+        // a page that does not answer is left all the same
+        web?.postDelayed({ leave() }, 600)
     }
 
     private companion object { const val ROOM = "arcsalon" }
