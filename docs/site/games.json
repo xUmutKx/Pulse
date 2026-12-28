@@ -27,6 +27,7 @@
 "tapu": {"g":"table","t":["Tapu","Tapu"],"d":["Buy the quarter, build on it, outlast the neighbours.","Mahalleyi al, üstüne kur, komşulardan uzun dayan."],"k":"table","c":"#1f6fc4","d2":"#0c2241"},
 "lastspoon": {"g":"table","t":["Last Spoon","Son Kaşık"],"d":["Colours, numbers and one shout at the end.","Renkler, sayılar ve sonda bir bağırış."],"k":"table","c":"#d2352b","d2":"#3a131a"},
 "fisek": {"g":"table","t":["Last Shell","Son Fişek"],"d":["Paint or blank? Count the shells.","Boya mı, boş mu? Fişekleri say."],"k":"table","c":"#a32a1c","d2":"#2e1016"},
+"tombala": {"g":"table","t":["Tombala","Tombala"],"d":["Numbers draw themselves, two to twelve at one table.","Sayılar kendi çekilir, bir masada iki ile on iki kişi."],"k":"table","c":"#a82a3c","d2":"#2c1116"},
 "yirmibir": {"g":"table","t":["Twenty-One","Yirmi Bir"],"d":["For points only, at a table for three.","Yalnız puanına, üç kişilik masada."],"k":"table","c":"#8a1c2a","d2":"#270d19"},
 "kurbaga": {"g":"table","t":["Willow Frogs","Söğüt Kurbağaları"],"d":["Leap onto the tree. Do not shake it.","Ağaca sıçra. Sallama."],"k":"table","c":"#3f9e2c","d2":"#142f1a"},
 "tepsi": {"g":"table","t":["Steady Tray","Denge Tepsisi"],"d":["The rim pays most and tips first.","Kenar çok kazandırır, önce o devrilir."],"k":"table","c":"#d5502a","d2":"#3b1a19"},
