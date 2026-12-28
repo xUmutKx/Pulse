@@ -99,6 +99,7 @@ function render(){const R=G.room;if(!R)return;const p=G.p;Glx.size(quality);Glx.
  let tx=p.x,tz=p.z;if(boss){const f=G.foes.find(o=>o.boss&&o.alive&&!o.hidden);if(f){tx=lerp(p.x,f.x,f.k==='gate'?.42:.3);tz=lerp(p.z,f.z,f.k==='gate'?.42:.3)}}
  const lx=R.hx*.52,lz=R.hz*.52;tx=clamp(tx,-lx,lx)-.45;tz=clamp(tz,-lz,lz)-.45;if(UI.title_){tx=-1+sin(G.time*.15)*1.5;tz=-2.4}
  if(UI.talk&&G.mode!=='room'&&UI.talk.focus){const n=G.npcs.find(o=>o.model===UI.talk.focus);if(n){tx=(n.x+p.x)/2;tz=(n.z+p.z)/2}}
+ if(UI.modal&&UI.modal.look)[tx,tz]=UI.modal.look;
  Cam.tx+=(tx-Cam.tx)*.09;Cam.tz+=(tz-Cam.tz)*.09;Glx.cam();
  Lights.length=0;for(const l of R.lights){const k=1+.1*sin(G.time*9+l.f)+.05*sin(G.time*23+l.f*3);Lights.push({x:l.x,y:l.y,z:l.z,r:l.r*k,c:l.c})}
  if(G.bolts.length){const b=G.bolts[0];Lights.unshift({x:b.x===undefined?p.x:b.x,y:1.5,z:b.z===undefined?p.z:b.z,r:5,c:[.3,.5,.8]})}
