@@ -1,5 +1,5 @@
 // node tools/test.js : every case builds, can be solved from what it shows, and only one person fits.
-const path=require('path'),Cold=require('../core.js');global.Cold=Cold;global.window=global;for(const f of['play1','play2'])require('../'+f+'.js');for(const f of['cases1','cases2','cases3','more1','more2','more3','story'])require('../'+f+'.js');
+const path=require('path'),Cold=require('../core.js');global.Cold=Cold;global.window=global;for(const f of['recon'])require('../'+f+'.js');for(const f of['cases1','cases2','cases3','more1','more2','more3','more4','story'])require('../'+f+'.js');
 let bad=0;const fail=(c,m)=>{bad++;console.log(c.id+': '+m)};
 for(const c of Cold.CASES){Cold.build(c);const{have,phone}=Cold.reach(c),e=c.end,ids=x=>Cold.build(c).cl[x];
   if(!phone)fail(c,'phone stays locked');

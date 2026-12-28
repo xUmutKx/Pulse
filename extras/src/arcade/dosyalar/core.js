@@ -38,6 +38,8 @@ function build(c){
   P.voice=lines(P.voices,q=>({when:q[0],w:q[1],t:q[2],snd:q[3],id:add(q[4],q[2],'#voice','voice')}));P.voice.forEach(e=>{cl[e.id].w=e.w;cl[e.id].when=e.when});
   c.puz=(c.puz||[]).map(p=>({...p,need:p.need||null,id:add(p.out[1],p.out[0],p.t,'puz')}));
   const pl=root.PLAY&&root.PLAY[c.id];c.lived=pl?add(pl.out[1],pl.out[0],pl.t,'play'):null;
+  // what is rebuilt can be laid before the suspect whose story it breaks, and can stand as proof
+  if(pl){const q=Object.values(c.asks).flat().find(q=>q.tid===pl.breaks);if(q)q.brk=q.brk.concat(c.lived);c.end.proof[pl.proof]=c.end.proof[pl.proof].concat(c.lived)}
   c.alid=c.al?add(c.al.out[1],c.al.out[0],'*','idea'):null;
   c.links=(c.link||[]).map(l=>({a:l[0],b:l[1],t:l[2],id:add(l[3],l[2],'*','idea')}));
   c.tlid=c.tlc?add(c.tlc[1],c.tlc[0],'*','idea'):null;

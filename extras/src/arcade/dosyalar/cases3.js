@@ -2,13 +2,13 @@
 (function(C){
 'use strict';
 C({id:"books",d:4,t:"The Star Atlas|Yıldız Atlası",k:"Second-hand bookshop|Sahaf",
-in:"İlyas the bookseller was found in his back room beside an overturned press. An atlas of the stars, the pride of the shop, was still on the table. Or something that looked like it.|Sahaf İlyas arka odasında devrilmiş bir presin yanında bulundu. Dükkânın gururu olan yıldız atlası masadaydı. Ya da ona benzeyen bir şey.",
+in:"İlyas the bookseller was found in his back room at the foot of his rolling library ladder. The first report says he slipped. An atlas of the stars, the pride of the shop, was still on the table. Or something that looked like it.|Sahaf İlyas arka odasında tekerlekli kitap merdiveninin dibinde bulundu. İlk tutanak ayağı kaydı diyor. Dükkânın gözbebeği olan yıldız atlası masadaydı. Ya da ona benzeyen bir şey.",
 v:"ilyas",
 p:{ilyas:["İlyas Demirtaş","Bookseller|Sahaf","12344"],mahir:["Mahir Onat","Restorer|Kitap onarımcısı","15116"],ferhan:["Ferhan Akın","Collector|Koleksiyoncu","02201"],duru:["Duru Kaya","Apprentice, 22|Çırak, 22","04150"],sabri:["Sabri Bey","Landlord|Ev sahibi","22333"],aytac:["Prof. Aytaç","Historian|Tarihçi","10344"]},
 doc:[
-["photo","Back room|Arka oda","shop",[["press",100,190,"A brass press weight lies on the floor, one corner bright from wiping.|Pirinç pres ağırlığı yerde; bir köşesi silinmekten parlamış.","weight"],["lamp",230,100,"His reading lamp, still on, bent low over the page.|Okuma lambası açık, sayfanın üstüne eğilmiş."],["book",200,185,"The atlas, open at the comet.|Atlas, kuyrukluyıldız sayfası açık."],["glasses",265,195,"A magnifying glass beside it.|Yanında büyüteç."]]],
+["photo","Back room|Arka oda","shop",[["brake",100,190,"The brass wheel brake of the ladder: let off, and bright from wiping.|Merdivenin pirinç tekerlek freni: boşa alınmış, silinmekten parlamış.","weight"],["lamp",230,100,"His reading lamp, still on, bent low over the page.|Okuma lambası açık, sayfanın üstüne eğilmiş."],["book",200,185,"The atlas, open at the comet.|Atlas, kuyrukluyıldız sayfası açık."],["glasses",265,195,"A magnifying glass beside it.|Yanında büyüteç."]]],
 ["photo","The page against the lamp|Sayfa ışığa tutulunca","study",[["paper",200,130,"Watermark in the paper: K&S 1952.|Kâğıttaki filigran: K&S 1952.","mark1952"],["frame",320,80,"The title page says 1780.|Kapak sayfasında 1780 yazıyor.","title1780"]]],
-["report","Autopsy summary|Otopsi özeti",[["A single blow with a heavy square edge, between 20:00 and 20:30.|Ağır köşeli bir cisimle tek darbe, 20.00 ile 20.30 arası.","tod"]]],
+["report","Autopsy summary|Otopsi özeti",[["A fall from height, between 20:00 and 20:30.|Yüksekten düşme, 20.00 ile 20.30 arası.","tod"]]],
 ["note","Atlas index, in pencil|Atlasın dizini, kurşun kalemle",[["Comet ...... page 38|Kuyrukluyıldız ...... sayfa 38","comet"],["Moon ...... page 17|Ay ...... sayfa 17","moon"]]],
 ["slip","Auction receipt|Müzayede fişi",[["Lot 12: unused paper stock, mill K&S, early 1950s. Buyer: M. ONAT.|12 numara: kullanılmamış K&S kâğıdı, 1950'lerin başı. Alan: M. ONAT.","stock"]]],
 ["slip","Courier's slip|Kurye notu",[["20:15, parcel for M. Onat's workshop: dark, shutter down, no answer.|20.15, M. Onat atölyesine paket: karanlık, kepenk inik, cevap yok.","courier"]]],
@@ -33,7 +33,7 @@ link:[["mark1952","title1780","A page made after 1952 cannot belong to a book of
 tl:["held","ayc","sekiz","tram","courier"],tlc:["İlyas held the page to the lamp, set the hour, and Mahir arrived for it.|İlyas sayfayı ışığa tuttu, saati verdi; Mahir o saat için geldi.","l_time"],
 end:{who:"mahir",
 why:["İlyas had discovered the atlas was forged and the original sold.|İlyas atlasın sahte, aslının satılmış olduğunu keşfetmişti.","The rent rise.|Kira artışı.","Ferhan wanted the atlas at any price.|Ferhan atlası ne pahasına olursa olsun istiyordu.","An apprentice's unpaid wage.|Çırağın ödenmeyen parası."],
-how:["Came at eight as asked and struck him with the press weight.|Çağrıldığı gibi sekizde geldi, pres ağırlığıyla vurdu.","The press toppled onto him.|Pres üstüne devrildi.","Poisoned the glue he breathed.|Soluduğu tutkalı zehirledi.","Pushed him down the cellar steps.|Mahzen merdiveninden itti."],
+how:["Came at eight as asked, let off the brake and sent the ladder rolling from under him.|Çağrıldığı gibi sekizde geldi, freni boşaltıp merdiveni altından yürüttü.","The brake wore out and gave way by itself.|Fren eskiyip kendiliğinden boşaldı.","Poisoned the glue he breathed.|Soluduğu tutkalı zehirledi.","Pushed him down the cellar steps.|Mahzen merdiveninden itti."],
 proof:[["l_fake","l_paper","stock","l_sold","held","copy","white"],["weight"],["l_nobread","tram","went","eight","l_time"]],
 clear:{duru:"class",sabri:"cafe",aytac:"live",ferhan:"apron"},
 win:"The true atlas came home in Ferhan's own car. Mahir asked whether anyone had noticed how fine the copy was.|Asıl atlas Ferhan'ın kendi arabasıyla eve döndü. Mahir kopyanın ne kadar iyi olduğunu fark eden oldu mu diye sordu.",
@@ -80,7 +80,7 @@ win:"The pin was in the pocket of the double's kaftan. She said she had only wan
 lose:"The set is declared unsafe, the designer is blamed, and the series gets a new producer.|Set güvensiz bulunuyor, suç sanat yönetmenine kalıyor, diziye yeni yapımcı geliyor."}});
 
 C({id:"cold",d:5,t:"Twenty Years Cold|Yirmi Yıllık Dosya",k:"Cold case|Soğuk dosya",
-in:"In 2006 a night watchman died in a cannery fire. “Accident.” Last week the journalist Nazlı Korkmaz, who had reopened it, was found dead at the same loading door. Retired inspector Rauf, who wrote the first report, offers to help you.|2006'da bir gece bekçisi konserve fabrikası yangınında öldü. “Kaza.” Geçen hafta dosyayı yeniden açan gazeteci Nazlı Korkmaz aynı yükleme kapısında ölü bulundu. İlk raporu yazan emekli komiser Rauf sana yardım etmeyi teklif ediyor.",
+in:"In 2006 a night watchman died in a cannery fire. “Accident.” Last week the journalist Nazlı Korkmaz, who had reopened it, was found dead in the old cold store behind the same loading door, bolted in from outside. Retired inspector Rauf, who wrote the first report, offers to help you.|2006'da bir gece bekçisi konserve fabrikası yangınında öldü. “Kaza.” Geçen hafta dosyayı yeniden açan gazeteci Nazlı Korkmaz aynı yükleme kapısının ardındaki eski soğuk hava deposunda, kapısı dışarıdan sürgülü hâlde ölü bulundu. İlk raporu yazan emekli komiser Rauf sana yardım etmeyi teklif ediyor.",
 v:"nazli",
 p:{nazli:["Nazlı Korkmaz","Journalist|Gazeteci","04105"],rauf:["Rauf Er","Retired inspector|Emekli komiser","12331"],mete:["Mete Aydın","Owner's son, council candidate|Patronun oğlu, meclis adayı","10112"],cemil:["Cemil Sezer","The watchman's brother|Bekçinin kardeşi","22333"],figen:["Figen Ak","Her editor|Editörü","11505"],durmus:["Durmuş","Old foreman|Eski ustabaşı","32323"],sibel:["Sibel Nur","Town archivist|İlçe arşivcisi","13055"]},
 doc:[
@@ -90,7 +90,7 @@ doc:[
 ["slip","Station vehicle book, 2006|Karakol araç defteri, 2006",[["13/14 March night: car 19 signed out by R. Er, 00:40 to 04:00.|13/14 Mart gecesi: 19 numaralı araç R. Er'e, 00.40-04.00.","log19"]]],
 ["note","Watchman's notebook|Bekçinin defteri",[["Crates again. Tonight the blue light came to help them load.|Yine sandıklar. Bu gece mavi ışık da yüklemeye yardıma geldi.","bluelight"]]],
 ["slip","Land registry, April 2006|Tapu kaydı, Nisan 2006",[["R. Er buys a house. Paid in full, in cash.|R. Er ev aldı. Tamamı nakit.","house"]]],
-["report","Autopsy, last week|Otopsi, geçen hafta",[["Nazlı Korkmaz: a blow to the head, about 21:15.|Nazlı Korkmaz: başa darbe, 21.15 sularında.","tod"]]],
+["report","Autopsy, last week|Otopsi, geçen hafta",[["Nazlı Korkmaz: cold. Shut in the old store from about 21:15.|Nazlı Korkmaz: soğuk. 21.15 sularından beri eski soğuk hava deposunda kapalı kalmış.","tod"]]],
 ["news","Today's paper|Bugünün gazetesi",[["Journalist found dead at the old cannery. Police give no details.|Gazeteci eski fabrikada ölü bulundu. Polis ayrıntı vermedi.","nodetail"]]],
 ["slip","Anglers' club book|Balıkçı derneği defteri",[["Monthly dinner. R. Er left at 20:30, “not feeling well”.|Aylık yemek. R. Er 20.30'da “rahatsızlanıp” ayrıldı.","left"]]],
 ["say","Statement: Rauf Er|İfade: Rauf Er",[["I never believed it was the stove, you know. Poor girl wanted to prove it.|Soba olduğuna hiç inanmadım. Zavallı kız bunu kanıtlamak istiyordu."],["Found by the loading door, the film canister gone. Ugly business.|Yükleme kapısında bulunmuş, film kutusu da yok. Çirkin iş.","canister"]],"rauf"],
@@ -117,7 +117,7 @@ link:[["car19","log19","The car in the window was Rauf's.|Camdaki araba Rauf'und
 tl:["bluelight","t0110","arrived","told","summon","left","there"],tlc:["Then as now: he was there before anyone knew, and left a gap he never expected to be measured.|O zaman da şimdi de: kimse bilmeden oradaydı ve ölçüleceğini sanmadığı bir boşluk bıraktı.","l_time"],
 end:{who:"rauf",
 why:["Her negatives put him at the 2006 fire he was paid to call an accident.|Negatifler onu, para alıp kaza dediği 2006 yangınında gösteriyordu.","To protect Mete's election.|Mete'nin seçimini korumak için.","Revenge for the watchman.|Bekçinin intikamı.","A newspaper rivalry.|Gazete rekabeti."],
-how:["Summoned her from an unknown number, struck her at the loading door and took the film.|Bilinmeyen numaradan çağırdı, yükleme kapısında vurdu, filmi aldı.","She fell in the dark ruin.|Karanlık yıkıntıda düştü.","She was followed home.|Eve kadar takip edildi.","The old roof gave way.|Eski çatı çöktü."],
+how:["Summoned her from an unknown number, bolted her into the cold store and took the film.|Bilinmeyen numaradan çağırdı, soğuk hava deposuna kilitleyip filmi aldı.","She fell in the dark ruin.|Karanlık yıkıntıda düştü.","She was followed home.|Eve kadar takip edildi.","The old roof gave way.|Eski çatı çöktü."],
 proof:[["l_car","l_early","l_paid","car19","log19"],["l_knows","l_types","mustve","canister"],["left","slipped","l_time","summon","lastcall"]],
 clear:{mete:"rally",cemil:"cemil_b",figen:"train",durmus:"ward",sibel:"choir"},
 win:"The canister was in his tackle box. After twenty years the word “accident” was struck from Adnan Sezer's file.|Film kutusu olta çantasından çıktı. Yirmi yıl sonra Adnan Sezer'in dosyasından “kaza” sözü silindi.",
