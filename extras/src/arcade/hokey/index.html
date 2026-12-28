@@ -70,7 +70,7 @@ T.kit({link:{far:()=>1,skip:[2]},id:'hokey',name:t('Air Hockey','Hava Hokeyi'),a
   start(i){T.begin();const g=Kit.keep.g;if(g){if(i===0){fresh(g.mode,g);return}i--}fresh(i)},leave(){S=null;T.hold=null;T.over()},touch});
 T.more=(st,dt)=>{const M=T.M;st.push();if(T.tall)st.ry(PI/2);G3.draw(M.rink);st.pop();const put=(k,u,v,y=.12,c=0xffffff,s=1)=>{const p=at(u,v);st.push().move(p.x,y,p.z).size(s,1,s);G3.draw(M[k],c);st.pop()};if(!S||!T.playing){put('puck',-1.5,1);put('mal',-6,.6,.12,TWO[0]);put('mal',6.4,-.8,.12,TWO[1]);return}
   T.calm=0;if(Kit.on||Link.room)sim(Math.min(dt,.05));if(!S)return;flash=Math.max(0,flash-dt*2);const v=Math.hypot(S.p.a,S.p.b);if(v>9)trail.forEach(([u,w],i)=>{if(i)put('dot',u,w,.118,0xffffff,PR*(1-i/trail.length)*.8)});if(!S.over)put('puck',S.p.u,S.p.v);
-  for(const j of[0,1]){const m=S.m[j];put('mal',m.u,m.v,.12,TWO[j]);const c=T.chairs[1],p=at(m.u,m.v),r=j?S.two?(T.tall?PI:PI/2):Math.atan2(c.x-p.x,c.z-p.z):T.tall?0:-PI/2+.5;st.push().move(p.x+Math.sin(r)*.2,1.02,p.z+Math.cos(r)*.2).ry(r).size(.92);G3.draw(M.glove);G3.draw(M.sleeve,j?S.two?0x7a2a34:T.who[0].p.top:0x24507a);st.pop()}};
+  for(const j of[0,1]){const m=S.m[j];put('mal',m.u,m.v,.12,TWO[j]);const p=at(m.u,m.v);if(j&&T.people[1])T.grasp(1,p.x,.86,p.z);else Hands.mine(st,M,p.x,.86,p.z,{pose:'grip',top:j?0x7a2a34:0x24507a,...(j?{skin:0xc68e64,from:T.tall?[p.x*.5-2.4,7,-24]:[26,7,-2.4]}:T.tall?{from:[p.x*.5+3,9,T.eye.z+7]}:{from:[p.x*.4-3,8,T.eye.z+7]})})}};
 </script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
