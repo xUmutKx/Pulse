@@ -3,6 +3,7 @@
 const More=(()=>{
 const X=()=>{const d={relics:[],worn:[],fish:{},kills:{},ach:{},wishes:0,catches:0,elites:0,shrines:0,chests:0,heat:0,comp:0,wishT:35,wins:0};S.x=S.x||{};for(const k in d)if(S.x[k]===undefined)S.x[k]=d[k];return S.x};
 const TT=a=>t(a[0],a[1]);
+const stars=(n,s)=>img('@star',`style="width:${s||18}px;height:${s||18}px;display:inline-block;vertical-align:middle"`).repeat(n);
 
 // ---------------------------------------------------------------- a fish for the sheet, and what can be cooked from it
 ART.common().push({n:'i_balik',w:56,h:56,ax:28,ay:50,s:1.56,f:x=>{ART.pc(x,'M6 30Q18 10 36 18L50 10L46 28L52 44L36 38Q18 48 6 30Z',C.li,{ow:3.4,box:[4,8,50,40],draw:x=>{ART.ln(x,'M22 20Q30 30 22 40',C.vi,3);ART.ln(x,'M30 20Q38 29 30 39',C.vi,3)}});ART.fi(x,ART.el(14,28,3.2),C.ink)}});
@@ -51,7 +52,7 @@ const RELIC={kasik:{n:['The bent spoon','Eğri kaşık'],d:['One more heart on e
 const worn=k=>X().worn.includes(k);
 const slots=()=>2+(S.spirit.length>=2?1:0);
 function find(){const x=X(),left=Object.keys(RELIC).filter(k=>!x.relics.includes(k));if(!left.length){gain('kemik',12);return null}const k=choice(left);x.relics.push(k);if(x.worn.length<slots())x.worn.push(k);say(t('A keepsake: ','Yadigâr: ')+TT(RELIC[k].n),3);SND.play('card');return k}
-function relicSheet(back){const x=X();sheet(t('Keepsakes','Yadigârlar')+` · ${x.worn.length}/${slots()}`,x.relics.length?x.relics.map(k=>`<div class="it">${img('i_zil')}<div><b>${TT(RELIC[k].n)}</b><small>${TT(RELIC[k].d)}</small></div><button class="btn ${x.worn.includes(k)?'on':'go'}" data-k="w" data-v="${k}">${x.worn.includes(k)?t('Worn','Üstünde'):t('Wear','Tak')}</button></div>`).join(''):`<p>${t('None yet. The strong ones beyond the gate carry them.','Henüz yok. Kapının ardındaki güçlüler taşır.')}</p>`,
+function relicSheet(back){const x=X();sheet(t('Keepsakes','Yadigârlar')+` · ${x.worn.length}/${slots()}`,x.relics.length?x.relics.map(k=>`<div class="it">${img('@r_'+k)}<div><b>${TT(RELIC[k].n)}</b><small>${TT(RELIC[k].d)}</small></div><button class="btn ${x.worn.includes(k)?'on':'go'}" data-k="w" data-v="${k}">${x.worn.includes(k)?t('Worn','Üstünde'):t('Wear','Tak')}</button></div>`).join(''):`<p>${t('None yet. The strong ones beyond the gate carry them.','Henüz yok. Kapının ardındaki güçlüler taşır.')}</p>`,
   {w:v=>{const i=x.worn.indexOf(v);if(i>=0)x.worn.splice(i,1);else{if(x.worn.length>=slots())x.worn.shift();x.worn.push(v)}save();relicSheet(back)},b:back},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
 
 // ---------------------------------------------------------------- the pond
@@ -60,8 +61,8 @@ const FISH=[['kefal','Silver mullet','Gümüş kefal',0,1],['sazan','Plum carp',
 let fishing=null;
 function cast(){const night=S.tod>.66,pool=FISH.filter(f=>!f[3]||night),w=pool.map(f=>[0,40,22,11,5,1.6][f[4]]);let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while((r-=w[i])>0)i++;const f=pool[i],star=f[4];
   let pos=0,dir=1,hits=0,miss=0,zone=rand(.2,.7),last=performance.now();const size=.3-star*.033,sp=.55+star*.17;
-  panel(card(t('Something bites','Bir şey vurdu'),`<p>${'★'.repeat(star)}</p><div style="position:relative;height:26px;background:#000a;border-radius:13px;overflow:hidden"><i id="fz" style="position:absolute;top:0;bottom:0;background:#c3202f"></i><i id="fm" style="position:absolute;top:0;bottom:0;width:5px;background:#f3e6ca"></i></div><p id="fh" class="dim"></p>`,`<button class="btn go" data-k="h" style="min-width:160px;min-height:64px">${t('Pull!','Çek!')}</button><button class="btn" data-k="x">${t('Let go','Bırak')}</button>`),{h:()=>{},x:()=>{fishing=null;shut()}},{close:()=>{fishing=null;shut()}});
-  const show=()=>{$('fz').style.left=zone*100+'%';$('fz').style.width=size*100+'%';$('fh').textContent='●'.repeat(hits)+'○'.repeat(3-hits)+'   '+'✕'.repeat(miss)};show();
+  panel(card(t('Something bites','Bir şey vurdu'),`<p>${stars(star)}</p><div style="position:relative;height:26px;background:#000a;border-radius:13px;overflow:hidden"><i id="fz" style="position:absolute;top:0;bottom:0;background:#c3202f"></i><i id="fm" style="position:absolute;top:0;bottom:0;width:5px;background:#f3e6ca"></i></div><p id="fh" class="dim"></p>`,`<button class="btn go" data-k="h" style="min-width:160px;min-height:64px">${t('Pull!','Çek!')}</button><button class="btn" data-k="x">${t('Let go','Bırak')}</button>`),{h:()=>{},x:()=>{fishing=null;shut()}},{close:()=>{fishing=null;shut()}});
+  const show=()=>{$('fz').style.left=zone*100+'%';$('fz').style.width=size*100+'%';$('fh').innerHTML=[0,1,2].map(i=>img(i<hits?'@dot':'@ring','style="width:20px;height:20px;display:inline-block"')).join('')+img('@cross','style="width:20px;height:20px;display:inline-block;margin-left:6px"').repeat(miss)};show();
   const me=fishing={};veil.querySelector('[data-k="h"]').onpointerdown=e=>{e.preventDefault();if(fishing!==me)return;if(pos>=zone-.015&&pos<=zone+size+.015){hits++;SND.play('pick');zone=rand(.05,.95-size)}else{miss++;SND.play('bad')}show();
     if(hits>=3){fishing=null;const x=X(),first=!x.fish[f[0]];x.fish[f[0]]=(x.fish[f[0]]||0)+1;x.catches++;gain('balik',star);if(star>=5||first&&star>=4)find();mark('fish');save();SND.play('win');sheet(TT([f[1],f[2]]),`<p>${img('i_balik','style="width:64px;margin:auto"')}</p><p>+${star} ${TT(DB.res.balik)}${first?' · '+t('new in the notebook','deftere yeni'):''}</p>`,{a:cast},`<button class="btn" data-k="x">${t('Enough','Yeter')}</button><button class="btn go" data-k="a">${t('Cast again','Yine at')}</button>`)}
     else if(miss>=3){fishing=null;sheet(t('It got away','Kaçtı'),'',{a:cast},`<button class="btn" data-k="x">${t('Enough','Yeter')}</button><button class="btn go" data-k="a">${t('Cast again','Yine at')}</button>`)}};
@@ -74,11 +75,11 @@ function drawPond(T_){const p=POND;G.lay('disc',p.x,p.z,{sx:p.r*1.12,sz:p.r*.82,
 const BEASTS=[[['Seedhead','Tohumbaş'],['Scarecrow','Korkuluk'],['Burr wheel','Dikenli top'],['Spit flower','Tüküren çiçek']],[['Hopper','Zıpzıp'],['Night moth','Gece kelebeği'],['Drowsy snail','Uykulu sümüklü'],['Reed eyes','Kamış gözü']],[['Bone hound','Kemik tazı'],['Loose millstone','Kaçak değirmen taşı'],['Sack ghost','Çuval hayaleti'],['Flour keg','Un fıçısı']],[['Ash walker','Kül yürüyen'],['Ash wolf','Kül kurdu'],['Ash cloak','Kül cübbe'],['Ember bird','Kor kuşu']]];
 const kills=()=>Object.values(X().kills).reduce((a,b)=>a+b,0);
 const ACH=[['ilk','First friend','İlk dost',()=>S.fol.length>=1],['on','Ten bowls to fill','On kâse dolacak',()=>S.fol.length>=10],['yirmi','A real herd','Sahiden sürü',()=>S.fol.length>=20],['oba','Ten things built','On yapı',()=>S.bld.length>=10],['yuz','A hundred fewer','Yüz eksildi',()=>kills()>=100],['besyuz','Nothing left standing','Ayakta kalan yok',()=>kills()>=500],['seckin','Big ones first','Önce irileri',()=>X().elites>=10],['dilek','You listened','Kulak verdin',()=>X().wishes>=5],['dilek2','Nobody wants anything','Kimsenin isteği kalmadı',()=>X().wishes>=25],['olta','Wet wool','Islak yün',()=>X().catches>=10],['tur','Every fish','Bütün balıklar',()=>FISH.every(f=>X().fish[f[0]])],['yad','Six keepsakes','Altı yadigâr',()=>X().relics.length>=6],['usta','A master','Bir usta',()=>S.fol.some(f=>(f.lv||1)>=10)],['bir','First quarter','İlk çeyrek',()=>S.spirit.length>=1],['dort','Whole tongue','Tam dil',()=>S.spirit.length>=4],['tas','Stone of names','Adlar taşı',()=>S.gone.length>=10],['sandik','Chest opener','Sandık açan',()=>X().chests>=5],['adak','Deal maker','Pazarlıkçı',()=>X().shrines>=5],['kis','Through the hard winter','Kara kışı geçtin',()=>X().heat>=3&&X().wins>=1],['gun','Forty days','Kırk gün',()=>S.day>=40]];
-function check(){const x=X();for(const[id,en,tr,ok]of ACH)if(!x.ach[id]&&ok()){x.ach[id]=1;gain('kemik',10);say('✦ '+t(en,tr)+' · +10 '+TT(DB.res.kemik),3);SND.play('win');return}}
+function check(){const x=X();for(const[id,en,tr,ok]of ACH)if(!x.ach[id]&&ok()){x.ach[id]=1;gain('kemik',10);say(t(en,tr)+' · +10 '+TT(DB.res.kemik),3);SND.play('win');return}}
 function book(tab,back){const x=X();tab=tab||'ach';let body='';
-  if(tab==='ach')body=ACH.map(([id,en,tr])=>`<div class="it" style="opacity:${x.ach[id]?1:.45}"><div><b>${x.ach[id]?'✦ ':''}${t(en,tr)}</b></div></div>`).join('');
-  if(tab==='fish')body=FISH.map(f=>`<div class="it">${img('i_balik',x.fish[f[0]]?'':'style="filter:brightness(0);opacity:.5"')}<div><b>${x.fish[f[0]]?t(f[1],f[2]):'???'}</b><small>${'★'.repeat(f[4])}${f[3]?' · '+t('at night','gece'):''}${x.fish[f[0]]?' · ×'+x.fish[f[0]]:''}</small></div></div>`).join('');
-  if(tab==='beast')body=BEASTS.map((l,k)=>`<h2>${TT(DB.land[k].n)}</h2>`+l.map((n,i)=>`<div class="it"><div><b>${x.kills[k*4+i]?TT(n):'???'}</b></div><small>×${x.kills[k*4+i]||0}</small></div>`).join('')).join('');
+  if(tab==='ach')body=ACH.map(([id,en,tr])=>`<div class="it" style="opacity:${x.ach[id]?1:.6}">${img(x.ach[id]?'@medal':'@lock')}<div><b>${t(en,tr)}</b></div></div>`).join('');
+  if(tab==='fish')body=FISH.map(f=>`<div class="it">${img('i_balik',x.fish[f[0]]?'':'style="filter:brightness(0);opacity:.5"')}<div><b>${x.fish[f[0]]?t(f[1],f[2]):'???'}</b><small>${stars(f[4],14)}${f[3]?' · '+t('at night','gece'):''}${x.fish[f[0]]?' · ×'+x.fish[f[0]]:''}</small></div></div>`).join('');
+  if(tab==='beast')body=BEASTS.map((l,k)=>`<h2>${TT(DB.land[k].n)}</h2>`+[...l,...Tale.VAR[k].map(v=>v.n)].map((n,i)=>`<div class="it">${img(x.kills[k*8+i]?'@check':'@ring')}<div><b>${x.kills[k*8+i]?TT(n):'???'}</b></div><small>×${x.kills[k*8+i]||0}</small></div>`).join('')).join('');
   if(tab==='herd')body=S.fol.slice().sort((a,b)=>(b.lv||1)-(a.lv||1)).map(f=>`<div class="it">${img('h_'+f.sp)}<div><b>${Camp.nameOf(f)} · ${t('level','seviye')} ${f.lv||1}</b><small>${TT(SK[f.sp].n)}: ${TT(SK[f.sp].d)}</small><small>${(f.perks||[]).map(k=>TT(PERKS[k].n)).join(', ')}</small></div></div>`).join('')||'<p>—</p>';
   const tabs=[['ach',t('Feats','Başarımlar')],['herd',t('Herd','Sürü')],['fish',t('Fish','Balıklar')],['beast',t('Beasts','Yaratıklar')]];
   sheet(t('Notebook','Defter'),`<div class="row">${tabs.map(([k,n])=>`<button class="btn ${tab===k?'on':''}" style="min-width:0;padding:6px 9px" data-k="t" data-v="${k}">${n}</button>`).join('')}</div>${body}`,{t:v=>book(v,back),b:back||shut},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
@@ -112,7 +113,7 @@ function roomClear(R,api){if(C_&&perk(C_.f,'sifaci')&&Math.random()<.3&&R.hp<R.m
 function makeElite(e,R){const n=R.n,p=(n<1&&R.k===0?0:.11)+heat()*.07+(R.k*.02);const hm=1+heat()*.35;e.hp*=hm;e.max=e.hp;
   if(Math.random()>p)return;const m=choice(['hizli','iri','dikenli','bolunen','yanici']);e.elite=m;e.hp*=m==='iri'?3:1.8;e.max=e.hp;e.big=m==='iri'?1.45:1.2;e.r*=e.big;e.tint={hizli:[1,1.5,1.1],iri:[1.35,1.05,.8],dikenli:[1.5,.7,.9],bolunen:[1.05,.85,1.6],yanici:[1.7,.9,.45]}[m]}
 function onKill(e,R,api){const x=X();if(e.boss){grow(C_&&C_.f,18);if(e.boss==='s')find();else if(Math.random()<.45+heat()*.15)find();return}
-  const id=R.k*4+e.i;x.kills[id]=(x.kills[id]||0)+1;grow(C_&&C_.f,2);
+  const id=R.k*8+e.i;x.kills[id]=(x.kills[id]||0)+1;grow(C_&&C_.f,2);
   if(worn('tuy')&&Math.random()<.4||C_&&perk(C_.f,'ugur')&&Math.random()<.35)api.drop(e.x,e.z,'kemik',1);
   if(e.elite){x.elites++;grow(C_&&C_.f,5);for(let i=0;i<3;i++)api.drop(e.x,e.z,'kemik',1);api.drop(e.x,e.z,DB.land[R.k].m,2);if(Math.random()<.09)find();
     if(e.elite==='bolunen'&&!e.child)for(let i=0;i<2;i++){const c=api.addEnemy(e.i,e.x+(i?.6:-.6),e.z);c.child=1;c.hp*=.5;c.max=c.hp;c.elite=null;c.big=.8;c.tint=[1.05,.85,1.6];c.r*=.8;c.tm=.3}
@@ -125,7 +126,7 @@ function compUpdate(dt,R,api){if(!C_)return;const c=C_,me=api.ME,s=SK[c.f.sp],tx
   if(d>.15){const v=Math.min(d*4,6);c.x+=dx/d*v*dt;c.z+=dz/d*v*dt;if(Math.abs(dx)>.2)c.face=dx<0?-1:1;c.mv=1}else c.mv=0;
   c.cd-=dt;c.act=Math.max(0,c.act-dt);if(c.cd>0||me.dead)return;const lv=c.f.lv||1,sp=c.f.sp;
   const dmg=(s.dmg||0)*(1+(lv-1)*.11)*(perk(c.f,'guc')?1.33:1)*(worn('islik')?1.5:1),n=api.nearest(s.range+Math.hypot(c.x-me.x,c.z-me.z));
-  const reset=()=>{c.cd=s.cd*(perk(c.f,'cevik')?.75:1)*(1-(lv-1)*.025);c.act=.5};
+  const reset=()=>{c.cd=s.cd*(api.has('cingirak')?.6:1)*(perk(c.f,'cevik')?.75:1)*(1-(lv-1)*.025);c.act=.5};
   if(sp==='sheep'){if(R.hp<R.max){api.heal(1);reset()}return}
   if(sp==='deer'){if(!R.wool&&api.foes().length){R.wool=1;SND.play('pop');reset();hudDirty=true}return}
   if(!n)return;const ex=n.x-c.x,ez=n.z-c.z,ed=Math.hypot(ex,ez),a=Math.atan2(ez,ex);
@@ -141,16 +142,18 @@ function compDraw(R){if(!C_)return;const c=C_;G.lay('blob',c.x,c.z,{sx:.7,sz:.35
 function runEnd(R,won){if(!C_)return;const f=S.fol.find(o=>o.id===C_.f.id);if(f){grow(f,won?12:4);if(won&&f.wish&&f.wish.k==='run')f.wish.done=1;Camp.addFaith(f,won?8:-6)}if(won)X().wins++;C_=null}
 
 // ---------------------------------------------------------------- rooms of another kind
-const ROOMS=['shrine','forge','chest'];
-function setup(room,R,api){if(room.type==='shrine'||room.type==='forge'){room.alt={x:0,z:-1.4};api.clear()}
+const ROOMS=['shrine','forge','chest','bells'];
+function setup(room,R,api){if(room.type==='shrine'||room.type==='forge'||room.type==='bells'){room.alt={x:0,z:-1.4};api.clear()}
   if(room.type==='chest'){room.alt={x:0,z:-1.6};room.waves=[];for(let w=0;w<3;w++){const l=[];for(let i=0;i<3+(w===2)+(R.k>1);i++)l.push(irand(4));room.waves.push(l)}api.wave()}}
 function draw(room,T_){const a=room.alt;if(!a||room.used)return;const near=room.cleared;
   G.plate(a.x,0,a.z,0,-.16);if(room.type==='shrine'){G.part('pillar',mat(0,0,0,.55));for(let i=0;i<3;i++)G.part('flame',mat(-.3+i*.3,1.15,0,.55,.55+Math.sin(T_*11+i*2)*.14),{gl:1.4,ns:1})}
   else if(room.type==='forge'){G.part('urn',mat(0,0,0,1.5));G.part('w_tokmak',mat(.55,.9,-.7+Math.abs(Math.sin(T_*3))*.5,.8));G.part('flame',mat(0,.75,0,.6),{gl:1.4,ns:1})}
+  else if(room.type==='bells'){for(let i=0;i<4;i++)G.part('pBell',mat(-.75+i*.5,1+(i%2)*.15,Math.sin(T_*3+i)*.18,1.5),{gl:1.2})}
   else G.part('sack',mat(0,0,near?Math.sin(T_*6)*.04:0,1.1));
   if(near)G.lay('ring',a.x,a.z+.1,{sx:1.1,sz:.7,r:T_,t:[1,.85,.5],a:.7,gl:1.2})}
 async function visit(room,R,api){room.used=1;const ty=room.type,x=X();
   if(ty==='chest'){x.chests++;SND.play('win');for(let i=0;i<8;i++)api.drop(rand(-1,1),rand(-2,0),choice(['kemik','kemik',DB.land[R.k].m,'bez']),2);if(Math.random()<.35+heat()*.1)find();return}
+  if(ty==='bells'){const ok=await Tale.puzzle();if(ok){x.bells=(x.bells||0)+1;SND.play('win');if(Math.random()<.5)find();else await api.cardPick();for(let i=0;i<5;i++)api.drop(rand(-1,1),rand(-2,0),'kemik',2)}return}
   if(ty==='forge'){const k=await ask(t('The cold anvil','Soğuk örs'),`<p>${t('Somebody left it warm after all.','Meğer biri sıcak bırakmış.')}</p>`,[{k:'up',n:t('Sharpen','Bile'),d:t('hits a fifth harder','beşte bir sert vurur'),go:1},{k:'edge',n:t('A new edge','Yeni ağız'),d:t('keen, cold, inked or hungry','keskin, soğuk, mürekkepli, aç')},{k:'swap',n:t('Another weapon','Başka silah'),d:t('from your own','kendi silahlarından')}]);
     if(k==='up')R.up++;if(k==='edge')R.edge=choice(['keskin','soguk','murekkep','ac'].filter(e=>e!==R.edge));if(k==='swap')R.weapon=choice(S.weps.filter(w=>w!==R.weapon))||R.weapon;SND.play('build');btnCache.fill('');return}
   const bones=(S.res.kemik||0)+(R.loot.kemik||0);

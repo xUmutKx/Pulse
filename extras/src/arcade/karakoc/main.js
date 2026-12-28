@@ -15,15 +15,15 @@ function hud(){const run=M.mode==='run'&&Run.R,show=M.mode==='camp'||run;topEl.h
     h=`<div id="hp" class="p">${Array.from({length:R.max},(_,i)=>img('i_kalp',i<R.hp?'':'class="off"')).join('')}${img('pellet').repeat(R.wool)}<div id="ink"><i style="width:${R.ink|0}%"></i></div></div><div id="res" class="p"><span>${T(DB.land[R.k].n)} ${R.n+1}/${R.total}</span>${loot.map(([k,n])=>`<span>${img('i_'+k)}${n}</span>`).join('')}</div>`}
   else{const res=Object.entries(S.res).filter(([k,n])=>n>0||k==='odun'||k==='yemis');
     h=`<div id="res" class="p">${res.map(([k,n])=>`<span>${img('i_'+k)}${n}</span>`).join('')}<span class="z">${img('b_hun')}${Camp.servings()}</span></div>`}
-  h+=`<button id="gear" class="p">II</button>`;
-  if(!run)h+=`<div id="goal" class="p"><small>${t('Day','Gün')} ${S.day} · ${S.tod<.6?t('day','gündüz'):S.tod<.76?t('dusk','akşam'):t('night','gece')}</small>${Camp.goal()}</div>`;
-  if(h!==hudKey){hudKey=h;topEl.innerHTML=h;$('gear').onclick=()=>{SND.init();SND.play('tap');pause()}}}
+  h+=`<button id="gear" class="p">${img('@pause')}</button>`;
+  if(!run)h+=`<div id="goal" class="p"><small>${img('@book','style="width:15px;height:15px;display:inline-block;vertical-align:middle"')} ${t('Day','Gün')} ${S.day} · ${S.tod<.6?t('day','gündüz'):S.tod<.76?t('dusk','akşam'):t('night','gece')}</small>${Camp.goal()}</div>`;
+  if(h!==hudKey){hudKey=h;topEl.innerHTML=h;$('gear').onclick=()=>{SND.init();SND.play('tap');pause()};const g=$('goal');if(g)g.onclick=()=>{if(busy)return;SND.init();SND.play('page');Tale.sheetTale()}}}
 
 // ---------------------------------------------------------------- stopping
 function pause(){if(busy||M.mode==='title')return;M.paused=true;const run=M.mode==='run';
   const draw=()=>panel(card(t('Paused','Duraklatıldı'),`<p class="dim">${run?t('Leaving now gives up what you carry.','Şimdi dönersen topladıkların burada kalır.'):''}</p>`,
-    `<button class="btn go" data-k="c">${t('Continue','Devam')}</button><button class="btn" data-k="s">${opt.sound?t('Sound: on','Ses: açık'):t('Sound: off','Ses: kapalı')}</button>${run?`<button class="btn" data-k="h">${t('Back to camp','Obaya dön')}</button>`:`<button class="btn" data-k="d">${t('Notebook','Defter')}</button><button class="btn" data-k="t">${t('First page','İlk sayfa')}</button>`}`),
-    {c:resume,d:()=>More.book('ach',draw),s:()=>{opt.sound=opt.sound?0:1;saveOpt();SND.set(!!opt.sound);draw()},h:()=>{resume();leaveRun()},t:()=>{M.paused=false;shut();save();title()}},{close:resume});draw()}
+    `<button class="btn go" data-k="c">${t('Continue','Devam')}</button><button class="btn" data-k="s">${opt.sound?t('Sound: on','Ses: açık'):t('Sound: off','Ses: kapalı')}</button>${run?`<button class="btn" data-k="h">${t('Back to camp','Obaya dön')}</button>`:`<button class="btn" data-k="a">${t('The tale','Masal')}</button><button class="btn" data-k="d">${t('Notebook','Defter')}</button><button class="btn" data-k="t">${t('First page','İlk sayfa')}</button>`}`),
+    {c:resume,d:()=>More.book('ach',draw),a:()=>{resume();Tale.sheetTale()},s:()=>{opt.sound=opt.sound?0:1;saveOpt();SND.set(!!opt.sound);draw()},h:()=>{resume();leaveRun()},t:()=>{M.paused=false;shut();save();title()}},{close:resume});draw()}
 function resume(){M.paused=false;shut()}
 function leaveRun(){if(Run.R&&Run.R.kind==='tut'){title();return}Run.abort();M.mode='camp';Camp.enter();save();SND.music('camp')}
 
@@ -68,7 +68,7 @@ function loop(now){requestAnimationFrame(loop);const real=(now-last)/1000,dt=Mat
 
 function boot(){if(!G.init($('c'))){document.body.innerHTML='<p style="padding:30px;text-align:center">WebGL</p>';return}
   G.page(0,ART.common());G.onRestore=()=>{G.page(0,ART.common());if(M.mode==='run')Run.repage();else{G.page(1,ART.camp.list());G.ground(ART.camp.ground())}};
-  SND.set(!!opt.sound);title();requestAnimationFrame(loop)}
+  Skin.init();SND.set(!!opt.sound);title();requestAnimationFrame(loop)}
 Object.assign(M,{title,ending,pause,boot,hud});return M
 })();
 Main.boot();

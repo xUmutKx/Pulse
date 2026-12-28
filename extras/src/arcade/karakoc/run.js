@@ -20,7 +20,7 @@ async function start(k,forced){const kind=forced||(S.guard.includes(k)?'spirit':
   begin(k,kind,weps[pick]);More.runStart(R,comp);
   M.go('fight');if(S.cloak==='yama')await cardPick()}
 function begin(k,kind,q){
-  R={k,kind,n:-1,total:kind==='tut'?1:(kind==='spirit'?5:4)+(k>1?1:0),weapon:q.w,edge:q.e,curse:choice(S.curses),cards:[],loot:{},saved:[],ink:0,wool:0,used:0,night:S.tod>.6,rescued:0,bonus:0,room:null,doors:0};
+  R={k,kind,n:-1,total:kind==='tut'?1:(kind==='spirit'?7:6)+(k>1?1:0),weapon:q.w,edge:q.e,curse:choice(S.curses),cards:[],loot:{},saved:[],ink:0,wool:0,used:0,night:S.tod>.6,rescued:0,bonus:0,room:null,doors:0};
   R.max=4+(S.gift||0)+(S.cloak==='kirmizi'?-1:S.cloak==='kemik'?2:0);R.hp=R.max;if(S.cloak==='mor')R.ink=100;
   Main.mode='run';G.page(1,ART.land.list(k));for(const i in ICONS)delete ICONS[i];btnCache.fill('');hudDirty=true;Object.assign(ME,{dead:0,atk:null,cd:0,roll:0,inv:0,fl:0,face:1,combo:0,vx:0,vz:0})}
 /** The first night: one tied up, nobody to fight. */
@@ -29,6 +29,7 @@ function tutorial(){begin(0,'tut',{w:'makas',e:'yok'});More.runStart(R,null);M.g
 M={go(type){const k=R.k;R.n++;const boss=type==='boss';
   const room=R.room={type,hw:boss?7.4:6.2+(R.n%2)*.6,hh:boss?5.8:4.8+((R.n+1)%2)*.5,seed:irand(9999)+1,en:[],shots:[],zones:[],lanes:[],waves:[],drops:[],parts:[],urns:[],haz:[],walls:[],doors:[],cleared:0,boss:null,tied:null,mag:null,t:0,first:1};
   const{hw,hh}=room,rr=ART.rng(room.seed);
+  for(let i=0;i<46;i++){const side=i%3,x=side===0?(rr()-.5)*hw*2:(side===1?-1:1)*(hw-.1-rr()*1.2),z=side===0?-hh+.1+rr()*1.1:(rr()-.5)*hh*2;room.tufts=room.tufts||[];room.tufts.push([rr()<.18?'flower':'grass',x,z,.45+rr()*.4])}
   G.ground(ART.land.ground(k,hw,hh,room.seed,[-2.8,2.8]));
   for(let x=-hw-1;x<=hw+1.1;x+=2.5){if(Math.abs(x)>1.2&&Math.abs(Math.abs(x)-3)>1.3)room.walls.push([rr()<.5?'wallA':'wallB',x+rr()*.5,-hh-.9-rr()*.6,.85+rr()*.3])}
   for(const s of[-1,1]){for(let z=-hh+.5;z<hh;z+=2.1)room.walls.push([rr()<.4?'pillar':rr()<.5?'prop2':'prop1',s*(hw+.7+rr()*.7),z+rr(),.8+rr()*.35]);room.walls.push(['pillar',s*(hw*.55+rr()),hh+1.5,1])}
@@ -36,17 +37,17 @@ M={go(type){const k=R.k;R.n++;const boss=type==='boss';
   if(type!=='tut'&&type!=='shop'&&type!=='boss'&&!More.ROOMS.includes(type)){
     for(let i=irand(3);i<4;i++)room.urns.push({x:(rr()<.5?-1:1)*(hw-.8-rr()),z:(rr()-.5)*(hh*2-2),hp:1});
     for(let i=irand(3+k);i>1;i--)room.haz.push({x:(rr()-.5)*hw*1.4,z:(rr()-.5)*hh*1.1,r:.7});
-    const waves=R.n<1?1:2;for(let w=0;w<waves;w++){const list=[];let n=2+Math.min(3,R.n)+(k>0?1:0)-(w?1:0)-(R.n===0?1:0);for(let i=0;i<Math.max(2,n);i++){const max=R.n===0&&k===0?2:4;list.push(irand(max))}room.waves.push(list)}
+    const waves=R.n<1?1:2;for(let w=0;w<waves;w++){const list=[];let n=2+Math.min(3,R.n)+(k>0?1:0)-(w?1:0)-(R.n===0?1:0);for(let i=0;i<Math.max(2,n);i++){const max=R.n===0&&k===0?2:R.n<2&&k===0?4:6;list.push(irand(max))}room.waves.push(list)}
     wave()}
   if(type==='rescue'||type==='tut'){const f=Camp.makeFollower(0,-1);room.tied={f,free:0,x:0,z:-1}}
   if(type==='shop'){room.mag={x:0,z:-1.6};room.stock=shuffle(['heal','card','heart','bez','ink','curse']).slice(0,3);clearRoom()}
   if(type==='tut'){clearRoom()}
   if(More.ROOMS.includes(type))More.setup(room,R,api);
   if(boss)spawnBoss();
-  More.roomEnter(R,api);
+  More.roomEnter(R,api);if(has('terzi')&&R.n%2===0)R.wool=Math.max(R.wool,1);Tale.post(R,Object.assign(room,{n:R.n}));
   G.cam.x=0;G.cam.z=ME.z-1;SND.music(boss?'boss':'l'+k,boss?1:.5);hudDirty=true}};
 function wave(){const room=R.room,list=room.waves.shift();if(!list)return;for(const i of list){let x,z,n=0;do{x=rand(-room.hw+1,room.hw-1);z=rand(-room.hh+.8,room.hh*.4)}while(Math.hypot(x-ME.x,z-ME.z)<3.2&&++n<20);addEnemy(i,x,z)}}
-function addEnemy(i,x,z){const k=R.k,hp=EHP[i]*(1+.34*k)*(k===0&&R.n<2?.8:1),e={i,b:BEH[k][i],x,z,y:0,hp,max:hp,r:ERAD[i],t:rand(0,9),st:'born',tm:.7,k:0,mv:0,face:x<ME.x?1:-1,vx:0,vz:0,fl:0,cd:rand(.6,1.8),slow:0,frz:0,dot:0};More.makeElite(e,R);R.room.en.push(e);return e}
+function addEnemy(i,x,z){const k=R.k,v=Tale.variant(k,i),s=v?v.i:i,hp=EHP[s]*(1+.34*k)*(k===0&&R.n<2?.8:1),e={i,spr:s,hue:v&&v.tint,b:v?v.b:BEH[k][s],x,z,y:0,hp,max:hp,r:ERAD[s],t:rand(0,9),st:'born',tm:.7,k:0,mv:0,face:x<ME.x?1:-1,vx:0,vz:0,fl:0,cd:rand(.6,1.8),slow:0,frz:0,dot:0};More.makeElite(e,R);R.room.en.push(e);return e}
 function spawnBoss(){const k=R.k,g=R.kind==='guard',hp=(g?320+170*k:760+340*k)*(1+More.X().heat*.35);R.room.boss={boss:g?'g':'s',i:k,x:0,z:-2.4,y:0,hp,max:hp,r:g?.9:1.5,t:0,st:'born',tm:1.6,k:0,sw:0,slam:0,spin:0,open:0,mouth:0,mv:0,face:1,vx:0,vz:0,fl:0,slow:0,frz:0,dot:0,atk:'',last:''};SND.play('boss')}
 
 // ---------------------------------------------------------------- hurting
@@ -55,7 +56,7 @@ function hurtFoe(e,d,kx,kz,hit){if(e.st==='born'&&e.boss)return false;
   e.hp-=d;e.fl=1;if(!e.boss){e.vx+=kx;e.vz+=kz}else{e.vx+=kx*.07;e.vz+=kz*.07}burst(e.x,.7,e.z,hit?4:2);
   if(e.hp<=0)kill(e);return true}
 function kill(e){const room=R.room;if(e.dead)return;e.dead=1;burst(e.x,.7,e.z,e.boss?50:10);SND.play(e.boss?'boom':'rip');
-  More.onKill(e,R,api);
+  More.onKill(e,R,api);if(has('yanki')&&!e.boss){R.ink=Math.min(100,R.ink+9);hudDirty=true}
   if(e.boss){G.cam.sh=.4;return}
   room.en.splice(room.en.indexOf(e),1);if(Math.random()<.6)drop(e.x,e.z,'kemik',has('cimri')?2:1);if(has('kasik')&&Math.random()<.12)drop(e.x,e.z,choice(['yemis','kok','mantar']),2)}
 const drop=(x,z,res,n)=>R.room.drops.push({x:x+rand(-.3,.3),z:z+rand(-.3,.3),res,n:n||1,t:0});
@@ -82,7 +83,7 @@ function strike(a){const w=a.w,third=a.c===2;let any=0;
   if(w.sp==='stab'||w.sp==='pull'){ME.vx+=Math.cos(ME.ang)*2;ME.vz+=Math.sin(ME.ang)*2}
   for(const e of foes().slice()){const dx=e.x-ME.x,dz=e.z-ME.z,d=Math.hypot(dx,dz),ang=Math.abs(Math.atan2(Math.sin(Math.atan2(dz,dx)-ME.ang),Math.cos(Math.atan2(dz,dx)-ME.ang)));
     if(d-e.r>a.reach||(ang>w.arc/2&&d>e.r+.4))continue;
-    let dmg=w.dmg*power()*(third?1.6:1);const crit=R.edge==='keskin'&&Math.random()<.18||has('igne')&&Math.random()<.18;if(crit)dmg*=2;
+    let dmg=w.dmg*power()*(third?1.6:1)*(has('av')&&(e.boss||e.elite)?1.4:1);const crit=R.edge==='keskin'&&Math.random()<.18||has('igne')&&Math.random()<.18;if(crit)dmg*=2;
     const kb=w.kb*(w.sp==='pull'&&third?-1:1),ok=hurtFoe(e,dmg,dx/(d||1)*kb,dz/(d||1)*kb,1);if(!ok)continue;any++;
     if(R.edge==='soguk'||has('buz')&&Math.random()<.3)e.slow=2;if(R.edge==='murekkep')e.dot=2.2;if(R.edge==='ac'&&Math.random()<.04&&R.hp<R.max)heal(1)}
   for(const u of R.room.urns){const d=Math.hypot(u.x-ME.x,u.z-ME.z);if(u.hp&&d<a.reach+.4){u.hp=0;burst(u.x,.4,u.z,8,'bit1');SND.play('rip');const r=Math.random();if(r<.45)drop(u.x,u.z,'kemik',2);else if(r<.7)drop(u.x,u.z,DB.land[R.k].m,2);else if(r<.78)drop(u.x,u.z,'kalp',1)}}
@@ -110,7 +111,7 @@ function step(e,a,v,dt){e.x+=Math.cos(a)*v*dt;e.z+=Math.sin(a)*v*dt;if(Math.abs(
 function enemy(e,dt){e.t+=dt;e.fl=Math.max(0,e.fl-dt*7);
   if(e.dot>0){e.dot-=dt;e.hp-=4*dt;if(e.hp<=0){kill(e);return}}
   e.x+=e.vx*dt;e.z+=e.vz*dt;e.vx*=Math.pow(.01,dt);e.vz*=Math.pow(.01,dt);bound(e,e.r);
-  if(e.frz>0){e.frz-=dt;e.mv=0;return}e.slow=Math.max(0,e.slow-dt);const sm=(e.slow>0?.55:1)*More.slow()*(e.elite==='hizli'?1.45:1),dx=ME.x-e.x,dz=ME.z-e.z,d=Math.hypot(dx,dz),a=Math.atan2(dz,dx);
+  if(e.frz>0){e.frz-=dt;e.mv=0;return}e.slow=Math.max(0,e.slow-dt);const sm=(e.slow>0?.55:1)*More.slow()*(has('kum')?.85:1)*(e.elite==='hizli'?1.45:1),dx=ME.x-e.x,dz=ME.z-e.z,d=Math.hypot(dx,dz),a=Math.atan2(dz,dx);
   if(e.st==='born'){e.tm-=dt;if(e.tm<=0)e.st='go';return}
   if(e.elite==='dikenli'&&d<e.r+.3)hurtMe(e);
   const touch=(rr)=>{if(Math.hypot(ME.x-e.x,ME.z-e.z)<(rr||e.r+.35))hurtMe(e)};
@@ -193,11 +194,11 @@ function clearRoom(){const room=R.room;if(room.cleared)return;room.cleared=1;Mor
   const pool=shuffle(['fight','fight','loot','card','heal','rescue','shop',...More.ROOMS].filter((x,i,a)=>x!==ty&&a.indexOf(x)===i));let two=pool.slice(0,2);
   if(!R.rescued&&!two.includes('rescue')&&(R.n>=R.total-3||Math.random()<.5))two[0]='rescue';if(R.rescued)two=pool.filter(x=>x!=='rescue').slice(0,2);
   room.doors=[{x:-2.8,type:two[0]},{x:2.8,type:two[1]}];SND.play('page')}
-const DOORIC=()=>({fight:'i_kemik',loot:'i_'+DB.land[R.k].m,card:'i_kart',heal:'i_kalp',rescue:'h_sheep',shop:'i_zil',boss:'mark',shrine:'flame',forge:'w_tokmak',chest:'sack'});
+const DOORIC=()=>({fight:'i_kemik',loot:'i_'+DB.land[R.k].m,card:'i_kart',heal:'i_kalp',rescue:'h_sheep',shop:'i_zil',boss:'mark',shrine:'flame',forge:'w_tokmak',chest:'sack',bells:'pBell'});
 async function cardPick(){const all=Object.keys(DB.cards).filter(c=>!R.cards.includes(c)&&!(c==='yarim'&&R.hp>=R.max)),n=S.tree.includes('ikikart')?3:2,l=shuffle(all).slice(0,n);SND.play('card');
-  const c=await new Promise(res=>panel(`<div class="card"><h2>${t('Pick a card','Bir kart seç')}</h2><div class="pick">${l.map(k=>`<button class="tarot" data-k="c" data-v="${k}">${img({kalp:'i_kalp',w:'w_'+R.weapon,leaf:'leaf',moon:'i_kart',sun:'i_kart',thorn:'thorn',curse:'bInk',fire:'flame',bone:'i_kemik',bowl:'b_hun',shield:'pellet',star:'spark'}[DB.cards[k].i]||'i_kart')}<b>${T(DB.cards[k].n)}</b><small>${T(DB.cards[k].d)}</small></button>`).join('')}</div></div>`,{c:v=>{shut();res(v)}},{close:null}));
+  const c=await new Promise(res=>panel(`<div class="card"><h2>${t('Pick a card','Bir kart seç')}</h2><div class="pick">${l.map(k=>`<button class="tarot" data-k="c" data-v="${k}">${img('@c_'+k)}<b>${T(DB.cards[k].n)}</b><small>${T(DB.cards[k].d)}</small></button>`).join('')}</div></div>`,{c:v=>{shut();res(v)}},{close:null}));
   R.cards.push(c);if(c==='kalp'){R.max++;R.hp++}if(c==='yarim'){R.cards.pop();heal(2)}if(c==='borc'){R.max=Math.max(1,R.max-1);R.hp=Math.min(R.hp,R.max)}hudDirty=true}
-function shopSheet(){const price={heal:6,card:14,heart:22,bez:8,ink:5,curse:10},name={heal:[T(['Heal two hearts','İki kalp iyileş']),'i_kalp'],card:[t('A card','Bir kart'),'i_kart'],heart:[t('One more heart','Bir kalp fazla'),'i_kalp'],bez:[t('3 cloth','3 bez'),'i_bez'],ink:[t('Fill the ink','Mürekkebi doldur'),'bInk'],curse:[t('Another curse','Başka lanet'),'bCrow']},have=(S.res.kemik||0)+(R.loot.kemik||0),room=R.room;
+function shopSheet(){const price={heal:6,card:14,heart:22,bez:8,ink:5,curse:10},name={heal:[T(['Heal two hearts','İki kalp iyileş']),'i_kalp'],card:[t('A card','Bir kart'),'i_kart'],heart:[t('One more heart','Bir kalp fazla'),'i_kalp'],bez:[t('3 cloth','3 bez'),'i_bez'],ink:[t('Fill the ink','Mürekkebi doldur'),'@c_dolu'],curse:[t('Another curse','Başka lanet'),'@u_karga']},have=(S.res.kemik||0)+(R.loot.kemik||0),room=R.room;
   sheet(T(M_),`<p><i>“${T(choice(DB.mag))}”</i></p><p>${img('i_kemik','style="width:20px;display:inline;vertical-align:middle"')} <b>${have}</b></p>${room.stock.map(k=>`<div class="it">${img(name[k][1])}<div><b>${name[k][0]}</b><small>${price[k]} ${T(DB.res.kemik)}</small></div><button class="btn go" data-k="b" data-v="${k}" ${have>=price[k]?'':'disabled'}>${t('Buy','Al')}</button></div>`).join('')}`,
    {b:async v=>{let c=price[v];const l=Math.min(c,R.loot.kemik||0);R.loot.kemik=(R.loot.kemik||0)-l;c-=l;S.res.kemik-=c;room.stock.splice(room.stock.indexOf(v),1);hudDirty=true;SND.play('pick');
      if(v==='heal')heal(2);if(v==='heart'){R.max++;R.hp++}if(v==='bez')R.loot.bez=(R.loot.bez||0)+3;if(v==='ink')R.ink=100;if(v==='curse')R.curse=choice(S.curses.filter(c=>c!==R.curse))||R.curse;
@@ -230,11 +231,12 @@ function update(dt){const room=R.room;room.t+=dt;
   ME.x+=ME.vx*dt;ME.z+=ME.vz*dt;ME.vx*=Math.pow(.002,dt);ME.vz*=Math.pow(.002,dt);bound(ME,.35);
   // the buttons
   const nearMag=room.mag&&Math.hypot(room.mag.x-ME.x,room.mag.z-ME.z)<2,cost=DB.curse[R.curse].c*(has('ofke')?.7:1)*More.costMul(R);
-  setButton(0,nearMag?'i_zil':'w_'+R.weapon,nearMag?t('Trade','Takas'):'');setButton(1,{murekkep:'bInk',karga:'bCrow',diken:'thorn',kat:'bBlade',kor:'flame',ninni:'b_zz',yun:'pellet',bicak:'bBlade'}[R.curse],T(DB.curse[R.curse].n),R.ink<cost);setButton(2,'leaf',t('Dodge','Sıyrıl'),ME.rcd>0);
+  setButton(0,nearMag?'i_zil':'w_'+R.weapon,nearMag?t('Trade','Takas'):'');setButton(1,'@u_'+R.curse,T(DB.curse[R.curse].n),R.ink<cost);setButton(2,'@dodge',t('Dodge','Sıyrıl'),ME.rcd>0);
   if(took(2)&&ME.rcd<=0&&!ME.roll)dodge();
   if(nearMag){if(took(0)){shopSheet();return}}else if((took(0)||In.b[0])&&ME.cd<=0&&!ME.roll)attack();
   if(took(1))curse();
   More.compUpdate(dt,R,api);
+  if(room.post&&!room.post.read&&room.cleared&&Math.hypot(ME.x-room.post.x,ME.z-room.post.z)<1){Tale.readPost(R,room);return}
   if(room.alt&&!room.used&&room.cleared&&Math.hypot(ME.x-room.alt.x,ME.z-room.alt.z)<1.1){More.visit(room,R,api);return}
   if(ME.atk){const a=ME.atk;a.t+=dt;if(!a.hit&&a.t>a.d*.4){a.hit=1;strike(a)}if(a.t>=a.d)ME.atk=null}
   for(const e of room.en.slice())enemy(e,dt);
@@ -258,7 +260,7 @@ function update(dt){const room=R.room;room.t+=dt;
     if(z.burn){z.burn-=dt;z.tick=(z.tick||0)+dt;if(z.tick>.5){z.tick=0;for(const e of foes().slice())if(Math.hypot(e.x-z.x,e.z-z.z)<z.r+e.r)hurtFoe(e,z.dmg*.5,0,0)}if(z.burn<=0)room.zones.splice(i,1)}
     else if(z.t>z.d+.28)room.zones.splice(i,1)}
   for(let i=room.lanes.length-1;i>=0;i--){const l=room.lanes[i];l.t+=dt;if(l.t>=l.d&&!l.done){l.done=1;if(l.thorn){SND.play('rip');const dx=ME.x-l.x,dz=ME.z-l.z,u=dx*Math.cos(l.a)+dz*Math.sin(l.a),v=Math.abs(-dx*Math.sin(l.a)+dz*Math.cos(l.a));if(u>0&&u<l.len&&v<l.w/2+.15)hurtMe()}}if(l.t>l.d+(l.thorn?.4:0))room.lanes.splice(i,1)}
-  for(const h of room.haz)if(!ME.roll&&Math.hypot(ME.x-h.x,(ME.z-h.z)*1.4)<h.r)hurtMe();
+  for(const h of room.haz)if(!ME.roll&&!has('tuz')&&Math.hypot(ME.x-h.x,(ME.z-h.z)*1.4)<h.r)hurtMe();
   for(let i=room.drops.length-1;i>=0;i--){const q=room.drops[i];q.t+=dt;const d=Math.hypot(ME.x-q.x,ME.z-q.z);if(q.res==='kalp'&&R.hp>=R.max)continue;
     if(q.t>.45&&(d<2.2||room.cleared)){const v=Math.min(1,dt*(5+q.t*4));q.x+=(ME.x-q.x)*v;q.z+=(ME.z-q.z)*v}
     if(q.t>.45&&d<.55){if(q.res==='kalp')heal(1);else{R.loot[q.res]=(R.loot[q.res]||0)+q.n;SND.play('pick');hudDirty=true}room.drops.splice(i,1)}}
@@ -284,10 +286,13 @@ function draw(){const room=R.room,T0=TONE[R.k],c=G.cam,e=G.env,T_=room.t;frame(c
   for(const s of room.shots.slice(0,10))L.push({x:s.x,z:s.z,r:1.6,c:s.me?[.6,.4,1]:[1,.4,.2],i:.6});
   if(R.k===3)for(const q of room.haz)L.push({x:q.x,z:q.z,r:2.2,c:[1,.45,.15],i:.7});
   for(const q of room.zones)if(q.burn&&q.done)L.push({x:q.x,z:q.z,r:2.6,c:[1,.5,.2],i:.8});
+  // far hills of the land behind the wall
+  for(let i=0;i<7;i++){const x=(i-3)*3.4+(i%2);G.plate(x,0,-room.hh-4.2-(i%3)*.5,0,-.16,{ns:1,k:-1});G.part(i%2?'wallA':'wallB',mat(0,0,0,1.5+(i%3)*.25),{t:[.42,.3,.55]})}
   // the frame of the room
   for(const[n,x,z,s]of room.walls){G.plate(x,0,z,0,-.16,{ns:z>room.hh,k:0});const near=z>room.hh&&Math.abs(x-ME.x)<1.6;G.part(n,mat(0,0,Math.sin(T_*.9+x*3)*.008,s),near?{a:.45,ns:1}:undefined)}
   for(const d of room.doors){G.plate(d.x,0,-room.hh-.45,0,RIG.lean(Math.min(1,(T_-(room.doorT=room.doorT||T_))*2.2)));G.part('door',mat(0,0,0,.85));G.plate(d.x,.55+Math.sin(T_*3+d.x)*.08,-room.hh-.3,0,-.1,{ns:1,full:1,nf:1});G.part(DOORIC()[d.type],mat(0,0,0,d.type==='rescue'?.6:d.type==='boss'?1:1.05),{ns:1,gl:1.2});G.lay('disc',d.x,-room.hh+.45,{sx:.8,sz:.45,t:[1,.8,.4],a:.28+Math.sin(T_*4)*.08,gl:1.2})}
   for(const h of room.haz)G.lay('hazard',h.x,h.z,{sx:h.r*1.25});
+  for(const[n,x,z,s]of room.tufts||[]){G.plate(x,0,z,0,-.16,{ns:1});G.part(n,mat(0,0,Math.sin(T_*1.5+x*2+z)*.09,s),n==='grass'?{t:[[.8,.34,.4],[.5,.42,.85],[.9,.82,.75],[.55,.2,.22]][R.k]}:undefined)}
   for(const z of room.zones){if(z.wave){G.lay('ring',z.x,z.z,{sx:z.r,sz:z.r,t:[1,.75,.4],a:.85,gl:1.2});continue}const p=z.d?clamp(z.t/z.d,0,1):1;
     if(!z.done){G.lay('disc',z.x,z.z,{sx:z.r,sz:z.r*.9,t:z.me?[.6,.4,1]:[.95,.12,.18],a:.18+p*.45,gl:1.15});if(!z.me)G.lay('ring',z.x,z.z,{sx:z.r*(2-p),sz:z.r*(2-p)*.9,t:[1,.8,.6],a:.6*p,gl:1.2})}
     else if(z.burn){G.lay('disc',z.x,z.z,{sx:z.r,sz:z.r*.85,t:[1,.45,.12],a:.55,gl:1.3});for(let i=0;i<3;i++){G.plate(z.x+Math.cos(i*2.1)*z.r*.5,0,z.z+Math.sin(i*2.1)*z.r*.35,0,-.16,{ns:1});G.part('flame',mat(0,0,0,.7,.6+Math.sin(T_*13+i*2)*.15),{gl:1.3,ns:1})}}
@@ -300,20 +305,20 @@ function draw(){const room=R.room,T0=TONE[R.k],c=G.cam,e=G.env,T_=room.t;frame(c
   if(room.tied){const q=room.tied;if(q.gone!==undefined){q.gone-=.016;if(q.gone<0)room.tied=null}
     RIG.fol(q.f,{x:q.x,z:q.z,t:T_,pose:q.free?'cheer':'tied',a:q.gone!==undefined?clamp(q.gone,0,1):1});if(!q.free){G.lay('rug',q.x,q.z,{sx:.7});if(room.cleared)RIG.bub(q.x,q.z,1.6,'hrt',T_)}}
   if(room.mag){RIG.mag({x:room.mag.x,z:room.mag.z,t:T_});G.lay('rug',room.mag.x,room.mag.z+.5,{sx:1.2})}
-  for(const f of room.en){const big=f.big||1,born=f.st==='born',y=f.y+(['fly','swoop','spread','thrower'].includes(f.b)&&R.k!==2?.15:0);
-    const o={x:f.x,y,z:f.z,yaw:f.face>0?0:3.14159,t:f.t,mv:f.frz>0?0:f.mv,k:f.k,fl:Math.min(1,f.fl),sq:born?-.0+Math.max(0,f.tm)*.6:f.sq||0,roll:f.roll,fuse:f.fuse,a:born?1-f.tm:1,tint:f.frz>0?[.7,.8,1.6]:f.slow>0?[.8,.9,1.3]:f.tint,s:(born?clamp(1-f.tm,0.05,1):1)*big};
-    RIG.E[R.k][f.i](o);G.lay('blob',f.x,f.z,{sx:f.r*2,sz:f.r,t:[.05,0,.08],a:.45,gl:1});if(born)G.lay('ring',f.x,f.z,{sx:f.r*(1+f.tm),sz:f.r*(.8+f.tm),r:T_*3,t:[1,.3,.3],a:.7,gl:1.2})}
+  for(const f of room.en){const big=f.big||1,born=f.st==='born',y=f.y+(['fly','swoop','spread','thrower'].includes(f.b)&&R.k!==2&&!f.hue?.15:0);
+    const o={x:f.x,y,z:f.z,yaw:f.face>0?0:3.14159,t:f.t,mv:f.frz>0?0:f.mv,k:f.k,fl:Math.min(1,f.fl),sq:born?-.0+Math.max(0,f.tm)*.6:f.sq||0,roll:f.roll,fuse:f.fuse,a:born?1-f.tm:1,tint:f.frz>0?[.7,.8,1.6]:f.slow>0?[.8,.9,1.3]:f.tint||f.hue,s:(born?clamp(1-f.tm,0.05,1):1)*big};
+    RIG.E[R.k][f.spr](o);G.lay('blob',f.x,f.z,{sx:f.r*2,sz:f.r,t:[.05,0,.08],a:.45,gl:1});if(born)G.lay('ring',f.x,f.z,{sx:f.r*(1+f.tm),sz:f.r*(.8+f.tm),r:T_*3,t:[1,.3,.3],a:.7,gl:1.2})}
   const b=room.boss;if(b&&!b.dead){const born=b.st==='born';const o={...b,yaw:b.boss==='g'&&b.face<0?3.14159:0,s:born?clamp(1.1-b.tm*.6,.1,1):b.boss==='s'?.9:1,fl:Math.min(.3,b.fl*.4),tint:b.frz>0?[.7,.8,1.6]:undefined,a:1,y:0,sq:0,rot:0,roll:0};
     (b.boss==='g'?RIG.Gd:RIG.Sp)[b.i](o);G.lay('blob',b.x,b.z,{sx:b.r*2.6,sz:b.r*1.3,t:[.05,0,.08],a:.5,gl:1})}
   for(const s of room.shots){const a=Math.atan2(-s.vz,s.vx)+(s.spin?s.t*s.spin:0);G.plate(s.x,.55,s.z,0,-.1,{ns:1,nf:1});G.part(s.s,mat(0,0,a,s.s==='bBlade'&&s.back?1.2:1),{gl:1.2,ns:1});G.lay('blob',s.x,s.z,{sx:.45,sz:.25,t:s.me?[.5,.3,1]:[1,.2,.2],a:.5,gl:1})}
   for(const p of room.parts){if(p.flat){const k=1-p.life/p.max;G.lay('ring',p.x,p.z,{sx:p.size*(.35+k*.65),sz:p.size*(.3+k*.55),a:1-k,t:[1,.9,.75],gl:1.2});continue}G.plate(p.x,p.y,p.z,0,-.1,{ns:1});G.part(p.s,mat(0,0,p.r,1),{ns:1,a:Math.min(1,p.life*4)})}
-  More.draw(room,T_);More.compDraw(R);
+  More.draw(room,T_);Tale.drawPost(room,T_);More.compDraw(R);
   // the ram
   const a=ME.atk;let arm=0;if(a){const k=a.t/a.d,dir=a.c===1?-1:1;arm=k<.4?lerp(.35,2.3,k/.4):lerp(2.3,-1.1,Math.min(1,(k-.4)/.3));if(dir<0)arm=1.1-arm;
     if(k>.38&&k<.85){const sw=a.w.sp==='stab'?.45:1;G.lay('slash',ME.x,ME.z,{r:ME.ang,sx:a.reach/1.65,sz:a.reach/1.6*sw*Math.min(1.3,a.w.arc/2.2)*(dir),a:1-(k-.38)*1.7,gl:1.3,y:.5})}}
   G.lay('blob',ME.x,ME.z,{sx:1,sz:.5,t:[.08,0,.12],a:.5,gl:1});G.lay('sel',ME.x,ME.z,{sx:.62,sz:.42,r:ME.ang,a:.3,t:[1,.85,.6],gl:1.2});
   RIG.ram({x:ME.x,z:ME.z,t:ME.t,mv:ME.roll?0:ME.mv,yaw:ME.face<0?3.14159:0,w:ME.roll||ME.dead?null:R.weapon,atk:a?{a:arm}:null,roll:ME.roll,cloak:S.cloak,lean:S.lean/100,fl:ME.fl,a:ME.inv>0&&!ME.roll&&Math.sin(T_*40)>0?.55:1,dead:ME.dead||0,wool:R.wool>0,blink:T_%3<.1});
   G.end()}
-const api={ME,hurtFoe,nearest,shot,ring,drop,heal,addEnemy,foes,cardPick,wave,clear:clearRoom,zone:z=>R.room.zones.push({t:0,...z})};
+const api={ME,has,hurtFoe,nearest,shot,ring,drop,heal,addEnemy,foes,cardPick,wave,clear:clearRoom,zone:z=>R.room.zones.push({t:0,...z})};
 return{api,start,tutorial,update,draw,abort(){R=null},get R(){return R},ME,cardPick,go:t=>M.go(t),repage(){if(R){G.page(1,ART.land.list(R.k));G.ground(ART.land.ground(R.k,R.room.hw,R.room.hh,R.room.seed,[-2.8,2.8]))}}}
 })();

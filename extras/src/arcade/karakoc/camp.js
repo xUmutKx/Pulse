@@ -8,7 +8,7 @@ const NODES=[];
 [[11,-2.8],[-12,1.2],[7.4,7.4]].forEach((p,i)=>NODES.push({id:'r'+i,k:'rock',x:p[0],z:p[1],r:.7}));
 [[-5,7.6],[4.6,7.8],[-11.6,-5.6],[11.6,4.4]].forEach((p,i)=>NODES.push({id:'b'+i,k:'bush',x:p[0],z:p[1],r:.6}));
 const me={x:0,z:2,face:1,t:0,mv:0,act:0,cd:0};
-let T_=0,dance=0,quiet=0,place=null,target=null,saveT=0,decor=null,sermonT=0;
+let T_=0,taleT=0,dance=0,quiet=0,place=null,target=null,saveT=0,decor=null,sermonT=0;
 
 const bld=id=>S.bld.filter(b=>b.type===id&&b.built>=1);
 const has=id=>bld(id).length>0;
@@ -37,10 +37,10 @@ const around=(b,r)=>{const a=rand(0,6.28);return[b.x+Math.cos(a)*(r||b.r+.45),b.
 const speed=f=>More.speed(f)*(trait(f,'calis')?1.25:1)*(node('imece')?1.2:1)*(law('kase','f')?1.2:1)*(1+f.rank*.1)*(f.sick?.6:1);
 const bedOf=f=>{let i=S.fol.indexOf(f);for(const b of S.bld){if(b.built<1||!DB.bld[b.type].cap)continue;const c=DB.bld[b.type].cap;if(i<c)return b;i-=c}return null};
 function plotWork(f){for(const b of S.bld){if(b.type!=='tarla'||b.built<1||b.claim&&b.claim!==f.id&&S.fol.some(o=>o.id===b.claim&&o._job))continue;if(!b.crop||b.grow>=1||!b.wet)return b}return null}
-function harvest(b){const n=3+(node('bereket')?1:0);gain(b.crop,n);b.crop=null;b.grow=0;b.wet=0}
+function harvest(b){Tale.X().harv++;const n=3+(node('bereket')?1:0);gain(b.crop,n);b.crop=null;b.grow=0;b.wet=0}
 const nextCrop=()=>['yemis','kok','mantar','basak'].sort((a,b)=>S.res[a]-S.res[b])[0];
 function bestRecipe(){const l=Object.entries(DB.rec).filter(([k,r])=>k!=='toy'&&can(r.c)).sort((a,b)=>b[1].q[0]-a[1].q[0]);return l[0]&&l[0][0]}
-function cook(id){const r=DB.rec[id];pay(r.c);S.meals.push({r:id,n:r.k*2});S.flags.cooked=1;More.mark('cook',id);SND.play('pop')}
+function cook(id){const r=DB.rec[id];pay(r.c);S.meals.push({r:id,n:r.k*2});S.flags.cooked=1;Tale.X().cooks++;More.mark('cook',id);SND.play('pop')}
 function eat(f){const m=S.meals.sort((a,b)=>DB.rec[b.r].q[0]-DB.rec[a.r].q[0])[0];if(!m)return;const r=DB.rec[m.r];if(--m.n<=0)S.meals.shift();f.hun=clamp(f.hun+r.q[0],0,100);addFaith(f,r.q[1]);if(!trait(f,'demir')&&Math.random()<r.s*(trait(f,'hasta')?2:1))f.sick=1,f.sickT=0}
 function addMess(x,z){if(S.mess.length<14)S.mess.push({x:x+rand(-.4,.4),z:z+rand(-.3,.3),k:Math.random()<.5?'pellet':'mess2'})}
 
@@ -114,16 +114,16 @@ function folkSheet(f,line){if(line===undefined){line=T(choice(DB.chat[mood(f)]))
   sheet(nameOf(f)+(f.old?' · '+t('elder','yaşlı'):''),`<p><i>“${line}”</i></p>${x.html}<p class="dim">${sp}${f.rank?' · '+t('rank ','rütbe ')+f.rank:''} · ${f.tr.map(k=>`<b>${T(DB.traits[k].n)}</b> (${T(DB.traits[k].d).toLowerCase()})`).join(', ')}</p>${bar(t('Faith','İnanç'),f.faith,'#c08fce')}${bar(t('Fed','Tokluk'),f.hun,'#ffb347')}${bar(t('Rest','Dinçlik'),f.rest,'#f3e6ca')}${jobButtons(f)}`,
     {...x.on,j:v=>{f.job=v;f._st='';S.flags.jobbed=1;folkSheet(f,line)},b:()=>{f.blessed=S.day;addFaith(f,10);SND.play('heart');folkSheet(f,line)}},`${x.foot}${f.blessed!==S.day?`<button class="btn" data-k="b">${t('Bless','Okşa')}</button>`:''}<button class="btn go" data-k="x">${t('Done','Tamam')}</button>`)}
 function herdSheet(){if(!S.fol.length){sheet(t('The herd','Sürü'),`<p>${t('Nobody yet. Somebody is waiting beyond the gate.','Henüz kimse yok. Kapının ardında bekleyenler var.')}</p>`,{});return}
-  sheet(t('The herd','Sürü')+` · ${S.fol.length}`,S.fol.map(f=>`<div class="it"><div><b>${nameOf(f)}</b> <small>${t('faith','inanç')} ${f.faith|0} · ${t('fed','tok')} ${f.hun|0}${f.sick?' · '+t('sick','hasta'):''}${f.old?' · '+t('old','yaşlı'):''}</small></div><button class="btn" data-k="j" data-v="${f.id}">${f.job?T(DB.jobs[f.job].n):t('Free','Boş')} ▾</button></div>`).join(''),
+  sheet(t('The herd','Sürü')+` · ${S.fol.length}`,S.fol.map(f=>`<div class="it"><div><b>${nameOf(f)}</b> <small>${t('faith','inanç')} ${f.faith|0} · ${t('fed','tok')} ${f.hun|0}${f.sick?' · '+t('sick','hasta'):''}${f.old?' · '+t('old','yaşlı'):''}</small></div><button class="btn" data-k="j" data-v="${f.id}">${f.job?T(DB.jobs[f.job].n):t('Free','Boş')} ${img('@down')}</button></div>`).join(''),
     {j:v=>{const f=S.fol.find(f=>f.id==v),l=['',...jobsFor().map(a=>a[0])];f.job=l[(l.indexOf(f.job)+1)%l.length];f._st='';S.flags.jobbed=1;const y=veil.firstChild.scrollTop;herdSheet();veil.firstChild.scrollTop=y}})}
 function potSheet(){sheet(t('The pot','Kazan')+` · ${servings()} ${t('bowls','kâse')}`,Object.entries(DB.rec).filter(([k])=>k!=='toy').map(([k,r])=>`<div class="it">${img('b_hun')}<div><b>${T(r.n)}</b><small>${T(r.d)} · ${r.k*2} ${t('bowls','kâse')}</small><small>${Object.keys(r.c).length?costHTML(r.c):t('costs nothing','bedava')}</small></div><button class="btn go" data-k="c" data-v="${k}" ${can(r.c)?'':'disabled'}>${t('Cook','Pişir')}</button></div>`).join(''),
   {c:v=>{cook(v);const y=veil.firstChild.scrollTop;potSheet();veil.firstChild.scrollTop=y}})}
 
 function buildSheet(){const g={};for(const[k,b]of Object.entries(DB.bld)){(g[b.g]=g[b.g]||[]).push([k,b])}
-  sheet(t('Build','Yapı'),Object.entries(g).map(([gk,l])=>`<h2>${T(DB.grp[gk])}</h2>`+l.map(([k,b])=>{const locked=b.t&&!node(b.t),full=b.max&&S.bld.filter(x=>x.type===k).length>=b.max;return`<div class="it"><div><b>${T(b.n)}</b><small>${locked?t('The bell has not remembered it yet','Çan henüz hatırlamadı'):T(b.d)}</small><small>${costHTML(b.c)}</small></div><button class="btn go" data-k="b" data-v="${k}" ${locked||full||!can(b.c)?'disabled':''}>${full?t('Full','Dolu'):t('Place','Koy')}</button></div>`}).join('')).join(''),
+  sheet(t('Build','Yapı'),Object.entries(g).map(([gk,l])=>`<h2>${T(DB.grp[gk])}</h2>`+l.map(([k,b])=>{const locked=b.t&&!node(b.t),full=b.max&&S.bld.filter(x=>x.type===k).length>=b.max;return`<div class="it">${img(BPIC[k])}<div><b>${T(b.n)}</b><small>${locked?t('The bell has not remembered it yet','Çan henüz hatırlamadı'):T(b.d)}</small><small>${costHTML(b.c)}</small></div><button class="btn go" data-k="b" data-v="${k}" ${locked||full||!can(b.c)?'disabled':''}>${full?t('Full','Dolu'):t('Place','Koy')}</button></div>`}).join('')).join(''),
   {b:v=>{shut();place={type:v,x:me.x,z:me.z+1.6}}})}
 function fits(x,z,type){const r=DB.bld[type].r;if((x/RX)**2+(z/RZ)**2>1)return false;const near=(o,rr)=>Math.hypot(o.x-x,o.z-z)<r+rr;
-  if(Object.values(SPOT).some(s=>near(s,s.r))||NODES.some(n=>near(n,n.r*.7)))return false;return!S.bld.some(b=>near(b,DB.bld[b.type].r*.8))}
+  if(near(Tale.NINE_SPOT,.8)||Object.values(SPOT).some(s=>near(s,s.r))||NODES.some(n=>near(n,n.r*.7)))return false;return!S.bld.some(b=>near(b,DB.bld[b.type].r*.8))}
 function doPlace(){const b=DB.bld[place.type];if(!fits(place.x,place.z,place.type)||!can(b.c)){SND.play('bad');return}pay(b.c);const sum=Object.values(b.c).reduce((a,n)=>a+n,0);
   S.bld.push({type:place.type,x:+place.x.toFixed(2),z:+place.z.toFixed(2),built:0,need:2+sum*.28,grow:0});SND.play('build');if(b.g==='uyku')S.flags.bed=1;if(place.type==='tarla')S.flags.field=1;place=null;hudDirty=true;save()}
 function bldSheet(b){const d=DB.bld[b.type];sheet(T(d.n),`<p>${T(d.d)}</p>${b.type==='mezar'&&S.gone.length?`<p class="dim">${S.gone.slice(-12).map(n=>T(DB.names[n%DB.names.length])).join(', ')}</p>`:''}`,
@@ -137,16 +137,16 @@ function bellSheet(){const riteMax=law('can','f')?2:1;const q=S.lawQ&&DB.laws.fi
   sheet(t('The bell','Çan'),`${bar(t('Devotion','Adanmışlık'),S.dev/devNeed()*100,'#ffb347')}<p class="dim">${t('Followers who pray fill it.','Dua edenler doldurur.')}</p>${q?`<p><b>${T(q.q)}</b></p>`:''}`,
    {s:sermon,r:riteSheet,m:treeSheet,l:()=>lawAsk(q),e:()=>{shut();Main.ending()}},
    `${whole?`<button class="btn go" data-k="e">${t('The bell is whole','Çan tamam')}</button>`:''}${q?`<button class="btn go" data-k="l">${t('Answer','Cevapla')}</button>`:''}<button class="btn ${S.sermon!==S.day&&S.fol.length?'go':''}" data-k="s" ${S.sermon===S.day||!S.fol.length?'disabled':''}>${t('Sermon','Vaaz')}</button><button class="btn" data-k="r" ${(S.riteN||0)>=riteMax||!S.fol.length?'disabled':''}>${t('Rites','Törenler')}</button><button class="btn" data-k="m">${t('Memory','Hafıza')}${S.pts?` (${S.pts})`:''}</button><button class="btn" data-k="x">${t('Close','Kapat')}</button>`)}
-async function sermon(){S.sermon=S.day;shut();sermonT=9;for(const f of S.fol)f._st='';SND.play('bigbell');
+async function sermon(){S.sermon=S.day;Tale.X().serm++;shut();sermonT=9;for(const f of S.fol)f._st='';SND.play('bigbell');
   const line=choice(S.lean<-20?DB.sermonF:DB.sermon);await talk([[[B_[0],B_[1]],line]]);say(t('The herd listens.','Sürü dinliyor.'),2.5);
   for(const f of S.fol){addFaith(f,(trait(f,'kulak')?18:9));f.blessed=f.blessed}devote(6+S.fol.length*3);S.flags.sermon=1;save()}
 function treeSheet(){const open=(k,n)=>!node(k)&&(!n.p||node(n.p));const l=Object.entries(DB.tree).sort((a,b)=>a[1].y-b[1].y||a[1].x-b[1].x);
-  sheet(t('What the bell remembers','Çanın hatırladıkları')+` · ${S.pts}`,`<div class="tree">${l.map(([k,n])=>`<button class="${node(k)?'got':open(k,n)?(S.pts?'can':''):'shut'}" data-k="n" data-v="${k}"><b>${T(n.n)}</b><small>${T(n.d)}</small></button>`).join('')}</div>`,
+  sheet(t('What the bell remembers','Çanın hatırladıkları')+` · ${S.pts}`,`<div class="tree">${l.map(([k,n])=>`<button class="${node(k)?'got':open(k,n)?(S.pts?'can':''):'shut'}" data-k="n" data-v="${k}">${img(TPIC[k])}<b>${T(n.n)}</b><small>${T(n.d)}</small></button>`).join('')}</div>`,
    {n:v=>{const n=DB.tree[v];if(S.pts&&open(v,n)){S.pts--;S.tree.push(v);SND.play('win');treeSheet()}else SND.play('bad')},b:bellSheet},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
 async function lawAsk(q){shut();const k=await ask(T(q.q),'',['k','f'].map(k=>({k,n:T(q[k].n),d:T(q[k].d)})));S.laws[q.id]=k;S.lawQ=null;lean(k==='k'?10:-10);SND.play('bell',.2);save();hudDirty=true}
 function riteSheet(){const l=Object.entries(DB.rites);sheet(t('Rites','Törenler'),l.map(([k,r])=>{const wait=(S.cd[k]||0)-S.day,off=wait>0||!can(r.c)||k==='yas'&&!S.mourn||k==='geri'&&S.fol.length<2;return`<div class="it"><div><b>${T(r.n)}</b><small>${T(r.d)}</small><small>${costHTML(r.c)}${wait>0?t(`in ${wait} days`,`${wait} gün sonra`):''}</small></div><button class="btn go" data-k="r" data-v="${k}" ${off?'disabled':''}>${t('Hold','Yap')}</button></div>`}).join(''),
   {r:v=>{const r=DB.rites[v];if(r.who)sheet(T(r.n),S.fol.filter(f=>v!=='ad'||f.rank<4).map(f=>`<div class="it"><div><b>${nameOf(f)}</b> <small>${t('rank','rütbe')} ${f.rank} · ${t('faith','inanç')} ${f.faith|0}</small></div><button class="btn go" data-k="w" data-v="${f.id}">${t('This one','Bu')}</button></div>`).join(''),{w:id=>rite(v,S.fol.find(f=>f.id==id))});else rite(v)},b:bellSheet},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
-function rite(k,who){const r=DB.rites[k];shut();More.mark('rite');pay(r.c);S.cd[k]=S.day+r.cd;S.riteN=(S.riteN||0)+1;lean(r.l*4);SND.play('bigbell');
+function rite(k,who){const r=DB.rites[k];shut();More.mark('rite');Tale.X().rites++;pay(r.c);S.cd[k]=S.day+r.cd;S.riteN=(S.riteN||0)+1;lean(r.l*4);SND.play('bigbell');
   if(k==='toy'){for(const f of S.fol)f.hun=100;faithAll(20);dance=10}
   if(k==='ates'){faithAll(16);dance=12}
   if(k==='ad'&&who){who.rank=Math.min(4,who.rank+1);addFaith(who,30);devote(6);dance=4;say(nameOf(who)+' · '+t('rank ','rütbe ')+who.rank,2.5)}
@@ -162,15 +162,15 @@ const beaten=k=>S.spirit.includes(k);
 const open=k=>k===0||beaten(k-1);
 function needFor(k){return S.guard.includes(k)?DB.land[k].boss:DB.land[k].need}
 async function gateSheet(){const rows=DB.land.map((l,k)=>{if(!open(k))return'';const done=beaten(k),g=S.guard.includes(k),need=needFor(k),ok=S.fol.length>=need;
-  const free=k===0&&!S.fol.length&&!g;
-  return`<div class="it">${img('i_'+l.m)}<div><b>${T(l.n)}</b><small>${done?t('The quarter of the tongue is yours','Dil parçası sende'):g?T(l.s)+' '+T(l.hold):t('Gatehouse guarded by ','Bekçisi: ')+T(l.g)}</small><small>${done||ok||free?'':t(`${need} souls needed`,`${need} can gerek`)}</small></div>${g||done?`<button class="btn" data-k="a" data-v="${k}">${t('Scout','Akın')}<small>${t('bring souls','can topla')}</small></button>`:''}${done?'':`<button class="btn go" data-k="g" data-v="${k}" ${ok||free?'':'disabled'}>${g?T(l.s).split(' ')[0]:t('Go','Gir')}</button>`}</div>`}).join('');
+  const free=k===0&&!S.fol.length&&!g,shut_=g&&!Tale.spiritOpen(k);
+  return`<div class="it">${img('i_'+l.m)}<div><b>${T(l.n)}</b><small>${done?t('The quarter of the tongue is yours','Dil parçası sende'):g?T(l.s)+' '+T(l.hold):t('Gatehouse guarded by ','Bekçisi: ')+T(l.g)}</small><small>${done?'':shut_?t('Its gate opens later in the tale','Kapısı masalın ilerisinde açılır'):ok||free?'':t(`${need} souls needed`,`${need} can gerek`)}</small></div>${g||done?`<button class="btn" data-k="a" data-v="${k}">${t('Scout','Akın')}<small>${t('bring souls','can topla')}</small></button>`:''}${done?'':`<button class="btn go" data-k="g" data-v="${k}" ${(ok||free)&&!shut_?'':'disabled'}>${g?T(l.s).split(' ')[0]:t('Go','Gir')}</button>`}</div>`}).join('');
   sheet(T(K_),`<p><i>“${T(choice(DB.keeper))}”</i></p>${rows}${More.winterRow()}`,{h:()=>{More.winter();gateSheet()},g:v=>{shut();save();Run.start(+v)},a:v=>{shut();save();Run.start(+v,'guard')}})}
 function tentSheet(){const cl=Object.entries(DB.cloak).map(([k,c])=>{const owned=S.cloaks.includes(k),loom=node('tezgah');return`<div class="it"><div><b>${T(c.n)}</b><small>${T(c.d)}</small>${owned?'':`<small>${loom?costHTML(c.c):t('Needs the loom','Tezgâh ister')}</small>`}</div><button class="btn ${S.cloak===k?'on':'go'}" data-k="c" data-v="${k}" ${!owned&&(!loom||!can(c.c))?'disabled':''}>${S.cloak===k?t('Worn','Üstünde'):owned?t('Wear','Giy'):t('Sew','Dik')}</button></div>`}).join('');
   sheet(t('Your tent','Çadırın'),cl,{y:()=>More.relicSheet(tentSheet),d:()=>More.book('ach',tentSheet),c:v=>{if(!S.cloaks.includes(v)){pay(DB.cloak[v].c);S.cloaks.push(v);SND.play('card')}S.cloak=v;tentSheet()},z:()=>{shut();say(t('You sleep.','Uyudun.'));for(const f of S.fol){f.rest=100;if(S.empty<S.day)f.hun=clamp(f.hun-20,0,100)}for(const b of S.bld)if(b.type==='tarla'&&b.wet)b.grow=Math.min(1,b.grow+.5);newDay()}},
    `${S.tod>.55?`<button class="btn" data-k="z">${t('Sleep till morning','Sabaha kadar uyu')}</button>`:''}<button class="btn" data-k="y">${t('Keepsakes','Yadigârlar')}</button><button class="btn" data-k="d">${t('Notebook','Defter')}</button><button class="btn go" data-k="x">${t('Close','Kapat')}</button>`)}
 function magSheet(){const goods=[['bez',2,6],['odun',5,3],['tas',5,4],['yemis',5,3],['mantar',4,4],['basak',4,4],['kok',4,3]];
   const sells=[['orak','w',30,S.guard.includes(1)],['yelpaze','w',45,S.guard.includes(2)],['diken','c',25,true],['kat','c',30,S.guard.includes(0)],['yun','c',40,S.guard.includes(1)],['bicak','c',45,S.guard.includes(2)]].filter(g=>g[3]&&!(g[1]==='w'?S.weps:S.curses).includes(g[0]));
-  sheet(T(M_),`<p><i>“${T(choice(DB.mag))}”</i></p>${sells.map(g=>{const d=(g[1]==='w'?DB.weap:DB.curse)[g[0]];return`<div class="it">${img(g[1]==='w'?'w_'+g[0]:'i_kart')}<div><b>${T(d.n)}</b><small>${T(d.d)}</small><small>${costHTML({kemik:g[2]})}</small></div><button class="btn go" data-k="w" data-v="${g[0]},${g[1]},${g[2]}" ${can({kemik:g[2]})?'':'disabled'}>${t('Buy','Al')}</button></div>`}).join('')}${goods.map(g=>`<div class="it">${img('i_'+g[0])}<div><b>${g[1]} ${T(DB.res[g[0]])}</b><small>${costHTML({kemik:g[2]})}</small></div><button class="btn" data-k="b" data-v="${g[0]},${g[1]},${g[2]}" ${can({kemik:g[2]})?'':'disabled'}>${t('Buy','Al')}</button></div>`).join('')}`,
+  sheet(T(M_),`<p><i>“${T(choice(DB.mag))}”</i></p>${sells.map(g=>{const d=(g[1]==='w'?DB.weap:DB.curse)[g[0]];return`<div class="it">${img(g[1]==='w'?'w_'+g[0]:'@u_'+g[0])}<div><b>${T(d.n)}</b><small>${T(d.d)}</small><small>${costHTML({kemik:g[2]})}</small></div><button class="btn go" data-k="w" data-v="${g[0]},${g[1]},${g[2]}" ${can({kemik:g[2]})?'':'disabled'}>${t('Buy','Al')}</button></div>`}).join('')}${goods.map(g=>`<div class="it">${img('i_'+g[0])}<div><b>${g[1]} ${T(DB.res[g[0]])}</b><small>${costHTML({kemik:g[2]})}</small></div><button class="btn" data-k="b" data-v="${g[0]},${g[1]},${g[2]}" ${can({kemik:g[2]})?'':'disabled'}>${t('Buy','Al')}</button></div>`).join('')}`,
    {w:v=>{const[id,k,p]=v.split(',');pay({kemik:+p});(k==='w'?S.weps:S.curses).push(id);SND.play('pick');magSheet()},b:v=>{const[k,n,p]=v.split(',');pay({kemik:+p});gain(k,+n);SND.play('pick');const y=veil.firstChild.scrollTop;magSheet();veil.firstChild.scrollTop=y}})}
 
 // ---------------------------------------------------------------- what is in front of the ram
@@ -180,13 +180,15 @@ function find(){let best=null,bd=1e9;const look=(o,r,k,ic,label)=>{const d=Math.
   look(SPOT.pot,1,'pot','b_hun',t('Cook','Pişir'));look(SPOT.bell,1.3,'bell','i_zil',t('Bell','Çan'));
   look(SPOT.gate,1.9,'gate','mark',t('Gate','Kapı'));look(SPOT.keep,.8,'gate','mark',t('Gate','Kapı'));look(SPOT.tent,1.5,'tent','i_bez',t('Tent','Çadır'));
   if(S.runs)look(SPOT.mag,1,'mag','i_kemik',t('Trade','Takas'));
-  More.findSpot(look);
+  More.findSpot(look);Tale.findSpot(look);
   for(const n of NODES)if(free(n))look(n,n.r,n.k,n.k==='tree'?'i_odun':n.k==='rock'?'i_tas':'i_yemis',n.k==='tree'?t('Chop','Kes'):n.k==='rock'?t('Break','Kır'):t('Pick','Topla'));
-  for(const b of S.bld){if(b.built<1)look(b,DB.bld[b.type].r,'site','tHoe',t('Raise','Dik'));else if(b.type==='tarla')look(b,.55,'plot',b.crop?'i_'+b.crop:'sprout',!b.crop?t('Sow','Ek'):b.grow>=1?t('Reap','Biç'):b.wet?t('Field','Tarla'):t('Water','Sula'));else look(b,DB.bld[b.type].r*.6,'bld','b_ask',T(DB.bld[b.type].n))}
+  for(const b of S.bld){if(b.built<1)look(b,DB.bld[b.type].r,'site','tHoe',t('Raise','Dik'));else if(b.type==='tarla')look(b,.55,'plot',b.crop?'i_'+b.crop:'sprout',!b.crop?t('Sow','Ek'):b.grow>=1?t('Reap','Biç'):b.wet?t('Field','Tarla'):t('Water','Sula'));else look(b,DB.bld[b.type].r*.6,'bld',BPIC[b.type],T(DB.bld[b.type].n))}
   return best}
+const BPIC={dosek:'bed',yurt:'yurt',tarla:'plot',odunluk:'woodlot',ocak:'quarry',hela:'hela',sifa:'heal',ambar:'store',tezgah:'loom',kule:'tower',dilek:'wish',dinle:'listen',tahta:'stocks',mezar:'grave',fener:'lamp',bayrak:'bunt',kilim:'rug',heykel:'statue'};
+const TPIC={hela:'hela',odunluk:'woodlot',yurt:'yurt',ocak:'quarry',sifa:'heal',dilek:'wish',ambar:'store',tezgah:'loom',dinle:'listen',kule:'tower',bereket:'@t_bereket',mezar:'grave',imece:'@t_imece',ikikart:'@t_ikikart',heykel:'statue'};
 const HOLD={tree:1,rock:1,site:1,bush:1,mess:1};
 function use(c){const o=c.o;me.act=.28;
-  if(c.k==='fol')folkSheet(o);else if(c.k==='pot')potSheet();else if(c.k==='bell')bellSheet();else if(c.k==='gate')gateSheet();else if(c.k==='tent')tentSheet();else if(c.k==='mag')magSheet();else if(c.k==='pond')More.cast();else if(c.k==='bld')bldSheet(o);
+  if(c.k==='fol')folkSheet(o);else if(c.k==='pot')potSheet();else if(c.k==='bell')bellSheet();else if(c.k==='gate')gateSheet();else if(c.k==='tent')tentSheet();else if(c.k==='mag')magSheet();else if(c.k==='pond')More.cast();else if(c.k==='nine')Tale.nine();else if(c.k==='bld')bldSheet(o);
   else if(c.k==='mess'){const i=S.mess.indexOf(o);if(i>=0){S.mess.splice(i,1);SND.play('swing');devote(.3)}}
   else if(c.k==='tree'||c.k==='rock'){o.hits=(o.hits||0)+1;o.shake=.25;SND.play(c.k==='tree'?'chop':'mine');if(o.hits>=(c.k==='tree'?3:4)){o.hits=0;gain(c.k==='tree'?'odun':'tas',c.k==='tree'?4:3);S.cut[o.id]=S.day;S.flags.wood=1;SND.play('pick')}}
   else if(c.k==='bush'){S.cut[o.id]=S.day;gain('yemis',3);gain(Math.random()<.5?'kok':'mantar',2);SND.play('pick')}
@@ -195,6 +197,8 @@ function use(c){const o=c.o;me.act=.28;
 
 // ---------------------------------------------------------------- the next thing to do
 function goal(){const g=DB.goal,n=S.fol.length;
+  if(S.lawQ)return T(g.law);if(S.fol.some(f=>f.hun<35)&&!servings())return T(g.cook);
+  const tale=Tale.goal();if(tale)return`<b>${tale.head}</b><br>${tale.text}`;
   if(S.spirit.length>=4&&!S.ended)return T(g.end);
   if(S.lawQ)return T(g.law);
   if(!n)return T(g.run);
@@ -216,15 +220,15 @@ function update(dt){T_+=dt;const[ax,ay,m]=axis();me.cd-=dt;me.act=Math.max(0,me.
   SND.music(night()?'night':'camp');
   if(dance>0)dance-=dt;if(quiet>0)quiet-=dt;if(sermonT>0)sermonT-=dt;
   for(const f of S.fol.slice())follow(f,dt);
-  More.campUpdate(dt);
+  More.campUpdate(dt);if((taleT+=dt)>.7){taleT=0;Tale.update()}
   for(const b of S.bld)if(b.type==='tarla'&&b.crop&&b.wet)b.grow=Math.min(1,b.grow+dt/(DAY*.45));
   for(const n of NODES)if(n.shake>0)n.shake-=dt;
   if(S.fol.length){S.evT-=dt;if(S.evT<=0&&!night()){S.evT=rand(80,130);happening();return}}
   if((saveT+=dt)>6){saveT=0;save()}
   // the buttons
-  if(place){const b=DB.bld[place.type];place.x=clamp(me.x+me.face*.2,-RX,RX);place.z=me.z+b.r+.7;setButton(0,'mark',t('Set','Koy'),!fits(place.x,place.z,place.type));setButton(1,'b_grr',t('Cancel','Vazgeç'));setButton(2,'','',true);$('b2').hidden=true;
+  if(place){const b=DB.bld[place.type];place.x=clamp(me.x+me.face*.2,-RX,RX);place.z=me.z+b.r+.7;setButton(0,'mark',t('Set','Koy'),!fits(place.x,place.z,place.type));setButton(1,'@cross',t('Cancel','Vazgeç'));setButton(2,'','',true);$('b2').hidden=true;
     if(took(0))doPlace();if(took(1))place=null;took(2);return}
-  $('b2').hidden=false;target=find();setButton(0,target?target.ic:'b_ask',target?target.label:'',!target);setButton(1,'tHoe',t('Build','Yapı'));setButton(2,'h_sheep',t('Herd','Sürü')+' '+S.fol.length);
+  $('b2').hidden=false;target=find();setButton(0,target?target.ic:'b_ask',target?target.label:'',!target);setButton(1,'@hammer',t('Build','Yapı'));setButton(2,'h_sheep',t('Herd','Sürü')+' '+S.fol.length);
   if(took(0)&&target){use(target);me.cd=.34}else if(In.b[0]&&target&&HOLD[target.k]&&me.cd<=0){use(target);me.cd=.34}
   if(took(1))buildSheet();if(took(2))herdSheet()}
 
@@ -235,6 +239,7 @@ function scenery(){if(decor)return decor;const r=ART.rng(9),d=[];
   for(let i=0;i<14;i++){const x=-15+i*2.3+r();if(Math.abs(x)>3)d.push(['tree3',x,-10.2-r(),.8+r()*.4])}
   for(let i=0;i<10;i++)d.push(['fgrass',-17+i*3.8,10.9+r()*.4,1.1]);
   for(let i=0;i<7;i++){const x=-11.5+i*1.6;d.push(['fence',x<-2?x:x+14,-8.6+r()*.3,1])}
+  for(let i=0;i<150;i++){const x=(r()-.5)*27,z=(r()-.5)*19,e=x*x/13+z*z/9;if(e<1.3||Math.abs(x)<1.1&&z<0||Math.abs(z+.8)<.9&&Math.abs(x)<9)continue;d.push([r()<.2?'flower':'grass',x,z,(r()<.2?.7:.5)+r()*.4])}
   return decor=d}
 function lights(n){const L=G.env.lights;L.push({x:SPOT.pot.x,z:SPOT.pot.z,r:3.4+Math.sin(T_*9)*.08,c:[1,.6,.25],i:.35+n*.7});
   if(n>.15){L.push({x:SPOT.tent.x,z:SPOT.tent.z+.8,r:3,c:[1,.55,.3],i:.7*n});L.push({x:SPOT.bell.x,z:SPOT.bell.z+.6,r:3,c:[.7,.45,.9],i:.55*n});L.push({x:me.x,z:me.z,r:2.6,c:[.85,.7,.8],i:.5*n});L.push({x:SPOT.gate.x,z:SPOT.gate.z+1,r:3,c:[.9,.3,.25],i:.6*n});
@@ -254,7 +259,7 @@ function drawBld(b){const d=DB.bld[b.type],k=b.built;
   G.plate(b.x,0,b.z,0,-.16);G.part(S_,mat(0,0,b.type==='bayrak'?Math.sin(T_*1.5+b.x)*.015:0,b.type==='mezar'?.7:b.type==='tahta'?.8:1))}
 function draw(){const k=env(),c=G.cam;frame(c);const hw=Math.tan(c.fov/2)*c.d*G.aspect;c.x=lerp(c.x,clamp(me.x,-Math.max(0,14-hw),Math.max(0,14-hw)),.12);c.z=lerp(c.z,clamp(me.z-.4,-6,5),.12);c.y=.5;c.yaw=0;c.sh=0;
   G.begin();lights(k);
-  for(const[n,x,z,s]of scenery()){G.plate(x,0,z,0,-.16,{ns:n==='fgrass'||n[0]==='h'});G.part(n,mat(0,0,n[0]==='t'?Math.sin(T_*.8+x)*.012:0,s))}
+  for(const[n,x,z,s]of scenery()){const tuft=n==='grass'||n==='flower';G.plate(x,0,z,0,-.16,{ns:tuft||n==='fgrass'||n[0]==='h'});G.part(n,mat(0,0,n[0]==='t'?Math.sin(T_*.8+x)*.012:tuft?Math.sin(T_*1.4+x*2+z)*.07:0,s),n==='grass'?{t:[.66,.46,.72]}:undefined)}
   G.plate(SPOT.gate.x,0,SPOT.gate.z-.1,0,-.14);G.part('gatedark',mat(0,0,0,1));G.plate(SPOT.gate.x,0,SPOT.gate.z,0,-.14);G.part('gate',mat(0,0,0,1));
   RIG.tor({x:SPOT.keep.x,z:SPOT.keep.z,t:T_,yaw:me.x<SPOT.keep.x?3.14:0});
   G.plate(SPOT.bell.x,0,SPOT.bell.z,0,-.14);G.part('bellpost',mat(0,0,0,1));
@@ -264,11 +269,11 @@ function draw(){const k=env(),c=G.cam;frame(c);const hw=Math.tan(c.fov/2)*c.d*G.
   for(const n of NODES){const sh=n.shake>0?Math.sin(n.shake*60)*.05:0;G.plate(n.x,0,n.z,0,-.16);if(!free(n)){G.part(n.k==='tree'?'stump':n.k==='rock'?'rock':'bush',mat(0,0,0,n.k==='rock'?.45:n.k==='bush'?.6:1));continue}
     if(n.k==='tree')G.part(n.v,mat(0,0,sh+Math.sin(T_*.8+n.x)*.012,.85));else if(n.k==='rock')G.part('rock',mat(sh,0,0,1.1));else{G.part('bush',mat(0,0,0,1));G.part('berries',mat(0,.3,0,1))}}
   for(const b of S.bld)drawBld(b);
-  More.drawPond(T_);
+  More.drawPond(T_);Tale.drawNine(T_);
   for(const m of S.mess)G.lay(m.k,m.x,m.z,{});
   for(const f of S.fol){const still=f._st!=='walk',pose=still?(f._pose==='idle'?'':f._pose):'';
     RIG.fol(f,{x:f.x,z:f.z,t:T_,mv:still?0:1,pose,tool:f._tool&&pose==='work'?f._tool:null,yaw:(f._face||1)<0?.25:-.25,blink:(T_+f.id)%4<.12});
-    const want=More.bubble(f),ic=f.sick?'sick':quiet<=0&&f.faith<28?'grr':f.hun<30?'hun':pose==='sleep'?'zz':want;if(ic&&(ic===want||Math.floor(T_/2+f.id)%3!==0))RIG.bub(f.x,f.z,1.55,ic,T_+f.id);
+    const want=More.bubble(f),ic=f.sick?'sick':quiet<=0&&f.faith<28?'grr':f.hun<30?'hun':pose==='sleep'?'zz':want;if(ic&&(ic===want&&ic!=='note'||ic==='note'&&Math.floor(T_/2+f.id)%4===0||ic!==want&&Math.floor(T_/2+f.id)%3!==0))RIG.bub(f.x,f.z,1.55,ic,T_+f.id);
     G.lay('blob',f.x,f.z,{sx:.8,sz:.4,t:[.08,0,.12],a:.4,gl:1})}
   if(S.lawQ)RIG.bub(SPOT.bell.x,SPOT.bell.z,3.4,'ask',T_);
   if(S.pts&&!S.lawQ)RIG.bub(SPOT.bell.x,SPOT.bell.z,3.4,'up',T_);
