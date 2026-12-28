@@ -37,9 +37,9 @@ const Net=(()=>{
     /** The page is looked at again, or the phone has a network again (Wi-Fi left for mobile data): roads that broke are laid at once instead of when their turn comes, and the others have three seconds to show that they still lead somewhere. */
     wake(){const t=now();for(const r of this.l){if(r.no)continue;if(!r.s){r.wait=1500;this.dial(r)}else if(r.up&&r.s.readyState===1&&t-r.last>2500&&!r.ask){this.want(r);r.ask=t-4000}}}
     get open(){return this.l.filter(r=>r.up).length}
-    /** [few]: only the two relays the others were heard on last, once there are such. */
+    /** [few]: only the two quickest of the relays the others were heard on in the last minute, once there are such. (By who was heard last it was the slowest that was taken: its copy of a letter comes in last.) */
     async say(content,few){if(!this.me)this.me=signer();const t=Math.floor(now()/1000),tags=[['x',this.topic]],id=await sha(enc.encode(JSON.stringify([0,this.me.pub,t,this.kind,tags,content]))),s=JSON.stringify(['EVENT',{id:hex(id),pubkey:this.me.pub,created_at:t,kind:this.kind,tags,content,sig:await this.me.sign(id)}]);
-      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>b.at-a.at);if(good.length)l=good.slice(0,2)}this.sent.set(hex(id),now());if(this.sent.size>40)this.sent.delete(this.sent.keys().next().value);for(const r of l)r.s.send(s);return l.length}
+      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>(a.ms||900)-(b.ms||900));if(good.length)l=good.slice(0,2)}this.sent.set(hex(id),now());if(this.sent.size>40)this.sent.delete(this.sent.keys().next().value);for(const r of l)r.s.send(s);return l.length}
     /** How many milliseconds the quickest road takes. */
     get ms(){const l=this.l.filter(r=>r.up&&r.ms).map(r=>r.ms);return l.length?Math.round(Math.min(...l)):0}
     /** Dials the ones that say nothing anew. */
