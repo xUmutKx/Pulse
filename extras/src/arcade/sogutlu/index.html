@@ -75,7 +75,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .pin{position:absolute;right:2px;top:2px;width:30px;height:40px;background:var(--pin0) 0 0/24px 32px no-repeat}.pin.on{background-image:var(--pin1)}
 .sub{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}.sub button{flex:1;min-height:40px;font-size:15px;white-space:nowrap}.sub .on{border-image-source:var(--btn2)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:8px}.cal span{position:relative;height:44px;border:4px solid transparent;border-image:var(--slot0) 12 fill/8px/0 stretch;font-size:15px;padding-left:2px;line-height:1}.cal .now{border-image-source:var(--slot1)}.cal .old{opacity:.5}.cal canvas{position:absolute;right:0;bottom:0;width:28px;height:28px}.cal b{position:absolute;right:4px;bottom:4px;color:#d8702a;font-weight:400}
-.map canvas{width:100%;border:6px solid #6e4130}
+.map canvas{display:block;margin:0 auto 6px;max-width:100%;max-height:calc(100vh - 190px);border:6px solid #6e4130}
 .mirror{display:flex;justify-content:center;gap:16px;margin-bottom:8px}.mirror canvas{height:144px;background:var(--slot0) 0 0/100% 100%;padding:8px}.dye{display:flex;gap:6px;justify-content:center}.dye button{width:44px;height:44px;border:4px solid #6e4130}.dye .on{border-color:#d8323a}
 #talk{position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));max-width:680px;margin:0 auto;border:20px solid transparent;border-image:var(--talk) 28 fill/26px/2px round;display:flex;gap:12px;z-index:12;min-height:140px;image-rendering:pixelated;filter:drop-shadow(0 5px 0 rgba(20,8,16,.4))}
 #tface{width:112px;height:112px;flex:none;background:var(--slot0) 0 0/100% 100%;padding:7px;align-self:flex-start}

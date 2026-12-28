@@ -75,7 +75,7 @@ function rebuild(){solid=new Array(M.w*M.h);const set=(x,y,v)=>{if(x>=0&&y>=0&&x
  for(const d of S.deb[S.map]||[])if(d.k!=='weed')set(d.x,d.y,{d});
  for(const p of S.placed[S.map])if(!isFlat(p))for(let i=0;i<pw(p);i++)set(p.x+i,p.y,{p})}
 const pw=p=>p.tree?1:item(p.id).w||1,isFlat=p=>!p.tree&&(/^p_/.test(objOf(p))||item(p.id).fk==='f'||item(p.id).fk==='w');
-const objOf=p=>p.tree?'tree':CRAFT[p.id].id&&item(p.id).i[1];
+const objOf=p=>p.tree?"tree":item(p.id).i[1];
 const tileAt=(px,py)=>[Math.floor(px/TS),Math.floor(py/TS)];
 const at=(x,y)=>x<0||y<0||x>=M.w||y>=M.h?{ter:T_.VOID}:solid[y*M.w+x];
 const lev=(x,y)=>M.lev[clamp(y,0,M.h-1)*M.w+clamp(x,0,M.w-1)],ter=(x,y)=>M.ter[clamp(y,0,M.h-1)*M.w+clamp(x,0,M.w-1)];
@@ -394,7 +394,7 @@ function render(now){if(!S||!M||!G)return;const W=M.w*TS,H=M.h*TS;
  for(const id in ents.npc){const e=ents.npc[id];push(e.y+4,()=>{shadow(e.x,e.y+4);g.drawImage(fig(id,e.dir,e.walk?(e.walk|0)%4:0),Math.round(e.x-12),Math.round(e.y-29));bubble(id,e,now)})}
  for(const e of ents.ani)if(aniOut()||inside){const im=animArt(e.a.k,(e.vx||e.vy)?(e.f|0)%2:0);push(e.y+4,()=>{shadow(e.x,e.y+4,im.width*.6);g.save();g.translate(Math.round(e.x),Math.round(e.y+5));g.scale(e.dir,1);g.drawImage(im,-im.width/2,-im.height);g.restore();if(!e.a.pet){g.fillStyle='#f06a8a';g.fillRect(e.x-1,e.y-im.height+Math.sin(now/300),3,2)}})}
  if(S.ride)push(S.py+4.1,()=>{shadow(S.px,S.py+5,20);const im=animArt('esek',walkT?(walkT|0)%2:0),lx=S.dir===3?-1:1;g.save();g.translate(Math.round(S.px),Math.round(S.py+6));g.scale(lx,1);g.drawImage(im,-17,-28);g.restore()});
- push(S.py+4,()=>{if(S.ride){g.drawImage(fig('me',S.dir,0),0,0,24,26,Math.round(S.px-13+(S.dir===3?2:0)),Math.round(S.py-40+((walkT|0)%2)),24,26);return}shadow(S.px,S.py+4);if(hurtT>0&&(now/80|0)%2)g.globalAlpha=.4;g.drawImage(fig('me',S.dir,swing>.14?4:swing>0?5:walkT?(walkT|0)%4:0),Math.round(S.px-12),Math.round(S.py-29));g.globalAlpha=1});
+ if($('#title').hidden)push(S.py+4,()=>{if(S.ride){g.drawImage(fig('me',S.dir,0),0,0,24,26,Math.round(S.px-13+(S.dir===3?2:0)),Math.round(S.py-40+((walkT|0)%2)),24,26);return}shadow(S.px,S.py+4);if(hurtT>0&&(now/80|0)%2)g.globalAlpha=.4;g.drawImage(fig('me',S.dir,swing>.14?4:swing>0?5:walkT?(walkT|0)%4:0),Math.round(S.px-12),Math.round(S.py-29));g.globalAlpha=1});
  list.sort((a,b)=>a[0]-b[0]);for(const q of list)q[1]();
  if(fishing&&!fishing.game){const f=fishing;g.strokeStyle='rgba(255,255,255,.7)';g.beginPath();g.moveTo(S.px,S.py-16);g.quadraticCurveTo((S.px+f.x)/2,S.py-30,f.x,f.y);g.stroke();g.fillStyle='#e0402e';g.fillRect(f.x-2,f.y-2+(f.bite>0&&f.wait<=0?2:Math.sin(now/300)),4,3);if(f.wait<=0){g.fillStyle='#ffd860';g.fillRect(S.px-1,S.py-40,3,7);g.fillRect(S.px-1,S.py-31,3,3)}}
  for(const p of parts){g.fillStyle=p.c;g.fillRect(p.x|0,p.y|0,2,2)}

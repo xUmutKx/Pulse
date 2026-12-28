@@ -19,7 +19,7 @@ const Wn=(M,...xs)=>{for(const x of xs)M.p('window',x,1,0,0,0,{wall:1,dy:4})};
 const Wl=(M,n,x,v,act)=>M.p(n,x,1,0,0,v,{wall:1,dy:n==='blackboard'?8:n==='kilim'?12:n==='ayna'?12:4});
 
 room('home',S=>S.house>2?[20,10]:S.house>1?[15,10]:[11,9],0,{door:4,wall:'ak',floor:'plank',from:['farm','home'],rugs:S=>S.house>1?[[4,5,0],[10,6,1]]:[[4,5,0]]},(M,S)=>{const m=S.flags.married;
- M.p(m?'bed2':'bed',m?2:1.6,5,[2,3],'sleep',0);M.p('stove',4,3,[1,1],'cook');M.p('shelf',5.5,3,[2,1],'books',1);M.p('radyo',7,3,[1,1],'radio');M.p('isbench',8.5,3,[2,1],'craft');Wn(M,4,7);M.put('ayna',9.4,1,{wall:1,dy:12,act:'mirror',s:0});M.mirror=1;
+ M.p(m?'bed2':'bed',m?2:1.6,5,[2,3],'sleep',0);M.p('stove',4,3,[1,1],'cook');M.p('shelf',5.5,3,[2,1],'books',1);M.p('radyo',7,3,[1,1],'radio');M.p('isbench',8.5,3,[2,1],'craft');Wn(M,4,7);M.p('ayna',m?10:3,3,[1,1],'mirror');
  M.p('table',5.5,6,[2,1],0,0);M.p('chair',4,6,[1,1],0);M.p('stool',7,6,[1,1],0);if(S.house<2)M.p('plant',9,7);
  if(S.house>1){M.p('hearth',11.5,3,[2,1],'hearth',0);M.p('sedir',12,8,[3,1],0,0);M.p('plant',13,3);Wl(M,'picture',10,1);M.p('shelf',10,8,[2,1],'books',2)}
  if(S.house>2){Wn(M,15,18);M.p('kose',14,3,[1,1],0,1);Wl(M,'kilim',16,1);if(S.kid)M.p(S.kid.age<14?'besik':'bed',S.kid.age<14?17.5:17.6,S.kid.age<14?4:5,[2,S.kid.age<14?1:3],'kid',3);else M.p('table',17.5,5,[2,1],0,1);M.p('crate',18,8)}
