@@ -136,11 +136,12 @@ names = LIST['rename']; minis = sorted([[i, names.get(n, n)] for i, n, *_ in jso
 for m in minis: same[m[1]] = same.get(m[1], 0) + 1; m[1] += f' {same[m[1]]}' if same[m[1]] > 1 else ''
 for i, n, b in items:
     if not b and i not in [m[0] for m in minis] and i not in found and 'mega/' + i not in seen: warn(f'the mini game {i} has no entry in docs/site/minis.json')
+kinds = {i: k for i, _, k, *_ in json.loads(read(here, 'minis.json'))}; shelf = []
 taken = set()
 for m in minis:
     slug = re.sub(r'[^a-z0-9]+', '-', m[1].lower()).strip('-') or m[0]
     while slug in taken: slug += '-2'
-    taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); m[0] = slug
+    taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); shelf.append([slug, m[1], kinds.get(m[0], '')]); m[0] = slug
 write(os.path.join(M, 'start.js'), read(here, 'mega.js').replace('/*URLS*/{}', json.dumps(URLS)).replace('/*BIG*/[]', json.dumps(big)))
 # the old addresses (mega/?g=voxel) lead to the new ones
 write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#0a1430}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
@@ -148,6 +149,8 @@ def fill(page, parts):
     for k, v in parts.items(): page = page.replace(f'/*{k}*/null', v).replace(f'/*{k}*/', v)
     return page
 data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+# the same list as a file, for the library in the Games Room
+write(os.path.join(out, 'games', 'list.json'), json.dumps({'games': cards, 'minis': shelf}, ensure_ascii=False, separators=(',', ':')))
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
 if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c[k] for k in ('id', 'u', 'v', 't', 'd', 'c', 'g')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
