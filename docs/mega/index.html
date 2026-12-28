@@ -52520,7 +52520,7 @@ requestAnimationFrame(loop);
 /* VoxelCraft asks this for its words, as it does in the app */
 if(!window.tr)window.tr=function(e,t){return /^tr/i.test(navigator.language||'')?t:e};
 (function(){
-var g=new URLSearchParams(location.search).get('g');if(!g)return;
+var g=new URLSearchParams(location.search).get('g');if(!g){location.replace('../games/');return}
 var st=document.createElement('style');st.textContent='#hubScreen{visibility:hidden!important}';document.head.appendChild(st);
 var on=false,BIG=["lostpath", "blade", "nebula", "voxel", "calradia", "drift3d", "spellmerge", "fighter", "horde", "bastion", "dungeon", "stress"];
 function away(){if(parent!==window){try{parent.postMessage({pulse:'close'},location.origin)}catch(e){}}else location.href='../games/'}
