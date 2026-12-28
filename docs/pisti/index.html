@@ -73,7 +73,7 @@ function words(){for(let j=0;j<S.n;j++)if(j)T.name(chair(j),'<b>'+name(j)+'</b>'
   Kit.hud([[S.total[0],team(0)],[S.total[1],team(1)],[S.goal,t('to win','hedef')]])}
 function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{...stock(),y:.05,rz:PI})}
 const save=()=>{Kit.keep.g=S;Kit.save()};
-async function play(j,c){Link.tell(j,c);const n=S.pile.length,e=Rules.play(S,j,c),i=IT[c],tp=pileAt(c,n,false);save();i.hot=0;T.to(i,tp,.3,0,j?1.4:.5);T.tick();words();await T.wait(.36);
+async function play(j,c){await Link.go(j,c);const n=S.pile.length,e=Rules.play(S,j,c),i=IT[c],tp=pileAt(c,n,false);save();i.hot=0;T.to(i,tp,.3,0,j?1.4:.5);T.tick();words();await T.wait(.36);
   if(e.take){if(e.pisti){Kit.say(e.pisti===20?t('Double pişti  +20','Çift pişti  +20'):'Pişti  +10');Kit.tune(e.pisti===20?[523,659,784,1047,1319]:[523,659,784,1047],.08,.12);const m=mid();Bits.burst(e.pisti===20?60:34,m.x,.6,m.z,{c:0xffd060,f:1,v:7,s:.12,l:1.1,g:14});await T.wait(.75)}else await T.wait(.3);Kit.hiss(.16,1500,.12,500,'bandpass')}
   if(e.take||e.rest)lay(.45);else if(!e.dealt)lay(.3);if(e.dealt){await T.wait(.35);deal()}words();if(e.dealt)await T.wait(.9);if(e.rest)await T.wait(.6)}
 function deal(){lay(.34,{wait:.07});for(let i=0;i<4;i++)setTimeout(()=>T.tick(),i*90)}
@@ -92,5 +92,7 @@ T.kit({bird:true,link:{far:i=>M4[i][0]===2?1:2},id:'pisti',name:'Pişti',about:t
   modes:()=>{const s=Kit.keep.st||{},l=M4.map(([n,g],i)=>[n+' '+t('players','kişi')+' · '+g,s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:(n===4?t('in pairs','eşli'):''),Kit.keep.g?1:i===0?2:1]);if(Kit.keep.g)l.unshift([t('Go on','Devam'),Kit.keep.g.total.join(' – '),2]);return l},
   start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;T.over()},touch:(k,e)=>touch(k,e)});
 </script>
+<script src="../_net.js"></script>
+<script src="../_online.js"></script>
 </body>
 </html>

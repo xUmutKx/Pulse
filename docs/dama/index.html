@@ -106,5 +106,7 @@ T.more=(st,dt)=>{st.push().move(0,0,ZC());G3.draw(T.M.brd);st.pop();if(!S||!T.pl
   if(ask&&!(drag&&drag.mv))for(const q of from()){const p=xz(q);st.push().move(p.x,.47,p.z);G3.draw(T.M.ring,q===sel?0xffe070:G.must>0?0xff8a5a:0x9fdc8a,q===sel||G.must>0?1:.5);st.pop()}
   for(const[q,m]of ends){flat(T.M.dot,q,0xffd050,.9,.47);for(const x of m.x)flat(T.M.ring,x,0xff6a4a,.9,.47)}};
 </script>
+<script src="../_net.js"></script>
+<script src="../_online.js"></script>
 </body>
 </html>
