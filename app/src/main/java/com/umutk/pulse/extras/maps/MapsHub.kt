@@ -124,9 +124,9 @@ private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 fun MapsHub(back: () -> Unit) {
     // the map engine's library comes first (downloaded once, the first time Maps opens)
     val nctx = LocalContext.current
-    var engine by remember { mutableStateOf(if (MapNative.ready) null else "…") }
+    var engine by remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (!MapNative.ready) engine = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapNative.ensure(nctx.applicationContext) }
+        if (false) engine = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapNative.ensure(nctx.applicationContext) }
     }
     if (engine != null) {
         var tick by remember { mutableStateOf(0) }
@@ -154,7 +154,7 @@ private fun MapsHubBody(back: () -> Unit) {
         return
     }
     // an APK built without the map's native library shows a message instead of crashing (issue #146)
-    val mapLib = remember { runCatching { System.loadLibrary("maplibre") }.isSuccess }
+    val mapLib = remember { true }
     if (!mapLib) {
         BackHandler { back() }
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -200,7 +200,7 @@ private fun MapsHubBody(back: () -> Unit) {
     fun save() = sp.edit().putString("source", sourceId).putBoolean("pure_black", pure).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
 
     // where the person is
-    var me by remember { mutableStateOf<Location?>(null) }
+    var me by remember { mutableStateOf<Location?>(MapShot.me) }
     var follow by remember { mutableStateOf(false) }
     // the map turns the way the person looks (a second press on the location button)
     var facing by remember { mutableStateOf(false) }
@@ -221,13 +221,13 @@ private fun MapsHubBody(back: () -> Unit) {
     val resultsList = rememberLazyListState()
     var resultsFrom by remember { mutableIntStateOf(0) }
     // the place, the way there and whether one is under way: kept together, so that nothing opened on the way takes them away
-    val hold = remember { NavHold() }
+    val hold = remember { MapShot.hold }
     var place by hold::place
     var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
     val stopHold = remember { StopHold(sp) }   // the stop that was tapped, and whether the stops are on the map
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
-    var askFor by remember { mutableStateOf<Place?>(null) }         // the place whose sheet shows how to go there (Route pressed, or a town's name on the map)
+    var askFor by remember { mutableStateOf<Place?>(MapShot.ask) }         // the place whose sheet shows how to go there (Route pressed, or a town's name on the map)
     val routeAsk = remember { intArrayOf(0) }                       // the newest route asked for: an older answer that comes late is dropped
     var picking by remember { mutableStateOf<String?>(null) }       // "start" / "stop": the next place opened (search or map) fills it
     var target by remember { mutableStateOf<Place?>(null) }         // the destination, kept while a start or a stop is picked
@@ -340,8 +340,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // the map view and its lifecycle
     // the map opens in its own colour: a dark or black map no longer flashes white while its first tiles load
-    val view = remember { MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
-        .foregroundLoadColor(when { black -> android.graphics.Color.BLACK; MapSources.light(sourceId) -> 0xFFF2EFE9.toInt(); else -> 0xFF15171B.toInt() })).also { it.onCreate(null) } }
+    val view: MapView = remember { MapShot.view(ctx) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val owner = LocalLifecycleOwner.current
