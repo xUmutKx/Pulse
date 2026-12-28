@@ -36,10 +36,12 @@ import com.umutk.pulse.tr
  * No foreground service: the accessibility service is kept alive by the system.
  */
 class LockService : AccessibilityService() {
-    private var current: String? = null     // app in front, as last seen
+    @Volatile private var current: String? = null     // app in front, as last seen
     private var root: FrameLayout? = null   // the lock screen, built for cardPkg
-    private var shown = false               // root is added to the window manager
-    private var cardPkg: String? = null     // app the screen is for
+    @Volatile private var shown = false               // root is added to the window manager
+    @Volatile private var cardPkg: String? = null     // app the screen is for
+    @Volatile private var black: BlackCover? = null   // the black over a locked app's windows and over the screen (Android 14+)
+    private var lingering: FrameLayout? = null        // the lock screen of an app being left, kept until its closing animation is over
     @Volatile private var authing = false   // the biometric screen is up, so the lock screen is taken off
     private var authSeen = false            // AppLockAuthActivity really started
     private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
@@ -77,14 +79,19 @@ class LockService : AccessibilityService() {
 
     private fun fastEvent(pkg: String, cls: String) {
         val t = SystemClock.elapsedRealtime()
+        // the black does not wait for the main thread (Pulse shares it with the keyboard and every screen)
+        if (pkg !in transient && !ownScreen(cls)) runCatching { if (!kgUp()) early(pkg, cls) else if (pkg in AppLock.locked) coverSoon(pkg) }.onFailure { Log.e("AppLock", "early black failed", it) }
         fast {
             if (pkg in transient || kgUp()) return@fast
-            if (cls == AppLockAuthActivity::class.java.name || cls == LockActivity::class.java.name || cls == AppLockGateActivity::class.java.name) return@fast
+            if (ownScreen(cls)) return@fast
             // a screen of Pulse itself (opened from recents or a share) is leaving the locked app too: the stream is the only judge of that while the lock is up
             if (pkg in AppLock.locked) { mark("root", SystemClock.elapsedRealtime() - t); Log.d("AppLock", "root resumed $pkg/$cls (queue ${SystemClock.elapsedRealtime() - t}ms)") }
-            onForeground(pkg)
+            onForeground(pkg, cls)
         }
     }
+
+    /** The lock's own screens: they never mean that the locked app was left. */
+    private fun ownScreen(cls: String) = cls == AppLockAuthActivity::class.java.name || cls == LockActivity::class.java.name || cls == AppLockGateActivity::class.java.name
 
     /** Label of a locked app -> package, rebuilt when the locked set changes. */
     private fun labelMap(): Map<String, String> {
@@ -127,12 +134,31 @@ class LockService : AccessibilityService() {
             // Keyguard gone: look again at the app that was open (it was ignored while the keyguard showed).
             if (i.action == Intent.ACTION_USER_PRESENT) { wake(); current?.let { onForeground(it) }; main.postDelayed({ recheck() }, 300); main.postDelayed({ recheck() }, 1200); return }
             // Phone without a keyguard: waking shows the app at once, so a locked one is covered right away.
-            if (i.action == Intent.ACTION_SCREEN_ON) { wake(); if (!kgUp()) current?.let { if (it in AppLock.locked) onForeground(it) }; return }
+            if (i.action == Intent.ACTION_SCREEN_ON) {
+                wake()
+                val c = current ?: return
+                if (c in AppLock.locked) { if (!kgUp()) onForeground(c) else { kgTill = SystemClock.uptimeMillis() + 20_000; main.removeCallbacks(kgWatch); main.post(kgWatch) } }
+                return
+            }
+            main.removeCallbacks(kgWatch)
             // Screen off relocks everything. Nothing is shown now: the keyguard comes up and our window must not sit on it. Covered again on unlock / screen on.
             val c = current
             AppLock.relockAll()
             hideCard()
+            // the window the app has now goes black at once; the one it gets when the phone wakes is covered then (coverSoon)
+            if (c != null && c in AppLock.locked && AppLock.black) black?.show(c, true)
+            black?.frontedAll()
             if (c == null || c !in AppLock.locked || c in never) current = null
+        }
+    }
+
+    private var kgTill = 0L
+    /** The phone's own lock screen is up over a locked app: "unlocked" is announced a moment after the app already shows, so it is looked at every 40 ms (20 s at most). */
+    private val kgWatch = object : Runnable {
+        override fun run() {
+            val c = current
+            if (c == null || c !in AppLock.locked || SystemClock.uptimeMillis() > kgTill) return
+            if (kgUp()) main.postDelayed(this, 40) else runCatching { onForeground(c) }.onFailure { Log.e("AppLock", "unlock cover failed", it) }
         }
     }
 
@@ -155,6 +181,12 @@ class LockService : AccessibilityService() {
         val home = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
         (home + listOf(packageName, "com.android.systemui", "android")).toSet()
     }
+    /** Launchers other than Pulse's own (their recents screen included). Settings has a hidden stand-in home screen and is none. */
+    private val homes by lazy { never - setOf(packageName, "com.android.systemui", "android", "com.android.settings") }
+    private val ownHome by lazy {
+        packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).filter { it.activityInfo.packageName == packageName }.map { it.activityInfo.name }.toSet()
+    }
+    private fun isHome(pkg: String, cls: String) = pkg in homes || (pkg == packageName && cls in ownHome) || (pkg == "com.android.systemui" && cls.contains("Recents", ignoreCase = true))
     // dialogs of the system that sit over an app: not "leaving" it, or a permission prompt would relock the app under it
     private val transient = setOf("com.google.android.permissioncontroller", "com.android.permissioncontroller", "android")
     private val poll = object : Runnable {
@@ -276,7 +308,7 @@ class LockService : AccessibilityService() {
             if (ts <= frontWall || p == current) return@fast
             Log.d("AppLock", "poll front $p/$cls")
             if (p in AppLock.locked) mark("poll")
-            onForeground(p)
+            onForeground(p, cls)
         }
     }
 
@@ -290,6 +322,7 @@ class LockService : AccessibilityService() {
         // the system may start this process for the service alone: load the lock, the theme and the language here too
         AppLock.load(this); Cfg.load(this); Opt.load(this)
         readyRev = -1
+        if (black == null) black = BlackCover.create(this)
         main.removeCallbacks(poll); main.post(poll)
         bg.removeCallbacks(bgPoll); bg.post(bgPoll)
         runCatching { unregisterReceiver(screen) }
@@ -304,19 +337,22 @@ class LockService : AccessibilityService() {
         fastWatch?.stop(); fastWatch = null
         runCatching { unregisterReceiver(screen) }
         hideCard()
+        main.removeCallbacks(kgWatch)
+        black?.close(); black = null
         return super.onUnbind(intent)
     }
 
-    override fun onDestroy() { fastWatch?.stop(); fastWatch = null; super.onDestroy() }
+    override fun onDestroy() { fastWatch?.stop(); fastWatch = null; black?.close(); black = null; super.onDestroy() }
 
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (kgUp()) return   // the phone's lock screen (and notifications on it) never triggers ours
+        if (kgUp()) { if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) runCatching { noteWindow(e) }; return }   // the phone's lock screen (and notifications on it) never triggers ours
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) { runCatching { tap(e) }.onFailure { Log.e("AppLock", "tap failed", it) }; return }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { scanWindows(); return }
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         runCatching { handle(e) }.onFailure { Log.e("AppLock", "event failed", it) }   // an exception here would kill the service process
+        runCatching { noteWindow(e) }   // after the decision above: a cover handed over before it would be counted as an old one
     }
 
     private fun handle(e: AccessibilityEvent) {
@@ -324,7 +360,7 @@ class LockService : AccessibilityService() {
         val cls = e.className?.toString() ?: ""
         if (cls == AppLockAuthActivity::class.java.name || cls == LockActivity::class.java.name) return
         // the recents screen is system UI on some phones: leaving the app there relocks it, so coming back from recents asks again
-        if (pkg == "com.android.systemui") { if (cls.contains("Recents", ignoreCase = true)) onForeground(pkg) else scanWindows(); return }
+        if (pkg == "com.android.systemui") { if (cls.contains("Recents", ignoreCase = true)) onForeground(pkg, cls) else scanWindows(); return }
         if (pkg in transient) return
         // hot path: a locked app that must ask is covered at once, before any window lookup (the later size check removes it for a floating window)
         if (pkg in AppLock.locked && pkg !in never && AppLock.needsAsk(pkg, System.currentTimeMillis())) {
@@ -332,7 +368,7 @@ class LockService : AccessibilityService() {
             if (!AppLock.lockBubbles && floating(pkg)) return
             mark("a11y-hot", SystemClock.uptimeMillis() - e.eventTime)
             Log.d("AppLock", "a11y hot $pkg/$cls (event age ${SystemClock.uptimeMillis() - e.eventTime}ms)")
-            onForeground(pkg)
+            onForeground(pkg, cls)
             return
         }
         // While the lock is up and the root/Shizuku stream runs, only the stream says the locked app was left (home, recents, another app all
@@ -346,7 +382,7 @@ class LockService : AccessibilityService() {
         else if (!isActivity.getOrPut("$pkg/$cls") { runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess }) return
         if (pkg in AppLock.locked) mark("a11y", SystemClock.uptimeMillis() - e.eventTime)
         Log.d("AppLock", "front $pkg/$cls locked=${pkg in AppLock.locked}")
-        onForeground(pkg)
+        onForeground(pkg, cls)
     }
 
     private var lastScan = 0L
@@ -358,7 +394,8 @@ class LockService : AccessibilityService() {
      * a card whose app has no window left (bubble collapsed) is taken off. Throttled: each window root is a binder call.
      */
     private fun scanWindows() {
-        if (AppLock.locked.isEmpty() || kgUp()) return
+        if (AppLock.locked.isEmpty()) { black?.keep(emptySet()); return }
+        if (kgUp()) return
         val now = SystemClock.uptimeMillis()
         if (now - lastScan < 120) { main.removeCallbacks(rescan); main.postDelayed(rescan, 130); return }   // a throttled event is retried, not lost
         lastScan = now
@@ -371,13 +408,19 @@ class LockService : AccessibilityService() {
             val seen = HashSet<String>()
             val front = HashSet<String>()   // packages of the window that has focus / is active: the one being used
             runCatching {
+                val all = ArrayList<Win>()
+                var split = false
                 for (w in windows) {
+                    if (w.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER) split = true
                     if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD || w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
                     val p = w.root?.packageName?.toString()
+                    if (black != null && w.type == AccessibilityWindowInfo.TYPE_APPLICATION) (p ?: black?.pkgOf(w.id))?.let { all += Win(w, it) }
                     if (p == null) { if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) allKnown = false; continue }
                     seen += p
                     if (w.isFocused || w.isActive) front += p
                 }
+                splitNow = split
+                blackScan(all, split)
             }.onFailure { allKnown = false; Log.e("AppLock", "window scan failed", it) }
             main.post { scanBusy = false; applyScan(seen, front, allKnown); if (scanAgain) { scanAgain = false; scanWindows() } }
         }
@@ -401,21 +444,27 @@ class LockService : AccessibilityService() {
             val hit = seen.firstOrNull { it in AppLock.locked && it !in never && it !in transient && it != packageName && AppLock.needsAsk(it, System.currentTimeMillis()) &&
                 (if (AppLock.lockBubbles) it in front || floating(it) else it in front && !floating(it)) }
             if (hit != null) {
-                if (hit != cardPkg) {
+                if (hit == cardPkg) { if (!shown) attach(true) }   // the lock is for this app but was taken off without an unlock
+                else {
                     mark("windows"); Log.d("AppLock", "window of locked app $hit in use")
                     spec = null; showCard(hit)
                     current = hit   // a bubble opened while another app was in front: it is now the app being used
                     frontWall = System.currentTimeMillis()
                 }
-            } else if (!AppLock.lockBubbles && shown && cardPkg != null && cardPkg in seen && floating(cardPkg!!)) { Log.d("AppLock", "$cardPkg is only a bubble, lock removed"); hideCard() }
+            // (a window that shrinks while the home screen or recents opens is not a bubble)
+            } else if (!AppLock.lockBubbles && shown && lingering == null && cardPkg != null && cardPkg in seen && front.none { it in homes } && floating(cardPkg!!)) { Log.d("AppLock", "$cardPkg is only a bubble, lock removed"); hideCard() }
         }.onFailure { Log.e("AppLock", "window scan failed", it) }
     }
 
     /** The app only shows in a small window (chat bubble, floating window). Opening the fingerprint host would collapse a bubble, so it is not started by itself then. */
     private fun floating(pkg: String): Boolean = runCatching {
         val b = wm.maximumWindowMetrics.bounds; val r = android.graphics.Rect(); var any = false
-        for (w in windows) {
+        val all = windows
+        val split = all.any { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
+        for (w in all) {
             if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD || w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY || w.root?.packageName?.toString() != pkg) continue
+            // one half of a split screen is the app itself, not a floating window: it opened without the lock
+            if (split && w.type == AccessibilityWindowInfo.TYPE_APPLICATION && android.os.Build.VERSION.SDK_INT >= 26 && !w.isInPictureInPictureMode && !com.umutk.pulse.features.NotifLog.hasBubble(pkg)) return false
             w.getBoundsInScreen(r)
             if (r.width().toLong() * r.height() >= b.width().toLong() * b.height() * 8 / 10) return false
             any = true
@@ -429,7 +478,7 @@ class LockService : AccessibilityService() {
     }.getOrDefault(false)
 
     private var limitNote = 0L
-    private fun onForeground(pkg: String) {
+    private fun onForeground(pkg: String, cls: String = "") {
         // a daily time limit used up: back to the home screen at once, with a short message
         if (pkg != packageName && AppLimits.exceeded(this, pkg)) {
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -439,10 +488,12 @@ class LockService : AccessibilityService() {
         }
         frontWall = System.currentTimeMillis()   // a usage-stats event older than this decision is history (see pollOnce)
         if (spec != null && pkg in never) return   // the launcher's own events during the first 0.7 s must not take the guessed lock away
+        early(pkg, cls)
         if (pkg != current) {
             // an app that still has a window (chat bubble, floating window) is not left yet
             current?.let { if (!hasWindow(it)) AppLock.leave(it) }
             current = pkg
+            if (pkg in AppLock.locked && pkg !in never) { black?.fronted(pkg); if (!AppLock.needsAsk(pkg, System.currentTimeMillis())) coverSoon(pkg) }
         }
         if (!AppLock.lockBubbles && pkg in AppLock.locked && floating(pkg)) { spec = null; hideCard(); return }
         if (pkg !in never && AppLock.needsAsk(pkg, System.currentTimeMillis())) {
@@ -450,24 +501,140 @@ class LockService : AccessibilityService() {
             spec = null
             showCard(pkg)
             if (guessed && bioOk && !authing && !floating(pkg)) startAuth(pkg)   // covered by the guess, the fingerprint sheet follows now the app is confirmed
-        } else { spec = null; hideCard() }
+        } else { spec = null; leaveCard(pkg, cls) }
+    }
+
+    /**
+     * Another app or the home screen came to the front with the lock still up. The lock used to go at once, and the app under it was seen shrinking away and in recents. With a black
+     * cover on the app's own window it can go at once; without one (Android 13 and older, or the app did not take it yet) it stays until the closing animation is over.
+     */
+    private fun leaveCard(to: String, cls: String) {
+        val p = cardPkg
+        val v = root
+        if (!shown || viaActivity || p == null || p == to || black?.ready(p) == true) { hideCard(); return }
+        if (lingering === v) return
+        lingering = v
+        coverSoon(p)
+        main.postDelayed({ if (lingering === v && root === v) hideCard() }, if (isHome(to, cls)) 400L else 250L)
+    }
+
+    // ---- the black (BlackCover)
+
+    /** A window of an app, from the accessibility window list. */
+    private class Win(w: AccessibilityWindowInfo, val pkg: String) {
+        val id = w.id
+        val pip = w.isInPictureInPictureMode
+        val used = w.isFocused || w.isActive
+        val r = Rect().also { w.getBoundsInScreen(it) }
+    }
+
+    @Volatile private var splitNow = false
+    /** Apps last seen only as a small window (bubble, floating window, picture in picture): never blacked out. */
+    private val small: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val smallSince = HashMap<String, Long>()   // poll thread only
+    private val leftAt = java.util.concurrent.ConcurrentHashMap<String, Long>()   // when an app was last blacked out for being left
+
+    /**
+     * What can be blacked out or shown again the moment [pkg] comes to the front, before anything slower is looked at. Called on the event stream's thread as well as the main one.
+     * Android 13 and older: nothing (no such layers there).
+     */
+    private fun early(pkg: String, cls: String) {
+        val b = black ?: return
+        val lock = pkg in AppLock.locked && pkg !in never
+        val ask = lock && AppLock.needsAsk(pkg, System.currentTimeMillis())
+        if (lock && !ask) { leftAt.remove(pkg); b.show(pkg, false) }
+        if (ask && pkg !in small && !(cardPkg == pkg && (shown || authing)) && (AppLock.lockBubbles || !com.umutk.pulse.features.NotifLog.hasBubble(pkg))) b.curtainUp()
+        val old = current
+        if (AppLock.black && !splitNow && old != null && old != pkg && old in AppLock.locked && old !in never && old !in small && (isHome(pkg, cls) || opaque(pkg, cls))) { leftAt[old] = SystemClock.uptimeMillis(); b.show(old, true) }
+    }
+
+    private val opaqueCls = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** The screen hides all of what is behind it. A dialog or a see-through sheet of another app does not: the locked app under it is still in use and must not turn black. */
+    private fun opaque(pkg: String, cls: String): Boolean = cls.isNotEmpty() && opaqueCls.getOrPut("$pkg/$cls") {
+        runCatching {
+            val c = createPackageContext(pkg, 0)
+            c.setTheme(packageManager.getActivityInfo(ComponentName(pkg, cls), 0).themeResource)
+            val a = c.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsFloating, android.R.attr.windowIsTranslucent))   // sorted by value, as the call wants them
+            try { !a.getBoolean(0, false) && !a.getBoolean(1, false) } finally { a.recycle() }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * A window of a locked app says itself that it has come up, right when it gets its surface and before it is drawn: the event carries the window's number. Also while the phone's own
+     * lock screen is still over it, and while the window list misses it because the lock is over it.
+     */
+    private fun noteWindow(e: AccessibilityEvent) {
+        val b = black ?: return
+        val pkg = e.packageName?.toString() ?: return
+        if (!AppLock.black || e.windowId < 0 || pkg !in AppLock.locked || pkg in never || pkg in small || splitNow || com.umutk.pulse.features.NotifLog.hasBubble(pkg)) return
+        // an activity or a window of its own, not the small window of a menu
+        if (!isActivity.getOrPut("$pkg/${e.className}") { runCatching { packageManager.getActivityInfo(ComponentName(pkg, e.className.toString()), 0) }.isSuccess }) return
+        val m = wm.maximumWindowMetrics.bounds
+        b.put(pkg, e.windowId, m.width(), m.height(), AppLock.needsAsk(pkg, System.currentTimeMillis()) || (pkg != current && b.isOn(pkg)), fresh = true)
+    }
+
+    /** The app has just opened: its windows are looked for a few times, they come up while it starts. */
+    private fun coverSoon(pkg: String) {
+        if (black == null || !AppLock.black) return
+        for (d in longArrayOf(0, 120, 300, 700)) bg.postDelayed({ runCatching { coverNow(pkg) }.onFailure { Log.e("AppLock", "cover failed", it) } }, d)
+    }
+
+    private fun coverNow(pkg: String) {
+        val b = black ?: return
+        if (pkg !in AppLock.locked) return
+        val all = windows
+        val split = all.any { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
+        blackScan(all.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { w -> (b.pkgOf(w.id) ?: w.root?.packageName?.toString())?.let { Win(w, it) } }, split)
+        if (AppLock.needsAsk(pkg, System.currentTimeMillis()) && pkg !in small) b.again(pkg, true)
+    }
+
+    /** Every full-size window of a locked app gets its cover, black or ready (see [BlackCover.rule]); a cover left on by mistake is taken off here within 0.6 s. Poll thread. */
+    private fun blackScan(all: List<Win>, split: Boolean) {
+        val b = black ?: return
+        if (!AppLock.black) { b.keep(emptySet()); return }
+        b.keep(AppLock.locked)
+        val m = wm.maximumWindowMetrics.bounds
+        fun big(w: Win) = w.r.width().toLong() * w.r.height() >= m.width().toLong() * m.height() * 8 / 10
+        val homeUsed = all.any { it.used && it.pkg in homes }
+        val now = SystemClock.uptimeMillis()
+        for ((p, mine) in all.groupBy { it.pkg }) {
+            if (p !in AppLock.locked || p in never) continue
+            val front = p == current || mine.any { it.used }
+            if (mine.any { it.pip }) { small += p; b.drop(p); continue }
+            if (mine.none { big(it) } && !(split && !com.umutk.pulse.features.NotifLog.hasBubble(p))) {
+                // small and in use: a bubble or a floating window. Small and being left: the closing animation, the black stays. The two look alike for a moment, so it has to last
+                if (front && !homeUsed) { val t = smallSince.getOrPut(p) { now }; if (now - t >= 400) { small += p; b.drop(p) } }
+                continue
+            }
+            smallSince.remove(p); small -= p
+            // left a moment ago: this window list may still be the one from before
+            val on = BlackCover.rule(AppLock.needsAsk(p, System.currentTimeMillis()), split, homeUsed, front, b.isOn(p)) || (!split && b.isOn(p) && now - (leftAt[p] ?: 0L) < 300)
+            for (w in mine) if (big(w)) b.put(p, w.id, m.width(), m.height(), on) else if (homeUsed) b.put(p, w.id, 0, 0, on) else b.put(p, w.id, w.r.width(), w.r.height(), on)
+            if (!(shown && cardPkg == p)) b.gone(p, mine.mapTo(HashSet()) { it.id })
+        }
     }
 
     private fun bioReady() = AppLock.useBio &&
         BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
     private fun showCard(pkg: String, auth: Boolean = true) {
-        if (kgUp()) { if (shown) hideCard(); return }
+        if (kgUp()) { if (shown) hideCard() else black?.curtainDown(); return }
+        val back = lingering != null && lingering === root   // left and opened again before the lock was gone
+        lingering = null
         if (cardPkg != pkg) {
-            hideCard()
+            hideCard(curtain = true)
+            black?.curtainUp()   // black at once; the lock screen is drawn behind it
             sync()
-            root = ready.remove(pkg) ?: runCatching { build(pkg) }.onFailure { Log.e("AppLock", "build failed", it) }.getOrNull() ?: return
+            root = ready.remove(pkg) ?: runCatching { build(pkg) }.onFailure { Log.e("AppLock", "build failed", it) }.getOrNull() ?: run { black?.curtainDown(); return }
             cardPkg = pkg
             attach(true)   // covered first, the fingerprint sheet is asked for afterwards
+            coverSoon(pkg)
             if (bioOk && auth && !floating(pkg)) startAuth(pkg)
             return
         }
         if (!authing) attach(true)
+        if (back && bioOk && auth && !authing && !floating(pkg)) startAuth(pkg)
     }
 
     /** Called when the biometric screen closes: an unlocked app loses the lock screen, otherwise it comes back. */
@@ -514,8 +681,10 @@ class LockService : AccessibilityService() {
                         override fun onPreDraw(): Boolean { v.viewTreeObserver.removeOnPreDrawListener(this); Log.d("AppLock", "first draw via $src: ${SystemClock.elapsedRealtime() - t}ms since trigger"); return true }
                     })
                 }
+                val b = black
+                if (b != null && android.os.Build.VERSION.SDK_INT >= 34) v.viewTreeObserver.registerFrameCommitCallback { b.curtainDownSoon() }
                 focusInput(v)
-            }
+            } else black?.curtainDown()
             return
         }
         if (viaActivity) LockActivity.cur?.finish() else runCatching { wm.removeView(v) }.onFailure { Log.e("AppLock", "overlay remove failed", it) }
@@ -549,10 +718,18 @@ class LockService : AccessibilityService() {
     /** The lock screen view for LockActivity. */
     fun lockView(): FrameLayout? = root
 
-    private fun hideCard() {
+    private fun hideCard(curtain: Boolean = false) {
+        val p = cardPkg
+        val v = root
+        if (p != null && !AppLock.needsAsk(p, System.currentTimeMillis()) && (p == current || current == null)) black?.show(p, false)   // unlocked: the app is uncovered before the lock goes
+        val own = !viaActivity
         attach(false)
+        if (!curtain) black?.curtainDown()
+        // the screen is kept for the next time: building one takes long enough for the app to be seen
+        if (p != null && v != null && own && v.parent !is android.view.View && p in AppLock.locked && readySig == sig()) ready[p] = v
         root = null
         cardPkg = null
+        lingering = null
         authing = false
         spec = null
     }

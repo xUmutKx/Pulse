@@ -1375,7 +1375,7 @@ internal fun measureExactDateBounds(
     scale: Float,
     density: Float
 ): Size {
-    val dateStr = SimpleDateFormat("EEEE, MMMM d", LucidLang.locale()).format(Date())
+    val dateStr = SimpleDateFormat(LucidLang.dateOrder("EEEEdMMMM"), LucidLang.locale()).format(Date())
     val tf = when (dateFont) {
         ClockDateFont.MATCH_CLOCK -> {
             if (clockFont == RingingClockFont.CUSTOM_FILE && !clockCustomFontPath.isNullOrBlank()) {

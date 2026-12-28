@@ -675,7 +675,7 @@ fun ClockDateText(
 ) {
     val locale = LucidLang.locale()
     val dateText = remember(calendar.get(java.util.Calendar.DAY_OF_YEAR), locale) {
-        java.text.SimpleDateFormat("EEEE, MMMM d", locale)
+        java.text.SimpleDateFormat(LucidLang.dateOrder("EEEEdMMMM", locale), locale)
             .format(java.util.Date())
     }
     Text(

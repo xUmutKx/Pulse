@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">Search city, region or timezone</string>
     <string name="lucid_timer_times_up">Time\'s up!</string>
     <string name="lucid_dialog_battery_optimization_title">Battery Optimization</string>
-    <string name="lucid_dialog_battery_optimization_desc">To ensure your alarms ring reliably on time and are not silenced by Android, please allow Lucid to run unrestricted in the background.</string>
+    <string name="lucid_dialog_battery_optimization_desc">To ensure your alarms ring reliably on time and are not silenced by Android, please allow Pulse to run unrestricted in the background.</string>
     <string name="lucid_action_allow">Allow</string>
     <string name="lucid_group_general">General</string>
     <string name="lucid_title_general_alarms">General Alarms</string>

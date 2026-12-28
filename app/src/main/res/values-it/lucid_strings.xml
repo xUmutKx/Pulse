@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">Cerca città, regione o fuso orario</string>
     <string name="lucid_timer_times_up">Tempo scaduto!</string>
     <string name="lucid_dialog_battery_optimization_title">Ottimizzazione batteria</string>
-    <string name="lucid_dialog_battery_optimization_desc">Per garantire che le sveglie suonino puntualmente, consenti a Lucid di funzionare senza restrizioni in background.</string>
+    <string name="lucid_dialog_battery_optimization_desc">Per garantire che le sveglie suonino puntualmente, consenti a Pulse di funzionare senza restrizioni in background.</string>
     <string name="lucid_action_allow">Consenti</string>
     <string name="lucid_group_general">Generale</string>
     <string name="lucid_title_general_alarms">Sveglie generali</string>

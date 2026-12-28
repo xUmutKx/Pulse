@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">ابحث عن مدينة أو منطقة أو منطقة زمنية</string>
     <string name="lucid_timer_times_up">انتهى الوقت!</string>
     <string name="lucid_dialog_battery_optimization_title">تحسين البطارية</string>
-    <string name="lucid_dialog_battery_optimization_desc">لضمان رنين المنبهات في الوقت المحدد وعدم كتمها بواسطة النظام، يرجى السماح لـ Lucid بالعمل في الخلفية بلا قيود.</string>
+    <string name="lucid_dialog_battery_optimization_desc">لضمان رنين المنبهات في الوقت المحدد وعدم كتمها بواسطة النظام، يرجى السماح لـ Pulse بالعمل في الخلفية بلا قيود.</string>
     <string name="lucid_action_allow">سماح</string>
     <string name="lucid_group_general">عام</string>
     <string name="lucid_title_general_alarms">المنبهات العامة</string>

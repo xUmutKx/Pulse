@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">Buscar ciudad, región o zona horaria</string>
     <string name="lucid_timer_times_up">¡Se acabó el tiempo!</string>
     <string name="lucid_dialog_battery_optimization_title">Optimización de batería</string>
-    <string name="lucid_dialog_battery_optimization_desc">Para asegurar que las alarmas suenen a tiempo y no se silencien, permite que Lucid se ejecute sin restricciones en segundo plano.</string>
+    <string name="lucid_dialog_battery_optimization_desc">Para asegurar que las alarmas suenen a tiempo y no se silencien, permite que Pulse se ejecute sin restricciones en segundo plano.</string>
     <string name="lucid_action_allow">Permitir</string>
     <string name="lucid_group_general">General</string>
     <string name="lucid_title_general_alarms">Alarmas generales</string>
