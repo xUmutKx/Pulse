@@ -1,268 +1,239 @@
 'use strict';
-/* The cabin: the room behind, the table in front, the walk between games. The rules live in duel.js; here they are shown. */
+/* The house: the table in front, the walk between games, what is kept. The rules live in duel.js and run.js; here they are shown. */
 const $=i=>document.getElementById(i),ui=$('ui'),veil=$('veil'),KEY='mumpayi';
-const L=a=>TR?a[1]:a[0];
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e};
+const ico=(k,s=20)=>markSvg(k,s);
 
 // ---------------------------------------------------------------- kept
-let M={act:0,friends:[],mine:[],wins:0,deaths:0,room:{},seed:Date.now()%100000,met:{},end:0,sound:1,run:null};
-try{M={...M,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+let M={act:0,friends:[],mine:[],wins:0,deaths:0,room:{},seed:Date.now()%100000,met:{},end:0,sound:1,fast:0,run:null,dayrun:null,rushrun:null,slot:'run',beat:{},cards:{},joins:{},seen:{},pages:[],badge:{},puz:{},heat:0,vows:0,top:0,venus:0,rush:0,fame:0,far:0,sewn:0,day:{},rseed:null};
+try{const old=JSON.parse(localStorage.getItem(KEY)||'{}');M={...M,...old};
+  if(old.act!==undefined&&!old.beat){BOSS.forEach((b,i)=>{if(i<M.act*3||M.end)M.beat[b.id]=1});M.friends=[...new Set(M.friends)]}}catch(e){}
+if(M.rseed===null)M.rseed=M.seed;
+for(const s of['run','dayrun','rushrun'])mend(M[s]);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}};
+/** The walk one is on: the story and the endless path share a place, the day's table and the long evening have their own. */
+const RUN=()=>M[M.slot]||null,setRun=R=>{M[M.slot]=R};
+function badges(){for(const b of BADGE)if(!M.badge[b[0]]){let ok=false;try{ok=b[3](M)}catch(e){}if(ok){M.badge[b[0]]=1;save();toast('star',b[1])}}}
+function addPage(){const left=PAGES.map((_,i)=>i).filter(i=>!M.pages.includes(i));if(!left.length)return -1;M.pages.push(left[0]);save();return left[0]}
+const befriend=id=>{if(!M.friends.includes(id))M.friends.push(id);const R=M.run;if(R&&!R.deck.some(e=>e.id===id))R.deck.push({id})};
 
 // ---------------------------------------------------------------- sound
 let AC=null,NB=null;
 const wake=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();drone()}catch(e){}};
 function tone(f,l,ty='triangle',v=.1,to=0,w=0){if(!AC||!M.sound)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+w;o.type=ty;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+l);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0006,n+l);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+l+.02)}
 function hiss(l,f,v=.2,to=0,ty='lowpass',w=0){if(!AC||!M.sound)return;if(!NB){NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}const s=AC.createBufferSource(),q=AC.createBiquadFilter(),g=AC.createGain(),n=AC.currentTime+w;s.buffer=NB;s.loop=true;q.type=ty;q.frequency.setValueAtTime(f,n);if(to)q.frequency.exponentialRampToValueAtTime(to,n+l);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0006,n+l);s.connect(q).connect(g).connect(AC.destination);s.start(n,Math.random());s.stop(n+l)}
-let droned=null;function drone(){if(droned||!AC)return;const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);for(const[f,d]of[[55,0],[55.6,0],[82.4,0]]){const o=AC.createOscillator();o.type='sine';o.frequency.value=f;o.connect(g);o.start()}droned=g;setInterval(()=>{if(!droned)return;droned.gain.setTargetAtTime(M.sound&&!document.hidden?.012+Math.random()*.01:0,AC.currentTime,1.5);if(Math.random()<.14&&M.sound&&!document.hidden){Math.random()<.5?tone(58+Math.random()*14,1.6,'sine',.03,40):hiss(.5,300,.03,90)}},2200)}
-const SND={tap:()=>tone(330,.05,'triangle',.07),card:()=>hiss(.09,2600,.14,500,'bandpass'),land:()=>{tone(110,.12,'sine',.2,60);hiss(.08,900,.14)},hit:()=>{hiss(.14,1800,.22,200);tone(90,.14,'sine',.2,50)},die:()=>{hiss(.4,1200,.16,100);tone(200,.35,'sawtooth',.05,60)},weigh:(n)=>{tone(880+n*60,.25,'sine',.07);tone(1320+n*60,.3,'sine',.04,0,.03)},bell:()=>{tone(660,1.1,'sine',.12);tone(1320,.7,'sine',.05);tone(1785,.5,'sine',.03)},melt:()=>{hiss(.5,500,.14,3000);tone(300,.4,'sine',.05,120)},win:()=>[392,523,659,784].forEach((f,i)=>tone(f,.4,'triangle',.11,0,i*.13)),lose:()=>[220,208,175,131].forEach((f,i)=>tone(f,.6,'triangle',.11,0,i*.28)),latch:()=>{tone(150,.08,'square',.12);tone(90,.16,'square',.09,0,.09)},speak:()=>{for(let i=0;i<5;i++)tone(140+Math.random()*90,.07,'sawtooth',.03,0,i*.075)}};
-
-// ---------------------------------------------------------------- the room behind the table
-const bg=$('bg'),B=bg.getContext('2d');
-let host={mask:null,mode:'wax',mood:0,look:0,blink:0,dead:0},grainC=null,dust=[];
-const masks={};
-function sizeBg(){const d=Math.min(1.5,devicePixelRatio||1);bg.width=innerWidth*d|0;bg.height=innerHeight*d|0;B.setTransform(d,0,0,d,0,0);grainC=cv(180,180);const g=grainC.getContext('2d'),im=g.createImageData(180,180);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=16}g.putImageData(im,0,0);dust=[...Array(36)].map(()=>({x:Math.random(),y:Math.random(),s:Math.random()*1.6+.4,p:Math.random()*9}))}
-addEventListener('resize',()=>{sizeBg();layout()});
-let lastBg=0;
-function drawBg(now){requestAnimationFrame(drawBg);if(document.hidden||now-lastBg<50)return;lastBg=now;const W=innerWidth,H=innerHeight,T=now/1000,m=host.mode,f=.86+Math.sin(T*9.3)*.05+Math.sin(T*23)*.03+Math.random()*.04;
-  const pal=m==='volt'?['#020b07','#0a2416','#5cffb0','90,255,170']:m==='ink'?['#111110','#2e2c28','#e8e0d0','220,215,200']:['#0b0604','#2a170c','#ffb050','255,150,60'];
-  B.fillStyle=pal[0];B.fillRect(0,0,W,H);
-  // planks of the wall
-  const pw=Math.max(46,W/11);for(let i=0;i*pw<W;i++){B.fillStyle=pal[1];B.globalAlpha=.42+((i*7)%5)*.07;B.fillRect(i*pw+1,0,pw-3,H*.5);B.globalAlpha=.25;B.fillStyle='#000';for(let k=0;k<3;k++)B.fillRect(i*pw+pw*(.2+k*.27),(i*53+k*71)%(H*.4),1,H*.12)}B.globalAlpha=1;
-  // the table
-  let g=B.createLinearGradient(0,H*.3,0,H);g.addColorStop(0,pal[1]);g.addColorStop(1,pal[0]);B.fillStyle=g;B.beginPath();B.moveTo(W*.05,H*.3);B.lineTo(W*.95,H*.3);B.lineTo(W*1.15,H);B.lineTo(-W*.15,H);B.fill();
-  B.strokeStyle='#0007';B.lineWidth=2;for(let i=-4;i<=4;i++){B.beginPath();B.moveTo(W/2+i*W*.1,H*.3);B.lineTo(W/2+i*W*.16,H);B.stroke()}
-  // the one who sits across
-  const s=Math.min(W*.5,H*.26),cx=W/2+Math.sin(T*.4)*6,cy=H*.17+Math.sin(T*.7)*3;
-  g=B.createRadialGradient(cx,cy+s*.5,s*.1,cx,cy+s*.5,s*1.2);g.addColorStop(0,'#000');g.addColorStop(.7,'#000d');g.addColorStop(1,'#0000');B.fillStyle=g;B.fillRect(cx-s*1.3,cy-s*.8,s*2.6,s*2.6);
-  B.fillStyle='#030202';B.beginPath();B.ellipse(cx,cy,s*.34,s*.42,0,0,TAU);B.fill();B.beginPath();B.ellipse(cx,cy+s*.75,s*.75,s*.5,0,PI,TAU);B.fill();
-  if(host.mask){const im=masks[host.mask]||(masks[host.mask]=maskOf(host.mask));B.globalAlpha=.78*f;B.drawImage(im,cx-s*.5,cy-s*.52,s,s);B.globalAlpha=1}
-  if(T>host.blink)host.blink=T+2+Math.random()*4;const shut=host.blink-T<.13||host.dead;
-  if(!shut){const ex=host.look*s*.03,ey=cy-s*.04;for(const d of[-1,1]){const x=cx+d*s*.12+ex;g=B.createRadialGradient(x,ey,0,x,ey,s*.09);const c=host.mood<0?'255,70,40':pal[3];g.addColorStop(0,'rgba('+c+',.95)');g.addColorStop(.25,'rgba('+c+',.5)');g.addColorStop(1,'rgba('+c+',0)');B.fillStyle=g;B.fillRect(x-s*.1,ey-s*.1,s*.2,s*.2);B.fillStyle='#fff6dc';B.beginPath();B.ellipse(x,ey,s*.022,s*.012+(host.mood>0?.004*s:0),0,0,TAU);B.fill()}}
-  // the candle
-  const x=W*(W>H?.09:.88),y=H*(W>H?.55:.2);g=B.createRadialGradient(x,y,4,x,y,Math.max(W,H)*.75);g.addColorStop(0,'rgba('+pal[3]+','+.3*f+')');g.addColorStop(.35,'rgba('+pal[3]+','+.08*f+')');g.addColorStop(1,'rgba(0,0,0,0)');B.fillStyle=g;B.globalCompositeOperation='lighter';B.fillRect(0,0,W,H);B.globalCompositeOperation='source-over';
-  B.fillStyle='#cdbb94';B.fillRect(x-7,y+8,14,42);B.fillStyle='#e8d8b0';B.fillRect(x-7,y+8,5,30);B.fillStyle=pal[2];B.beginPath();const fl=Math.sin(T*7)*2;B.moveTo(x-6,y+6);B.quadraticCurveTo(x-7,y-6,x+fl,y-20*f);B.quadraticCurveTo(x+7,y-6,x+6,y+6);B.fill();B.fillStyle='#fff4d0';B.beginPath();B.ellipse(x,y+1,3,6,0,0,TAU);B.fill();
-  for(const d of dust){d.y-=.0004*d.s;if(d.y<0)d.y=1;B.fillStyle='rgba('+pal[3]+','+(.12+.1*Math.sin(T+d.p))+')';B.fillRect((d.x+Math.sin(T*.3+d.p)*.01)*W,d.y*H,d.s,d.s)}
-  // dark corners and grain
-  g=B.createRadialGradient(W/2,H*.52,Math.min(W,H)*.25,W/2,H*.52,Math.max(W,H)*.75);g.addColorStop(0,'#0000');g.addColorStop(1,'#000e');B.fillStyle=g;B.fillRect(0,0,W,H);
-  if(grainC){B.save();B.translate(-(Math.random()*180|0),-(Math.random()*180|0));B.fillStyle=B.createPattern(grainC,'repeat');B.fillRect(0,0,W+180,H+180);B.restore()}
-  if(m==='volt'){B.fillStyle='#0003';for(let y=0;y<H;y+=4)B.fillRect(0,y,W,1.5)}}
+/** A plucked string: the lute on the wall plays by itself now and then. */
+const HICAZ=[0,1,4,5,7,8,10,12],pluck=(i,w=0,v=.05)=>{const f=146.8*Math.pow(2,HICAZ[((i%8)+8)%8]/12+Math.floor(i/8));tone(f,1.5,'triangle',v,0,w);tone(f*2.003,.7,'sawtooth',v*.16,0,w);tone(f*3,.3,'sine',v*.3,0,w)};
+let droned=0,phraseAt=6;function drone(){if(droned||!AC)return;droned=1;setInterval(()=>{if(!M.sound||document.hidden)return;if(--phraseAt<=0){phraseAt=5+Math.random()*7|0;let n=4+Math.random()*3|0,w=0;const k=4+Math.random()*5|0;for(let i=0;i<k;i++){pluck(n,w,.028);w+=[.3,.3,.6,.45][Math.random()*4|0];n=clamp(n+[-2,-1,-1,1,1,2][Math.random()*6|0],0,10)}pluck(0,w,.03)}else if(Math.random()<.4)hiss(2,420,.02,160);if(Math.random()<.25)hiss(.05,2400,.03,900,'bandpass')},2400)}
+const SND={tap:()=>tone(330,.05,'triangle',.07),card:()=>hiss(.09,2600,.14,500,'bandpass'),land:()=>{tone(110,.12,'sine',.2,60);hiss(.08,900,.14)},hit:()=>{hiss(.14,1800,.22,200);tone(90,.14,'sine',.2,50)},die:()=>{hiss(.4,1200,.16,100);tone(200,.35,'sawtooth',.05,60)},weigh:n=>{tone(880+n*40,.25,'sine',.07);tone(1320+n*40,.3,'sine',.04,0,.03)},bell:()=>{tone(660,1.1,'sine',.12);tone(1320,.7,'sine',.05);tone(1785,.5,'sine',.03)},melt:()=>{hiss(.5,500,.14,3000);tone(300,.4,'sine',.05,120)},win:()=>[3,4,6,7,8].forEach((n,i)=>pluck(n,i*.14,.09)),lose:()=>[7,5,4,1,0].forEach((n,i)=>pluck(n,i*.28,.09)),latch:()=>{tone(150,.08,'square',.12);tone(90,.16,'square',.09,0,.09)},speak:()=>{for(let i=0;i<5;i++)tone(120+Math.random()*60,.07,'sawtooth',.022,0,i*.08)},flame:()=>{hiss(.25,900,.1,2600);tone(520,.25,'sine',.04,760)},knife:()=>{hiss(.16,3400,.12,900,'highpass')},coin:()=>{tone(1480,.12,'sine',.08);tone(2210,.2,'sine',.05,0,.06)}};
 
 // ---------------------------------------------------------------- words
-let sayT=0;function hint(s,n=2.6){const e=$('say');e.textContent=s;e.style.opacity=1;clearTimeout(sayT);sayT=setTimeout(()=>e.style.opacity=0,n*1000)}
-const speak=(who,line,n)=>{SND.speak();hint((who?who+': ':'')+line,n||3.4)};
-function panel(h,on={},low){veil.className=low?'low':'';veil.innerHTML=h;veil.hidden=false;veil.onclick=null;for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();wake();SND.tap();on[e.dataset.k]&&on[e.dataset.k](e.dataset.v,e)}}
-const shut=()=>{veil.hidden=true;veil.innerHTML='';veil.onclick=null;$('info').hidden=true};
-const HOST=t('The Host','Ev sahibi'),KIRPI=t('Hedgehog','Kirpi');
-function talk(lines,then){let i=0;const show=()=>{if(i>=lines.length){shut();then&&then();return}const[w,en,tr]=lines[i];if(w==='h')SND.speak();panel('<div id="talk" class="p"><b>'+({h:HOST,k:KIRPI,s:t('Magpie','Saksağan'),p:t('Tortoise','Kaplumbağa'),'':''}[w])+'</b><p>'+(TR?tr:en)+'</p><div class="row" style="justify-content:flex-end"><button class="btn" data-k="skip">'+t('Skip','Geç')+'</button><button class="btn go" data-k="n">▶</button></div></div>',{n:()=>{i++;show()},skip:()=>{i=lines.length;show()}},true)};show()}
-const STORY={
- begin:[['','The road ran out at a cabin. The door was open, the candle already lit.','Yol bir kulübede bitti. Kapı açıktı, mum çoktan yakılmıştı.'],['h','Sit. Nobody walks past my table at this hour.','Otur. Bu saatte kimse masamın yanından geçip gitmez.'],['h','We play for the candle. Seven weights on your side and you keep your share of it. Seven on mine...','Mumuna oynuyoruz. Senin kefende yedi ağırlık olursa payın sende kalır. Benimkinde yedi olursa...'],['k','Psst. In your hand. Yes, me. Kindling costs nothing, put it down and melt it to pay for the rest of us.','Hişt. Elindeyim. Evet, ben. Çıra bedava; masaya koy, sonra eritip bizim bedelimizi öde.']],
- act1:[['h','You walked all three of my paths. Few do.','Üç yolumu da yürüdün. Azı yürür.'],['','He turns something under the table. The candle goes green.','Masanın altında bir şeyi çeviriyor. Mum yeşile dönüyor.'],['h','Wax is old fashioned. Let us play it the new way.','Balmumu eski moda. Bir de yeni usul oynayalım.'],['k','I have seen this screen. I lost on it. Power grows every turn, and you may lay a card over a card.','Bu ekranı gördüm. Burada kaybettim. Akım her tur artar; kartın üstüne kart koyabilirsin.']],
- act2:[['h','Still here. Then I will print you properly.','Hâlâ buradasın. O zaman seni adam gibi basayım.'],['','The smell of ink. Somewhere a press begins to thump.','Mürekkep kokusu. Bir yerde baskı makinesi güm güm çalışıyor.'],['k','Listen. Before I was a card I sat where you sit. He printed me. Do not let the press finish your page.','Dinle. Kart olmadan önce senin yerinde oturuyordum. Beni bastı. Makine senin sayfanı bitirmesin.']],
- end:[['h','...Seven. You tipped it. Nobody has ever tipped it on my own night.','...Yedi. Kefeyi devirdin. Benim gecemde kimse deviremedi.'],['h','My name is Ziya. I lit that candle for someone who did not come back, and I could not bear an empty chair.','Adım Ziya. O mumu dönmeyen biri için yakmıştım; boş sandalyeye dayanamadım.'],['k','Then let us all up from the table, Ziya.','O zaman hepimizi masadan kaldır Ziya.'],['','He pinches the wick. In the dark there is the sound of many chairs, pushed back at once.','Fitili parmaklarıyla söndürüyor. Karanlıkta aynı anda geri itilen bir sürü sandalye sesi.'],['','Outside it is morning.','Dışarıda sabah.']]};
-const QUIPS={win:[['Hm.','Hım.'],['The candle favours you. Tonight.','Mum senden yana. Bu gecelik.'],['Well cut.','İyi kestin.']],die:[['A pity. It was a pretty card.','Yazık. Güzel karttı.'],['Wax to wax.','Mumdan geldi muma gider.'],['One fewer.','Bir eksildin.']],big:[['That hurt the scale.','Terazi bunu hissetti.'],['Careful now.','Yavaş ol bakalım.']],idle:[['The wick is patient.','Fitil sabırlıdır.'],['Count your wax.','Mumunu say.'],['I knew a player who thought too long. He is on your left now.','Fazla düşünen bir oyuncu tanırdım. Şimdi solunda duruyor.']]};
-const quip=k=>{const q=QUIPS[k][Math.random()*QUIPS[k].length|0];speak(HOST,L(q))};
+let sayT=0;function hint(s,n=2.6){const e=$('say');e.innerHTML=coins(s);e.style.opacity=1;clearTimeout(sayT);sayT=setTimeout(()=>e.style.opacity=0,n*1000)}
+const speak=(who,line,n)=>{SND.speak();hint((who?'<b>'+who+'</b> ':'')+line,n||3.4)};
+let toasts=0;function toast(k,s){const e=el('div','toast p',ico(k,22)+'<span>'+s+'</span>');e.style.bottom=(14+toasts*52)+'px';toasts++;document.body.append(e);SND.coin();setTimeout(()=>{e.remove();toasts--},3200)}
+/** Coins are drawn, never typed. */
+const coins=s=>s.replace(/ ?₵/g,' '+ico('coin',15));
+function panel(h,on={},cls=''){veil.className=cls;veil.innerHTML=coins(h);veil.hidden=false;for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();wake();SND.tap();on[e.dataset.k]&&on[e.dataset.k](e.dataset.v,e)}}
+const sheet=(title,body,buttons='',cls='')=>'<div class="card p '+cls+'">'+(title?'<h2>'+cutWords(title,20)+'</h2>':'')+body+(buttons?'<div class="row">'+buttons+'</div>':'')+'</div>';
+const btn=(k,label,go,extra='')=>'<button class="btn'+(go?' go':'')+'" data-k="'+k+'" '+extra+'>'+label+'</button>';
+const shut=()=>{veil.hidden=true;veil.innerHTML='';$('info').hidden=true};
+const HOST=t('The Host','Ev sahibi'),FACE={k:['kirpi',CARD.kirpi[0]],s:['saksagan',CARD.saksagan[0]],p:['kaplumbaga',CARD.kaplumbaga[0]],g:['akguve',CARD.akguve[0]]},whoIs={kirpi:'k',saksagan:'s',kaplumbaga:'p',akguve:'g'};
+const picture=(id,s=120)=>{const c=cv(232),g=c.getContext('2d');g.drawImage(paper('wax',1),0,0,232,232);g.globalCompositeOperation='multiply';g.drawImage(art(id),0,0);c.className='pic';c.style.width=s+'px';return c};
+function talk(lines,then){let i=0;const show=()=>{if(i>=lines.length){shut();then&&then();return}const[w,en,tr]=lines[i];if(w==='h')SND.speak();else if(w)pluck(9+i%4,0,.06);
+    panel('<div id="talk" class="p"><div class="who"></div><div class="what"><b>'+(w==='h'?(M.end?'Ziya':HOST):w?FACE[w][1]:'')+'</b><p>'+(TR?tr:en)+'</p><div class="row right">'+btn('skip',t('Skip','Geç'))+btn('n','<span aria-label="'+t('Next','İleri')+'">'+ico('right',18)+'</span>',1)+'</div></div></div>',{n:()=>{i++;show()},skip:()=>{i=lines.length;show()}},'low');
+    if(w==='h'){const c=cv(220);drawHost(c,{mode:SC.mode,mask:null,mood:0,look:.4,shut:0});c.className='pic';veil.querySelector('.who').append(c)}else if(w)veil.querySelector('.who').append(picture(FACE[w][0]));else veil.querySelector('.who').remove()};show()}
+const quip=k=>speak(HOST,QUIPS[k][Math.random()*QUIPS[k].length|0]);
 
 // ---------------------------------------------------------------- cards as pictures
 const faces=new Map();
-function faceFor(e,v,mode){const k=mode+JSON.stringify([e,v.p,v.h,v.s,v.cost,v.black,v.hurt,v.sh,v.pale]);let c=faces.get(k);if(!c){c=face(e,v,mode);if(faces.size>260)faces.clear();faces.set(k,c)}const o=cv(FW,FH);o.getContext('2d').drawImage(c,0,0);o.className='cd';return o}
-const viewOf=(e,mode,cost=true)=>{const f=facts(e);return{p:f.p,h:f.h,s:f.s,cost:cost?price(e,mode):{}}};
+function faceFor(e,v,mode){const k=mode+JSON.stringify([e.id,e.sw,e.n,e.r,e.dr&&e.dr.length,v.p,v.h,v.s,v.cost,v.black,v.hurt,v.sh,v.pale]);let c=faces.get(k);if(!c){c=face(e,v,mode);if(faces.size>220)faces.clear();faces.set(k,c)}const o=cv(FW,FH);o.getContext('2d').drawImage(c,0,0);o.className='cd';return o}
+const viewOf=(e,mode,cost=true)=>{const f=facts(e);return{p:f.p,h:f.h,s:f.s,pale:e.pale,cost:cost?price(e,mode):{}}};
 const thumb=(e,mode='wax')=>faceFor(e,viewOf(e,mode),mode);
-function info(e,card){const f=card?{p:card.p,h:card.h,s:card.s}:facts(e),el=$('info');el.innerHTML='<h3>'+nameOf(e)+' · '+f.p+' / '+f.h+'</h3>'+f.s.map(s=>'<p><b>'+SEAL[s][1]+'</b> — '+SEAL[s][2]+'</p>').join('')+joinsOf(f.s).map(j=>'<p><b>✦ '+j[2]+'</b> — '+j[3]+'</p>').join('')+(f.s.length?'':'<p>'+t('No seals.','Mührü yok.')+'</p>');el.hidden=false}
+const backs={};const backFor=mode=>{const c=backs[mode]||(backs[mode]=backOf(mode)),o=cv(FW,FH);o.getContext('2d').drawImage(c,0,0);o.className='cd';return o};
+const tokens={};const tokenFor=(k,mode)=>{const q=k+mode,c=tokens[q]||(tokens[q]=token(k,mode)),o=cv(128);o.getContext('2d').drawImage(c,0,0);return o};
+function info(e,card){const f=card?{p:card.p,h:card.h,s:card.s}:facts(e),b=$('info');b.innerHTML='<h3>'+cut(nameOf(e),15)+'<span>'+f.p+' / '+f.h+'</span></h3>'+f.s.map(s=>'<p>'+ico(s,18)+'<span><b>'+SEAL[s][1]+'</b> '+SEAL[s][2]+'</span></p>').join('')+joinsOf(f.s).map(j=>'<p>'+ico('star',18)+'<span><b>'+j[2]+'</b> '+j[3]+'</span></p>').join('')+(f.s.length?'':'<p>'+t('No seals.','Mührü yok.')+'</p>')+(e.go?'<p>'+ico('han',18)+'<span>'+t('Stays for ','Kalacağı oyun: ')+e.go+t(' more games.','.')+'</span></p>':'');b.hidden=false}
 $('info').onclick=()=>$('info').hidden=true;
 
 // ---------------------------------------------------------------- one game at the table
-let G=null; // {D, node, sel, melts, item, busy, view}
-const sizeCards=()=>{const W=innerWidth,H=innerHeight,land=W>H&&H<=560;const cw=land?Math.min((W*.6-40)/4,(H-84)/3.95):Math.min((W-28)/4,(H-250)/4.4,132);document.documentElement.style.setProperty('--cw',Math.floor(cw)+'px');document.documentElement.style.setProperty('--gap','6px');document.documentElement.style.setProperty('--hw',Math.floor(land?Math.min(W*.085,cw*1.1):Math.min(W/5.2,cw*1.05,104))+'px')};
-function layout(){sizeCards()}
-function viewState(){const D=G.D,rows={};for(const w of['me','foe','q'])rows[w]=D[w].map((c,i)=>c&&{...snap(c),p:w==='q'?c.p:power(D,w,i)});return{rows,hand:D.hand.map(c=>({...snap(c),black:c.black,free:c.free})),scale:D.scale}}
-function startDuel(node,row){const R=M.run,o=duelFor(R,node,row);const D=newDuel({...o,deck:R.deck,seed:Rng(node.s+R.n*977+M.deaths*31)()*1e9|0,items:R.items});
-  G={D,node,sel:null,melts:[],item:null,busy:false,v:null};host.mode=D.mode;host.mask=D.boss?D.boss.mask:null;host.mood=0;G.v=viewState();render();
-  if(D.boss){speak(D.boss.n,D.boss.rule,6)}else if(!M.met.first){M.met.first=1;save();speak(KIRPI,t('Tap a card, then a lane. When you are done, ring the bell.','Bir karta, sonra bir yola dokun. İşin bitince zili çal.'),5)}}
-function render(){if(!G)return;const D=G.D,v=G.v;sizeCards();
-  ui.innerHTML='<div id="table"><div id="hud"><span>'+(D.boss?'<b>'+D.boss.n+'</b>':t('Night ','Gece ')+(M.run.act+1)+' · '+t('path ','yol ')+(M.run.reg+1))+'</span><span>'+'🕯'.repeat(Math.max(0,M.run.wax))+'</span><span><button class="sq" data-a="help">?</button> <button class="sq" data-a="menu">❚❚</button></span></div><div id="mid"><div id="board"><div class="lanes" id="q"></div><div class="lanes" id="foe"></div><div id="scale"></div><div class="lanes" id="me"></div></div></div><div id="low"><div id="res"></div><div id="hand"></div></div></div>';
-  for(const w of['q','foe','me']){const el=$(w);for(let i=0;i<4;i++){const d=document.createElement('div');d.className='slot';d.dataset.w=w;d.dataset.i=i;el.appendChild(d);fillSlot(d,w,i)}}
-  drawScale(v.scale);
+let G=null; // {D, node, sel, melts, item, busy, v, z riddle number}
+const isLand=()=>innerWidth>innerHeight;
+function sizeCards(){const W=innerWidth,H=innerHeight,land=isLand(),r=document.documentElement.style;let cw,hw;
+  if(land){cw=Math.min((W*.56-44)/4,(H-96)/3.42,150);hw=Math.min(W*.4/4.3,(H*.42)/1.4,cw*1.06)}
+  else{const host=clamp(H*.17,84,190);hw=Math.min(W/4.7,H*.132,120);cw=Math.min((W-34)/4,(H-host-44-hw*1.4-118-62)/3.32,150)}
+  r.setProperty('--cw',Math.floor(cw)+'px');r.setProperty('--gap',land?'5px':'6px');r.setProperty('--hw',Math.floor(hw)+'px')}
+addEventListener('resize',()=>{refit();sizeCards();if(G&&!G.busy)render()});
+function viewState(){const D=G.D,rows={};for(const w of['me','foe','q'])rows[w]=D[w].map((c,i)=>c&&{...snap(c),p:w==='q'?c.p:power(D,w,i),fz:c.fz});return{rows,hand:D.hand.map(c=>({...snap(c),black:c.black,free:c.free})),scale:D.scale,lit:D.lit,wick:D.wick}}
+function startDuel(node,row){const R=RUN();if(R.duel&&R.duel.r===row&&R.duel.D&&!R.duel.D.over){G={D:R.duel.D,node,row,sel:null,melts:[],item:null,busy:false,v:null,said:{}};G.D.ev=[]}
+  else{const o=duelFor(R,node,row);const D=newDuel({...o,deck:R.deck,seed:Rng(node.s+R.n*977+M.deaths*31)()*1e9|0,items:R.items});G={D,node,row,sel:null,melts:[],item:null,busy:false,v:null,said:{}};D.ev=[];keepDuel()}
+  sitDown()}
+function sitDown(){const D=G.D;Object.assign(SC,{mode:D.mode,mask:D.boss?D.boss.mask:null,mood:0});look('table');G.v=viewState();render();
+  if(D.quiz)return;if(D.boss&&D.turn<2)speak(D.boss.n,D.boss.rule,6);else if(D.air&&D.turn<2)hint('<b>'+AIR[D.air][0]+'</b> '+AIR[D.air][1],4.4);
+  else if(!M.met.first){M.met.first=1;save();speak(FACE.k[1],t('Tap a card, then a lane. When you are done, ring the bell.','Bir karta, sonra bir yola dokun. İşin bitince zili çal.'),5)}}
+/** The game under way is kept, so that a closed phone does not lose it. */
+function keepDuel(){if(!G||G.D.quiz)return;const R=RUN();if(R){const D=G.D;R.duel={r:G.row,D:{...D,ev:[]}};save()}}
+const resName=m=>m==='wax'?t('Ash','Kül'):m==='volt'?t('Power','Akım'):t('Ink','Mürekkep');
+function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC.tall=D.wick/D.tall;SC.dark=D.wick<=0;SC.mode=m;
+  ui.innerHTML='<div id="table" class="'+m+'"><div id="hud"><button class="sq" data-a="menu">'+ico('menu')+'</button><span class="ttl">'+(D.quiz?t('Riddle ','Bilmece ')+(G.z+1):D.boss?D.boss.n:t('Night ','Gece ')+(R.act+1)+' · '+t('path ','yol ')+(R.reg+1))+'</span>'+(D.air?'<button class="chip" data-a="air">'+ico(D.air,18)+' '+AIR[D.air][0]+'</button>':'')+(D.boss?'<button class="chip" data-a="rule">'+ico('boss',18)+'</button>':'')+(D.quiz?'':'<span class="lights">'+ico('flame',18).repeat(Math.max(0,R.wax))+'</span>')+'<button class="sq" data-a="help">'+ico('help')+'</button></div>'+
+    '<div id="mid"><div id="board"><div id="ray"></div><div class="lanes" id="q"></div><div class="lanes" id="foe"></div><div id="beam"></div><div class="lanes" id="me"></div><div class="lanes" id="sock"></div></div></div><div id="low"><div id="shelf"></div><div id="bar"></div><div id="hand"></div></div></div>';
+  for(const w of['q','foe','me']){const box=$(w);for(let i=0;i<4;i++){const d=el('div','slot');d.dataset.w=w;d.dataset.i=i;box.append(d);fillSlot(d,w,i)}}
+  for(let i=0;i<4;i++){const b=el('button','sk'+(v.lit===i&&v.wick>0?' on':'')+(D.moved||v.wick<=0?' off':''),ico('flame',18));b.dataset.lit=i;$('sock').append(b)}
+  $('ray').style.setProperty('--at',v.lit);$('ray').hidden=v.wick<=0;$('ray').classList.toggle('all',D.me.some(c=>has(c,'gunes')&&has(c,'isik')));
+  drawBeam(true);
   // the hand
-  const h=$('hand');for(const c of v.hand){const b=document.createElement('button');b.dataset.u=c.u;const real=D.hand.find(q=>q.u===c.u),cost=real?costOf(D,real):price(c.e,D.mode);b.appendChild(faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost,black:c.black},D.mode));b.className=(G.sel===c.u?'on ':'')+(real&&canPlay(D,real)?'':'no');h.appendChild(b)}
-  const res=$('res'),mode=D.mode;let s='';
-  s+='<span class="chip">'+(mode==='wax'?t('Ash ','Kül ')+D.ash:mode==='volt'?t('Power ','Akım ')+D.res+'/'+D.max:t('Ink ','Mürekkep ')+D.res)+'</span>';
-  s+='<button class="btn" data-a="deck"'+(D.drew||!D.deck.length?' disabled':'')+'>'+t('Deck','Deste')+' '+D.deck.length+'</button><button class="btn" data-a="side"'+(D.drew||!D.side?' disabled':'')+'>'+CARD[SIDE[mode]][0]+' '+D.side+'</button>';
-  res.innerHTML=s;D.items.forEach((k,i)=>{const b=document.createElement('button');b.className='tok'+(G.item===i?' on':'');b.dataset.it=i;const c=token(k,mode);b.appendChild(c);b.title=ITEM[k][0];res.appendChild(b)});
-  const bell=document.createElement('button');bell.className='btn go';bell.dataset.a='bell';bell.textContent='🔔';bell.disabled=G.busy;res.appendChild(bell);
-  if(!G.busy&&mustDraw(D))for(const e of res.querySelectorAll('[data-a="deck"],[data-a="side"]'))e.classList.add('go')}
+  const h=$('hand');for(const c of v.hand){const b=el('button');b.dataset.u=c.u;const real=D.hand.find(q=>q.u===c.u),cost=real?costOf(D,real):price(c.e,m);b.append(faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost,black:c.black,pale:c.e.pale},m));b.className=(G.sel===c.u?'on ':'')+(real&&canPlay(D,real)?'':'no');h.append(b)}
+  // things and charms
+  const s=$('shelf');D.items.forEach((k,i)=>{const b=el('button','tok'+(G.item===i?' on':''));b.dataset.it=i;b.append(tokenFor(k,m));s.append(b)});for(const k of D.c){const b=el('button','chm',ico(k,18));b.dataset.ch=k;s.append(b)}
+  // the bar: piles, what one can spend, the candle, the bell
+  const bar=$('bar'),pile=(a,n,c)=>{const b=el('button','pile'+(!G.busy&&!D.drew&&n?' go':''));b.dataset.a=a;b.append(c);b.append(el('i','',n));b.disabled=D.drew||!n;return b};
+  if(!D.quiz)bar.append(pile('deck',D.deck.length,backFor(m)),pile('side',D.side,thumb(sideCard(D),m)));
+  bar.append(el('div','res','<span>'+ico(m==='wax'?'kulc':m,20)+'<b>'+(m==='wax'?D.ash:D.res)+'</b>'+(m==='volt'?'<small>/'+D.max+'</small>':'')+'</span>'+(m==='wax'&&D.wax?'<span>'+ico('mum',20)+'<b>'+D.wax+'</b></span>':'')+'<small>'+resName(m)+'</small>'));
+  const cd=el('button','cndl','<span class="wk"><i style="height:'+Math.round(v.wick/D.tall*100)+'%"></i></span><span><b>'+v.wick+'</b><small>'+t('Shave','Pay kes')+'</small></span>');cd.dataset.a='shave';cd.disabled=!canShave(D)||G.busy;bar.append(cd);
+  const bell=el('button','bell',ico('bell',34));bell.dataset.a='bell';bell.disabled=G.busy;if(!G.busy&&!mustDraw(D)&&!D.hand.some(c=>canPlay(D,c)))bell.classList.add('go');bar.append(bell)}
 function fillSlot(d,w,i){const D=G.D,c=G.v.rows[w][i];d.innerHTML='';d.className='slot';
-  if(c){const can=faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{},hurt:w!=='q'&&G.hurt&&G.hurt[c.u],sh:c.sh},D.mode);d.appendChild(can);}
-  if(w==='me'&&D.boss){if(D.dark===i)d.classList.add('dark');if(D.lock===i)d.classList.add('lock')}if(w==='foe'&&D.dark===i)d.classList.add('dark');
-  if(w==='me'&&!G.busy){if(G.melts.includes(i))d.classList.add('melt');const sel=G.sel&&D.hand.find(q=>q.u===G.sel);if(sel&&lanesFor(sel).includes(i))d.classList.add('can');if(G.item!==null&&AIMED[D.items[G.item]]===2&&c)d.classList.add('can')}
+  if(c)d.append(w==='q'&&D.air==='sis'?backFor(D.mode):faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{},hurt:w!=='q'&&c.h<c.m,sh:c.sh,pale:c.e.pale},D.mode));
+  if(c&&c.fz)d.classList.add('cold');
+  if(D.boss){if(D.dark===i&&w!=='q')d.classList.add('dark');if(w==='me'){if(D.lock===i)d.classList.add('lock');if(D.aim===i)d.classList.add('aim');if(D.wet===i)d.classList.add('wet')}}
+  if(w==='me'&&!G.busy){if(G.melts.includes(i))d.classList.add('melt');const sel=G.sel&&D.hand.find(q=>q.u===G.sel);if(sel&&lanesFor(sel).includes(i))d.classList.add('can');else if(sel&&needMelt(sel)&&meltable(D.me[i]))d.classList.add('may');if(G.item!==null&&AIMED[D.items[G.item]]===2&&c)d.classList.add('can')}
   if(w==='foe'&&G.item!==null&&AIMED[D.items[G.item]]===1&&c&&!G.busy)d.classList.add('can')}
-function needMelt(c){const D=G.D,k=costOf(D,c);if(D.mode!=='wax'||!k.w)return 0;return Math.max(0,k.w-G.melts.reduce((a,i)=>a+(D.me[i]?waxOf(D.me[i]):0),0))}
+function needMelt(c){const D=G.D,k=costOf(D,c);if(D.mode!=='wax'||!k.w)return 0;return Math.max(0,k.w-D.wax-G.melts.reduce((a,i)=>a+(D.me[i]?waxOf(D.me[i]):0),0))}
 /** Lanes the chosen card may go to right now. */
 function lanesFor(c){const D=G.D;if(!canPlay(D,c))return[];const out=[];for(let i=0;i<4;i++){if(i===D.lock)continue;const occ=D.me[i];if(D.mode==='volt'){out.push(i);continue}if(!occ){if(!needMelt(c))out.push(i)}else if(D.mode==='wax'&&G.melts.includes(i)&&!has(occ,'dokuz')&&!needMelt(c))out.push(i)}return out}
-function drawScale(v){const s=$('scale');if(!s)return;let h='';for(let i=WIN;i>=1;i--)h+='<i class="'+(-v>=i?'foe':'')+'"></i>';h+='<i class="z"></i>';for(let i=1;i<=WIN;i++)h+='<i class="'+(v>=i?'me':'')+'"></i>';s.innerHTML=h}
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/** The steelyard: an iron beam with a sliding brass bob, and faint bobs where it would stand after my blows and after his. */
+function drawBeam(fresh){const b=$('beam');if(!b)return;const D=G.D,g=D.goal,v=clamp(G.v.scale,-g,g),X=n=>200+n*(184/g);
+  if(fresh||!b.firstChild){let s='<svg viewBox="0 0 400 44"><path d="M10 20H390" stroke="#17100a" stroke-width="13" stroke-linecap="round"/><path d="M10 20H390" stroke="#5d5a58" stroke-width="8" stroke-linecap="round"/><path d="M10 18H390" stroke="#a8a29a" stroke-width="1.6"/><path class="lead" d="" stroke-width="7" stroke-linecap="round"/>';for(let i=-g;i<=g;i++)s+='<path d="M'+X(i)+' '+(i%g?15:9)+'V'+(i%g?25:31)+'" stroke="'+(i===g?'#ffc850':i===-g?'#ff6a4a':'#17100a')+'" stroke-width="'+(i%g?1.6:4)+'"/>';
+    s+='<path d="M200 2V16" stroke="#d8b060" stroke-width="4"/><circle cx="200" cy="4" r="4" fill="none" stroke="#d8b060" stroke-width="2.4"/><g class="gh a"><path d="M0 26l8 5v9h-16v-9z"/></g><g class="gh b"><path d="M0 26l8 5v9h-16v-9z"/></g><g class="bob"><path d="M0 12V27" stroke="#17100a" stroke-width="5"/><path d="M-6 26H6L12 43H-12Z" fill="#e0ac48" stroke="#17100a" stroke-width="2"/><text y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#17100a"></text></g></svg>';b.innerHTML=s}
+  const q=c=>b.querySelector(c);q('.bob').style.transform='translateX('+X(v)+'px)';q('.bob text').textContent=Math.abs(G.v.scale);const L=q('.lead');L.setAttribute('d',v?'M200 20H'+X(v):'');L.setAttribute('stroke',v>0?'#ffc850':'#e8502e');
+  const f=!G.busy&&!D.over&&foresee(D);for(const[k,c]of[['a','.a'],['b','.b']]){const e=q(c);e.style.display=f&&f[k]!==G.v.scale&&!(k==='b'&&(D.air==='sis'||D.quiz||f.a>=g))?'':'none';if(f)e.style.transform='translateX('+X(clamp(f[k],-g,g))+'px)'}G.f=f}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*(M.fast?.4:1)));
 const slotEl=(w,i)=>document.querySelector('.slot[data-w="'+w+'"][data-i="'+i+'"]');
 function where(u){for(const w of['me','foe','q']){const i=G.v.rows[w].findIndex(c=>c&&c.u===u);if(i>=0)return[w,i]}return null}
+function pop(at,s,cls){if(!at)return;const r=at.getBoundingClientRect(),e=el('div','pop '+(cls||''),s);e.style.left=r.left+r.width/2+'px';e.style.top=r.top+r.height*.4+'px';document.body.append(e);setTimeout(()=>e.remove(),900)}
 /** Shows what the rules did, in order, on the picture of the table. */
-async function show(){const g=G,D=g.D,ev=D.ev.splice(0);g.hurt=g.hurt||{};const redraw=(w,i)=>{const d=slotEl(w,i);if(d)fillSlot(d,w,i)};
+async function show(){const g=G,D=g.D,ev=D.ev.splice(0);const redraw=(w,i)=>{const d=slotEl(w,i);if(d)fillSlot(d,w,i)};
   for(const e of ev){if(G!==g)return;const R=g.v.rows;
     switch(e.k){
-    case'land':{R[e.who][e.l]={...e.c};if(e.who==='foe'&&R.q[e.l]&&R.q[e.l].u===e.c.u){R.q[e.l]=null;redraw('q',e.l)}redraw(e.who,e.l);const c=slotEl(e.who,e.l)?.firstChild;if(c)c.animate([{transform:'translateY('+(e.who==='me'?40:-40)+'px) scale(1.15)',opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});SND.land();await sleep(170);break}
+    case'land':{R[e.who][e.l]={...e.c};if(e.who==='foe'&&R.q[e.l]&&R.q[e.l].u===e.c.u){R.q[e.l]=null;redraw('q',e.l)}redraw(e.who,e.l);const c=slotEl(e.who,e.l)?.firstChild;if(c)c.animate([{transform:'translateY('+(e.who==='me'?40:-40)+'px) scale(1.15)',opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});SND.land();if(e.who==='me'&&!M.cards[e.c.e.id])M.cards[e.c.e.id]=1;await sleep(170);break}
     case'queue':R.q[e.l]={...e.c};redraw('q',e.l);break;
     case'draw':SND.card();break;
-    case'move':{const c=R[e.who][e.a];R[e.who][e.a]=null;R[e.who][e.b]={...e.c};redraw(e.who,e.a);redraw(e.who,e.b);const el=slotEl(e.who,e.b)?.firstChild;if(el)el.animate([{transform:'translateX('+(e.a-e.b)*105+'%)'},{transform:'none'}],{duration:220});SND.card();await sleep(160);break}
-    case'strike':{const el=slotEl(e.who,e.i)?.firstChild;if(el){const dx=(e.j-e.i)*105,dy=e.who==='me'?-55:55;el.animate([{transform:'none'},{transform:'translate('+dx+'%,'+dy+'%) scale(1.08)',offset:.45},{transform:'none'}],{duration:330,easing:'ease-in-out'})}await sleep(150);if(!e.scale)SND.hit();await sleep(150);break}
-    case'hurt':{const w=e.who;if(R[w][e.l]&&R[w][e.l].u===e.u){R[w][e.l]={...R[w][e.l],h:e.c.h,sh:e.c.sh};g.hurt[e.u]=1;redraw(w,e.l);slotEl(w,e.l)?.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:160})}await sleep(110);break}
-    case'shell':{const p=where(e.u);if(p){R[p[0]][p[1]].sh=0;redraw(...p)}tone(1200,.2,'sine',.08);await sleep(150);break}
-    case'die':{const w=e.who,c=R[w][e.l];if(c&&c.u===e.u){const el=slotEl(w,e.l)?.firstChild;if(el&&!e.quiet){SND.die();el.animate([{opacity:1,transform:'none',filter:'none'},{opacity:0,transform:'translateY(20px) rotate(8deg) scale(.7)',filter:'sepia(1) brightness(.3)'}],{duration:300,fill:'forwards'});await sleep(280)}R[w][e.l]=null;redraw(w,e.l);if(w==='me'&&!e.melted&&Math.random()<.18)quip('die')}break}
-    case'melt':SND.melt();{const el=slotEl('me',e.l)?.firstChild;if(el)el.animate([{filter:'none'},{filter:'sepia(1) brightness(1.8) saturate(3)'},{filter:'none'}],{duration:280});await sleep(200)}break;
+    case'move':{const c=R[e.who][e.a];if(!e.turn||!c||c.u===e.c.u)R[e.who][e.a]=null;R[e.who][e.b]={...e.c};if(!e.turn){redraw(e.who,e.a);redraw(e.who,e.b);const x=slotEl(e.who,e.b)?.firstChild;if(x)x.animate([{transform:'translateX('+(e.a-e.b)*105+'%)'},{transform:'none'}],{duration:220});SND.card();await sleep(160)}break}
+    case'turned':g.v.rows={...R,...(({me,foe})=>({me,foe}))(viewState().rows)};for(const w of['me','foe'])for(let i=0;i<4;i++){redraw(w,i);slotEl(w,i)?.firstChild?.animate([{transform:'translateX(-100%)'},{transform:'none'}],{duration:320,easing:'ease-out'})}SND.latch();await sleep(320);break;
+    case'swap':R.me[e.a]={...e.m};R.foe[e.b]={...e.f};redraw('me',e.a);redraw('foe',e.b);SND.card();await sleep(300);break;
+    case'strike':{const x=slotEl(e.who,e.i)?.firstChild;if(x){const dx=(e.j-e.i)*105,dy=e.who==='me'?-55:55;x.animate([{transform:'none'},{transform:'translate('+dx+'%,'+dy+'%) scale(1.08)',offset:.45},{transform:'none'}],{duration:M.fast?170:330,easing:'ease-in-out'})}await sleep(150);if(!e.scale)SND.hit();await sleep(150);break}
+    case'hurt':{const w=e.who;if(R[w][e.l]&&R[w][e.l].u===e.u){R[w][e.l]={...R[w][e.l],h:e.c.h,sh:e.c.sh,m:Math.max(e.c.m,e.c.h+1)};redraw(w,e.l);const x=slotEl(w,e.l);pop(x,'-'+e.n,'bad');x?.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:160})}await sleep(110);break}
+    case'shell':{const p=where(e.u);if(p){R[p[0]][p[1]].sh=0;redraw(...p);pop(slotEl(...p),ico('kabuk',22))}tone(1200,.2,'sine',.08);await sleep(150);break}
+    case'bead':pop($('beam'),ico('boncuk',26));tone(1500,.5,'sine',.08,700);await sleep(300);break;
+    case'burn':{const x=slotEl(e.who,e.l);pop(x,ico('kor',24),'bad');SND.flame();await sleep(140);break}
+    case'shot':hiss(.2,2600,.3,200);pop(slotEl('me',e.l),ico('avci',26),'bad');await sleep(200);break;
+    case'frost':slotEl('foe',e.l)?.classList.add('cold');tone(1800,.4,'sine',.06,2600);await sleep(120);break;
+    case'die':{const w=e.who,c=R[w][e.l];if(c&&c.u===e.u){const x=slotEl(w,e.l)?.firstChild;if(x&&!e.quiet){SND.die();x.animate([{opacity:1,transform:'none',filter:'none'},{opacity:0,transform:'translateY(20px) rotate(8deg) scale(.7)',filter:'sepia(1) brightness(.3)'}],{duration:M.fast?140:300,fill:'forwards'});await sleep(280)}R[w][e.l]=null;redraw(w,e.l);if(w==='me'&&!e.melted&&Math.random()<.12&&!D.quiz)quip('die')}break}
+    case'melt':SND.melt();{const x=slotEl('me',e.l)?.firstChild;if(x)x.animate([{filter:'none'},{filter:'sepia(1) brightness(1.8) saturate(3)'},{filter:'none'}],{duration:280});await sleep(200)}break;
     case'over':{const p=where(e.u);if(p){R[p[0]][p[1]]=null;redraw(...p)}break}
-    case'scale':{const d=e.v-g.v.scale;g.v.scale=e.v;drawScale(e.v);if(d){SND.weigh(Math.abs(e.v));const s=$('scale');s?.animate([{transform:'scale(1.25)'},{transform:'none'}],{duration:250});host.mood=e.v>2?-1:e.v<-2?1:0;if(Math.abs(d)>=3)quip('big');await sleep(170)}break}
-    case'stat':case'heal':case'grow':{const p=where(e.c.u);if(p){R[p[0]][p[1]]={...e.c};redraw(...p);const el=slotEl(...p)?.firstChild;el?.animate([{filter:'brightness(2)'},{filter:'none'}],{duration:350})}await sleep(e.k==='grow'?260:90);break}
-    case'join':{const j=JOIN[e.j];hint('✦ '+j[2],2.2);tone(523,.5,'sine',.08);tone(784,.5,'sine',.07,0,.1);await sleep(250);break}
-    case'res':break;
-    case'rule':if(D.boss){hint(D.boss.rule,2.8);SND.speak();await sleep(600)}break;
-    case'dark':case'lock':for(let i=0;i<4;i++){redraw('me',i);redraw('foe',i)}await sleep(150);break;
+    case'scale':{const d=e.v-g.v.scale;g.v.scale=e.v;drawBeam();if(d){SND.weigh(Math.abs(e.v));pop($('beam'),(d>0?'+':'')+d,d>0?'good':'bad');SC.mood=e.v>3?-1:e.v<-3?1:0;if(Math.abs(d)>=4&&Math.random()<.5&&!D.quiz)quip('big');await sleep(190)}break}
+    case'stat':case'heal':case'grow':{const p=where(e.c.u);if(p){R[p[0]][p[1]]={...e.c};redraw(...p);slotEl(...p)?.firstChild?.animate([{filter:'brightness(2)'},{filter:'none'}],{duration:350})}await sleep(e.k==='grow'?260:90);break}
+    case'join':{const j=JOIN[e.j];if(where(e.u)?.[0]==='me'&&!M.joins[e.j]){M.joins[e.j]=1;toast('star',j[2])}else hint('<b>'+j[2]+'</b> '+j[3],2.2);pluck(7,0,.07);pluck(11,.1,.07);await sleep(250);break}
+    case'lit':g.v.lit=e.l;$('ray').style.setProperty('--at',e.l);document.querySelectorAll('.sk').forEach((s,i)=>s.classList.toggle('on',i===e.l));SND.flame();await sleep(e.wind?260:120);break;
+    case'shave':SND.knife();if(Math.random()<.25)quip('shave');break;
+    case'burnt':g.v.wick=e.v;SC.tall=e.v/D.tall;break;
+    case'out':SC.dark=1;$('ray').hidden=true;hiss(.8,700,.2,80);quip('dark');await sleep(700);break;
+    case'quake':hiss(.8,180,.4,50);$('board').animate([{transform:'translate(4px,3px)'},{transform:'translate(-5px,-2px)'},{transform:'translate(3px,-3px)'},{transform:'none'}],{duration:420});await sleep(300);break;
+    case'rule':if(D.boss){hint('<b>'+D.boss.n+'</b> '+D.boss.rule,2.8);SND.speak();await sleep(500)}break;
+    case'dark':case'lock':case'aim':case'wet':for(let i=0;i<4;i++){redraw('me',i);redraw('foe',i)}await sleep(150);break;
     case'black':hint(t('One of your cards is blacked out.','Kartlarından biri karalandı.'),2);break;
+    case'post':hint(e.back?t('A letter for you: one of your cards, 1 stronger.','Sana mektup var: kartlarından biri, 1 güçlü.'):t('He has taken one of your cards. It will be back.','Kartlarından birini aldı. Geri gelecek.'),2.4);SND.card();await sleep(300);break;
     case'press':if(e.on){const d=slotEl('me',e.l);d?.animate([{transform:'scaleY(.8)'},{transform:'none'}],{duration:220});SND.latch();await sleep(200)}break;
-    case'tired':hint(t('No cards left. His pan grows heavier.','Kart kalmadı. Onun kefesi ağırlaşıyor.'),2.4);await sleep(500);break;
-    case'phase':host.dead=1;SND.bell();hint(t('The host is not finished.','Daha bitmedi.'),2.4);await sleep(700);host.dead=0;break;
-    case'mode':host.mode=e.m;await sleep(500);break;
-    case'foe':await sleep(120);break;
-    case'item':case'miss':case'end':case'you':case'over_':break}}
-  if(G!==g)return;g.hurt={};g.v=viewState();render()}
-async function act(f){const g=G;if(!g||g.busy)return;g.busy=true;$('info').hidden=true;g.D.ev=g.D.ev||[];f();render();g.busy=true;await show();if(G!==g)return;g.busy=false;g.v=viewState();render();if(g.D.over)finish()}
+    case'tired':hint(t('No cards left. The beam leans to him.','Kart kalmadı. Kantar ona yatıyor.'),2.4);await sleep(500);break;
+    case'phase':SND.bell();hint(t('He puts on the face again. Not finished.','Yüzü yeniden takıyor. Daha bitmedi.'),2.4);await sleep(800);break;
+    case'mode':SC.mode=e.m;await sleep(500);break;
+    case'foe':await sleep(120);break}}
+  if(G!==g)return;g.v=viewState();render()}
+async function act(f){const g=G;if(!g||g.busy)return;g.busy=true;$('info').hidden=true;g.D.ev=g.D.ev||[];f();render();await show();if(G!==g)return;g.busy=false;g.v=viewState();render();if(g.D.over)finish();else{keepDuel();whisper()}}
+/** One's own talking cards look at the table too. */
+function whisper(){const D=G.D;if(D.quiz||G.lastSay===D.turn)return;for(let i=0;i<WHISPER.length;i++){const[who,when,words]=WHISPER[i];if(G.said[i]||!RUN().deck.some(e=>e.id===who))continue;let ok=false;try{ok=when(D,G.f)}catch(e){}if(!ok)continue;G.said[i]=1;G.lastSay=D.turn;const f=FACE[whoIs[who]];hint('<b>'+f[1]+'</b> '+(typeof words==='function'?words(D):words),3.6);pluck(10,0,.05);return}}
+function ring(){const D=G.D;if(D.quiz){SND.bell();act(()=>{ringTable(D)});return}if(mustDraw(D)){hint(t('Draw first: the deck, or ','Önce çek: deste ya da ')+CARD[SIDE[D.mode]][0]+'.',2);return}G.sel=G.item=null;G.melts=[];SND.bell();act(()=>endTurn(D))}
+function pickHand(u){const D=G.D,c=D.hand.find(q=>q.u===u);if(!c)return;SND.card();G.item=null;G.melts=[];if(G.sel===u){G.sel=null;$('info').hidden=true}else{G.sel=u;info(c.e,c);clearTimeout(G.it);G.it=setTimeout(()=>$('info').hidden=true,3000);if(mustDraw(D))hint(t('Draw first.','Önce çek.'),1.6);else if(!canPlay(D,c))hint(c.black?t('It is blacked out.','Karalanmış.'):t('Not enough yet.','Henüz yetmiyor.'),1.6)}render()}
+function tapSlot(w,i){const D=G.D;
+  if(G.item!==null){const k=D.items[G.item];if(AIMED[k]===1&&w==='foe'&&D.foe[i]||AIMED[k]===2&&w==='me'&&D.me[i]){const it=G.item;G.item=null;if(k==='yular'&&!sides(D,i).some(j=>!D.foe[j])){hint(t('No empty lane beside it.','Yanında boş yol yok.'),1.6);render();return}act(()=>use(D,it,i))}return}
+  const c=G.sel&&D.hand.find(q=>q.u===G.sel);
+  if(c&&w==='me'&&!mustDraw(D)){if(lanesFor(c).includes(i)){const u=c.u,m=G.melts.slice();act(()=>{if(play(D,u,i,m)){G.sel=null;G.melts=[]}});return}
+    if(D.mode==='wax'&&costOf(D,c).w&&meltable(D.me[i])&&canPlay(D,c)){const k=G.melts.indexOf(i);if(k>=0)G.melts.splice(k,1);else if(needMelt(c))G.melts.push(i);SND.tap();render();return}}
+  const card=G.v.rows[w][i];if(card&&!(w==='q'&&D.air==='sis'))info(card.e,card)}
 ui.addEventListener('click',e=>{wake();const b=e.target.closest('button'),slot=e.target.closest('.slot');if(b&&b.dataset.a==='menu'){menu();return}
-  if(!G)return;const D=G.D;
-  if(b&&b.dataset.a==='help'){const el=$('info');el.innerHTML='<h3>'+t('At the table','Masada')+'</h3><p>'+(D.mode==='wax'?t('Cards cost wax: mark your own cards to melt them. Some cost ash, left by cards that fell.','Kartların bedeli balmumu: kendi kartlarını işaretleyip eritirsin. Bazıları düşen kartlardan kalan külü ister.'):D.mode==='volt'?t('Power fills and grows each turn. A card may be laid over another.','Akım her tur dolar ve artar. Kartın üstüne kart konabilir.'):t('Two ink a turn. The press walks your lanes and copies what it finds.','Her tur iki mürekkep. Baskı makinesi yollarında gezip bulduğunu basar.'))+'</p><p>'+t('A blow into an empty lane lands on the scale. Seven wins. Hold a card to read it.','Boş yola vuran teraziye gider. Yedi olan kazanır. Kartı okumak için basılı tut.')+'</p>';el.hidden=false;return}
-  if(G.busy)return;
-  if(b&&b.dataset.a){const a=b.dataset.a;if(a==='deck'||a==='side'){act(()=>{draw(D,a==='side')});return}
-    if(a==='bell'){if(mustDraw(D)){hint(t('Draw first: the deck, or ','Önce çek: deste ya da ')+CARD[SIDE[D.mode]][0]+'.',2);return}G.sel=G.item=null;G.melts=[];SND.bell();act(()=>endTurn(D));return}}
-  if(b&&b.dataset.it!=null){const i=+b.dataset.it,k=D.items[i];hint(ITEM[k][0],2.4);if(!AIMED[k]){act(()=>use(D,i));G.item=null;return}G.item=G.item===i?null:i;G.sel=null;G.melts=[];render();return}
-  if(b&&b.dataset.u){const u=+b.dataset.u,c=D.hand.find(q=>q.u===u);if(!c)return;SND.card();G.item=null;G.melts=[];if(G.sel===u){G.sel=null;$('info').hidden=true}else{G.sel=u;info(c.e,c);setTimeout(()=>$('info').hidden=true,2600);if(mustDraw(D))hint(t('Draw first.','Önce çek.'),1.6);else if(!canPlay(D,c))hint(c.black?t('It is blacked out.','Karalanmış.'):t('Not enough yet.','Henüz yetmiyor.'),1.6)}render();return}
-  if(slot){const w=slot.dataset.w,i=+slot.dataset.i;
-    if(G.item!==null){const k=D.items[G.item];if(AIMED[k]===1&&w==='foe'&&D.foe[i]||AIMED[k]===2&&w==='me'&&D.me[i]){const it=G.item;G.item=null;act(()=>use(D,it,i))}return}
-    const c=G.sel&&D.hand.find(q=>q.u===G.sel);
-    if(c&&w==='me'&&!mustDraw(D)){if(lanesFor(c).includes(i)){const u=c.u,m=G.melts.slice();act(()=>{if(play(D,u,i,m)){G.sel=null;G.melts=[]}});return}
-      if(D.mode==='wax'&&costOf(D,c).w&&meltable(D.me[i])&&canPlay(D,c)){const k=G.melts.indexOf(i);if(k>=0)G.melts.splice(k,1);else if(needMelt(c))G.melts.push(i);SND.tap();render();return}}
-    const card=G.v.rows[w][i];if(card)info(card.e,card)}});
-let holdT=0;ui.addEventListener('pointerdown',e=>{const b=e.target.closest('#hand button');if(!b||!G)return;holdT=setTimeout(()=>{const c=G.D.hand.find(q=>q.u===+b.dataset.u);if(c)info(c.e,c)},450)});addEventListener('pointerup',()=>clearTimeout(holdT));addEventListener('pointercancel',()=>clearTimeout(holdT));
+  if(!G)return;if(G.dragged){G.dragged=false;return}const D=G.D;
+  if(b&&b.dataset.a==='help'){tableHelp();return}
+  if(b&&b.dataset.a==='air'){hint('<b>'+AIR[D.air][0]+'</b> '+AIR[D.air][1],3.4);return}
+  if(b&&b.dataset.a==='rule'){hint('<b>'+D.boss.n+'</b> '+D.boss.rule,4);return}
+  if(b&&b.dataset.ch){hint('<b>'+CHARM[b.dataset.ch][0]+'</b> '+CHARM[b.dataset.ch][1],3);return}
+  if(G.busy||D.over)return;
+  if(b&&b.dataset.lit!==undefined){const l=+b.dataset.lit;if(l===D.lit)return;if(D.moved){hint(t('The candle has moved this turn.','Mum bu tur yer değiştirdi.'),1.6);return}act(()=>shine(D,l));return}
+  if(b&&b.dataset.a){const a=b.dataset.a;if(a==='deck'||a==='side')act(()=>{draw(D,a==='side')});else if(a==='bell')ring();else if(a==='shave')act(()=>shave(D));return}
+  if(b&&b.dataset.it!=null){const i=+b.dataset.it,k=D.items[i];hint(ITEM[k][0],2.6);G.sel=null;G.melts=[];if(!AIMED[k]){if(G.item===i){G.item=null;act(()=>use(D,i))}else{G.item=i;render()}return}G.item=G.item===i?null:i;render();return}
+  if(b&&b.dataset.u){pickHand(+b.dataset.u);return}
+  if(slot)tapSlot(slot.dataset.w,+slot.dataset.i)});
+// a card can also be carried to its lane
+let drag=null;
+ui.addEventListener('pointerdown',e=>{const b=e.target.closest('#hand button');if(!b||!G||G.busy)return;const u=+b.dataset.u;drag={u,x:e.clientX,y:e.clientY,b,on:false};drag.t=setTimeout(()=>{const c=G&&G.D.hand.find(q=>q.u===u);if(c&&drag&&!drag.on)info(c.e,c)},450)});
+addEventListener('pointermove',e=>{SC.look=clamp((e.clientX/innerWidth-.5)*2,-1,1);if(!drag||!G)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.on){if(dy<-16&&Math.abs(dy)>Math.abs(dx)*.8){const D=G.D,c=D.hand.find(q=>q.u===drag.u);clearTimeout(drag.t);if(!c||mustDraw(D)||!canPlay(D,c)){drag=null;return}drag.on=true;if(G.sel!==drag.u){G.sel=drag.u;G.melts=[]}$('info').hidden=true;render();drag.g=faceFor(c.e,{p:c.p,h:c.h,s:c.s,cost:{}},D.mode);drag.g.className='ghost';document.body.append(drag.g)}else return}drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px'},{passive:true});
+const dropCard=e=>{if(!drag)return;clearTimeout(drag.t);const d=drag;drag=null;if(!d.on)return;d.g.remove();if(!G||G.busy)return;G.dragged=e.pointerType==='mouse';const x=document.elementFromPoint(e.clientX,e.clientY),s=x&&x.closest('.slot');if(!s||s.dataset.w!=='me')return;const i=+s.dataset.i,D=G.D,c=D.hand.find(q=>q.u===d.u);if(!c)return;
+  // what must be melted is chosen by itself when there is only one way
+  if(needMelt(c)&&!G.melts.length){const ix=[0,1,2,3].filter(j=>meltable(D.me[j])),sets=[];for(let m=1;m<1<<ix.length;m++){const q=ix.filter((_,j)=>m>>j&1),w=q.reduce((a,j)=>a+waxOf(D.me[j]),D.wax),n=costOf(D,c).w;if(w>=n&&!q.some(j=>w-waxOf(D.me[j])>=n)&&(!D.me[i]||q.includes(i)&&!has(D.me[i],'dokuz')))sets.push(q)}if(sets.length===1)G.melts=sets[0]}
+  if(lanesFor(c).includes(i))tapSlot('me',i);else{render();hint(needMelt(c)?t('Mark what to melt for it.','Bedeli için eriteceklerini işaretle.'):t('Not there.','Oraya olmaz.'),1.8)}};
+addEventListener('pointerup',dropCard);addEventListener('pointercancel',e=>{if(drag){clearTimeout(drag.t);drag.g&&drag.g.remove();drag=null}});
+function tableHelp(){const m=G.D.mode;panel(sheet(t('At the table','Masada'),'<div class="help">'+[
+  [m==='wax'?'mum':m,m==='wax'?t('Cards cost wax: mark your own cards to melt them. Some cost ash, left by cards that fell.','Kartların bedeli balmumu: kendi kartlarını işaretleyip eritirsin. Bazıları düşen kartlardan kalan külü ister.'):m==='volt'?t('Power fills and grows each turn. A card may be plugged in over another. The first lane is wired to the last.','Akım her tur dolar ve artar. Kartın üstüne kart takılabilir. İlk yol son yola bağlıdır.'):t('Two ink a turn. The press walks your lanes and copies what it finds.','Her tur iki mürekkep. Baskı makinesi yollarında gezip bulduğunu basar.')],
+  ['flame',t('The candle lights one lane: your card there is 1 stronger. Move it once a turn with the row of small flames.','Mum bir yolu aydınlatır: oradaki kartın 1 güçlenir. Küçük alev sırasıyla her tur bir kez kaydırırsın.')],
+  ['fitil',t('Shaving takes 3 notches off the candle and gives 1 wax, power or ink. It also burns 1 notch a turn. When it is out, his cards are 1 stronger.','Pay kesmek mumdan 3 çentik alır, 1 balmumu, akım ya da mürekkep verir. Mum her tur 1 çentik de kendi erir. Bitince onun kartları 1 güçlenir.')],
+  ['dirhem',t('A blow into an empty lane goes to the beam. Tip it to the end on your side. The faint weights show where it will stand after your blows, and after his.','Boş yola inen vuruş kantara gider. Kendi ucuna devir. Soluk ağırlıklar, senin ve onun vuruşlarından sonra nerede duracağını gösterir.')]].map(([k,s])=>'<p>'+ico(k,26)+'<span>'+s+'</span></p>').join('')+'</div>',btn('ok',t('Close','Kapat'),1)),{ok:shut})}
 
 // ---------------------------------------------------------------- what comes after a game
-function finish(){const D=G.D,R=M.run,node=G.node,won=D.over===1;R.items=D.items;R.n++;
-  if(!won){SND.lose();R.wax--;host.mood=1;save();
-    if(R.wax<=0||node.k==='boss'&&R.wax<=1){setTimeout(death,900);return}
-    setTimeout(()=>panel('<div class="card p"><h2>'+t('Your flame gutters','Alevin titredi')+'</h2><p>'+'🕯'.repeat(R.wax)+'</p><p>'+t('One share of the candle is gone.','Mum payından biri gitti.')+'</p><div class="row"><button class="btn go" data-k="ok">'+t('Sit again','Yeniden otur')+'</button></div></div>',{ok:()=>{G=null;shut();backToWalk()}}),700);return}
-  SND.win();quip('win');R.coins+=D.coins+(node.k==='hard'?3:node.k==='boss'?5:2);R.won++;M.wins++;const boss=node.k==='boss';save();
-  setTimeout(()=>{G=null;host.mask=null;host.mood=0;
-    pickCard(boss||node.k==='hard',()=>{if(boss)bossDown();else{advance();backToWalk()}})},900)}
-function pickCard(rare,then){const R=M.run,l=offer(R,3,rare?1:0,M.mine);R.offered=l;save();
-  panel('<div class="card p"><h2>'+(rare?t('A card from the tales','Masallardan bir kart'):t('Take one','Birini al'))+'</h2><div class="cards"></div><div class="row"><button class="btn" data-k="no">'+t('Take none (+2 coins)','Alma (+2 akçe)')+'</button></div></div>',{no:()=>{R.coins+=2;save();shut();then()}});
+function finish(){const D=G.D;if(D.quiz)return puzzleDone();const R=RUN(),node=G.node,won=D.over===1,boss=node.k==='boss';R.items=D.items;R.n++;delete R.duel;const lines=[];
+  const known=fame(R,D);for(const e of known){lines.push(['star',nameOf(e)+t(': its name is known now.',': artık adı biliniyor.')]);M.fame=Math.max(M.fame,e.r)}
+  for(const e of partWays(R))lines.push(['han',nameOf(e)+t(' goes home.',' evine dönüyor.')]);
+  if(!won){SND.lose();R.wax--;SC.mood=1;R.bet=null;save();
+    if(R.wax<=0){setTimeout(R.mode?()=>runOver(false):death,900);return}
+    lines.unshift(['flame',t('One share of the candle is gone.','Mum payından biri gitti.')]);setTimeout(()=>panel(sheet(t('Your flame gutters','Alevin titredi'),'<p class="lights big">'+ico('flame',34).repeat(R.wax)+'</p>'+listOf(lines),btn('ok',t('Sit again','Yeniden otur'),1)),{ok:()=>{G=null;shut();backToWalk()}}),700);return}
+  SND.win();quip('win');const c=D.coins+(node.k==='hard'?3:boss?5:2)+(R.charms.includes('kese')?2:0);R.coins+=c;R.won++;M.wins++;M.top=Math.max(M.top,D.scale-D.goal);lines.unshift(['coin',c+t(' coins',' akçe')]);
+  if(D.boss)M.beat[D.boss.id]=1;
+  if(R.bet){const b=BET[R.bet],ok=b[1](D);if(ok)R.coins+=BETOUT;lines.push([ok?'ok':'no',b[0]+(ok?' +'+BETOUT+' ₵':'')]);R.bet=null}
+  if(R.vow){const v=VOW[R.vow.k];R.vow.n+=v[2](D);if(R.vow.n>=v[1]){R.vow=null;R.coins+=3;M.vows++;R.owed=(R.owed||0)+1;lines.push(['adak',t('Vow kept: a charm and 3 coins.','Adak tutuldu: bir tılsım ve 3 akçe.')])}else lines.push(['adak',v[0]+' '+Math.min(R.vow.n,v[1])+'/'+v[1]])}
+  advance();if(boss)R.bossdown=1;save();
+  const next=()=>{G=null;SC.mask=null;SC.mood=0;const after=()=>{if(R.owed){R.owed--;save();return pickCharm(after)}if(boss){R.bossdown=0;pickCharm(bossDown)}else backToWalk()};
+    if(node.k==='hard')panel(sheet(t('Your due','Hakkın'),'',btn('c',ico('pick',28)+'<br>'+t('A card from the tales','Masallardan bir kart'))+btn('t',ico('kese',28)+'<br>'+t('A charm','Bir tılsım'))),{c:()=>pickCard(true,after),t:()=>pickCharm(after)});else pickCard(boss||node.twice,after)};
+  setTimeout(()=>panel(sheet(t('The beam is yours','Kantar senin'),listOf(lines),btn('ok',t('Go on','Devam'),1)),{ok:next}),900);badges()}
+const listOf=l=>'<div class="lines">'+l.map(([k,s])=>'<p>'+ico(k,20)+'<span>'+s+'</span></p>').join('')+'</div>';
+function pickCard(rare,then){const R=RUN(),l=offer(R,3,rare?1:0,R.mode?[]:M.mine);save();
+  panel(sheet(rare?t('A card from the tales','Masallardan bir kart'):t('Take one','Birini al'),'<div class="cards"></div>',btn('no',t('Take none (+2 coins)','Alma (+2 akçe)'))),{no:()=>{R.coins+=2;save();shut();then()}});
   cardRow(veil.querySelector('.cards'),l,e=>{R.deck.push(e);SND.card();save();shut();then()})}
 /** Cards to choose from: one tap shows, the second takes. */
-function cardRow(el,list,pick,label){let sel=-1;list.forEach((e,i)=>{const b=document.createElement('button');b.appendChild(thumb(e,modeOf(M.run)));if(label){const s=document.createElement('small');s.textContent=label(e,i);b.appendChild(s)}b.onclick=()=>{wake();if(sel===i){$('info').hidden=true;pick(e,i);return}sel=i;SND.tap();[...el.children].forEach((c,j)=>c.classList.toggle('on',j===i));info(e)};el.appendChild(b)})}
+function cardRow(box,list,pick,label){let sel=-1;const mode=modeOf(RUN()||{act:0});list.forEach((e,i)=>{const b=el('button');b.append(thumb(e,mode));if(label)b.append(el('small','',label(e,i)));b.onclick=()=>{wake();if(sel===i){$('info').hidden=true;pick(e,i);return}sel=i;SND.tap();[...box.children].forEach((c,j)=>c.classList.toggle('on',j===i));info(e)};box.append(b)})}
+const charmRow=(l,label)=>'<div class="charms">'+l.map((k,i)=>'<button data-k="c" data-v="'+i+'"><span class="tk" data-t="'+k+'"></span><span><b>'+CHARM[k][0]+'</b>'+CHARM[k][1]+(label?'<em>'+label+'</em>':'')+'</span></button>').join('')+'</div>';
+const dressTokens=()=>{for(const s of veil.querySelectorAll('.tk'))s.append(tokenFor(s.dataset.t,modeOf(RUN()||{act:0})))};
+const MAXCHARM=6;
+function pickCharm(then){const R=RUN();if(R.charms.length>=MAXCHARM){R.coins+=4;save();note(t('Charms','Tılsımlar'),t('The edge of the table is full. 4 coins instead.','Masanın kenarı dolu. Yerine 4 akçe.'),then);return}
+  const l=charmOffer(R);if(!l.length){then();return}panel(sheet(t('Hang one from the table','Birini masaya as'),charmRow(l),btn('no',t('None (+3 coins)','Hiçbiri (+3 akçe)'))),{no:()=>{R.coins+=3;save();shut();then()},c:i=>{R.charms.push(l[+i]);SND.win();save();shut();then()}});dressTokens()}
 /** The node under one's feet is done. */
-function advance(){const R=M.run;R.pending=null;save()}
-function bossDown(){const R=M.run;R.pending=null;R.wax=Math.min(3,R.wax+1);
-  if(R.endless){R.endless++;R.reg=(R.reg+1)%3;region(R);save();talk([['h','Another path, then. They only get longer.','Bir yol daha. Gittikçe uzuyorlar.']],backToWalk);return}
-  if(R.reg<2){R.reg++;region(R);save();talk([['h',['The first path is behind you. The second is not so kind.','Two down. Sit closer to the light.'][R.reg-1],['İlk yol arkanda. İkincisi bu kadar insaflı değil.','İki yol bitti. Işığa yaklaş.'][R.reg-1]]],backToWalk);return}
-  const a=R.act;if(a<2){M.act=Math.max(M.act,a+1);M.run=newRun(a+1,M.seed+M.wins*13,M);save();talk(a?STORY.act2:STORY.act1,backToWalk);host.mode=MODES[a+1];return}
-  M.end=1;M.run=null;save();talk(STORY.end,()=>panel('<div class="card p"><h1>'+t('The End','Son')+'</h1><p>'+t('The table is still there if you want it: an endless path is open.','Masa yine de orada: sonsuz yol açıldı.')+'</p><div class="row"><button class="btn go" data-k="t">'+t('Menu','Menü')+'</button></div></div>',{t:title}))}
-// ---------------------------------------------------------------- death, and the card one leaves behind
-function death(){const R=M.run,deck=R.deck.filter(e=>!['cira','bit','harf'].includes(e.id));M.deaths++;G=null;host.mask=null;host.mood=1;save();
-  const pool=()=>{const r=Rng(Date.now()%1e6);return r.mix(deck).slice(0,3)};const got={};
-  const step=n=>{const titles=[t('Whose strength?','Kimin gücü?'),t('Whose life?','Kimin canı?'),t('Whose seals?','Kimin mühürleri?')];if(n>=3)return drawOwn(got);
-    panel('<div class="card p"><h2>'+titles[n]+'</h2><div class="cards"></div></div>');const l=pool();cardRow(veil.querySelector('.cards'),l,e=>{got[n]=facts(e);if(n===2)got.cost=facts(e);step(n+1)})};
-  talk([['h','Your candle is out. Do not look like that. Nobody leaves empty handed.','Mumun söndü. Öyle bakma. Kimse eli boş gitmez.'],['h','Before you go, you will make me a card.','Gitmeden bana bir kart yapacaksın.']],()=>step(0))}
+function advance(){const R=RUN();R.pending=null;save()}
+function bossDown(){const R=RUN();R.wax=Math.min(3,R.wax+1);save();badges();
+  if(R.mode==='day')return runOver(true);
+  if(R.rush){const n=R.map.slice(0,R.at[0]+1).filter(r=>r[0].k==='boss').length;M.rush=Math.max(M.rush,n);save();badges();if(R.at[0]>=R.map.length-1)return runOver(true);backToWalk();return}
+  const pg=Math.random()<.7||M.pages.length<3?addPage():-1,go=f=>pg>=0?readPage(pg,f):f();
+  if(R.endless){R.endless++;M.far=Math.max(M.far,R.endless);R.act=(R.act+1)%3;R.reg=(R.reg+1)%3;region(R);save();badges();go(()=>talk([['h','Another path, then. They only get longer.','Bir yol daha. Gittikçe uzuyorlar.']],backToWalk));return}
+  if(R.reg<2){R.reg++;R.vow=null;region(R);save();SC.mode=modeOf(R);look('room');go(()=>talk(heard(BETWEEN[R.act][R.reg-1],M.friends),backToWalk));return}
+  const a=R.act;if(a<2){M.act=Math.max(M.act,a+1);const c=R.charms.slice(0,2),bag=R.bag,heat=R.heat;const N=newRun(a+1,M.seed+M.wins*13,M,0,{heat,bag:'yolcu'});N.charms=[...new Set([...N.charms,...c])];N.bag=bag;setRun(N);save();badges();SC.mode=MODES[a+1];look('room');go(()=>talk(a?STORY.act2:STORY.act1,backToWalk));return}
+  const home=R.deck.some(e=>e.id==='akguve');M.end=Math.max(M.end,home?2:1);M.heat=Math.max(M.heat,Math.min(8,R.heat+1));setRun(null);save();badges();look('room');
+  talk(home?STORY.home:STORY.end,()=>panel(sheet('','<h1>'+cutWords(home?t('Morning','Gün Ağardı'):t('The End','Son'),30)+'</h1><p>'+(home?t('The candle in the window is still lit. Now it is only a candle.','Penceredeki mum hâlâ yanıyor. Artık yalnızca bir mum.'):t('The table is still there. Somewhere a white moth is looking for the way in.','Sofra yerinde duruyor. Bir yerlerde beyaz bir güve içeri girecek yolu arıyor.'))+'</p>'+listOf([['flame',t('Wick ','Fitil ')+M.heat+': '+HEAT[M.heat]],['start',t('The endless path is open','Sonsuz yol açıldı')],['boss',t('The long evening is open','Uzun Gece açıldı')]]),btn('t',t('Menu','Menü'),1)),{t:title}))}
+/** The end of a day's table or of the long evening. */
+function runOver(won){const R=RUN();G=null;SC.mask=null;const pts=R.won*10+R.coins+R.wax*15+(won?50:0),day=R.mode==='day';if(day){const b=M.day[R.key]||0;M.day={[R.key]:Math.max(b,pts),best:Math.max(M.day.best||0,pts)}}setRun(null);save();badges();look('room');
+  panel(sheet(won?t('Well played','Güzel oynadın'):t('Your candle is out','Mumun söndü'),'<p class="huge">'+pts+'</p>'+listOf([['duel',R.won+t(' games won',' oyun kazandın')],['coin',R.coins+t(' coins',' akçe')],['star',t('Best ','En iyi ')+(day?M.day.best:M.rush+'/15')]]),btn('t',t('Menu','Menü'),1)),{t:title})}
+
+// ---------------------------------------------------------------- the candle goes out: one leaves a likeness behind
+function death(){const R=RUN();M.deaths++;G=null;SC.mask=null;SC.mood=1;save();badges();look('room');
+  const all=[...new Set(R.deck.flatMap(e=>facts(e).s))].filter(s=>SEAL[s][0]>0),seals=Rng(R.rs).mix(all.length?all:['kabuk','isik','kosucu']).slice(0,3),up=Math.min(2,R.won/5|0),got={};
+  const build=()=>{const forms=[[2+(up>1?1:0),1+up,1,t('Light on your feet','Hafif adımlı')],[2+(up>0?1:0),3+up,2,t('Steady','Dengeli')],[3+up,5,3,t('Slow and heavy','Ağır ve sağlam')]];panel(sheet(t('How did you walk?','Nasıl yürüdün?'),'<p>'+t('Strength, life, and what it costs.','Güç, can ve bedeli.')+'</p>',forms.map((f,i)=>btn('f','<b>'+f[0]+' / '+f[1]+'</b> '+ico('mum',16).repeat(f[2])+'<small>'+f[3]+'</small>',0,'data-v="'+i+'"')).join('')),{f:i=>{got.f=forms[+i].slice(0,3);soul()}})};
+  const soul=()=>panel(sheet(t('What did you learn on the way?','Yolda ne öğrendin?'),'<div class="charms">'+seals.map((s,i)=>'<button data-k="s" data-v="'+i+'"><span class="mk">'+ico(s,30)+'</span><span><b>'+SEAL[s][1]+'</b>'+SEAL[s][2]+'</span></button>').join('')+'</div>'),{s:i=>{got.s=seals[+i];drawOwn(got)}});
+  talk([['h','Your candle is out. Do not look like that. The bench by the hearth is free.','Mumun söndü. Öyle bakma. Ocağın yanındaki sedir boş.'],['h','Before you sleep, make me a likeness of yourself. I like to remember my guests.','Uyumadan bana bir suretini yap. Konuklarımı hatırlamayı severim.']],build)}
 function drawOwn(got){const strokes=[];let cur=null;
-  panel('<div class="card p"><h2>'+t('Draw it, and name it','Çiz ve adını koy')+'</h2><canvas id="draw" width="300" height="300"></canvas><p><input id="nm" maxlength="14" style="font:18px Georgia;padding:6px 10px;border-radius:8px;border:1px solid #8a6a3a;background:#20160c;color:#eadcc0;text-align:center" value="'+t('Stranger','Yabancı')+'"></p><div class="row"><button class="btn" data-k="clr">'+t('Wipe','Sil')+'</button><button class="btn go" data-k="ok">'+t('Leave it on the table','Masaya bırak')+'</button></div></div>',{
-    clr:()=>{strokes.length=0;paint()},ok:()=>{const nm=($('nm').value||t('Stranger','Yabancı')).slice(0,14);const p=got[0].p,h=got[1].h,s=got[2].s.slice(0,3),w=got.cost.w||1,a=got.cost.a;
-      const e={id:'yolcu',n:nm,f:[p,h,w,a],s,dr:strokes.length?strokes:null};if(!e.dr)delete e.dr;M.mine.push(e);M.mine=M.mine.slice(-4);const act=M.run.act,endless=M.run.endless;M.run=newRun(act,M.seed+M.deaths*101,M,endless?1:0);save();shut();backToWalk()}});
+  panel(sheet(t('Draw it, and name it','Çiz ve adını koy'),'<canvas id="draw" width="300" height="300"></canvas><p><input id="nm" maxlength="14" value="'+t('Stranger','Yabancı')+'"></p>',btn('clr',t('Wipe','Sil'))+btn('ok',t('Leave it on the table','Masaya bırak'),1)),{
+    clr:()=>{strokes.length=0;paint()},ok:()=>{const nm=($('nm').value||t('Stranger','Yabancı')).replace(/[<>&"]/g,'').slice(0,14);const e={id:'yolcu',n:nm,f:[...got.f,0],s:[got.s],dr:strokes.length?strokes:null};if(!e.dr)delete e.dr;M.mine.push(e);M.mine=M.mine.slice(-4);const R=RUN(),act=R.act,endless=R.endless;setRun(newRun(act,M.seed+M.deaths*101,M,endless?1:0,{bag:R.bag,heat:R.heat}));save();badges();shut();backToWalk()}});
   const c=$('draw'),g=c.getContext('2d'),paint=()=>{g.clearRect(0,0,300,300);g.strokeStyle='#1b1410';g.lineWidth=6;g.lineCap=g.lineJoin='round';for(const s of strokes){g.beginPath();g.moveTo(s[0]*3,s[1]*3);for(let i=2;i<s.length;i+=2)g.lineTo(s[i]*3,s[i+1]*3);if(s.length<4)g.lineTo(s[0]*3+1,s[1]*3+1);g.stroke()}};
   const at=e=>{const r=c.getBoundingClientRect();return[Math.round(clamp((e.clientX-r.left)/r.width*100,2,98)),Math.round(clamp((e.clientY-r.top)/r.height*100,2,98))]};
   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cur=at(e);strokes.push(cur);paint()};c.onpointermove=e=>{if(!cur)return;const[x,y]=at(e);if(Math.hypot(x-cur[cur.length-2],y-cur[cur.length-1])>2&&cur.length<120){cur.push(x,y);paint()}};c.onpointerup=c.onpointercancel=()=>cur=null}
-
-// ---------------------------------------------------------------- the walk
-const NODE_ICON={start:'⌂',duel:'⚔',hard:'☠',boss:'👁',pick:'❖',ocak:'♨',muhur:'✪',terzi:'✂',cerci:'₵',kuyu:'◎',heybe:'✚',bilmece:'?',fal:'☾'};
-function backToWalk(){G=null;shut();const R=M.run;if(!R){title();return}host.mode=modeOf(R);host.mask=null;host.mood=0;
-  const rows=R.map,[ar,ai]=R.at,H=rows.length*88+60,pos=(r,i)=>[30+rows[r][i].x*340,H-50-rows[r][i].y*88];
-  let lines='',nodes='';rows.forEach((row,r)=>row.forEach((p,i)=>{const[x,y]=pos(r,i);for(const j of p.to){const[a,b]=pos(r+1,j),walked=R.st.some((s,k)=>s[0]===r&&s[1]===i&&R.st[k+1]&&R.st[k+1][1]===j);lines+='<path d="M'+x+' '+y+' Q'+(x+a)/2+' '+((y+b)/2+10)+' '+a+' '+b+'" fill="none" stroke="'+(walked?'#e8b860':'#8a6a44')+'" stroke-width="'+(walked?3.5:2)+'" stroke-dasharray="'+(walked?'':'3 7')+'"/>'}
-    const can=!R.pending&&r===ar+1&&rows[ar][ai].to.includes(i),here=r===ar&&i===ai,pend=R.pending&&here;
-    nodes+='<g class="node" data-r="'+r+'" data-i="'+i+'" opacity="'+(can||here?1:r<=ar?.35:.75)+'"><circle cx="'+x+'" cy="'+y+'" r="'+(p.k==='boss'?30:23)+'" fill="'+(here?'#8a4a14':can?'#4a3018':'#1c120a')+'" stroke="'+(can||pend?'#ffd070':'#8a6a3a')+'" stroke-width="'+(can||pend?3:1.5)+'">'+(can||pend?'<animate attributeName="stroke-opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/>':'')+'</circle><text x="'+x+'" y="'+(y+8)+'" text-anchor="middle" font-size="'+(p.k==='boss'?28:22)+'" fill="#f0dcb0">'+NODE_ICON[p.k]+'</text></g>'}));
-  const boss=R.endless?null:BOSS[R.act*3+R.reg];
-  ui.innerHTML='<div style="display:flex;flex-direction:column;height:100%"><div id="hud"><span>'+(R.endless?t('Endless path ','Sonsuz yol ')+R.endless:t('Night ','Gece ')+(R.act+1)+' · '+boss.n)+'</span><span>'+'🕯'.repeat(R.wax)+' · '+R.coins+' ₵</span><button class="sq" data-a="menu">❚❚</button></div><div id="map"><svg viewBox="0 0 400 '+H+'">'+lines+nodes+'</svg></div><div class="row" style="margin:6px"><button class="btn" data-a="deck">'+t('My cards ','Kartlarım ')+R.deck.length+'</button><button class="btn" data-a="room">'+t('Get up','Masadan kalk')+'</button></div></div>';
-  const mp=$('map');mp.scrollTop=pos(Math.min(ar+1,rows.length-1),0)[1]*(mp.clientWidth/400)-mp.clientHeight*.6;
-  mp.onclick=e=>{const n=e.target.closest('.node');if(!n)return;wake();const r=+n.dataset.r,i=+n.dataset.i,cur=R.at;if(R.pending){if(r===cur[0]&&i===cur[1])enter();return}if(r!==cur[0]+1||!rows[cur[0]][cur[1]].to.includes(i)){hint(KINDS[rows[r][i].k],1.4);return}R.at=[r,i];R.st.push([r,i]);R.pending=1;SND.latch();save();hint(KINDS[rows[r][i].k],1.4);enter()};
-  ui.querySelector('[data-a="deck"]').onclick=()=>showDeck();ui.querySelector('[data-a="room"]').onclick=()=>room()}
-function showDeck(){const R=M.run;panel('<div class="card p"><h2>'+t('My cards','Kartlarım')+'</h2><div class="cards"></div><div class="row"><button class="btn go" data-k="ok">'+t('Close','Kapat')+'</button></div></div>',{ok:()=>{shut()}});const el=veil.querySelector('.cards');for(const e of R.deck){const b=document.createElement('button');b.appendChild(thumb(e,modeOf(R)));b.onclick=()=>info(e);el.appendChild(b)}}
-function note(h,p,then){panel('<div class="card p"><h2>'+h+'</h2><p>'+p+'</p><div class="row"><button class="btn go" data-k="ok">'+t('Go on','Devam')+'</button></div></div>',{ok:()=>{shut();then()}})}
-/** Whatever waits where one stands. */
-function enter(){const R=M.run,[r,i]=R.at,p=R.map[r][i],done=()=>{advance();backToWalk()},r0=Rng(p.s);
-  if(p.k==='start'){done();return}
-  if(p.k==='duel'||p.k==='hard'||p.k==='boss'){const go=()=>{shut();startDuel(p,r)};if(p.k==='boss'&&!R.endless){const b=BOSS[R.act*3+R.reg];host.mask=b.mask;note(b.n,b.rule,go)}else go();return}
-  if(p.k==='pick'){pickCard(false,done);return}
-  if(p.k==='heybe'){const l=Object.keys(ITEM);const got=[];while(R.items.length<3&&got.length<2){const k=r0.of(l);R.items.push(k);got.push(ITEM[k][0])}SND.card();save();note(KINDS.heybe,got.length?got.join('<br>'):t('Your pockets are full.','Ceplerin dolu.'),done);return}
-  if(p.k==='ocak'){const fire=(twice)=>{panel('<div class="card p"><h2>'+KINDS.ocak+'</h2><p>'+(twice?t('Warm it once more? The fire may take it.','Bir daha ısıtılsın mı? Ateş alabilir.'):t('Warm one card by the fire.','Bir kartı ateşte ısıt.'))+'</p><div class="row"><button class="btn" data-k="s" data-v="p">'+t('Strength +1','Güç +1')+'</button><button class="btn" data-k="s" data-v="h">'+t('Life +2','Can +2')+'</button><button class="btn" data-k="no">'+t('Walk on','Yürü')+'</button></div></div>',{no:()=>{shut();done()},s:v=>{panel('<div class="card p"><h2>'+t('Which card?','Hangi kart?')+'</h2><div class="cards"></div></div>');cardRow(veil.querySelector('.cards'),R.deck,(e,ix)=>{const c=R.deck[ix];if(twice&&Math.random()<.4){R.deck.splice(ix,1);SND.die();save();note(KINDS.ocak,t('The fire kept it.','Ateş onu aldı.'),done);return}if(v==='p')c.p=(c.p||0)+1;else c.h=(c.h||0)+2;SND.melt();save();if(!twice&&!c.sw)panel('<div class="card p"><h2>'+KINDS.ocak+'</h2><p>'+t('Stay a little longer?','Biraz daha kalınsın mı?')+'</p><div class="row"><button class="btn" data-k="y">'+t('Stay','Kal')+'</button><button class="btn go" data-k="n">'+t('Walk on','Yürü')+'</button></div></div>',{y:()=>fire(true),n:()=>{shut();done()}});else{shut();done()}})}})};fire(false);return}
-  if(p.k==='muhur'){const from=R.deck.filter(e=>facts(e).s.length);const none=()=>note(KINDS.muhur,t('The stone stays cold.','Taş soğuk kaldı.'),done);if(!from.length||R.deck.length<3){none();return}
-    panel('<div class="card p"><h2>'+KINDS.muhur+'</h2><p>'+t('One card gives its seals and is gone.','Bir kart mührünü verip gider.')+'</p><div class="cards"></div><div class="row"><button class="btn" data-k="no">'+t('Walk on','Yürü')+'</button></div></div>',{no:()=>{shut();done()}});
-    cardRow(veil.querySelector('.cards'),from,a=>{panel('<div class="card p"><h2>'+t('Who receives them?','Kime geçsin?')+'</h2><div class="cards"></div></div>');const to=R.deck.filter(e=>e!==a&&!e.f);cardRow(veil.querySelector('.cards'),to,b=>{const n=press(a,b);R.deck.splice(R.deck.indexOf(b),1,n);R.deck.splice(R.deck.indexOf(a),1);SND.latch();save();note(nameOf(n),t('The seals took.','Mühürler tuttu.'),done)})});return}
-  if(p.k==='terzi'){const l=R.deck.filter(sewable);if(l.length<2){note(KINDS.terzi,t('Nothing to sew.','Dikilecek bir şey yok.'),done);return}
-    panel('<div class="card p"><h2>'+KINDS.terzi+'</h2><p>'+t('Two cards sewn into one.','İki kart tek kart olur.')+'</p><div class="cards"></div><div class="row"><button class="btn" data-k="no">'+t('Walk on','Yürü')+'</button></div></div>',{no:()=>{shut();done()}});
-    cardRow(veil.querySelector('.cards'),l,a=>{panel('<div class="card p"><h2>'+t('Sew with?','Neyle dikilsin?')+'</h2><div class="cards"></div></div>');cardRow(veil.querySelector('.cards'),l.filter(e=>e!==a&&e.id!==a.id),b=>{const n=sew(a,b);R.deck.splice(R.deck.indexOf(a),1);R.deck.splice(R.deck.indexOf(b),1,n);SND.card();save();panel('<div class="card p"><h2>'+nameOf(n)+'</h2><div class="cards"></div><div class="row"><button class="btn go" data-k="ok">'+t('Go on','Devam')+'</button></div></div>',{ok:()=>{shut();done()}});veil.querySelector('.cards').appendChild(thumb(n,modeOf(R)))})});return}
-  if(p.k==='cerci'){const l=offer(R,3,0,[]).concat(offer(R,1,1,[])),sold={};const items=[r0.of(Object.keys(ITEM)),r0.of(Object.keys(ITEM))];
-    const draw0=()=>{panel('<div class="card p"><h2>'+KINDS.cerci+' · '+R.coins+' ₵</h2><div class="cards"></div><div class="row">'+items.map((k,j)=>'<button class="btn" data-k="it" data-v="'+j+'"'+(sold['i'+j]||R.coins<COIN.item||R.items.length>=3?' disabled':'')+'>'+ITEM[k][0]+'<small>'+COIN.item+' ₵</small></button>').join('')+'</div><div class="row"><button class="btn go" data-k="ok">'+t('Walk on','Yürü')+'</button></div></div>',{ok:()=>{shut();done()},it:j=>{if(R.coins<COIN.item)return;R.coins-=COIN.item;R.items.push(items[+j]);sold['i'+j]=1;save();draw0()}});
-      const left=l.filter((_,j)=>!sold[j]);cardRow(veil.querySelector('.cards'),left,e=>{const j=l.indexOf(e),c=j===3?COIN.rare:COIN.card;if(R.coins<c){hint(t('Not enough coins.','Akçen yetmiyor.'),1.4);return}R.coins-=c;R.deck.push(e);sold[j]=1;SND.weigh(2);save();draw0()},e=>(l.indexOf(e)===3?COIN.rare:COIN.card)+' ₵')};draw0();return}
-  if(p.k==='kuyu'){panel('<div class="card p"><h2>'+KINDS.kuyu+'</h2><p>'+t('A coin goes down. Something comes up.','Bir akçe iner. Bir şey çıkar.')+'</p><div class="row"><button class="btn go" data-k="y"'+(R.coins<1?' disabled':'')+'>'+t('Throw a coin','Akçe at')+'</button><button class="btn" data-k="no">'+t('Walk on','Yürü')+'</button></div></div>',{no:()=>{shut();done()},y:()=>{R.coins--;const q=Math.random();if(q<.3){R.coins+=4;save();note(KINDS.kuyu,t('Four coins come back up.','Dört akçe geri çıktı.'),done)}else if(q<.55&&R.wax<3){R.wax++;save();note(KINDS.kuyu,t('A candle stub. Your flame grows.','Bir mum dibi. Alevin büyüdü.'),done)}else if(q<.8){save();pickCard(true,done)}else if(R.items.length<3){R.items.push('muska');save();note(KINDS.kuyu,ITEM.muska[0],done)}else{save();note(KINDS.kuyu,t('Only an echo.','Yalnız bir yankı.'),done)}}});return}
-  if(p.k==='bilmece'){const q=r0.of(RIDDLES),opts=r0.mix(q.a.map((a,j)=>({a,j})));panel('<div class="card p"><h2>'+KINDS.bilmece+'</h2><p><i>'+L(q.q)+'</i></p><div class="row">'+opts.map(o=>'<button class="btn" data-k="a" data-v="'+o.j+'">'+L(o.a)+'</button>').join('')+'</div></div>',{a:v=>{if(+v===0){R.coins+=3;save();SND.win();pickCard(Math.random()<.4,done)}else{SND.lose();note(KINDS.bilmece,t('No. The answer was: ','Değil. Cevap: ')+L(q.a[0]),done)}}});return}
-  if(p.k==='fal'){const b=R.endless?null:BOSS[R.act*3+R.reg];const gift=r0.of(['coin','wax','item','buff']);let line='';if(gift==='coin'){R.coins+=3;line=t('Money comes: 3 coins.','Para var: 3 akçe.')}else if(gift==='wax'&&R.wax<3){R.wax++;line=t('A long light: one candle back.','Uzun bir ışık: bir mum geri geldi.')}else if(gift==='item'&&R.items.length<3){R.items.push('kum');line=ITEM.kum[0]}else{const c=R.deck[r0.i(R.deck.length)];c.h=(c.h||0)+1;line=nameOf(c)+t(' grows hardier: +1 life.',' dirençlendi: +1 can.')}save();note(KINDS.fal,(b?'<i>'+b.n+': '+b.rule+'</i><br><br>':'')+line,done);return}
-  done()}
-const RIDDLES=[
- {q:['The more you take from me, the bigger I grow.','Benden aldıkça büyürüm.'],a:[['A hole','Çukur'],['A debt','Borç'],['A shadow','Gölge']]},
- {q:['I have a neck and no head, and I keep what you pour.','Boynum var başım yok, ne koyarsan saklarım.'],a:[['A jug','Testi'],['A goose','Kaz'],['A road','Yol']]},
- {q:['I weep while I give you light, and each tear makes me shorter.','Işık verirken ağlarım, her damlada kısalırım.'],a:[['A candle','Mum'],['A cloud','Bulut'],['The moon','Ay']]},
- {q:['By day full, by night empty, I wait by the door.','Gündüz dolu, gece boş, kapıda beklerim.'],a:[['Shoes','Ayakkabı'],['A lantern','Fener'],['A well','Kuyu']]},
- {q:['Two sisters on one beam: when one rises the other must fall.','Bir kirişte iki kardeş: biri çıkınca öbürü iner.'],a:[['Scale pans','Terazi kefeleri'],['Eyelids','Göz kapakları'],['Bellows','Körük']]},
- {q:['Say my name and I am gone.','Adımı söylersen yok olurum.'],a:[['Silence','Sessizlik'],['A secret smile','Gülümseme'],['A dream','Rüya']]},
- {q:['I run all day and never leave my house.','Bütün gün koşarım, evimden çıkmam.'],a:[['A clock','Saat'],['A river','Irmak'],['A mouse','Fare']]},
- {q:['Born of wood, I die giving birth to fire.','Ağaçtan doğar, ateşi doğururken ölürüm.'],a:[['A match','Kibrit'],['A chair','Sandalye'],['A leaf','Yaprak']]},
- {q:['I have teeth and never eat.','Dişim var, hiç yemem.'],a:[['A comb','Tarak'],['A wolf','Kurt'],['A mill','Değirmen']]},
- {q:['What is yours, yet others use it more than you?','Senindir ama en çok başkaları kullanır.'],a:[['Your name','Adın'],['Your coat','Paltonun'],['Your chair','Sandalyen']]}];
-
-// ---------------------------------------------------------------- away from the table: the room and its locks
-function room(){const rm=M.room,r=Rng(M.seed+7),code=[2+r.i(7),1+r.i(8),1+r.i(8)],hour=1+r.i(11),order=r.mix([0,1,2,3]),SYM=['☾','✶','❦','⚷'];host.mood=0;
-  const tally=[...Array(code[1])].map((_,i)=>'<path d="M'+(250+i*9+(i>3?8:0))+' 72 l'+(i%5===4?-36:2)+' '+(i%5===4?8:22)+'" stroke="#b8a888" stroke-width="2.4"/>').join('');
-  const candles=[...Array(code[0])].map((_,i)=>'<rect x="'+(56+i*11)+'" y="'+(92-(i%3)*4)+'" width="5" height="'+(18+(i%3)*4)+'" fill="#d8c8a0"/><circle cx="'+(58.500+i*11)+'" cy="'+(89-(i%3)*4)+'" r="2.5" fill="#ffb040"/>').join('');
-  const birds=[...Array(code[2])].map((_,i)=>'<path d="M'+(170+(i%4)*14)+' '+(58+(i/4|0)*14)+' q4 -6 7 0 q3 -6 7 0" fill="none" stroke="#1a1208" stroke-width="2"/>').join('');
-  ui.innerHTML='<div style="display:flex;flex-direction:column;height:100%;justify-content:center"><div id="room"><svg viewBox="0 0 400 300">'+
-  '<rect width="400" height="300" fill="#1c120a"/>'+[...Array(10)].map((_,i)=>'<rect x="'+i*40+'" width="38" height="220" fill="#'+['2a1b10','301f12','261a0f'][i%3]+'"/>').join('')+'<rect y="220" width="400" height="80" fill="#140c07"/>'+
-  '<g data-h="paint"><rect x="42" y="52" width="100" height="70" fill="#3a2a1a" stroke="#8a6a3a" stroke-width="4"/>'+candles+'</g>'+
-  '<g data-h="window"><rect x="160" y="40" width="70" height="60" fill="#2a3648" stroke="#6a5030" stroke-width="4"/><path d="M195 40v60M160 70h70" stroke="#6a5030" stroke-width="3"/>'+birds+'</g>'+
-  '<g data-h="wall">'+'<rect x="244" y="64" width="90" height="40" fill="#0000"/>'+tally+'</g>'+
-  '<g data-h="door"><rect x="344" y="70" width="48" height="152" fill="#22160c" stroke="#6a5030" stroke-width="3"/><text x="368" y="62" text-anchor="middle" font-size="13" fill="#c8a860">'+order.map(i=>SYM[i]).join(' ')+'</text><circle cx="353" cy="146" r="4" fill="#caa050"/></g>'+
-  '<g data-h="safe"><rect x="40" y="160" width="80" height="70" rx="6" fill="#3a3c40" stroke="#888c94" stroke-width="3"/><circle cx="80" cy="195" r="18" fill="'+(rm.safe?'#101010':'#22242a')+'" stroke="#c0c4cc" stroke-width="3"/>'+(rm.safe?'':'<path d="M80 195v-14" stroke="#e8e8f0" stroke-width="3"/>')+'</g>'+
-  '<g data-h="clock"><rect x="142" y="120" width="44" height="110" fill="#4a2c16" stroke="#8a6a3a" stroke-width="3"/><circle cx="164" cy="143" r="17" fill="#e8d8b0"/><path d="M164 143l'+(rm.clock?Math.sin(hour/12*TAU)*9+' '+-Math.cos(hour/12*TAU)*9:'6 -7')+'M164 143v-13" stroke="#20140a" stroke-width="2.5"/><circle cx="164" cy="196" r="6" fill="#caa050"/></g>'+
-  '<g data-h="cup"><rect x="212" y="138" width="100" height="92" fill="#3c2412" stroke="#8a6a3a" stroke-width="3"/><path d="M262 138v92" stroke="#8a6a3a" stroke-width="2"/>'+(rm.cup?'<rect x="216" y="142" width="42" height="84" fill="#0c0804"/>':'')+'<circle cx="254" cy="184" r="3" fill="#caa050"/><circle cx="270" cy="184" r="3" fill="#caa050"/></g>'+
-  '<g data-h="table"><ellipse cx="300" cy="268" rx="70" ry="18" fill="#4a3018"/><rect x="294" y="236" width="8" height="24" fill="#d8c8a0"/><ellipse cx="298" cy="231" rx="4" ry="7" fill="#ffb040"/></g>'+
-  '<radialGradient id="gl"><stop offset="0" stop-color="#ff9030" stop-opacity=".25"/><stop offset="1" stop-color="#ff9030" stop-opacity="0"/></radialGradient><circle cx="298" cy="236" r="150" fill="url(#gl)" pointer-events="none"/></svg></div><div class="row"><button class="btn go" data-a="sit">'+t('Sit down again','Masaya dön')+'</button></div></div>';
-  ui.querySelector('[data-a="sit"]').onclick=()=>backToWalk();
-  ui.querySelector('svg').onclick=e=>{const g=e.target.closest('[data-h]');if(!g)return;wake();const h=g.dataset.h;SND.tap();
-    if(h==='paint')hint(t('A painting of candles. Someone counted them carefully.','Mumlu bir tablo. Biri dikkatle saymış.'),2.6);
-    if(h==='window')hint(t('Birds, all flying the same way.','Kuşlar, hepsi aynı yöne uçuyor.'),2.4);
-    if(h==='wall')hint(t('Scratches. A tally of nights.','Çentikler. Gecelerin hesabı.'),2.4);
-    if(h==='table')backToWalk();
-    if(h==='door')hint(t('Locked from outside. Signs are carved above it.','Dışarıdan kilitli. Üstüne işaretler kazınmış.'),2.8);
-    if(h==='safe'){if(rm.safe)return hint(t('Empty.','Boş.'));const d=[0,0,0];const dr=()=>panel('<div class="card p"><h2>'+t('The safe','Kasa')+'</h2><p>'+t('Candles, nights, birds.','Mum, gece, kuş.')+'</p><div class="dial">'+d.map((v,i)=>'<button data-k="d" data-v="'+i+'">'+v+'</button>').join('')+'</div><div class="row"><button class="btn go" data-k="o">'+t('Open','Aç')+'</button><button class="btn" data-k="x">'+t('Leave','Bırak')+'</button></div></div>',{d:i=>{d[+i]=(d[+i]+1)%10;dr()},x:shut,o:()=>{if(d.every((v,i)=>v===code[i])){rm.safe=1;M.friends.push('saksagan');M.run.deck.push({id:'saksagan'});save();SND.latch();talk([['s','Air! Do you know how long I was folded in there? I am yours now. I notice things.','Hava! Orada ne kadar katlı kaldım biliyor musun? Artık seninim. Gözümden bir şey kaçmaz.']],room)}else{SND.die();hint(t('It does not give.','Açılmadı.'))}}});dr()}
-    if(h==='clock'){if(rm.clock)return hint(t('It ticks now.','Artık işliyor.'));let v=12;const dr=()=>panel('<div class="card p"><h2>'+t('The clock','Saat')+'</h2><p>'+t('It stopped. When?','Durmuş. Kaçta?')+'</p><div class="dial"><button data-k="m">−</button><button>'+v+'</button><button data-k="p">+</button></div><p><small>'+(rm.safe?t('The Magpie: "His pocket watch in the safe said '+hour+'."','Saksağan: "Kasadaki köstekli saati '+hour+'\'i gösteriyordu."'):t('Something in this room knows the hour.','Bu odada saati bilen biri var.'))+'</small></p><div class="row"><button class="btn go" data-k="o">'+t('Set','Kur')+'</button><button class="btn" data-k="x">'+t('Leave','Bırak')+'</button></div></div>',{m:()=>{v=(v+10)%12+1;dr()},p:()=>{v=v%12+1;dr()},x:shut,o:()=>{if(v===hour&&rm.safe){rm.clock=1;save();SND.bell();shut();if(M.run.items.length>=3)M.run.items.pop();M.run.items.push('muska');M.run.coins+=5;save();hint(t('A drawer slides out: a paper charm and 5 coins.','Bir çekmece açıldı: bir muska ve 5 akçe.'),3.4);room()}else{SND.die();hint(t('The hands fall back.','Akrep geri düştü.'))}}});dr()}
-    if(h==='cup'){if(rm.cup)return hint(t('Only dust now.','Artık yalnız toz.'));const got=[];const dr=()=>panel('<div class="card p"><h2>'+t('The cupboard','Dolap')+'</h2><div class="dial">'+[0,1,2,3].map(i=>'<button data-k="s" data-v="'+i+'"'+(got.includes(i)?' disabled style="opacity:.3"':'')+'>'+SYM[i]+'</button>').join('')+'</div><div class="row"><button class="btn" data-k="x">'+t('Leave','Bırak')+'</button></div></div>',{x:shut,s:i=>{got.push(+i);if(got.some((v,j)=>v!==order[j])){SND.die();got.length=0}else SND.latch();if(got.length===4){rm.cup=1;M.friends.push('kaplumbaga');M.run.deck.push({id:'kaplumbaga'});save();talk([['p','Slowly... there. I hold the first blow for anyone. Take me along.','Ağır ağır... işte. İlk vuruşu herkesin yerine ben yerim. Beni de al.']],room)}else dr()}});dr()}}}
-
-// ---------------------------------------------------------------- title and pause
-function title(){G=null;shut();host.mode='wax';host.mask=null;host.mood=0;ui.innerHTML='';
-  const main=()=>panel('<div class="card p"><h1>'+t('A Share of the Candle','Mum Payı')+'</h1><p><i>'+t('Sit. The wick is lit.','Otur. Fitil yandı.')+'</i></p><div class="row">'+(M.run?'<button class="btn go" data-k="go">'+t('Continue','Devam')+'<small>'+(M.run.endless?t('endless path','sonsuz yol'):t('night ','gece ')+(M.run.act+1)+' · '+t('path ','yol ')+(M.run.reg+1))+'</small></button>':'')+'<button class="btn'+(M.run?'':' go')+'" data-k="new">'+t('New game','Yeni oyun')+'</button>'+(M.end?'<button class="btn" data-k="endless">'+t('Endless path','Sonsuz yol')+'</button>':'')+'</div><div class="row"><button class="btn" data-k="snd">'+(M.sound?t('Sound on','Ses açık'):t('Sound off','Ses kapalı'))+'</button></div></div>',{
-    go:()=>{shut();backToWalk()},new:()=>{const start=a=>{M.run=newRun(a,M.seed=Date.now()%100000,M);M.room={};save();shut();talk(a===0?STORY.begin:a===1?STORY.act1:STORY.act2,backToWalk)};if(!M.act)return start(0);panel('<div class="card p"><h2>'+t('Which night?','Hangi gece?')+'</h2><div class="row">'+[t('First: wax','İlk: balmumu'),t('Second: the screen','İkinci: ekran'),t('Third: the press','Üçüncü: matbaa')].slice(0,M.act+1).map((n,i)=>'<button class="btn" data-k="a" data-v="'+i+'">'+n+'</button>').join('')+'<button class="btn" data-k="b">'+t('Back','Geri')+'</button></div></div>',{a:v=>start(+v),b:main})},
-    endless:()=>{M.run=newRun(Math.random()*3|0,Date.now()%100000,M,1);save();shut();backToWalk()},snd:()=>{M.sound=M.sound?0:1;save();main()}});main()}
-function menu(){if(!veil.hidden&&veil.dataset.m){shut();delete veil.dataset.m;return}const back=!veil.hidden;if(back)return;
-  panel('<div class="card p"><h2>'+t('Paused','Duraklatıldı')+'</h2><div class="row"><button class="btn go" data-k="on">'+t('Go on','Devam')+'</button><button class="btn" data-k="ti">'+t('Menu','Menü')+'</button><button class="btn" data-k="snd">'+(M.sound?t('Sound on','Ses açık'):t('Sound off','Ses kapalı'))+'</button></div></div>',{on:shut,ti:title,snd:()=>{M.sound=M.sound?0:1;save();shut();menu()}})}
-const esc=()=>{if(!veil.hidden&&veil.querySelector('[data-k="on"]'))shut();else if(ui.querySelector('[data-a="menu"]'))menu()};
-addEventListener('keydown',e=>{if(e.code==='Escape')esc()});
-let idle=0;setInterval(()=>{if(G&&!G.busy&&!document.hidden&&veil.hidden&&++idle>=4){idle=0;quip('idle')}},12000);addEventListener('pointerdown',()=>idle=0);
-addEventListener('pointermove',e=>host.look=clamp((e.clientX/innerWidth-.5)*2,-1,1));
-sizeBg();sizeCards();requestAnimationFrame(drawBg);title();
