@@ -150,5 +150,6 @@ Kit.setup({id:'hollowkeep',name:'Hollow Keep',about:t('The keep digs itself deep
   keys:{Space:'hit',KeyJ:'hit',ShiftLeft:'dash',KeyK:'dash',KeyL:'storm',KeyE:'storm',KeyQ:'drink'}});document.body.insertAdjacentHTML('beforeend','<canvas id="mp" width="120" height="120"></canvas>');$('mp').hidden=true;
 {const g=Kit.go,p=Kit.page;Kit.go=function(){g.call(this);$('mp').hidden=false};Kit.page=function(...a){p.apply(this,a);$('mp').hidden=true;$('num').innerHTML=''};$('c').addEventListener('mousedown',e=>{if(Kit.on)Kit.b.hit=Kit.hit.hit=1});addEventListener('mouseup',()=>Kit.b.hit=0)}
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

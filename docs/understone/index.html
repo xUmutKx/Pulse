@@ -222,5 +222,6 @@ function snd(k){if(!keep.sound||!ac)return;if(k==='bite'||k==='drop'){if(ac.curr
 let last=0,uiT=0,acc=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(G&&speed>0&&$('veil').hidden){acc+=dt*speed;let k=0;while(acc>=1/30&&k++<4){tick(1/30);acc-=1/30}if(k>4)acc=0}draw(now);uiT+=dt;if(G&&uiT>.2){uiT=0;bar();top1()}requestAnimationFrame(loop)}
 size();title();requestAnimationFrame(loop);
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

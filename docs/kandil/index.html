@@ -508,5 +508,6 @@ T.more=(st,dt)=>{const a=S?S.act:1,off=T.tall?[0,-1.6]:[0,-.9];hero.up=Math.max(
   for(const e of l){const f=FG[e.k];f.x=ease(f.x,f.tx,6,dt);f.z=ease(f.z,f.tz,6,dt);if(Math.abs(f.x-f.tx)>.02)T.calm=0;if(e.hp<=0&&f.die<=.002)continue;const F=Rules.FOE[e.id],hot=aim===e.k;drawFig(st,figure(F.fig),f.x,f.z,T.tall?Math.atan2(p[0]-f.x,p[1]-f.z)*.42:-.62,sz(F)*(hot?1.06:1),f,dt,e.k,hot?0xffe0a0:0xffffff)}};
 addEventListener('resize',()=>setTimeout(()=>{if(S&&S.phase==='fight'&&S.f&&Kit.on){T.shape();sel=null;tip(null);figs();lay(.01);tags();bar();const e=$('fb');if(e)e.style.setProperty('--fb',fbY+'px')}},60));
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

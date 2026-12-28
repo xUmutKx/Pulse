@@ -28,7 +28,7 @@ const faceUV=(x,y,z)=>[.5+Math.atan2(x,z+.25)/PI*.9,(1.15-y)/2.65],hairUV=(x,y,z
 
 // ------------------------------------------------------------------ what they wear on their heads, in the head's own measure
 const W1=1;/* tiles of the 3D room, see den.js */
-const HT={plain:0,wood:1,felt:12,hair:11,skin:10,cloth:13,straw:14,net:15,metal:16,paper:2,kilim:3};
+const HT={hide:17,brocade:18,plain:0,wood:1,felt:12,hair:11,skin:10,cloth:13,straw:14,net:15,metal:16,paper:2,kilim:3};
 const hoop=(G,y,r,h,t=.05,z=0)=>G.lathe(0,y,z,[r-t,0,r,0,r+t*.4,h*.5,r,h,r-t,h],26);
 /** A turned shape with a pelt on it: every ring of it is ragged. */
 const fur=(G,c,p,n=26,k=.09,z=-.08)=>{G.ink(c,HT.hair,.8);const R=(i,j)=>p[j*2]*(1+(noise1(i%n,j*7+1)-.5)*k*2)+(noise1(i%n*3,j)-.5)*k*.4,m=p.length/2;const q=(i,j)=>{const a=i/n*TAU;return[Math.sin(a)*R(i,j),p[j*2+1]+(noise1(i%n,j+40)-.5)*k,z+Math.cos(a)*R(i,j)]};const N=(i,j)=>{const a=i/n*TAU+(noise1(i%n,j+9)-.5)*.5,d=j<m-1?Math.atan2(p[j*2]-p[j*2+2],p[j*2+3]-p[j*2+1]):1.2;return[Math.sin(a)*Math.cos(d),Math.sin(d),Math.cos(a)*Math.cos(d)]};for(let i=0;i<n;i++)for(let j=0;j<m-1;j++)G.quad(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),[N(i,j),N(i+1,j),N(i+1,j+1),N(i,j+1)],[[i/n*5,p[j*2+1]],[(i+1)/n*5,p[j*2+1]],[(i+1)/n*5,p[j*2+3]],[i/n*5,p[j*2+3]]])};
