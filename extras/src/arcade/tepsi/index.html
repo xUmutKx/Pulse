@@ -94,5 +94,6 @@ let trayG=0;T.more=st=>{const M=T.M;if(!G.g)return;if(trayG!==G.g){if(M.tray){G3
   if(!T.playing)return;const d=G.dial,[mx,mz]=load(),k=1.36/8.4,L=lim(),m=Math.hypot(mx,mz),c=Math.min(1,8.4/Math.max(m,.001));T.lv=T.lv==null?L:T.lv+(L-T.lv)*.12;if(Math.abs(L-T.lv)>.02)T.calm=0;else T.lv=L;const b=T.bx=T.bx||[0,0];const tx=mx*c,tz=mz*c;b[0]+=(tx-b[0])*.12;b[1]+=(tz-b[1])*.12;if(Math.hypot(tx-b[0],tz-b[1])>.03)T.calm=0;else{b[0]=tx;b[1]=tz}
   st.push().move(d.x,0,d.z).size(d.s);G3.draw(M.dial);const hot=Math.min(1,m/L);st.push().move(0,.315,0).size(T.lv*k,1,T.lv*k);G3.draw(M.hoop,hot>.85?0xff5a3a:hot>.6?0xffb030:0x58d080);st.pop();st.push().move(b[0]*k,.29,b[1]*k);G3.draw(M.ball);st.pop();st.pop()};
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

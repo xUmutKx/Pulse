@@ -1079,7 +1079,7 @@ private fun MapsHubBody(back: () -> Unit) {
         runCatching { if (st.srcOf("pulse-tbus") == null) TransitMap.install(st) }
         while (true) {
             val f = Fleet.ofRides(ctx, ride)
-            if (f.isNotEmpty()) runCatching { TransitMap.fleet(st, f) }
+            runCatching { TransitMap.fleet(st, f) }
             delay(15_000L)
         }
     }

@@ -74,7 +74,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -114,7 +113,9 @@ object Tekulas {
     class TRoute(val line: TLine, val go: TDir, val back: TDir) { fun dir(d: Int) = if (d == 0) go else back }
     class TDetail(val code: String, val times: JSONObject?)
     /** [known]: the operator said which way it heads ([heading], a compass bearing); it often says nothing for a bus on the road. */
-    class Vehicle(val plate: String, val lat: Double, val lon: Double, val heading: Float, val speed: Int, val at: Long, val known: Boolean = true)
+    class Vehicle(val plate: String, val lat: Double, val lon: Double, val heading: Float, val speed: Int, val at: Long, val known: Boolean = true,
+        /** [at]'s time zone is proven (StampClock). */ val sure: Boolean = true, /** When this report was first read here. */ val told: Long = 0L,
+        /** Since when it stands where it is, as far as it was watched. */ val here: Long = 0L, /** When it was last seen here in a new place (0: never). */ val moved: Long = 0L)
 
     /** Tekirdağ province, roughly. */
     fun inArea(lat: Double, lon: Double) = lat in 40.45..41.65 && lon in 26.5..28.35
@@ -204,79 +205,69 @@ object Tekulas {
     }
 
     private val detailMem = java.util.concurrent.ConcurrentHashMap<Int, TDetail>()
-    /** The line's code for the live buses and its timetable (both on the line's public page). */
+    /** Lines whose page told no code, and when: they are not asked for again for ten minutes (a page that did not come: a quarter of a minute). */
+    private val noCode = java.util.concurrent.ConcurrentHashMap<Int, Pair<Long, TDetail?>>()
+    /** The line's code for the live buses and its timetable (both on the line's public page). A page without the code (a door page, half an answer) is not
+     *  kept: the line then had "no bus" for the three days the page is kept for. */
     suspend fun detail(l: TLine): TDetail? = withContext(Dispatchers.IO) {
         detailMem[l.id]?.let { return@withContext it }
+        noCode[l.id]?.takeIf { System.currentTimeMillis() - it.first < if (it.second == null) 15_000L else 600_000L }?.let { return@withContext it.second }
+        fun read(s: String) = runCatching { JSONObject(s).let { TDetail(it.optString("code"), it.optJSONObject("times")) } }.getOrNull()
+        val f = dir?.let { File(it, "d_${l.id}.json") }
+        if (f != null && f.exists() && Kept.read(f)?.let { read(it) }?.code.isNullOrBlank()) f.setLastModified(0L)
+        var part: String? = null
         val raw = cached("d_${l.id}.json", 3 * DAY) {
             val h = http("$BASE/ulasim/${l.id}/")
             val code = Regex("data-line-code=\"([^\"]*)\"").find(h)?.groupValues?.get(1)?.let { unescape(it) }.orEmpty()
             val times = Regex("<script id=\"tekulas-data\" type=\"application/json\">(.*?)</script>", RegexOption.DOT_MATCHES_ALL).find(h)?.groupValues?.get(1)
-            JSONObject().put("code", code).put("times", times?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()).toString()
-        } ?: return@withContext null
-        runCatching { JSONObject(raw).let { TDetail(it.optString("code"), it.optJSONObject("times")) } }.getOrNull()?.also { detailMem[l.id] = it }
+            val o = JSONObject().put("code", code).put("times", times?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()).toString()
+            if (code.isBlank()) { part = o; null } else o
+        } ?: part
+        val d = raw?.let { read(it) }
+        if (d != null && d.code.isNotBlank()) detailMem[l.id] = d else noCode[l.id] = System.currentTimeMillis() to d
+        d
     }
 
-    /** Where the line's buses are now (the operator refreshes them about every 30 s). */
-    private val lastLive = java.util.concurrent.ConcurrentHashMap<String, List<Vehicle>>()
-    private val liveAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private val liveLock = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
-    private val gate = Semaphore(5)
-    /** Until when the operator is left alone after it refused, and how many times in a row it did. */
-    @Volatile private var restUntil = 0L; @Volatile private var refused = 0
-    /** Every place that shows a line's buses (the line, all buses, the stop's card, the street) shares one answer for a few seconds, five asks at a time.
-     *  A refused ask is tried again another way, then the operator gets a pause that grows; meanwhile the buses stay where they were last seen. */
-    suspend fun live(code: String): List<Vehicle> = withContext(Dispatchers.IO) {
+    /** The operator refreshes its buses about every 30 s: a line is asked for at most every 8 s, all lines together at most 40 times a minute. */
+    val feed = LiveFeed(share = 8_000L, perMinute = 40, parallel = 3)
+    private val track = LiveTrack(StampClock())
+    /** Which clock the operator writes is kept from the last time, so that the first answer can be read at once. */
+    private fun clockFile() = dir?.let { File(it, "clock.txt") }
+    @Volatile private var clockRead = false
+
+    /**
+     * Where the line's buses were last told to be; how old that is, LiveAge says, and why it is not newer, [feed]. One answer serves every place that shows the line.
+     * It is asked for once, the way the operator's own page does it: a refusal used to be asked round in two more ways, which only made three asks of one.
+     */
+    suspend fun live(code: String, force: Boolean = false, aside: Boolean = false): List<Vehicle> = withContext(Dispatchers.IO) {
         if (code.isBlank()) return@withContext emptyList()
-        fun kept() = lastLive[code].orEmpty()
-        fun fresh() = System.currentTimeMillis() - (liveAt[code] ?: 0L) < 4_000L
-        if (fresh()) return@withContext kept()
-        liveLock.getOrPut(code) { kotlinx.coroutines.sync.Mutex() }.let { m ->
-            m.lock()
-            try {
-                if (fresh() || System.currentTimeMillis() < restUntil) return@withContext kept()
-                gate.withPermit {
-                    val form = mapOf("action" to "tekulas_get_bus_locations", "line_code" to code)
-                    val tries = listOf<() -> String>(
-                        { http(AJAX, form) },
-                        { http(AJAX + "?action=tekulas_get_bus_locations&line_code=" + URLEncoder.encode(code, "UTF-8") + "&_=" + System.currentTimeMillis()) },
-                        { http(AJAX, form + ("_" to System.currentTimeMillis().toString()), page = true) },
-                    )
-                    for ((i, t) in tries.withIndex()) {
-                        if (i > 0) kotlinx.coroutines.delay(500L * i)
-                        val got = runCatching { parseLive(t()) }.getOrNull() ?: continue
-                        // one empty answer after buses were seen is not believed at once: the next way is asked too
-                        if (got.isEmpty() && i == 0 && kept().any { System.currentTimeMillis() - it.at < 180_000L }) continue
-                        lastLive[code] = got; liveAt[code] = System.currentTimeMillis(); refused = 0
-                        return@withContext got
-                    }
-                    refused++
-                    if (refused >= 3) restUntil = System.currentTimeMillis() + minOf(60_000L, 4_000L * refused)
-                }
-            } finally { m.unlock() }
-        }
-        kept()
+        if (!clockRead) { clockRead = true; clockFile()?.takeIf { it.exists() }?.let { f -> runCatching { track.clock.local = f.readText().trim().toBooleanStrictOrNull() } } }
+        val was = track.clock.local
+        feed.ask(code, force, aside) { now -> track.see(parseLive(askLive(code)) ?: throw LiveOdd(), now) }
+            .also { track.clock.local.let { l -> if (l != null && l != was) runCatching { clockFile()?.writeText(l.toString()) } } }
     }
 
-    private fun parseLive(text: String): List<Vehicle>? {
-        runCatching {
-            val o = JSONObject(text).optJSONObject("data")
-            val a = o?.optJSONArray("data") ?: return null
-            return (0 until a.length()).mapNotNull { i ->
-                val b = a.getJSONObject(i); val lat = b.optDouble("latitude"); val lon = b.optDouble("longitude")
-                if (lat.isNaN() || lon.isNaN() || lat == 0.0) null
-                // only where the bus is: the driver, passengers and takings the service also sends are not read
-                else Vehicle(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), parseTime(b.optString("date")), known = !b.optDouble("direction").isNaN())
-            }
-        }
-        return null
+    private fun askLive(code: String): String {
+        val c = URL(AJAX).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.useCaches = false; c.connectTimeout = 8000; c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", UA); c.setRequestProperty("Cache-Control", "no-cache")
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+        try {
+            c.outputStream.use { it.write(("action=tekulas_get_bus_locations&line_code=" + URLEncoder.encode(code, "UTF-8")).toByteArray()) }
+            return LiveFeed.body(c)
+        } finally { c.disconnect() }
     }
 
-    /** The operator writes the time with a Z but has meant both UTC and Turkey's clock by it: the reading that lies nearer to now is the right one. */
-    private fun parseTime(s: String): Long = runCatching {
-        val now = System.currentTimeMillis()
-        listOf(TZ, TimeZone.getTimeZone("UTC")).map { z -> SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = z }.parse(s.take(19))!!.time }
-            .minByOrNull { kotlin.math.abs(now - it) }!!.coerceAtMost(now)
-    }.getOrDefault(0L)
+    private fun parseLive(text: String): List<LiveRaw>? = runCatching {
+        val o = JSONObject(text)
+        val a = o.optJSONArray("data") ?: o.optJSONObject("data")?.optJSONArray("data") ?: return null
+        (0 until a.length()).mapNotNull { i ->
+            val b = a.getJSONObject(i); val lat = b.optDouble("latitude"); val lon = b.optDouble("longitude")
+            if (lat.isNaN() || lon.isNaN() || lat == 0.0) null
+            // only where the bus is: the driver, passengers and takings the service also sends are not read
+            else LiveRaw(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), StampClock.utc(b.optString("date")), known = !b.optDouble("direction").isNaN())
+        }
+    }.getOrNull()
 
     /** Every line's route (fetched six at a time the first time, then kept for two weeks). */
     suspend fun allRoutes(progress: (Int, Int) -> Unit = { _, _ -> }): List<TRoute> = coroutineScope {
@@ -626,19 +617,23 @@ object TransitMap {
         (s?.getSource("pulse-tstops") as? GeoJsonSource)?.setGeoJson(fc(stops.map { MapNav.pointJson(it.second, it.third, JSONObject().put("n", it.first).put("c", c)) }))
     }
 
-    private fun faint(v: Tekulas.Vehicle, now: Long) = if (v.at > 0 && now - v.at > 15 * 60_000L) 0.4 else 1.0
+    /** A bus that is not live any more: grey, with the time it was last seen beside its line's number. */
+    private const val PAST = "#8A8F98"
+    fun shade(v: Tekulas.Vehicle, c: String, now: Long) = if (LiveAge.old(v, now)) PAST else c
+    fun tag(v: Tekulas.Vehicle, label: String, now: Long) = if (LiveAge.old(v, now) && LiveAge.seen(v) > 0) label + " · " + LiveAge.clock(LiveAge.seen(v), now) else label
+    private fun faint(v: Tekulas.Vehicle, now: Long) = if (LiveAge.old(v, now)) 0.75 else 1.0
     /** The marker's arrow is left out ("a" 0) for a vehicle nobody knows the direction of. */
     private fun mark(p: OnLine.Spot, c: String, label: String, o: Double, model: Boolean = true) =
         MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", c).put("t", label).put("h", p.heading.toDouble()).put("o", o).put("a", if (p.sure) o else 0.0).put("m", if (model) 1 else 0))
 
-    /** The live vehicles of the lines shown, on their roads: a marker each, and from close by the vehicle itself in 3D (a bus not heard from for a quarter of an hour is faint). */
+    /** The live vehicles of the lines shown, on their roads: a marker each, and from close by the vehicle itself in 3D (one that is not live any more is grey, with the time it was last seen). */
     fun fleet(s: Style?, l: List<Fleet>) {
         val now = System.currentTimeMillis(); val marks = ArrayList<JSONObject>(); val boxes = ArrayList<JSONObject>()
         for (g in l) for (v in g.vehicles) {
             val p = OnLine.place(v, g.paths)
-            marks += mark(p, g.color, g.label, faint(v, now))
+            marks += mark(p, shade(v, g.color, now), tag(v, g.label, now), faint(v, now))
             // each bus in its own city's colour (a dolmuş keeps its line's)
-            boxes += VehicleShapes.features(g.kind, p, if (g.kind == "bus" || g.kind == "metrobus") CityBus.bodyAt(p.lat, p.lon) ?: g.body else if (g.kind == "minibus") g.body else g.color)
+            boxes += VehicleShapes.features(g.kind, p, if (LiveAge.old(v, now)) PAST else if (g.kind == "bus" || g.kind == "metrobus") CityBus.bodyAt(p.lat, p.lon) ?: g.body else if (g.kind == "minibus") g.body else g.color)
         }
         (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(boxes))
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(marks))
@@ -650,7 +645,7 @@ object TransitMap {
     fun allVehicles(s: Style?, v: List<Pair<Tekulas.TLine, Tekulas.Vehicle>>, roads: (Tekulas.TLine) -> List<List<DoubleArray>>) {
         val now = System.currentTimeMillis()
         (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(EMPTY)
-        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) -> mark(OnLine.place(b, roads(l)), hex(transitColor(l.kind)), l.short, faint(b, now), model = false) }))
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) -> mark(OnLine.place(b, roads(l)), shade(b, hex(transitColor(l.kind)), now), tag(b, l.short, now), faint(b, now), model = false) }))
     }
 
     fun clear(s: Style?) {
@@ -661,7 +656,7 @@ object TransitMap {
 
 /**
  * The transit panel over the bottom of the map: Bus / Minibus / Dolmuş, the lines nearest the map first; a line picked is drawn
- * with its stops and its buses moving live (refreshed every 30 s), with its next departures and its other direction.
+ * with its stops and its buses (asked for every 10 s; live only while their own report is fresh), with its next departures and its other direction.
  */
 @Composable
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
@@ -746,7 +741,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     fun farFrom(pts: List<DoubleArray>): Boolean { val c = center ?: return false; val p = pts.firstOrNull() ?: return false; return Tekulas.m(c.latitude, c.longitude, p[1], p[0]) > 60_000.0 }
     fun fit(pts: List<DoubleArray>) { if (!farFrom(pts)) home() }
 
-    // a Tekulaş line: drawn, then its buses every 30 s
+    // a Tekulaş line: drawn, then its buses every 10 s (the operator renews them about every 30 s)
     var info by remember { mutableStateOf<Tekulas.TRoute?>(null) }
     var det by remember { mutableStateOf<Tekulas.TDetail?>(null) }
     var buses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
@@ -754,8 +749,11 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var refreshN by remember { mutableIntStateOf(0) }   // the refresh button: the buses are fetched again at once
     var tracking by remember { mutableStateOf(true) }   // live tracking on or off (off: the buses are not fetched and are taken off the map)
     var allLive by remember { mutableStateOf(false) }   // every bus of every line, live, together
-    var allCount by remember { mutableIntStateOf(0) }
+    var allBuses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
+    var liveState by remember { mutableStateOf<LiveFeed.State?>(null) }   // how the last ask for the open line's (or all) buses went
+    var asked by remember { mutableIntStateOf(0) }   // the last press of the refresh button that was answered
     var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
+    LaunchedEffect(selT, selI) { liveState = null }
     LaunchedEffect(selT, dirN, style, tracking) {
         val l = selT ?: return@LaunchedEffect
         selI = null
@@ -764,32 +762,41 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
         det = Tekulas.detail(l)
         if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.short, emptyList()); return@LaunchedEffect }
-        // a steady rhythm: the buses are asked for every 5 s, always (the wait used to stretch from 3 s to 20 s as it tried to learn
-        // the operator's pace); a bus that moved shows at the next ask
+        // a steady rhythm; the refresh button asks at once. When the operator does not answer, the feed waits longer by itself and says why
         while (true) {
             val seen = refreshN
-            buses = Tekulas.live(det?.code.orEmpty())
+            if (det?.code.isNullOrBlank()) det = Tekulas.detail(l)
+            buses = Tekulas.live(det?.code.orEmpty(), force = seen != asked); asked = seen
+            liveState = det.let { d -> if (d == null) LiveFeed.State(LiveFeed.Why.DOWN) else if (d.code.isBlank()) LiveFeed.State(LiveFeed.Why.ODD) else Tekulas.feed.state(d.code) }
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path), kind = l.kind)
-            val until = System.currentTimeMillis() + 5_000L
+            val until = System.currentTimeMillis() + 10_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }
     }
-    // all the buses at once: each line's code is asked for, six at a time, every 20 s; opening a line turns this off
+    // all the buses at once: only the lines that run through the part of the map in view, a few at a time, those asked longest ago first and never faster than
+    // the feed allows (every line of the province used to be asked every quarter of a minute); opening a line turns this off
     LaunchedEffect(selT, selI, selO) { if (selT != null || selI != null || selO != null) allLive = false }
     LaunchedEffect(allLive, style) {
-        if (!allLive) { allCount = 0; if (selT == null && selI == null && selO == null) TransitMap.clear(style); return@LaunchedEffect }
+        if (!allLive) { allBuses = emptyList(); if (selT == null && selI == null && selO == null) TransitMap.clear(style); return@LaunchedEffect }
         TransitMap.clear(style)
         val ls = Tekulas.lines()
-        val idle = HashMap<Int, Int>(); val seen = HashMap<Int, List<Pair<Tekulas.TLine, Tekulas.Vehicle>>>(); var round = 0
+        val idle = HashMap<Int, Int>(); val at = HashMap<Int, Long>(); val seen = HashMap<Int, List<Pair<Tekulas.TLine, Tekulas.Vehicle>>>()
         while (true) {
-            // a line with no bus on the road twice in a row is asked every fourth round only; the map fills in as the answers come
-            val ask = ls.filter { (idle[it.id] ?: 0) < 2 || (round + it.id) % 4 == 0 }
-            for (part in ask.chunked(12)) {
-                coroutineScope { part.map { l -> async(Dispatchers.IO) { l to runCatching { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()) }.getOrDefault(emptyList()) } }.awaitAll() }
-                    .forEach { (l, v) -> if (v.isEmpty()) idle[l.id] = (idle[l.id] ?: 0) + 1 else idle[l.id] = 0; seen[l.id] = v.map { l to it } }
-                val all = seen.values.flatten(); TransitMap.allVehicles(style, all) { l -> routes[l.id]?.let { listOf(it.go.path, it.back.path) }.orEmpty() }; allCount = all.size
-            }
-            round++; delay(15_000)
+            // turned away: the buses stay (and grow old on the map), nothing is asked, not even a line's page
+            if (Tekulas.feed.resting()) { liveState = Tekulas.feed.state("")
+                TransitMap.allVehicles(style, seen.values.flatten()) { l -> routes[l.id]?.let { listOf(it.go.path, it.back.path) }.orEmpty() }; delay(5_000); continue }
+            val b = runCatching { map?.projection?.visibleRegion?.latLngBounds }.getOrNull()
+            fun inView(l: Tekulas.TLine): Boolean { val r = routes[l.id] ?: return false; if (b == null) return true
+                return (r.go.path.asSequence() + r.back.path.asSequence()).any { it[1] in b.latitudeSouth..b.latitudeNorth && it[0] in b.longitudeWest..b.longitudeEast } }
+            val now = System.currentTimeMillis()
+            // a line with no bus on the road twice in a row is asked every three minutes only
+            val part = withContext(Dispatchers.Default) { ls.filter { inView(it) && now - (at[it.id] ?: 0L) > if ((idle[it.id] ?: 0) < 2) 15_000L else 180_000L } }.sortedBy { at[it.id] ?: 0L }.take(3)
+            coroutineScope { part.map { l -> async(Dispatchers.IO) { val c = Tekulas.detail(l)?.code.orEmpty(); Triple(l, c, runCatching { Tekulas.live(c, aside = true) }.getOrDefault(emptyList())) } }.awaitAll() }
+                .forEach { (l, c, v) -> at[l.id] = System.currentTimeMillis(); if (Tekulas.feed.state(c)?.why == LiveFeed.Why.FINE) idle[l.id] = if (v.all { LiveAge.old(it, now) }) (idle[l.id] ?: 0) + 1 else 0; seen[l.id] = v.map { l to it }; liveState = Tekulas.feed.state(c) ?: liveState }
+            if (part.isEmpty() && liveState == null && routes.isNotEmpty()) liveState = LiveFeed.State(LiveFeed.Why.FINE)
+            val all = seen.values.flatten().sortedByDescending { it.second.told }.distinctBy { it.second.plate.ifBlank { it.second } }
+            TransitMap.allVehicles(style, all) { l -> routes[l.id]?.let { listOf(it.go.path, it.back.path) }.orEmpty() }; allBuses = all.map { it.second }
+            delay(if (part.isEmpty()) 3_000 else 5_500)
         }
     }
     // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
@@ -809,8 +816,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
         while (true) {
             val seen = refreshN
-            // an ask that fails or is limited answers nothing: the buses already shown stay until the next one
-            buses = Iett.live(l).ifEmpty { buses }
+            // an ask that fails or is limited answers nothing: the buses already shown stay, and age
+            buses = Iett.live(l, force = seen != asked); asked = seen; liveState = Iett.feed.state(l.code)
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path), body = "#F5C518", kind = l.kind)
             val until = System.currentTimeMillis() + 15_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
@@ -880,7 +887,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (allLive) T.accent.copy(alpha = .2f) else Color.Transparent).clickable { allLive = !allLive }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BusGlyph(size = 20.dp)
-                        if (allLive && allCount > 0) Text("$allCount", color = T.text, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                        if (allLive && allBuses.isNotEmpty()) Text("${allBuses.size}", color = T.text, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
             }
@@ -902,12 +909,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(when { iNext == null -> "…"; iNext!!.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> iNext!!.joinToString("  ·  ") },
                     color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (buses.isNotEmpty()) Color(0xFF1E8E52) else T.sub))
-                Spacer(Modifier.size(6.dp))
-                Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
-                    color = T.sub, fontSize = 12.sp)
-            }
+            LiveRow(buses, liveState, "İETT", T.text, T.sub, if (tracking) tick else -1)
             if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             else if (info == null) Text("…", color = T.sub, fontSize = 12.sp)
             return@Column
@@ -924,12 +926,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(when { det == null -> "…"; next.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> next.joinToString("  ·  ") },
                     color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (buses.isNotEmpty()) Color(0xFF1E8E52) else T.sub))
-                Spacer(Modifier.size(6.dp))
-                Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
-                    color = T.sub, fontSize = 12.sp)
-            }
+            LiveRow(buses, liveState, "Tekulaş", T.text, T.sub, if (tracking) tick else -1)
             if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             return@Column
         }
@@ -964,6 +961,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             if (!inTekirdag) tek()
             CityChip(tab == "osm", amoled, { PIcon("location", T.text, 18.dp) }, tr("Nearby", "Yakın")) { tab = "osm" }
         }
+        if (allLive) LiveRow(allBuses, liveState, "Tekulaş", T.text, T.sub, -1)
         // the starred lines are under the search box at the top; the sheet keeps its room for the list (they still come first in it)
         PField(q, { q = it }, tr("Line or stop", "Hat veya durak"), Modifier.fillMaxWidth())
         prog?.let { (d, n) -> Text(tr("Getting the lines $d/$n", "Hatlar alınıyor $d/$n"), color = T.sub, fontSize = 12.sp) }

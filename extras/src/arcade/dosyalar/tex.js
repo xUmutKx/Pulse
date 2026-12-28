@@ -5,7 +5,7 @@
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,any=(a,b)=>a+rnd()*(b-a);
 function tile(n,paint){const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
   // each mark is drawn nine times round, so the tile joins itself without a seam
-  const wrap=f=>{for(const dx of[-n,0,n])for(const dy of[-n,0,n]){x.save();x.translate(dx,dy);f(x);x.restore()}};paint(x,wrap,n);return c.toDataURL('image/png')}
+  const wrap=f=>{for(const dx of[-n,0,n])for(const dy of[-n,0,n]){x.save();x.translate(dx,dy);f(x);x.restore()}};paint(x,wrap,n);return c}
 function speck(x,n,count,colors,r0,r1){for(let i=0;i<count;i++){x.fillStyle=colors[i%colors.length];x.fillRect(rnd()*n,rnd()*n,any(r0,r1),any(r0,r1))}}
 function blot(x,wrap,n,count,color,r0,r1){for(let i=0;i<count;i++){const a=rnd()*n,b=rnd()*n,r=any(r0,r1);wrap(q=>{const g=q.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,color);g.addColorStop(1,color.replace(/[\d.]+\)$/,'0)'));q.fillStyle=g;q.beginPath();q.arc(a,b,r,0,7);q.fill()})}}
 function fibre(x,wrap,n,count,colors,len,w){x.lineCap='round';for(let i=0;i<count;i++){const a=rnd()*n,b=rnd()*n,t=rnd()*6.3,l=any(len*.3,len),m=any(-l/3,l/3),col=colors[i%colors.length];wrap(q=>{q.strokeStyle=col;q.lineWidth=w;q.beginPath();q.moveTo(a,b);q.quadraticCurveTo(a+Math.cos(t)*l/2+m,b+Math.sin(t)*l/2-m,a+Math.cos(t)*l,b+Math.sin(t)*l);q.stroke()})}}
@@ -32,7 +32,7 @@ const T={
 const shaky=(x0,y0,x1,y1,j)=>{let d=`M${x0} ${y0}`;for(let i=1;i<=6;i++)d+=`L${(x0+(x1-x0)*i/6+any(-j,j)).toFixed(1)} ${(y0+(y1-y0)*i/6+any(-j,j)).toFixed(1)}`;return d};
 const frame=(ink,w=1.8)=>{const box=o=>shaky(o,o,96-o,o,.9)+shaky(96-o,o,96-o,96-o,.9)+shaky(96-o,96-o,o,96-o,.9)+shaky(o,96-o,o,o,.9);return'url("data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="${ink}" stroke-linecap="round"><path stroke-width="${w}" d="${box(3)}"/><path stroke-width="${w*.55}" opacity=".7" d="${box(6.5)}"/></svg>`)+'")'};
 const r=document.documentElement.style;
-for(const[k,v]of Object.entries(T))r.setProperty('--t-'+k,`url(${v})`);
+for(const[k,v]of Object.entries(T))r.setProperty('--t-'+k,`url(${Pics.file(k,()=>v)})`);
 r.setProperty('--ink-frame',frame('#2a2016'));r.setProperty('--gold-frame',frame('#d9a94a',2));r.setProperty('--red-frame',frame('#f2c9a0',1.6));r.setProperty('--pale-frame',frame('#e8dcc0',1.6));
 const hatch=(id,c,a,gap)=>`<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><path d="M0 0V${gap}" stroke="${c}" stroke-width="1.2"/></pattern>`;
 let stipple='';for(let i=0;i<70;i++)stipple+=`<circle cx="${(rnd()*40).toFixed(1)}" cy="${(rnd()*40).toFixed(1)}" r="${any(.3,1).toFixed(1)}" fill="${i%2?'#000':'#fff'}" opacity=".16"/>`;
