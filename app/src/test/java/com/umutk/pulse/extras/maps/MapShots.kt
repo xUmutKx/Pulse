@@ -32,7 +32,7 @@ class MapShots {
     @get:Rule val rule = createComposeRule()
     private val c get() = RuntimeEnvironment.getApplication()
 
-    @Before fun clean() { MapShot.hold = NavHold(); MapShot.ask = null
+    @Before fun clean() { MapShot.hold = NavHold(); MapShot.ask = null; MapShot.panel = null
         java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
         MapShot.me = Location("gps").apply { latitude = 40.9915; longitude = 27.5783; accuracy = 12f; time = System.currentTimeMillis(); speed = 1.2f }
         StreetPick.set(c, "google") }
@@ -58,8 +58,9 @@ class MapShots {
     @Test fun landPlace() { MapShot.hold.place = MapShot.walk().first; open(); shot("yatay-5-yer") }
     @Test fun landSearch() { open(); shot("yatay-6-arama")
         // the tools and the little person stand at the right
-        rule.onAllNodes(isRoot()).onFirst().performTouchInput { val d = density; val y = height / 2f - 27 * d; down(Offset(width - 33 * d, y)); advanceEventTime(60); up() }; go(700)
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { val d = density; down(Offset(width - 33 * d, 116 * d)); advanceEventTime(60); up() }; go(700)
         shot("yatay-7-dugmeler") }
+    @Test fun landLayers() { MapShot.panel = "layers"; open(); shot("yatay-9-katmanlar", 0) }
     @Test fun landStreet() { open(); rule.onAllNodes(isRoot()).onFirst().performTouchInput { val d = density; down(Offset(width - 33 * d, height / 2f - 27 * d)); moveBy(Offset(7 * d, 0f)); advanceEventTime(60); up() }; go(700)
         shot("yatay-8-sokak-kaynagi", rule.onAllNodes(isRoot()).fetchSemanticsNodes().size - 1)
         rule.onAllNodesWithText("Oyun").onLast().performClick(); go(700); assertEquals("game", StreetPick.get(c)); shot("yatay-9-kaynak-oyun") }

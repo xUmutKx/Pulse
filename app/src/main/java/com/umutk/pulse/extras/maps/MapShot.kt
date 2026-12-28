@@ -11,7 +11,8 @@ import org.maplibre.android.maps.OnMapReadyCallback
 
 /** Only on the test branch: the page without the map engine, for pictures. */
 object MapShot {
-    internal var hold = NavHold(); var ask: Place? = null; var me: Location? = null
+    internal var hold = NavHold(); var panel: String? = null
+    var ask: Place? = null; var me: Location? = null
     fun view(c: Context): MapView = object : MapView(c, MapLibreMapOptions()) {
         override fun isInEditMode() = true
         override fun onCreate(b: Bundle?) {}

@@ -263,7 +263,7 @@ private fun MapsHubBody(back: () -> Unit) {
             a.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).setAutoEnterEnabled(navigating).build())
         }
     }
-    var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
+    var panel by remember { mutableStateOf<String?>(MapShot.panel) }   // "layers" or null
     var menu by remember { mutableStateOf(false) }            // the ⋮ menu
     var street by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // the street-level view, where it was opened
     var interiorAt by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // a building's own inside, doll's-house style, where it was opened
