@@ -6,7 +6,7 @@ function openFolk(){if(Folk.ready)return;const raw=s=>{const b=atob(s),a=new Uin
   Folk.n=FOLK.n;Folk.tri=new Uint16Array(raw(FOLK.t));Folk.p=Float32Array.from(new Int16Array(raw(FOLK.p)),v=>v/FOLK.k);Folk.m={};
   for(const k in FOLK.m){const[n,s,g,d]=FOLK.m[k],G=new Uint8Array(raw(g)),D=new Int8Array(raw(d)),ix=new Uint16Array(n);let at=0,j=0;for(let i=0;i<n;i++){while(G[j]===255){at+=255;j++}at+=G[j++];ix[i]=at}Folk.m[k]={ix,d:D,s}}
   const H=FOLK.h;Folk.hand={n:H.n,tri:new Uint16Array(raw(H.t)),p:H.p.map(s=>Float32Array.from(new Int16Array(raw(s)),v=>v/FOLK.k))};Folk.ready=true}
-const shape=(rec,out)=>{const P=out||new Float32Array(Folk.p.length);P.set(Folk.p);for(const k in rec){const m=Folk.m[k],w=rec[k];if(!m||!w)continue;for(let i=0;i<m.ix.length;i++){const a=m.ix[i]*3,b=i*3,s=m.s*w;P[a]+=m.d[b]*s;P[a+1]+=m.d[b+1]*s;P[a+2]+=m.d[b+2]*s}}return P};
+const shape=(rec,out)=>{const P=out||new Float32Array(Folk.p.length);P.set(Folk.p);for(const k in rec){const m=Folk.m[k],w=rec[k];if(!m||!w)continue;for(let i=0;i<m.ix.length;i++){const a=m.ix[i]*3,b=i*3,s=m.s*w;P[a]+=m.d[b]*s;P[a+1]+=m.d[b+1]*s;P[a+2]+=m.d[b+2]*s}}for(let i=0;i<P.length;i+=3){const k=1-.42*step01(-1.25,-1.75,P[i+1]);if(k<1){P[i]*=k;P[i+2]=(P[i+2]+.1)*k-.1}}return P};
 /** Smooth normals of an indexed mesh. */
 const normals=(P,T,n,out)=>{const N=out||new Float32Array(n*3);N.fill(0);for(let i=0;i<T.length;i+=3){const a=T[i]*3,b=T[i+1]*3,c=T[i+2]*3,x=P[b]-P[a],y=P[b+1]-P[a+1],z=P[b+2]-P[a+2],u=P[c]-P[a],v=P[c+1]-P[a+1],w=P[c+2]-P[a+2],p=y*w-z*v,q=z*u-x*w,r=x*v-y*u;for(const k of[a,b,c]){N[k]+=p;N[k+1]+=q;N[k+2]+=r}}for(let i=0;i<n*3;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l}return N};
 /** Thirteen numbers to a corner, as gl.js wants them. */
@@ -101,8 +101,7 @@ class Elder{
     this.hair=H.map(([k,o,c])=>{const q=patch(k,o,B);q.c=c;q.P=new Float32Array(q.n*3);q.N=new Float32Array(q.n*3);this.comb(q);q.g=e.weave(q.d,q.tri);return q});
     const G=new Geo();let hx=0,hz=0,hb=0,ht=0;for(let i=0;i<Folk.n;i++){const y=this.P[i*3+1],x=this.P[i*3],z=this.P[i*3+2];ht=Math.max(ht,y);if(y>.42&&y<.66){hx=Math.max(hx,x);hz=Math.max(hz,z);hb=Math.min(hb,z)}}const sx=(hx+.05)/.98,sz=((hz-hb)/2+.06)/.98,cz=(hz+hb)/2;this.fit=[sx,sz,cz,ht];
     G.m=M4.pose(0,ht>1.13?(ht-1.13)*.7:0,cz+.08*sz,0,0,0,sx,1,sz);this.hm=G.m;if(r.hat)r.hat(G);this.hat=G.d.length?e.build(G):null;
-    const R=new Geo(),[a,b]=r.r;R.ink(a,HT.cloth,1.6);R.push();R.m=M4.pose(0,0,0,0,0,0,1,1,.62);R.lathe(0,0,0,[1.95,-1.2,2.05,0,1.95,.5,1.72,.86,1.25,1.12,.72,1.34,.5,1.6],30);R.pop();R.ink(b,HT.kilim,1.3).lathe(0,1.16,.02,[.5,.06,.78,-.02,.86,.12,.72,.34,.52,.4],22);
-    for(const s of[-1,1])R.ink(b,HT.cloth,1).push().go(s*.33,.42,1.17,-.12,s*.08,s*.17).box(0,0,0,.2,1.7,.07).pop();this.robe=e.build(R)}
+    this.robe=e.build(tailor(id,r.r));this.sl=hex((COAT[id]||{}).sl||r.r[0])}
   comb(q){for(let i=0;i<q.n;i++){const v=q.ix[i]*3;for(let k=0;k<3;k++)q.P[i*3+k]=this.P[v+k]+q.D[i*3+k]}normals(q.P,q.tri,q.n,q.N);q.d=knit(q.P,q.N,q.n,HT.hair,q.c,hairUV,q.d)}
   /** Pulls a face: smile, frown, open, blink, up, snarl from 0 to 1. */
   pull(x){const k=JSON.stringify(x);if(k===this.k)return;this.k=k;const r={...this.r.m};for(const n in x)r[n]=(r[n]||0)+x[n];shape(r,this.P);normals(this.P,Folk.tri,Folk.n,this.N);knit(this.P,this.N,Folk.n,HT.skin,this.cl,faceUV,this.d);this.e.reweave(this.head,this.d);for(const q of this.hair){this.comb(q);this.e.reweave(q.g,q.d)}}
