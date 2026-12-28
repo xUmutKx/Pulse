@@ -2776,3 +2776,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Kandil: deste kurma oyunu (rules + figs + ui tek sayfada), tables.zip 1.2.0; _table.js fan() k ölçeği
 - Katmer (puan x kat, 26 uğur), İksirhane (dalga/renk sıvısı, ot fiziği), Son Fişek (boya fişekli düello); ortak _fig.js; tables.zip 1.3.0 (derlenmedi)
 - 2.8.51: Yumurcak Avı, Oba, Yasak Kelime, kamera ön ışık ve siyah ekran, Değirmenaltı çarşısı, tiyatro anı köşesi, tıp fakültesi (derlenmedi)
+- 2.8.51: kutu kapakları, oyun odası, Söğüt Kurbağaları, satranç, misafir oranları, gotik misafirler (durdurmaya basılı tut), VoxelCraft 1.6.1 eli, sokakta yeni modeller (derlenmedi). Kalanlar ve oyun promptları: DEVAM.md

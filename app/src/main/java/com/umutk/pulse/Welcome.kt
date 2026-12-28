@@ -368,11 +368,17 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Two people at one table over Wi-Fi, a browser or Bluetooth.", "Wi-Fi, tarayıcı ya da Bluetooth ile aynı masada iki kişi."),
         tr("Deeds: fuller Istanbul, Paris, London, New York, Tokyo and countries.", "Tapu: dolu dolu İstanbul, Paris, Londra, New York, Tokyo ve ülkeler."),
         tr("Last Spoon: four more ways to play.", "Son Kaşık: dört yeni oynanış."),
+        tr("Games room: boxes with their own covers on a bookcase.", "Oyun odası: kitaplıkta kendi kapaklarıyla kutular."),
+        tr("Willow Frogs: a balance game for one to four.", "Söğüt Kurbağaları: bir ile dört kişilik denge oyunu."),
+        tr("Chess: seven styles, thirteen materials, pieces that fight.", "Satranç: yedi stil, on üç malzeme, dövüşen taşlar."),
+        tr("VoxelCraft: the old arm is back, tools sit in the fist.", "VoxelCraft: eski kol geri geldi, aletler yumrukta duruyor."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("The location button looks again when the place is old.", "Konum eskiyse düğme yeniden arıyor."),
         tr("Street game: a bazaar and couriers in Değirmenaltı, a real faculty of medicine.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler, gerçek bir tıp fakültesi."),
         tr("Street game: a corner for Ferhan Şensoy in the theatre of 1885.", "Sokak oyunu: Ses Tiyatrosu 1885'te Ferhan Şensoy köşesi."),
+        tr("A turn card that draws the road; a shared route picture of your own.", "Yolu çizen dönüş kartı; kendine göre rota paylaşım resmi."),
+        tr("Street game: detailed people everywhere, creatures caught on the spot.", "Sokak oyunu: herkes detaylı modellerden, yaratıklar olduğu yerde yakalanıyor."),
         tr("Street game: cash machines, fountains, steps, fuller shops.", "Sokak oyunu: ATM'ler, çeşmeler, merdivenler, dolu dükkânlar."),
     )),
     Triple("camera", tr("Camera", "Kamera"), listOf(
