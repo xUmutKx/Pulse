@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.lucid.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,18 +27,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
+import com.umutk.pulse.extras.lucid.receiver.AlarmScheduler
 import com.umutk.pulse.extras.lucid.ui.amPmSuffix
 import com.umutk.pulse.extras.lucid.ui.formatHourMinute
 import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Locale
+import java.util.Date
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -56,9 +67,10 @@ fun AlarmRow(
     showSwitch: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val formattedTime = formatHourMinute(alarm.hour, alarm.minute, is24Hour, removeLeadingZero)
-    val daySummary = if (alarm.onDate > 0L && alarm.daysOfWeek.isEmpty()) java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date(alarm.onDate)) else repeatSummary(alarm.daysOfWeek)
-    val repeatSummary = if (alarm.everyMinutes <= 0) daySummary else "\u2013 " + formatHourMinute(alarm.untilMinute.coerceAtLeast(0) / 60, alarm.untilMinute.coerceAtLeast(0) % 60, is24Hour, removeLeadingZero) + (if (is24Hour) "" else " " + amPmSuffix(alarm.untilMinute.coerceAtLeast(0) / 60, is24Hour)) + " \u00B7 " + everyText(alarm.everyMinutes) + " \u00B7 " + daySummary
+    val daySummary = if (alarm.onDate > 0L && alarm.daysOfWeek.isEmpty()) SimpleDateFormat("EEE, d MMM", LucidLang.locale()).format(Date(alarm.onDate)) else repeatSummary(context, alarm)
+    val repeatSummary = if (alarm.everyMinutes <= 0) daySummary else "\u2013 " + formatHourMinute(alarm.untilMinute.coerceAtLeast(0) / 60, alarm.untilMinute.coerceAtLeast(0) % 60, is24Hour, removeLeadingZero) + (if (is24Hour) "" else " " + amPmSuffix(alarm.untilMinute.coerceAtLeast(0) / 60, is24Hour, context)) + " \u00B7 " + everyText(alarm.everyMinutes) + " \u00B7 " + daySummary
 
     val selectedNow = selectionMode && isSelected
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -108,6 +120,20 @@ fun AlarmRow(
                         Spacer(modifier = Modifier.height(2.dp))
                     }
 
+                    if (alarm.isEnabled && alarm.daysOfWeek.isNotEmpty() && alarm.skipRingAt > System.currentTimeMillis()) {
+                        val dateStr = SimpleDateFormat("EEE, d MMM", LucidLang.locale()).format(Date(AlarmScheduler.nextRing(alarm)))
+                        Text(
+                            text = ls(R.string.lucid_alarm_will_ring_on, dateStr),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+
                     Row {
                         Text(
                             text = formattedTime,
@@ -121,7 +147,7 @@ fun AlarmRow(
                         if (!is24Hour) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = amPmSuffix(alarm.hour, is24Hour),
+                                text = amPmSuffix(alarm.hour, is24Hour, context),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 16.sp
@@ -133,7 +159,8 @@ fun AlarmRow(
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
-                    val subtitleText = if (alarm.label.isNotBlank()) repeatSummary else "${alarm.groupName} \u00B7 $repeatSummary"
+                    val groupDisplay = if (alarm.groupName == AlarmEntity.DEFAULT_GROUP) ls(R.string.lucid_group_general) else alarm.groupName
+                    val subtitleText = if (alarm.label.isNotBlank()) repeatSummary else "$groupDisplay \u00B7 $repeatSummary"
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
@@ -167,7 +194,7 @@ fun AlarmRow(
                     contentColor = onColorFor(MaterialTheme.colorScheme.primary)
                 ) {
                     Text(
-                        text = reenableLabel(alarm.daysOfWeek, alarm.hour, alarm.minute),
+                        text = reenableLabel(context, alarm),
                         style = MaterialTheme.typography.labelLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -241,38 +268,22 @@ fun AlarmCard(
     }
 }
 
-private fun reenableLabel(days: Set<Int>, hour: Int, minute: Int): String {
+/** The occurrence being turned off is the next one; the alarm comes back for the one after it (Sunday, Monday is off: Tuesday). */
+private fun reenableLabel(context: Context, alarm: AlarmEntity): String {
+    val o2 = AlarmScheduler.nextTrigger(alarm, AlarmScheduler.nextTrigger(alarm))
     val now = Calendar.getInstance()
-    val target = (now.clone() as Calendar).apply {
-        set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-        set(Calendar.MINUTE, minute.coerceIn(0, 59))
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-        if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
-    }
-    var guard = 0
-    while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
-        target.add(Calendar.DAY_OF_YEAR, 1)
-        guard++
-    }
-    // the occurrence being turned off is the next one; the alarm comes back for the day after it (Sunday, Monday is off: Tuesday)
-    target.add(Calendar.DAY_OF_YEAR, 1)
-    guard = 0
-    while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
-        target.add(Calendar.DAY_OF_YEAR, 1)
-        guard++
-    }
     val tomorrow = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+    val target = Calendar.getInstance().apply { timeInMillis = o2 }
     val label = when {
         target.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) -> "today"
+            target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) -> context.ls(R.string.lucid_turn_back_on_today)
 
         target.get(Calendar.YEAR) == tomorrow.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == tomorrow.get(Calendar.DAY_OF_YEAR) -> "tomorrow"
+            target.get(Calendar.DAY_OF_YEAR) == tomorrow.get(Calendar.DAY_OF_YEAR) -> context.ls(R.string.lucid_turn_back_on_tomorrow)
 
-        else -> SimpleDateFormat("EEEE", Locale.getDefault()).format(target.time)
+        else -> SimpleDateFormat("EEEE", LucidLang.locale()).format(target.time)
     }
-    return "Turn back on for $label"
+    return context.ls(R.string.lucid_turn_back_on_for, label)
 }
 
 private val WEEKDAYS = setOf(
@@ -285,22 +296,33 @@ private val WEEKDAYS = setOf(
 private val WEEKENDS = setOf(Calendar.SATURDAY, Calendar.SUNDAY)
 
 /** "30 min", "1 h", "1 h 30 min". */
-internal fun everyText(m: Int): String { val h = com.umutk.pulse.tr("h", "sa"); val n = com.umutk.pulse.tr("min", "dk"); return if (m < 60) "$m $n" else if (m % 60 == 0) "${m / 60} $h" else "${m / 60} $h ${m % 60} $n" }
+internal fun everyText(m: Int): String { val h = lt("h", "sa"); val n = lt("min", "dk"); return if (m < 60) "$m $n" else if (m % 60 == 0) "${m / 60} $h" else "${m / 60} $h ${m % 60} $n" }
 
-private fun repeatSummary(days: Set<Int>): String = when {
-    days.isEmpty() -> "Once"
-    days.size == 7 -> "Every day"
-    days == WEEKDAYS -> "Weekdays"
-    days == WEEKENDS -> "Weekends"
-    else -> days.sorted().joinToString(", ") { DAY_LABELS.getValue(it) }
+private fun repeatSummary(context: Context, alarm: AlarmEntity): String {
+    val days = alarm.daysOfWeek
+    val base = when {
+        days.isEmpty() -> context.ls(R.string.lucid_repeat_once)
+        days.size == 7 -> context.ls(R.string.lucid_repeat_every_day)
+        days == WEEKDAYS -> context.ls(R.string.lucid_repeat_weekdays)
+        days == WEEKENDS -> context.ls(R.string.lucid_repeat_weekends)
+        else -> days.sorted().joinToString(", ") { dayLabel(it) }
+    }
+    if (days.isNotEmpty() && alarm.weekInterval > 1) {
+        val intervalSuffix = " \u2022 " + context.ls(R.string.lucid_every_x_weeks_short, alarm.weekInterval)
+        val isCurrentWeekActive = AlarmScheduler.weekActive(LocalDate.now(), alarm.weekInterval, alarm.anchorWeekStartEpochDay)
+
+        if (alarm.isEnabled && !isCurrentWeekActive) {
+            val nextTriggerMillis = AlarmScheduler.nextRing(alarm)
+            val triggerDate = Instant.ofEpochMilli(nextTriggerMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+            val formatter = DateTimeFormatter.ofPattern("EEE, MMM d", LucidLang.locale())
+            return context.ls(R.string.lucid_skips_this_week) + " \u2022 " + context.ls(R.string.lucid_next_trigger_prefix, triggerDate.format(formatter)) + intervalSuffix
+        }
+        return "$base$intervalSuffix"
+    }
+    return base
 }
 
-private val DAY_LABELS = mapOf(
-    Calendar.SUNDAY to "Sun",
-    Calendar.MONDAY to "Mon",
-    Calendar.TUESDAY to "Tue",
-    Calendar.WEDNESDAY to "Wed",
-    Calendar.THURSDAY to "Thu",
-    Calendar.FRIDAY to "Fri",
-    Calendar.SATURDAY to "Sat"
-)
+private fun dayLabel(dayOfWeek: Int): String {
+    val cal = Calendar.getInstance().apply { set(Calendar.DAY_OF_WEEK, dayOfWeek) }
+    return SimpleDateFormat("EEE", LucidLang.locale()).format(cal.time)
+}

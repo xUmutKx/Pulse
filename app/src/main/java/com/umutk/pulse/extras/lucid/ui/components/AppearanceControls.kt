@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -48,6 +47,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import com.umutk.pulse.R
+import com.umutk.pulse.extras.lucid.ui.localizedLabel
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -58,11 +59,16 @@ import androidx.compose.ui.window.DialogProperties
 import com.umutk.pulse.extras.lucid.data.prefs.AccentColor
 import com.umutk.pulse.extras.lucid.data.prefs.GradientDirection
 import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
+import java.util.Locale
+import com.umutk.pulse.extras.lucid.util.ls
 
 val SelectionChipShape = RoundedCornerShape(50)
 
 @Composable
 fun selectedChipColors(): SelectableChipColors = FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     selectedContainerColor = MaterialTheme.colorScheme.primary,
     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
@@ -86,7 +92,7 @@ fun AppearanceColorEditor(
 ) {
     Text(title, style = MaterialTheme.typography.titleLarge)
     Text(
-        text = "Color",
+        text = ls(R.string.lucid_appearance_color),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -102,7 +108,7 @@ fun AppearanceColorEditor(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Gradient",
+            text = ls(R.string.lucid_appearance_gradient),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
@@ -111,13 +117,13 @@ fun AppearanceColorEditor(
     }
     if (gradient) {
         Text(
-            text = "Gradient end",
+            text = ls(R.string.lucid_appearance_gradient_end),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         ColorSwatchRow(selected = colorEnd, onSelect = onColorEnd)
         Text(
-            text = "Direction",
+            text = ls(R.string.lucid_appearance_direction),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -126,8 +132,9 @@ fun AppearanceColorEditor(
                         FilterChip(
                             selected = direction == dir,
                             onClick = { onDirection(dir) },
-                            label = { Text(dir.label) },
+                            label = { Text(dir.localizedLabel()) },
                             shape = SelectionChipShape,
+                            border = null,
                             colors = selectedChipColors()
                         )
             }
@@ -135,7 +142,7 @@ fun AppearanceColorEditor(
     }
     if (inheritEnabled && inherited) {
         Text(
-            text = "Inherit uses the global value.",
+            text = ls(R.string.lucid_appearance_inherit_uses_global),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -152,6 +159,7 @@ fun ColorSwatchRow(
     onInherit: () -> Unit = {}
 ) {
 
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val presets = remember { AccentColor.entries.filter { it != AccentColor.CUSTOM }.map { it.argb } }
     val options = remember(presets) { listOf(0L) + presets }
     val isCustom = !inherited && selected != 0L && selected !in presets
@@ -163,20 +171,22 @@ fun ColorSwatchRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .border(
-                        width = if (inherited) 3.dp else 1.dp,
-                        color = if (inherited) {
-                            MaterialTheme.colorScheme.primary
+                    .background(if (isLight) Color(0xFFE4E6EB) else Color.White.copy(alpha = 0.18f))
+                    .then(
+                        if (inherited) {
+                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        shape = CircleShape
+                            Modifier
+                        }
                     )
                     .clickable { onInherit() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("A", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "A",
+                    color = if (isLight) Color(0xFF111318) else Color.White,
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
         options.forEach { argb ->
@@ -187,21 +197,19 @@ fun ColorSwatchRow(
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(swatch)
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        shape = CircleShape
+                            Modifier
+                        }
                     )
                     .clickable { onSelect(argb) },
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
                     Icon(
-                        imageVector = Icons.Filled.Check,
+                        imageVector = Icons.Rounded.Check,
                         contentDescription = null,
                         tint = onColorFor(swatch)
                     )
@@ -229,21 +237,19 @@ fun ColorSwatchRow(
                 .clip(CircleShape)
                 .background(if (isCustom) Color(selected) else Color.Unspecified)
                 .then(if (isCustom) Modifier else Modifier.background(rainbow))
-                .border(
-                    width = if (isCustom) 3.dp else 1.dp,
-                    color = if (isCustom) {
-                        MaterialTheme.colorScheme.primary
+                .then(
+                    if (isCustom) {
+                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                    shape = CircleShape
+                        Modifier
+                    }
                 )
                 .clickable { showPicker = true },
             contentAlignment = Alignment.Center
         ) {
             if (isCustom) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = onColorFor(Color(selected))
                 )
@@ -338,7 +344,7 @@ fun CustomColorPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Custom Color",
+                        text = ls(R.string.lucid_appearance_custom_color),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -353,20 +359,15 @@ fun CustomColorPickerDialog(
                     Box(
                         modifier = Modifier
                             .size(width = 54.dp, height = 38.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(current)
-                            .border(
-                                width = 1.dp,
-                                color = if (isLight) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.18f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
                     )
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(
                                 if (isLight) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.07f)
                             )
@@ -413,12 +414,12 @@ fun CustomColorPickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Hue",
+                            text = ls(R.string.lucid_appearance_hue),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${hue.toInt()}°",
+                            text = String.format(Locale.US, "%d°", hue.toInt()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace
@@ -434,7 +435,7 @@ fun CustomColorPickerDialog(
                         colors = SliderDefaults.colors(
                             thumbColor = current,
                             activeTrackColor = accentColor,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            inactiveTrackColor = if (isLight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     )
 
@@ -444,12 +445,12 @@ fun CustomColorPickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Saturation",
+                            text = ls(R.string.lucid_appearance_saturation),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${(saturation * 100).toInt()}%",
+                            text = String.format(Locale.US, "%d%%", (saturation * 100).toInt()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace
@@ -465,7 +466,7 @@ fun CustomColorPickerDialog(
                         colors = SliderDefaults.colors(
                             thumbColor = current,
                             activeTrackColor = accentColor,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            inactiveTrackColor = if (isLight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     )
 
@@ -475,12 +476,12 @@ fun CustomColorPickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Brightness",
+                            text = ls(R.string.lucid_appearance_brightness),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${(brightness * 100).toInt()}%",
+                            text = String.format(Locale.US, "%d%%", (brightness * 100).toInt()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace
@@ -496,7 +497,7 @@ fun CustomColorPickerDialog(
                         colors = SliderDefaults.colors(
                             thumbColor = current,
                             activeTrackColor = accentColor,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            inactiveTrackColor = if (isLight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     )
                 }
@@ -513,13 +514,13 @@ fun CustomColorPickerDialog(
                             .height(40.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
-                                if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.08f)
+                                if (isLight) Color(0xFFE4E6EB) else Color.White.copy(alpha = 0.08f)
                             )
                             .clickable { onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = ls(R.string.lucid_action_cancel),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -538,7 +539,7 @@ fun CustomColorPickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Apply",
+                            text = ls(R.string.lucid_action_apply),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onPrimary
                         )

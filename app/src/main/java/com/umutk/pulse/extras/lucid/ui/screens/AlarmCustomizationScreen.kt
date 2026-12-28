@@ -1,15 +1,16 @@
 package com.umutk.pulse.extras.lucid.ui.screens
 
 import com.umutk.pulse.extras.lucid.ui.theme.clockFontFamilyOf
+import com.umutk.pulse.extras.lucid.ui.theme.clockTypefaceOf
 import com.umutk.pulse.extras.lucid.ui.theme.FontCards
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.border
-import androidx.compose.foundation.lazy.items
-import android.app.Activity
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import com.umutk.pulse.extras.lucid.util.findActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,9 +30,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.AbsoluteAlignment
+import com.umutk.pulse.R
+import com.umutk.pulse.extras.lucid.ui.localizedLabel
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import com.umutk.pulse.extras.lucid.ui.formatHour
+import com.umutk.pulse.extras.lucid.ui.formatHourMinute
+import com.umutk.pulse.extras.lucid.ui.amPmSuffix
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -41,19 +50,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,19 +87,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -107,16 +105,15 @@ import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.ui.FontManager
 import com.umutk.pulse.extras.lucid.ui.LocalAppFont
-import com.umutk.pulse.extras.lucid.ui.components.AlarmClockBox
+import com.umutk.pulse.extras.lucid.ui.components.AlarmClockDateLayer
 import com.umutk.pulse.extras.lucid.ui.components.AlarmLockBackground
 import com.umutk.pulse.extras.lucid.ui.components.AlarmLockPalette
 import com.umutk.pulse.extras.lucid.ui.components.AppearanceColorEditor
-import com.umutk.pulse.extras.lucid.ui.components.ClockDateText
 import com.umutk.pulse.extras.lucid.ui.components.ColorSwatchRow
 import com.umutk.pulse.extras.lucid.ui.components.InteractiveColorPickerRow
 import com.umutk.pulse.extras.lucid.ui.components.RingingActionPill
+import com.umutk.pulse.extras.lucid.ui.components.SnoozePill
 import com.umutk.pulse.extras.lucid.ui.components.clockTextBrush
-import com.umutk.pulse.extras.lucid.ui.components.holdToRepeat
 import com.umutk.pulse.extras.lucid.ui.components.resolveDateFontFamily
 import com.umutk.pulse.extras.lucid.ui.components.resolveRingingFontFamily
 import com.umutk.pulse.extras.lucid.ui.components.SelectionChipShape
@@ -128,6 +125,9 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -215,10 +215,7 @@ fun AlarmCustomizationScreen(
 
     var clockW by remember { mutableFloatStateOf(0f) }
     var clockH by remember { mutableFloatStateOf(0f) }
-    var dateW by remember { mutableFloatStateOf(0f) }
     var dateH by remember { mutableFloatStateOf(0f) }
-    var rootH by remember { mutableIntStateOf(0) }
-    var rootW by remember { mutableIntStateOf(0) }
 
     var isResizingDate by remember { mutableStateOf(false) }
     var dateResizeBase by remember { mutableFloatStateOf(1f) }
@@ -286,15 +283,6 @@ fun AlarmCustomizationScreen(
             clockBoxOpacity = settingsDataStore.clockBoxOpacityFlow.first()
 
             isInitialized = true
-        }
-    }
-
-    LaunchedEffect(rootW, rootH, dateW) {
-        if (!isDraggingDate && rootW > 0 && dateW > 0 &&
-            (abs(dateOffsetX) > rootW / 4f || dateOffsetY > rootH / 3f)
-        ) {
-            dateOffsetX = 0f
-            dateOffsetY = 0f
         }
     }
 
@@ -452,6 +440,9 @@ fun AlarmCustomizationScreen(
     val snoozeTypeface = resolveRingingFontFamily(snoozeFont, snoozeCustomFontPath)
     val dismissTypeface = resolveRingingFontFamily(dismissFont, dismissCustomFontPath)
     val solidColor = if (solidColorRaw != 0L) Color(solidColorRaw) else Color(0xFF101014)
+    val isLightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val sheetBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val sheetContentColor = if (isLightMode) Color(0xFF111318) else Color(0xFFFFFFFF)
     val dateTopMarginPx = with(density) { 64.dp.toPx() }
 
     val isDarkBackground = when (background) {
@@ -460,7 +451,7 @@ fun AlarmCustomizationScreen(
     }
     val view = LocalView.current
     DisposableEffect(view, isDarkBackground) {
-        val window = (view.context as? Activity)?.window
+        val window = view.context.findActivity()?.window
         val insetsController = window?.let { WindowCompat.getInsetsController(it, window.decorView) }
         val prevLightStatus = insetsController?.isAppearanceLightStatusBars
         if (insetsController != null) {
@@ -488,194 +479,168 @@ fun AlarmCustomizationScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { rootW = it.width; rootH = it.height },
-                contentAlignment = Alignment.Center
+            val density = LocalDensity.current.density
+            val exactClockSize = remember(
+                nowCalendar, clockStyle, clockFontSize, clockScale, is24Hour,
+                removeLeadingZero, showAmPm, clockFont, clockCustomFontPath, density
             ) {
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
-                        .wrapContentSize(Alignment.Center, unbounded = true)
-                        .onSizeChanged {
-                            clockW = it.width.toFloat()
-                            clockH = it.height.toFloat()
-                            boxWidth = clockW
-                            boxHeight = clockH
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val handleRadius = (22f * clockScale).dp
-                    AlarmClockBox(
-                        calendar = nowCalendar,
-                        style = clockStyle,
-                        fontFamily = fontFamily,
-                        is24Hour = is24Hour,
-                        showAmPm = showAmPm,
-                        contentColor = clockBaseColor,
-                        textBrush = clockBrush,
-                        amPmFontFamily = LocalAppFont.current,
-                        amPmBrush = null,
-                        removeLeadingZero = removeLeadingZero,
-                        fontSize = (clockFontSize * clockScale).sp,
-                        autoFit = false,
-                        showContainerBorder = false,
-                        clockScale = clockScale,
-                        clockFont = clockFont,
-                        customFontPath = clockCustomFontPath,
-                        modifier = Modifier
-                            .wrapContentSize(Alignment.Center, unbounded = true)
-                            .pointerInput(Unit) {
-                                detectTapGestures(onTap = { showClockSheet = true })
-                            }
-                            .pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        isDragging = true
-                                        snapX = false
-                                        snapY = false
-                                    },
-                                    onDragEnd = {
-                                        if (snapX) offsetX = 0f
-                                        if (snapY) offsetY = 0f
-                                        isDragging = false
-                                        snapX = false
-                                        snapY = false
-                                    },
-                                    onDragCancel = {
-                                        isDragging = false
-                                        snapX = false
-                                        snapY = false
-                                    }
-                                ) { change, dragAmount ->
-                                    change.consume()
-                                    offsetX += dragAmount.x
-                                    offsetY += dragAmount.y
-                                    snapX = abs(offsetX) < snapThresholdPx
-                                    snapY = abs(offsetY) < snapThresholdPx
-                                }
-                            }
-                    )
+                measureExactClockBounds(
+                    context = context,
+                    calendar = nowCalendar,
+                    style = clockStyle,
+                    fontSizeSp = clockFontSize,
+                    scale = clockScale,
+                    is24Hour = is24Hour,
+                    removeLeadingZero = removeLeadingZero,
+                    showAmPm = showAmPm,
+                    clockFont = clockFont,
+                    customFontPath = clockCustomFontPath,
+                    density = density
+                )
+            }
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(handleRadius * 2f)
-                            .pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = { resizeStart() },
-                                    onDragEnd = { resizeEnd() },
-                                    onDragCancel = { resizeEnd() }
-                                ) { change, dragAmount ->
-                                    change.consume()
-                                    resizeDelta(dragAmount.x, dragAmount.y)
-                                }
-                            }
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val stroke = 4.dp.toPx()
-                            val radius = handleRadius.toPx()
-                            drawArc(
-                                color = Color.White,
-                                startAngle = 0f,
-                                sweepAngle = 90f,
-                                useCenter = false,
-                                topLeft = Offset.Zero,
-                                size = Size(radius * 2f, radius * 2f),
-                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                            )
-                        }
+            val exactDateSize = remember(
+                nowCalendar, dateFont, clockFont, clockCustomFontPath,
+                dateCustomFontPath, dateScaleLocal, density
+            ) {
+                measureExactDateBounds(
+                    calendar = nowCalendar,
+                    dateFont = dateFont,
+                    clockFont = clockFont,
+                    clockCustomFontPath = clockCustomFontPath,
+                    dateCustomFontPath = dateCustomFontPath,
+                    scale = dateScaleLocal,
+                    density = density
+                )
+            }
+
+            AlarmClockDateLayer(
+                calendar = nowCalendar,
+                clockStyle = clockStyle,
+                clockFontFamily = fontFamily,
+                is24Hour = is24Hour,
+                showAmPm = showAmPm,
+                amPmFontFamily = LocalAppFont.current,
+                amPmBrush = null,
+                clockColor = clockBaseColor,
+                clockBrush = clockBrush,
+                removeLeadingZero = removeLeadingZero,
+                clockFontSizeSp = clockFontSize,
+                clockScale = clockScale,
+                clockFont = clockFont,
+                clockCustomFontPath = clockCustomFontPath,
+                clockOffsetX = offsetX,
+                clockOffsetY = offsetY,
+                dateVisible = dateVisible,
+                dateFontFamily = dateFontFamily,
+                dateScale = dateScaleLocal,
+                dateColor = dateBaseColor,
+                dateBrush = dateBrush,
+                dateOffsetX = dateOffsetX,
+                dateOffsetY = dateOffsetY,
+                onClockSizeChanged = { w, h ->
+                    clockW = w
+                    clockH = h
+                    boxWidth = w
+                    boxHeight = h
+                },
+                onDateSizeChanged = { _, h ->
+                    dateH = h
+                },
+                clockInteractiveModifier = Modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { showClockSheet = true })
                     }
-                }
-
-                if (dateVisible) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .wrapContentSize(Alignment.Center, unbounded = true)
-                    ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset {
-                                IntOffset(
-                                    dateOffsetX.roundToInt(),
-                                    (clockH / 2f + dateGapPx + dateH / 2f + dateOffsetY)
-                                        .roundToInt()
-                                )
-                            }
-                            .wrapContentSize(Alignment.Center, unbounded = true)
-                            .onSizeChanged {
-                                dateW = it.width.toFloat()
-                                dateH = it.height.toFloat()
-                            }
-                            .pointerInput(Unit) {
-                                detectTapGestures(onTap = { showClockSheet = true })
-                            }
-                            .pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        isDraggingDate = true
-                                        dateSnapX = false
-                                        dateSnapY = false
-                                    },
-                                    onDragEnd = {
-
-                                        if (dateSnapX) dateOffsetX = 0f
-                                        if (dateSnapY) {
-                                            dateOffsetY = -(clockH / 2f + dateGapPx + dateH / 2f)
-                                        }
-                                        isDraggingDate = false
-                                        dateSnapX = false
-                                        dateSnapY = false
-                                    },
-                                    onDragCancel = {
-                                        isDraggingDate = false
-                                        dateSnapX = false
-                                        dateSnapY = false
-                                    }
-                                 ) { change, dragAmount ->
-                                     change.consume()
-
-                                     dateOffsetX += dragAmount.x
-                                     dateOffsetY += dragAmount.y
-                                     dateSnapX = abs(dateOffsetX) < snapThresholdPx
-                                     dateSnapY = abs(
-                                         clockH / 2f + dateGapPx + dateH / 2f + dateOffsetY
-                                     ) < snapThresholdPx
-                                 }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = {
+                                isDragging = true
+                                snapX = false
+                                snapY = false
                             },
-                        contentAlignment = Alignment.Center
+                            onDragEnd = {
+                                if (snapX) offsetX = 0f
+                                if (snapY) offsetY = 0f
+                                isDragging = false
+                                snapX = false
+                                snapY = false
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                snapX = false
+                                snapY = false
+                            }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            offsetX += dragAmount.x
+                            offsetY += dragAmount.y
+                            snapX = abs(offsetX) < snapThresholdPx
+                            snapY = abs(offsetY) < snapThresholdPx
+                        }
+                    },
+                dateInteractiveModifier = Modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { showClockSheet = true })
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = {
+                                isDraggingDate = true
+                                dateSnapX = false
+                                dateSnapY = false
+                            },
+                            onDragEnd = {
+                                if (dateSnapX) dateOffsetX = 0f
+                                if (dateSnapY) {
+                                    dateOffsetY = -(clockH / 2f + dateGapPx + dateH / 2f)
+                                }
+                                isDraggingDate = false
+                                dateSnapX = false
+                                dateSnapY = false
+                            },
+                            onDragCancel = {
+                                isDraggingDate = false
+                                dateSnapX = false
+                                dateSnapY = false
+                            }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            dateOffsetX += dragAmount.x
+                            dateOffsetY += dragAmount.y
+                            dateSnapX = abs(dateOffsetX) < snapThresholdPx
+                            dateSnapY = abs(
+                                clockH / 2f + dateGapPx + dateH / 2f + dateOffsetY
+                            ) < snapThresholdPx
+                        }
+                    },
+                clockOverlay = {
+                    val pad = 4f * density
+                    val clkHandleW = exactClockSize.width + pad * 2f
+                    val clkHandleH = exactClockSize.height + pad * 2f
+                    Box(
+                        modifier = Modifier
+                            .size((clkHandleW / density).dp, (clkHandleH / density).dp)
+                            .align(Alignment.Center)
                     ) {
-                        ClockDateText(
-                            calendar = nowCalendar,
-                            fontFamily = dateFontFamily,
-                            fontSize = (18f * dateScaleLocal).sp,
-                            contentColor = dateBaseColor,
-                            textBrush = dateBrush,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-
+                        val handleRadius = (20f * clockScale).dp.coerceIn(16.dp, 36.dp)
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(24.dp)
+                                .align(AbsoluteAlignment.BottomRight)
+                                .size(handleRadius * 2f)
                                 .pointerInput(Unit) {
                                     detectDragGestures(
-                                        onDragStart = { dateResizeStart() },
-                                        onDragEnd = { dateResizeEnd() },
-                                        onDragCancel = { dateResizeEnd() }
+                                        onDragStart = { resizeStart() },
+                                        onDragEnd = { resizeEnd() },
+                                        onDragCancel = { resizeEnd() }
                                     ) { change, dragAmount ->
                                         change.consume()
-                                        dateResizeDelta(dragAmount.x, dragAmount.y)
+                                        resizeDelta(dragAmount.x, dragAmount.y)
                                     }
                                 }
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
-                                val stroke = 3.dp.toPx()
-                                val radius = 12.dp.toPx()
+                                val stroke = 4.dp.toPx()
+                                val radius = handleRadius.toPx()
                                 drawArc(
                                     color = Color.White,
                                     startAngle = 0f,
@@ -688,9 +653,50 @@ fun AlarmCustomizationScreen(
                             }
                         }
                     }
+                },
+                dateOverlay = {
+                    val padX = 16f * density
+                    val padY = 10f * density
+                    val dtHandleW = exactDateSize.width + padX * 2f
+                    val dtHandleH = exactDateSize.height + padY * 2f
+                    Box(
+                        modifier = Modifier
+                            .size((dtHandleW / density).dp, (dtHandleH / density).dp)
+                            .align(Alignment.Center)
+                    ) {
+                        val handleRadius = (10f * dateScaleLocal.coerceIn(0.6f, 2.5f)).dp.coerceIn(8.dp, 18.dp)
+                        Box(
+                            modifier = Modifier
+                                .align(AbsoluteAlignment.BottomRight)
+                                .size(handleRadius * 2f)
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { dateResizeStart() },
+                                        onDragEnd = { dateResizeEnd() },
+                                        onDragCancel = { dateResizeEnd() }
+                                    ) { change, dragAmount ->
+                                        change.consume()
+                                        dateResizeDelta(dragAmount.x, dragAmount.y)
+                                    }
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val stroke = 2.5f.dp.toPx()
+                                val radius = handleRadius.toPx()
+                                drawArc(
+                                    color = Color.White,
+                                    startAngle = 0f,
+                                    sweepAngle = 90f,
+                                    useCenter = false,
+                                    topLeft = Offset.Zero,
+                                    size = Size(radius * 2f, radius * 2f),
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
                     }
                 }
-            }
+            )
 
             if ((isDragging && (snapX || snapY)) || (isDraggingDate && (dateSnapX || dateSnapY))) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -726,7 +732,6 @@ fun AlarmCustomizationScreen(
                     .height(statusBarTop + 32.dp)
                     .align(Alignment.TopCenter)
                     .zIndex(4f)
-                    .pointerInput(Unit) {}
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -746,11 +751,29 @@ fun AlarmCustomizationScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = { showBackgroundSheet = true },
-                    shape = RoundedCornerShape(999.dp)
+                IconButton(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
                 ) {
-                    Text("Background", color = Color.White)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = ls(R.string.lucid_action_back),
+                        tint = Color.White
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = { showBackgroundSheet = true },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = null
+                ) {
+                    Text(ls(R.string.lucid_appearance_background), color = MaterialTheme.colorScheme.onPrimary)
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(
@@ -816,21 +839,13 @@ fun AlarmCustomizationScreen(
                         contentColor = Color.Black
                     )
                 ) {
-                    Text("Done")
+                    Text(ls(R.string.lucid_action_done))
                 }
-            }
-
-            // the back arrow at the top left: leaves the customisation, the same as the system back
-            androidx.compose.material3.IconButton(
-                onClick = onDone,
-                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 4.dp, top = 4.dp)
-            ) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
             }
 
             if (alarmLabelVisible) {
                 Text(
-                    text = "Alarm",
+                    text = ls(R.string.lucid_ringing_alarm_title),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = LocalAppFont.current,
                         fontWeight = FontWeight.SemiBold,
@@ -851,7 +866,7 @@ fun AlarmCustomizationScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RingingActionPill(
-                    text = "Dismiss",
+                    text = ls(R.string.lucid_action_dismiss),
                     onClick = { showDismissSheet = true },
                     containerColor = if (dismissContainerColor != 0L) {
                         Color(dismissContainerColor)
@@ -866,7 +881,7 @@ fun AlarmCustomizationScreen(
                     fontFamily = dismissTypeface
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                CustomizationSnoozePill(
+                SnoozePill(
                     snoozeMinutes = snoozeMinutes,
                     onSnooze = { showSnoozeSheet = true },
                     onMinus = {
@@ -896,23 +911,9 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showBackgroundSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+            containerColor = sheetBg,
+            contentColor = sheetContentColor
         ) {
-
-            val consumeVerticalFlingConnection = remember {
-                object : NestedScrollConnection {
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset = Offset(0f, available.y)
-
-                    override suspend fun onPostFling(
-                        consumed: Velocity,
-                        available: Velocity
-                    ): Velocity = Velocity(0f, available.y)
-                }
-            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -920,7 +921,7 @@ fun AlarmCustomizationScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                    Text("Background Style", style = MaterialTheme.typography.titleLarge)
+                    Text(ls(R.string.lucid_appearance_background_style), style = MaterialTheme.typography.titleLarge)
                     // every style as a live preview card: the real background drawn small, so the choice is seen before it is picked
                     // a plain row that scrolls sideways: a lazy row inside the sheet's scrolling column moved and clipped the cards
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -929,11 +930,11 @@ fun AlarmCustomizationScreen(
                             val cardShape = RoundedCornerShape(16.dp)
                             val select: () -> Unit = {
                                 background = style
-                                if (style != RingingBackgroundStyle.CUSTOM_IMAGE &&
-                                    style != RingingBackgroundStyle.VIDEO &&
-                                    style != RingingBackgroundStyle.SOLID_COLOR
-                                ) {
-                                    showBackgroundSheet = false
+                                when (style) {
+                                    RingingBackgroundStyle.CUSTOM_IMAGE -> imagePicker.launch(arrayOf("image/*"))
+                                    RingingBackgroundStyle.VIDEO -> videoPicker.launch(arrayOf("video/*"))
+                                    RingingBackgroundStyle.SOLID_COLOR -> {}
+                                    else -> showBackgroundSheet = false
                                 }
                             }
                             Column(
@@ -949,7 +950,7 @@ fun AlarmCustomizationScreen(
                             ) {
                                 Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                                     if (style == RingingBackgroundStyle.CUSTOM_IMAGE || style == RingingBackgroundStyle.VIDEO) {
-                                        Text("Your file", style = MaterialTheme.typography.labelMedium)
+                                        Text(lt("Your file", "Senin dosyan"), style = MaterialTheme.typography.labelMedium)
                                     } else {
                                         AlarmLockBackground(
                                             style = style,
@@ -962,7 +963,7 @@ fun AlarmCustomizationScreen(
                                     Box(Modifier.matchParentSize().clickable(onClick = select))
                                 }
                                 Text(
-                                    style.label,
+                                    style.localizedLabel(),
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 2,
                                     modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -972,7 +973,7 @@ fun AlarmCustomizationScreen(
                     }
                     if (background == RingingBackgroundStyle.SOLID_COLOR) {
                         Text(
-                            text = "Solid Color",
+                            text = ls(R.string.lucid_appearance_solid_color),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -986,7 +987,7 @@ fun AlarmCustomizationScreen(
                         background == RingingBackgroundStyle.FIREFLIES
                     ) {
                         Text(
-                            text = "Interactive Colors",
+                            text = ls(R.string.lucid_appearance_interactive_colors),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -997,9 +998,9 @@ fun AlarmCustomizationScreen(
                             }
                         )
                     }
-                    Text("Background Blur & Opacity", style = MaterialTheme.typography.titleLarge)
+                    Text(ls(R.string.lucid_appearance_blur_opacity), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "Blur: ${"%.1f".format(ringingBlur)}",
+                        text = ls(R.string.lucid_appearance_blur_label, String.format(Locale.US, "%.1f", ringingBlur)),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Slider(
@@ -1008,7 +1009,7 @@ fun AlarmCustomizationScreen(
                         valueRange = SettingsDataStore.BLUR_MIN..SettingsDataStore.BLUR_MAX
                     )
                     Text(
-                        text = "Dim: ${(ringingDim * 100).roundToInt()}%",
+                        text = ls(R.string.lucid_appearance_dim_label, (ringingDim * 100).roundToInt()),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Slider(
@@ -1016,33 +1017,12 @@ fun AlarmCustomizationScreen(
                         onValueChange = { ringingDim = it },
                         valueRange = 0f..1f
                     )
-                    if (background == RingingBackgroundStyle.CUSTOM_IMAGE) {
-                        Button(
-                            onClick = { imagePicker.launch(arrayOf("image/*")) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Choose image\u2026")
-                        }
-                    }
-                    if (background == RingingBackgroundStyle.VIDEO) {
+                    if (background == RingingBackgroundStyle.VIDEO && backgroundVideoUri.isNotBlank()) {
                         Text(
-                            text = "Looping, muted video wallpaper (MP4/MKV).",
+                            text = ls(R.string.lucid_appearance_video_selected),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = { videoPicker.launch(arrayOf("video/*")) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Choose video\u2026")
-                        }
-                        if (backgroundVideoUri.isNotBlank()) {
-                            Text(
-                                text = "Video selected",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
@@ -1054,7 +1034,8 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showClockSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+            containerColor = sheetBg,
+            contentColor = sheetContentColor
         ) {
             Column(
                 modifier = Modifier
@@ -1063,14 +1044,15 @@ fun AlarmCustomizationScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Alarm Clock", style = MaterialTheme.typography.titleLarge)
+                Text(ls(R.string.lucid_appearance_alarm_clock), style = MaterialTheme.typography.titleLarge)
 
-                Text("Orientation & Style", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_orientation_style), style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RingingClockStyle.entries.forEach { style ->
                         FilterChip(
                             selected = clockStyle == style,
                             colors = selectedChipColors(),
+                            border = null,
                             shape = SelectionChipShape,
                             onClick = {
                                 if (clockStyle != style) {
@@ -1080,38 +1062,21 @@ fun AlarmCustomizationScreen(
                                 }
                                 clockStyle = style
                             },
-                            label = { Text(style.label) }
+                            label = { Text(style.localizedLabel()) }
                         )
                     }
                 }
 
-                Text("Clock Font", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_clock_font), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Applies only to the ringing clock digits.",
+                    text = ls(R.string.lucid_appearance_clock_font_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                                FontCards(RingingClockFont.entries.filter { it != RingingClockFont.CUSTOM_FILE }, clockFont, { it.label }, { clockFontFamilyOf(it) }) { clockFont = it }
-                if (clockFont == RingingClockFont.CUSTOM_FILE) {
-                    OutlinedButton(
-                        onClick = { pickClockFont() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(".ttf / .otf font file\u2026")
-                    }
-                    Text(
-                        text = if (FontManager.hasCustomFont(clockCustomFontPath)) {
-                            "Custom font loaded"
-                        } else {
-                            "No custom font selected yet"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                FontCards(RingingClockFont.entries, clockFont, { it.localizedLabel() }, { clockFontFamilyOf(it) }) { clockFont = it; if (it == RingingClockFont.CUSTOM_FILE) pickClockFont() }
 
                 AppearanceColorEditor(
-                    title = "Clock Color",
+                    title = ls(R.string.lucid_appearance_clock_color),
                     color = clockColor,
                     gradient = clockGradient,
                     colorEnd = clockColorEnd,
@@ -1122,13 +1087,22 @@ fun AlarmCustomizationScreen(
                     onDirection = { clockGradientDir = it }
                 )
 
-                Text("Clock Size", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Drag the bottom-right arc handle on the preview to resize. The clock " +
-                        "and digits scale uniformly (aspect-locked), and the font auto-fits the " +
-                        "box, so no size slider is needed.",
+                    text = ls(R.string.lucid_appearance_clock_size),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = ls(R.string.lucid_appearance_clock_size_desc_per_alarm),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = clockFontSize,
+                    onValueChange = { clockFontSize = it },
+                    onValueChangeFinished = {
+                        scope.launch { settingsDataStore.setClockFontSize(clockFontSize) }
+                    },
+                    valueRange = SettingsDataStore.CLOCK_FONT_MIN..SettingsDataStore.CLOCK_FONT_MAX
                 )
 
                 HorizontalDivider(
@@ -1141,7 +1115,7 @@ fun AlarmCustomizationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Show AM/PM",
+                        text = ls(R.string.lucid_appearance_show_am_pm),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -1157,7 +1131,7 @@ fun AlarmCustomizationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Show \"Alarm\" label",
+                        text = ls(R.string.lucid_appearance_show_alarm_label),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -1173,13 +1147,13 @@ fun AlarmCustomizationScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
 
-                Text("Date", style = MaterialTheme.typography.titleLarge)
+                Text(ls(R.string.lucid_appearance_date), style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Show date",
+                        text = ls(R.string.lucid_appearance_show_date),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -1191,7 +1165,7 @@ fun AlarmCustomizationScreen(
                 }
                 if (dateVisible) {
                     Text(
-                        text = "Date font",
+                        text = ls(R.string.lucid_appearance_date_font),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1200,31 +1174,20 @@ fun AlarmCustomizationScreen(
                             FilterChip(
                                 selected = dateFont == font,
                                 colors = selectedChipColors(),
+                                border = null,
                                 shape = SelectionChipShape,
-                                onClick = { dateFont = font },
-                                label = { Text(font.label) }
+                                onClick = {
+                                    dateFont = font
+                                    if (font == ClockDateFont.CUSTOM_FILE) {
+                                        pickDateFont()
+                                    }
+                                },
+                                label = { Text(font.localizedLabel()) }
                             )
                         }
                     }
-                    if (dateFont == ClockDateFont.CUSTOM_FILE) {
-                        OutlinedButton(
-                            onClick = { pickDateFont() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Date font file (.ttf / .otf / .apk)\u2026")
-                        }
-                        Text(
-                            text = if (FontManager.hasCustomFont(dateCustomFontPath)) {
-                                "Custom date font loaded"
-                            } else {
-                                "No custom date font selected yet"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     AppearanceColorEditor(
-                        title = "Date Color",
+                        title = ls(R.string.lucid_appearance_date_color),
                         color = dateColor,
                         gradient = dateGradient,
                         colorEnd = dateColorEnd,
@@ -1233,11 +1196,6 @@ fun AlarmCustomizationScreen(
                         onGradient = { dateGradient = it },
                         onColorEnd = { dateColorEnd = it },
                         onDirection = { dateGradientDir = it }
-                    )
-                    Text(
-                        text = "Drag the corner handle on the date to grow/shrink it uniformly.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -1254,14 +1212,14 @@ fun AlarmCustomizationScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Reset date/clock")
+                    Text(ls(R.string.lucid_appearance_reset_date_clock))
                 }
 
                 Button(
                     onClick = { showClockSheet = false },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Close")
+                    Text(ls(R.string.lucid_action_close))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1273,7 +1231,8 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showDismissSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+            containerColor = sheetBg,
+            contentColor = sheetContentColor
         ) {
             Column(
                 modifier = Modifier
@@ -1282,38 +1241,21 @@ fun AlarmCustomizationScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Dismiss Button", style = MaterialTheme.typography.titleLarge)
-                Text("Font", style = MaterialTheme.typography.titleMedium)
-                                FontCards(RingingClockFont.entries.filter { it != RingingClockFont.CUSTOM_FILE }, dismissFont, { it.label }, { clockFontFamilyOf(it) }) { dismissFont = it }
-                if (dismissFont == RingingClockFont.CUSTOM_FILE) {
-                    OutlinedButton(
-                        onClick = { pickDismissFont() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(".ttf / .otf font file\u2026")
-                    }
-                    Text(
-                        text = if (FontManager.hasCustomFont(dismissCustomFontPath)) {
-                            "Custom dismiss font loaded"
-                        } else {
-                            "No custom font selected yet"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text("Container Color", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_dismiss_button), style = MaterialTheme.typography.titleLarge)
+                Text(ls(R.string.lucid_appearance_font), style = MaterialTheme.typography.titleMedium)
+                FontCards(RingingClockFont.entries, dismissFont, { it.localizedLabel() }, { clockFontFamilyOf(it) }) { dismissFont = it; if (it == RingingClockFont.CUSTOM_FILE) pickDismissFont() }
+                Text(ls(R.string.lucid_appearance_container_color), style = MaterialTheme.typography.titleMedium)
                 ColorSwatchRow(
                     selected = dismissContainerColor,
                     onSelect = { dismissContainerColor = it }
                 )
-                Text("Text Color", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_text_color), style = MaterialTheme.typography.titleMedium)
                 ColorSwatchRow(
                     selected = dismissTextColor,
                     onSelect = { dismissTextColor = it }
                 )
                 Button(onClick = { showDismissSheet = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Close")
+                    Text(ls(R.string.lucid_action_close))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1325,7 +1267,8 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showSnoozeSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+            containerColor = sheetBg,
+            contentColor = sheetContentColor
         ) {
             Column(
                 modifier = Modifier
@@ -1334,38 +1277,21 @@ fun AlarmCustomizationScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Snooze Button", style = MaterialTheme.typography.titleLarge)
-                Text("Font", style = MaterialTheme.typography.titleMedium)
-                                FontCards(RingingClockFont.entries.filter { it != RingingClockFont.CUSTOM_FILE }, snoozeFont, { it.label }, { clockFontFamilyOf(it) }) { snoozeFont = it }
-                if (snoozeFont == RingingClockFont.CUSTOM_FILE) {
-                    OutlinedButton(
-                        onClick = { pickSnoozeFont() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(".ttf / .otf font file\u2026")
-                    }
-                    Text(
-                        text = if (FontManager.hasCustomFont(snoozeCustomFontPath)) {
-                            "Custom snooze font loaded"
-                        } else {
-                            "No custom font selected yet"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text("Container Color", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_snooze_button), style = MaterialTheme.typography.titleLarge)
+                Text(ls(R.string.lucid_appearance_font), style = MaterialTheme.typography.titleMedium)
+                FontCards(RingingClockFont.entries, snoozeFont, { it.localizedLabel() }, { clockFontFamilyOf(it) }) { snoozeFont = it; if (it == RingingClockFont.CUSTOM_FILE) pickSnoozeFont() }
+                Text(ls(R.string.lucid_appearance_container_color), style = MaterialTheme.typography.titleMedium)
                 ColorSwatchRow(
                     selected = snoozeContainerColor,
                     onSelect = { snoozeContainerColor = it }
                 )
-                Text("Text Color", style = MaterialTheme.typography.titleMedium)
+                Text(ls(R.string.lucid_appearance_text_color), style = MaterialTheme.typography.titleMedium)
                 ColorSwatchRow(
                     selected = snoozeTextColor,
                     onSelect = { snoozeTextColor = it }
                 )
                 Button(onClick = { showSnoozeSheet = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Close")
+                    Text(ls(R.string.lucid_action_close))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1373,72 +1299,110 @@ fun AlarmCustomizationScreen(
     }
 }
 
-@Composable
-private fun CustomizationSnoozePill(
-    snoozeMinutes: Int,
-    onSnooze: () -> Unit,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    fontFamily: FontFamily? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(containerColor)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        SnoozeStepper(
-            icon = Icons.Filled.Remove,
-            contentDescription = "Decrease snooze",
-            contentColor = contentColor,
-            onStep = onMinus
-        )
-        Text(
-            text = "Snooze $snoozeMinutes mins",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = fontFamily
-            ),
-            color = contentColor,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onSnooze)
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-        )
-        SnoozeStepper(
-            icon = Icons.Filled.Add,
-            contentDescription = "Increase snooze",
-            contentColor = contentColor,
-            onStep = onPlus
-        )
+internal fun measureExactClockBounds(
+    context: android.content.Context,
+    calendar: java.util.Calendar,
+    style: RingingClockStyle,
+    fontSizeSp: Float,
+    scale: Float,
+    is24Hour: Boolean,
+    removeLeadingZero: Boolean,
+    showAmPm: Boolean,
+    clockFont: RingingClockFont,
+    customFontPath: String?,
+    density: Float
+): Size {
+    val effectiveSizePx = fontSizeSp * scale * density
+    if (style.isAnalog) {
+        val diameterPx = 150f * scale * density
+        return Size(diameterPx, diameterPx)
+    }
+
+    val tf = if (clockFont == RingingClockFont.CUSTOM_FILE && !customFontPath.isNullOrBlank()) {
+        val f = File(customFontPath)
+        if (f.exists()) runCatching { Typeface.createFromFile(f) }.getOrNull() else null
+    } else {
+        clockTypefaceOf(clockFont)
+    } ?: Typeface.DEFAULT
+
+    val isBold = style.isBold
+    val finalTf = if (isBold) Typeface.create(tf, Typeface.BOLD) else tf
+
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = effectiveSizePx
+        typeface = finalTf
+    }
+
+    val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+    val minute = calendar.get(java.util.Calendar.MINUTE)
+
+    if (style.isVertical) {
+        val hStr = formatHour(hour, is24Hour, removeLeadingZero)
+        val mStr = String.format(Locale.US, "%02d", minute)
+        val hBounds = Rect()
+        val mBounds = Rect()
+        paint.getTextBounds(hStr, 0, hStr.length, hBounds)
+        paint.getTextBounds(mStr, 0, mStr.length, mBounds)
+        val hW = paint.measureText(hStr)
+        val mW = paint.measureText(mStr)
+        val gap = effectiveSizePx * 0.10f
+        val w = maxOf(hW, mW)
+        val h = hBounds.height().toFloat() + gap + mBounds.height().toFloat()
+        return Size(w, h)
+    } else {
+        val timeStr = formatHourMinute(hour, minute, is24Hour, removeLeadingZero)
+        val tBounds = Rect()
+        paint.getTextBounds(timeStr, 0, timeStr.length, tBounds)
+        val tW = paint.measureText(timeStr)
+        val amPmStr = if (showAmPm) amPmSuffix(hour, is24Hour, context) else ""
+        val amPmW = if (amPmStr.isNotEmpty()) {
+            val aPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = effectiveSizePx * 0.28f
+                typeface = tf
+            }
+            aPaint.measureText(amPmStr) + (8f * density)
+        } else 0f
+        return Size(tW + amPmW, tBounds.height().toFloat())
     }
 }
 
-@Composable
-private fun SnoozeStepper(
-    icon: ImageVector,
-    contentDescription: String,
-    contentColor: Color,
-    onStep: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(contentColor.copy(alpha = 0.12f))
-            .holdToRepeat(onStep = onStep),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = contentColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(20.dp)
-        )
+internal fun measureExactDateBounds(
+    calendar: java.util.Calendar,
+    dateFont: ClockDateFont,
+    clockFont: RingingClockFont,
+    clockCustomFontPath: String?,
+    dateCustomFontPath: String?,
+    scale: Float,
+    density: Float
+): Size {
+    val dateStr = SimpleDateFormat("EEEE, MMMM d", LucidLang.locale()).format(Date())
+    val tf = when (dateFont) {
+        ClockDateFont.MATCH_CLOCK -> {
+            if (clockFont == RingingClockFont.CUSTOM_FILE && !clockCustomFontPath.isNullOrBlank()) {
+                val f = File(clockCustomFontPath)
+                if (f.exists()) runCatching { Typeface.createFromFile(f) }.getOrNull() else null
+            } else {
+                clockTypefaceOf(clockFont)
+            } ?: Typeface.DEFAULT
+        }
+        ClockDateFont.SYSTEM_DEFAULT -> Typeface.DEFAULT
+        ClockDateFont.SERIF -> Typeface.SERIF
+        ClockDateFont.CURSIVE -> runCatching { Typeface.create("cursive", Typeface.NORMAL) }.getOrDefault(Typeface.DEFAULT)
+        ClockDateFont.CUSTOM_FILE -> {
+            if (!dateCustomFontPath.isNullOrBlank()) {
+                val f = File(dateCustomFontPath)
+                if (f.exists()) runCatching { Typeface.createFromFile(f) }.getOrNull() else null
+            } else null
+        }
+    } ?: Typeface.DEFAULT
+
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 18f * scale * density
+        typeface = tf
     }
+    val bounds = Rect()
+    paint.getTextBounds(dateStr, 0, dateStr.length, bounds)
+    val w = paint.measureText(dateStr)
+    val h = bounds.height().toFloat()
+    return Size(w, h)
 }

@@ -12,9 +12,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.umutk.pulse.extras.lucid.widget.WidgetThemeHelper
+import com.umutk.pulse.extras.lucid.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "lucid_clock_settings"
@@ -23,6 +26,21 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 enum class VolumePolicy(val label: String) {
     UNIFIED("Unified Volume"),
     PER_ALARM("Per-Alarm Volume")
+}
+
+enum class AlarmVibrationPolicy(val label: String) {
+    UNIFIED("Unified"),
+    PER_ALARM("Per-alarm")
+}
+
+enum class TimerVolumePolicy(val label: String) {
+    UNIFIED("Unified"),
+    PER_TIMER("Per-timer")
+}
+
+enum class TimerVibrationPolicy(val label: String) {
+    UNIFIED("Unified"),
+    PER_TIMER("Per-timer")
 }
 
 enum class ThemeMode(val label: String) {
@@ -247,6 +265,7 @@ enum class UpcomingAlarmInterval(val minutes: Int, val label: String) {
 }
 
 enum class TimerVibrationPattern(val label: String, val waveform: LongArray) {
+    HEARTBEAT("Heartbeat", longArrayOf(0L, 120L, 100L, 120L, 600L)),
     TICK_TICK("Tick-Tick", longArrayOf(0L, 120L, 120L, 120L, 600L)),
     CONTINUOUS_PULSE("Continuous Pulse", longArrayOf(0L, 500L, 300L, 500L, 300L)),
     URGENT_BUZZ("Urgent Buzz", longArrayOf(0L, 250L, 100L, 250L, 100L, 600L, 200L))
@@ -396,13 +415,14 @@ class SettingsDataStore(private val context: Context) {
     }
 
     val navBarColorFlow: Flow<Long> = context.settingsDataStore.data.map { prefs ->
-        resolveModeColor(
+        val resolved = resolveModeColor(
             prefs,
             KEY_DARK_NAV_BAR_COLOR,
             KEY_LIGHT_NAV_BAR_COLOR,
             KEY_NAV_BAR_COLOR,
-            if (activeProfileIsDark(prefs)) 0xFF2D2D2EL else 0L
+            if (activeProfileIsDark(prefs)) 0xFF2C2D35L else 0xFFFFFFFFL
         )
+        if ((resolved == 0xFF181920L || resolved == 0xFF2D2D2EL) && activeProfileIsDark(prefs)) 0xFF2C2D35L else resolved
     }
 
     val settingsCardColorFlow: Flow<Long> = context.settingsDataStore.data.map { prefs ->
@@ -800,8 +820,47 @@ class SettingsDataStore(private val context: Context) {
         (prefs[KEY_AWAKE_CHECK_MINUTES] ?: DEFAULT_AWAKE_CHECK_MINUTES).coerceIn(1, 15)
     }
 
+    val batteryOptimizationPromptedFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
+        prefs[KEY_BATTERY_OPTIMIZATION_PROMPTED] ?: false
+    }
+
+    val lastBatteryPromptedVersionCodeFlow: Flow<Long> = context.settingsDataStore.data.map { prefs ->
+        prefs[KEY_LAST_BATTERY_PROMPTED_VERSION_CODE] ?: 0L
+    }
+
+    val appLanguageFlow: Flow<String> = context.settingsDataStore.data.map { prefs ->
+        prefs[KEY_APP_LANGUAGE].orEmpty()
+    }
+
     val vibrateAlarmsAndTimersFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
         prefs[KEY_VIBRATE_ALARMS_AND_TIMERS] ?: true
+    }
+
+    val alarmVibrationEnabledFlow: Flow<Boolean> = vibrateAlarmsAndTimersFlow
+
+    val alarmVibrationPresetFlow: Flow<AlarmVibrationPreset> = context.settingsDataStore.data.map { prefs ->
+        val raw = prefs[KEY_ALARM_VIBRATION_PRESET] ?: AlarmVibrationPreset.HEARTBEAT.name
+        runCatching { AlarmVibrationPreset.valueOf(raw) }.getOrDefault(AlarmVibrationPreset.HEARTBEAT)
+    }
+
+    /** Each alarm keeps its own shake unless the common one is chosen: the alarms made before this choice existed go on as they were (Lucid starts with the common one). */
+    val alarmVibrationPolicyFlow: Flow<AlarmVibrationPolicy> = context.settingsDataStore.data.map { prefs ->
+        val raw = prefs[KEY_ALARM_VIBRATION_POLICY] ?: AlarmVibrationPolicy.PER_ALARM.name
+        runCatching { AlarmVibrationPolicy.valueOf(raw) }.getOrDefault(AlarmVibrationPolicy.PER_ALARM)
+    }
+
+    val timerVibrationPolicyFlow: Flow<TimerVibrationPolicy> = context.settingsDataStore.data.map { prefs ->
+        val raw = prefs[KEY_TIMER_VIBRATION_POLICY] ?: TimerVibrationPolicy.UNIFIED.name
+        runCatching { TimerVibrationPolicy.valueOf(raw) }.getOrDefault(TimerVibrationPolicy.UNIFIED)
+    }
+
+    val timerVolumePolicyFlow: Flow<TimerVolumePolicy> = context.settingsDataStore.data.map { prefs ->
+        val raw = prefs[KEY_TIMER_VOLUME_POLICY] ?: TimerVolumePolicy.UNIFIED.name
+        runCatching { TimerVolumePolicy.valueOf(raw) }.getOrDefault(TimerVolumePolicy.UNIFIED)
+    }
+
+    val timerUnifiedVolumeFlow: Flow<Float> = context.settingsDataStore.data.map { prefs ->
+        (prefs[KEY_TIMER_UNIFIED_VOLUME] ?: 1f).coerceIn(0f, 1f)
     }
 
     val worldClockShowWeatherFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
@@ -846,6 +905,8 @@ class SettingsDataStore(private val context: Context) {
             }
             prefs[key] = color.name
         }
+        WidgetThemeHelper.invalidateCache()
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setAccentCustomColor(argb: Long) {
@@ -856,6 +917,8 @@ class SettingsDataStore(private val context: Context) {
                 argb
             )
         }
+        WidgetThemeHelper.invalidateCache()
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setBackgroundCustomColor(argb: Long) {
@@ -889,6 +952,8 @@ class SettingsDataStore(private val context: Context) {
         context.settingsDataStore.edit {
             it.editActiveColor(KEY_DARK_ALARM_CARD_COLOR, KEY_LIGHT_ALARM_CARD_COLOR, argb)
         }
+        WidgetThemeHelper.invalidateCache()
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setWorldClockCardColor(argb: Long) {
@@ -903,6 +968,8 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[KEY_THEME_MODE] = mode.name }
+        WidgetThemeHelper.invalidateCache()
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setBackgroundPalette(palette: BackgroundPalette) {
@@ -960,6 +1027,7 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setTimeFormat(format: TimeFormat) {
         context.settingsDataStore.edit { it[KEY_TIME_FORMAT] = format.name }
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setVolumePolicy(policy: VolumePolicy) {
@@ -1368,8 +1436,43 @@ class SettingsDataStore(private val context: Context) {
         context.settingsDataStore.edit { it[KEY_AWAKE_CHECK_MINUTES] = minutes.coerceIn(1, 15) }
     }
 
+    suspend fun setBatteryOptimizationPrompted(prompted: Boolean) {
+        context.settingsDataStore.edit { it[KEY_BATTERY_OPTIMIZATION_PROMPTED] = prompted }
+    }
+
+    suspend fun setLastBatteryPromptedVersionCode(versionCode: Long) {
+        context.settingsDataStore.edit {
+            it[KEY_LAST_BATTERY_PROMPTED_VERSION_CODE] = versionCode
+            it[KEY_BATTERY_OPTIMIZATION_PROMPTED] = true
+        }
+    }
+
     suspend fun setVibrateAlarmsAndTimers(enabled: Boolean) {
         context.settingsDataStore.edit { it[KEY_VIBRATE_ALARMS_AND_TIMERS] = enabled }
+    }
+
+    suspend fun setAlarmVibrationEnabled(enabled: Boolean) {
+        setVibrateAlarmsAndTimers(enabled)
+    }
+
+    suspend fun setAlarmVibrationPreset(preset: AlarmVibrationPreset) {
+        context.settingsDataStore.edit { it[KEY_ALARM_VIBRATION_PRESET] = preset.name }
+    }
+
+    suspend fun setAlarmVibrationPolicy(policy: AlarmVibrationPolicy) {
+        context.settingsDataStore.edit { it[KEY_ALARM_VIBRATION_POLICY] = policy.name }
+    }
+
+    suspend fun setTimerVibrationPolicy(policy: TimerVibrationPolicy) {
+        context.settingsDataStore.edit { it[KEY_TIMER_VIBRATION_POLICY] = policy.name }
+    }
+
+    suspend fun setTimerVolumePolicy(policy: TimerVolumePolicy) {
+        context.settingsDataStore.edit { it[KEY_TIMER_VOLUME_POLICY] = policy.name }
+    }
+
+    suspend fun setTimerUnifiedVolume(volume: Float) {
+        context.settingsDataStore.edit { it[KEY_TIMER_UNIFIED_VOLUME] = volume.coerceIn(0f, 1f) }
     }
 
     suspend fun setWorldClockShowWeather(enabled: Boolean) {
@@ -1382,6 +1485,12 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setTimerSoundEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[KEY_TIMER_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setAppLanguage(language: String) {
+        context.settingsDataStore.edit { it[KEY_APP_LANGUAGE] = language }
+        com.umutk.pulse.extras.lucid.util.LucidLang.set(language)
+        WidgetUpdater.updateAllWidgets(context)
     }
 
     suspend fun setAlarmGroupOrder(order: List<String>) {
@@ -1398,6 +1507,7 @@ class SettingsDataStore(private val context: Context) {
                 prefs[KEY_WORLD_CLOCK_ZONES] = (current + zoneId).joinToString("|")
             }
         }
+        WidgetUpdater.updateWorldClockWidgets(context)
     }
 
     suspend fun removeWorldClockZone(zoneId: String) {
@@ -1408,16 +1518,19 @@ class SettingsDataStore(private val context: Context) {
                 ?: emptyList()
             prefs[KEY_WORLD_CLOCK_ZONES] = current.filterNot { it == zoneId }.joinToString("|")
         }
+        WidgetUpdater.updateWorldClockWidgets(context)
     }
 
     suspend fun setWorldClockZones(zoneIds: List<String>) {
         context.settingsDataStore.edit { prefs ->
             prefs[KEY_WORLD_CLOCK_ZONES] = zoneIds.filter { it.isNotBlank() }.joinToString("|")
         }
+        WidgetUpdater.updateWorldClockWidgets(context)
     }
 
     suspend fun setWorldClockSort(mode: WorldClockSortMode) {
         context.settingsDataStore.edit { it[KEY_WORLD_CLOCK_SORT] = mode.name }
+        WidgetUpdater.updateWorldClockWidgets(context)
     }
 
     suspend fun dumpPreferences(): List<Triple<String, String, String>> {
@@ -1624,11 +1737,19 @@ private val KEY_WORLD_CLOCK_CARD_COLOR = longPreferencesKey("world_clock_card_co
         private val KEY_ALARM_TASK_ENABLED = booleanPreferencesKey("alarm_task_enabled")
         private val KEY_ALARM_TASK_LEVEL = intPreferencesKey("alarm_task_level")
         private val KEY_AWAKE_CHECK_MINUTES = intPreferencesKey("awake_check_minutes")
+        private val KEY_BATTERY_OPTIMIZATION_PROMPTED = booleanPreferencesKey("battery_optimization_prompted")
+        private val KEY_LAST_BATTERY_PROMPTED_VERSION_CODE = longPreferencesKey("last_battery_prompted_version_code")
+        private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
 
         private val KEY_WORLD_CLOCK_ZONES = stringPreferencesKey("world_clock_zones")
         private val KEY_WORLD_CLOCK_SORT = stringPreferencesKey("world_clock_sort")
 
         private val KEY_VIBRATE_ALARMS_AND_TIMERS = booleanPreferencesKey("vibrate_alarms_and_timers")
+        private val KEY_ALARM_VIBRATION_PRESET = stringPreferencesKey("alarm_vibration_preset")
+        private val KEY_ALARM_VIBRATION_POLICY = stringPreferencesKey("alarm_vibration_policy")
+        private val KEY_TIMER_VIBRATION_POLICY = stringPreferencesKey("timer_vibration_policy")
+        private val KEY_TIMER_VOLUME_POLICY = stringPreferencesKey("timer_volume_policy")
+        private val KEY_TIMER_UNIFIED_VOLUME = floatPreferencesKey("timer_unified_volume")
         private val KEY_WORLD_CLOCK_SHOW_WEATHER = booleanPreferencesKey("world_clock_show_weather")
         private val KEY_WORLD_CLOCK_TEMPERATURE_UNIT = stringPreferencesKey("world_clock_temperature_unit")
         private val KEY_TIMER_SOUND_ENABLED = booleanPreferencesKey("timer_sound_enabled")

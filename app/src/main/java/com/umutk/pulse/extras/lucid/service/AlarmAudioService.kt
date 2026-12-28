@@ -1,6 +1,5 @@
 package com.umutk.pulse.extras.lucid.service
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,7 +17,10 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -27,7 +29,9 @@ import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.umutk.pulse.extras.lucid.AlarmApplication
 import com.umutk.pulse.extras.lucid.AlarmRingingActivity
+import com.umutk.pulse.extras.lucid.MainActivity
 import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AppDatabase
 import com.umutk.pulse.extras.lucid.data.prefs.AlarmVibrationPreset
@@ -36,19 +40,40 @@ import com.umutk.pulse.extras.lucid.data.prefs.VolumePolicy
 import com.umutk.pulse.extras.lucid.receiver.AlarmReceiver
 import com.umutk.pulse.extras.lucid.receiver.AlarmScheduler
 import com.umutk.pulse.extras.lucid.ui.formatNotificationTime
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
+
+data class RingingAlarmState(
+    val alarmId: Int,
+    val label: String,
+    val hour: Int,
+    val minute: Int,
+    val volumeLevel: Float,
+    val ringtoneUri: String?,
+    val vibrate: Boolean,
+    val vibePreset: String,
+    val snoozeCount: Int,
+    val snoozeLimit: Int,
+    val isAwakeCheckActive: Boolean,
+    val forceMaxVolume: Boolean,
+    val is24Hour: Boolean
+)
 
 class AlarmAudioService : Service() {
 
@@ -58,6 +83,11 @@ class AlarmAudioService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var previousStreamVolume: Int? = null
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val playbackLock = Any()
+    private var timeoutJob: Job? = null
+    private var volumeRiseJob: Job? = null
 
     private var currentAlarmId: Int = -1
     private var currentLabel: String = ""
@@ -80,10 +110,8 @@ class AlarmAudioService : Service() {
     private var isDark: Boolean = true
 
     private var snoozeTickerJob: Job? = null
-
     private var snoozeTriggerAtMillis: Long = 0L
     private var snoozeTotalMillis: Long = 0L
-
     private var isSnoozed: Boolean = false
 
     private var speech: android.speech.tts.TextToSpeech? = null
@@ -92,6 +120,7 @@ class AlarmAudioService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AlarmApplication.of(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager =
@@ -101,7 +130,7 @@ class AlarmAudioService : Service() {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        ensureAlarmNotificationChannel()
+        initSilentAlarmChannels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -116,18 +145,26 @@ class AlarmAudioService : Service() {
                     false
                 ) || isAwakeCheckActive
 
-                stopOngoingPlayback()
+                stopCurrentPlaybackAndVibration()
+                ringingState.value = null
                 sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
                 if (dismissedAlarmId >= 0) {
-                    // the ring being dismissed was the "Are you awake?" ring itself: the person answered it, so no new check follows (it used to post another one);
-                    // a normal alarm asks only when the check is on for it (the alarm's own choice, else the setting)
-                    if (wasAwakeCheck) runCatching { com.umutk.pulse.extras.lucid.receiver.AwakeCheckReceiver.cancelAwakeCheck(applicationContext, dismissedAlarmId) }
-                    else CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        maybePostAwakeCheck(dismissedAlarmId, false)
-                    }
+                    AlarmScheduler(this).cancelAllAuxiliaryTimers(dismissedAlarmId)
                     isAwakeCheckActive = false
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                    serviceScope.launch(Dispatchers.IO) {
+                        try {
+                            // the ring being dismissed was the "Are you awake?" ring itself: the person answered it, so no new check follows;
+                            // a normal alarm asks only when the check is on for it (the alarm's own choice, else the setting)
+                            if (!wasAwakeCheck) maybeStartAwakeCheckOnDismiss(dismissedAlarmId)
+                        } finally {
+                            withContext(Dispatchers.Main) {
+                                if (ringingState.value == null) {
+                                    stopForeground(STOP_FOREGROUND_REMOVE)
+                                    stopSelf()
+                                }
+                            }
+                        }
+                    }
                 } else {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -136,21 +173,38 @@ class AlarmAudioService : Service() {
             }
 
             ACTION_CANCEL_SNOOZE -> {
-
+                val snoozedAlarmId = currentAlarmId
+                val wasAwakeCheck = isAwakeCheckActive
                 cancelSnooze()
+                if (snoozedAlarmId >= 0) {
+                    AlarmScheduler(this).cancelAllAuxiliaryTimers(snoozedAlarmId)
+                    serviceScope.launch(Dispatchers.IO) {
+                        try {
+                            if (!wasAwakeCheck) maybeStartAwakeCheckOnDismiss(snoozedAlarmId)
+                        } finally {
+                            withContext(Dispatchers.Main) {
+                                if (ringingState.value == null) stopSelf()
+                            }
+                        }
+                    }
+                } else {
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
 
             ACTION_SNOOZE_ALARM -> {
-
-                if (currentSnoozeLimit >= 0 && currentSnoozeCount >= currentSnoozeLimit) {
+                if (currentSnoozeLimit in 1..Int.MAX_VALUE && currentSnoozeCount >= currentSnoozeLimit) {
                     return START_NOT_STICKY
                 }
+
+                cancelAllAwakeChecks(this)
 
                 val snoozeMinutes = intent?.getIntExtra(
                     AlarmReceiver.EXTRA_SNOOZE_MINUTES,
                     SettingsDataStore.DEFAULT_SNOOZE_MINUTES
                 ) ?: SettingsDataStore.DEFAULT_SNOOZE_MINUTES
+
                 AlarmScheduler(this).scheduleSnooze(
                     alarmId = currentAlarmId,
                     label = currentLabel,
@@ -165,30 +219,63 @@ class AlarmAudioService : Service() {
                     snoozeLimit = currentSnoozeLimit
                 )
 
-                stopOngoingPlayback()
-                ensureSnoozeNotificationChannel()
+                stopCurrentPlaybackAndVibration()
+                ringingState.value = null
+                sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
+
                 enterSnoozedState(snoozeMinutes)
+
                 return START_NOT_STICKY
             }
 
             else -> {
                 if (intent == null || intent.action != ACTION_START_ALARM) {
-
                     stopAlarmAndSelf()
                     return START_NOT_STICKY
                 }
 
                 val incomingAlarmId = intent.getIntExtra(AlarmReceiver.EXTRA_ALARM_ID, -1)
 
+                // (the snooze of another alarm stays set and rings at its time; Lucid drops it here)
+                cancelAllAwakeChecks(this)
+
+                val ongoing = synchronized(playbackLock) { ringingState.value }
+
+                // the same ring asked for twice; a span's next step has another minute and rings anew
+                if (ongoing != null && incomingAlarmId != -1 && incomingAlarmId == ongoing.alarmId && !isSnoozed &&
+                    intent.getIntExtra(AlarmReceiver.EXTRA_ALARM_MINUTE, ongoing.minute).let { it == ongoing.minute || it < 0 }) {
+                    bringRingingActivityForward()
+                    return START_NOT_STICKY
+                }
+
+                val replacingOngoingAlarm = ongoing != null && incomingAlarmId != -1 && incomingAlarmId != ongoing.alarmId
+
+                if (replacingOngoingAlarm) {
+                    stopCurrentPlaybackAndVibration()
+
+                    val supersededAlarmId = ongoing.alarmId
+                    val supersededLabel = ongoing.label
+                    val supersededHour = ongoing.hour
+                    val supersededMinute = ongoing.minute
+                    val supersededIs24Hour = ongoing.is24Hour
+
+                    // (its next ring was set, or a one-time alarm switched off, when it began to ring)
+                    postMissedAlarmNotification(
+                        this,
+                        supersededAlarmId,
+                        supersededLabel,
+                        supersededHour,
+                        supersededMinute,
+                        supersededIs24Hour
+                    )
+                } else {
+                    stopCurrentPlaybackAndVibration()
+                }
+
                 snoozeTickerJob?.cancel()
                 snoozeTickerJob = null
                 isSnoozed = false
-
-                val replacingOngoingAlarm =
-                    currentAlarmId != -1 && incomingAlarmId != -1 && incomingAlarmId != currentAlarmId
-                if (replacingOngoingAlarm) {
-                    stopOngoingPlayback()
-                }
+                snoozedAlarmId = -1
 
                 currentAlarmId = incomingAlarmId
                 currentLabel = intent.getStringExtra(AlarmReceiver.EXTRA_ALARM_LABEL).orEmpty()
@@ -217,6 +304,37 @@ class AlarmAudioService : Service() {
                 isAwakeCheckActive =
                     intent.getBooleanExtra(AlarmReceiver.EXTRA_IS_AWAKE_CHECK_ACTIVE, false)
 
+                val newState = RingingAlarmState(
+                    alarmId = currentAlarmId,
+                    label = currentLabel,
+                    hour = currentHour,
+                    minute = currentMinute,
+                    volumeLevel = currentVolumeLevel,
+                    ringtoneUri = currentRingtoneUri,
+                    vibrate = currentVibrate,
+                    vibePreset = currentVibePreset,
+                    snoozeCount = currentSnoozeCount,
+                    snoozeLimit = currentSnoozeLimit,
+                    isAwakeCheckActive = isAwakeCheckActive,
+                    forceMaxVolume = forceMaxVolume,
+                    is24Hour = currentIs24Hour
+                )
+                ringingState.value = newState
+
+                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (wakeLock == null) {
+                    wakeLock = powerManager?.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        "Lucid:AlarmAudioServiceWakeLock"
+                    )?.apply {
+                        setReferenceCounted(false)
+                        acquire(15 * 60_000L)
+                    }
+                } else if (wakeLock?.isHeld != true) {
+                    wakeLock?.acquire(15 * 60_000L)
+                }
+
+                initSilentAlarmChannels(this)
                 val richInitialNotification = runCatching {
                     buildRingingNotification(currentAlarmId, currentLabel, currentHour, currentMinute)
                 }.getOrElse {
@@ -236,8 +354,15 @@ class AlarmAudioService : Service() {
                 }
 
                 serviceScope.launch { startAudioAndVibration() }
-                // open the ringing screen at once, not only when an alarm replaces another: while the phone is in use Android
-                // turns the full-screen notification into a banner, so the screen needs this direct start (the activity is single-instance)
+
+                timeoutJob?.cancel()
+                timeoutJob = serviceScope.launch {
+                    delay(UNANSWERED_TIMEOUT_MS)
+                    handleUnansweredTimeout()
+                }
+
+                // the screen opens at once, not only when an alarm replaces another: while the phone is in use Android turns the full-screen
+                // notification into a banner, so the screen needs this direct start (the activity is single-instance)
                 bringRingingActivityForward()
                 refreshNotificationFromDatabase()
             }
@@ -245,11 +370,154 @@ class AlarmAudioService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun stopCurrentPlaybackAndVibration() {
+        stopSpeaking()
+        synchronized(playbackLock) {
+            timeoutJob?.cancel()
+            timeoutJob = null
+            volumeRiseJob?.cancel()
+            volumeRiseJob = null
+
+            try {
+                mediaPlayer?.let { player ->
+                    // silence first: stop() leaves what is already in the audio buffers to play out
+                    runCatching { player.setVolume(0f, 0f) }
+                    if (player.isPlaying) player.stop()
+                    player.release()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error releasing MediaPlayer", e)
+            } finally {
+                mediaPlayer = null
+            }
+
+            vibrator?.cancel()
+
+            audioFocusRequest?.let { req ->
+                audioManager?.abandonAudioFocusRequest(req)
+            }
+            audioFocusRequest = null
+
+            // the system's alarm volume goes back only after the last of the sound has drained from the audio buffers: put back at once, the tail of the alarm
+            // played at the old (often full) volume for a moment as the alarm was dismissed
+            previousStreamVolume?.let { prevVol ->
+                val am = audioManager
+                val restore = object : Runnable {
+                    override fun run() {
+                        synchronized(restoreLock) {
+                            if (pendingVolumeRestore !== this) return
+                            pendingVolumeRestore = null
+                            pendingRestoreVolume = null
+                        }
+                        try { am?.setStreamVolume(AudioManager.STREAM_ALARM, prevVol, 0) } catch (_: SecurityException) { }
+                    }
+                }
+                synchronized(restoreLock) {
+                    pendingVolumeRestore?.let(mainHandler::removeCallbacks)
+                    pendingVolumeRestore = restore
+                    pendingRestoreVolume = prevVol
+                }
+                mainHandler.postDelayed(restore, VOLUME_RESTORE_DELAY_MS)
+            }
+            previousStreamVolume = null
+        }
+    }
+
+    private fun handleUnansweredTimeout() {
+        val unansweredAlarmId = currentAlarmId
+        val unansweredLabel = currentLabel
+        val unansweredHour = currentHour
+        val unansweredMinute = currentMinute
+        val unansweredVolumeLevel = currentVolumeLevel
+        val unansweredRingtoneUri = currentRingtoneUri
+        val unansweredVibrate = currentVibrate
+        val unansweredVibePreset = currentVibePreset
+        val unansweredSnoozeCount = currentSnoozeCount
+        val unansweredSnoozeLimit = currentSnoozeLimit
+        val unansweredIs24Hour = currentIs24Hour
+        val wasAwakeCheck = isAwakeCheckActive
+
+        stopCurrentPlaybackAndVibration()
+        ringingState.value = null
+        sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
+
+        if (unansweredAlarmId < 0) {
+            stopAlarmAndSelf()
+            return
+        }
+
+        serviceScope.launch(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(applicationContext)
+            val alarmDao = db.alarmDao()
+            val alarm = alarmDao.getAlarmById(unansweredAlarmId)
+            val settings = SettingsDataStore(applicationContext)
+            val globalSnoozeMinutes = settings.ringingSnoozeMinutesFlow.first()
+            val globalAwakeEnabled = settings.awakeCheckEnabledFlow.first()
+
+            // a span rings again by itself at its next step, and the final "Are you awake?" ring is not snoozed
+            val snoozeEnabled = (alarm?.snoozeEnabled ?: true) && (alarm?.everyMinutes ?: 0) <= 0 && !wasAwakeCheck
+            val maxLimit = alarm?.snoozeLimit ?: unansweredSnoozeLimit
+            val snoozeAllowed = snoozeEnabled && (maxLimit <= 0 || unansweredSnoozeCount < maxLimit)
+            val awakeCheckEnabled = wasAwakeCheck || (alarm != null && alarm.effectiveAreYouAwake(globalAwakeEnabled && alarm.everyMinutes <= 0))
+
+            if (snoozeAllowed) {
+                val configuredSnoozeMinutes = if (alarm != null && alarm.snoozeMinutes > 0) {
+                    alarm.snoozeMinutes
+                } else {
+                    globalSnoozeMinutes
+                }
+
+                val nextSnoozeCount = unansweredSnoozeCount + 1
+                AlarmScheduler(applicationContext).scheduleSnooze(
+                    alarmId = unansweredAlarmId,
+                    label = unansweredLabel,
+                    hour = unansweredHour,
+                    minute = unansweredMinute,
+                    volumeLevel = unansweredVolumeLevel,
+                    ringtoneUri = unansweredRingtoneUri,
+                    vibrate = unansweredVibrate,
+                    snoozeMinutes = configuredSnoozeMinutes,
+                    vibrationPreset = unansweredVibePreset,
+                    snoozeCount = nextSnoozeCount,
+                    snoozeLimit = maxLimit
+                )
+
+                withContext(Dispatchers.Main) {
+                    currentSnoozeCount = nextSnoozeCount
+                    enterSnoozedState(configuredSnoozeMinutes)
+                }
+            } else if (awakeCheckEnabled) {
+                AlarmScheduler(applicationContext).cancelAllAuxiliaryTimers(unansweredAlarmId)
+                val checkDelayMinutes = if (alarm != null && alarm.hasCustomAreYouAwake && alarm.areYouAwakeMinutes > 0) {
+                    alarm.areYouAwakeMinutes.coerceIn(1, 15)
+                } else {
+                    settings.awakeCheckMinutesFlow.first().coerceIn(1, 15)
+                }
+                scheduleSingleAwakeCheck(applicationContext, unansweredAlarmId, checkDelayMinutes)
+                withContext(Dispatchers.Main) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            } else {
+                postMissedAlarmNotification(
+                    applicationContext,
+                    unansweredAlarmId,
+                    unansweredLabel,
+                    unansweredHour,
+                    unansweredMinute,
+                    unansweredIs24Hour
+                )
+                withContext(Dispatchers.Main) {
+                    stopAlarmAndSelf()
+                }
+            }
+        }
+    }
+
     private fun refreshNotificationFromDatabase() {
         val alarmId = currentAlarmId
         if (alarmId == -1) return
         serviceScope.launch {
-
             val loadedPrefs = runCatching {
                 SettingsDataStore(applicationContext).currentNowBarPreferences()
             }.getOrNull()
@@ -321,10 +589,15 @@ class AlarmAudioService : Service() {
 
         audioManager?.let { am ->
             val maxStreamVolume = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            // a ring that comes while the last one still sounds keeps the level from before both
-            if (previousStreamVolume == null) previousStreamVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            // a ring that comes while the last one still sounds, or whose level has not gone back yet, keeps the level from before both
+            val waiting = synchronized(restoreLock) {
+                pendingVolumeRestore?.let(mainHandler::removeCallbacks)
+                pendingVolumeRestore = null
+                pendingRestoreVolume.also { pendingRestoreVolume = null }
+            }
+            if (previousStreamVolume == null) previousStreamVolume = waiting ?: am.getStreamVolume(AudioManager.STREAM_ALARM)
 
-            // a forced full volume (the awake check ringing again) no longer jumps there at once: it rises step by step from the level that was set
+            // a forced full volume does not jump there at once: it rises step by step from the level that was set
             val targetStreamVolume = if (forceMaxVolume) {
                 (previousStreamVolume ?: 1).coerceIn(1, maxStreamVolume)
             } else {
@@ -338,10 +611,10 @@ class AlarmAudioService : Service() {
                 Log.w(TAG, "Unable to change STREAM_ALARM volume due to DND policy", se)
             }
             if (forceMaxVolume && targetStreamVolume < maxStreamVolume) {
-                serviceScope.launch {
+                volumeRiseJob = serviceScope.launch {
                     var v = targetStreamVolume
                     while (v < maxStreamVolume) {
-                        kotlinx.coroutines.delay(2500)
+                        delay(2500)
                         v++
                         try { am.setStreamVolume(AudioManager.STREAM_ALARM, v, 0) } catch (_: SecurityException) { break }
                     }
@@ -370,28 +643,32 @@ class AlarmAudioService : Service() {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         ringVolume = targetNormalizedVolume
-        try {
-            mediaPlayer?.release()
-            mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(audioAttributes)
-                try {
-                    setDataSource(applicationContext, resolvedUri)
-                } catch (e: Exception) {
-                    val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    setDataSource(applicationContext, fallback)
+        synchronized(playbackLock) {
+            // dismissed or snoozed while the settings were read
+            if (ringingState.value == null) return
+            try {
+                mediaPlayer?.release()
+                mediaPlayer = MediaPlayer().apply {
+                    setAudioAttributes(audioAttributes)
+                    try {
+                        setDataSource(applicationContext, resolvedUri)
+                    } catch (e: Exception) {
+                        val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                        setDataSource(applicationContext, fallback)
+                    }
+                    isLooping = true
+                    // (the player itself stays at this level; the system's alarm volume is what rises)
+                    setVolume(targetNormalizedVolume, targetNormalizedVolume)
+                    prepare()
+                    start()
                 }
-                isLooping = true
-                // (the player itself stays at full; the system's alarm volume is what rises)
-                setVolume(targetNormalizedVolume, targetNormalizedVolume)
-                prepare()
-                start()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error playing alarm audio", e)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error playing alarm audio", e)
-        }
 
-        if (currentVibrate) {
-            startAlarmVibration()
+            if (currentVibrate) {
+                startAlarmVibration()
+            }
         }
         startSpeaking(audioAttributes)
     }
@@ -460,11 +737,11 @@ class AlarmAudioService : Service() {
         hour: Int,
         minute: Int
     ): Notification {
-        ensureAlarmNotificationChannel()
-        val title = if (label.isNotBlank()) label else com.umutk.pulse.tr("Alarm", "Alarm")
+        initSilentAlarmChannels(this)
+        val title = if (label.isNotBlank()) label else ls(R.string.lucid_ringing_alarm_title)
         val text = runCatching { formatNotificationTime(hour, minute, currentIs24Hour) }
             .getOrDefault("Alarm")
-        return NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_RINGING)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(text)
@@ -473,6 +750,7 @@ class AlarmAudioService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
             .build()
     }
 
@@ -496,7 +774,7 @@ class AlarmAudioService : Service() {
         hour: Int,
         minute: Int
     ): Notification {
-        ensureAlarmNotificationChannel()
+        initSilentAlarmChannels(this)
 
         val fullScreenIntent = Intent(this, AlarmRingingActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -516,7 +794,7 @@ class AlarmAudioService : Service() {
 
         val fullScreenPendingIntent = PendingIntent.getActivity(
             this,
-            alarmId + 10_000,
+            AlarmScheduler.code(alarmId, AlarmScheduler.OFFSET_RING_SHOW),
             fullScreenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -528,7 +806,7 @@ class AlarmAudioService : Service() {
         }
         val stopPendingIntent = PendingIntent.getService(
             this,
-            alarmId + 20_000,
+            AlarmScheduler.code(alarmId, 8),
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -538,23 +816,22 @@ class AlarmAudioService : Service() {
         }
         val snoozePendingIntent = PendingIntent.getService(
             this,
-            alarmId + 30_000,
+            AlarmScheduler.code(alarmId, 9),
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val formattedTime = formatNotificationTime(hour, minute, currentIs24Hour)
-        val title = if (label.isNotBlank()) label else com.umutk.pulse.tr("Alarm", "Alarm")
+        val title = if (label.isNotBlank()) label else ls(R.string.lucid_ringing_alarm_title)
 
         val safeLargeIcon = runCatching {
             nowBar.largeIcon(NowBarNotification.Kind.ALARM, accentArgb, isDark)
         }.getOrNull()
 
-        val builder = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_RINGING)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(formattedTime)
-
             .also { if (safeLargeIcon != null) it.setLargeIcon(safeLargeIcon) }
             .setColor(accentArgb)
             .setColorized(true)
@@ -563,24 +840,23 @@ class AlarmAudioService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_snooze,
-                    com.umutk.pulse.tr("Snooze", "Ertele"),
+                    ls(R.string.lucid_action_snooze),
                     snoozePendingIntent
                 )
             )
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_close,
-                    com.umutk.pulse.tr("Dismiss", "Kapat"),
+                    ls(R.string.lucid_action_dismiss),
                     stopPendingIntent
                 )
             )
-
-            .setDeleteIntent(snoozePendingIntent)
 
         runCatching { builder.addExtras(buildNowBarExtras(formattedTime)) }
             .onFailure { Log.w(TAG, "Unable to attach Now Bar extras to ringing notification", it) }
@@ -598,7 +874,6 @@ class AlarmAudioService : Service() {
         val actionBuilder = if (safeIcon != null) {
             NotificationCompat.Action.Builder(safeIcon, title, pendingIntent)
         } else {
-
             @Suppress("DEPRECATION")
             NotificationCompat.Action.Builder(android.R.drawable.ic_lock_idle_alarm, title, pendingIntent)
         }
@@ -612,23 +887,25 @@ class AlarmAudioService : Service() {
         putString(NOWBAR_SHORT_CRITICAL_TEXT, formattedTime)
         putInt(NOWBAR_STYLE, 1)
         putString(NOWBAR_PRIMARY_INFO, formattedTime)
-        putString(NOWBAR_SECONDARY_INFO, "Ringing")
+        putString(NOWBAR_SECONDARY_INFO, lt("Ringing", "Çalıyor"))
         putString(NOWBAR_NOWBAR_PRIMARY_INFO, formattedTime)
-        putString(NOWBAR_NOWBAR_SECONDARY_INFO, "Ringing")
+        putString(NOWBAR_NOWBAR_SECONDARY_INFO, lt("Ringing", "Çalıyor"))
         putInt(NOWBAR_CHIP_BG_COLOR, accentArgb)
         runCatching {
             Icon.createWithBitmap(nowBar.largeIcon(NowBarNotification.Kind.ALARM, accentArgb, isDark))
         }.getOrNull()?.let { putParcelable(NOWBAR_CHIP_ICON, it) }
         putString(NOWBAR_CHIP_EXPANDED_TEXT, formattedTime)
-
         putInt(NOWBAR_ACTION_TYPE, 1)
         putInt(NOWBAR_ACTION_PRIMARY_SET, 0)
     }
 
     private fun enterSnoozedState(snoozeMinutes: Int) {
         isSnoozed = true
+        snoozedAlarmId = currentAlarmId
         snoozeTriggerAtMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
         snoozeTotalMillis = snoozeMinutes * 60_000L
+        // the phone may sleep until the snooze rings
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         val notification = buildSnoozedNotification(snoozeMinutes)
         try {
             startForeground(
@@ -650,8 +927,11 @@ class AlarmAudioService : Service() {
             val notificationManager =
                 getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             while (isActive) {
+                // the snoozed alarm was switched off, changed or deleted in the app: nothing is left to count
+                if (snoozedAlarmId != currentAlarmId) { closeSnooze(); break }
                 val remaining = snoozeTriggerAtMillis - System.currentTimeMillis()
-                if (remaining <= 0L) break
+                if (remaining <= -20_000L) { closeSnooze(); break }
+                if (remaining <= 0L) { delay(1_000L); continue }
                 notificationManager.notify(
                     FOREGROUND_NOTIFICATION_ID,
                     buildSnoozedNotification(remaining)
@@ -661,11 +941,18 @@ class AlarmAudioService : Service() {
         }
     }
 
+    private fun closeSnooze() {
+        isSnoozed = false
+        snoozedAlarmId = -1
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     private fun buildSnoozedNotification(snoozeMinutes: Int): Notification =
         buildSnoozedNotification(snoozeMinutes * 60_000L)
 
     private fun buildSnoozedNotification(remainingMillis: Long): Notification {
-        ensureAlarmNotificationChannel()
+        initSilentAlarmChannels(this)
         val totalSeconds = (remainingMillis / 1_000L).coerceAtLeast(0L)
         val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
@@ -673,21 +960,21 @@ class AlarmAudioService : Service() {
 
         val formattedSnoozeTargetTime = formatSnoozeTargetTime(snoozeTriggerAtMillis)
         val primary = countdown
-        val secondary = com.umutk.pulse.tr("Snoozed until $formattedSnoozeTargetTime", "$formattedSnoozeTargetTime saatine ertelendi")
+        val secondary = lt("Rings at $formattedSnoozeTargetTime", "$formattedSnoozeTargetTime saatinde çalacak")
 
         val cancelIntent = Intent(this, AlarmAudioService::class.java).apply {
             action = ACTION_CANCEL_SNOOZE
         }
         val cancelPendingIntent = PendingIntent.getService(
             this,
-            currentAlarmId + 35_000,
+            AlarmScheduler.code(currentAlarmId, AlarmScheduler.OFFSET_SNOOZE_SHOW),
             cancelIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(this, SNOOZE_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_SNOOZE)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(countdown)
+            .setContentTitle("${ls(R.string.lucid_notification_snooze_title)} • $countdown")
             .setContentText(secondary)
             .also { b ->
                 runCatching {
@@ -706,7 +993,7 @@ class AlarmAudioService : Service() {
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_close,
-                    com.umutk.pulse.tr("Dismiss", "Kapat"),
+                    ls(R.string.lucid_action_dismiss),
                     cancelPendingIntent
                 )
             )
@@ -719,10 +1006,10 @@ class AlarmAudioService : Service() {
     }
 
     private fun formatSnoozeTargetTime(triggerAtMillis: Long): String {
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = triggerAtMillis }
+        val cal = Calendar.getInstance().apply { timeInMillis = triggerAtMillis }
         return formatNotificationTime(
-            hour = cal.get(java.util.Calendar.HOUR_OF_DAY),
-            minute = cal.get(java.util.Calendar.MINUTE),
+            hour = cal.get(Calendar.HOUR_OF_DAY),
+            minute = cal.get(Calendar.MINUTE),
             is24Hour = currentIs24Hour,
             removeLeadingZero = true
         )
@@ -745,44 +1032,12 @@ class AlarmAudioService : Service() {
         putInt(NOWBAR_ACTION_PRIMARY_SET, 0)
     }
 
-    private fun ensureSnoozeNotificationChannel() {
-        val notificationManager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (notificationManager.getNotificationChannel(SNOOZE_CHANNEL_ID) != null) return
-        notificationManager.createNotificationChannel(
-            NotificationChannel(
-                SNOOZE_CHANNEL_ID,
-                com.umutk.pulse.tr("Snoozed Alarms", "Ertelenen alarmlar"),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = com.umutk.pulse.tr("Live countdown while an alarm is snoozed", "Alarm ertelenmişken canlı geri sayım")
-                setShowBadge(false)
-                enableVibration(false)
-                setSound(null, null)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-        )
-    }
-
     private fun cancelSnooze() {
         snoozeTickerJob?.cancel()
         snoozeTickerJob = null
         val alarmId = currentAlarmId
         if (alarmId != -1) {
-            val cancelIntent = Intent(this, AlarmReceiver::class.java).apply {
-                action = AlarmReceiver.ACTION_FIRE_ALARM
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                this,
-                AlarmScheduler.SNOOZE_REQUEST_BASE + alarmId,
-                cancelIntent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
-            if (pendingIntent != null) {
-                val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                alarmManager.cancel(pendingIntent)
-                pendingIntent.cancel()
-            }
+            AlarmScheduler(this).cancelSnooze(alarmId)
         }
         val notificationManager =
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -790,10 +1045,10 @@ class AlarmAudioService : Service() {
         sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
         stopForeground(STOP_FOREGROUND_REMOVE)
         isSnoozed = false
-        stopSelf()
+        snoozedAlarmId = -1
     }
 
-    private suspend fun maybePostAwakeCheck(alarmId: Int, isAwakeCheckActive: Boolean = false) {
+    private suspend fun maybeStartAwakeCheckOnDismiss(alarmId: Int) {
         val storedAlarm = withContext(Dispatchers.IO) {
             runCatching {
                 AppDatabase.getDatabase(applicationContext).alarmDao().getAlarmById(alarmId)
@@ -801,137 +1056,16 @@ class AlarmAudioService : Service() {
         }
         val settingsDataStore = SettingsDataStore(applicationContext)
         val globalEnabled = settingsDataStore.awakeCheckEnabledFlow.first()
-        val shouldCheck = isAwakeCheckActive || (storedAlarm != null && storedAlarm.effectiveAreYouAwake(globalEnabled && storedAlarm.everyMinutes <= 0))
+        val shouldCheck = storedAlarm != null && storedAlarm.effectiveAreYouAwake(globalEnabled && storedAlarm.everyMinutes <= 0)
         if (!shouldCheck) return
-        val minutes = if (storedAlarm != null && storedAlarm.areYouAwakeMinutes > 0) {
+
+        val minutes = if (storedAlarm != null && storedAlarm.hasCustomAreYouAwake && storedAlarm.areYouAwakeMinutes > 0) {
             storedAlarm.areYouAwakeMinutes.coerceIn(1, 15)
         } else {
-            settingsDataStore.awakeCheckMinutesFlow.first()
-        }
-        postAwakeCheckNotification(alarmId, minutes)
-        scheduleAwakeCheckTimeout(alarmId, minutes)
-    }
-
-    private fun postAwakeCheckNotification(alarmId: Int, minutes: Int) {
-        ensureAlarmNotificationChannel()
-        val notificationId = awakeCheckNotificationId(alarmId)
-        val confirmIntent = PendingIntent.getBroadcast(
-            this,
-            AWAKE_CONFIRM_REQUEST_BASE + alarmId,
-            Intent(this, AlarmReceiver::class.java).apply {
-                action = AlarmReceiver.ACTION_CONFIRM_AWAKE
-                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(com.umutk.pulse.tr("Are you awake?", "Uyanık mısın?"))
-            .setContentText(com.umutk.pulse.tr("Confirm within $minutes min or the alarm rings again at full volume.", "$minutes dk içinde onayla, yoksa alarm tam sesle yine çalar."))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(confirmIntent)
-            .addAction(android.R.drawable.checkbox_on_background, com.umutk.pulse.tr("I'm awake", "Uyanığım"), confirmIntent)
-            .build()
-        val notificationManager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(notificationId, notification)
-    }
-
-    private fun scheduleAwakeCheckTimeout(alarmId: Int, minutes: Int) {
-        val timeoutIntent = Intent(this, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_AWAKE_CHECK_TIMEOUT
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmReceiver.EXTRA_IS_AWAKE_CHECK_ACTIVE, true)
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            this,
-            AWAKE_TIMEOUT_REQUEST_BASE + alarmId,
-            timeoutIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val triggerAtMillis = System.currentTimeMillis() + minutes * 60_000L
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        try {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Exact awake-check alarm denied; using inexact fallback", e)
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } catch (e: IllegalStateException) {
-            Log.w(TAG, "Unable to schedule awake-check timeout", e)
-        }
-    }
-
-    private fun ensureAlarmNotificationChannel() {
-        val notificationManager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        runCatching {
-            notificationManager.deleteNotificationChannel("lucid_high_priority_alarm_channel")
-        }
-        if (notificationManager.getNotificationChannel(ALARM_CHANNEL_ID) != null) return
-
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-        val channel = NotificationChannel(
-            ALARM_CHANNEL_ID,
-            com.umutk.pulse.tr("Firing Alarms", "Çalan alarmlar"),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = com.umutk.pulse.tr("Critical channel for firing alarms and lock-screen wakeups", "Çalan alarmlar ve kilit ekranında uyandırma")
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 500, 250, 500)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setBypassDnd(true)
-            setSound(alarmSound, audioAttributes)
-        }
-        notificationManager.createNotificationChannel(channel)
-    }
-
-    private fun stopOngoingPlayback() {
-        stopSpeaking()
-        try {
-            mediaPlayer?.let { player ->
-                runCatching { player.setVolume(0f, 0f) }; if (player.isPlaying) player.stop()
-                player.release()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error releasing MediaPlayer", e)
-        } finally {
-            mediaPlayer = null
+            settingsDataStore.awakeCheckMinutesFlow.first().coerceIn(1, 15)
         }
 
-        vibrator?.cancel()
-
-        audioFocusRequest?.let { req ->
-            audioManager?.abandonAudioFocusRequest(req)
-        }
-        audioFocusRequest = null
-
-        // the system's alarm volume goes back only after the last of the sound has drained from the audio buffers: put back at once, the tail of the alarm
-        // played at the old (often full) volume for a moment as the alarm was dismissed
-        previousStreamVolume?.let { prevVol ->
-            val am = audioManager
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                try { am?.setStreamVolume(AudioManager.STREAM_ALARM, prevVol, 0) } catch (_: SecurityException) { }
-            }, 900)
-        }
-        previousStreamVolume = null
+        scheduleSingleAwakeCheck(applicationContext, alarmId, minutes)
     }
 
     private fun bringRingingActivityForward() {
@@ -951,6 +1085,7 @@ class AlarmAudioService : Service() {
             putExtra(AlarmReceiver.EXTRA_VIBE_PRESET, currentVibePreset)
             putExtra(AlarmReceiver.EXTRA_SNOOZE_COUNT, currentSnoozeCount)
             putExtra(AlarmReceiver.EXTRA_SNOOZE_LIMIT, currentSnoozeLimit)
+            putExtra(AlarmReceiver.EXTRA_IS_AWAKE_CHECK_ACTIVE, isAwakeCheckActive)
         }
         try {
             startActivity(ringingIntent)
@@ -959,56 +1094,34 @@ class AlarmAudioService : Service() {
         }
     }
 
-    private fun stopAlarmAndSelf() {        try {
-            mediaPlayer?.let { player ->
-                runCatching { player.setVolume(0f, 0f) }
-                if (player.isPlaying) {
-                    player.stop()
-                }
-                player.release()
+    private fun stopAlarmAndSelf() {
+        stopCurrentPlaybackAndVibration()
+        ringingState.value = null
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopping MediaPlayer", e)
-        } finally {
-            mediaPlayer = null
+        } catch (_: Exception) {
         }
-
-        vibrator?.cancel()
-
-        audioFocusRequest?.let { req ->
-            audioManager?.abandonAudioFocusRequest(req)
-        }
-        audioFocusRequest = null
-
-        // the system's alarm volume goes back only after the last of the sound has drained from the audio buffers: put back at once, the tail of the alarm
-        // played at the old (often full) volume for a moment as the alarm was dismissed
-        previousStreamVolume?.let { prevVol ->
-            val am = audioManager
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                try { am?.setStreamVolume(AudioManager.STREAM_ALARM, prevVol, 0) } catch (_: SecurityException) { }
-            }, 900)
-        }
-        previousStreamVolume = null
-
         sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        stopSpeaking()
+        if (snoozedAlarmId == currentAlarmId) snoozedAlarmId = -1
         snoozeTickerJob?.cancel()
         snoozeTickerJob = null
+        stopCurrentPlaybackAndVibration()
+        ringingState.value = null
         serviceScope.cancel()
         try {
-            mediaPlayer?.release()
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
         } catch (_: Exception) {
         }
-        mediaPlayer = null
-        vibrator?.cancel()
-        audioFocusRequest?.let { req ->
-            audioManager?.abandonAudioFocusRequest(req)
-        }
+        wakeLock = null
         super.onDestroy()
     }
 
@@ -1017,11 +1130,34 @@ class AlarmAudioService : Service() {
     companion object {
         private const val TAG = "AlarmAudioService"
         private const val MIN_VOLUME = 0.05f
+        private const val VOLUME_RESTORE_DELAY_MS = 900L
 
-        const val ALARM_CHANNEL_ID = "lucid_high_priority_alarm_channel_v2"
-        const val SNOOZE_CHANNEL_ID = "lucid_snoozed_alarm_channel"
+        // The system's alarm volume goes back a moment after the sound stops (see stopCurrentPlaybackAndVibration). Kept here, past the end of the service, so that
+        // a ring in that moment takes over the person's own volume and not the raised one.
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val restoreLock = Any()
+        private var pendingVolumeRestore: Runnable? = null
+        private var pendingRestoreVolume: Int? = null
+
+        /** The alarm whose snooze this service is counting down; -1 when none. */
+        @Volatile var snoozedAlarmId: Int = -1
+
+        val ringingState = MutableStateFlow<RingingAlarmState?>(null)
+        val isRinging: Boolean get() = ringingState.value != null
+
+        val activeAwakeTimers = ConcurrentHashMap<Int, Long>()
+        val pendingAwakeChecks = Collections.synchronizedList(mutableListOf<Int>())
+        const val UNANSWERED_TIMEOUT_MS = 300_000L
+
+        const val CHANNEL_RINGING = "lucid_alarm_ringing_v2"
+        const val CHANNEL_SNOOZE = "lucid_alarm_snooze_v2"
+        const val CHANNEL_AWAKE = "lucid_alarm_awake_v2"
+        const val CHANNEL_UPCOMING = "lucid_alarm_upcoming_v2"
+
         // its own id: the music player's media notification uses 1001, and sharing it replaced the alarm's notification (and its Snooze and Dismiss buttons)
         const val FOREGROUND_NOTIFICATION_ID = 4401
+        const val MISSED_NOTIFICATION_BASE_ID = 40_000
+        const val AWAKE_CHECK_NOTIFICATION_ID_BASE = 90_000
 
         const val ACTION_START_ALARM = "com.umutk.pulse.extras.lucid.service.ACTION_START_ALARM"
         const val ACTION_STOP_ALARM = "com.umutk.pulse.extras.lucid.service.ACTION_STOP_ALARM"
@@ -1043,9 +1179,153 @@ class AlarmAudioService : Service() {
         private const val NOWBAR_ACTION_TYPE = "android.ongoingActivityNoti.actionType"
         private const val NOWBAR_ACTION_PRIMARY_SET = "android.ongoingActivityNoti.actionPrimarySet"
 
-        const val AWAKE_CHECK_NOTIFICATION_ID_BASE = 90_000
-        private const val AWAKE_CONFIRM_REQUEST_BASE = 40_000
-        const val AWAKE_TIMEOUT_REQUEST_BASE = 50_000
+        @Volatile private var channelsReady = false
+
+        /** The clock's notification channels. All silent: the sound and the shake come from this service, at the alarm's own volume. The channels of older versions, which had a sound of their own, go. */
+        fun initSilentAlarmChannels(context: Context, again: Boolean = false) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || (channelsReady && !again)) return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            fun channel(id: String, name: Int, about: Int, importance: Int, more: NotificationChannel.() -> Unit) = NotificationChannel(id, context.ls(name), importance).apply {
+                description = context.ls(about)
+                enableVibration(false)
+                setSound(null, null)
+                more()
+            }
+            nm.createNotificationChannels(listOf(
+                channel(CHANNEL_RINGING, R.string.lucid_alarm_ringing_channel_name, R.string.lucid_alarm_ringing_channel_description, NotificationManager.IMPORTANCE_HIGH) {
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setBypassDnd(true)
+                },
+                channel(CHANNEL_SNOOZE, R.string.lucid_alarm_snooze_channel_name, R.string.lucid_alarm_snooze_channel_description, NotificationManager.IMPORTANCE_LOW) {
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setShowBadge(false)
+                },
+                channel(CHANNEL_AWAKE, R.string.lucid_alarm_awake_channel_name, R.string.lucid_alarm_awake_channel_description, NotificationManager.IMPORTANCE_HIGH) {
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setBypassDnd(true)
+                },
+                channel(CHANNEL_UPCOMING, R.string.lucid_alarm_upcoming_channel_name, R.string.lucid_alarm_upcoming_channel_description, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
+            ))
+            for (old in listOf("lucid_high_priority_alarm_channel", "lucid_high_priority_alarm_channel_v2", "lucid_alarm_channel", "lucid_snoozed_alarm_channel", "lucid_awake_check_channel", "lucid_upcoming_alarm_channel"))
+                runCatching { nm.deleteNotificationChannel(old) }
+            channelsReady = true
+        }
+
+        fun scheduleSingleAwakeCheck(context: Context, alarmId: Int, delayMinutes: Int) {
+            cancelAllAwakeChecks(context)
+            initSilentAlarmChannels(context)
+
+            val confirmIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_CONFIRM_AWAKE
+                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            }
+            val confirmPendingIntent = PendingIntent.getBroadcast(
+                context,
+                AlarmScheduler.code(alarmId, AlarmScheduler.OFFSET_AWAKE_TIMEOUT),
+                confirmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val notificationText = lt("Confirm within $delayMinutes min or your alarm will ring again.", "$delayMinutes dk içinde onayla, yoksa alarm yine çalar.")
+
+            val notification = NotificationCompat.Builder(context, CHANNEL_AWAKE)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle(context.ls(R.string.lucid_notification_awake_title))
+                .setContentText(notificationText)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(confirmPendingIntent)
+                .addAction(
+                    android.R.drawable.checkbox_on_background,
+                    context.ls(R.string.lucid_action_im_awake),
+                    confirmPendingIntent
+                )
+                .build()
+
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.notify(awakeCheckNotificationId(alarmId), notification)
+
+            val triggerAtMillis = System.currentTimeMillis() + delayMinutes * 60_000L
+            activeAwakeTimers[alarmId] = triggerAtMillis
+            AlarmScheduler(context).scheduleAwakeCheckTimeout(alarmId, triggerAtMillis)
+        }
+
+        fun confirmAwake(context: Context, alarmId: Int) {
+            activeAwakeTimers.remove(alarmId)
+            pendingAwakeChecks.remove(alarmId)
+
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.cancel(awakeCheckNotificationId(alarmId))
+
+            AlarmScheduler(context).cancelAwakeTimeout(alarmId)
+        }
+
+        fun cancelAllAwakeChecks(context: Context) {
+            val scheduler = AlarmScheduler(context)
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            val activeIds = activeAwakeTimers.keys.toList()
+            for (alarmId in activeIds) {
+                scheduler.cancelAwakeTimeout(alarmId)
+                notificationManager.cancel(awakeCheckNotificationId(alarmId))
+            }
+            activeAwakeTimers.clear()
+            pendingAwakeChecks.clear()
+        }
+
+        fun cancelAuxiliary(context: Context, alarmId: Int) {
+            activeAwakeTimers.remove(alarmId)
+            pendingAwakeChecks.remove(alarmId)
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.cancel(awakeCheckNotificationId(alarmId))
+        }
+
+        fun removeAwakePromptNotification(context: Context, alarmId: Int) {
+            activeAwakeTimers.remove(alarmId)
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.cancel(awakeCheckNotificationId(alarmId))
+        }
+
+        fun postMissedAlarmNotification(
+            context: Context,
+            alarmId: Int,
+            label: String,
+            hour: Int,
+            minute: Int,
+            is24Hour: Boolean
+        ) {
+            initSilentAlarmChannels(context)
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val formattedTime = formatNotificationTime(hour, minute, is24Hour)
+            val contentText = if (label.isNotBlank()) "$label • $formattedTime" else formattedTime
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pi = PendingIntent.getActivity(
+                context,
+                MISSED_NOTIFICATION_BASE_ID + alarmId,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notif = NotificationCompat.Builder(context, CHANNEL_UPCOMING)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle(lt("Missed alarm", "Kaçırılan alarm"))
+                .setContentText(contentText)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setContentIntent(pi)
+                .build()
+            notificationManager.notify(MISSED_NOTIFICATION_BASE_ID + alarmId, notif)
+        }
 
         fun awakeCheckNotificationId(alarmId: Int): Int =
             AWAKE_CHECK_NOTIFICATION_ID_BASE + alarmId
