@@ -19,7 +19,7 @@ def r1(v):
 class Floor:
     def __init__(self, short, tr, en, line, area, wall="EEF4F4", tile="D5DFE1", high=3.2, open_=None):
         self.o = dict(s=short, tr=tr, en=en, line=line, wall=wall, tile=tile, high=high, area=area, rooms=[], props=[], ways=[], lines=[], zones=[], folk=[], glass=[])
-        if open_:
+        if open_ is not None:
             self.o["open"] = open_
 
     def room(self, kind, x0, y0, x1, y1, side, name=""):

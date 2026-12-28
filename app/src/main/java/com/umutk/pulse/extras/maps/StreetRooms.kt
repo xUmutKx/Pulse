@@ -19,6 +19,7 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
     /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
     /** The ways out of a house of a pack, its lifts (x, y and the way their doors look), what its storeys are called for short, what its parts are called and the storey itself. */ var gates: List<SGate> = emptyList(); var lifts: List<FloatArray> = emptyList(); var names: List<String> = emptyList(); var zones: List<Pair<FloatArray, SWord>> = emptyList(); var title: SWord? = null
+    /** Lamps in rows: how far apart, where the first hangs (x, y), how high, their colour, 1 when they are round. */ var grid: FloatArray? = null
     /** Whether a play is on, see StreetStage. */ var play = false
     /** Somebody's own rooms, where they go about in what one wears at home. */ var homely = false
     /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
