@@ -24,17 +24,20 @@ const Net=(()=>{
   /** Some relays at once: whatever is said goes to several, whatever comes is heard once. */
   class Relays{constructor(topic,hear,change){this.topic=topic;this.hear=hear;this.change=change;this.me=null;this.seen=new Set();this.kind=20000+parseInt(topic.slice(0,6),16)%9999;this.l=RELAYS.map(u=>({u,s:null,up:false,wait:1500,rest:0,at:0,no:false}));this.l.forEach(r=>this.dial(r))}
     dial(r){if(this.shut||r.no)return;let s;try{s=new WebSocket(r.u)}catch(e){r.no=true;return}r.s=s;const late=setTimeout(()=>{if(s.readyState===0)s.close()},9000);
-      s.onopen=()=>{clearTimeout(late);r.up=true;r.wait=1500;s.send(JSON.stringify(['REQ','r',{kinds:[this.kind],'#x':[this.topic],since:Math.floor(now()/1000)-20}]));this.change()};
-      s.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>6e4)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!Array.isArray(m))return;if(m[0]==='EVENT'&&m[2]&&typeof m[2].content==='string'){const id=String(m[2].id);r.at=now();if(this.seen.has(id))return;this.seen.add(id);if(this.seen.size>3000)this.seen=new Set([...this.seen].slice(1500));if(!this.me||m[2].pubkey!==this.me.pub)this.hear(m[2].content)}
+      s.onopen=()=>{clearTimeout(late);r.up=true;this.want(r);this.change()};
+      s.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>6e4)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!Array.isArray(m))return;r.last=now();if(m[0]==='EOSE'){r.ask=0;r.wait=1500}else if(m[0]==='EVENT')r.ask=0;if(m[0]==='EVENT'&&m[2]&&typeof m[2].content==='string'){const id=String(m[2].id);r.at=now();if(this.seen.has(id))return;this.seen.add(id);if(this.seen.size>3000)this.seen=new Set([...this.seen].slice(1500));if(!this.me||m[2].pubkey!==this.me.pub)this.hear(m[2].content)}
         else if(m[0]==='OK'&&m[2]===false){if(/rate|slow|many|noting/i.test(m[3]))r.rest=now()+15000;else if(/block|restrict|auth|pay|pow|invalid|not.*(allow|accept)/i.test(m[3]))this.off(r)}else if(m[0]==='CLOSED'&&/auth|restrict|pay/i.test(m[2]))this.off(r)};
       s.onclose=s.onerror=()=>{clearTimeout(late);if(r.s!==s)return;r.s=null;r.up=false;this.change();r.wait=Math.min(60000,r.wait*1.8);setTimeout(()=>this.dial(r),r.wait*(.7+Math.random()*.6))}}
+    /** Asks for this room's letters. A relay answers at once (EOSE); asked again when it has been quiet for long, which also shows that the road is still there. */
+    want(r){r.ask=r.last=now();r.s.send(JSON.stringify(['REQ','r',{kinds:[this.kind],'#x':[this.topic],since:Math.floor(now()/1000)-20}]))}
+    tick(){const t=now();for(const r of this.l){if(!r.up||!r.s||r.s.readyState!==1)continue;if(r.ask?t-r.ask>7000:false){const s=r.s;s.onclose();try{s.close()}catch(e){}}else if(!r.ask&&t-r.last>30000)this.want(r)}}
     off(r){r.no=true;r.up=false;const s=r.s;r.s=null;if(s)s.close();this.change()}
     get open(){return this.l.filter(r=>r.up).length}
     /** [few]: only the two relays the others were heard on last, once there are such. */
     async say(content,few){if(!this.me)this.me=signer();const t=Math.floor(now()/1000),tags=[['x',this.topic]],id=await sha(enc.encode(JSON.stringify([0,this.me.pub,t,this.kind,tags,content]))),s=JSON.stringify(['EVENT',{id:hex(id),pubkey:this.me.pub,created_at:t,kind:this.kind,tags,content,sig:await this.me.sign(id)}]);
       let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>b.at-a.at);if(good.length)l=good.slice(0,2)}for(const r of l)r.s.send(s);return l.length}
     /** Dials the ones that say nothing anew. */
-    redo(){for(const r of this.l)if(r.up&&now()-r.at>15000){const s=r.s;r.up=false;s.close()}}
+    redo(){for(const r of this.l)if(r.up&&!r.ask&&now()-r.at>15000&&r.s&&r.s.readyState===1)this.want(r)}
     close(){this.shut=true;for(const r of this.l){const s=r.s;r.s=null;r.up=false;if(s)s.close()}}}
 
   const seal=async(k,o)=>{const iv=rnd(12),c=new Uint8Array(await C().encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(o)))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);return b64(b)},unseal=async(k,s)=>{const b=un64(s);return JSON.parse(dec.decode(await C().decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12))))},aes=b=>C().importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
@@ -93,7 +96,7 @@ const Net=(()=>{
     hostGone(){if(this.phase!=='in'&&this.phase!=='call')return;this.leave();this.phase='seek';this.asked=0;this.cries=0;this.since=now();this.on.state('lost');this.mood()}
     /** This page becomes the host. */
     take(){this.leave();this.epoch++;const old=this.hostId;this.mine=true;this.phase='host';this.hostId=this.id;this.order=[this.id,...this.order.filter(x=>x!==this.id&&x!==old),...(old?[old]:[])];this.post({k:'host',e:this.epoch});this.beacon=now()+3000;this.on.host(true);this.mood()}
-    tick(){const t=now();for(const l of[...this.lines.values()])l.tick();if(!this.relays.open)this.since=t;if(this.mine){if(t>this.beacon){this.beacon=t+(this.epoch>1?12000:6e8);this.post({k:'host',e:this.epoch})}return}
+    tick(){const t=now();this.relays.tick();for(const l of[...this.lines.values()])l.tick();if(!this.relays.open)this.since=t;if(this.mine){if(t>this.beacon){this.beacon=t+(this.epoch>1?12000:6e8);this.post({k:'host',e:this.epoch})}return}
       if(this.phase==='call'){if(t-this.rang>2600&&this.relays.open){this.rang=t;this.post({k:'hi',s:this.sid,pk:this.pk,e:this.epoch});if(++this.calls>9){this.calls=0;this.phase='seek';this.asked=0;this.since=t}}return}
       if(this.phase==='seek'&&this.relays.open){if(!this.epoch){this.calls=0;this.call();return}if(!(t-this.asked<2000)){this.asked=t;this.calls=0;this.post({k:'who'});if(++this.cries%8===0)this.relays.redo()}
         // nobody answers for the host: those who are left take over in the order in which they came
