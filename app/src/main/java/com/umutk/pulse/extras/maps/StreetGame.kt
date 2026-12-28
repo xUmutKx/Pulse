@@ -135,10 +135,10 @@ object StreetGame {
             owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
         }
         // a phone that grows warm is spared: less in the street, then half as many pictures
-        val warm = remember(g) { intArrayOf(0, 0) }
+        val warm = remember(g) { intArrayOf(0, 0, 0) }
         // not every phone says how warm it is; its battery does
-        LaunchedEffect(g) { while (true) { val t = runCatching { app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) }.getOrNull() ?: 0; warm[1] = if (t >= 450) 3 else if (t >= 425) 2 else if (t >= 395) 1 else 0; g.heat = maxOf(warm[0], warm[1]); delay(20_000) } }
-        DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> warm[0] = s.coerceIn(0, 3); g.heat = maxOf(warm[0], warm[1]) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
+        LaunchedEffect(g) { while (true) { val t = runCatching { app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) }.getOrNull() ?: 0; warm[1] = if (t >= 450) 3 else if (t >= 425) 2 else if (t >= 395) 1 else 0; warm[2] = if (runCatching { app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode }.getOrDefault(false)) 1 else 0; g.heat = maxOf(warm[0], warm[1], warm[2]); delay(20_000) } }
+        DisposableEffect(g) { if (android.os.Build.VERSION.SDK_INT < 29) onDispose { } else { val pm = app.getSystemService(android.os.PowerManager::class.java); val l = android.os.PowerManager.OnThermalStatusChangedListener { s -> warm[0] = s.coerceIn(0, 3); g.heat = maxOf(warm[0], warm[1], warm[2]) }; runCatching { pm.addThermalStatusListener(l) }; onDispose { runCatching { pm.removeThermalStatusListener(l) } } } }
         val airs = remember(g) { StreetAir(app).also { g.airs = it } }; DisposableEffect(airs) { onDispose { g.airs = null; airs.close() } }
         DisposableEffect(g) { onDispose { g.close(); StreetHorn.release(); StreetTools.release() } }
         // the weather there now, and the real buses of the lines that stop near by

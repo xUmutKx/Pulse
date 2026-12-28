@@ -148,6 +148,6 @@ internal object StreetMall {
         val air = SMesh(1 shl 14); fun cone(x: Float, y: Float, z0: Float, z1: Float, r0: Float, r1: Float, c: Int, power: Int) { air.style = power; val n = 12; for (i in 0 until n) { val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n; fun p(a: Float, up: Boolean) { val r = if (up) r0 else r1; air.v(x + cos(a) * r, y + sin(a) * r, if (up) z1 else z0, cos(a), sin(a), 0f, c, 0f, if (up) 1f else 0f, K.BEAM) }; p(a0, false); p(a1, false); p(a1, true); p(a0, false); p(a1, true); p(a0, true) } }
         for (f in max(0, f0 - 1)..min(floors - 1, f0 + 1)) { val z = (f - f0) * H; var y = 5f; while (y < D - 8f) { for (x in floatArrayOf(11.5f, W - 11.5f)) cone(x, y, z + .02f, z + H - .42f, .16f, 1.4f, 0xFFDDA8, 20); y += 3.2f }; for (x in intArrayOf(18, 22, 26)) for (yy in floatArrayOf(5f, 12f, 29f, 46f)) cone(x.toFloat(), yy, z + .02f, z + H - .42f, .16f, 1.4f, 0xFFDDA8, 16) }
         if (night < .5f) for (i in 0 until 6) { val x = X0 + 1.6f + i % 3 * 5f; val y = (if (i < 3) A0 else B0) + 3f + i % 3 * 2.4f; cone(x, y, -f0 * H, roof + .4f, 1.5f, 2.3f, 0xCFE2F4, 40) }
-        return SRoom(m, q, who, W, D, f0, floors, 0, FloatArray(0), lx, roof, rides, H, air)
+        val pieces = ArrayList<FloatArray>(); StreetPackIn.sliced(m, 0, 11f, 999f, pieces); return SRoom(m, q, who, W, D, f0, floors, 0, FloatArray(0), lx, roof, rides, H, air, pieces = pieces)
     }
 }
