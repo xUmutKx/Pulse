@@ -369,6 +369,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Erlik's Gate: fight your way up out of the underworld.", "Erlik'in Kapısı: yeraltından yukarı savaşarak çık."),
         tr("Son Perde: a shadow play that starts again every night.", "Son Perde: her gece yeniden başlayan bir gölge oyunu."),
         tr("Under the Hive: a little bee explores 170 rooms under an old comb.", "Kovan Altı: küçük bir arı eski bir peteğin altındaki 170 odayı keşfeder."),
+        tr("Cold Files: ten cases to solve from a phone, the papers and questioning.", "Kapanmamış Dosyalar: telefon, evrak ve sorguyla çözülecek on dosya."),
         tr("Game saves can be exported and imported.", "Oyun kayıtları dışa ve içe aktarılabiliyor."),
         tr("Imp Hunt: 116 creatures to find, catch and fight. They walk the street game too.", "Yumurcak Avı: bulunacak, yakalanacak, savaşacak 116 yaratık. Sokak oyununda da geziyorlar."),
         tr("Oba: a strategy game with villagers, four ages, one to three rivals.", "Oba: köylülü strateji oyunu, dört çağ, bir ile üç arası rakip."),
