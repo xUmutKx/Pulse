@@ -440,10 +440,13 @@ internal fun lastGame(c: Context): String? = prefs(c).getString("lastGame", null
 /** The game started last on one rack: the web games (Mega and HTML) or the games on the phone. */
 internal fun lastGame(c: Context, web: Boolean): String? = prefs(c).getString(if (web) "lastWebGame" else "lastAppGame", null)
 
+/** The games opened last, the newest first. */
+internal fun recentGames(c: Context): List<String> = prefs(c).getString("recentGames", null)?.split('\n')?.filter { it.isNotEmpty() } ?: listOfNotNull(prefs(c).getString("lastGame", null))
+
 internal fun isWebGame(pkg: String) = MegaGames.isMega(pkg) || HtmlGames.isHtml(pkg)
 
 internal fun openGame(c: Context, pkg: String) {
-    prefs(c).edit().putString("lastGame", pkg).putString(if (isWebGame(pkg)) "lastWebGame" else "lastAppGame", pkg).apply()
+    prefs(c).edit().putString("recentGames", (listOf(pkg) + recentGames(c).filter { it != pkg }).take(12).joinToString("\n")).putString("lastGame", pkg).putString(if (isWebGame(pkg)) "lastWebGame" else "lastAppGame", pkg).apply()
     if (MegaGames.isMega(pkg)) { MegaGames.open(c, pkg); return }
     if (HtmlGames.isHtml(pkg)) { HtmlGames.open(c, pkg); return }
     runCatching { prepareGame(c, pkg) }
@@ -1309,6 +1312,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     ChoiceRow(pal, "view", tr("Shelf", "Raf"), listOf("boxshelf" to tr("Boxshelf 3D (default)", "Boxshelf 3B (varsayılan)"), "console" to tr("Console", "Konsol"), "cdrack" to tr("CD shelf", "CD rafı"), "classic" to tr("Classic grid", "Klasik ızgara")), ghLook) { k ->
                         ghLook = k; prefs(ctx).edit().putString("ghLook", k).apply(); ShelfSync.bump()
                     }
+                    if (ghLook == "console") { var tone by remember { mutableStateOf(consoleTone(ctx)) }
+                        ChoiceRow(pal, "extraBlackOut", tr("Console background", "Konsol arka planı"), listOf("amoled" to tr("AMOLED black", "AMOLED siyah"), "soft" to tr("Soft black", "Yumuşak siyah"), "night" to tr("Night blue", "Gece mavisi")), tone) { k -> tone = k; prefs(ctx).edit().putString("consoleTone", k).apply() } }
                     IconRow(pal, "palette", tr("Colours", "Renkler"), themeName(theme)) { themeOpen = true }
                     ChoiceRow(pal, "archive", tr("Case style", "Kutu stili"), listOf("pc" to "PC / Steam", "custom" to tr("Custom", "Özel"), "ps5" to "PS5", "ps4" to "PS4", "x360" to "Xbox 360", "sw" to "Switch"), caseStyle) { k ->
                         caseStyle = k; prefs(ctx).edit().putString("caseStyle", k).apply()

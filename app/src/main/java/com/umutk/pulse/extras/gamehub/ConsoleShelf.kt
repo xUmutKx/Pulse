@@ -42,10 +42,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -105,17 +104,26 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /*
- * The look of the Pulse games' web page inside Game Hub: a console's home screen. One game is chosen; its scene (and a short film of it) fills the
- * screen, its cover is the big one in the row. Upright, the chosen game is on top and every cover stands under it.
+ * The look of the Pulse games' web page inside Game Hub: a console's home screen. One game is chosen; its scene (and a short film of it) fills
+ * the top and fades into the page; the racks stand under it, one row each. The page is black, a soft black or night blue (Settings).
  * The names, lines, colours and scenes are the web page's own (assets/console); a game that is not there brings its cover and its name.
  */
 
-private val BLUE = Color(0xFF2E7BFF); private val NIGHT = Color(0xFF0A1430); private val PLATE = Color(0xFF15264F); private val SOFT = Color(0xFF9FB2DE)
+private val BLUE = Color(0xFF2E7BFF)
+/** The colours of the page: pure black (the first choice), a soft black, or the web page's night blue. [on] with [onInk] is the big button and the chosen tab. */
+internal class Tone(val bg: Color, val plate: Color, val soft: Color, val round: Color, val on: Color, val onInk: Color, val ring: Color, val dot: Color)
+private val TONES = mapOf(
+    "amoled" to Tone(Color.Black, Color(0xFF1A1A1C), Color(0xFF9A9AA0), Color(0xB32A2A2D), Color.White, Color.Black, Color.White, Color(0xFF4A4A4E)),
+    "soft" to Tone(Color(0xFF141416), Color(0xFF29292C), Color(0xFFA4A4AA), Color(0xB338383C), Color.White, Color.Black, Color.White, Color(0xFF55555A)),
+    "night" to Tone(Color(0xFF0A1430), Color(0xFF15264F), Color(0xFF9FB2DE), Color(0xC712265C), BLUE, Color.White, BLUE, Color(0xFF34508F)))
+internal fun consoleTone(c: Context): String = prefs(c).getString("consoleTone", null).let { if (it in TONES.keys) it!! else "amoled" }
+private val LocalTone = androidx.compose.runtime.staticCompositionLocalOf { TONES.getValue("amoled") }
+private val T: Tone @Composable get() = LocalTone.current
 private val OUTFIT = FontFamily(Font(R.font.outfit_medium, FontWeight.Medium), Font(R.font.outfit_heavy, FontWeight.Bold))
 
-private const val PHONE = "phone"; private const val MINI = "mini"
+private const val RECENT = "recent"; private const val PHONE = "phone"; private const val MINI = "mini"
 private val RACKS = listOf(PHONE, "big", "table", "short", "arcade", MINI)
-private fun rackName(r: String) = when (r) { PHONE -> tr("Installed", "Yüklü"); "big" -> tr("Big games", "Büyük oyunlar"); "table" -> tr("Table games", "Masa oyunları"); "short" -> tr("Short games", "Kısa oyunlar"); "arcade" -> tr("Arcade", "Atari salonu"); else -> tr("Mini games", "Mini oyunlar") }
+private fun rackName(r: String) = when (r) { RECENT -> tr("Continue playing", "Oynamaya devam et"); PHONE -> tr("Installed", "Yüklü"); "big" -> tr("Big games", "Büyük oyunlar"); "table" -> tr("Table games", "Masa oyunları"); "short" -> tr("Short games", "Kısa oyunlar"); "arcade" -> tr("Arcade", "Atari salonu"); else -> tr("Mini games", "Mini oyunlar") }
 
 /** What the page knows of one game. */
 private class About(val rack: String, val name: Pair<String, String>, val line: Pair<String, String>, val kind: String, val hue: Color, val deep: Color, val at: BiasAlignment, val place: Int)
@@ -183,27 +191,39 @@ private fun Say(s: String, size: TextUnit, color: Color = Color.White, bold: Boo
 /** The page. [games] in the order they are shown; the phone's own first. */
 @Composable
 internal fun ConsoleShelf(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current; val tone = remember { TONES.getValue(consoleTone(ctx)) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTone provides tone) { Page(games, onPlay, onDetails, onMenu, onSettings) }
+}
+
+@Composable
+private fun Page(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     val ready by produceState(false) { withContext(Dispatchers.IO) { ConsoleData.load(ctx) }; value = true }
-    if (!ready || games.isEmpty()) { Box(Modifier.fillMaxSize().background(NIGHT)); return }
-    val racks = remember(games) { games.groupBy { ConsoleData.rack(it.pkg) }.let { m -> RACKS.mapNotNull { r -> m[r]?.let { l -> r to if (r == PHONE || r == MINI) l else l.sortedBy { g -> ConsoleData.place(g.pkg) } } } } }
+    if (!ready || games.isEmpty()) { Box(Modifier.fillMaxSize().background(T.bg)); return }
+    val racks = remember(games) { val by = games.associateBy { it.pkg }; val late = recentGames(ctx).mapNotNull { by[it] }
+        (if (late.isEmpty()) emptyList() else listOf(RECENT to late)) + games.groupBy { ConsoleData.rack(it.pkg) }.let { m -> RACKS.mapNotNull { r -> m[r]?.let { l -> r to if (r == PHONE || r == MINI) l else l.sortedBy { g -> ConsoleData.place(g.pkg) } } } } }
     // the game played last, else the first of the big ones
     var pkg by rememberSaveable { mutableStateOf(prefs(ctx).getString("consoleGame", null) ?: prefs(ctx).getString("lastGame", null) ?: "") }
     val cur = games.firstOrNull { it.pkg == pkg } ?: (racks.firstOrNull { it.first == "big" } ?: racks.first()).second.first()
-    val rack = ConsoleData.rack(cur.pkg)
+    // the rack it was chosen on (a game can stand on two)
+    var from by rememberSaveable { mutableStateOf("") }
+    val rack = if (racks.any { it.first == from && cur in it.second }) from else ConsoleData.rack(cur.pkg)
     var search by rememberSaveable { mutableStateOf(false) }
-    fun pick(g: GameRow) { pkg = g.pkg; prefs(ctx).edit().putString("consoleGame", g.pkg).apply() }
+    // chosen with keys or a gamepad: the list goes to its rack
+    var walked by remember { mutableStateOf(0) }
+    fun pick(g: GameRow, r: String = "") { pkg = g.pkg; from = r; prefs(ctx).edit().putString("consoleGame", g.pkg).apply() }
     BackHandler(search) { search = false }
     val focus = remember { FocusRequester() }
     LaunchedEffect(search) { if (!search) runCatching { focus.requestFocus() } }
-    BoxWithConstraints(Modifier.fillMaxSize().background(NIGHT).focusRequester(focus).focusable().onKeyEvent { e ->
+    BoxWithConstraints(Modifier.fillMaxSize().background(T.bg).focusRequester(focus).focusable().onKeyEvent { e ->
         if (e.type != KeyEventType.KeyDown || search) return@onKeyEvent false
         val row = racks.first { it.first == rack }.second; val i = row.indexOf(cur); val r = racks.indexOfFirst { it.first == rack }
+        fun rackTo(n: Int) { racks.getOrNull(n)?.let { pick(it.second.first(), it.first); walked++ } }
         when (e.nativeKeyEvent.keyCode) {
-            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { row.getOrNull(i + 1)?.let { pick(it) }; true }
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { row.getOrNull(i - 1)?.let { pick(it) }; true }
-            android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_R1 -> { racks.getOrNull(r + 1)?.let { pick(it.second.first()) }; true }
-            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_BUTTON_L1 -> { racks.getOrNull(r - 1)?.let { pick(it.second.first()) }; true }
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { row.getOrNull(i + 1)?.let { pick(it, rack); walked++ }; true }
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { row.getOrNull(i - 1)?.let { pick(it, rack); walked++ }; true }
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_R1 -> { rackTo(r + 1); true }
+            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_BUTTON_L1 -> { rackTo(r - 1); true }
             android.view.KeyEvent.KEYCODE_BUTTON_A, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER -> { if (e.nativeKeyEvent.repeatCount == 0) onPlay(cur); true }
             android.view.KeyEvent.KEYCODE_BUTTON_Y -> { onDetails(cur); true }
             android.view.KeyEvent.KEYCODE_BUTTON_X -> { search = true; true }
@@ -212,15 +232,14 @@ internal fun ConsoleShelf(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDet
     }) {
         val w = maxWidth; val h = maxHeight
         if (search) SearchPage(games, w, onPlay = { pick(it); onPlay(it) }, onDetails = onDetails) { search = false }
-        else if (w < 600.dp && h > w) Upright(racks, cur, h, onPick = { pick(it) }, onPlay, onDetails, onMenu, onSettings) { search = true }
-        else Wide(racks, rack, cur, w, h, onPick = { pick(it) }, onPlay, onDetails, onMenu, onSettings) { search = true }
+        else Racks(racks, rack, cur, walked, w, h, { g, r -> pick(g, r) }, onPlay, onDetails, onMenu, onSettings) { search = true }
     }
 }
 
 /** The scene of the chosen game, its film over it after a moment, and the shades that keep the words readable. */
 @Composable
 private fun Scene(g: GameRow, wide: Boolean, modifier: Modifier) {
-    val ctx = LocalContext.current; val a = ConsoleData.of(g.pkg); val deep by animateColorAsState(a?.deep ?: Color(0xFF0F2147), tween(500), label = "deep")
+    val ctx = LocalContext.current; val a = ConsoleData.of(g.pkg); val deep by animateColorAsState(a?.deep ?: T.plate, tween(500), label = "deep")
     Box(modifier.background(deep)) {
         Crossfade(g.pkg, animationSpec = tween(500), label = "scene") { p ->
             val scene by produceState<ImageBitmap?>(null, p) { value = withContext(Dispatchers.IO) { ConsoleData.scene(ctx, p) } }
@@ -237,10 +256,12 @@ private fun Scene(g: GameRow, wide: Boolean, modifier: Modifier) {
             }
         }
         if (ConsoleData.hasFilm(g.pkg)) androidx.compose.runtime.key(g.pkg) { Film(ConsoleData.id(g.pkg), Modifier.fillMaxSize()) }
-        val ink = lerp(deep, Color(0xFF0B1A4A), .55f)
-        if (wide) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ink.copy(alpha = .9f), .34f to ink.copy(alpha = .48f), .62f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(if (wide) Brush.verticalGradient(0f to Color(0x9E08102A), .16f to Color.Transparent, .48f to Color.Transparent, .74f to NIGHT.copy(alpha = .55f), .98f to NIGHT)
-            else Brush.verticalGradient(0f to Color(0x9E08102A), .2f to Color.Transparent, .4f to Color.Transparent, .74f to NIGHT.copy(alpha = .72f), 1f to NIGHT)))
+        val bg = T.bg; val ink = lerp(deep, bg, .72f)
+        if (wide) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ink.copy(alpha = .92f), .3f to ink.copy(alpha = .6f), .62f to Color.Transparent)))
+        // the picture melts into the page: many small steps, so no edge is seen
+        val dim = bg.copy(alpha = .6f); val steps = remember(bg, wide) { val a0 = if (wide) .42f else .34f; Array(13) { i -> val k = i / 12f; (a0 + (1f - a0) * k) to bg.copy(alpha = k * k * (3 - 2 * k)) } }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to dim, .2f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*steps)))
     }
 }
 
@@ -292,132 +313,108 @@ private fun Cover(g: GameRow, modifier: Modifier, name: TextUnit, corner: Dp = 1
     val ctx = LocalContext.current; val ver = GameArt.version.intValue
     val own = isWebGame(g.pkg) && MegaGames.isMega(g.pkg) && ConsoleData.hasScene(g.pkg)
     val art by produceState<ImageBitmap?>(null, g.pkg, ver) { value = withContext(Dispatchers.IO) { if (own) ConsoleData.scene(ctx, g.pkg) else ConsoleData.cover(ctx, g.pkg) ?: if (isWebGame(g.pkg)) null else GameArt.icon(ctx, g.pkg, 192) } }
-    Box(modifier.aspectRatio(10f / 7f).clip(RoundedCornerShape(corner)).background(ConsoleData.of(g.pkg)?.hue ?: PLATE)) {
+    Box(modifier.aspectRatio(10f / 7f).clip(RoundedCornerShape(corner)).background(ConsoleData.of(g.pkg)?.hue ?: T.plate)) {
         val a = art
         if (a != null) {
             if (a.width >= a.height * 1.15f) Image(a, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else { com.umutk.pulse.features.SoftArt(a, 24.dp, Modifier.fillMaxSize(), .7f); Image(a, null, Modifier.fillMaxSize().padding(vertical = if (a.width == a.height) 14.dp else 0.dp), contentScale = ContentScale.Fit) }
         }
-        if (own || a == null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.28f to Color.Transparent, 1f to Color(0xDB08102A))).padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.BottomStart) { Say(ConsoleData.name(g), name, bold = true, lines = 3, tight = true, tall = 1f) }
+        if (own || a == null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.28f to Color.Transparent, 1f to Color(0xDB000000))).padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.BottomStart) { Say(ConsoleData.name(g), name, bold = true, lines = 3, tight = true, tall = 1f) }
     }
 }
 
 @Composable
-private fun RoundButton(icon: String, size: Dp = 44.dp, onClick: () -> Unit) = Box(Modifier.size(size).clip(CircleShape).background(Color(0xC712265C)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { FluentIcon(icon, Color.White, size * .46f) }
+private fun RoundButton(icon: String, size: Dp = 44.dp, onClick: () -> Unit) = Box(Modifier.size(size).clip(CircleShape).background(T.round).clickable(onClick = onClick), contentAlignment = Alignment.Center) { FluentIcon(icon, Color.White, size * .46f) }
 
 @Composable
-private fun Head(onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier, middle: @Composable () -> Unit = {}) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    RoundButton("menu", onClick = onMenu); Say("Pulse", 22.sp, bold = true, tight = true, modifier = Modifier.padding(start = 12.dp))
+private fun Head(onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier, name: Boolean = true, middle: @Composable () -> Unit = {}) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    RoundButton("menu", onClick = onMenu); if (name) Say("Pulse", 22.sp, bold = true, tight = true, modifier = Modifier.padding(start = 12.dp))
     Box(Modifier.weight(1f)) { middle() }
     RoundButton("search", onClick = onSearch); Spacer(Modifier.width(8.dp)); RoundButton("settings", onClick = onSettings)
 }
 
 /** Fluent's filled Play. */
 @Composable
-private fun PlayMark(size: Dp) { val p = remember { com.umutk.pulse.FluentColor.map.getValue("play").map { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath() } }
-    androidx.compose.foundation.Canvas(Modifier.size(size)) { scale(this.size.width / 24f, androidx.compose.ui.geometry.Offset.Zero) { p.forEach { drawPath(it, Color.White) } } } }
+private fun PlayMark(size: Dp, ink: Color) { val p = remember { com.umutk.pulse.FluentColor.map.getValue("play").map { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath() } }
+    androidx.compose.foundation.Canvas(Modifier.size(size)) { scale(this.size.width / 24f, androidx.compose.ui.geometry.Offset.Zero) { p.forEach { drawPath(it, ink) } } } }
 
-/** The big blue button and the one beside it that opens the game's page. */
+/** The big button and the one beside it that opens the game's page. */
 @Composable
 private fun Go(g: GameRow, high: Dp, grow: Boolean, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-    Row((if (grow) Modifier.weight(1f) else Modifier).height(high).clip(CircleShape).background(BLUE).clickable { onPlay(g) }.padding(horizontal = high * .5f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        PlayMark(high * .36f); Say(tr("Play", "Oyna"), (high.value * .37f).sp, bold = true, modifier = Modifier.padding(start = 12.dp))
+    Row((if (grow) Modifier.weight(1f) else Modifier).height(high).clip(RoundedCornerShape(if (T.on == BLUE) 99.dp else 10.dp)).background(T.on).clickable { onPlay(g) }.padding(horizontal = high * .5f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        PlayMark(high * .4f, T.onInk); Say(tr("Play", "Oyna"), (high.value * .37f).sp, T.onInk, true, modifier = Modifier.padding(start = 12.dp))
     }
     RoundButton("info", high) { onDetails(g) }
 }
 
 @Composable
 private fun Tabs(racks: List<Pair<String, List<GameRow>>>, on: String, plate: Boolean, modifier: Modifier = Modifier, side: Dp = 0.dp, pick: (String) -> Unit) = Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for ((r, _) in racks) { val o = r == on; Box(Modifier.clip(CircleShape).background(if (o) (if (plate) BLUE else Color.White) else if (plate) PLATE else Color.Transparent).clickable { pick(r) }.padding(horizontal = 15.dp, vertical = 9.dp)) { Say(rackName(r), 15.sp, if (o && !plate) Color(0xFF0A0B10) else if (o || plate) Color.White else Color.White.copy(alpha = .8f)) } }
+    for ((r, _) in racks) { val o = r == on; Box(Modifier.clip(CircleShape).background(if (o) T.on else if (plate) T.plate else Color.Transparent).clickable { pick(r) }.padding(horizontal = 15.dp, vertical = 9.dp)) { Say(rackName(r), 15.sp, if (o) T.onInk else Color.White.copy(alpha = if (plate) 1f else .85f)) } }
 }
 
 @Composable
 private fun Tag(g: GameRow) = Box(Modifier.clip(RoundedCornerShape(7.dp)).background(ConsoleData.of(g.pkg)?.hue ?: BLUE).padding(horizontal = 10.dp, vertical = 4.dp)) { Say(ConsoleData.kind(g.pkg), 14.sp, bold = true) }
 
-/** Held sideways, on a tablet or a wide window: the scene fills everything, one rack stands at the foot. */
+/** The chosen game on top, its picture fading into the page, and under it every rack as a row of its own. Upright the top is swiped from game to game and moves on by itself until it is touched. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Wide(racks: List<Pair<String, List<GameRow>>>, rack: String, cur: GameRow, w: Dp, h: Dp, onPick: (GameRow) -> Unit, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
-    val ctx = LocalContext.current; val low = h < 500.dp; val x = if (low || w < 840.dp) 20.dp else 48.dp; val row = racks.first { it.first == rack }.second
-    val line by produceState("", cur.pkg) { value = withContext(Dispatchers.IO) { ConsoleData.line(ctx, cur.pkg) } }
-    val list = rememberLazyListState()
-    LaunchedEffect(cur.pkg, rack) { val i = row.indexOf(cur); if (i >= 0) list.animateScrollToItem(maxOf(0, i - 1)) }
-    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(Modifier.fillMaxSize()) {
-        Scene(cur, true, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-            Head(onMenu, onSettings, onSearch, Modifier.fillMaxWidth().padding(horizontal = x, vertical = if (low) 8.dp else 18.dp)) {
-                if (w > 700.dp) Tabs(racks, rack, false, Modifier.padding(horizontal = 16.dp)) { r -> onPick(racks.first { it.first == r }.second.first()) }
-            }
-            if (w <= 700.dp) Tabs(racks, rack, false, Modifier, x) { r -> onPick(racks.first { it.first == r }.second.first()) }
-            Column(Modifier.weight(1f).padding(horizontal = x).widthIn(max = if (low) 460.dp else 640.dp), verticalArrangement = Arrangement.Center) {
-                if (!low) { Tag(cur); Spacer(Modifier.height(16.dp)) }
-                Say(ConsoleData.name(cur), if (low) 32.sp else if (w < 1000.dp) 56.sp else 76.sp, bold = true, lines = 2, tight = true, tall = .96f)
-                if (line.isNotEmpty()) Say(line, if (low) 14.sp else 20.sp, lines = if (low) 2 else 3, tall = 1.35f, modifier = Modifier.padding(top = if (low) 6.dp else 16.dp))
-                Spacer(Modifier.height(if (low) 10.dp else 24.dp)); Go(cur, if (low) 46.dp else 64.dp, false, onPlay, onDetails)
-            }
-            val small = if (low) 104.dp else 160.dp
-            LazyRow(Modifier.fillMaxWidth().height((if (low) 104.dp else 214.dp) + nav), state = list, horizontalArrangement = Arrangement.spacedBy(if (low) 12.dp else 18.dp), contentPadding = PaddingValues(start = x, end = x, top = 8.dp, bottom = nav + 8.dp), verticalAlignment = Alignment.Top) {
-                itemsIndexed(row, key = { _, g -> g.pkg }) { _, g ->
-                    val on = g.pkg == cur.pkg; val wide by animateDpAsState(if (on && !low) 226.dp else if (on) 120.dp else small, tween(300), label = "w")
-                    Column(Modifier.width(wide)) {
-                        // the ring stands off the cover by a dark gap
-                        Box(Modifier.clip(RoundedCornerShape(18.dp)).then(if (on) Modifier.border(3.dp, BLUE, RoundedCornerShape(18.dp)).padding(6.dp) else Modifier).combinedClickable(onLongClick = { onDetails(g) }) { if (on) onPlay(g) else onPick(g) }) { Cover(g, Modifier.fillMaxWidth(), if (on && !low) 24.sp else 15.sp) }
-                        if (!low) Say(ConsoleData.name(g), 14.sp, Color.White.copy(alpha = if (on) 1f else .8f), modifier = Modifier.padding(top = 8.dp, start = 4.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Upright: the chosen game on top, swiped sideways (it moves on by itself until it is touched), and every cover under it. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Upright(racks: List<Pair<String, List<GameRow>>>, cur: GameRow, h: Dp, onPick: (GameRow) -> Unit, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
-    val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val grid = rememberLazyGridState(); val owner = LocalLifecycleOwner.current
-    val front = remember(racks) { racks.flatMap { it.second }.filter { ConsoleData.hasScene(it.pkg) && ConsoleData.rack(it.pkg) == "big" }.take(10).ifEmpty { racks.first().second.take(10) } }
+private fun Racks(racks: List<Pair<String, List<GameRow>>>, rack: String, cur: GameRow, walked: Int, w: Dp, h: Dp, onPick: (GameRow, String) -> Unit, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val list = rememberLazyListState(); val owner = LocalLifecycleOwner.current; val px = ctx.resources.displayMetrics.density
+    val tall = w < 600.dp && h > w; val low = !tall && h < 500.dp; val x = if (tall || low || w < 840.dp) 18.dp else 48.dp
+    val front = remember(racks) { racks.flatMap { it.second }.distinct().filter { ConsoleData.hasScene(it.pkg) && ConsoleData.rack(it.pkg) == "big" }.sortedBy { ConsoleData.place(it.pkg) }.take(10).ifEmpty { racks.first().second.take(10) } }
     val now by rememberUpdatedState(cur); val choose by rememberUpdatedState(onPick)
     var auto by rememberSaveable { mutableStateOf(true) }
-    fun turn(n: Int) { val i = front.indexOfFirst { it.pkg == now.pkg }; choose(front[((if (i < 0) (if (n > 0) -1 else 0) else i) + n + front.size) % front.size]) }
-    LaunchedEffect(auto, front) { while (auto) { delay(8000); if (auto && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && grid.firstVisibleItemIndex == 0 && !grid.isScrollInProgress && front.size > 1) turn(1) } }
-    // where each rack starts in the list: the top, the tabs, then a title and its covers
-    val starts = remember(racks) { var i = 1; racks.map { (r, l) -> (r to i).also { i += 1 + l.size } } }
-    val rack by remember(starts) { androidx.compose.runtime.derivedStateOf { val f = grid.firstVisibleItemIndex; starts.lastOrNull { it.second <= f + 1 }?.first ?: starts.first().first } }
-    val away by remember { androidx.compose.runtime.derivedStateOf { grid.firstVisibleItemIndex > 0 } }
-    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val top = (h * .5f).coerceIn(340.dp, 520.dp)
-    fun go(r: String) { auto = false; scope.launch { grid.animateScrollToItem(starts.first { it.first == r }.second, -(62 * ctx.resources.displayMetrics.density).toInt()) } }
+    fun turn(n: Int) { val i = front.indexOfFirst { it.pkg == now.pkg }; choose(front[((if (i < 0) (if (n > 0) -1 else 0) else i) + n + front.size) % front.size], "") }
+    LaunchedEffect(auto, front, tall) { while (auto && tall) { delay(8000); if (auto && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && list.firstVisibleItemIndex == 0 && !list.isScrollInProgress && front.size > 1) turn(1) } }
+    val bar = 58.dp
+    // the top, then one item for each rack
+    fun go(r: String) { auto = false; scope.launch { list.animateScrollToItem(1 + racks.indexOfFirst { it.first == r }, -(bar.value * px).toInt()) } }
+    LaunchedEffect(walked) { if (walked > 0) { auto = false; val n = racks.indexOfFirst { it.first == rack }; if (n <= 0) list.animateScrollToItem(0) else list.animateScrollToItem(1 + n, -(h.value * .3f * px).toInt()) } }
+    val seen by remember(racks) { androidx.compose.runtime.derivedStateOf { val y = bar.value * px + 8; val v = list.layoutInfo.visibleItemsInfo.lastOrNull { it.index > 0 && it.offset <= y }; racks.getOrNull((v?.index ?: 1) - 1)?.first ?: racks.first().first } }
+    val away by remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val top = if (tall) (h * .62f).coerceIn(380.dp, 640.dp) else if (low) h * .8f else h * .74f
+    val line by produceState("", cur.pkg) { value = withContext(Dispatchers.IO) { ConsoleData.line(ctx, cur.pkg) } }
     Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(bottom = nav + 28.dp)) {
-            item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    Box(Modifier.fillMaxWidth().height(top).pointerInput(front) { var d = 0f; detectHorizontalDragGestures(onDragStart = { d = 0f; auto = false }, onDragEnd = { if (d > 40.dp.toPx()) turn(-1) else if (d < -40.dp.toPx()) turn(1) }) { ch, by -> ch.consume(); d += by } }) {
-                        Scene(cur, false, Modifier.fillMaxSize())
-                        val line by produceState("", cur.pkg) { value = withContext(Dispatchers.IO) { ConsoleData.line(ctx, cur.pkg) } }
-                        Head(onMenu, onSettings, onSearch, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp))
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 18.dp)) {
-                            Tag(cur); Say(ConsoleData.name(cur), 42.sp, bold = true, lines = 2, tight = true, tall = .96f, modifier = Modifier.padding(top = 9.dp))
-                            if (line.isNotEmpty()) Say(line, 16.sp, lines = 2, tall = 1.35f, modifier = Modifier.padding(top = 7.dp))
-                            Spacer(Modifier.height(13.dp)); Go(cur, 56.dp, true, { auto = false; onPlay(it) }, onDetails)
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = nav + 28.dp)) {
+            item(key = "top") {
+                Box(Modifier.fillMaxWidth().height(top).pointerInput(front) { var d = 0f; detectHorizontalDragGestures(onDragStart = { d = 0f; auto = false }, onDragEnd = { if (d > 40.dp.toPx()) turn(-1) else if (d < -40.dp.toPx()) turn(1) }) { ch, by -> ch.consume(); d += by } }) {
+                    // it stays behind a little and goes dark as the racks come up
+                    Scene(cur, !tall, Modifier.fillMaxSize().graphicsLayer { if (list.firstVisibleItemIndex == 0) { val y = list.firstVisibleItemScrollOffset.toFloat(); translationY = y * .35f; alpha = (1f - y / size.height * 1.1f).coerceIn(0f, 1f) } })
+                    if (tall) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = x), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(ConsoleData.name(cur), maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White, style = TextStyle(fontFamily = OUTFIT, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 43.sp, letterSpacing = (-.035).em, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
+                        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { Tag(cur) }
+                        if (line.isNotEmpty()) Text(line, Modifier.padding(top = 10.dp), color = Color.White.copy(alpha = .86f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = OUTFIT, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
+                        Spacer(Modifier.height(14.dp)); Go(cur, 52.dp, true, { auto = false; onPlay(it) }, onDetails)
+                        Row(Modifier.padding(top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (g in front) { val on = g.pkg == cur.pkg; val wide by animateDpAsState(if (on) 20.dp else 6.dp, label = "dot"); Box(Modifier.size(wide, 6.dp).clip(CircleShape).background(if (on) T.ring else T.dot)) } }
+                    } else Column(Modifier.align(Alignment.BottomStart).padding(start = x, end = x, bottom = if (low) 14.dp else 34.dp).widthIn(max = if (low) 460.dp else 640.dp)) {
+                        if (!low) { Tag(cur); Spacer(Modifier.height(14.dp)) }
+                        Say(ConsoleData.name(cur), if (low) 34.sp else if (w < 1000.dp) 56.sp else 76.sp, bold = true, lines = 2, tight = true, tall = .96f)
+                        if (line.isNotEmpty()) Say(line, if (low) 14.sp else 20.sp, Color.White.copy(alpha = .9f), lines = if (low) 2 else 3, tall = 1.35f, modifier = Modifier.padding(top = if (low) 6.dp else 14.dp))
+                        Spacer(Modifier.height(if (low) 12.dp else 22.dp)); Go(cur, if (low) 44.dp else 58.dp, false, onPlay, onDetails)
+                    }
+                }
+            }
+            for ((r, l) in racks) item(key = r, contentType = "rack") { Column {
+                val row = rememberLazyListState(); val here = r == rack && !tall
+                LaunchedEffect(walked) { if (walked > 0 && r == rack) row.animateScrollToItem(maxOf(0, l.indexOf(cur) - 1)) }
+                Say(rackName(r), if (tall || low) 18.sp else 23.sp, bold = true, tight = true, modifier = Modifier.padding(start = x, top = if (low) 10.dp else 16.dp, bottom = 9.dp))
+                val wide = if (tall) 146.dp else if (low) 138.dp else 206.dp
+                LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(if (tall || low) 9.dp else 14.dp), contentPadding = PaddingValues(horizontal = x)) {
+                    itemsIndexed(l, key = { _, g -> g.pkg }) { _, g -> val on = here && g.pkg == cur.pkg; val grow by animateFloatAsState(if (on) 1f else .94f, tween(220), label = "grow")
+                        Column(Modifier.width(wide).graphicsLayer { if (!tall) { scaleX = grow; scaleY = grow } }.combinedClickable(onLongClick = { onDetails(g) }) { auto = false; if (tall || on) onPlay(g) else { onPick(g, r); scope.launch { list.animateScrollToItem(0) } } }) {
+                            Box(if (on) Modifier.border(3.dp, T.ring, RoundedCornerShape(12.dp)) else Modifier) { Cover(g, Modifier.fillMaxWidth(), if (tall || low) 15.sp else 20.sp, 10.dp) }
+                            Say(ConsoleData.name(g), 13.sp, Color.White.copy(alpha = if (on) 1f else .75f), modifier = Modifier.padding(top = 6.dp, start = 2.dp))
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-                        for (g in front) { val on = g.pkg == cur.pkg; val wide by animateDpAsState(if (on) 22.dp else 7.dp, label = "dot"); Box(Modifier.size(wide, 7.dp).clip(CircleShape).background(if (on) BLUE else Color(0xFF34508F))) }
-                    }
-                    Tabs(racks, "", true, Modifier.padding(vertical = 6.dp), 16.dp) { go(it) }
                 }
-            }
-            for ((r, l) in racks) {
-                item(key = "t$r", span = { GridItemSpan(maxLineSpan) }) { Say(rackName(r), 21.sp, bold = true, tight = true, modifier = Modifier.padding(start = 18.dp, top = 18.dp, bottom = 8.dp)) }
-                items(l, key = { it.pkg }, contentType = { "cover" }) { g -> val at = l.indexOf(g) % 3
-                    Column(Modifier.padding(start = (18 - 8 * at).dp, end = (2 + 8 * at).dp, bottom = 14.dp).combinedClickable(onLongClick = { onDetails(g) }) { auto = false; onPlay(g) }) {
-                        Cover(g, Modifier.fillMaxWidth(), 14.sp, 12.dp); Say(ConsoleData.name(g), 13.sp, lines = 2, tall = 1.15f, modifier = Modifier.padding(top = 6.dp))
-                    }
-                }
-            }
+            } }
         }
-        // the tabs stay at the top once the list has moved past them
-        if (away) Box(Modifier.fillMaxWidth().background(NIGHT)) { Tabs(racks, rack, true, Modifier.padding(vertical = 10.dp), 16.dp) { go(it) } }
+        // the buttons, and the tabs in place of the name when the racks have moved up
+        val high = top.value * px; val black by remember(high) { androidx.compose.runtime.derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else ((list.firstVisibleItemScrollOffset / high - .22f) / .2f).coerceIn(0f, 1f) } }; val bg = T.bg
+        Head(onMenu, onSettings, onSearch, Modifier.fillMaxWidth().drawBehind { drawRect(bg, alpha = black) }.padding(horizontal = x, vertical = if (low) 7.dp else if (tall || away) 8.dp else 18.dp), !tall || !away) {
+            if (!tall || away) Tabs(racks, if (away) seen else rack, false, Modifier.padding(horizontal = 10.dp)) { r -> go(r) }
+        }
     }
 }
 
@@ -429,18 +426,18 @@ private fun SearchPage(games: List<GameRow>, w: Dp, onPlay: (GameRow) -> Unit, o
     val shown = remember(games, q, kind) { val s = q.trim(); games.filter { (kind.isEmpty() || ConsoleData.kind(it.pkg) == kind) && (s.isEmpty() || it.name.contains(s, true) || ConsoleData.name(it).contains(s, true)) } }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val n = when { w < 600.dp -> 3; w < 1000.dp -> 5; else -> 6 }
-    Column(Modifier.fillMaxSize().background(NIGHT)) {
+    Column(Modifier.fillMaxSize().background(T.bg)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton("back", onClick = onClose); Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(16.dp)).background(PLATE).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
-                if (q.isEmpty()) Say(tr("Search ${games.size} games", "${games.size} oyunda ara"), 17.sp, SOFT)
+            Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(16.dp)).background(T.plate).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+                if (q.isEmpty()) Say(tr("Search ${games.size} games", "${games.size} oyunda ara"), 17.sp, T.soft)
                 androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), textStyle = TextStyle(color = Color.White, fontFamily = OUTFIT, fontWeight = FontWeight.Medium, fontSize = 17.sp))
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (k in listOf("") + kinds) Box(Modifier.clip(CircleShape).background(if (k == kind) BLUE else PLATE).clickable { kind = k }.padding(horizontal = 15.dp, vertical = 9.dp)) { Say(k.ifEmpty { tr("All", "Hepsi") }, 15.sp) }
+            for (k in listOf("") + kinds) Box(Modifier.clip(CircleShape).background(if (k == kind) T.on else T.plate).clickable { kind = k }.padding(horizontal = 15.dp, vertical = 9.dp)) { Say(k.ifEmpty { tr("All", "Hepsi") }, 15.sp, if (k == kind) T.onInk else Color.White) }
         }
-        if (shown.isEmpty()) Say(tr("No game by that name.", "Bu adda bir oyun yok."), 18.sp, SOFT, modifier = Modifier.padding(22.dp))
+        if (shown.isEmpty()) Say(tr("No game by that name.", "Bu adda bir oyun yok."), 18.sp, T.soft, modifier = Modifier.padding(22.dp))
         LazyVerticalGrid(GridCells.Fixed(n), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = nav + 28.dp)) {
             items(shown, key = { it.pkg }) { g -> Column(Modifier.combinedClickable(onLongClick = { onDetails(g) }) { onPlay(g) }) { Cover(g, Modifier.fillMaxWidth(), 14.sp, 12.dp); Say(ConsoleData.name(g), 13.sp, lines = 2, tall = 1.15f, modifier = Modifier.padding(top = 6.dp)) } }
         }

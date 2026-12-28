@@ -368,7 +368,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Shopping centres have a real entrance and shops along the street; Değirmenaltı has its bazaar; big halls have windows and doors.", "AVM'lerin gerçek girişi ve sokağa bakan dükkanları var; Değirmenaltı'nda çarşı; büyük binalarda pencere ve kapı."),
     )),
     Triple("games", "Game Hub", listOf(
-        tr("Console: the look of the games' web page in the app, chosen in Settings > Shelf.", "Konsol: oyun sitesinin görünümü uygulamada, Ayarlar > Raf'tan seçilir."),
+        tr("Console: a black page of games with big scenes and racks, chosen in Settings > Shelf.", "Konsol: büyük sahneli, raflı siyah oyun sayfası, Ayarlar > Raf'tan seçilir."),
     )),
     Triple("lock", tr("App Lock", "Uygulama Kilidi"), listOf(
         tr("An app that is unlocked and stays so is no longer black in recent apps.", "Kilidi açılmış uygulama son uygulamalarda artık kararmıyor."),
