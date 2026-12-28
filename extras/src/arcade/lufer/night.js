@@ -75,7 +75,7 @@ function Night(){
     p.orders=list;queue.push(...list);p.claim=null;p.pat=Math.min(1,p.pat+.35);
     if(list.length){p.state='wait';if(list.length<p.guests.length)toast(t('Sold out: not everybody eats','Tükendi: herkese yetmedi'))}else{toast(t('The kitchen is empty: tea only','Mutfak boş: yalnız çay'));p.state='drink';p.drink=wantDrink()}A.play('tap')}
   function wantDrink(){const sh=Object.keys(SHERB).filter(k=>k==='demir'?S.coin>=SHERB.demir.buy:vegFor(SHERB[k])>0);if(sh.length&&Math.random()<.3)return{kind:'sherb',id:pick(sh)};return{kind:'tea',lvl:Math.random()*3|0}}
-  function served(p,it){it.st='served';const i=p.orders.indexOf(it);if(i>=0){let price=dishPrice(it.d,it.f,it.q);if(kind==='fishers'&&(it.f.cls==='B'||it.f.cls==='O'))price=Math.round(price*1.5);p.bill+=price;S.mast[it.d.id]=(S.mast[it.d.id]||0)+1;bump('dish',it.d.id);o.served++;S.stats.served++;p.sat.push(p.pat)}
+  function served(p,it){it.st='served';const i=p.orders.indexOf(it);if(i>=0){let price=dishPrice(it.d,it.f,it.q);if(kind==='fishers'&&(it.f.cls==='B'||it.f.cls==='O'))price=Math.round(price*1.5);p.bill+=price;S.mast[it.d.id]=(S.mast[it.d.id]||0)+1;bump('dish',it.d.id);o.served++;S.stats.served++;S.bones++;p.sat.push(p.pat)}
     if(p.orders.every(x=>x.st==='served')){p.state='eat';p.t=rnd(5,7.5);p.claim=null}p.pat=Math.min(1,p.pat+.2);A.play('plate')}
   function servedDrink(p,dr){const price=(dr.kind==='tea'?4+stars()*2:SHERB[dr.id].p)*(kind==='cold'?2:1);p.bill+=Math.round(price*(.6+dr.q*.6));p.sat.push(Math.min(1,p.pat*.5+dr.q*.6));if(dr.q>.9)float(p.tb.x+p.tb.w/2,p.tb.z,t('Perfect!','Tam kıvam!'),'#9fe89f');p.state='eat';p.t=3;p.drink=null;p.drunk=1;p.claim=null;A.play('plate')}
   function collect(p){const sat=p.sat.length?p.sat.reduce((a,b)=>a+b,0)/p.sat.length:.3;let tip=p.bill*sat*.25*(1+charm()/200)*(perk('tekin',1)?1.2:1)*(kind==='festival'?1.5:1);
@@ -83,9 +83,9 @@ function Night(){
     if(sat>.6){o.streak=o.T-o.streakT<14?o.streak+1:1;o.streakT=o.T;o.combo=Math.max(o.combo,o.streak);if(o.streak>1){tip+=p.bill*.08*Math.min(5,o.streak);float(p.tb.x+p.tb.w/2,p.tb.z-1,t('Run ×','Seri ×')+o.streak,'#ffb060')}}else o.streak=0;
     tip=Math.round(tip);let extra=kind==='wedding'&&p.guests.length>1?p.bill:0;
     S.coin+=p.bill+tip+extra;S.stats.earned+=p.bill+tip+extra;o.earned+=p.bill+extra;o.tips+=tip;let fame=Math.max(1,Math.round((1+sat*2.2)*p.guests.length*(1+charm()/120)*(perk('muzaffer',1)?1.25:1)));
-    if(p.critic){const good=sat>.6;const bonus=good?40+S.day:0;fame+=bonus;o.note=[NIGHTS.critic.n,good?'+'+bonus+' ★':t('He was not impressed','Beğenmedi')];toast(good?t('“Footnote: excellent.”','“Dipnot: mükemmel.”'):t('“Footnote: hm.”','“Dipnot: hımm.”'),3400)}
+    if(p.critic){const good=sat>.6;const bonus=good?40+S.day:0;fame+=bonus;o.note=[NIGHTS.critic.n,good?'+'+bonus+' {star}':t('He was not impressed','Beğenmedi')];toast(good?t('“Footnote: excellent.”','“Dipnot: mükemmel.”'):t('“Footnote: hm.”','“Dipnot: hımm.”'),3400)}
     S.fame+=fame;o.fame+=fame;bump('guests','*',p.guests.length);
-    float(p.tb.x+p.tb.w/2,p.tb.z,'+'+(p.bill+tip)+' ◉');A.play('coin');if(sat>.72&&Math.random()<.3)toast(SAY.good[Math.random()*SAY.good.length|0]);p.tb.dirty=1;leave(p,false)}
+    float(p.tb.x+p.tb.w/2,p.tb.z,'+'+(p.bill+tip));A.play('coin');if(sat>.72&&Math.random()<.3)toast(SAY.good[Math.random()*SAY.good.length|0]);p.tb.dirty=1;leave(p,false)}
   /* ---- what a tap or a waiter wants done ---- */
   const tableJob=(w,tb)=>{const p=tb.party;if(tb.dirty&&(!p||p.state==='leave'))return'clean';if(!p)return null;if(p.state==='order')return'order';if(p.state==='wait'&&w.tray.some(i=>i.party===p&&i.d))return'serve';if(p.state==='drink'&&w.tray.some(i=>i.party===p&&!i.d))return'serve';if(p.state==='pay')return'pay';return null};
   function send(w,job){w.job=job;w.path=path([w.x,w.z],job.spots)}
@@ -178,13 +178,13 @@ function Night(){
   const scr=(x,y,z)=>{const p=G.project(x,y,z);return[p[0]*innerWidth,p[1]*innerHeight]};
   function bubble(x,y,img,ring,job,big){const r=big?22:19;x=clamp(x,r+2,innerWidth-r-2);y=clamp(y,92,innerHeight-r-12);ox.fillStyle='#fbf4e2';ox.strokeStyle='#12233a';ox.lineWidth=2;ox.beginPath();ox.arc(x,y,r,0,7);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(x-6,y+r-2);ox.lineTo(x,y+r+8);ox.lineTo(x+6,y+r-2);ox.fill();
     if(ring!=null){ox.strokeStyle=ring>.55?'#3aa85a':ring>.28?'#e09a20':'#d8402a';ox.lineWidth=4;ox.beginPath();ox.arc(x,y,r-1,-1.57,-1.57+6.283*clamp(ring,0,1));ox.stroke()}
-    if(typeof img==='string'){ox.fillStyle='#7a2f22';ox.font='bold 20px system-ui';ox.textAlign='center';ox.textBaseline='middle';ox.fillText(img,x,y+1)}else{const k=Math.min(1.6,(r*1.6)/Math.max(img.width,img.height));ox.drawImage(img,x-img.width*k/2,y-img.height*k/2,img.width*k,img.height*k)}
+    if(typeof img==='string'){drawIcon(ox,img.replace(/[{}]/g,''),x,y,r*1.6)}else{const k=Math.min(1.6,(r*1.6)/Math.max(img.width,img.height));ox.drawImage(img,x-img.width*k/2,y-img.height*k/2,img.width*k,img.height*k)}
     marks.push({x,y,r:r+9,job})}
   function overlay(){const dpr=ov.width/innerWidth;ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,innerWidth,innerHeight);ox.imageSmoothingEnabled=false;marks=[];
     for(const tb of tables){const p=tb.party;const[x,y]=scr(tb.x+tb.w/2,1.9,tb.z+.5);const job=()=>goTable(tb);
-      if(p){if(p.state==='order')bubble(x,y,'!',p.pat,job,1);else if(p.state==='wait'){const left=p.orders.filter(i=>i.st!=='served');if(left.length){const it=left[0];bubble(x,y,iconOf('d'+it.d.id,()=>dishPix(it.d.k,it.f.c[0],it.f.c[1])),p.pat,job);if(left.length>1){ox.fillStyle='#12233a';ox.font='bold 12px system-ui';ox.fillText('×'+left.length,x+20,y-14)}if(me.tray.some(i=>i.party===p))ring(x,y)}}
-        else if(p.state==='drink'&&p.drink){const d=p.drink;bubble(x,y,iconOf('g'+(d.kind==='tea'?d.lvl:d.id),()=>glassPix(d.kind==='tea'?TEA[d.lvl].k:SHERB[d.id].k)),p.pat,()=>{if(me.tray.some(i=>i.party===p))goTable(tb);else goSamo()});if(me.tray.some(i=>i.party===p))ring(x,y)}else if(p.state==='pay')bubble(x,y,'◉',p.pat,job)}
-      if(tb.dirty&&(!p||p.state==='leave'))bubble(x,y,'✦',null,job)}
+      if(p){if(p.state==='order')bubble(x,y,'bang',p.pat,job,1);else if(p.state==='wait'){const left=p.orders.filter(i=>i.st!=='served');if(left.length){const it=left[0];bubble(x,y,iconOf('d'+it.d.id,()=>dishPix(it.d.k,it.f.c[0],it.f.c[1])),p.pat,job);if(left.length>1){ox.fillStyle='#12233a';ox.font='bold 12px system-ui';ox.fillText('×'+left.length,x+20,y-14)}if(me.tray.some(i=>i.party===p))ring(x,y)}}
+        else if(p.state==='drink'&&p.drink){const d=p.drink;bubble(x,y,iconOf('g'+(d.kind==='tea'?d.lvl:d.id),()=>glassPix(d.kind==='tea'?TEA[d.lvl].k:SHERB[d.id].k)),p.pat,()=>{if(me.tray.some(i=>i.party===p))goTable(tb);else goSamo()});if(me.tray.some(i=>i.party===p))ring(x,y)}else if(p.state==='pay')bubble(x,y,'{coin}',p.pat,job)}
+      if(tb.dirty&&(!p||p.state==='leave'))bubble(x,y,'spark',null,job)}
     if(ready.length){const[x,y]=scr(5.5,2,.7);bubble(x,y,iconOf('d'+ready[0].d.id,()=>dishPix(ready[0].d.k,ready[0].f.c[0],ready[0].f.c[1])),null,goCounter,1);ox.fillStyle='#12233a';ox.font='bold 12px system-ui';ox.fillText('×'+ready.length,x+22,y-14)}
     if(o.cat&&!o.cat.run){const[x,y]=scr(o.cat.x+.5,1.2,o.cat.z+.5);bubble(x,y,iconOf('cat',()=>catPix(0)),null,()=>order({kind:'cat',spots:[[clamp(Math.round(o.cat.x),0,11),clamp(Math.round(o.cat.z)+1,0,8)]]}))}
     for(const c of cooks)if(c.item){const[x,y0]=scr(c.x,2.15,-1),y=Math.max(innerWidth>innerHeight?68:118,y0);ox.fillStyle='#0008';ox.fillRect(x-17,y,34,5);ox.fillStyle='#ffd56a';ox.fillRect(x-17,y,34*(1-c.left/c.total),5);
@@ -203,7 +203,7 @@ function Night(){
   if(kind)toast(NIGHTS[kind].n+': '+NIGHTS[kind].d,4200);
   if(!canCook().length)toast(t('Nothing to cook: the guests get tea','Pişirecek bir şey yok: misafire çay'),4000);
   return o}
-function buildNightHud(o){hud.hidden=false;hud.innerHTML='<div class="top"><div class="chip" id="hCoin"></div><div class="goals" id="hGoals"></div><div class="chip" id="hGuests"></div><button class="sq" data-h="pause">⏸</button></div><div class="acts" style="width:auto;height:auto"><button class="btn" data-h="closeup" hidden id="hClose">'+t('Close for tonight','Bu akşamlık kapat')+'</button></div>'}
+function buildNightHud(o){hud.hidden=false;hud.innerHTML='<div class="top"><div class="chip" id="hCoin"></div><div class="goals" id="hGoals"></div><div class="chip" id="hGuests"></div><button class="sq" data-h="pause">{pause}</button></div><div class="acts" style="width:auto;height:auto"><button class="btn" data-h="closeup" hidden id="hClose">'+t('Close for tonight','Bu akşamlık kapat')+'</button></div>'}
 let hudN=0;
-function hudNight(o){const now=performance.now();if(now-hudN<150)return;hudN=now;if(!$('hCoin'))return;$('hCoin').innerHTML='<b>'+S.coin+'</b> ◉';$('hGuests').innerHTML=t('Guests ','Misafir ')+o.arrived+'/'+o.total+'<br><small>★'+stars()+'</small>';const gh=goalsHTML();if(gh!==o.goalKey){o.goalKey=gh;$('hGoals').innerHTML=gh}
+function hudNight(o){const now=performance.now();if(now-hudN<150)return;hudN=now;if(!$('hCoin'))return;$('hCoin').innerHTML='<b>'+S.coin+'</b> {coin}';$('hGuests').innerHTML=t('Guests ','Misafir ')+o.arrived+'/'+o.total+'<br><small>{star}'+stars()+'</small>';const gh=goalsHTML();if(gh!==o.goalKey){o.goalKey=gh;$('hGoals').innerHTML=gh}
   $('hClose').hidden=!(S.menu.every(id=>servings(DI[id])<1)&&o.parties.every(p=>p.state==='leave'))}
