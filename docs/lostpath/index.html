@@ -70,7 +70,7 @@ button:focus-visible{outline:2px solid #ffb3c4}
 <div id="mp"><header><h2 id="t4">Map</h2><span id="cn"></span><button id="mx">Close</button></header><div id="mb"><canvas id="mc" width="417" height="417"></canvas></div></div>
 <div id="st"><div><h1 id="t1">The Lost Path</h1><p id="t2">A quiet walk under the moon. Mostly alone.</p></div><div><button id="go" disabled>Loading…</button><p id="t3">Drag left to walk, push further to run. Drag right to look.</p><p id="cr">Textures: Poly Haven (CC0). Sounds: Pulse White Noise ambience, the rest made in the game.</p><button id="lg">Türkçe</button></div></div>
 <div id="eg"><b></b><span></span></div><div id="fd"></div>
-<script src="three.min.js"></script>
+<script src="../_site/engine/three.min.js"></script>
 <script>{
 const T=THREE,$=s=>document.querySelector(s),M=Math,PI=M.PI;
 const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},hy=M.hypot;

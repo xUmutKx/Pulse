@@ -32,11 +32,11 @@ class Den{
   tex(k,f,near){let t=this.tx.get(k);if(t){this.tx.delete(k);this.tx.set(k,t);return t}if(this.tx.size>150){const[q,o]=this.tx.entries().next().value;this.e.free(o);this.tx.delete(q)}this.e.g.activeTexture(this.e.g.TEXTURE0);t=this.e.picture(null,f(),near);this.tx.set(k,t);return t}
   who(){return SC.mask&&CAST[SC.mask]?SC.mask:'ziya'}
   sitter(){const id=this.who();if(!this.el||this.el.id!==id){if(this.el)this.el.free();this.el=new Elder(this.e,id);this.change=this.now;this.cast=1}return this.el}
-  fit(){const e=this.e;e.res=[600,470,360][this.low||0];e.size();this.land=innerWidth>innerHeight;this.asp=innerWidth/innerHeight;this.cam=null;this.cast=1}
+  fit(){const e=this.e;e.res=[600,470,360][this.low||0];e.size();this.land=innerWidth>innerHeight;this.asp=innerWidth/innerHeight;this.sq=this.land?0:clamp((this.asp-.51)/.06,0,1);this.cam=null;this.cast=1}
   eyeAt(){const v=SC.view,L=this.land,p=SC.px,u=this.up;
     const tall=clamp(this.asp/.5,.8,1.15);
-    if(v==='table'){const a=L?{e:[.8,4.95,4.5],c:[.8,1.5,-.86],f:.83}:{e:[0,7.7,6.15],c:[0,.95,-.2],f:2*Math.atan(.295/clamp(this.asp,.44,.68))};const b=L?{e:[.5,4.0,5.2],c:[.35,2.3,-2.6],f:.8}:{e:[0,5.3,6.3],c:[0,2.0,-1.8],f:a.f};return{e:V3.mix(a.e,b.e,u),c:V3.mix(a.c,b.c,u),f:a.f}}
-    if(v==='map')return L?{e:[0,5.25,4.85],c:[0,1.42,-.85],f:.81}:{e:[0,7.2,5.7],c:[0,1.0,-.2],f:2*Math.atan(.285/clamp(this.asp,.44,.68))};
+    if(v==='table'){const a=L?{e:[.8,4.95,4.5],c:[.8,1.5,-.86],f:Math.max(.83,2*Math.atan(.94/this.asp))}:{e:[0,7.7,6.15],c:[0,.95,-.2],f:2*Math.atan(.295/clamp(this.asp,.44,.59))};const b=L?{e:[.5,4.0,5.2],c:[.35,2.3,-2.6],f:.8}:{e:[0,5.3,6.3],c:[0,2.0,-1.8],f:a.f};return{e:V3.mix(a.e,b.e,u),c:V3.mix(a.c,b.c,u),f:a.f}}
+    if(v==='map')return L?{e:[0,5.25,4.85],c:[0,1.42,-.85],f:Math.max(.81,2*Math.atan(.85/this.asp))}:{e:[0,7.2,5.7],c:[0,1.0,-.2],f:2*Math.atan(.285/clamp(this.asp,.44,.68))};
     if($('roomui'))return L?{e:[p*1.5,3.6,8],c:[p*3.4,2.6,-3],f:.74}:{e:[p*3.4,3.7,8.6],c:[p*5.3,3.05,-3],f:.98};
     const ttl=veil.className==='title'&&L?-1.7:0,low=veil.className==='low'&&!veil.hidden?.75:0;return L?{e:[p*1.2,3.5,4.4],c:[p*4.4+ttl,2.85-low,-3.2],f:.78}:{e:[p*1.6,3.5,3.7],c:[p*5.2,2.0,-3.2],f:1.0}}
   /** From the camera's own measure to the world's. */
@@ -65,7 +65,7 @@ class Den{
     sh.sort((a,b)=>(a.top?1:0)-(b.top?1:0)||(a.top?a.z-b.z:0)||b.d-a.d);e.L2=this.l2||[0,-9,0];e.frame3(sh,so,em)}
   /** The man himself. */
   elder(sol,em,so,T,dt,ease){const e=this.e,S=SC,E=this.sitter(),r=E.r,b=(r.big||1),k=.76*b,room=S.view==='room',map=S.view==='map',age=Math.min(1,(this.now-(this.change||0))/900);if(S.leave||S.view==='room'&&Math.abs(S.px)>.98&&0)return;
-    const lean=room?.55:this.up*.25,breath=Math.sin(T*1.1)*.03,hy=(room?3.45:map?(this.land?2.9:3.4):this.land?2.95:3.35)+(b-1)*.7-(1-smooth(age))*1.4,hz=(room?$('roomui')?-3.0:-3.35:-4.0)+lean*.5;const base=[0,hy+breath,hz];
+    const lean=room?.55:this.up*.25,breath=Math.sin(T*1.1)*.03,hy=(room?3.45:map?(this.land?2.9:3.4):this.land?2.95:3.35-this.sq*.62)+(b-1)*.7-(1-smooth(age))*1.4,hz=(room?$('roomui')?-3.0:-3.35:-4.0)+lean*.5;const base=[0,hy+breath,hz];
     const M=M4.pose(base[0]+Math.sin(T*.43)*.03,base[1],base[2],.05,Math.sin(T*.31)*.03,0,k);const mood=S.mood;
     const fx=this.fx.find(f=>f.k==='nod'&&this.now-f.t<700);const tx=(S.look||0)*.22+Math.sin(T*.37)*.06,ty=(room?.02:map?-.3:-.34+this.up*.22)+(fx?Math.sin((this.now-fx.t)/700*PI)*.25:0)+Math.sin(T*.53)*.02;this.hr=this.hr||[0,0];this.hr[0]+=(tx-this.hr[0])*ease(.06);this.hr[1]+=(ty-this.hr[1])*ease(.06);
     const Hm=M4.mul(M,M4.mul(M4.pose(0,-1.35,-.35,this.hr[1],this.hr[0],Math.sin(T*.29)*.035+(E.r.m.twist?.08:0)),M4.pose(0,1.35,.35)));
@@ -112,7 +112,7 @@ Object.assign(Den.prototype,{
       if(w==='q')continue;if(c&&c.fz)slotO('cold',w,i);if(D.boss){if(D.dark===i)slotO('dark',w,i);if(w==='me'){if(D.lock===i)slotO('lock',w,i);if(D.aim===i||D.mark&&c&&c.u===D.mark)slotO('aim',w,i);if(D.wet===i)slotO('wet',w,i);if(D.snow===i)slotO('snow',w,i)}}
       if(w==='me'&&live){if(G.melts.includes(i))slotO('melt',w,i,.7+ph*.3);else if(sel&&lanesFor(sel).includes(i))slotO('can',w,i,.55+ph*.45);else if(sel&&needMelt(sel)&&meltable(D.me[i]))slotO('may',w,i,.6+ph*.4);if(aim===2&&c)slotO('can',w,i,.55+ph*.45)}if(w==='foe'&&live&&aim===1&&c)slotO('can',w,i,.55+ph*.45)}
     // the hand, held up before the eyes
-    const H=v.hand.filter(c=>!['me','foe','q'].some(w=>v.rows[w].some(r=>r&&r.u===c.u))),n=H.length,fv=Math.tan(this.cam.f/2),dH=3.0,hh=dH*fv,hw=hh*this.asp,cw=L?Math.min(.68,hw*.172):Math.min(.74,hw*2/4.5),wide=L?hw*.56:hw*2-cw-.1,step=n>1?Math.min(cw*1.04,wide/(n-1)):0,cx=L?hw-.08-cw/2-(n-1)*step/2:0;
+    const H=v.hand.filter(c=>!['me','foe','q'].some(w=>v.rows[w].some(r=>r&&r.u===c.u))),n=H.length,fv=Math.tan(this.cam.f/2),dH=3.0,hh=dH*fv,hw=hh*this.asp,cw=L?Math.min(.68,hw*.172):Math.min(.74,hw*2/(4.5+this.sq*.95+Math.max(0,this.asp-.57)*11)),wide=L?hw*.56:hw*2-cw-.1,step=n>1?Math.min(cw*1.04,wide/(n-1)):0,cx=L?hw-.08-cw/2-(n-1)*step/2:0;
     H.forEach((c,i)=>{const o=i-(n-1)/2,on=G.sel===c.u,dg=drag&&drag.on&&drag.u===c.u,real=D.hand.find(q=>q.u===c.u),ok=real&&canPlay(D,real);let x=cx+o*step,y=-hh+cw*(L?.68:.7)-Math.abs(o)*Math.abs(o)*.006*cw+(on?cw*.24:0),z=dH-i*.004-(on?.12:0);let P,r,s=cw/CW3;if(dg){const a=(drag.px/innerWidth*2-1)*hw,b=(1-drag.py/innerHeight*2)*hh;P=this.held(a,b+cw*.5,dH-.2);r=[-this.tilt-.25,0,-.05];s*=1.12}else{P=this.held(x,y,z);r=[-this.tilt+.1,0,-o*(n>5?.02:.035)]}
       const b=this.put('c'+c.u,{p:P,r,s,from:this.pileAt?V3.add(this.pileAt,[0,.3,0]):undefined,fr:[-PI/2,0,0]},{t:this.cardTex(c,'hand'),w:'hand',y:ok||!live?1.08:.7,hand:1,i});b.quick=dg;if(!dg){const q=this.e.spot(P),u=this.e.spot(V3.add(P,V3.mul(this.ax.r,cw/2)));this.tap.push({x:q[0],y:q[1],hx:Math.max(12,i<n-1&&!on?(step/cw*2-1)*(u[0]-q[0]):u[0]-q[0]),lx:u[0]-q[0],hy:(u[0]-q[0])*1.42,a:{k:'hand',u:c.u},over:5+i*.1+(on?1:0)})}});
     // glide, strike, shake, burn away
@@ -138,7 +138,7 @@ Object.assign(Den.prototype,{
       if(typeof o.q==='string'){const col=hex(parseInt(JUICE(o.k).slice(1),16));sol.push({g:g.glass,m:M4.pose(p[0],p[1],p[2],u*.3,Math.sin(T+i)*.1,0,1.02),ink:col,nocast:u<.5?0:1},{g:g.cork,m:M4.pose(p[0],p[1],p[2],u*.3,0,0,1.02),nocast:1});this.quadAt(sh,[p[0],p[1]+.2,p[2]+.2],.31,.31,this.icon(o.k,'#fffaf0'),{rx:-this.tilt,x:1,top:1,z:2})}else{sol.push({g:g.puck,m:M4.pose(p[0],p[1],p[2],.25+u*.4,0,0,1.0),nocast:1});this.quadAt(sh,[p[0],p[1]+.1,p[2]+.03],.4,.4,this.tex('t'+o.k+m,()=>token(o.k,m)),{rx:-PI/2+.25+u*.4,x:.7,near:.2})}
       this.touch(V3.add(p,[0,.15,0]),.25,{k:'thing',q:o.q},1)});
     // charms on their cord before the old man
-    const C=D.c.filter(k=>k[0]!=='~');if(C.length){const hv=k=>CHARM[k][2]===2,per=L?Math.min(6,C.length):C.length,sz=L?.4:Math.min(.42,3.5/C.length*.96),st=L?.44:Math.min(.46,3.5/C.length);C.forEach((k,i)=>{const x=L?3.0+(i%6)*st:(i-(per-1)/2)*st,z=L?(C.length>6?.12:.3)+(i/6|0)*.42:3.47,a=(noise1(i,8)-.5)*.2;so.push({m:M4.pose(x+.03,1.15,z+.03,-PI/2,0,0,sz*1.35),k:0,c:[0,0,0,.6],low:1});this.quadAt(sh,[x,1.34,z],sz,sz,this.icon(k,hv(k)?'*h':'*'),{rx:-1.1,rz:a,x:.7,near:.1});this.touch([x,1.2,z],st*.5,{k:'charm',c:k},-1)})}
+    const C=D.c.filter(k=>k[0]!=='~');if(C.length){const hv=k=>CHARM[k][2]===2,per=L?Math.min(6,C.length):C.length,sz=L?.4:Math.min(.42-this.sq*.1,3.5/C.length*.96),st=L?.44:Math.min(.46-this.sq*.1,3.5/C.length);C.forEach((k,i)=>{const x=L?3.0+(i%6)*st:(i-(per-1)/2)*st,z=L?(C.length>6?.12:.3)+(i/6|0)*.42:3.47-this.sq*.1,a=(noise1(i,8)-.5)*.2;so.push({m:M4.pose(x+.03,1.15,z+.03,-PI/2,0,0,sz*1.35),k:0,c:[0,0,0,.6],low:1});this.quadAt(sh,[x,1.34,z],sz,sz,this.icon(k,hv(k)?'*h':'*'),{rx:-1.1,rz:a,x:.7,near:.1});this.touch([x,1.2,z],st*.5,{k:'charm',c:k},-1)})}
     this.touch(this.head?M4p(this.head,[0,-.2,.6]):[0,3.5,-3.6],.7,{k:'host'},-3)},
   /** What lies under a finger. */
   under(x,y,only){let best=null,bv=1e9;for(const q of this.tap){if(only&&!only(q.a))continue;let d;if(q.hy){const dx=x-q.x;if(dx>q.hx||dx<-q.lx||Math.abs(y-q.y)>q.hy)continue;d=0}else{d=Math.hypot(x-q.x,(y-q.y)*(q.a.k==='slot'?.8:1))/q.r;if(d>1.15)continue}d-=q.over*10;if(d<bv){bv=d;best=q}}return best&&best.a},
