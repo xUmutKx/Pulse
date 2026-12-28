@@ -37,6 +37,7 @@ function build(c){
     if(o.brk){o.truth=q[5];o.tid=add(q[6],q[5],'='+w,'say')}return o});
   P.voice=lines(P.voices,q=>({when:q[0],w:q[1],t:q[2],snd:q[3],id:add(q[4],q[2],'#voice','voice')}));P.voice.forEach(e=>{cl[e.id].w=e.w;cl[e.id].when=e.when});
   c.puz=(c.puz||[]).map(p=>({...p,need:p.need||null,id:add(p.out[1],p.out[0],p.t,'puz')}));
+  const pl=root.PLAY&&root.PLAY[c.id];c.lived=pl?add(pl.out[1],pl.out[0],pl.t,'play'):null;
   c.alid=c.al?add(c.al.out[1],c.al.out[0],'*','idea'):null;
   c.links=(c.link||[]).map(l=>({a:l[0],b:l[1],t:l[2],id:add(l[3],l[2],'*','idea')}));
   c.tlid=c.tlc?add(c.tlc[1],c.tlc[0],'*','idea'):null;
@@ -65,6 +66,7 @@ function reach(c){build(c);const P=c.phone,have=new Set(),add=id=>{if(!have.has(
     if(phone){for(const g of[...P.chats,...P.dms])for(const m of g.m)if(!m.need||have.has(m.need))more+=add(m.id);
       for(const l of[...P.log,...P.shots,...P.memo,...P.trail,...P.diary,...P.money,...P.wall,...P.voice])more+=add(l.id)}
     for(const p of c.puz)if(!p.need||have.has(p.need))more+=add(p.id);
+    if(c.lived)more+=add(c.lived);
     if(c.al&&Object.values(c.end.clear).every(x=>have.has(x)))more+=add(c.alid);
     for(const l of Object.values(c.asks))for(const q of l)if(!q.need||have.has(q.need)){more+=add(q.id);if(q.brk&&q.brk.some(x=>have.has(x)))more+=add(q.tid)}
     for(const l of c.links)if(have.has(l.a)&&have.has(l.b))more+=add(l.id);

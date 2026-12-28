@@ -1,0 +1,33 @@
+/* Ten files, ten ways of looking. Each sets its table, its bars, its lettering and how its photographs were taken. */
+/* 1: a stairwell at night: one bulb, ink and soot */
+body[data-case=stairs]{--desk:#211e1c var(--t-terrazzo);--bar:#171310 var(--t-leather);--film:grayscale(.85) contrast(1.22) brightness(.96)}
+body[data-case=stairs] h1{letter-spacing:3px;text-transform:uppercase;font-size:17px}
+/* 2: a waterside house: washed blue, painted china */
+body[data-case=mansion]{--desk:var(--t-tile);--bar:#2c5560 var(--t-grain);--film:saturate(.75) sepia(.18) brightness(1.1) contrast(.92)}
+body[data-case=mansion] h1{font:700 27px/1.1 "CF Hand",cursive}body[data-case=mansion] .doc,body[data-case=mansion] .view .paper{border-radius:14px 4px 18px 6px}
+/* 3: the theatre: velvet and gilt */
+body[data-case=theatre]{--desk:var(--t-velvet);--bar:#2a0a12 var(--t-grain);--film:saturate(1.35) contrast(1.15)}
+body[data-case=theatre] h1{text-transform:uppercase;letter-spacing:5px;font-size:16px;color:#f4d27a}body[data-case=theatre] .doc{border:3px double #b98a2a}body[data-case=theatre] nav button.on{background:#d9a94a var(--t-grain);color:#2a0a12}
+/* 4: the snowed-in hotel: cut card and cold light */
+body[data-case=hotel]{--desk:var(--t-snow);--bar:#22345a var(--t-grain);--film:saturate(.7) hue-rotate(12deg) brightness(1.08)}
+body[data-case=hotel] .doc,body[data-case=hotel] .clue{box-shadow:0 2px 0 #5a729c,0 9px 16px #1a2a4a99}body[data-case=hotel] h1{font-weight:400}
+/* 5: the server room: green phosphor */
+body[data-case=server]{--desk:var(--t-crt);--bar:#03140a var(--t-grain);--film:sepia(1) hue-rotate(68deg) saturate(1.7) contrast(1.1)}
+body[data-case=server] h1,body[data-case=server] .doc span,body[data-case=server] #game{font-family:"CF Type",monospace}body[data-case=server] h1{color:#6dffa4;text-shadow:0 0 8px #2bd66a}body[data-case=server] #game>header,body[data-case=server] #game>nav{border-color:#2bd66a55}
+body[data-case=server] .doc{background:#072414;color:#9dffc0;box-shadow:0 0 0 1.5px #2bd66a,0 6px 14px #000}body[data-case=server] .doc::before{display:none}
+/* 6: the wedding: white linen and confetti */
+body[data-case=wedding]{--desk:var(--t-linen);--bar:#7a3550 var(--t-grain);--film:saturate(1.3) brightness(1.1)}
+body[data-case=wedding] h1{font:700 27px/1.1 "CF Hand",cursive}body[data-case=wedding] .doc::before{background:#e8849a;border-radius:50%;width:18px;height:18px;margin-left:-9px;transform:none}
+/* 7: the evening ferry: everything in squares */
+body[data-case=ferry]{--desk:var(--t-planks);--bar:#163a52 var(--t-grain);--film:url(#pix) saturate(1.2)}
+body[data-case=ferry] h1{font-family:"CF Type",monospace;text-transform:uppercase;letter-spacing:1px;font-size:17px}body[data-case=ferry] .doc,body[data-case=ferry] .view .paper,body[data-case=ferry] .bt{border-radius:0;box-shadow:4px 4px 0 #061420}
+/* 8: the bookseller: engraving on old sheets */
+body[data-case=books]{--desk:var(--t-parch);--bar:#3a2a16 var(--t-leather);--film:sepia(1) contrast(1.3) brightness(.98)}
+body[data-case=books] h1{font-style:italic}body[data-case=books] .doc{border:1px solid #5a4020;outline:3px solid #efe6d0;outline-offset:-7px}
+/* 9: the television set: film on the reel */
+body[data-case=set]{--desk:var(--t-film);--bar:#0c0c0e var(--t-grain);--film:contrast(1.25) saturate(.8)}
+body[data-case=set] h1{font-family:"CF Type",monospace;text-transform:uppercase;letter-spacing:4px;font-size:15px}body[data-case=set] .pol{border-top:5px dotted #eee;border-bottom:5px dotted #eee}
+/* 10: the cold case: concrete and a faded print */
+body[data-case=cold]{--desk:var(--t-concrete);--bar:#22252a var(--t-grain);--film:sepia(.65) contrast(1.05) brightness(.93)}
+body[data-case=cold] h1{font-family:"CF Type",monospace}body[data-case=cold] .doc{filter:sepia(.25)}
+body[data-case] .pol svg,body[data-case] .ph svg,body[data-case] .half svg,body[data-case] .shot svg,body[data-case] article>div.pic svg{filter:var(--film)}
