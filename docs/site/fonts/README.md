@@ -1,0 +1,1 @@
+Self-hosted, all under the SIL Open Font License 1.1: Source Sans Pro (Adobe), Geist (Vercel), Metamorphous (James Grieshaber, Sorkin Type), Alegreya (Huerta Tipográfica). From the @fontsource packages.
