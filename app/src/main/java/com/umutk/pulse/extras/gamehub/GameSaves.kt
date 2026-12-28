@@ -74,7 +74,7 @@ var seq=+S.getItem(M)||0;
 try{var t=B.take();if(t){var o=JSON.parse(t);if(o.seq>seq){wipe.call(S);for(var k in o.data)set.call(S,k,o.data[k]);seq=o.seq;set.call(S,M,''+seq)}}}catch(e){}
 function dump(){var d={};for(var i=0;i<S.length;i++){var k=S.key(i);if(k!==M)d[k]=S.getItem(k)}return JSON.stringify(d)}
 var last=null,timer=0;
-function keep(){timer=0;try{var d=dump();if(d===last)return;var n=Math.max(Date.now(),seq+1);set.call(S,M,''+n);seq=n;if(B.keep(''+n,d))last=d}catch(e){}}
+function keep(){timer=0;try{var d=dump();if(d===last)return;var n=Math.max(Date.now(),seq+1);if(B.keep(''+n,d)){set.call(S,M,''+n);seq=n;last=d}}catch(e){}}
 window.__pulseSave=keep;
 function later(){if(document.hidden)keep();else if(!timer)timer=setTimeout(keep,500)}
 P.setItem=function(){var r=set.apply(this,arguments);if(this===S)later();return r};
