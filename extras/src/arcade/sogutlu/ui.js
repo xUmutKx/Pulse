@@ -1,0 +1,62 @@
+'use strict';
+/* Söğütlü: the look of the game's own windows: carved wood, stained paper, stitched cloth, brass and small drawn signs. All painted here, pixel by pixel. */
+const UW=R('#2e1a1c','#4a2a24','#6e4130','#96603c','#bb8450','#dcae72'),UP=R('#b99566','#d2b283','#e6cfa0','#f1e0b8','#f9eed0'),BR=R('#5a3a14','#8f6420','#c89434','#f0c75a','#fff0a8');
+const up2=(p,k=2)=>{const c=mkc(p.w*k,p.h*k),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(p.cv(),0,0,p.w*k,p.h*k);return c.toDataURL()};
+const grainW=(x,y,s,hor)=>{const a=hor?x:y,b=hor?y:x,n=vn(a/17,b/2.2,s)*.65+vn(a/5,b/1.3,s+3)*.35,k=n<.3?1:n<.5?2:n<.74?3:4;return UW[h2(a>>3,b,s)>.96?1:k]};
+const paperP=(x,y,s,w=64,h=64)=>{const tw=(a,b,sc,q)=>{const u=vn(a/sc,b/sc,q),v=vn((a-w)/sc,b/sc,q),k=a/w;const u2=vn(a/sc,(b-h)/sc,q),v2=vn((a-w)/sc,(b-h)/sc,q),m=b/h;return lerp(lerp(u,v,k),lerp(u2,v2,k),m)};let n=tw(x,y,15,s)*.6+tw(x,y,5,s+4)*.25+(BAY[(y&3)*4+(x&3)]-.5)*.13+.07;let k=n<.3?1:n<.47?2:n<.78?3:4;const f=h2(x>>2,y,s+8);if(f>.965)k=Math.max(1,k-1);if(h2(x,y,s+2)>.988)k=1;return UP[k]};
+/* window frame: 16 px carved wood round a 32 px paper heart */
+function frameArt(o={}){const c=o.c||14,m=o.m||36,S_=c*2+m,p=P(S_,S_),e=S_-1;for(let y=0;y<S_;y++)for(let x=0;x<S_;x++){const d=Math.min(x,y,e-x,e-y),hor=Math.min(y,e-y)<Math.min(x,e-x);if(d>=c-3){p.set(x,y,paperP((x*1.7|0)%64,(y*1.7|0)%64,o.s||3));continue}let col=grainW(x,y,o.s||5,hor);if(d===0)col=UW[0];else if(d===1)col=(y<x&&y<e-x||x<y&&x<e-y)?UW[5]:UW[1];else if(d===c-4)col=UW[0];else if(d===c-5)col=(y<x&&y<e-x||x<y&&x<e-y)?UW[1]:UW[4];p.set(x,y,col)}
+ for(let i=c-3;i<=e-c+3;i++)for(let q=0;q<4;q++){const sh=[.42,.28,.16,.07][q];for(const[x,y]of[[i,c-3+q],[c-3+q,i]])p.set(x,y,dk(p.get(x,y),sh));for(const[x,y]of[[i,e-c+3-q],[e-c+3-q,i]])p.set(x,y,dk(p.get(x,y),sh*.4))}
+ // mitred corners with a brass nail and a willow leaf
+ for(const[sx,sy]of[[0,0],[1,0],[0,1],[1,1]]){const X=i=>sx?e-i:i,Y=i=>sy?e-i:i;for(let i=1;i<c-4;i++)p.set(X(i),Y(i),UW[0]);if(o.nail!==0){const a=c/2-1|0;p.rect(X(a)-1,Y(a)-1,3,3,BR[1]).set(X(a),Y(a),BR[3]).set(X(a)-1,Y(a)-1,BR[4]).set(X(a)+1,Y(a)+1,BR[0])}}
+ p.set(0,0,0).set(e,0,0).set(0,e,0).set(e,e,0).set(1,0,0).set(0,1,0).set(e-1,0,0).set(e,1,0).set(0,e-1,0).set(1,e,0).set(e,e-1,0).set(e-1,e,0);return p}
+/* plank button; st 0 up, 1 pressed, 2 lit */
+function plankArt(st,tint){const p=P(40,24);for(let y=0;y<24;y++)for(let x=0;x<40;x++){const d=Math.min(x,y,39-x,23-y);let c=grainW(x,y,st*7+11,1);if(tint)c=mix(c,tint,.42);if(d===0)c=UW[0];else if(st===1){if(y===1)c=UW[0];else if(y===2)c=dk(c,.35);else if(y>20)c=lt(c,.12);c=dk(c,.12)}else{if(y===1)c=lt(c,.42);else if(x===1)c=lt(c,.2);else if(y===22)c=dk(c,.5);else if(y===21)c=dk(c,.28);else if(x===38)c=dk(c,.25)}p.set(x,y,c)}
+ for(const x of[4,35]){p.set(x,11,UW[0]).set(x,12,BR[2]).set(x+1,12,BR[1]).set(x,13,UW[0])}for(const q of[[0,0],[39,0],[0,23],[39,23]])p.set(q[0],q[1],0);return p}
+/* a sunken paper pocket for one thing; st 1 = chosen */
+function slotArt(st){const p=P(24,24);for(let y=0;y<24;y++)for(let x=0;x<24;x++){const d=Math.min(x,y,23-x,23-y);let c=paperP(x*2%64,y*2%64,st+21);if(st===1)c=mix(c,'#fff6cc',.4);if(st===2)c=dk(c,.3);if(d===0)c=st===1?C('#a8323a'):UW[2];else if(d===1)c=st===1?C('#e8705a'):(y===1||x===1)?UP[0]:UP[4];else if((y===2||x===2)&&st!==1)c=dk(c,.16);p.set(x,y,c)}for(const q of[[0,0],[23,0],[0,23],[23,23]])p.set(q[0],q[1],0);if(st!==2)for(const[x,y]of[[3,3],[20,3],[3,20],[20,20]])p.set(x,y,UP[0]);return p}
+/* a strip of paper with a stitched edge */
+function stripArt(st){const p=P(40,24);for(let y=0;y<24;y++)for(let x=0;x<40;x++){const d=Math.min(x,y,39-x,23-y);let c=paperP(x*1.5|0,y*2,st+31);if(st===1)c=mix(c,'#c8e08a',.45);if(st===2)c=mix(c,'#ffe08a',.55);if(d===0)c=UW[3];else if(d===1)c=y===1?UP[4]:y===22?UP[0]:c;if(d===3&&((x+y)%4<2))c=dk(UP[1],.18);p.set(x,y,c)}for(const q of[[0,0],[39,0],[0,23],[39,23]])p.set(q[0],q[1],0);return p}
+function tabArt(on){const p=P(28,20);for(let y=0;y<20;y++)for(let x=0;x<28;x++){const edge=Math.min(x,27-x);if(y<3&&edge<3-y)continue;let c=on?paperP(x*2%64,y*2%64,3):dk(grainW(x,y,41,1),.1);if(edge===0||y===0||(y<3&&edge===3-y))c=UW[0];else if(y===1||edge===1&&x<9)c=on?UP[4]:lt(c,.3);if(!on&&y>16)c=dk(c,.3);p.set(x,y,c)}return p}
+/* the round action button: a turned wooden ring round a paper drum */
+function drumArt(st){const n=60,p=P(n,n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x-29.5,dy=y-29.5,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);if(d>29.4)continue;let c;if(d>28.2)c=UW[0];else if(d>20.6){const r=(28.2-d)/7.6,l=(-dx*.5-dy*.75)/d;let k=2.6+l*1.4+(vn(a*9+20,d/2,4)-.5)*2;if(r<.16)k+=l>0?1.6:-1.4;if(r>.84)k+=l>0?-1.6:1.4;c=UW[clamp(Math.round(k),1,5)]}else if(d>19.4)c=UW[0];else{c=paperP(x,y,st+51);const s=Math.hypot(dx+2,dy+3);if(d>16.6&&dx+dy<4)c=dk(c,.26-(19.4-d)*.05);if(st)c=mix(c,'#ffe9a0',.35)}p.set(x,y,c)}for(let i=0;i<8;i++){const a=i*.785+.39,x=Math.round(29.5+Math.cos(a)*24.4),y=Math.round(29.5+Math.sin(a)*24.4);p.rect(x-1,y-1,3,3,BR[1]).set(x,y,BR[3]).set(x-1,y-1,BR[4])}return p}
+/* a hanging board for the date */
+function signArt(){const p=P(48,40);for(let y=0;y<40;y++)for(let x=0;x<48;x++){const d=Math.min(x,y,47-x,39-y);let c;if(d<5){c=grainW(x,y,61,Math.min(y,39-y)<Math.min(x,47-x));if(d===0)c=UW[0];else if(d===1)c=y<20?lt(c,.35):dk(c,.35);else if(d===4)c=UW[0]}else{c=paperP(x,y*1.4|0,63);if(y===5||x===5)c=dk(c,.3);else if(y===6||x===6)c=dk(c,.14)}p.set(x,y,c)}for(const q of[[2,2],[44,2],[2,36],[44,36]])p.rect(q[0],q[1],2,2,BR[2]).set(q[0],q[1],BR[4]);for(const q of[[0,0],[47,0],[0,39],[47,39]])p.set(q[0],q[1],0);return p}
+function barArt(){const p=P(16,56);for(let y=0;y<56;y++)for(let x=0;x<16;x++){const d=Math.min(x,y,15-x,55-y);let c;if(d<3){c=grainW(x,y,71,0);if(d===0)c=UW[0];else if(d===1)c=x<8?lt(c,.3):dk(c,.3)}else c=C(x===3||y===3?'#140c18':'#241826');p.set(x,y,c)}for(const q of[[0,0],[15,0],[0,55],[15,55]])p.set(q[0],q[1],0);return p}
+function fillArt(a){const p=P(10,16),c=ramp5(a);for(let y=0;y<16;y++)for(let x=0;x<10;x++){let k=x<2?3:x<4?4:x<7?2:1;if(vn(x/2,y/3,5)>.68)k=Math.max(0,k-1);p.set(x,y,c[k])}return p}
+/* small signs of the windows, 16 x 16 */
+const SIGNS={
+ canta:p=>{const a=ramp5('#a8602a');p.ball(8,10,6,5,a,{});p.rect(3,6,10,7,a[2]).hl(3,6,10,a[4]).rect(3,5,10,5,a[3]).hl(3,9,10,a[1]).rect(7,8,2,4,BR[3]).set(7,8,BR[4]).line(5,5,6,2,a[1]).hl(6,2,4,a[1]).line(10,2,11,5,a[1]).rect(2,8,1,4,a[1]).rect(13,8,1,4,a[1])},
+ defter:p=>{const a=ramp5('#8a3a3a');p.rect(3,2,10,12,a[2]).vl(3,2,12,a[1]).vl(4,2,12,a[4]).rect(5,13,8,2,'#f4ead0').hl(5,14,8,'#c8b48c').poly([[8,5],[11,8],[8,12],[6,8]],'#7ab04a').vl(8,6,5,'#4f8f3f')},
+ gunes:p=>{for(let i=0;i<8;i++){const q=i*.785;p.line(8+Math.cos(q)*5,8+Math.sin(q)*5,8+Math.cos(q)*7,8+Math.sin(q)*7,'#f0a03a')}p.ball(8,8,4,4,R('#c87a20','#e8a030','#f6c93e','#ffe07a','#fff6c0'),{})},
+ ay:p=>{p.ell(8,8,5.6,5.6,'#e8e4c8').ell(10.6,6.4,4.6,4.6,0).set(4,7,'#ffffff').set(5,10,'#b8b49a');p.set(12,4,'#fff6c0').set(13,10,'#fff6c0')},
+ yagmur:p=>{p.ell(6,6,3.4,2.8,'#a8b8cc').ell(10,5,3.6,3.2,'#c8d4e4').rect(3,6,11,3,'#a8b8cc').hl(4,8,9,'#7a8aa4');for(const x of[4,8,12])p.vl(x,10,2,'#5aa0e0').vl(x-1,13,2,'#5aa0e0')},
+ kar:p=>{for(let i=0;i<3;i++){const q=i*1.047;p.line(8+Math.cos(q)*6,8+Math.sin(q)*6,8-Math.cos(q)*6,8-Math.sin(q)*6,'#d8ecfa')}p.rect(7,7,3,3,'#ffffff');for(let i=0;i<6;i++){const q=i*1.047;p.rect(8+Math.cos(q)*4-.5,8+Math.sin(q)*4-.5,2,2,'#8ac0e8')}},
+ firtina:p=>{p.ell(6,5,3.4,2.8,'#6a7488').ell(10,4,3.6,3.2,'#8a94a8').rect(3,5,11,3,'#6a7488');p.poly([[8,8],[12,8],[9,11],[11,11],[6,16],[8,12],[6,12]],'#f6c93e')},
+ sis:p=>{for(const[y,x,w]of[[4,3,9],[7,1,13],[10,4,10],[13,2,9]])p.rect(x,y,w,2,'#c8d4d8').hl(x,y,w,'#eef4f6')},
+ para:p=>{p.ell(8,8,6.4,6.4,BR[1]).ell(8,8,5.4,5.4,BR[3]).ell(8,8,4,4,BR[2]);p.vl(7,4,8,BR[4]).line(5,7,10,5,BR[4]).line(5,9,10,7,BR[4]).line(8,11,10,9,BR[4])},
+ yaprak:p=>{p.poly([[8,1],[13,7],[8,15],[3,7]],'#7ab04a').poly([[8,1],[8,15],[3,7]],'#a8d860').line(8,2,8,14,'#3f7f3f')},
+ kalp:p=>ICON_.heart(p,ramp5('#e0405a')),
+ carpi:p=>{p.line(4,4,11,11,'#f4ead0',2).line(11,4,4,11,'#f4ead0',2)},
+ esek:p=>{const a=ramp5('#8a8088');p.line(5,5,3,0,a[1],2).line(9,5,11,0,a[2],2).ell(7,7,4,4,a[2]).ell(8,11,3.4,3,'#d8ccc4').set(5,6,'#1c1226').set(9,6,'#1c1226').set(7,12,'#5a4a50').set(9,12,'#5a4a50').rect(6,3,3,2,'#3a3040')},
+ cekic:p=>{p.line(4,14,9,6,'#a8703c',2);p.rect(5,2,9,5,IRON[3]).hl(5,2,9,IRON[4]).hl(5,6,9,IRON[1])},
+ yuz:p=>{p.ell(8,8,5.4,5.8,'#ecb78c').rect(3,2,11,4,'#6a3a26').rect(5,7,2,2,'#2a1a24').rect(9,7,2,2,'#2a1a24').hl(6,11,5,'#b5443e')},
+ harita:p=>{p.poly([[1,4],[5,2],[10,4],[15,2],[15,12],[10,14],[5,12],[1,14]],'#e8d4a0').vl(5,2,10,'#b89a62').vl(10,4,10,'#b89a62').line(3,10,8,7,'#c8483e').line(8,7,12,9,'#c8483e').rect(12,5,2,2,'#4a9a4a')},
+ carkk:p=>ICON_.gear(p,ramp5('#a8885a')),
+ tomar:p=>{p.rect(4,3,9,10,'#f4ead0').rect(2,2,12,2,'#d8b878').rect(2,12,12,2,'#c8a468');for(const y of[5,7,9])p.hl(6,y,5,'#8a6a4a');p.ell(11,10,1.6,1.6,'#c8483e')}
+};
+const signURL=k=>made('sg'+k,()=>{const p=P(16,16);SIGNS[k](p);p.outline(.75);return p.cv().toDataURL()});
+const signI=k=>`<img class=ic src="${signURL(k)}">`;
+const WICON={sun:'gunes',rain:'yagmur',snow:'kar',storm:'firtina',fog:'sis'};
+/* the name of the game, lettered in wood and leaves */
+function logoArt(){const W=132,H=44,c=mkc(W,H),x=c.getContext('2d',{willReadFrequently:true});x.font='30px Sogut';x.textAlign='center';x.textBaseline='alphabetic';x.fillStyle='#fff';x.fillText('Söğütlü',W/2,34);const d=x.getImageData(0,0,W,H).data,p=P(W,H);for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(d[(y*W+i)*4+3]>120){const f=(y-6)/30;p.set(i,y,R('#fff6c8','#ffe08a','#f6c04a','#e89a3a','#c8702e')[clamp((f+(BAY[(y&3)*4+(i&3)]-.5)*.25)*5|0,0,4)])}
+ const lit=p.clone();for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(p.get(i,y)){if(!p.get(i,y-1)||!p.get(i-1,y))lit.set(i,y,'#fffbe6');else if(!p.get(i,y+1))lit.set(i,y,'#a8502a')}lit.outline(.88).outline(.95,true);for(let y=H-1;y>1;y--)for(let i=0;i<W;i++)if(!lit.get(i,y)&&lit.get(i,y-2))lit.set(i,y,'#2a1410');
+ const lf=(a,b,r,s)=>{for(let k=0;k<7;k++){const u=a+Math.cos(r)*k,v=b+Math.sin(r)*k,w=k<2?1:k<5?2:1;lit.rect(u,v,w,w,s?'#a8d860':'#5a9a45')}};for(const[a,b,m]of[[8,6,1],[W-9,6,-1]]){lit.line(a,b,a+m*30,b-3,'#6a4a2a');for(let i=0;i<9;i++)lf(a+m*(i*3.4),b-i*.3,1.57+(i%3-1)*.35,i&1)}return lit}
+function dressUp(){const v=(k,u)=>document.documentElement.style.setProperty('--'+k,`url(${u})`);v('frame',up2(frameArt()));v('talk',up2(frameArt({s:9})));v('btn0',up2(plankArt(0)));v('btn1',up2(plankArt(1)));v('btn2',up2(plankArt(0,'#7ab04a')));v('slot0',up2(slotArt(0)));v('slot1',up2(slotArt(1)));v('slot2',up2(slotArt(2)));v('strip0',up2(stripArt(0)));v('strip1',up2(stripArt(1)));v('strip2',up2(stripArt(2)));v('tab0',up2(tabArt(0)));v('tab1',up2(tabArt(1)));v('drum0',up2(drumArt(0)));v('drum1',up2(drumArt(1)));v('sign',up2(signArt()));v('bar',up2(barArt()));v('green',up2(fillArt('#7ab83a')));v('red',up2(fillArt('#d8402e')));v('gold',up2(fillArt('#e8a83a')));
+ {const p=P(64,64);for(let y=0;y<64;y++)for(let x=0;x<64;x++)p.set(x,y,paperP(x,y,3));v('paper',up2(p))}
+ {const p=P(64,16);for(let y=0;y<16;y++)for(let x=0;x<64;x++)p.set(x,y,y===0?UW[5]:y===15?UW[0]:y===14?UW[1]:grainW(x,y,81,1));v('beam',up2(p))}
+ {const p=P(9,8);p.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#e0405a').set(2,2,'#ffb0b8');p.outline(.6);const q=P(9,8);q.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#c8ae80');v('heart1',up2(p));v('heart0',up2(q))}
+ {const p=P(12,16);p.rect(3,1,2,14,UW[1]).poly([[5,1],[11,3],[5,7]],'#d8323a');p.outline(.6);const q=P(12,16);q.rect(3,1,2,14,UP[0]).poly([[5,1],[11,3],[5,7]],UP[1]);v('pin1',up2(p));v('pin0',up2(q))}
+ $('#bag').innerHTML=`<img src="${signURL('canta')}" alt="">`;$('#menu').innerHTML=`<img src="${signURL('defter')}" alt="">`;$('#ride').innerHTML=`<img src="${signURL('esek')}" alt="">`;$('#panel .x').innerHTML=`<img src="${signURL('carpi')}" alt="">`;$('#en').insertAdjacentHTML('beforeend',`<img class=cap src="${signURL('yaprak')}">`);$('#hp').insertAdjacentHTML('beforeend',`<img class=cap src="${signURL('kalp')}">`);$('#track').insertAdjacentHTML('afterbegin',signI('tomar'));
+ const logo=()=>{$('#title h1').innerHTML=`<img src="${up2(logoArt(),4)}" alt="Söğütlü">`};if(document.fonts&&document.fonts.load)document.fonts.load('30px Sogut','Söğütlü').then(logo,logo);else logo()}
+const TABI={bag:'canta',craft:'cekic',log:'tomar',folk:'yuz',map:'harita',book:'defter',set:'carkk'};

@@ -125,6 +125,7 @@ const ICON_={
  tool:(p)=>{}
 };
 function icon(id){return made('i'+id,()=>{const it=item(id),p=P(16,16),[s,c1,c2]=it.i;
+ if(it.q){const cv=mkc(16,16),x=cv.getContext('2d');x.drawImage(icon(base(id)),0,0);const u=P(7,7);u.map('...x.../.xxxxx./..xxx../..x.x..',0,1,{x:STARC[it.q]});u.outline(.85);x.drawImage(u.cv(),0,9);return cv}
  if(s==='obj'){const o=obj(c1==='fence'||c1==='stonefence'?c1:c1.startsWith('p_')?'pebbles':c1,0,c1==='fence'||c1==='stonefence'?10:(c2|0));const cv=mkc(16,16),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   if(c1.startsWith('p_')){const q=P(16,16),rp=c1==='p_tas'?R('#5a5058','#979088','#cfc7b4'):R('#4e342c','#96643c','#cf9f63');for(let i=0;i<4;i++){const u=i&1?9:2,v=i&2?9:2;q.rect(u,v,6,5,rp[1]).hl(u,v,6,rp[2]).hl(u,v+4,6,rp[0])}return q.cv()}
   const k=Math.min(1,16/Math.max(o.w,o.h));x.drawImage(o.cv,(16-o.w*k)/2,16-o.h*k,o.w*k,o.h*k);return cv}

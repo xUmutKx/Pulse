@@ -36,6 +36,14 @@ g('+','..X../..X../XXXXX/..X../..X../.....');g('%','XX..X/XX.X./...X./..X../.X..
 g('×','X...X/.X.X./..X../.X.X./X...X');g('…','X.X.X');g('*','X.X/.X./X.X/.../...');g('#','.X.X./XXXXX/.X.X./.X.X./XXXXX/.X.X.');g('°','.X./X.X/.X./.../.../.../...')
 g('→','..X../...X./XXXXX/...X./..X..');g('♥','.X.X./XXXXX/XXXXX/.XXX./..X..');g('★','..X../..X../XXXXX/.XXX./XX.XX');g('·','X/././.')
 g('<','..X/.X./X../.X./..X');g('>','X../.X./..X/.X./X..')
+g('—','XXXXXX/....../......');g('●','.XX./XXXX/XXXX/.XX./....');g('✓','.....X/....X./X..X../.XX.../..X...');g('✕','X...X/.X.X./..X../.X.X./X...X');g('▼','XXXXX/.XXX./..X../.....');g('_','XXXX',1)
+g('₺','.X.../.XXX./XX.../.XXX./XX..X/.X..X/..XX.');g('[','XX/X./X./X./X./X./XX');g(']','XX/.X/.X/.X/.X/.X/XX')
+for c,q in zip('⚀⚁⚂⚃⚄⚅',[[(3,3)],[(1,1),(5,5)],[(1,1),(3,3),(5,5)],[(1,1),(5,1),(1,5),(5,5)],[(1,1),(5,1),(3,3),(1,5),(5,5)],[(1,1),(5,1),(1,3),(5,3),(1,5),(5,5)]]):
+    r=[['X']*7 for _ in range(7)]
+    for i in range(1,6):
+        for j in range(1,6): r[j][i]='.'
+    for i,j in q: r[j][i]='X'
+    g(c,'/'.join(''.join(x) for x in r))
 acc={'dd':'X.X','cc':'X..X/.XX.','d1':'X','cx':'.X./X.X'}
 def add(ch,base,a,gap=1):
     r,d=G[base];w=max(map(len,r));m=acc[a].split('/');aw=len(m[0]);W=max(w,aw)
@@ -50,7 +58,7 @@ def ced(ch,base):
     G[ch]=([x.ljust(w,'.') for x in r]+[('.'*(c+1)+'X').ljust(w,'.')[:w],('.'*c+'X').ljust(w,'.')],2)
 for u,b in(('Ö','O'),('Ü','U')):add(u,b,'dd')
 for u,b in(('ö','o'),('ü','u')):add(u,b,'dd')
-add('Ğ','G','cc');add('ğ','g','cc');add('İ','I','d1');add('â','a','cx');add('î','ı','cx');add('û','u','cx');add('Â','A','cx')
+add('Ğ','G','cc');add('ğ','g','cc');add('İ','I','d1');add('â','a','cx');add('î','ı','cx');add('û','u','cx');add('Â','A','cx');add('é','e','d1')
 for u,b in(('Ç','C'),('Ş','S'),('ç','c'),('ş','s')):ced(u,b)
 U=100
 names=['.notdef','space'];cmap={32:'space',160:'space'};gl={};met={}
