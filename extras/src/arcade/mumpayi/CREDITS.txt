@@ -1,0 +1,13 @@
+A Share of the Candle (Mum Payi): what was not made for this game
+
+Heads and hands of the hosts (folk.js)
+  Source:   MPFB2 / MakeHuman base mesh, targets and rig weights
+            https://github.com/makehumancommunity/mpfb2 (src/mpfb/data, commit 30c159e)
+  Makers:   the MakeHuman team and community
+  Licence:  CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+            (the assets part of LICENSE.md in that repository: "The base mesh and proxies", "Targets and modifiers", "Rigs, poses and expressions")
+  Changes:  only the head and one hand are kept; the head carries the old man's shape and 49 of the targets as small steps,
+            the hand is set in three poses with the default rig's weights. No program code was taken.
+
+Everything else in the 3D room (faces, beards, hats, robes, table, candle, bell, flasks, scale, map, room), the cards, the story and the pictures
+was made for this game.

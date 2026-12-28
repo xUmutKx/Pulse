@@ -1,0 +1,14 @@
+/* Son Perde: every place has a law of its own. The bath is wet, the sea rolls, the quarter has a storm, the bazaar drops its bales,
+   the garden throws you up, the palace loses its lights, the burnt stage keeps burning. No drawing in here. */
+const LAW={slick:0,drift:0,
+ reset(){V.sky=[];V.skyT=rnd(5,9);V.darkT=rnd(12,18);V.darkOn=0;LAW.slick=L&&L.id==='hamam'&&!L.boss?1:0;LAW.drift=0;V.bounce=null},
+ room(){const h=V.h;return L.rooms&&L.rooms.find(r=>h.x/T>=r.X&&h.x/T<r.X+r.w&&h.y/T>r.Y&&h.y/T<=r.Y+r.h+1)},
+ /* something comes from above; k: bolt, bale, cloth */
+ fall(k,x,warn){let y=V.h.y-8,r=Math.floor(y/T);const c=Math.floor(x/T);if(hard(L.at(c,r)))return;while(r<L.h&&!hard(L.at(c,r))&&L.at(c,r)!==PLAT)r++;let u=Math.floor(y/T);const top0=u;while(u>0&&!hard(L.at(c,u))&&top0-u<16)u--;V.sky.push({k,x,y:r*T,top:k==='bolt'?r*T-620:Math.max(u+1,0)*T,t:0,warn,hit:0,s:rnd(0,9)});A.play('warn')},
+ step(dt){if(!V.sky)LAW.reset();const id=L.id,h=V.h;if(L.boss||GAME.mode!=='place'||h.st==='dead'){LAW.drift=0;return}
+  if(id==='deniz'){const s=Math.sin(V.t*.62);LAW.drift=sgn(s)*Math.max(0,Math.abs(s)-.45)*92;V.roll=s;for(const q of V.shots)q.vx+=LAW.drift*dt*1.6;for(const f of V.foes)if(f.ground&&!f.big&&!f.dead&&f.st!=='wind'&&f.st!=='hit'){const nx=f.x+LAW.drift*.6*dt;if(!hard(cell(nx+sgn(LAW.drift)*f.w/2,f.y-10))&&(hard(cell(nx+sgn(LAW.drift)*f.w/2,f.y+6))||cell(nx+sgn(LAW.drift)*f.w/2,f.y+6)===PLAT))f.x=nx}}
+  if(id==='bostan'&&h.vy>150&&h.st!=='climb'&&h.st!=='slam')for(const p of L.props)if(p.n==='lale'&&Math.abs(p.x-h.x)<20&&h.y>p.y-36&&h.y<p.y-6){h.vy=-790;h.jumps=0;h.jh=0;h.coyote=0;V.bounce={p,t:.5};A.play('jump2');ringFx(p.x,p.y-26,'#ffb0d8',34);break}
+  if(V.bounce&&(V.bounce.t-=dt)<0)V.bounce=null;
+  if(id==='saray'){V.darkT-=dt;if(V.darkT<0){V.darkOn=!V.darkOn;V.darkT=V.darkOn?4.6:rnd(15,24);A.play(V.darkOn?'puff':'lamp')}V.dimK=near(V.dimK||0,V.darkOn?1.05:0,dt*1.8)}
+  if((id==='mahalle'||id==='carsi'||id==='yanik')&&(V.skyT-=dt)<0){const r=LAW.room(),foes=V.foes.filter(f=>!f.dead&&Math.abs(f.x-h.x)<330&&Math.abs(f.y-h.y)<150);if(r&&r.kind==='fight'&&foes.length){V.skyT=id==='mahalle'?rnd(6,10):rnd(5,8);const t0=Math.random()<.5?h.x+h.vx*.5:pick(foes).x;LAW.fall({mahalle:'bolt',carsi:'bale',yanik:'cloth'}[id],t0+rnd(-24,24),id==='mahalle'?1.05:.95)}else V.skyT=1.5}
+  for(const q of V.sky){q.t+=dt;if(!q.hit&&q.t>=q.warn){q.hit=1;const w=q.k==='bolt'?30:26,D=(26+24*RUN.step);if(q.k==='bolt'){V.flash=.5;A.play('bang');V.quake(7)}else{A.play('crash');V.quake(5);dust(q.x,q.y,10)}if(Math.abs(h.x-q.x)<w&&h.y>q.y-(q.k==='bolt'?600:70)&&h.y<=q.y+8)hurtHero(maxHp()*.08+4,null,{all:1});for(const f of V.foes)if(!f.dead&&Math.abs(f.x-q.x)<w+f.w/2&&f.y>q.y-(q.k==='bolt'?600:90)&&f.y<=q.y+8){harm(f,D,{crit:1,dir:sgn(f.x-q.x),push:120});if(!f.boss)stun(f,1)}if(q.k==='cloth')V.zones.push({k:'fire',x:q.x,y:q.y,r:34,t:2.2,own:'f',kind:null,D:maxHp()*.03,tk:.3})}}V.sky=V.sky.filter(q=>q.t<q.warn+.45)}};

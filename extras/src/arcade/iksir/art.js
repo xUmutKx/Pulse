@@ -52,7 +52,7 @@ const Art=(()=>{const P=s=>new Path2D(s),sin=Math.sin,cos=Math.cos,PI=Math.PI;le
   /** A picture of something as a canvas [z] points wide, kept. */
   function pic(key,z,f,h=z){const d=Math.min(2.5,window.devicePixelRatio||1),k=key+'|'+z;if(cache[k])return cache[k];const e=document.createElement('canvas');e.width=z*d;e.height=h*d;const c=e.getContext('2d');c.scale(d,d);f(c);return cache[k]=e}
   const herb=(c,id,x,y,z)=>{const h=ING[id];c.save();c.translate(x-z/2,y-z/2);c.scale(z/64,z/64);W=z<34?2.2:1.5;D[h.d](c,h.c[0],h.c[1],INGL.indexOf(id));W=1.5;c.restore()};
-  const url=(key,f)=>{const k='u'+key;return cache[k]||(cache[k]=(()=>{const e=document.createElement('canvas');e.width=e.height=132;const c=e.getContext('2d');c.scale(132/64,132/64);f(c);return e.toDataURL()})())};
+  const url=(key,f)=>{const k='u'+key;return cache[k]||(cache[k]=(()=>{const e=document.createElement('canvas');e.width=e.height=132;const c=e.getContext('2d');c.scale(132/64,132/64);f(c);Pics.set('ik'+k,e);return Pics.of('ik'+k)})())};
   const herbUrl=id=>url(id,c=>herb(c,id,32,32,60));
   // ---------------------------------------------------------------- signs of effects
   /** A glyph of 24 in ink. */

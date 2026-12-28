@@ -75,5 +75,6 @@ T.kit({bird:true,link:{far:i=>M4[i][0]===2?1:2},id:'pisti',name:'Pişti',about:t
   modes:()=>{const s=Kit.keep.st||{},l=M4.map(([n,g],i)=>[n+' '+t('players','kişi')+' · '+g,s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:(n===4?t('in pairs','eşli'):''),Kit.keep.g?1:i===0?2:1]);if(Kit.keep.g)l.unshift([t('Go on','Devam'),Kit.keep.g.total.join(' – '),2]);return l},
   start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;T.over()},touch:(k,e)=>touch(k,e)});
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

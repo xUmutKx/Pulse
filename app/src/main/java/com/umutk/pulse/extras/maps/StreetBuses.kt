@@ -12,9 +12,6 @@ import kotlin.math.hypot
  * and, where the operator tells (İstanbul), each bus with its door number. Where nobody tells, the lines are still the real ones, driven by the game's own buses.
  */
 internal object StreetBuses {
-    /** A bus not heard of for longer than this is no longer told as a real one. */
-    const val OLD = 10 * 60_000L
-
     suspend fun follow(app: Context, g: StreetPlay, lat0: Double, lon0: Double, off: (FloatArray, Float, Float, Float) -> Float) {
         var cx = 1e9f; var cy = 1e9f; var ways: List<Pair<MLine, SLine>> = emptyList(); val dry = HashMap<String, Int>()
         while (true) {
@@ -36,7 +33,7 @@ internal object StreetBuses {
                 val seen = HashSet<String>(); val out = ArrayList<SLive>(); var told = false
                 for (l in ways.map { it.first }.distinctBy { it.src + it.id }) { val k = l.src + l.id; if ((dry[k] ?: 0) > 2) continue
                     val v = runCatching { StopNet.vehicles(app, l) }.getOrNull(); if (v == null) { dry[k] = (dry[k] ?: 0) + 1; continue }; told = true
-                    for (b in v) { if (b.at > 0 && System.currentTimeMillis() - b.at > OLD || !seen.add(b.plate)) continue; val x = ((b.lon - lon0) * g.kx).toFloat(); val y = ((b.lat - lat0) * g.ky).toFloat(); if (hypot(x - w.cx, y - w.cy) > 1500f) continue
+                    for (b in v) { if (LiveAge.old(b, System.currentTimeMillis()) || !seen.add(b.plate)) continue; val x = ((b.lon - lon0) * g.kx).toFloat(); val y = ((b.lat - lat0) * g.ky).toFloat(); if (hypot(x - w.cx, y - w.cy) > 1500f) continue
                         val way = ways.filter { it.first === l || it.first.id == l.id && it.first.src == l.src }.minByOrNull { off(it.second.p, x, y, if (b.known) b.heading else -1f) } ?: continue; out += SLive(b.plate, way.second.id, x, y) } }
                 if (told) g.live = out
             }

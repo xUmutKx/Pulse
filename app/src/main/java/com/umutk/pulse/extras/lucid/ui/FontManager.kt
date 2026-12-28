@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +23,7 @@ import kotlinx.coroutines.withContext
 object FontManager {
 
     val FONT_MIME_TYPES = arrayOf(
+        "font/*",
         "font/ttf",
         "font/otf",
         "application/x-font-ttf",
@@ -31,7 +31,8 @@ object FontManager {
         "application/vnd.android.package-archive",
         "application/zip",
         "application/x-zip-compressed",
-        "application/octet-stream"
+        "application/octet-stream",
+        "*/*"
     )
 
     const val APP_FONT_BASE = "app_font"

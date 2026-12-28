@@ -3,18 +3,13 @@ package com.umutk.pulse.extras.lucid.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,10 +29,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +41,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.umutk.pulse.R
+import com.umutk.pulse.extras.lucid.ui.components.SelectionBarContainer
+import com.umutk.pulse.extras.lucid.ui.components.SelectionIconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -57,22 +55,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
 import com.umutk.pulse.extras.lucid.ui.components.AlarmCard
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import com.umutk.pulse.extras.lucid.ui.components.GroupCapsulePill
 import com.umutk.pulse.extras.lucid.ui.components.edgeFadeMask
 import com.umutk.pulse.extras.lucid.ui.viewmodel.AlarmViewModel
 import kotlinx.coroutines.launch
+import com.umutk.pulse.extras.lucid.util.ls
 
 private sealed interface TrashedItem {
     val key: String
@@ -203,8 +200,8 @@ fun RecycleBinScreen(
                         )
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = ls(R.string.lucid_action_back),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
@@ -241,7 +238,7 @@ fun RecycleBinScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Recycle bin is empty",
+                            text = ls(R.string.lucid_recycle_bin_empty),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -386,8 +383,8 @@ fun RecycleBinScreen(
 
         AnimatedVisibility(
             visible = showScrollToTop && !selectionMode,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -405,8 +402,8 @@ fun RecycleBinScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Back to top",
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = ls(R.string.lucid_action_back_to_top),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -414,22 +411,27 @@ fun RecycleBinScreen(
         }
 
         if (showDeleteAllDialog) {
+            val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+            val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+            val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
             AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                 onDismissRequest = { showDeleteAllDialog = false },
-                title = { Text("Empty recycle bin?") },
-                text = { Text("Permanently delete all ${trashedItems.size} trashed item${if (trashedItems.size == 1) "" else "s"}? This cannot be undone.") },
+                containerColor = dialogBg,
+                titleContentColor = dialogContentColor,
+                textContentColor = dialogContentColor,
+                title = { Text(ls(R.string.lucid_dialog_empty_recycle_bin)) },
+                text = { Text(ls(R.string.lucid_dialog_empty_recycle_bin_msg, trashedItems.size)) },
                 confirmButton = {
                     TextButton(onClick = {
                         viewModel.emptyRecycleBin()
                         exitSelection()
                         showDeleteAllDialog = false
                     }) {
-                        Text("Delete all")
+                        Text(ls(R.string.lucid_action_delete_all))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteAllDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDeleteAllDialog = false }) { Text(ls(R.string.lucid_action_cancel)) }
                 }
             )
         }
@@ -454,8 +456,8 @@ private fun RecycleBinHeader(
             modifier = Modifier.size(40.dp)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back",
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = ls(R.string.lucid_action_back),
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(24.dp)
             )
@@ -463,16 +465,16 @@ private fun RecycleBinHeader(
         Spacer(modifier = Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Recycle Bin",
+                text = ls(R.string.lucid_recycle_bin),
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             Text(
                 text = if (selectionCount != null) {
-                    "$selectionCount selected"
+                    ls(R.string.lucid_count_selected, selectionCount)
                 } else {
-                    "$itemCount item" + if (itemCount == 1) "" else "s"
+                    ls(R.string.lucid_count_items, itemCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -496,105 +498,76 @@ private fun RecycleBinBottomBar(
     modifier: Modifier = Modifier
 ) {
     val lightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    Surface(
-        border = null,
+    SelectionBarContainer(
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        color = if (lightMode) {
-            Color(0xFFFFFFFF)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        contentColor = MaterialTheme.colorScheme.primary,
-        shape = RoundedCornerShape(999.dp),
-        tonalElevation = 0.dp,
-        shadowElevation = 8.dp
+            .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (selectionMode) {
-                RecycleBinBarAction(
-                    icon = Icons.Outlined.SelectAll,
-                    label = if (allSelected) "Deselect" else "Select all",
-                    enabled = hasEntries,
-                    onClick = onSelectAllToggle
-                )
-                RecycleBinBarAction(
-                    icon = Icons.Filled.RestoreFromTrash,
-                    label = "Restore",
-                    enabled = selectedCount > 0,
-                    onClick = onRestore
-                )
-                RecycleBinBarAction(
-                    icon = Icons.Outlined.DeleteOutline,
-                    label = "Delete",
-                    enabled = selectedCount > 0,
-                    onClick = onDelete
-                )
-                RecycleBinBarAction(
-                    icon = Icons.Outlined.Close,
-                    label = "Cancel",
-                    enabled = true,
-                    onClick = onCancel
-                )
+        Surface(
+            border = null,
+            color = if (lightMode) {
+                Color(0xFFFFFFFF)
             } else {
-                RecycleBinBarAction(
-                    icon = Icons.Outlined.SelectAll,
-                    label = "Select",
-                    enabled = hasEntries,
-                    onClick = onSelect
-                )
-                RecycleBinBarAction(
-                    icon = Icons.Filled.RestoreFromTrash,
-                    label = "Restore all",
-                    enabled = hasEntries,
-                    onClick = onRestore
-                )
-                RecycleBinBarAction(
-                    icon = Icons.Outlined.DeleteOutline,
-                    label = "Delete all",
-                    enabled = hasEntries,
-                    onClick = onDelete
-                )
+                Color(0xFF2C2D35)
+            },
+            contentColor = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(999.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(52.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                if (selectionMode) {
+                    SelectionIconButton(
+                        icon = Icons.Rounded.SelectAll,
+                        label = if (allSelected) ls(R.string.lucid_action_deselect) else ls(R.string.lucid_action_select_all),
+                        enabled = hasEntries,
+                        onClick = onSelectAllToggle
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.RestoreFromTrash,
+                        label = ls(R.string.lucid_action_restore),
+                        enabled = selectedCount > 0,
+                        onClick = onRestore
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = ls(R.string.lucid_action_delete),
+                        enabled = selectedCount > 0,
+                        onClick = onDelete
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.Close,
+                        label = ls(R.string.lucid_action_cancel),
+                        enabled = true,
+                        onClick = onCancel
+                    )
+                } else {
+                    SelectionIconButton(
+                        icon = Icons.Rounded.SelectAll,
+                        label = ls(R.string.lucid_action_select),
+                        enabled = hasEntries,
+                        onClick = onSelect
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.RestoreFromTrash,
+                        label = ls(R.string.lucid_action_restore_all),
+                        enabled = hasEntries,
+                        onClick = onRestore
+                    )
+                    SelectionIconButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = ls(R.string.lucid_action_delete_all),
+                        enabled = hasEntries,
+                        onClick = onDelete
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun RecycleBinBarAction(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.35f)
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(20.dp),
-            tint = tint
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

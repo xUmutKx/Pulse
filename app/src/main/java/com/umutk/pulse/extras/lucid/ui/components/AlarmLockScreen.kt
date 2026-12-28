@@ -2,10 +2,8 @@ package com.umutk.pulse.extras.lucid.ui.components
 
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import com.umutk.pulse.extras.lucid.ui.theme.clockFontFamilyOf
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.rotate
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Rect
@@ -20,25 +18,24 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,9 +45,9 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -61,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -83,8 +81,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -94,10 +94,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.prefs.ClockDateFont
 import com.umutk.pulse.extras.lucid.data.prefs.GradientDirection
 import com.umutk.pulse.extras.lucid.data.prefs.RingingBackgroundStyle
@@ -113,6 +115,8 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 object AlarmLockPalette {
     val Content = Color.White
@@ -669,8 +673,9 @@ fun ClockDateText(
     textBrush: Brush? = null,
     modifier: Modifier = Modifier
 ) {
-    val dateText = remember(calendar.get(java.util.Calendar.DAY_OF_YEAR)) {
-        java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.getDefault())
+    val locale = LucidLang.locale()
+    val dateText = remember(calendar.get(java.util.Calendar.DAY_OF_YEAR), locale) {
+        java.text.SimpleDateFormat(LucidLang.dateOrder("EEEEdMMMM", locale), locale)
             .format(java.util.Date())
     }
     Text(
@@ -680,6 +685,7 @@ fun ClockDateText(
             fontWeight = FontWeight.Medium,
             fontSize = fontSize,
             lineHeight = TextUnit.Unspecified,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
             brush = textBrush
         ),
         color = if (textBrush != null) Color.Unspecified else contentColor.copy(alpha = 0.85f),
@@ -687,6 +693,136 @@ fun ClockDateText(
         softWrap = false,
         modifier = modifier.wrapContentSize(Alignment.Center, unbounded = true)
     )
+}
+
+@Composable
+fun AlarmClockDateLayer(
+    calendar: java.util.Calendar,
+    clockStyle: RingingClockStyle,
+    clockFontFamily: FontFamily,
+    is24Hour: Boolean,
+    showAmPm: Boolean,
+    amPmFontFamily: FontFamily,
+    amPmBrush: Brush?,
+    clockColor: Color,
+    clockBrush: Brush?,
+    removeLeadingZero: Boolean,
+    clockFontSizeSp: Float,
+    clockScale: Float,
+    clockFont: RingingClockFont,
+    clockCustomFontPath: String,
+    clockOffsetX: Float,
+    clockOffsetY: Float,
+    dateVisible: Boolean,
+    dateFontFamily: FontFamily,
+    dateScale: Float,
+    dateColor: Color,
+    dateBrush: Brush?,
+    dateOffsetX: Float,
+    dateOffsetY: Float,
+    modifier: Modifier = Modifier,
+    clockInteractiveModifier: Modifier = Modifier,
+    dateInteractiveModifier: Modifier = Modifier,
+    onRootSizeChanged: (widthPx: Int, heightPx: Int) -> Unit = { _, _ -> },
+    onClockSizeChanged: (widthPx: Float, heightPx: Float) -> Unit = { _, _ -> },
+    onDateSizeChanged: (widthPx: Float, heightPx: Float) -> Unit = { _, _ -> },
+    clockOverlay: @Composable BoxScope.() -> Unit = {},
+    dateOverlay: @Composable BoxScope.() -> Unit = {}
+) {
+    val density = LocalDensity.current
+    val dateGapPx = remember(density) { with(density) { 14.dp.toPx() } }
+    var clockHeightPx by remember { mutableFloatStateOf(0f) }
+    var dateHeightPx by remember { mutableFloatStateOf(0f) }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { size ->
+                onRootSizeChanged(size.width, size.height)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .absoluteOffset {
+                    IntOffset(
+                        x = clockOffsetX.roundToInt(),
+                        y = clockOffsetY.roundToInt()
+                    )
+                }
+                .wrapContentSize(Alignment.Center, unbounded = true),
+            contentAlignment = Alignment.Center
+        ) {
+            AlarmClockBox(
+                calendar = calendar,
+                style = clockStyle,
+                fontFamily = clockFontFamily,
+                is24Hour = is24Hour,
+                showAmPm = showAmPm,
+                contentColor = clockColor,
+                textBrush = clockBrush,
+                amPmFontFamily = amPmFontFamily,
+                amPmBrush = amPmBrush,
+                removeLeadingZero = removeLeadingZero,
+                fontSize = (clockFontSizeSp * clockScale).sp,
+                autoFit = false,
+                showContainerBorder = false,
+                clockScale = clockScale,
+                clockFont = clockFont,
+                customFontPath = clockCustomFontPath,
+                modifier = Modifier
+                    .wrapContentSize(Alignment.Center, unbounded = true)
+                    .onSizeChanged { size ->
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        clockHeightPx = h
+                        onClockSizeChanged(w, h)
+                    }
+                    .then(clockInteractiveModifier)
+            )
+            clockOverlay()
+        }
+
+        if (dateVisible) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .absoluteOffset {
+                        IntOffset(
+                            x = dateOffsetX.roundToInt(),
+                            y = (clockHeightPx / 2f + dateGapPx + dateHeightPx / 2f + dateOffsetY)
+                                .roundToInt()
+                        )
+                    }
+                    .wrapContentSize(Alignment.Center, unbounded = true),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .wrapContentSize(Alignment.Center, unbounded = true)
+                        .onSizeChanged { size ->
+                            val w = size.width.toFloat()
+                            val h = size.height.toFloat()
+                            dateHeightPx = h
+                            onDateSizeChanged(w, h)
+                        }
+                        .then(dateInteractiveModifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ClockDateText(
+                        calendar = calendar,
+                        fontFamily = dateFontFamily,
+                        fontSize = (18f * dateScale).sp,
+                        contentColor = dateColor,
+                        textBrush = dateBrush,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+                dateOverlay()
+            }
+        }
+    }
 }
 
 private fun clockDigitStyle(
@@ -733,8 +869,9 @@ fun RingingClockFace(
     customFontPath: String? = null
 ) {
 
+    val context = LocalContext.current
     val timeText = formatClockDigits(hour, minute, is24Hour, removeLeadingZero)
-    val amPm = if (showAmPm) com.umutk.pulse.extras.lucid.ui.amPmSuffix(hour, is24Hour) else ""
+    val amPm = if (showAmPm) com.umutk.pulse.extras.lucid.ui.amPmSuffix(hour, is24Hour, context) else ""
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val digitColor = if (textBrush == null) contentColor else Color.Unspecified
@@ -802,7 +939,7 @@ fun RingingClockFace(
                 FontWeight.Light
             }
             val hourText = formatHour(hour, is24Hour, removeLeadingZero)
-            val minuteText = String.format(java.util.Locale.getDefault(), "%02d", minute)
+            val minuteText = String.format(LucidLang.locale(), "%02d", minute)
 
             val ink = remember(fontFamily, clockFont, customFontPath, weight, fontSize, density) {
                 measureVerticalInk(
@@ -1045,7 +1182,7 @@ fun RingingActionPill(
         contentPadding = PaddingValues(horizontal = 40.dp, vertical = 16.dp)
     ) {
         Icon(
-            imageVector = Icons.Filled.Close,
+            imageVector = Icons.Rounded.Close,
             contentDescription = null,
             modifier = Modifier.size(22.dp)
         )
@@ -1159,41 +1296,42 @@ fun DragDismissPill(
 fun SnoozePill(
     snoozeMinutes: Int,
     onSnooze: () -> Unit,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    containerColor: Color = Color.White.copy(alpha = 0.10f),
-    contentColor: Color = Color.White,
+    onMinus: () -> Unit = {},
+    onPlus: () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     fontFamily: FontFamily? = null,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(50))
             .background(containerColor)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         RepeatIconButton(
-            icon = Icons.Filled.Remove,
-            contentDescription = "Decrease snooze",
+            icon = Icons.Rounded.Remove,
+            contentDescription = ls(R.string.lucid_decrease_snooze),
             tint = contentColor,
             onStep = onMinus
         )
         Text(
-            text = "Snooze $snoozeMinutes mins",
+            text = ls(R.string.lucid_snooze_x_mins, snoozeMinutes),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = fontFamily
             ),
             color = contentColor,
             modifier = Modifier
+                .clip(RoundedCornerShape(50))
                 .clickable(onClick = onSnooze)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
         )
         RepeatIconButton(
-            icon = Icons.Filled.Add,
-            contentDescription = "Increase snooze",
+            icon = Icons.Rounded.Add,
+            contentDescription = ls(R.string.lucid_increase_snooze),
             tint = contentColor,
             onStep = onPlus
         )
@@ -1211,13 +1349,15 @@ private fun RepeatIconButton(
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
             .holdToRepeat(onStep = onStep),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint
+            tint = tint.copy(alpha = 0.7f),
+            modifier = Modifier.size(20.dp)
         )
     }
 }
