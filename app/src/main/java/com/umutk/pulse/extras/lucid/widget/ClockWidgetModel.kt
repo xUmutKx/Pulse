@@ -58,7 +58,8 @@ data class ClockWidgetConfig(
     val dateGradientEndColorHex: Int = 0xFF5C6BC0.toInt()
 ) {
     companion object {
-        const val DEFAULT_DATE_OFFSET_Y = 0.25f
+        /** Just under the digits (Lucid's 0.25 lies over their feet). */
+        const val DEFAULT_DATE_OFFSET_Y = 0.36f
         const val PREFS_NAME = "lucid_clock_widget_prefs"
         private const val KEY_STYLE = "style_"
         private const val KEY_COLOR = "color_"

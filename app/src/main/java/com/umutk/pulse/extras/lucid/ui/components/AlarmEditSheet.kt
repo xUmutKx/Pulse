@@ -338,6 +338,7 @@ fun AlarmEditSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
+        contentColor = sheetContentColor,
         // AMOLED: no white bar at the top of the sheet (the sheet can still be dragged from its top edge)
         dragHandle = if (androidx.compose.foundation.isSystemInDarkTheme()) null else ({
             BottomSheetDefaults.DragHandle(

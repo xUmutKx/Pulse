@@ -126,8 +126,9 @@ fun VerticalWheelTimePicker(
             )
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                // as wide as the band behind it, so AM/PM stays on it
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(if (is24Hour) 1f else 0.88f),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
