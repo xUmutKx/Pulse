@@ -24,11 +24,12 @@ jobs:
         with:
           gradle-version: 8.9
           cache-read-only: false
+          cache-read-only: false
       - name: Compile
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:compileFossLiteReleaseJavaWithJavac :app:testFossLiteReleaseUnitTest --tests "*LucidUpdateTest*" -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --continue 2>&1 | tee build.log
+          gradle :app:compileFossLiteReleaseJavaWithJavac :app:testFossLiteReleaseUnitTest --tests "*LucidUpdateTest*" -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon --build-cache --continue 2>&1 | tee build.log
       - name: Errors
         if: always()
         run: |
