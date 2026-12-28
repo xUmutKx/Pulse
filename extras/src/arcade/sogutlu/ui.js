@@ -1,7 +1,7 @@
 'use strict';
 /* Söğütlü: the look of the game's own windows: carved wood, stained paper, stitched cloth, brass and small drawn signs. All painted here, pixel by pixel. */
 const UW=R('#2e1a1c','#4a2a24','#6e4130','#96603c','#bb8450','#dcae72'),UP=R('#b99566','#d2b283','#e6cfa0','#f1e0b8','#f9eed0'),BR=R('#5a3a14','#8f6420','#c89434','#f0c75a','#fff0a8');
-const up2=(p,k=2)=>{const c=mkc(p.w*k,p.h*k),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(p.cv(),0,0,p.w*k,p.h*k);return c.toDataURL()};
+const up2=(p,k=2)=>{const c=mkc(p.w*k,p.h*k),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(p.cv(),0,0,p.w*k,p.h*k);return c};
 const grainW=(x,y,s,hor)=>{const a=hor?x:y,b=hor?y:x,n=vn(a/17,b/2.2,s)*.65+vn(a/5,b/1.3,s+3)*.35,k=n<.3?1:n<.5?2:n<.74?3:4;return UW[h2(a>>3,b,s)>.96?1:k]};
 const paperP=(x,y,s,w=64,h=64)=>{const tw=(a,b,sc,q)=>{const u=vn(a/sc,b/sc,q),v=vn((a-w)/sc,b/sc,q),k=a/w;const u2=vn(a/sc,(b-h)/sc,q),v2=vn((a-w)/sc,(b-h)/sc,q),m=b/h;return lerp(lerp(u,v,k),lerp(u2,v2,k),m)};let n=tw(x,y,15,s)*.6+tw(x,y,5,s+4)*.25+(BAY[(y&3)*4+(x&3)]-.5)*.13+.07;let k=n<.3?1:n<.47?2:n<.78?3:4;const f=h2(x>>2,y,s+8);if(f>.965)k=Math.max(1,k-1);if(h2(x,y,s+2)>.988)k=1;return UP[k]};
 /* window frame: 16 px carved wood round a 32 px paper heart */
@@ -45,18 +45,18 @@ const SIGNS={
  carkk:p=>ICON_.gear(p,ramp5('#a8885a')),
  tomar:p=>{p.rect(4,3,9,10,'#f4ead0').rect(2,2,12,2,'#d8b878').rect(2,12,12,2,'#c8a468');for(const y of[5,7,9])p.hl(6,y,5,'#8a6a4a');p.ell(11,10,1.6,1.6,'#c8483e')}
 };
-const signURL=k=>made('sg'+k,()=>{const p=P(16,16);SIGNS[k](p);p.outline(.75);return p.cv().toDataURL()});
+const signURL=k=>made('sg'+k,()=>{const p=P(16,16);SIGNS[k](p);p.outline(.75);Pics.set('sg-'+k,p.cv());return Pics.of('sg-'+k)});
 const signI=k=>`<img class=ic src="${signURL(k)}">`;
 const WICON={sun:'gunes',rain:'yagmur',snow:'kar',storm:'firtina',fog:'sis'};
 /* the name of the game, lettered in wood and leaves */
 function logoArt(){const W=132,H=44,c=mkc(W,H),x=c.getContext('2d',{willReadFrequently:true});x.font='30px Sogut';x.textAlign='center';x.textBaseline='alphabetic';x.fillStyle='#fff';x.fillText('Söğütlü',W/2,34);const d=x.getImageData(0,0,W,H).data,p=P(W,H);for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(d[(y*W+i)*4+3]>120){const f=(y-6)/30;p.set(i,y,R('#fff6c8','#ffe08a','#f6c04a','#e89a3a','#c8702e')[clamp((f+(BAY[(y&3)*4+(i&3)]-.5)*.25)*5|0,0,4)])}
  const lit=p.clone();for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(p.get(i,y)){if(!p.get(i,y-1)||!p.get(i-1,y))lit.set(i,y,'#fffbe6');else if(!p.get(i,y+1))lit.set(i,y,'#a8502a')}lit.outline(.88).outline(.95,true);for(let y=H-1;y>1;y--)for(let i=0;i<W;i++)if(!lit.get(i,y)&&lit.get(i,y-2))lit.set(i,y,'#2a1410');
  const lf=(a,b,r,s)=>{for(let k=0;k<7;k++){const u=a+Math.cos(r)*k,v=b+Math.sin(r)*k,w=k<2?1:k<5?2:1;lit.rect(u,v,w,w,s?'#a8d860':'#5a9a45')}};for(const[a,b,m]of[[8,6,1],[W-9,6,-1]]){lit.line(a,b,a+m*30,b-3,'#6a4a2a');for(let i=0;i<9;i++)lf(a+m*(i*3.4),b-i*.3,1.57+(i%3-1)*.35,i&1)}return lit}
-function dressUp(){const v=(k,u)=>document.documentElement.style.setProperty('--'+k,`url(${u})`);v('frame',up2(frameArt()));v('talk',up2(frameArt({s:9})));v('btn0',up2(plankArt(0)));v('btn1',up2(plankArt(1)));v('btn2',up2(plankArt(0,'#7ab04a')));v('slot0',up2(slotArt(0)));v('slot1',up2(slotArt(1)));v('slot2',up2(slotArt(2)));v('strip0',up2(stripArt(0)));v('strip1',up2(stripArt(1)));v('strip2',up2(stripArt(2)));v('tab0',up2(tabArt(0)));v('tab1',up2(tabArt(1)));v('drum0',up2(drumArt(0)));v('drum1',up2(drumArt(1)));v('sign',up2(signArt()));v('bar',up2(barArt()));v('green',up2(fillArt('#7ab83a')));v('red',up2(fillArt('#d8402e')));v('gold',up2(fillArt('#e8a83a')));
- {const p=P(64,64);for(let y=0;y<64;y++)for(let x=0;x<64;x++)p.set(x,y,paperP(x,y,3));v('paper',up2(p))}
- {const p=P(64,16);for(let y=0;y<16;y++)for(let x=0;x<64;x++)p.set(x,y,y===0?UW[5]:y===15?UW[0]:y===14?UW[1]:grainW(x,y,81,1));v('beam',up2(p))}
- {const p=P(9,8);p.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#e0405a').set(2,2,'#ffb0b8');p.outline(.6);const q=P(9,8);q.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#c8ae80');v('heart1',up2(p));v('heart0',up2(q))}
- {const p=P(12,16);p.rect(3,1,2,14,UW[1]).poly([[5,1],[11,3],[5,7]],'#d8323a');p.outline(.6);const q=P(12,16);q.rect(3,1,2,14,UP[0]).poly([[5,1],[11,3],[5,7]],UP[1]);v('pin1',up2(p));v('pin0',up2(q))}
+function dressUp(){const v=(k,make)=>document.documentElement.style.setProperty('--'+k,`url(${Pics.file(k,make)})`);v('frame',()=>up2(frameArt()));v('talk',()=>up2(frameArt({s:9})));v('btn0',()=>up2(plankArt(0)));v('btn1',()=>up2(plankArt(1)));v('btn2',()=>up2(plankArt(0,'#7ab04a')));v('slot0',()=>up2(slotArt(0)));v('slot1',()=>up2(slotArt(1)));v('slot2',()=>up2(slotArt(2)));v('strip0',()=>up2(stripArt(0)));v('strip1',()=>up2(stripArt(1)));v('strip2',()=>up2(stripArt(2)));v('tab0',()=>up2(tabArt(0)));v('tab1',()=>up2(tabArt(1)));v('drum0',()=>up2(drumArt(0)));v('drum1',()=>up2(drumArt(1)));v('sign',()=>up2(signArt()));v('bar',()=>up2(barArt()));v('green',()=>up2(fillArt('#7ab83a')));v('red',()=>up2(fillArt('#d8402e')));v('gold',()=>up2(fillArt('#e8a83a')));
+ {const p=P(64,64);for(let y=0;y<64;y++)for(let x=0;x<64;x++)p.set(x,y,paperP(x,y,3));v('paper',()=>up2(p))}
+ {const p=P(64,16);for(let y=0;y<16;y++)for(let x=0;x<64;x++)p.set(x,y,y===0?UW[5]:y===15?UW[0]:y===14?UW[1]:grainW(x,y,81,1));v('beam',()=>up2(p))}
+ {const p=P(9,8);p.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#e0405a').set(2,2,'#ffb0b8');p.outline(.6);const q=P(9,8);q.poly([[0,2],[2,0],[4,1],[6,0],[8,2],[8,4],[4,8],[0,4]],'#c8ae80');v('heart1',()=>up2(p));v('heart0',()=>up2(q))}
+ {const p=P(12,16);p.rect(3,1,2,14,UW[1]).poly([[5,1],[11,3],[5,7]],'#d8323a');p.outline(.6);const q=P(12,16);q.rect(3,1,2,14,UP[0]).poly([[5,1],[11,3],[5,7]],UP[1]);v('pin1',()=>up2(p));v('pin0',()=>up2(q))}
  $('#bag').innerHTML=`<img src="${signURL('canta')}" alt="">`;$('#menu').innerHTML=`<img src="${signURL('defter')}" alt="">`;$('#ride').innerHTML=`<img src="${signURL('esek')}" alt="">`;$('#panel .x').innerHTML=`<img src="${signURL('carpi')}" alt="">`;$('#en').insertAdjacentHTML('beforeend',`<img class=cap src="${signURL('yaprak')}">`);$('#hp').insertAdjacentHTML('beforeend',`<img class=cap src="${signURL('kalp')}">`);$('#track').insertAdjacentHTML('afterbegin',signI('tomar'));
- const logo=()=>{$('#title h1').innerHTML=`<img src="${up2(logoArt(),4)}" alt="Söğütlü">`};if(document.fonts&&document.fonts.load)document.fonts.load('30px Sogut','Söğütlü').then(logo,logo);else logo()}
+ const logo=()=>{$('#title h1').innerHTML=`<img src="${Pics.file('logo',()=>up2(logoArt(),4))}" alt="Söğütlü">`};if(document.fonts&&document.fonts.load)document.fonts.load('30px Sogut','Söğütlü').then(logo,logo);else logo()}
 const TABI={bag:'canta',craft:'cekic',log:'tomar',folk:'yuz',map:'harita',book:'defter',set:'carkk'};

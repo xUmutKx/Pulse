@@ -131,7 +131,7 @@ function icon(id){return made('i'+id,()=>{const it=item(id),p=P(16,16),[s,c1,c2]
   const k=Math.min(1,16/Math.max(o.w,o.h));x.drawImage(o.cv,(16-o.w*k)/2,16-o.h*k,o.w*k,o.h*k);return cv}
  (ICON_[s]||ICON_.stone)(p,ramp5(c1),ramp5(c2||c1));p.outline(.6);return p.cv()})}
 function glyph(s,col){return made('g'+s+col,()=>{const p=P(16,16);(ICON_[s])(p,ramp5(col));p.outline(.6);return p.cv()})}
-function iconURL(id){return made('u'+id,()=>icon(id).toDataURL())}
+function iconURL(id){return made('u'+id,()=>(Pics.set('u-'+id,icon(id)),Pics.of('u-'+id)))}
 
 /* farm animals, side view looking right; f = 0..1 step */
 function animArt(k,f,sheared){return made('a'+k+f+(sheared?1:0),()=>{const big=k==='inek'||k==='keci'||k==='koyun',p=P(big?30:18,big?24:18),leg=(x,y,h,c)=>p.rect(x,y,2,h,c);
