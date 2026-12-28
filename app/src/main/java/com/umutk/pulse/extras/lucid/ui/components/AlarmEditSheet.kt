@@ -171,7 +171,7 @@ fun AlarmEditSheet(
     val displayedSoundTitle = when {
         soundUri.isNotBlank() -> soundTitle.ifBlank { defaultRingtoneLabel }
         defaultSoundTitle == "System default" -> defaultRingtoneLabel
-        else -> "Default \u00B7 $defaultSoundTitle"
+        else -> "$defaultRingtoneLabel \u00B7 $defaultSoundTitle"
     }
     val alarmVibrationPolicy by settingsDataStore.alarmVibrationPolicyFlow.collectAsState(
         initial = AlarmVibrationPolicy.PER_ALARM

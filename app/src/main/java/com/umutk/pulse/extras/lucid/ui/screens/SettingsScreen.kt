@@ -124,6 +124,32 @@ import kotlin.math.roundToInt
 import com.umutk.pulse.extras.lucid.util.ls
 
 @Composable
+private fun AccentColor.localizedLabel(): String = lt(label, when (this) {
+    AccentColor.DEFAULT -> "Mor"
+    AccentColor.SUNSET -> "Gün batımı"
+    AccentColor.PINK -> "Gül pembesi"
+    AccentColor.TURQUOISE -> "Turkuaz"
+    AccentColor.CYAN -> "Gök mavisi"
+    AccentColor.MINT -> "Nane yeşili"
+    AccentColor.PURPLE -> "Parlak mor"
+    AccentColor.BLUE -> "Kobalt mavisi"
+    AccentColor.AMBER -> "Kehribar"
+    AccentColor.CORAL -> "Mercan"
+    AccentColor.EMERALD -> "Zümrüt"
+    AccentColor.LAVENDER -> "Lavanta"
+    AccentColor.CRIMSON -> "Koyu kırmızı"
+    AccentColor.SILVER -> "Gümüş"
+    AccentColor.CHAMPAGNE -> "Şampanya"
+    AccentColor.RADIANT_ROSE -> "Canlı gül"
+    AccentColor.ELECTRIC_VIOLET -> "Menekşe"
+    AccentColor.AURORA_TEAL -> "Deniz yeşili"
+    AccentColor.SAPPHIRE -> "Safir"
+    AccentColor.NEON_LIME -> "Neon yeşil"
+    AccentColor.HOT_MAGENTA -> "Fuşya"
+    AccentColor.CUSTOM -> "Özel"
+})
+
+@Composable
 private fun ThemeMode.localizedLabel(): String = when (this) {
     ThemeMode.SYSTEM -> ls(R.string.lucid_theme_system)
     ThemeMode.LIGHT -> ls(R.string.lucid_theme_light)
@@ -632,7 +658,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (currentAccent == AccentColor.CUSTOM) ls(R.string.lucid_sort_custom) else currentAccent.label,
+                                        text = if (currentAccent == AccentColor.CUSTOM) ls(R.string.lucid_sort_custom) else currentAccent.localizedLabel(),
                                         fontSize = 13.sp,
                                         color = accentColor
                                     )
@@ -1289,7 +1315,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = defaultAlarmRingtoneTitle,
+                                    text = if (defaultAlarmRingtoneTitle == "System default") ls(R.string.lucid_default_ringtone) else defaultAlarmRingtoneTitle,
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1,
@@ -1594,7 +1620,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = timerRingtoneTitle,
+                                    text = if (timerRingtoneTitle == "Default Timer Sound") lt("Default timer sound", "Varsayılan zamanlayıcı sesi") else timerRingtoneTitle,
                                     fontSize = 13.sp,
                                     color = accentColor,
                                     maxLines = 1,
