@@ -2,7 +2,7 @@
 // climbs, halls, doors, gifts, home and daybreak
 const COST={kormos:1,archer:1,beetle:.6,albiz:1.2,thrall:2.6,frog:1.2,drowned:1.6,leech:.6,flower:1.3,wolf:1.4,reaper:1.8,hawk:1,balbal:2.6,cen:2,ox:3.2,guard:2.3,nailer:1.7,hand:1.5,mirror:3.2};
 function fadeThen(fn,col){if(G.fadeCb)return;G.fadeCb=fn;G.fadeTo=1;G.fadeCol=col||[.03,0,.06]}
-function clearWorld(){G.foes.length=G.shots.length=G.haz.length=G.parts.length=G.orbs.length=G.npcs.length=G.jars.length=G.bolts.length=0;G.spots=[];G.waves=[];G.use=null;G.red=0;if(G.room){G.room.free_();G.room=null}}
+function clearWorld(){G.pet=null;G.foes.length=G.shots.length=G.haz.length=G.parts.length=G.orbs.length=G.npcs.length=G.jars.length=G.bolts.length=0;G.spots=[];G.waves=[];G.use=null;G.red=0;if(G.room){G.room.free_();G.room=null}}
 function placePlayer(x,z,yaw){const p=G.p;p.x=x;p.z=z;p.y=0;p.yaw=yaw;p.act=null;p.buf=null;p.dashT=0;p.iv=.35;p.A.a.sp=[0,0,0,0];p.A.a.sv=[0,0,0,0];Cam.tx=x*.6;Cam.tz=z*.6}
 let JAR=null;
 function jarMesh(){if(JAR)return JAR;const m=new Mesh();m.tube([{p:[0,0,0],rx:.2},{p:[0,.22,0],rx:.33},{p:[0,.5,0],rx:.3},{p:[0,.66,0],rx:.14},{p:[0,.74,0],rx:.2}],{n:10,c:hex('#b86a3a')});m.tube([{p:[0,.3,0],rx:.345},{p:[0,.38,0],rx:.34}],{n:10,c:hex('#e8d0a0'),cap:false});return JAR=m.bake()}
@@ -20,50 +20,61 @@ function doorChoices(reg,depth){if(depth>=3)return[{d:'crown',type:reg===3?'gate
  const gods=GKEYS.slice().sort(()=>Math.random()-.5);
  pool.push({d:gods[0],type:'fight',w:5},{d:gods[1],type:'fight',w:4},{d:'bowl',type:'fight',w:1.4},{d:'coin',type:'fight',w:1.2},{d:'night',type:'fight',w:1.7},{d:'nail',type:'fight',w:.9},{d:'key',type:'fight',w:.6},{d:'bead',type:'fight',w:.8},{d:'skull',type:'elite',w:1.3});
  if(owned>=2)pool.push({d:'up',type:'fight',w:1.6});
+ if(carveLeft().length&&(r.hams||[]).length<2+(reg>1))pool.push({d:'hammer',type:'fight',w:1.5});
+ if(!r.curse&&!r.flags['chaos'+reg]&&(reg>0||depth>0))pool.push({d:'chaos',type:'npc',w:1});
+ if(depth===2&&!r.flags['champ'+reg])pool.push({d:'crown',type:'champ',w:2.4});
  if(!r.flags['shop'+reg]&&r.coin>=50)pool.push({d:'shop',type:'shop',w:depth===2?5:1.6});
  if(!r.flags['spring'+reg]&&G.p.hp<G.p.max*.75)pool.push({d:'spring',type:'spring',w:1.6});
  if(!r.flags['talk'+reg])pool.push({d:'talk',type:'npc',w:.9});
- const n=Math.random()<.35?3:2,out=[];while(out.length<n&&pool.length){let t_=pool.reduce((a,o)=>a+o.w,0)*Math.random(),i=0;while((t_-=pool[i].w)>0)i++;const o=pool.splice(i,1)[0];if(out.some(q=>q.type!=='fight'&&q.type===o.type))continue;out.push({d:o.d,type:o.type})}
+ const n=Math.random()<.35?3:2,out=[];while(out.length<n&&pool.length){let t_=pool.reduce((a,o)=>a+o.w,0)*Math.random(),i=0;while((t_-=pool[i].w)>0)i++;const o=pool.splice(i,1)[0];if(out.some(q=>q.type!=='fight'&&(q.type===o.type||q.d===o.d)))continue;out.push({d:o.d,type:o.type})}
  if(!out.some(o=>o.type==='fight'||o.type==='elite'))out[0]={d:gods[0],type:'fight'};return out}
 
 function enterHall(cur){clearWorld();const r=G.run;r.cur=cur;r.reg=cur.reg;r.depth=cur.depth;
  if(!cur.seed)cur.seed=1+flr(Math.random()*1e9);
  const boss=cur.type==='boss'||cur.type==='gate';
- if(cur.type==='shop')r.flags['shop'+cur.reg]=1;else if(cur.type==='spring')r.flags['spring'+cur.reg]=1;else if(cur.type==='npc')r.flags['talk'+cur.reg]=1;
+ if(cur.type==='shop')r.flags['shop'+cur.reg]=1;else if(cur.type==='spring')r.flags['spring'+cur.reg]=1;else if(cur.type==='champ')r.flags['champ'+cur.reg]=1;else if(cur.type==='npc')r.flags[(cur.reward==='chaos'?'chaos':'talk')+cur.reg]=1;
  if(!cur.doors)cur.doors=cur.type==='gate'?[]:cur.type==='boss'?[{d:'door',type:'fight',next:1}]:doorChoices(cur.reg,cur.depth);
- if(cur.type==='npc'&&!cur.who)cur.who=Math.random()<.5&&SV.wins>=1?'N':'M';
- G.room=new Room(cur.reg,cur.type,cur.seed,cur.doors);G.mode='room';G.cleared=false;Snd.key=cur.reg;Snd.heat=0;
+ if(cur.type==='npc'&&!cur.who)cur.who=cur.reward==='chaos'?'K':Math.random()<.5&&SV.wins>=1?'N':'M';
+ G.room=new Room(cur.reg,cur.type==='champ'?'elite':cur.type,cur.seed,cur.doors);G.champ=null;G.trapT=4;G.hurtHall=false;G.mode='room';G.cleared=false;Snd.key=cur.reg;Snd.heat=0;
  const R=G.room;placePlayer(R.hx*.5,R.hz*.5,PI*1.25);
  for(const[x,z,s]of R.jars){const b=new Float32Array(IDB);b[3]=x;b[11]=z;const ob={x,z,r:.34,low:true};R.obs.push(ob);G.jars.push({x,z,ob,item:{m:jarMesh(),bones:b,ol:.0013,y:0}})}
  for(const v of R.vents)v.t=2+Math.random()*3;
+ calcMods();mkPet();
  if(M.shieldRoom)addShield(M.shieldRoom);if(M.duo_nest)addShield(30);if(M.regenRoom&&!cur.taken)heal(M.regenRoom,true);
+ if(cur.done&&cur.type==='gate'){goDawn();return}
  if(cur.done){G.cleared=true}
  else if(boss){const i=cur.reg;Snd.heat=1;G.busy=true;const bs=mkBoss(i);G.boss={i,list:bs,max:bs.reduce((a,f)=>a+f.max,0)};const B0=BOSSES[i],key=B0.k;const seen=SV.seen[key]||0;SV.seen[key]=seen+1;const set=LORD[key].in,lines=set[seen<set.length?seen:flr(Math.random()*set.length)];
    G.waveT=1;UI.banner(L(B0.n));setTimeout(()=>{if(G.room!==R)return;UI.dialog(lines.map(l=>lordLine(key,l)),()=>{G.busy=false})},seen?500:900)}
  else if(cur.type==='fight'||cur.type==='elite'){Snd.heat=1;planWaves(cur);G.waveT=.6}
+ else if(cur.type==='champ'){Snd.heat=1;const q=R.spot(1.2,G.p,5),k=pick(REGFOES[cur.reg].filter(k=>COST[k]>=1.4&&!['hand','flower','brood','mender','bellows'].includes(k)));G.champ=mkFoe(k,q[0],q[1],{elite:1,champ:1,delay:1.4});G.waves=[];UI.banner(L(CHAMPS[cur.reg]));Snd.play('roar')}
  else{G.cleared=true;cur.done=true;
    if(cur.type==='shop'){npc('magpie',-.4,-2.8,PI/4);G.spots.push({x:-.8,z:-.8,r:2.4,icon:'shop',label:t('Wares','Tezgâh'),fn:()=>UI.shop()})}
    if(cur.type==='spring'){G.spots.push({x:-1.2,z:-1.2,r:2.4,icon:'spring',label:t('Drink','İç'),fn:()=>{if(cur.taken)return;cur.taken=1;heal(G.p.max*.45);ringFx(-1.2,-1.2,2.4,[.4,1,.9],.7);G.spots.length=0;saveRun()},used:()=>cur.taken})}
-   if(cur.type==='npc'){const who=cur.who;npc(who==='N'?'nine':'magpie',-1,-1.4,PI/4);G.spots.push({x:-1,z:-1.4,r:2,icon:'talk',label:t('Talk','Konuş'),fn:()=>roadTalk(who,cur),used:()=>cur.taken})}}
+   if(cur.type==='npc'&&cur.who==='K'){G.spots.push({x:0,z:0,r:2.2,icon:'chaos',rune:1,label:t('Listen','Dinle'),fn:()=>{if(cur.taken)return;G.busy=true;bargain(cur,()=>{cur.taken=1;G.busy=false;G.spots.length=0;saveRun()})},used:()=>cur.taken})}
+   else if(cur.type==='npc'){const who=cur.who;npc(who==='N'?'nine':'magpie',-1,-1.4,PI/4);G.spots.push({x:-1,z:-1.4,r:2,icon:'talk',label:t('Talk','Konuş'),fn:()=>roadTalk(who,cur),used:()=>cur.taken})}}
  UI.hud();saveRun()}
 const lordLine=(key,l)=>{const X=key==='serp'?{X:['Abra','Abra','#5ae0a8'],Y:['Yutpa','Yutpa','#5ac8e0']}:{X:[BOSSES.find(b=>b.k===key).n[0],BOSSES.find(b=>b.k===key).n[1],'#ff5a4a']};return X[l[0]]?{n:[X[l[0]][0],X[l[0]][1]],c:X[l[0]][2],s:[l[1],l[2]]}:l};
 
 function planWaves(cur){const reg=cur.reg,depth=cur.depth,pool=REGFOES[reg];G.waves=[];
  if(cur.first){G.waves=[['kormos','kormos','kormos'],['kormos','kormos','archer','beetle']];return}
- const n=2+(depth>=2&&reg>0?1:0),budget=3.2+depth*.8+reg*1.1+G.run.heat*.5;
+ const n=2+(depth>=2&&reg>0?1:0)+(cursed('horde')?1:0),budget=3.2+depth*.8+reg*1.1+G.run.heat*.5;
  for(let w=0;w<n;w++){const list=[];let b=budget*(w===0?.85:1),guard=0;while(b>.4&&list.length<9&&guard++<40){const k=pick(pool);if(COST[k]>b+.6)continue;if((k==='flower'||k==='hand'||k==='ox'||k==='mirror'||k==='balbal')&&list.filter(q=>q===k).length>=(k==='flower'||k==='hand'?2:1))continue;if(depth===0&&(k==='thrall'||k==='ox'||k==='mirror'||k==='balbal'))continue;list.push(k);b-=COST[k]}G.waves.push(list)}
  if(cur.type==='elite'){const big=pool.filter(k=>COST[k]>=1.6&&k!=='hand');G.waves=[G.waves[0],['*'+pick(big.length?big:pool),pick(pool),pick(pool)]]}}
 function spawnWave(list){const p=G.p;for(let i=0;i<list.length;i++){let k=list[i],elite=false;if(k[0]==='*'){k=k.slice(1);elite=true}const q=G.room.spot(FOES[k].r+.3,p,4.2);mkFoe(k,q[0],q[1],{elite,delay:.85+i*.08})}}
 
 function updateRoom(dt){const R=G.room,cur=G.run.cur,p=G.p;G.run.time+=dt;
  if(!G.cleared){
+  trapTick(dt);
   for(const v of R.vents){v.t-=dt;if(v.t<=0){v.t=4.5+Math.random()*2;const col=cur.reg===0?[1,.5,.15]:cur.reg===1?[.6,1,.3]:cur.reg===2?[1,.9,.4]:[.5,.6,1];addHaz({shape:'disc',x:v.x,z:v.z,r:1.3,wind:1.15,dmg:9+cur.reg*2,col,keep:true,fire:h=>burst(h.x,.2,h.z,14,col,S.flame,6,.3)})}}
-  if(cur.type==='fight'||cur.type==='elite'){const alive=G.foes.some(f=>f.alive);if(!alive){G.waveT-=dt;if(G.waveT<=0){if(G.waves.length){spawnWave(G.waves.shift());G.waveT=.5}else clearedHall()}}}
+  if(cur.type==='champ'){if(!G.foes.some(f=>f.alive)){G.champ=null;clearedHall()}}
+  else if(cur.type==='fight'||cur.type==='elite'){const alive=G.foes.some(f=>f.alive);if(!alive){G.waveT-=dt;if(G.waveT<=0){if(G.waves.length){spawnWave(G.waves.shift());G.waveT=.5}else clearedHall()}}}
   else if(G.boss&&!G.foes.some(f=>f.alive&&f.boss)&&!p.dead){for(const f of G.foes)if(f.alive)killFoe(f,0);G.haz=G.haz.filter(h=>h.side==='heal');G.shots.length=0;clearedHall()}}
  // walking through a door
  if(G.cleared&&!G.busy&&!p.dead)for(const s of R.slots){if(!s.d)continue;const dx=p.x-s.x,dz=p.z-s.z;if(hyp(dx,dz)<1.15){const d=s.d;G.busy=true;Snd.play('door');fadeThen(()=>{G.busy=false;if(d.next)enterHall({type:'fight',reward:pick(GKEYS),reg:cur.reg+1,depth:0});else enterHall({type:d.type,reward:d.d,reg:cur.reg,depth:cur.depth+1})});break}}}
 
-function clearedHall(){const cur=G.run.cur,p=G.p;G.cleared=true;cur.done=true;Snd.heat=0;Snd.play('gift');for(const f of G.foes)if(f.alive)f.alive=false;
+function clearedHall(){const cur=G.run.cur,p=G.p;G.cleared=true;cur.done=true;if(!G.hurtHall)tally('clean');curseStep();
+ if(cur.type==='boss'||cur.type==='gate'){const k=BOSSES[cur.reg].k;SV.seen['fell_'+k]=(SV.seen['fell_'+k]||0)+1;tally('lord_'+p.w);if(cur.type==='gate'&&G.run.heat>=3)tally('oath3')}
+ if(cur.type==='champ'){SV.nail+=1;G.run.coin+=50;cur.reward='skull'}Snd.heat=0;Snd.play('gift');for(const f of G.foes)if(f.alive)f.alive=false;
  G.haz=G.haz.filter(h=>h.side==='heal');G.shots=G.shots.filter(s=>s.side==='p');
  if(cur.type==='boss'||cur.type==='gate'){const B0=BOSSES[cur.reg],o=LORD[B0.k].out;SV.night+=6+cur.reg*3;SV.bead+=1;SV.nail+=1;if(cur.reg>=1)SV.key+=1;G.run.coin+=60;
   if(mir('heal'))heal(p.max*.15*mir('heal'));store();G.busy=true;const boss=G.boss;G.boss=null;
@@ -82,7 +93,7 @@ function giftChoices(god,bonus=0){const r=G.run,have=r.boons,slotOf={};for(const
   const cur=slotOf[b.s];if(cur&&BOON[cur].g===god)continue;pool.push({b,w:cur?.7:2.6})}
  const out=[];while(out.length<3&&pool.length){let x=pool.reduce((a,o)=>a+o.w,0)*Math.random(),i=0;while((x-=pool[i].w)>0)i++;const b=pool.splice(i,1)[0].b,old=slotOf[b.s];out.push({b,rar:b.s==='duo'||b.s==='leg'?0:rollRar(bonus),old:old||null})}
  return out}
-function addBoon(c){const r=G.run;if(c.old)delete r.boons[c.old];r.boons[c.b.id]={lv:1,rar:c.rar};const before=G.p.max;calcMods();if(c.b.k==='maxHp')G.p.hp+=G.p.max-before;if(c.b.k==='dashN')G.p.dashes=maxDash();if(c.b.k==='castN')G.p.casts=maxCast();Snd.play('gift');ringFx(G.p.x,G.p.z,2,GODS[c.b.g].c,.6)}
+function addBoon(c){const r=G.run;if(c.b.s==='duo')tally('duo');if(c.b.s==='leg')tally('leg');if(c.old)delete r.boons[c.old];r.boons[c.b.id]={lv:1,rar:c.rar};const before=G.p.max;calcMods();if(c.b.k==='maxHp')G.p.hp+=G.p.max-before;if(c.b.k==='dashN')G.p.dashes=maxDash();if(c.b.k==='castN')G.p.casts=maxCast();Snd.play('gift');ringFx(G.p.x,G.p.z,2,GODS[c.b.g].c,.6);check()}
 function offerGift(god,done,bonus=0){UI.boons(god,giftChoices(god,bonus),c=>{addBoon(c);done()},()=>giftChoices(god,bonus))}
 const upList=()=>Object.keys(G.run.boons).filter(id=>BOON[id].s!=='duo'&&BOON[id].s!=='leg'&&G.run.boons[id].lv<3&&BOON[id].k!=='revive').sort(()=>Math.random()-.5).slice(0,3);
 
@@ -92,6 +103,7 @@ function takeReward(cur){const k=cur.reward,p=G.p,done=()=>{cur.taken=1;G.spots=
  if(GODS[k])offerGift(k,done);
  else if(k==='skull')offerGift(pick(GKEYS),done,1);
  else if(k==='up'){const l=upList();if(l.length)UI.upgrade(l,id=>{G.run.boons[id].lv++;calcMods();Snd.play('gift');done()});else meta('night',3,'night')}
+ else if(k==='hammer'){if(carveLeft().length)carveMenu(done);else meta('nail',2,'nail')}
  else if(k==='bowl'){G.run.extraHp+=25;calcMods();heal(25);UI.toast(`${svg('bowl')} +25`);done()}
  else if(k==='coin'){const n=Math.round(80*(1+pct('coinUp')));G.run.coin+=n;UI.toast(`${svg('coin')} +${n}`);Snd.play('coin');done()}
  else if(k==='night')meta('night',3+cur.reg,'night');else if(k==='nail')meta('nail',1+(cur.reg>1),'nail');else if(k==='key')meta('key',1,'key');else if(k==='bead')meta('bead',1,'bead');else done()}
@@ -102,7 +114,7 @@ function roadTalk(who,cur){if(cur.taken)return;G.busy=true;const list=TALK[who],
 
 // ---------------- home
 function npc(model,x,z,yaw,wp){const a=mkActor(model,wp);const o={model,x,z,yaw,base:yaw,A:a,seed:rnd(9)};G.npcs.push(o);if(G.room)G.room.obs.push({x,z,r:.45,low:true});return o}
-function goHome(died){const killer=G.killer;clearWorld();G.boss=null;if(died){SV.deaths++;SV.best=max(SV.best,G.run?G.run.reg*5+G.run.depth+1:0)}const wasRun=!!G.run;G.run=null;SV.run=null;store();
+function goHome(died){const killer=G.killer;clearWorld();G.boss=null;if(died){SV.deaths++;SV.best=max(SV.best,G.run?G.run.reg*5+G.run.depth+1:0)}const wasRun=!!G.run;G.run=null;SV.run=null;G.champ=null;store();
  G.room=new Room(4,'home',5,[{d:'door'}]);G.mode='home';G.cleared=true;G.busy=false;Snd.key=4;Snd.heat=0;
  if(!G.p)G.p=mkPlayer();else G.p=mkPlayer();calcMods();G.p.max=G.p.hp=maxHp();
  placePlayer(.2,1.2,died||wasRun?0:PI*1.25);G.visit={};
@@ -114,8 +126,9 @@ function goHome(died){const killer=G.killer;clearWorld();G.boss=null;if(died){SV
   {x:-4.2,z:-1.2,r:1.5,icon:'up',label:t('Anvil','Örs'),fn:()=>UI.anvil()},
   {x:-2.2,z:-6.6,r:1.6,icon:WEAPONS[SV.weapon].icon,label:t('Weapons','Silahlar'),fn:()=>UI.rack()},
   {x:5,z:-5.4,r:1.4,icon:'book',label:t('Ledger','Defter'),fn:()=>UI.ledger()},
-  {x:6.2,z:3.4,r:1.6,icon:'room',label:t('Your corner','Köşen'),fn:()=>UI.decor()});
- const door=G.room.slots[0];G.spots.push({x:door.x,z:door.z+.8,r:1.3,icon:'door',label:t('Climb','Tırman'),door:1,fn:()=>{G.busy=true;Snd.play('door');fadeThen(()=>{G.busy=false;G.p=null;newRun()})}});
+  {x:6.2,z:3.4,r:1.6,icon:'room',label:t('Your corner','Köşen'),fn:()=>UI.decor()},
+  {x:-1.8,z:4.6,r:1.4,icon:'paw',label:t('Companions','Yoldaşlar'),fn:()=>petMenu()});
+ mkPet();const door=G.room.slots[0];G.spots.push({x:door.x,z:door.z+.8,r:1.3,icon:'door',label:t('Climb','Tırman'),door:1,fn:()=>{G.busy=true;Snd.play('door');fadeThen(()=>{G.busy=false;G.p=null;newRun()})}});
  UI.hud();
  if(died){const set=FELL[killer]&&Math.random()<.7?FELL[killer]:FELL.any;G.busy=true;setTimeout(()=>UI.dialog([pick(set)],()=>{G.busy=false}),600)}
  G.killer=null}
@@ -131,7 +144,7 @@ const IDLE={E:[['E','Go, if you are going.','Gideceksen git.'],['E','The door do
 // ---------------- daybreak
 function goDawn(){const r=G.run;clearWorld();G.room=new Room(5,'dawn',11,[]);G.mode='dawn';G.cleared=true;G.busy=false;Snd.key=5;Snd.heat=0;G.run=r;calcMods();G.p.dead=0;placePlayer(4.6,4.2,PI*1.25);
  const i=SV.wins;if(i>=2)npc(i>=6&&i!==8?'mirror':'nine',-1,-.9,PI/4);if(i===9){npc('erlik',-.2,1.8,2.2);npc('tepe',2.2,-.8,-.5,'ladle')}
- G.spots.push({x:.4,z:.2,r:2.3,auto:1,icon:'spring',label:t('Sit','Otur'),fn:()=>{G.spots.length=0;G.busy=true;const lines=i<DAWN.length?DAWN[i]:pick(DAWNAFTER);UI.dialog(lines,()=>{fadeThen(()=>{const run=G.run;SV.wins++;SV.night+=12;SV.bead+=2;SV.key+=1;SV.run=null;store();G.run=run;UI.summary(run,()=>{G.run=run;goHome(false)})},[.02,0,.05])},true)}});UI.hud()}
+ G.spots.push({x:.4,z:.2,r:2.3,auto:1,icon:'spring',label:t('Sit','Otur'),fn:()=>{G.spots.length=0;G.busy=true;const lines=i<DAWN.length?DAWN[i]:pick(DAWNAFTER);UI.dialog(lines,()=>{fadeThen(()=>{const run=G.run;SV.wins++;SV.night+=12;SV.bead+=2;SV.key+=1;SV.run=null;store();G.run=run;UI.summary(run,()=>{G.run=run;goHome(false)})},[.02,0,.05])},true)}});mkPet();UI.hud()}
 function updateDawn(){if(Math.random()<.18)part({x:G.p.x+rnd(-9,9),y:7,z:G.p.z+rnd(-9,9),vy:-rnd(.5,1.1),vx:rnd(-.3,.3),life:7,s:rnd(.04,.09),spr:S.glow,col:[1,.95,.9]})}
 
 function homeDecor(R,P,C){const d=SV.decor,z0=-R.hz,x0=-R.hx,H_=hex;

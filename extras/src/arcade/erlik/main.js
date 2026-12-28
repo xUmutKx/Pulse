@@ -38,7 +38,7 @@ function step(dt){G.time+=dt;const p=G.p,talking=!!UI.talk;
   // the use button, or a blow that means "use" when nothing is left to fight
   G.use=null;if(!G.busy&&!p.dead){let bd=1e9;for(const s of G.spots){if(s.used&&s.used())continue;const d=hyp(p.x-s.x,p.z-s.z);if(d<s.r&&d<bd){bd=d;G.use=s}}}
   if(G.use){const s=G.use;if(s.auto){s.fn();G.use=null}else if(In.use||In.atkP&&(G.mode!=='room'||G.cleared)){In.atkP=In.atk=false;In.use=false;s.fn();G.use=null}}
-  if(!UI.modal&&!UI.talk){updatePlayer(dt);for(let i=G.foes.length-1;i>=0;i--){const f=G.foes[i];if(!f)continue;updateFoe(f,dt)}updateHaz(dt);updateShots(dt);updateOrbs(dt);
+  if(!UI.modal&&!UI.talk){updatePlayer(dt);for(let i=G.foes.length-1;i>=0;i--){const f=G.foes[i];if(!f)continue;updateFoe(f,dt)}updateHaz(dt);updateShots(dt);updateOrbs(dt);updatePet(dt);
    if(G.mode==='room'&&G.run)updateRoom(dt);else if(G.mode==='dawn')updateDawn()}}
  else if(p&&G.mode!=='boot'){const A=p.A.a;poseHuman(A,{t:G.time,run:0,phase:0,style:WEAPONS[p.w].style,seed:1},dt);A.solve(p.x,0,p.z,p.yaw,1);for(const it of p.A.it)it.tint=null}
  In.atkP=In.spec=In.cast=In.dash=In.nara=In.use=false;
@@ -84,14 +84,14 @@ function drawThings(){const R=G.room,p=G.p,T=G.time;
   if(p.shield>0)Fx.spr(S.ring,p.x,1,p.z,.95,[1,.9,.55],.55,true);
   for(let i=0;i<p.casts;i++){const a=T*2+i/maxCast()*TAU;Fx.spr(S.glow,p.x+sin(a)*.62,.75,p.z+cos(a)*.62,.14,SL.cast?GODS[SL.cast.god].c:[.6,1,.95],.9,true)}
   if(p.act&&p.act.type==='atk'&&p.act.c.kind==='shot'&&p.act.charge>0){const l=2+p.act.charge*3;Fx.gnd(S.lane,p.x+sin(p.yaw)*l/2,p.z+cos(p.yaw)*l/2,l/2,[1,.9,.6],.25+p.act.charge*.4,false,p.yaw-PI/2,.14)}}
- for(const f of G.foes){if(!f.alive||f.state==='spawn'||f.hidden||f.boss)continue;if(f.hp<f.max||f.elite)fxBar(f.x,(f.k==='hawk'?2.4:f.k==='leech'?.9:f.k==='beetle'?1:2.15)*f.sc,f.z,f.elite?.6:.42,clamp(f.hp/f.max),f.st.charm>0?[1,.4,.8]:f.elite?[1,.75,.2]:[.95,.16,.22]);if(f.st.mark>0)Fx.spr(S.drop,f.x,2.5*f.sc,f.z,.16,[1,.4,.75],1,false,PI);if(f.st.weak>0)Fx.spr(S.wave,f.x,2.35*f.sc,f.z,.2,[.8,.6,1],.8,false,-PI/2)}
+ for(const f of G.foes){if(!f.alive||f.state==='spawn'||f.hidden||f.boss)continue;if(f.hp<f.max||f.elite)fxBar(f.x,(f.k==='hawk'?2.4:f.k==='leech'?.9:f.k==='beetle'?1:2.15)*f.sc,f.z,f.elite?.6:.42,clamp(f.hp/f.max),f.st.charm>0?[1,.4,.8]:f.elite?[1,.75,.2]:[.95,.16,.22]);if(f.st.mark>0)Fx.spr(S.drop,f.x,2.5*f.sc,f.z,.16,[1,.4,.75],1,false,PI);if(f.aff)f.aff.forEach((k,i)=>Fx.spr(S.star,f.x+Cam.r[0]*(i-(f.aff.length-1)/2)*.36,2.55*f.sc,f.z+Cam.r[2]*(i-(f.aff.length-1)/2)*.36,.17,AFFIX[k].c,1,false,T*2));if(f.st.weak>0)Fx.spr(S.wave,f.x,2.35*f.sc,f.z,.2,[.8,.6,1],.8,false,-PI/2)}
  for(const o of G.orbs){const y=.55+sin(T*5+o.x)*.12;if(o.k==='akce')Fx.spr(S.coin,o.x,y,o.z,.2,[1,.82,.3]);else{Fx.spr(S.glow,o.x,y,o.z,.5,[.5,1,.6],.8,true);Fx.spr(S.plus,o.x,y,o.z,.2,[.8,1,.8])}}
- for(const s of G.spots){if(!s.orb)continue;const y=1.25+sin(T*2.4)*.14,c=rewardCol(G.run.cur.reward);Fx.gnd(S.rune,s.x,s.z,1.1,c,.8,true,T);Fx.spr(S.glow,s.x,y,s.z,1.3,c,.55,true);Fx.spr(ICELL[s.icon]||S.star,s.x,y,s.z,.55,c)}
+ for(const s of G.spots){if(s.rune){Fx.gnd(S.rune,s.x,s.z,1.8,[.7,.5,1],.9,true,-T*.6);Fx.spr(S.glow,s.x,1.2,s.z,1.6,[.5,.3,.9],.6,true);Fx.spr(ICELL.chaos,s.x,1.3+sin(T*2)*.15,s.z,.8,[.85,.7,1])}if(!s.orb)continue;const y=1.25+sin(T*2.4)*.14,c=rewardCol(G.run.cur.reward);Fx.gnd(S.rune,s.x,s.z,1.1,c,.8,true,T);Fx.spr(S.glow,s.x,y,s.z,1.3,c,.55,true);Fx.spr(ICELL[s.icon]||S.star,s.x,y,s.z,.55,c)}
  if(G.mode==='home'){for(const s of G.spots){if(s.npc){if(!G.visit[s.npc]){const list=TALK[s.npc],c_=list[SV.talk[s.npc]||0];if(c_&&c_.w<=SV.wins&&c_.r<=SV.runs)Fx.spr(ICELL.talk,s.x,2.75+sin(T*3+s.x)*.08,s.z,.26,[1,.85,.35])}}else if(ICELL[s.icon]!==undefined&&!s.door)Fx.spr(ICELL[s.icon],s.x,2.5+sin(T*2+s.z)*.07,s.z,.24,[1,.95,.82],.85)}}
  if(R)for(const s of R.slots){if(!s.d)continue;const x=s.x-s.n[0]*.55,z=s.z-s.n[1]*.55,d=s.d.d,c=rewardCol(d),open=G.cleared,y=2.35+(open?sin(T*3+x)*.1:0);
   if(ICELL[d]!==undefined){Fx.spr(S.disc,x,y,z,.52,[.05,0,.08],.85);Fx.spr(ICELL[d],x,y,z,.42,c,open?1:.55)}
   if(open){Fx.gnd(S.disc,x-s.n[0]*.35,z-s.n[1]*.35,1.05,c,.35+.15*sin(T*4),true);Fx.spr(S.glow,x,y,z,1,c,.35,true)}}}
-const rewardCol=d=>GODS[d]?GODS[d].c:{skull:[1,.35,.3],crown:[1,.8,.25],coin:[1,.85,.3],night:[.65,.75,1],nail:[.8,.85,.95],key:[.55,1,.8],bead:[1,.6,.85],bowl:[1,.6,.45],up:[.6,1,.55],shop:[1,.9,.6],spring:[.5,1,.95],talk:[1,.95,.85],door:[1,.95,.85]}[d]||[1,1,1];
+const rewardCol=d=>GODS[d]?GODS[d].c:{hammer:[1,.7,.4],chaos:[.75,.55,1],skull:[1,.35,.3],crown:[1,.8,.25],coin:[1,.85,.3],night:[.65,.75,1],nail:[.8,.85,.95],key:[.55,1,.8],bead:[1,.6,.85],bowl:[1,.6,.45],up:[.6,1,.55],shop:[1,.9,.6],spring:[.5,1,.95],talk:[1,.95,.85],door:[1,.95,.85]}[d]||[1,1,1];
 
 function render(){const R=G.room;if(!R)return;const p=G.p;Glx.size(quality);Glx.pal=PAL[R.reg];Glx.t=G.time;
  const port=Glx.w<Glx.h,boss=G.boss&&G.mode==='room';Cam.zoom=lerp(Cam.zoom||1,boss?(port?1.28:1.16):G.mode==='home'?(port?1.12:1.05):1,.04);
@@ -103,7 +103,7 @@ function render(){const R=G.room;if(!R)return;const p=G.p;Glx.size(quality);Glx.
  Lights.length=0;for(const l of R.lights){const k=1+.1*sin(G.time*9+l.f)+.05*sin(G.time*23+l.f*3);Lights.push({x:l.x,y:l.y,z:l.z,r:l.r*k,c:l.c})}
  if(G.bolts.length){const b=G.bolts[0];Lights.unshift({x:b.x===undefined?p.x:b.x,y:1.5,z:b.z===undefined?p.z:b.z,r:5,c:[.3,.5,.8]})}
  Glx.begin();R.draw();Glx.tile=tileTex(R.reg);
- const dyn=[];if(!UI.title_)dyn.push(...p.A.it);for(const f of G.foes)if(!f.hidden&&!(f.state==='spawn'&&f.t>.7&&!f.boss))dyn.push(...f.A.it);for(const f of G.foes)if(f.fists&&f.state!=='spawn')for(const q of f.fists)dyn.push(...q.a.it);for(const n of G.npcs)dyn.push(...n.A.it);for(const j of G.jars)dyn.push(j.item);
+ const dyn=[];if(!UI.title_)dyn.push(...p.A.it);for(const f of G.foes)if(!f.hidden&&!(f.state==='spawn'&&f.t>.7&&!f.boss))dyn.push(...f.A.it);for(const f of G.foes)if(f.fists&&f.state!=='spawn')for(const q of f.fists)dyn.push(...q.a.it);for(const n of G.npcs)dyn.push(...n.A.it);if(G.pet&&!UI.title_)dyn.push(...G.pet.A.it);for(const j of G.jars)dyn.push(j.item);
  Glx.pass([...R.items,...dyn],2);Glx.pass([...R.items,...dyn],0);Glx.pass([...R.items,...dyn],1);
  drawHaz();drawThings();drawShots();drawBolts();drawParts();Glx.fx();
  Glx.vig(max(G.red*.6,p&&G.mode==='room'&&p.hp<p.max*.25?.25+.12*sin(G.time*4):0),G.fade,G.fadeCol)}
@@ -113,7 +113,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;if(!l
  if(dt>.026&&dt<.2){if(++slow>90&&quality>.62){quality-=.13;slow=0}}else if(slow>0)slow-=.5;
  dt=min(dt,.034);pollPad();
  const stopped=UI.modal&&!UI.title_&&!G.fadeCb&&G.fade<=0;if(stopped){if(G.frameDue){G.frameDue=false;render()}return}
- if(G.fadeTo>G.fade){G.fade=min(1,G.fade+dt*3);if(G.fade>=1&&G.fadeCb){const fn=G.fadeCb;G.fadeCb=null;G.fadeTo=0;G.fade=1;fn();G.fade=1}}else if(G.fade>G.fadeTo)G.fade=max(0,G.fade-dt*2.4);
+ if(G.fadeCb){G.fade=min(1,G.fade+dt*3);if(G.fade>=1){const fn=G.fadeCb;G.fadeCb=null;G.fadeTo=0;fn();G.fade=1}}else if(G.fade>0)G.fade=max(0,G.fade-dt*2.4);
  if(G.freeze>0){G.freeze-=dt}else step(dt);
  render();if(G.mode!=='boot')UI.hud()}
 

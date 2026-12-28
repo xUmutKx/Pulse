@@ -22,6 +22,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #hpt{position:absolute;inset:0;text-align:center;font:800 12px/14px system-ui;text-shadow:0 1px 2px #000;transform:skewX(14deg)}#hpt small{opacity:.7}
 #purse{display:flex;flex-wrap:wrap;gap:10px;margin-top:5px;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;max-width:62vw}
 #purse span{display:flex;gap:3px;align-items:center}
+#curse{margin-top:4px;color:#d8b8ff;font-weight:700;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000;max-width:60vw}
+#boss small{font:600 11px system-ui;color:#ffcf6a}
 #where{position:absolute;right:calc(62px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));text-align:right;font:700 13px Georgia,serif;text-shadow:0 1px 3px #000,0 0 6px #000;max-width:36vw}
 #where b{color:#ffcf6a;margin-left:4px}
 #bPause{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;background:#12061acc;border:2px solid #fff4e2;border-radius:8px;transform:rotate(-2deg);pointer-events:auto;font-size:18px}
@@ -91,7 +93,7 @@ details{text-align:left;background:#24102c;margin:6px 0;padding:8px 10px;border-
 <div id="zone"></div>
 <div id="hud" hidden>
   <div id="bars"><div id="hp"><i id="hpf"></i><i id="shf"></i><div id="hpt"></div></div></div>
-  <div id="purse"></div><div id="where"></div>
+  <div id="purse"></div><div id="curse"></div><div id="where"></div>
   <div id="boss" hidden><span id="bossn"></span><i><u id="bossf"></u></i></div>
   <button id="bPause" aria-label="pause"></button>
 </div>
@@ -116,6 +118,7 @@ details{text-align:left;background:#24102c;margin:6px 0;padding:8px 10px;border-
 <script src="boss.js"></script>
 <script src="flow.js"></script>
 <script src="ui.js"></script>
+<script src="extra.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
