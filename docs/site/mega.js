@@ -1,4 +1,6 @@
 /* The page of the built-in games opened on one of them: ?g=voxel. The page's own list stays hidden, and leaving the game goes back to the shelf. */
+/* VoxelCraft asks this for its words, as it does in the app */
+if(!window.tr)window.tr=function(e,t){return /^tr/i.test(navigator.language||'')?t:e};
 (function(){
 var g=new URLSearchParams(location.search).get('g');if(!g)return;
 var st=document.createElement('style');st.textContent='#hubScreen{visibility:hidden!important}';document.head.appendChild(st);

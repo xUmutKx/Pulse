@@ -6,11 +6,11 @@ var T={find:['Search','Ara'],app:['The app','Uygulama'],app2:['The Pulse app','P
 var R={big:['Big games','Büyük oyunlar'],table:['Table games','Masa oyunları'],short:['Short games','Kısa oyunlar'],arcade:['Arcade','Atari salonu']};
 var N={rpg:['Role playing','Rol yapma'],act:['Action','Aksiyon'],card:['Cards','Kart'],table:['Table','Masa'],strat:['Strategy','Strateji'],puz:['Puzzle','Bulmaca'],calm:['Calm','Sakin'],race:['Racing','Yarış']};
 var t=function(p){return p[tr?1:0]},esc=function(s){return s.replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
-function cover(g){var s=g.v?(tr&&g.v[1]||g.v[0]):'';return'<span class="cv" style="--c:'+g.c+'"><img src="'+(s?'../'+s:A+'art/'+g.id+'-s.jpg')+'" alt="" loading="lazy" decoding="async">'+(s?'':'<span class="nm">'+esc(t(g.t))+'</span>')+(g.w?'<em>'+t(T.wip)+'</em>':'')+'</span>'}
+function cover(g){var s=g.v?(tr&&g.v[1]||g.v[0]):'';return'<span class="cv" style="--c:'+g.c+'">'+(s||g.s?'<img src="'+(s?'../'+s:A+'art/'+g.id+'-s.jpg')+'" alt="" loading="lazy" decoding="async">':'')+(s?'':'<span class="nm">'+esc(t(g.t))+'</span>')+(g.w?'<em>'+t(T.wip)+'</em>':'')+'</span>'}
 var F=G.filter(function(g){return g.g==='big'&&g.s}).slice(0,10);var phone=function(){return matchMedia('(max-width:760px)').matches},row='big',cur=null,sw={},film,quiet=matchMedia('(prefers-reduced-motion:reduce)').matches||(navigator.connection&&navigator.connection.saveData);
 function layer(g){var B=$('#bg');B.querySelectorAll('.on').forEach(function(e){e.classList.remove('on')});B.querySelectorAll('video').forEach(function(v){v.remove()});clearTimeout(film);
  function img(src,cls,pos){var i=B.querySelector('[data-k="'+cls+g.id+(tr?1:0)+'"]');if(!i){i=new Image();i.dataset.k=cls+g.id+(tr?1:0);i.alt='';i.className=cls;i.src=src;if(pos)i.style.objectPosition=pos;B.appendChild(i);i.offsetWidth}i.classList.add('on')}
- if(g.s)img(A+'art/'+g.id+'.jpg','',g.p);else{var c='../'+(tr&&g.v[1]||g.v[0]);img(c,'blur');img(c,'box')}
+ if(g.s)img(A+'art/'+g.id+'.jpg','',g.p);else if(g.v){var c='../'+(tr&&g.v[1]||g.v[0]);img(c,'blur');img(c,'box')}
  if(g.f&&!quiet)film=setTimeout(function(){var v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.src=A+'clips/'+g.id+'.mp4';v.style.objectPosition=g.p||'';v.onplaying=function(){v.classList.add('on')};B.appendChild(v);v.play().catch(function(){v.remove()})},500)}
 function pick(id,opt){var g=G.find(function(x){return x.id===id});if(!g)return;cur=g;opt=opt||{};row=g.g;var s=document.documentElement.style;s.setProperty('--c',g.c);s.setProperty('--c2',g.d2);
  $('#tag').textContent=t(N[g.k]);$('#title').textContent=t(g.t);$('#line').textContent=t(g.d);$('#play').href='../'+g.u;$('#copy').textContent=t(T.copy);layer(g);
