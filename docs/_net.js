@@ -24,25 +24,27 @@ const Net=(()=>{
 
   // ---------------------------------------------------------------- relays
   /** Some relays at once: whatever is said goes to several, whatever comes is heard once. */
-  class Relays{constructor(topic,hear,change){this.topic=topic;this.hear=hear;this.change=change;this.me=null;this.sent=new Map();this.seen=new Set();this.kind=20000+parseInt(topic.slice(0,6),16)%9999;this.l=RELAYS.map(u=>({u,s:null,up:false,wait:1500,rest:0,at:0,no:false}));this.l.forEach(r=>this.dial(r))}
-    dial(r){if(this.shut||r.no)return;let s;try{s=new WebSocket(r.u)}catch(e){r.no=true;return}r.s=s;const late=setTimeout(()=>{if(s.readyState===0)s.close()},9000);
+  class Relays{constructor(topic,hear,change){this.topic=topic;this.hear=hear;this.change=change;this.me=null;this.sent=new Map();this.seen=new Set();this.kind=20000+parseInt(topic.slice(0,6),16)%9999;this.l=RELAYS.map(u=>({u,s:null,up:false,wait:1500,rest:0,at:0,no:false}));this.l.forEach(r=>this.dial(r));this.back=()=>{if(!document.hidden)this.wake()};document.addEventListener('visibilitychange',this.back);addEventListener('online',this.back)}
+    dial(r){clearTimeout(r.t);if(this.shut||r.no||r.s)return;let s;try{s=new WebSocket(r.u)}catch(e){r.no=true;return}r.s=s;const late=setTimeout(()=>{if(s.readyState===0)s.close()},9000);
       s.onopen=()=>{clearTimeout(late);r.up=true;this.want(r);this.change()};
       s.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>6e4)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!Array.isArray(m))return;r.last=now();if(m[0]==='EOSE'){r.ask=0;r.wait=1500}else if(m[0]==='EVENT')r.ask=0;if(m[0]==='EVENT'&&m[2]&&typeof m[2].content==='string'){const id=String(m[2].id);r.at=now();if(this.seen.has(id))return;this.seen.add(id);if(this.seen.size>3000)this.seen=new Set([...this.seen].slice(1500));if(!this.me||m[2].pubkey!==this.me.pub)this.hear(m[2].content)}
         else if(m[0]==='OK'&&m[2]!==false){const q=this.sent.get(m[1]);if(q)r.ms=r.ms?r.ms*.7+(now()-q)*.3:now()-q}else if(m[0]==='OK'&&m[2]===false){if(/rate|slow|many|noting/i.test(m[3]))r.rest=now()+15000;else if(/block|restrict|auth|pay|pow|invalid|not.*(allow|accept)/i.test(m[3]))this.off(r)}else if(m[0]==='CLOSED'&&/auth|restrict|pay/i.test(m[2]))this.off(r)};
-      s.onclose=s.onerror=()=>{clearTimeout(late);if(r.s!==s)return;r.s=null;r.up=false;this.change();r.wait=Math.min(60000,r.wait*1.8);setTimeout(()=>this.dial(r),r.wait*(.7+Math.random()*.6))}}
+      s.onclose=s.onerror=()=>{clearTimeout(late);if(r.s!==s)return;r.s=null;r.up=false;this.change();r.wait=Math.min(60000,r.wait*1.8);r.t=setTimeout(()=>this.dial(r),r.wait*(.7+Math.random()*.6))}}
     /** Asks for this room's letters. A relay answers at once (EOSE); asked again when it has been quiet for long, which also shows that the road is still there. */
     want(r){r.ask=r.last=now();r.s.send(JSON.stringify(['REQ','r',{kinds:[this.kind],'#x':[this.topic],since:Math.floor(now()/1000)-20}]))}
     tick(){const t=now();for(const r of this.l){if(!r.up||!r.s||r.s.readyState!==1)continue;if(r.ask?t-r.ask>7000:false){const s=r.s;s.onclose();try{s.close()}catch(e){}}else if(!r.ask&&t-r.last>30000)this.want(r)}}
     off(r){r.no=true;r.up=false;const s=r.s;r.s=null;if(s)s.close();this.change()}
+    /** The page is looked at again, or the phone has a network again (Wi-Fi left for mobile data): roads that broke are laid at once instead of when their turn comes, and the others have three seconds to show that they still lead somewhere. */
+    wake(){const t=now();for(const r of this.l){if(r.no)continue;if(!r.s){r.wait=1500;this.dial(r)}else if(r.up&&r.s.readyState===1&&t-r.last>2500&&!r.ask){this.want(r);r.ask=t-4000}}}
     get open(){return this.l.filter(r=>r.up).length}
-    /** [few]: only the two relays the others were heard on last, once there are such. */
+    /** [few]: only the two quickest of the relays the others were heard on in the last minute, once there are such. (By who was heard last it was the slowest that was taken: its copy of a letter comes in last.) */
     async say(content,few){if(!this.me)this.me=signer();const t=Math.floor(now()/1000),tags=[['x',this.topic]],id=await sha(enc.encode(JSON.stringify([0,this.me.pub,t,this.kind,tags,content]))),s=JSON.stringify(['EVENT',{id:hex(id),pubkey:this.me.pub,created_at:t,kind:this.kind,tags,content,sig:await this.me.sign(id)}]);
-      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>b.at-a.at);if(good.length)l=good.slice(0,2)}this.sent.set(hex(id),now());if(this.sent.size>40)this.sent.delete(this.sent.keys().next().value);for(const r of l)r.s.send(s);return l.length}
+      let l=this.l.filter(r=>r.up&&r.s.readyState===1);const rested=l.filter(r=>r.rest<now());if(rested.length)l=rested;if(few){const good=l.filter(r=>now()-r.at<60000).sort((a,b)=>(a.ms||900)-(b.ms||900));if(good.length)l=good.slice(0,2)}this.sent.set(hex(id),now());if(this.sent.size>40)this.sent.delete(this.sent.keys().next().value);for(const r of l)r.s.send(s);return l.length}
     /** How many milliseconds the quickest road takes. */
     get ms(){const l=this.l.filter(r=>r.up&&r.ms).map(r=>r.ms);return l.length?Math.round(Math.min(...l)):0}
     /** Dials the ones that say nothing anew. */
     redo(){for(const r of this.l)if(r.up&&!r.ask&&now()-r.at>15000&&r.s&&r.s.readyState===1)this.want(r)}
-    close(){this.shut=true;for(const r of this.l){const s=r.s;r.s=null;r.up=false;if(s)s.close()}}}
+    close(){this.shut=true;document.removeEventListener('visibilitychange',this.back);removeEventListener('online',this.back);for(const r of this.l){const s=r.s;r.s=null;r.up=false;if(s)s.close()}}}
 
   const seal=async(k,o)=>{const iv=rnd(12),c=new Uint8Array(await C().encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(o)))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);return b64(b)},unseal=async(k,s)=>{const b=un64(s);return JSON.parse(dec.decode(await C().decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12))))},aes=b=>C().importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
 
