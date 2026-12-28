@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>A Share of the Candle</title>
+<meta name="description" content="A Share of the Candle: a card game by one flame in a dark cabin. Four lanes, a brass scale, thirty seals, riddles in the room and a host who watches.">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#0b0705;color:#eadcc0;font:14px/1.35 Georgia,"Times New Roman",serif}
+canvas#bg{position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+[hidden]{display:none!important}
+#ui{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.p{background:linear-gradient(#2a1a10f4,#170d08f4);border:1px solid #6e5330;border-radius:10px;box-shadow:0 8px 30px #000b,inset 0 0 30px #0006}
+.btn{padding:10px 16px;border-radius:9px;background:#3b2817;border:1px solid #8a6a3a;min-width:92px}
+.btn.go{background:#6e3512;border-color:#e0b060;font-weight:700}
+.btn small{display:block;font-size:11px;opacity:.75;font-family:system-ui,sans-serif}
+.btn:disabled{opacity:.3}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center;margin-top:8px}
+#veil{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#0006;z-index:20}
+#veil.low{align-items:flex-end;background:linear-gradient(#0000 45%,#000c)}
+.card{width:min(640px,100%);max-height:100%;overflow-y:auto;padding:16px;text-align:center}
+.card h1{font-size:28px;color:#f0c070;font-weight:700}.card h2{font-size:20px;color:#f0c070;margin-bottom:8px}
+.card p{margin:8px 0}
+#talk{width:min(620px,100%);padding:14px 16px 10px;text-align:left}#talk b{color:#f0c070;display:block}#talk p{font-size:17px;line-height:1.45;min-height:74px}
+.cd{width:var(--cw);height:calc(var(--cw)*1.4);display:block;border-radius:6px}
+.cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;--cw:min(27vw,120px);margin:10px 0}
+.cards button{padding:0;border-radius:8px;border:2px solid #0000}.cards button.on{border-color:#ffd070;box-shadow:0 0 16px #ffb04080}
+.cards button small{display:block;font-family:system-ui,sans-serif;font-size:11px}
+#hud{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;font-size:13px;text-shadow:0 1px 4px #000;flex:none}
+#hud .sq{width:40px;height:38px;border-radius:9px;background:#0008;border:1px solid #5a4428}
+#table{position:absolute;inset:0;display:flex;flex-direction:column}
+#mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:0;perspective:900px}
+#board{display:flex;flex-direction:column;gap:5px;transform:rotateX(14deg);transform-style:preserve-3d}
+.lanes{display:grid;grid-template-columns:repeat(4,var(--cw));gap:var(--gap)}
+.slot{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:8px;border:1px dashed #8a6a4055;position:relative;background:#0003}
+.slot canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:6px;box-shadow:0 5px 10px #000a;filter:brightness(1.18)}
+#q .slot{height:calc(var(--cw)*.55);overflow:hidden;opacity:.75}#q .slot canvas{height:auto;aspect-ratio:256/358}
+.slot.can{border:2px solid #ffc860;background:#ffb04022;cursor:pointer}
+.slot.dark::after{content:'';position:absolute;inset:0;background:#000b;border-radius:7px}
+.slot.lock::after{content:'✕';position:absolute;inset:0;display:grid;place-items:center;font-size:34px;color:#c0a070;background:#000a;border-radius:7px}
+.slot.melt canvas{filter:sepia(1) brightness(1.5) saturate(3);transform:translateY(5px)}
+#scale{display:flex;gap:3px;align-items:center;height:18px}
+#scale i{width:calc(var(--cw)*.24);max-width:16px;height:9px;border-radius:3px;background:#0009;border:1px solid #7a5c30}
+#scale i.me{background:#f0b850;box-shadow:0 0 8px #ffb040}#scale i.foe{background:#c03828;box-shadow:0 0 8px #e04030}#scale i.z{height:18px;width:3px;background:#caa060}
+#low{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 6px 6px}
+#res{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#res .chip{padding:4px 10px;border-radius:20px;background:#000a;border:1px solid #6a5030}
+#hand{display:flex;justify-content:safe center;gap:4px;width:100%;overflow-x:auto;padding:12px 4px 2px;scrollbar-width:none;min-height:calc(var(--hw)*1.4 + 16px)}
+#hand button{flex:none;padding:0;width:var(--hw);border-radius:6px;transition:transform .15s}
+#hand button canvas{width:100%;display:block;border-radius:6px;box-shadow:0 4px 8px #000b}
+#hand button.on{transform:translateY(-10px)}#hand button.on canvas{box-shadow:0 0 0 2px #ffd070,0 0 18px #ffb040}
+#hand button.no canvas{filter:brightness(.55)}
+.tok{width:38px;height:38px;border-radius:50%;padding:0}.tok canvas{width:100%;height:100%}.tok.on{box-shadow:0 0 0 3px #ffd070}
+#say{position:fixed;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top));max-width:min(92vw,520px);padding:7px 14px;text-align:center;font-style:italic;font-size:15px;pointer-events:none;transition:opacity .3s;opacity:0;z-index:15}
+#info{position:fixed;left:8px;right:8px;top:calc(52px + env(safe-area-inset-top));margin:auto;max-width:440px;padding:10px 12px;z-index:16;font-family:system-ui,sans-serif;font-size:13px}
+#info b{color:#f0c070}#info h3{font:700 16px Georgia,serif;color:#f0c070}
+#map{position:relative;width:min(520px,100%);margin:0 auto;flex:1;overflow-y:auto;scrollbar-width:none}
+#map svg{display:block;width:100%}
+.node{cursor:pointer}
+#room{position:relative;width:min(700px,100%,calc((100vh - 70px)*4/3));margin:auto;aspect-ratio:4/3}
+#room svg{width:100%;height:100%;display:block;border-radius:10px}
+.dial{display:flex;gap:10px;justify-content:center}.dial button{width:56px;height:70px;font-size:34px;border-radius:8px;background:#20160c;border:1px solid #8a6a3a}
+#draw{touch-action:none;background:#d8c49a;border-radius:10px;width:min(280px,80vw);height:min(280px,80vw)}
+@media (orientation:landscape) and (max-height:560px){#table{flex-direction:row;flex-wrap:wrap}#hud{width:100%}#mid{height:calc(100% - 50px);flex:1}#low{width:36%;height:calc(100% - 50px);justify-content:center}#hand{flex-wrap:wrap;overflow-y:auto;max-height:64%;min-height:0}#board{transform:rotateX(8deg)}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="ui"></div>
+<div id="say" class="p"></div>
+<div id="info" class="p" hidden></div>
+<div id="veil" hidden></div>
+<script src="util.js"></script>
+<script src="cards.js"></script>
+<script src="ink.js"></script>
+<script src="arts.js"></script>
+<script src="face.js"></script>
+<script src="duel.js"></script>
+<script src="run.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

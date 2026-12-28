@@ -14,12 +14,12 @@ function newRun(act,seed,meta={},endless=0){const r=Rng(seed);const R={act,reg:0
 const dice=(R,f)=>{const r=Rng(R.rs),v=f(r);R.rs=r.s;return v};
 function region(R){R.map=dice(R,makeMap);R.at=[0,0];R.st=[[0,0]]}
 const modeOf=R=>MODES[R.act];
-const levelOf=(R,row,kind)=>{const e=R.endless,reg=R.endless?e-1:R.reg;return(e?5+reg*3:[0,3.7,3.4][R.act]+R.reg*[2.8,2.4,2.2][R.act])+row*.24+(kind==='hard'?1.8:0)};
+const levelOf=(R,row,kind)=>{const e=R.endless,reg=R.endless?e-1:R.reg;return(e?4+reg*2.4:[0,2.4,2][R.act]+R.reg*[1.7,1.4,1][R.act])+row*.16+(kind==="hard"?1.2:0)};
 const POOLKEY='abc';
 function duelFor(R,node,row){return dice(R,r=>{const act=R.act,L=levelOf(R,row,node.k),mode=modeOf(R),rg=Rng(node.s);
-  if(node.k==='boss'){const src=BOSS[act*3+R.reg],b=copy(src),k=b.sets.length;b.plans=b.sets.map((s,i)=>makePlan(rg,L*(.95+i*.14)+1+(k>2?-1:0),s,s[s.length-1]).map(a=>a));return{mode,plan:b.plans[0],boss:b,L}}
+  if(node.k==='boss'){const src=BOSS[act*3+R.reg],b=copy(src),k=b.sets.length;b.plans=b.sets.map((s,i)=>makePlan(rg,L*(.6+i*.08)+(k>2?-1:0),s,s[s.length-1]).map(a=>a));return{mode,plan:b.plans[0],boss:b,L,scale:[2,1,0][act]}}
   const th=rg.of(THEMES[POOLKEY[act]+(R.reg+1)]),start=[];if(rg()<.45){const l=rg.i(4);start.push(['foe',l,rg.of(['cam','kaya','cam'])]);if(rg()<.4)start.push(['me',(l+2)%4,'cira'])}
-  const plan=makePlan(rg,L,th.k,th.top);if(R.endless>3)plan.forEach(a=>a.forEach(e=>{if(rg()<(R.endless-3)*.08)e.p=1+(R.endless>8?1:0);if(rg()<(R.endless-3)*.08)e.h=1}));return{mode,plan,start,L}})}
+  const plan=makePlan(rg,L,th.k,th.top);if(R.endless>3)plan.forEach(a=>a.forEach(e=>{if(rg()<(R.endless-3)*.08)e.p=1+(R.endless>8?1:0);if(rg()<(R.endless-3)*.08)e.h=1}));return{mode,plan,start,L,scale:[2,1,0][act]}})}
 /** Cards on offer. [rare] asks for one from the tales. */
 function offer(R,n=3,rare=0,mine=[]){return dice(R,r=>{const all=Object.keys(CARD).filter(id=>CARD[id][6]<2),out=[];const c=all.filter(id=>!CARD[id][6]),q=all.filter(id=>CARD[id][6]===1);
   for(let i=0;i<n;i++){const from=rare?q:r()<.1+R.act*.05?q:c;let id;do{id=r.of(from)}while(out.some(o=>o.id===id));const e={id};if(!rare&&r()<.12){const s=r.of(Object.keys(SEAL).filter(k=>SEAL[k][0]>0));if(!CARD[id][5].includes(s))e.s=[s]}out.push(e)}
