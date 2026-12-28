@@ -62,7 +62,7 @@ object MapStreet {
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
 
-    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch asks which picture of the street it opens (Google, the game, Mapillary; the one in use stands in its corner), and brought back to its button nothing opens. */
+    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch asks which picture of the street it opens (Google, the game, and Mapillary when it is switched on; the one in use stands in its corner), and brought back to its button nothing opens. */
     @Composable
     fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit) {
         val root = remember { arrayOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop)
@@ -248,7 +248,7 @@ object MapStreet {
             if (clear) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
             // one bar at the bottom: the three pictures of the street, the Google Maps app (in the game they are on its telephone)
             if (src != "game" || StreetGame.broken) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
+                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).filter { it.first in StreetPick.ids(c) }.forEach { (id, n, glyph) ->
                     val on = src == id
                     Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; StreetPick.set(c, id) }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapGlyph(glyph, if (on) Color.Black else Color.White, 21.dp)

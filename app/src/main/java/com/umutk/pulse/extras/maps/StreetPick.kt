@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,24 +43,38 @@ import java.io.File
  * (and written over by it). So it stands in a small file of its own that is read anew every time.
  */
 internal object StreetPick {
-    val ids = listOf("google", "game", "mapillary")
+    private val all = listOf("google", "game", "mapillary")
+    /** What there is to choose from: Google and the game; Mapillary only once it is switched on in the map's settings. */
+    fun ids(c: Context) = if (extra(c)) all else all.dropLast(1)
+    private fun mark(c: Context) = File(c.applicationContext.filesDir, "street_mapillary")
+    fun extra(c: Context) = mark(c).exists()
+    fun extra(c: Context, on: Boolean) { runCatching { if (on) mark(c).writeText("1") else mark(c).delete() }; seen = get(c) }
     /** Bumped when it changes here, so that what shows it draws again. */
     private var seen by mutableStateOf("")
     private fun file(c: Context) = File(c.applicationContext.filesDir, "street_view.txt")
 
-    fun get(c: Context): String = runCatching { file(c).readText().trim() }.getOrNull()?.takeIf { it in ids }
-        ?: c.getSharedPreferences("map3d", Context.MODE_PRIVATE).getString("street_view", null)?.takeIf { it in ids } ?: "google"
-    fun set(c: Context, id: String) { if (id !in ids) return
+    fun get(c: Context): String = runCatching { file(c).readText().trim() }.getOrNull()?.takeIf { it in ids(c) }
+        ?: c.getSharedPreferences("map3d", Context.MODE_PRIVATE).getString("street_view", null)?.takeIf { it in ids(c) } ?: "google"
+    fun set(c: Context, id: String) { if (id !in all) return
         runCatching { val f = file(c); val t = File(f.path + ".new"); t.writeText(id); if (!t.renameTo(f)) f.writeText(id) }; seen = id }
 
     /** The source for something on the screen: what was last read; [look] reads it again. */
     fun shown(c: Context): String = seen.ifEmpty { get(c) }
     fun look(c: Context) { val now = get(c); if (now != seen) seen = now }
 
-    fun name(id: String) = when (id) { "game" -> tr("Game", "Oyun"); "mapillary" -> "Mapillary"; else -> "Google" }
+    fun name(id: String) = when (id) { "game" -> tr("Game", "Oyun"); "mapillary" -> "Mapillary"; else -> "Google Street View" }
     fun glyph(id: String) = if (id == "mapillary") "road" else id
 
-    /** The three sources by name, beside the button of the little person; the one in use is ticked. */
+    /** The switch in the map's settings. */
+    @Composable
+    fun ExtraRow(c: Context) { var on by androidx.compose.runtime.remember { mutableStateOf(extra(c)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Mapillary in street view", "Sokak görünümünde Mapillary"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            com.umutk.pulse.PSwitch(on, { on = it; extra(c, it) })
+        }
+    }
+
+    /** The sources by name, beside the button of the little person; the one in use is ticked. */
     @Composable
     fun Menu(now: String, ink: Color, shape: Shape, pick: (String) -> Unit, close: () -> Unit) {
         val beside = object : PopupPositionProvider {
@@ -69,8 +84,8 @@ internal object StreetPick {
             }
         }
         Popup(beside, close, PopupProperties(focusable = true)) {
-            Column(Modifier.padding(end = 8.dp).clip(shape).background(if (ink == Color.White) Color(0xFF0B0B0C) else Color.White).border(1.dp, ink.copy(alpha = .16f), shape).padding(4.dp).width(168.dp)) {
-                ids.forEach { id -> val on = id == now
+            Column(Modifier.padding(end = 8.dp).clip(shape).background(if (ink == Color.White) Color(0xFF0B0B0C) else Color.White).border(1.dp, ink.copy(alpha = .16f), shape).padding(4.dp).width(214.dp)) {
+                ids(androidx.compose.ui.platform.LocalContext.current).forEach { id -> val on = id == now
                     Row(Modifier.clip(shape).background(if (on) T.accent.copy(alpha = .18f) else Color.Transparent).clickable { pick(id) }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MapGlyph(glyph(id), if (on) T.accent else ink, 20.dp)
                         Text(name(id), color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.weight(1f))
