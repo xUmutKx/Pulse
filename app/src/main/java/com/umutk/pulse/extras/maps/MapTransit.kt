@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -658,6 +659,7 @@ object TransitMap {
  * The transit panel over the bottom of the map: Bus / Minibus / Dolmuş, the lines nearest the map first; a line picked is drawn
  * with its stops and its buses (asked for every 10 s; live only while their own report is fresh), with its next departures and its other direction.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -747,21 +749,19 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var buses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
     var tick by remember { mutableIntStateOf(0) }
     var refreshN by remember { mutableIntStateOf(0) }   // the refresh button: the buses are fetched again at once
-    var tracking by remember { mutableStateOf(true) }   // live tracking on or off (off: the buses are not fetched and are taken off the map)
     var allLive by remember { mutableStateOf(false) }   // every bus of every line, live, together
     var allBuses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
     var liveState by remember { mutableStateOf<LiveFeed.State?>(null) }   // how the last ask for the open line's (or all) buses went
     var asked by remember { mutableIntStateOf(0) }   // the last press of the refresh button that was answered
     var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
     LaunchedEffect(selT, selI) { liveState = null }
-    LaunchedEffect(selT, dirN, style, tracking) {
+    LaunchedEffect(selT, dirN, style) {
         val l = selT ?: return@LaunchedEffect
         selI = null
         val r = Tekulas.route(l); info = r
         val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
         if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
         det = Tekulas.detail(l)
-        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.short, emptyList()); return@LaunchedEffect }
         // a steady rhythm; the refresh button asks at once. When the operator does not answer, the feed waits longer by itself and says why
         while (true) {
             val seen = refreshN
@@ -802,7 +802,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
     // half minute and allows a limited number of asks an hour, so the buses are asked for every 15 s (the refresh button asks at once)
     var iNext by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(selI, dirN, style, tracking) {
+    LaunchedEffect(selI, dirN, style) {
         val l = selI ?: return@LaunchedEffect
         selT = null; selO = null
         buses = emptyList()
@@ -813,7 +813,6 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         // then the streets between the stops, the first time from the net
         launch { Iett.roads(l)?.let { x -> r = x; info = x; way()?.let { w -> TransitMap.line(style, w.path, w.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)) } } }
         iNext = Iett.nextTimes(l, dirN)
-        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
         while (true) {
             val seen = refreshN
             // an ask that fails or is limited answers nothing: the buses already shown stay, and age
@@ -881,7 +880,10 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitFavs.toggle(ctx, fav); favs = TransitFavs.all(ctx) }, contentAlignment = Alignment.Center) {
                     PIcon("star", if (on) Color(0xFFF5B301) else T.sub, 20.dp) } }
             // a line is open: refresh its buses now (in place of the location button); the list: back to where the person is
-            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (!tracking) tracking = true; refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.accent, 20.dp) }
+            // (held down, a Tekulaş line's own page opens in the browser)
+            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).combinedClickable(onLongClick = if (t == null) null else ({
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit
+            })) { refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.text, 20.dp) }
             else Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
             // every bus of every line, live at once (Tekirdağ)
             if (t == null && o == null && il == null && inTekirdag) {
@@ -892,10 +894,6 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                     }
                 }
             }
-            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
-            if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
-                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }, contentAlignment = Alignment.Center) { PIcon("globe", T.sub, 18.dp) }
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitMap.clear(style); onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 18.dp) }
         }
 
@@ -910,7 +908,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(when { iNext == null -> "…"; iNext!!.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> iNext!!.joinToString("  ·  ") },
                     color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            LiveRow(buses, liveState, "İETT", T.text, T.sub, if (tracking) tick else -1)
+            LiveRow(buses, liveState, "İETT", T.text, T.sub, tick)
             if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             else if (info == null) Text("…", color = T.sub, fontSize = 12.sp)
             return@Column
@@ -927,7 +925,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(when { det == null -> "…"; next.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> next.joinToString("  ·  ") },
                     color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            LiveRow(buses, liveState, "Tekulaş", T.text, T.sub, if (tracking) tick else -1)
+            LiveRow(buses, liveState, "Tekulaş", T.text, T.sub, tick)
             if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             return@Column
         }
