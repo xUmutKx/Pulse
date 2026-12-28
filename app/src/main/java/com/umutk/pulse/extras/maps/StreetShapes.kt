@@ -47,6 +47,8 @@ internal class SMesh(size: Int = 1 shl 12) {
     /** Set for a modelled body: hip and what is to the knee, shoulder and what is to the elbow, how far before the middle both are; then the paint for the shader, four numbers a colour. */
     var doll: FloatArray? = null
     var part = 0; var style = 255
+    /** Set for a great house's storey, where every corner is there a thousand times over: thin rods get three or four sides, and what lies under a seat or over a cupboard is left out. */
+    var lean = false
 
     fun v(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Int, u: Float, w: Float, k: Float) {
         if (n + STRIDE > a.size) a = a.copyOf(a.size * 2)
@@ -85,10 +87,10 @@ internal class SMesh(size: Int = 1 shl 12) {
         val ax = ux * sx / 2; val ay = uy * sx / 2; val bx = -uy * sy / 2; val by = ux * sy / 2
         val x0 = x - ax - bx; val y0 = y - ay - by; val x1 = x + ax - bx; val y1 = y + ay - by; val x2 = x + ax + bx; val y2 = y + ay + by; val x3 = x - ax + bx; val y3 = y - ay + by; val h = z1 - z0
         wall(x0, y0, x1, y1, z0, z1, c, k, 0f, sx, 0f, h); wall(x1, y1, x2, y2, z0, z1, c, k, 0f, sy, 0f, h); wall(x2, y2, x3, y3, z0, z1, c, k, 0f, sx, 0f, h); wall(x3, y3, x0, y0, z0, z1, c, k, 0f, sy, 0f, h)
-        quad(x0, y0, z1, x1, y1, z1, x2, y2, z1, x3, y3, z1, c, k, 0f, 0f, sx, sy); if (z0 > .04f) quad(x3, y3, z0, x2, y2, z0, x1, y1, z0, x0, y0, z0, c, k, 0f, 0f, sx, sy)
+        if (!lean || z1 < 2.75f) quad(x0, y0, z1, x1, y1, z1, x2, y2, z1, x3, y3, z1, c, k, 0f, 0f, sx, sy); if (z0 > (if (lean) .8f else .04f)) quad(x3, y3, z0, x2, y2, z0, x1, y1, z0, x0, y0, z0, c, k, 0f, 0f, sx, sy)
     }
     /** A round post or limb: [ax]..[bx] are its half widths below and above; its middle may lean. */
-    fun limb(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, ax: Float, ay: Float, bx: Float, by: Float, sides: Int, c: Int, k: Float = 0f, lid: Boolean = true) {
+    fun limb(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, ax: Float, ay: Float, bx: Float, by: Float, sides0: Int, c: Int, k: Float = 0f, lid0: Boolean = true) { val r = max(ax, bx); val slim = lean && r < .036f; val sides = if (slim) min(sides0, if (r < .0165f) 3 else 4) else sides0; val lid = lid0 && !(slim && r < .02f)
         val st = 2 * PI.toFloat() / sides; val hx = x1 - x0; val hy = y1 - y0; val lie = kotlin.math.sqrt(hx * hx + hy * hy)
         // one that lies has its round side across its own way: wheels, handles, rails
         if (lie > .004f && kotlin.math.abs(z1 - z0) < lie * .35f) { rod(x0, y0, z0, hx / lie, hy / lie, lie, z1 - z0, ax, ay, bx, by, sides, c, k, lid); return }

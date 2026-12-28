@@ -1,0 +1,64 @@
+package com.umutk.pulse.extras.maps
+
+import com.umutk.pulse.tr
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * The festival hall below a social centre: a stage, a floor to dance on, seats round it. What goes on there changes with the day and the hour: folk dances, a small concert, a quiz, an evening of poems, a club's night,
+ * a rehearsal when nobody has booked it, and nothing at all early in the morning.
+ */
+internal object StreetEvents {
+    const val EMPTY = 0; const val HALAY = 1; const val CLUB = 2; const val CONCERT = 3; const val QUIZ = 4; const val POEMS = 5; const val PRACTICE = 6
+    /** The day and the hour of the street, told by whoever makes a storey. */ @Volatile var day = 0; @Volatile var hour = 14f
+    private val mix = StreetShapes::mix
+    /** What is on now: another programme every three hours, the loud ones in the evening. */
+    fun on(day: Int = this.day, hour: Float = this.hour): Int { val h = ((hour % 24f) + 24f) % 24f; val d = if (h < 3f) day - 1 else day; val v = mix(d * 13 + 5, if (h < 3f) 8 else (h / 3f).toInt()) % 12
+        return when { h >= 3f && h < 9f -> EMPTY; h < 3f || h >= 21f -> if (v < 7) CLUB else if (v < 10) CONCERT else HALAY; h >= 18f -> intArrayOf(CONCERT, QUIZ, HALAY, POEMS, CONCERT, HALAY)[v % 6]; h >= 12f -> intArrayOf(HALAY, QUIZ, PRACTICE, POEMS, HALAY, CONCERT)[v % 6]; else -> intArrayOf(PRACTICE, HALAY, PRACTICE, QUIZ)[v % 4] } }
+    fun name(e: Int) = when (e) { HALAY -> tr("Folk dances", "Halk oyunları"); CLUB -> tr("Club night", "Kulüp gecesi"); CONCERT -> tr("Small concert", "Küçük konser"); QUIZ -> tr("Quiz night", "Bilgi yarışması"); POEMS -> tr("Open stage: poems", "Açık sahne: şiir"); PRACTICE -> tr("Rehearsal", "Prova"); else -> tr("Tonight on stage", "Bu akşam sahnede") }
+    /** Which of the street's tunes goes with it. */
+    fun tune(e: Int) = when (e) { HALAY, CONCERT -> 1; CLUB -> 3; POEMS, PRACTICE -> 2; QUIZ -> 4; else -> 0 }
+    fun dances(e: Int) = e == CLUB || e == HALAY
+
+    /** The hall: [k] stands at its door's wall, [la] wide and [de] deep; the stage is at the far end. Returns what the ear and the button need: x, y, tune, 1 when one may dance. */
+    fun room(k: SKit, la: Float, de: Float, high: Float, e: Int, seed: Int, line: Int, who: ArrayList<SActor>, sits: ArrayList<SSpot>, rises: ArrayList<SRise>, sign: (SKit, Float, Float, Float, Float, String, Int, Int) -> Unit): FloatArray {
+        val mid = la / 2; val sd = min(5.2f, de * .24f); val sw = min(la - 3f, 13f); val s0 = de - sd; val sh = .6f; val dark = e == CLUB || e == CONCERT || e == POEMS; val away = toward(k) + 180f; val to = toward(k)
+        fun man(a: Float, b: Float, h: Float, pose: Int, z: Float = 0f, n: Int = who.size): SActor { val o = SActor(mix(seed, n + 40) % 7, StreetRooms.TOPS[mix(seed, n + 90) % StreetRooms.TOPS.size], StreetRooms.LOWS[mix(seed, n + 140) % StreetRooms.LOWS.size], listOf(SSpot(k.x(a, b), k.y(a, b), h, pose, z))); o.near = true; o.phase = n * .7f; who += o; return o }
+        // ---- the stage: boards of oak, a curtain behind, a truss with lamps, loudspeakers
+        k.box(mid, s0 + sd / 2, sw, sd, 0f, sh, 0x5A3A22, K.WOOD); k.top(mid - sw / 2, mid + sw / 2, s0, de - .08f, sh + .004f, 0x8A6038, K.WOOD); k.box(mid, s0 - .01f, sw, .04f, sh - .06f, sh, 0xC99A56, K.WOOD)
+        for (i in 0..1) k.box(mid - sw / 2 + 1f, s0 - .2f - i * .3f, 1.3f, .32f, 0f, sh - .2f - i * .2f, 0x6E4A2C, K.WOOD)
+        fun rise(a0: Float, a1: Float, b0: Float, b1: Float, first: Float, pitch: Float, up: Float, n: Int) { val xs = floatArrayOf(k.x(a0, b0), k.x(a1, b1)); val ys = floatArrayOf(k.y(a0, b0), k.y(a1, b1)); rises += SRise(min(xs[0], xs[1]), min(ys[0], ys[1]), max(xs[0], xs[1]), max(ys[0], ys[1]), k.ox, k.oy, k.ix, k.iy, first, pitch, up, n) }
+        rise(mid - sw / 2 + .3f, mid - sw / 2 + 1.7f, s0 - .75f, de, s0 - .66f, .3f, .2f, 3); rise(mid - sw / 2, mid + sw / 2, s0, de, s0, 9f, sh, 1); k.stop(mid + .85f, s0 + .05f, sw - 1.75f, .1f); k.stop(mid - sw / 2 + .12f, s0 + .05f, .24f, .1f)
+        val drape = intArrayOf(0x7A1622, 0x2A2A52, 0x5A1E4A)[mix(seed, 3) % 3]; val folds = (sw / .3f).toInt(); for (i in 0 until folds) k.box(mid - sw / 2 + sw * (i + .5f) / folds, de - .18f - i % 2 * .06f, sw / folds, .05f, sh, high - .2f, if (i % 2 == 0) drape else StreetWorld.shade(drape, .8f), K.CLOTH)
+        for (g in floatArrayOf(-1f, 1f)) { for (i in 0..3) k.box(mid + g * (sw / 2 - .15f - i * .24f), s0 + .5f + i % 2 * .07f, .24f, .06f, sh, high - .2f, if (i % 2 == 0) drape else StreetWorld.shade(drape, .8f), K.CLOTH); val z = k.at(mid + g * (sw / 2 + .55f), s0 + .2f); for (i in 0..2) { z.box(0f, 0f, .62f, .5f, i * .72f, i * .72f + .7f, 0x1A1B1E, K.PANEL); z.disc(0f, -.255f, i * .72f + .28f, .2f, 0x3A3D42, K.PANEL, 14); z.disc(0f, -.26f, i * .72f + .28f, .08f, 0x8A9096, K.PANEL, 10); z.disc(0f, -.255f, i * .72f + .58f, .07f, 0x3A3D42, K.PANEL, 10) }; z.stop(0f, 0f, .7f, .6f, true) }
+        val tz = high - .5f; for (b in floatArrayOf(s0 - .5f, s0 + 1.2f)) { for (z in floatArrayOf(0f, .24f)) k.bar(mid - sw / 2, b, tz + z, mid + sw / 2, b, tz + z, .025f, 0x9AA0A6, K.PANEL, 5); var a = mid - sw / 2; var up = true; while (a < mid + sw / 2 - .1f) { k.bar(a, b, if (up) tz else tz + .24f, a + .3f, b, if (up) tz + .24f else tz, .012f, 0x9AA0A6, K.PANEL, 4); up = !up; a += .3f }
+            val hues = if (e == CLUB) intArrayOf(0xFF4FA0, 0x5AD8FF, 0xB98AFF, 0x6AFF9A) else intArrayOf(0xFFD08A, 0xFF9A5A, 0xFFE2B0, 0xE87A9A); for (i in 0 until 8) { val x = mid - sw / 2 + sw * (i + .5f) / 8; k.rod(x, b - .05f, tz - .34f, .1f, tz - .04f, .07f, 0x1A1B1E, K.PANEL, 8); k.disc(x, b - .16f, tz - .2f, .085f, hues[i % 4], K.GLOW, 10); k.box(x, b - .05f, .13f, .13f, tz - .36f, tz - .34f, hues[i % 4], K.GLOW) } }
+        sign(k, mid, s0 - .62f, high - 1.15f, min(3f, sw * .3f), name(e), if (dark) 0x1A1420 else drape, 0xFFE9BE)
+        // ---- the floor before it
+        val f1 = s0 - 1.4f; val f0 = max(3.2f, f1 - 8f); val fw = min(la - 6f, 9.6f)
+        when (e) {
+            CLUB -> { val n = 8; val c = fw / n; val r = ((f1 - f0) / c).toInt(); val hues = intArrayOf(0xC02878, 0x2060C0, 0x7A34C8, 0x20A078, 0xD07A20); for (i in 0 until n) for (j in 0 until r) k.top(mid - fw / 2 + i * c + .02f, mid - fw / 2 + (i + 1) * c - .02f, f1 - (j + 1) * c + .02f, f1 - j * c - .02f, .014f, if ((i + j) % 2 == 0) hues[mix(seed, i * 9 + j) % 5] else 0x24222C, if ((i + j) % 2 == 0) K.GLOW else K.PANEL)
+                val cx = (f0 + f1) / 2; k.rod(mid, cx, high - .9f, .012f, high, .012f, 0x9AA0A6, K.PANEL, 4); k.ball(mid, cx, high - 1.2f, .34f, 0xE6ECF2, K.PANEL, .34f, 12, 8)
+                for (i in 0 until 26) { val v = mix(seed, i + 300); man(mid + (v % 100 / 100f - .5f) * (fw - .6f), f0 + .5f + (v / 100 % 100) / 100f * (f1 - f0 - .9f), (v % 360).toFloat(), 8).beat = true }
+                val d = k.at(mid, s0 + sd * .5f, 0, sh); d.box(0f, 0f, 2.4f, .8f, 0f, 1f, 0x1C1D22, K.PANEL); d.box(0f, -.41f, 2.2f, .02f, .12f, .9f, 0xB98AFF, K.GLOW); for (g in floatArrayOf(-.6f, .6f)) { d.rod(g, 0f, 1f, .2f, 1.03f, .2f, 0x3A3D42, K.PANEL, 14); d.rod(g, 0f, 1.03f, .17f, 1.035f, .17f, 0x0C0D10, K.PANEL, 14) }; d.box(0f, 0f, .4f, .4f, 1f, 1.07f, 0x3A3D42, K.PANEL); man(mid, s0 + sd * .5f + .75f, to, 8, sh).beat = true }
+            HALAY -> { // a ring of dancers hand in hand, drum and shrill pipe beside them, whoever watches round about
+                val cy = (f0 + f1) / 2; val r = min(fw / 2, (f1 - f0) / 2) - .2f; val n = max(8, (2 * PI * r / 1.15f).toInt()); for (i in 0 until n) { val a = 2 * PI.toFloat() * i / n; val q = man(mid + cos(a) * r, cy + sin(a) * r, 0f, 8); q.ring = floatArrayOf(k.x(mid, cy), k.y(mid, cy), r, a) }
+                val d = man(mid - .7f, cy - .1f, to, 3); d.trade = -1; man(mid + .7f, cy + .2f, away, 3); val z = k.at(mid - .7f, cy - .45f); z.bar(-.02f, 0f, 1.02f, .3f, 0f, 1.02f, .3f, 0x9A3A22, K.PANEL, 14); z.bar(-.03f, 0f, 1.02f, -.02f, 0f, 1.02f, .29f, 0xF0E6D0, K.PANEL, 14); val p = k.at(mid + .7f, cy + .5f); p.bar(0f, -.1f, 1.45f, 0f, .32f, 1.2f, .025f, 0x7A4A22, K.WOOD, 7) }
+            QUIZ -> { val b = k.at(mid, de - .3f, 0, sh); b.box(0f, 0f, 4.6f, .08f, .8f, high - sh - .9f, 0x15161A, K.PANEL); b.face(-2.2f, 2.2f, -.05f, .9f, high - sh - 1f, 0x1C4A8A, K.GLOW); val a = listOf(tr("Which is the longest bone?", "En uzun kemik hangisi?"), tr("A  Thigh bone", "A  Uyluk"), tr("B  Shin bone", "B  Kaval"), tr("C  Upper arm", "C  Pazı")); for ((i, t) in a.withIndex()) sign(b, 0f, -.06f, high - sh - 1.5f - i * .45f, if (i == 0) 1.9f else 1.3f, t, if (i == 1) 0x1E7A45 else 0x14305E, 0xFFFFFF)
+                for (g in 0..2) { val x = mid - sw * .28f + g * sw * .28f; val d = k.at(x, s0 + 1.6f, 0, sh); val c = intArrayOf(0xC0392B, 0x2F6EA5, 0xD9A02E)[g]; d.box(0f, 0f, 2f, .5f, 0f, .95f, c, K.PANEL); d.box(0f, -.26f, 1.6f, .02f, .5f, .56f, 0xFFF2D0, K.GLOW); sign(d, 0f, -.265f, .62f, .5f, "${(mix(seed, g) % 9 + 1) * 10}", c, 0xFFFFFF); for (j in floatArrayOf(-.5f, .5f)) man(x + j, s0 + 2.2f, to, 3, sh) }; man(mid + sw * .42f - .6f, s0 + 1f, to + 50f, 3, sh) }
+            POEMS, CONCERT, PRACTICE -> { val d = k.at(mid, s0 + 1.2f, 0, sh); fun mic(a: Float, b: Float) { d.rod(a, b, 0f, .15f, .02f, .15f, 0x22252A, K.PANEL, 8); d.rod(a, b, .02f, .012f, 1.5f, .012f, 0x9AA0A6, K.PANEL, 5); d.ball(a, b, 1.53f, .04f, 0x33373C, K.PANEL, .05f, 7, 4) }
+                fun strings(a: Float, b: Float, c: Int, big: Boolean) { val s = if (big) 1.35f else 1f; d.ball(a, b, 1.02f, .19f * s, c, K.WOOD, .23f * s, 10, 6); d.disc(a, b - .19f * s, 1.02f, .06f, 0x1A1410, K.PANEL, 10); d.bar(a, b - .12f, 1.08f, a - .75f * s, b - .1f, 1.34f, .026f, 0x3A2416, K.WOOD, 6) }
+                mic(0f, 0f); man(mid, s0 + 1.55f, to, 3, sh); if (e == POEMS) { d.box(-.55f, .1f, .5f, .4f, 0f, 1.08f, 0x6A4426, K.WOOD); d.box(-.55f, .02f, .36f, .26f, 1.08f, 1.1f, 0xFDFCF6); d.box(1.2f, .7f, .42f, .42f, .44f, .48f, 0x6A4426, K.WOOD); for (g in floatArrayOf(-.17f, .17f)) d.box(1.2f + g, .7f, .04f, .36f, 0f, .44f, 0x6A4426, K.WOOD); man(mid + 1.2f, s0 + 1.9f, to - 12f, 1, sh); strings(1.2f, .42f, 0xB06A2E, false) }
+                else { strings(-1.9f, .12f, 0xC0402E, true); man(mid - 1.9f, s0 + 1.62f, to - 10f, 3, sh); strings(1.9f, .12f, 0x2A4A7A, true); man(mid + 1.9f, s0 + 1.62f, to + 10f, 3, sh); val b = d.at(0f, 1.9f); b.bar(0f, -.55f, .34f, 0f, -.1f, .34f, .32f, 0xA8232E, K.PANEL, 16); b.disc(0f, -.56f, .34f, .3f, 0xF2EEE2, K.PANEL, 16); for ((a, y, h) in listOf(Triple(-.38f, -.25f, .72f), Triple(.38f, -.25f, .72f), Triple(-.7f, .05f, .6f))) b.rod(a, y, h - .2f, .18f, h, .18f, 0xA8232E, K.PANEL, 12); for ((a, h) in listOf(-.85f to 1.15f, .8f to 1.2f)) { b.rod(a, -.3f, 0f, .012f, h, .012f, 0x9AA0A6, K.PANEL, 4); b.rod(a, -.3f, h, .25f, h + .015f, .24f, 0xD8B04A, K.PANEL, 14) }; man(mid, s0 + 3.4f, to, 1, sh); val q = d.at(-3.4f, .9f); q.box(0f, 0f, 1.3f, .36f, .84f, .92f, 0x17181B, K.PANEL); q.box(0f, -.06f, 1.2f, .16f, .92f, .935f, 0xF6F4EC); for (g in floatArrayOf(-.5f, .5f)) q.box(g, 0f, .04f, .3f, 0f, .84f, 0x2B2E32, K.PANEL); if (sw > 9f) man(mid - 3.4f, s0 + 2.55f, to, 3, sh) } }
+        }
+        // ---- whoever listens: rows of chairs, but round the walls where there is dancing
+        val full = when (e) { EMPTY -> 0; PRACTICE -> 12; else -> 62 }; fun chair(a: Float, b: Float, h: Float, turn: Int, n: Int) { val c = k.at(a, b, turn); c.box(0f, 0f, .44f, .42f, .42f, .46f, 0x7A2A30, K.CLOTH); c.box(0f, -.2f, .42f, .03f, .5f, .9f, 0x7A2A30, K.CLOTH); for (g in floatArrayOf(-.19f, .19f)) { c.box(g, -.18f, .025f, .025f, 0f, .9f, 0x2B2E32, K.PANEL); c.box(g, .17f, .025f, .025f, 0f, .42f, 0x2B2E32, K.PANEL) }; if (mix(seed, n * 7 + 3) % 100 < full && who.size < 330) man(a, b, h, 1) else sits += SSpot(k.x(a, b), k.y(a, b), h, 1) }
+        if (e == CLUB || e == HALAY) { val n = ((s0 - 4f) / .8f).toInt(); for (i in 0 until n) for (g in 0..1) { if (i % 5 == 4) continue; val b = 3f + i * .8f; if (g == 0) chair(.55f, b, to + 90f, 3, i) else chair(la - .55f, b, to - 90f, 1, i + 50) }; for (i in 0 until 10) { val v = mix(seed, i + 500); val a = if (i % 2 == 0) mid - fw / 2 - .7f - v % 5 * .1f else mid + fw / 2 + .7f + v % 5 * .1f; man(a, f0 + (f1 - f0) * (i + .5f) / 10, if (i % 2 == 0) to + 90f else to - 90f, 3) } }
+        else { val rows = ((s0 - 4.6f) / 1.05f).toInt(); val cols = ((la - 3.6f) / .58f).toInt(); for (j in 0 until rows) for (i in 0 until cols) { val a = 1.8f + (la - 3.6f) * (i + .5f) / cols; if (kotlin.math.abs(a - mid) < .75f) continue; chair(a, s0 - 2f - j * 1.05f, away, 0, j * 40 + i) } }
+        if (e == EMPTY) { val o = man(mid + 2f, s0 - 1.2f, away, 3); o.trade = 7 }
+        return floatArrayOf(k.x(mid, s0), k.y(mid, s0), tune(e).toFloat(), if (dances(e)) 1f else 0f) }
+    private fun toward(k: SKit) = Math.toDegrees(kotlin.math.atan2(-k.ix, -k.iy).toDouble()).toFloat()
+}

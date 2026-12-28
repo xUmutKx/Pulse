@@ -281,10 +281,15 @@ def hospital():
 # After its architects' own pictures and section (pab.com.tr): a block of lecture theatres round a hall under a grid of beams and glass, blocks of laboratories and offices round smaller ones, glass between
 # them where one comes in from the east; walls of birch, columns of bare concrete, steel stairs, yellow-green blinds. Which room is which is guessed from what they say each block holds.
 
-def med_south(f, up, west, south, east):
-    """The blocks of laboratories and offices: rooms on three sides of the hall."""
+def med_south(f, up, west, south, east, passage=0):
+    """The blocks of laboratories and offices: rooms on three sides of the hall; so many of the western ones lie north of the passage to the health sciences."""
     f.o["open"].append([43, 10, 55, 24, up, 3 - up])
-    f.row(22.5, 0, 35.5, 36, "e", west)
+    if passage:
+        f.row(22.5, 18.5, 35.5, 36, "e", west[:passage])
+        f.row(22.5, 0, 35.5, 13.5, "e", west[passage:])
+        f.way(-9, 16, 37, 16)
+    else:
+        f.row(22.5, 0, 35.5, 36, "e", west)
     f.row(38.5, 0, 47, 6.4, "n", south[:1])
     f.row(51.5, 0, 59.5, 6.4, "n", south[1:])
     f.row(62.5, 0, 75.5, 36, "w", east)
@@ -302,69 +307,123 @@ def med_north(f, up, north, south, great, side):
     f.prop("fire", 53.9, 69.4, 0)
 
 
+def health(f, up, west, east, north, south, zone):
+    """The faculty of health sciences, the twin to the west: rooms round a hall of its own, the glazed passage to the faculty of medicine on its eastern side."""
+    f.o["area"] += [[-19.5, 0, 14.5, 34], [14.5, 13.5, 22.5, 18.5]]
+    f.o["open"].append([-5, 11.5, 1, 22.5, up, 2 - up])
+    f.row(-19.5, 0, -10.5, 34, "e", west)
+    f.row(6, 18.5, 14.5, 34, "w", east[:1])
+    f.row(6, 0, 14.5, 13.5, "w", east[1:])
+    f.row(-7.4, 27.5, -.5, 34, "s", north)
+    f.room("", -.5, 27.5, 3.6, 34, "s")
+    f.row(-7.4, 0, 3.6, 6.5, "n", south)
+    f.glass(14.5, 13.5, 22.5, 13.5); f.glass(14.5, 18.5, 22.5, 18.5)
+    f.way(-9, 2, -9, 32); f.way(4.6, 2, 4.6, 32); f.way(-9, 25, 4.4, 25); f.way(-9, 8.6, 4.4, 8.6)
+    f.prop("plant", -9.9, 33.2); f.prop("trough", 18.5, 18.1, 0, "", 5); f.prop("trough", 18.5, 13.9, 2, "", 5)
+    f.zone(14.5, 13.5, 22.5, 18.5, "Cam Geçit~Glass passage"); f.zone(-19.5, 0, 14.5, 34, zone)
+
+
+def shifted(o, dx):
+    """The same storey, moved along x: every plan has to begin at nothing."""
+    two = lambda l: [v + dx if i % 2 == 0 else v for i, v in enumerate(l)]
+    r = lambda l: [round(v, 2) if isinstance(v, float) else v for v in l]
+    o["area"] = [r([a[0] + dx, a[1], a[2] + dx, a[3]]) for a in o["area"]]
+    o["open"] = [r([a[0] + dx, a[1], a[2] + dx, *a[3:]]) for a in o["open"]]
+    o["rooms"] = [r([a[0], a[1] + dx, a[2], a[3] + dx, *a[4:]]) for a in o["rooms"]]
+    o["props"] = [r([a[0], a[1] + dx, *a[2:]]) for a in o["props"]]
+    o["ways"] = [r(two(a)) for a in o["ways"]]
+    o["lines"] = [[c, r(two(a))] for c, a in o["lines"]]
+    o["zones"] = [r([a[0] + dx, a[1], a[2] + dx, *a[3:]]) for a in o["zones"]]
+    o["glass"] = [r([a[0] + dx, a[1], a[2] + dx, a[3]]) for a in o["glass"]]
+    o["folk"] = [[r([v + dx if i % 3 == 0 else v for i, v in enumerate(a[0])]), *a[1:]] for a in o["folk"]]
+    return o
+
+
+# nobody of these names teaches there or anywhere: they are made up, a joke in most of them
+def who(title, name, room):
+    return "%s %s~%s %s" % (title, name, {"Prof. Dr.": "Prof.", "Doç. Dr.": "Assoc. Prof.", "Dr. Öğr. Üyesi": "Asst. Prof.", "Öğr. Gör.": "Lecturer", "Arş. Gör. Dr.": "Research asst."}[title], name) if name else room
+
+
 def faculty():
     S, L, N = [22.5, 0, 75.5, 36], [42.5, 36, 52.5, 49], [0, 49, 59.4, 82]
     floors = []
-    look = dict(line="6E7A1E", wall="D6D2C6", tile="A9A498")
-    # ---- the lowest storey, at the foot of the halls
-    f = Floor("-1", "Avlu katı", "Courtyard floor", area=[S, L, N], high=3.6, open_=[], **look)
+    look = dict(line="6E7A1E", wall="B08C62", tile="6A5644")
+    # ---- the lowest storey, at the foot of the halls, with a court open to the sky between the two blocks
+    f = Floor("-1", "Avlu katı", "Courtyard floor", area=[S, L, N, [23, 36.5, 42.5, 48.5]], high=3.6, open_=[[23, 36.5, 42.5, 48.5, -1]], **look)
     med_south(f, 3, [("bones", 1, "Anatomi Laboratuvarı~Anatomy laboratory"), ("skills", 1, "Mesleki Beceri Laboratuvarı~Clinical skills laboratory")], [("change", 1, "Soyunma~Lockers"), ("store", 1)],
               [("slides", 1, "Histoloji Laboratuvarı~Histology laboratory"), ("slides", 1, "Patoloji Laboratuvarı~Pathology laboratory"), ("wc", .5, "WC")])
-    med_north(f, 2, [("club", 1, "Tıp Öğrencileri Kulübü~Medical students' club"), ("amphi", 1.2, "Amfi 1~Lecture theatre 1")], [("music", 1, "Müzik Odası~Music room"), ("amphi", 1.2, "Amfi 2~Lecture theatre 2")], ("canteen", "Kantin~Canteen"), [("wc", 1, "WC"), ("prayer", 1, "Mescit~Prayer room"), ("shop", 1.2, "Kırtasiye~Stationery")])
+    med_north(f, 2, [("club", 1, "Tıp Öğrencileri Kulübü~Medical students' club"), ("amfi", 1.2, "Amfi 1~Lecture theatre 1")], [("music", 1, "Müzik Odası~Music room"), ("amfi", 1.2, "Amfi 2~Lecture theatre 2")], ("canteen", "Kantin~Canteen"), [("wc", 1, "WC"), ("prayer", 1, "Mescit~Prayer room"), ("shop", 1.2, "Kırtasiye~Stationery")])
     f.prop("chess", 52, 60, 1); f.prop("football", 37.4, 56, 1); f.prop("cafe", 44.6, 57.6); f.prop("cafe", 47.6, 55.4); f.prop("cafe", 47.4, 61.6); f.prop("study", 48.6, 17, 1, "", 4.8); f.prop("bones", 39, 12, 3); f.prop("bones", 39, 21, 3)
-    f.prop("stand", 57, 16, 1, "Anatomi atölyesi~Anatomy workshop"); f.prop("bench", 43.4, 42.5, 1); f.prop("coffee", 51.9, 40, 1); f.prop("vending", 51.9, 44, 1); f.prop("board", 42.6, 45, 3, "", 1.6)
-    f.zone(37, 49, 59.4, 69.5, "Avlu~Courtyard"); f.zone(36, 0, 62, 36, "Laboratuvar Avlusu~Laboratory courtyard"); f.zone(42, 36, 53, 49, "Geçit~Passage")
-    f.folk("anatomi", 0, 0, 36.6, 14, 90); f.folk("kulup", 9, 0, 14, 65.6, 0); f.folk("kantinci", 9, 0, 45, 68.4, 180); f.folk("donem2", 0, 0, 52.6, 62, 250)
+    f.prop("stand", 57, 16, 1, "Anatomi atölyesi~Anatomy workshop"); f.prop("bench", 51.9, 47.4, 1); f.prop("coffee", 51.9, 40, 1); f.prop("vending", 51.9, 44, 1)
+    f.prop("wall", 35.62, 23.4, 3, "Mortui vivos docent~Mortui vivos docent", 2.6); f.prop("bust", 36.4, 28.2, 3)
+    f.zone(37, 49, 59.4, 69.5, "Alt Galeri~Lower gallery"); f.zone(36, 0, 62, 36, "Laboratuvar Avlusu~Laboratory courtyard"); f.zone(42.5, 36, 53, 49, "Geçit~Passage"); f.zone(23, 36, 42.5, 49, "Çukur Avlu~Sunken court")
+    f.folk("anatomi", 0, 0, 36.6, 20, 90); f.folk("kulup", 9, 0, 14, 65.6, 0); f.folk("kantinci", 6, 0, 45, 68.4, 180); f.folk("donem2", 0, 0, 52.6, 62, 250); f.folk("mola", 9, 0, 32, 41.4, 120)
     floors.append(f)
     # ---- the storey of the entrance
     f = Floor("Z", "Giriş katı", "Entrance floor", area=[S, L, N], high=3.6, open_=[], **look)
-    med_south(f, 2, [("lab", 1, "Fizyoloji Laboratuvarı~Physiology laboratory"), ("lab", 1, "Biyokimya Laboratuvarı~Biochemistry laboratory"), ("office", .5, "Laboratuvar Sorumlusu~Laboratory office")], [("office", 1, "Sınav Birimi~Examinations"), ("office", 1, "Staj Koordinatörlüğü~Clerkship office")],
-              [("desk", .8, "Öğrenci İşleri~Student affairs"), ("lab", 1, "Mikrobiyoloji~Microbiology"), ("skills", 1, "Simülasyon Odası~Simulation room"), ("wc", .5, "WC")])
-    med_north(f, 1, [("class", 1, "Derslik 1~Classroom 1"), ("amphi", 1.2, "Amfi 3~Lecture theatre 3")], [("class", 1, "Derslik 2~Classroom 2"), ("amphi", 1.2, "Amfi 4~Lecture theatre 4")], ("library", "Okuma Salonu~Reading room"), [("office", 1, "Güvenlik~Security"), ("meeting", 1.4, "PDÖ Odası~Problem-based learning"), ("office", 1)])
+    med_south(f, 2, [("lab", 1, "Fizyoloji Laboratuvarı~Physiology laboratory"), ("office", .6, "Laboratuvar Sorumlusu~Laboratory office"), ("lab", 1, "Biyokimya Laboratuvarı~Biochemistry laboratory")], [("office", 1, "Sınav Birimi~Examinations"), ("office", 1, "Staj Koordinatörlüğü~Clerkship office")],
+              [("desk", .8, "Öğrenci İşleri~Student affairs"), ("lab", 1, "Mikrobiyoloji~Microbiology"), ("skills", 1, "Simülasyon Odası~Simulation room"), ("wc", .5, "WC")], 2)
+    med_north(f, 1, [("amfi", 1, "Amfi 3~Lecture theatre 3"), ("", 1.2)], [("amfi", 1, "Amfi 4~Lecture theatre 4"), ("", 1.2)], ("library", "Okuma Salonu~Reading room"), [("office", 1, "Güvenlik~Security"), ("meeting", 1.4, "PDÖ Odası~Problem-based learning"), ("office", 1, who("Öğr. Gör.", "Nabız Akarsu", ""))])
     f.glass(52.5, 36, 52.5, 49); f.glass(42.5, 36, 42.5, 49)
-    f.prop("info", 46, 45, 3, "Danışma~Information", 1.5); f.prop("screen", 43.4, 38.6, 1, "Bugün~Today"); f.prop("guide", 50.4, 37.6, 2, "Amfiler ve kantin  -1~Lecture theatres, canteen  -1|Dekanlık  2~Dean  2", 0); f.prop("bust", 51.6, 47.6)
-    f.prop("stand", 41, 31, 1, "Kan bağışı~Blood donation"); f.prop("plant", 43.2, 48.4); f.prop("plant", 51.8, 37); f.prop("sofa", 58.4, 26.9, 3); f.prop("banner", 47.5, 48.4, 0, "Tıp Fakültesi~Medicine", 1)
+    f.prop("info", 46, 45, 3, "Danışma~Information", 1.5); f.prop("screen", 43.4, 38.6, 1, "Bugün~Today"); f.prop("guide", 50.4, 37.6, 2, "Amfi 1, 2 ve kantin  -1~Lecture theatres 1, 2, canteen  -1|Sağlık Bilimleri  batı geçidi~Health sciences  passage in the west|Dekanlık  2~Dean  2", 0); f.prop("bust", 51.6, 47.6)
+    f.prop("stand", 41, 31, 1, "Kan bağışı~Blood donation"); f.prop("trough", 43, 45.4, 1, "", 4); f.prop("plant", 51.8, 37); f.prop("sofa", 58.4, 26.9, 3); f.prop("banner", 47.5, 48.4, 0, "Tıp Fakültesi~Medicine", 1)
     f.zone(42, 36, 53, 49, "Giriş Holü~Entrance hall"); f.zone(36, 49, 59.4, 69.5, "Amfiler Galerisi~Lecture theatres gallery"); f.zone(36, 0, 62, 36, "Laboratuvarlar~Laboratories")
-    f.folk("gorevli", 9, 0, 48.4, 44, 270); f.folk("donem1", 0, 0, 43.6, 51.2, 70); f.folk("donem1b", 9, 0, 44.6, 51.6, 250); f.folk("bagis", 2, 0, 39.7, 31, 90)
+    health(f, 2, [("skills", 1.2, "Hemşirelik Uygulama Salonu~Nursing practice hall"), ("class", 1.1, "SBF Derslik 1~Health sciences classroom 1"), ("desk", .8, "Öğrenci İşleri~Student affairs")], [("lab", 1, "Besin Analizi Laboratuvarı~Food analysis laboratory"), ("skills", 1, "Afet ve İlk Yardım Uygulaması~Disaster and first aid practice")],
+           [("wc", 1, "WC")], [("meeting", 1, "Öğrenci Kulüpleri~Student clubs")], "Sağlık Bilimleri Fakültesi~Faculty of Health Sciences")
+    f.prop("info", 2.6, 24.6, 0, "Danışma~Information", 1.3); f.prop("banner", -9, 5, 0, "Sağlık Bilimleri~Health Sciences", 1); f.prop("sofa", 4.9, 7.4, 1)
+    f.folk("gorevli", 5, 0, 48.4, 44, 270); f.folk("donem1", 0, 0, 43.6, 51.2, 70); f.folk("donem1b", 9, 0, 44.6, 51.6, 250); f.folk("bagis", 2, 0, 39.7, 31, 90); f.folk("hemsire", 2, 0, -8.2, 24.2, 160)
     floors.append(f)
     # ---- first
     f = Floor("1", "1. kat", "1st floor", area=[S, L, N], high=3.6, open_=[], **look)
-    med_south(f, 1, [("lab", 1, "Tıbbi Biyoloji~Medical biology"), ("lab", 1, "Genetik~Genetics"), ("class", 1, "Seminer Odası~Seminar room")], [("office", 1), ("office", 1)], [("lab", 1, "Farmakoloji~Pharmacology"), ("slides", 1, "Mikroskopi~Microscopy"), ("meeting", .9, "Toplantı~Meeting"), ("wc", .5, "WC")])
-    med_north(f, 0, [("class", 1, "Dönem 1 Dersliği~First-year classroom"), ("class", 1, "Dönem 2 Dersliği~Second-year classroom"), ("class", 1, "Dönem 3 Dersliği~Third-year classroom")], [("computers", 1.2, "Sınav Salonu~Examination room"), ("meeting", .8, "PDÖ Odası~Problem-based learning"), ("skills", 1, "Muayene Becerileri~Examination skills")], ("library", "Fakülte Kütüphanesi~Faculty library"), [("meeting", 1.2, "Grup Çalışması~Group work"), ("office", 1), ("wc", 1, "WC")])
+    med_south(f, 1, [("lab", 1, "Tıbbi Biyoloji~Medical biology"), ("office", .6, who("Prof. Dr.", "Sina Kromozomlu", "")), ("lab", 1, "Genetik~Genetics")], [("office", 1, who("Doç. Dr.", "Defne Enzimci", "")), ("office", 1, who("Dr. Öğr. Üyesi", "Tuna Hücresever", ""))], [("lab", 1, "Farmakoloji~Pharmacology"), ("slides", 1, "Mikroskopi~Microscopy"), ("meeting", .9, "Toplantı~Meeting"), ("wc", .5, "WC")], 2)
+    med_north(f, 0, [("", 1), ("class", .6, "Dönem 1 Dersliği~First-year classroom"), ("class", .6, "Dönem 2 Dersliği~Second-year classroom")], [("", 1), ("computers", .7, "Sınav Salonu~Examination room"), ("skills", .5, "Muayene Becerileri~Examination skills")], ("library", "Fakülte Kütüphanesi~Faculty library"), [("meeting", 1.2, "Grup Çalışması~Group work"), ("office", 1, who("Öğr. Gör.", "Elif Satırarası", "")), ("wc", 1, "WC")])
     f.glass(52.5, 36, 52.5, 49); f.glass(42.5, 36, 42.5, 49); f.prop("study", 45, 42.5, 1, "", 5.6); f.prop("sofa", 51.6, 39, 1); f.prop("sofa", 51.6, 46, 1); f.prop("plant", 43.2, 37)
     f.zone(42, 36, 53, 49, "Cam Köprü~Glass bridge"); f.zone(36, 49, 59.4, 69.5, "Derslikler Galerisi~Classrooms gallery"); f.zone(36, 0, 62, 36, "Temel Tıp Bilimleri~Basic sciences")
+    health(f, 1, [("library", 1.3, "Okuma Salonu~Reading hall"), ("class", 1, "SBF Derslik 2~Health sciences classroom 2"), ("office", .55, who("Prof. Dr.", "Şifa Yastıkçı", ""))], [("class", 1, "Hemşirelik Dersliği~Nursing classroom"), ("class", 1, "Beslenme Dersliği~Nutrition classroom")],
+           [("wc", 1, "WC")], [("office", 1, who("Dr. Öğr. Üyesi", "Mercan Lifli", "")), ("office", 1, who("Arş. Gör. Dr.", "Kaan Sargıbezi", ""))], "Sağlık Bilimleri Fakültesi~Faculty of Health Sciences")
+    f.prop("study", 4.7, 9.4, 1, "", 2.4)
     f.folk("uykusuz", 0, 0, 38, 68.4, 180)
     floors.append(f)
     # ---- second: the lecture theatres' block ends below it
     f = Floor("2", "2. kat", "2nd floor", area=[S, L], high=3.6, open_=[], **look)
-    med_south(f, 0, [("office", 1, "Dekan Yardımcısı~Vice dean"), ("office", 1), ("office", 1.4, "Dekanlık~Dean's office"), ("office", 1, "Sekreterlik~Secretary"), ("meeting", 1.5, "Fakülte Kurulu~Faculty board")], [("office", 1, "Tıp Eğitimi~Medical education"), ("office", 1)], [("office", 1, "Öğretim Üyeleri~Lecturers"), ("office", 1), ("office", 1), ("office", 1), ("office", 1), ("office", 1), ("wc", .8, "WC")])
+    med_south(f, 0, [("office", 1, "Dekan Yardımcısı~Vice dean"), ("office", 1.4, "Dekanlık~Dean's office"), ("office", 1, "Sekreterlik~Secretary"), ("meeting", 1.5, "Fakülte Kurulu~Faculty board"), ("office", .9, who("Prof. Dr.", "Atlas Kemikoğlu", ""))], [("office", 1, "Tıp Eğitimi~Medical education"), ("office", 1, who("Doç. Dr.", "İris Mercekçi", ""))],
+              [("office", 1, who("Prof. Dr.", "Umut Nöronlu", "")), ("office", 1, who("Prof. Dr.", "Bahar Kapakçık", "")), ("office", 1, who("Doç. Dr.", "Deniz Refleks", "")), ("office", 1, who("Doç. Dr.", "Poyraz Alveol", "")), ("office", 1, who("Dr. Öğr. Üyesi", "Nar Alyuvar", "")), ("office", 1, who("Arş. Gör. Dr.", "Uyku Sızmaz", "")), ("wc", .8, "WC")], 3)
     f.glass(52.5, 36, 52.5, 49); f.glass(42.5, 36, 42.5, 49); f.glass(42.5, 49, 52.5, 49); f.prop("sofa", 45, 47.8, 0); f.prop("sofa", 50, 47.8, 0); f.prop("cafe", 47.5, 43); f.prop("books", 43.3, 38, 3, "", 4); f.prop("plant", 51.8, 37)
     f.zone(42, 36, 53, 49, "Seyir Salonu~Lounge"); f.zone(36, 0, 62, 36, "Dekanlık ve Öğretim Üyeleri~Dean and lecturers")
-    f.folk("hoca", 0, 0, 37, 16, 90)
+    health(f, 0, [("office", 1, "Hemşirelik Bölümü~Department of Nursing"), ("office", 1, "Beslenme ve Diyetetik Bölümü~Department of Nutrition and Dietetics"), ("office", 1, "Acil Yardım ve Afet Yönetimi Bölümü~Department of Emergency Aid and Disaster Management"), ("office", 1.2, "SBF Dekanlığı~Health sciences dean")], [("class", 1, "SBF Derslik 3~Health sciences classroom 3"), ("computers", 1, "Bilgisayar Salonu~Computer room")],
+           [("office", 1, who("Doç. Dr.", "Yulaf Tahıl", ""))], [("meeting", 1, "Kurul Odası~Board room")], "Sağlık Bilimleri Fakültesi~Faculty of Health Sciences")
+    f.folk("hoca", 0, 0, 37, 21, 90)
     floors.append(f)
-    c = "E4E4E2"
-    parts = [dict(r=[-18, -44, 35, -44, 35, -8, -18, -8], h=12.6, fl=3, c=c, st=256, cell=3), dict(r=[2, -9, 12, -9, 12, 6, 2, 6], h=12.2, fl=3, c="4A5A60", st=-1, cell=3), dict(r=[-40.5, 5, 18.9, 5, 18.9, 38, -40.5, 38], h=8.6, fl=2, c=c, st=256, cell=3)]
+    # boards of birch on a dark foot, the twin in a deeper tone
+    c, deep = "D2A974", "BC8C56"
+    parts = [dict(r=[-18, -44, 35, -44, 35, -8, -18, -8], h=12.6, fl=3, c=c, st=1280, cell=3), dict(r=[2, -9, 12, -9, 12, 6, 2, 6], h=12.2, fl=3, c="4A5A60", st=-1, cell=3), dict(r=[-40.5, 5, 18.9, 5, 18.9, 38, -40.5, 38], h=8.6, fl=2, c=c, st=1280, cell=3),
+             dict(r=[-60, -44, -26, -44, -26, -10, -60, -10], h=12.6, fl=3, c=deep, st=1280, cell=3), dict(r=[-26.2, -30.4, -17.8, -30.4, -17.8, -25.6, -26.2, -25.6], h=11.4, fl=3, c="4A5A60", st=-1, cell=3)]
     teal, frame = "2F5A62", "20282C"
-    bits = [["glass", [12.02, -8, 12.02, 5, .15, 12.1, 1.7, .08], teal, frame], ["glass", [1.98, 5, 1.98, -8, .15, 12.1, 1.7, .08], teal, frame]]
+    bits = [["glass", [12.02, -8, 12.02, 5, .15, 12.1, 1.7, .08], teal, frame], ["glass", [1.98, 5, 1.98, -8, .15, 12.1, 1.7, .08], teal, frame], ["glass", [-26, -30.5, -18, -30.5, .15, 11.4, 1.6, .08], teal, frame], ["glass", [-18, -25.5, -26, -25.5, .15, 11.4, 1.6, .08], teal, frame]]
     # the lanterns of glass over the halls
-    for (x0, y0, x1, y1, z) in ((-.5, 9, 9.5, 22, 8.6), (2.5, -34, 14.5, -20, 12.6)):
+    for (x0, y0, x1, y1, z) in ((-.5, 9, 9.5, 22, 8.6), (2.5, -34, 14.5, -20, 12.6), (-45.5, -32.5, -39.5, -21.5, 12.6)):
         for q in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
             bits.append(["glass", [*q, z, z + 2.8, 1.3, .05], "5E8A90", frame])
-        bits.append(["box", [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + .8, y1 - y0 + .8, z + 2.8, z + 3.3, 0], "DAD6CA"])
+        bits.append(["box", [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + .8, y1 - y0 + .8, z + 2.8, z + 3.3, 0], "4A3A2C"])
         for i in range(int((y1 - y0) / 1.6)):
             bits.append(["box", [(x0 + x1) / 2, y0 + 1 + i * 1.6, x1 - x0 - .6, .9, z + 3.28, z + 3.34, 0], "6E949C", "", "glass"])
     # tall slits of dark glass in the panels
-    for (u, v, n) in ((-6, -44, 0), (22, -44, 0), (35, -26, 1), (18.9, 30, 1), (-24, 38, 2), (-40.5, 30, 3), (-18, -30, 3)):
+    for (u, v, n) in ((-6, -44, 0), (22, -44, 0), (35, -26, 1), (18.9, 30, 1), (-24, 38, 2), (-40.5, 30, 3), (-43, -44, 0), (-60, -20, 3), (-34, -10, 2)):
         h = 8.6 if v > 5 else 12.6
         du, dv = ((1.1, 0), (0, 1.1), (-1.1, 0), (0, -1.1))[n]
         bits.append(["glass", [u - du, v - dv, u + du, v + dv, .1, h + .2, 1.1, .1], teal, frame])
-    bits += [["canopy", [12.1, -6.5, 12.1, 3.5, 6.4, 3.7, .45, 3.3], "D8DAD8", "C9CDCE"], ["letters", [18.6, -1.5, 1, 0, 4.4, 4.2], "D8DAD8", "7A1E2A", "TIP FAKÜLTESİ"], ["letters", [34.9, -26, 1, 0, 6.4, 12.75], c, "3A4248", "NAMIK KEMAL ÜNİVERSİTESİ"], ["letters", [18.8, 20, 1, 0, 5, 8.8], c, "3A4248", "MORFOLOJİ BİNASI"],
-             ["canopy", [6, -44.1, 12, -44.1, 2.4, 3.3, .3, 0], "D8DAD8", "9AA2A8"], ["canopy", [-40.6, 24, -40.6, 19, 2.4, 3.3, .3, 0], "D8DAD8", "9AA2A8"]]
-    yards = [[[12, -8, 40, -8, 40, 5, 12, 5], "C2BCAE"], [[18.9, 5, 40, 5, 40, 9, 18.9, 9], "C2BCAE"], [[2, -54, 16, -54, 16, -44, 2, -44], "C2BCAE"], [[-50, 16, -40.5, 16, -40.5, 27, -50, 27], "C2BCAE"]]
-    gates = [dict(u=12, v=-1.5, n=[1, 0], w=4.6, fl=1, tr="TIP FAKÜLTESİ", en="Faculty of Medicine"), dict(u=9, v=-44, n=[0, -1], w=2.6, fl=1, tr="KAMPÜS CADDESİ", en="Campus street"), dict(u=-40.5, v=21.5, n=[-1, 0], w=2.6, fl=1, tr="HASTANE YÖNÜ", en="Towards the hospital")]
-    lifts = [[52.95, 31, -1, 0], [52.95, 34, -1, 0], [42.2, 18.8, -1, 0, 1], [42.2, 10.8, -1, 0, 1], [39.3, 61.8, -1, 0, 1], [39.3, 53.8, -1, 0, 1]]
-    return dict(id="tip", tr="Tıp Fakültesi", en="Faculty of Medicine", kind="med", look="concrete", lat=40.99564, lon=27.587093, turn=-25.6, levels=3, h=12.6, ring=[-18, -44, 35, -44, 35, -8, 12, -8, 12, 5, 18.9, 5, 18.9, 38, -40.5, 38, -40.5, 5, 2, 5, 2, -8, -18, -8], off=[-40.5, -44], w=75.5, d=82, base=1,
-                yards=yards, parts=parts, bits=bits, gates=gates, lifts=lifts, floors=[f.o for f in floors])
+    bits += [["canopy", [12.1, -6.5, 12.1, 3.5, 6.4, 3.7, .45, 3.3], "3A322A", "2E3338"], ["letters", [18.6, -1.5, 1, 0, 4.4, 4.2], "3A322A", "F4E6CC", "TIP FAKÜLTESİ"], ["letters", [34.9, -26, 1, 0, 6.4, 12.75], c, "3A2A1C", "NAMIK KEMAL ÜNİVERSİTESİ"], ["letters", [18.8, 20, 1, 0, 5, 8.8], c, "3A2A1C", "MORFOLOJİ BİNASI"],
+             ["canopy", [6, -44.1, 12, -44.1, 2.4, 3.3, .3, 0], "3A322A", "2E3338"], ["canopy", [-40.6, 24, -40.6, 19, 2.4, 3.3, .3, 0], "3A322A", "2E3338"], ["canopy", [-53, -44.1, -46, -44.1, 2.8, 3.4, .35, 3.4], "3A322A", "2E3338"], ["letters", [-49.5, -47, 0, -1, 5.6, 3.8], "3A322A", "F4E6CC", "SAĞLIK BİLİMLERİ FAKÜLTESİ"], ["letters", [-60.1, -30, -1, 0, 5.4, 12.75], deep, "2E1E12", "SAĞLIK BİLİMLERİ"]]
+    # the edge of the sunken court between the blocks: a low wall of bare concrete, dark planting behind it
+    bits += [["box", [-18.2, -1.5, .3, 12.6, 0, .95, 0], "8A8272", "", "raw"], ["box", [-18.2, -1.5, .36, 12.7, .95, 1.02, 0], "2E2C2A"], ["box", [1.4, -1.5, .3, 12.6, 0, .6, 0], "8A8272", "", "raw"]]
+    yards = [[[12, -8, 40, -8, 40, 5, 12, 5], "A8977C"], [[18.9, 5, 40, 5, 40, 9, 18.9, 9], "A8977C"], [[2, -54, 16, -54, 16, -44, 2, -44], "A8977C"], [[-50, 16, -40.5, 16, -40.5, 27, -50, 27], "A8977C"], [[-54, -52, -45, -52, -45, -44, -54, -44], "A8977C"], [[-18, -7.8, 1.4, -7.8, 1.4, 4.8, -18, 4.8], "4E5A34"]]
+    gates = [dict(u=12, v=-1.5, n=[1, 0], w=4.6, fl=1, tr="TIP FAKÜLTESİ", en="Faculty of Medicine"), dict(u=9, v=-44, n=[0, -1], w=2.6, fl=1, tr="KAMPÜS CADDESİ", en="Campus street"), dict(u=-40.5, v=21.5, n=[-1, 0], w=2.6, fl=1, tr="HASTANE YÖNÜ", en="Towards the hospital"), dict(u=-49.5, v=-44, n=[0, -1], w=2.4, fl=1, tr="SAĞLIK BİLİMLERİ", en="Health Sciences")]
+    dx = 20
+    lifts = [[52.95, 31, -1, 0], [52.95, 34, -1, 0], [42.2, 18.8, -1, 0, 1], [42.2, 10.8, -1, 0, 1], [39.3, 61.8, -1, 0, 1], [39.3, 53.8, -1, 0, 1], [.5, 27.45, 0, -1], [2.6, 27.45, 0, -1], [-5.8, 20.3, -1, 0, 1], [-5.8, 12.3, -1, 0, 1]]
+    lifts = [[q[0] + dx, *q[1:]] for q in lifts]
+    return dict(id="tip", tr="Tıp Fakültesi", en="Faculty of Medicine", kind="med", look="concrete", lat=40.99564, lon=27.587093, turn=-25.6, levels=3, h=12.6,
+                ring=[-60, -44, -26, -44, -26, -30.5, -18, -30.5, -18, -44, 35, -44, 35, -8, 12, -8, 12, 5, 18.9, 5, 18.9, 38, -40.5, 38, -40.5, 5, 2, 5, 2, -8, -18, -8, -18, -25.5, -26, -25.5, -26, -10, -60, -10], off=[-40.5 - dx, -44], w=75.5 + dx, d=82, base=1,
+                yards=yards, parts=parts, bits=bits, gates=gates, lifts=lifts, floors=[shifted(f.o, dx) for f in floors])
 
 
 # ------------------------------------------------------------------ the social centre
@@ -377,6 +436,17 @@ def social():
     def core(f):
         f.room("", 44, 54, 51, 60, "s")
         f.prop("wall", 47.3, 53.9, 0, "Asansörler~Lifts", .7)
+    # ---- below it: the festival hall, a tea house, a place to try things out
+    f = Floor("-1", "Alt kat", "Lower floor", "9A3A5A", area, wall="D8C2A4", tile="7A6A5C", high=4.6)
+    f.room("stage", 2, 16, 36, 50, "e", "Şenlik Salonu~Festival hall"); f.room("tea", 2, 54, 24, 72, "e", "Kıraathane~Tea house"); core(f)
+    f.row(68, 14, 84, 74, "w", [("music", 1, "Prova Odası~Rehearsal room"), ("gym", 1.5, "Halk Oyunları Salonu~Folk dance studio"), ("club", 1, "Kostüm Odası~Costume room"), ("games", 1.4, "Oyun Salonu~Games room"), ("wc", .6, "WC")])
+    f.room("canteen", 24, 0, 46, 12, "n", "Şenlik Büfesi~Festival bar"); f.room("change", 50, 0, 60, 12, "n", "Kulis~Backstage"); f.room("store", 62, 0, 74, 12, "n")
+    f.prop("screen", 38.6, 45, 3, "Bu akşam~Tonight"); f.prop("banner", 52, 30, 0, "Her gün başka bir program~Another programme every day", 2.4); f.prop("inlay", 52, 34, 0, "", 5); f.prop("island", 52, 34, 0, "", 1.7); f.prop("sofa", 46, 24, 1); f.prop("sofa", 60, 24, 3); f.prop("chess", 58, 42); f.prop("chess", 62, 42); f.prop("football", 58, 47); f.prop("pingpong", 44, 66); f.prop("pingpong", 52, 66)
+    f.prop("trough", 38, 18, 1, "", 3); f.prop("trough", 66.6, 30, 1, "", 3); f.prop("plant", 66, 72); f.prop("plant", 27, 73); f.prop("vending", 67.6, 54, 1); f.prop("stand", 42, 20, 0, "Gönüllü ol~Volunteers")
+    f.way(39.5, 16, 39.5, 52); f.way(65, 16, 65, 72); f.way(39, 14.8, 66, 14.8); f.way(39, 52, 66, 52); f.way(26, 74, 62, 72)
+    f.zone(36, 14, 68, 54, "Şenlik Meydanı~Festival square"); f.zone(14, 52, 68, 80, "Alt Hol~Lower hall")
+    f.folk("gitarci", 9, 0, 42.6, 47, 200); f.folk("rehber", 9, 0, 43.4, 47.2, 230)
+    floors.append(f)
     f = Floor("Z", "Zemin kat", "Ground floor", "D0702E", area, wall="F6F1E8", tile="D4CCBE", high=4.2)
     f.room("dining", 2, 16, 36, 40, "e", "Öğrenci Yemekhanesi~Students' dining hall"); f.room("games", 2, 44, 24, 72, "e", "Oyun Salonu~Games room")
     f.row(68, 14, 84, 74, "w", [("shop", 1.3, "Market~Shop"), ("shop", 1, "Kırtasiye~Stationery"), ("barber", 1, "Berber~Barber"), ("barber", 1, "Kuaför~Hairdresser"), ("shop", 1, "Terzi~Tailor"), ("desk", 1, "Banka~Bank"), ("shop", 1, "Bilgisayar~Computers")])
@@ -429,8 +499,8 @@ def social():
         bits.append(["box", [-19 + i * 6, -46.7, .7, .7, 0, 13.2], ["C0563A", "D8B24A", "7E8890"][i % 3]])
     bits += [["glass", [-19.5, -44.05, 29.5, -44.05, 9.8, 13.3, 1.6, .1], teal, "35605C"], ["box", [5, -45.6, 51, 3.4, 13.6, 14.2], brown]]
     yards = [[[-34, 36, 14, 36, 14, 50, -34, 50], "BDB6A8"], [[-20, -56, 30, -56, 30, -44, -20, -44], "BDB6A8"]]
-    gates = [dict(u=-10, v=36, n=[0, 1], w=6, fl=0, tr="SOSYAL YAŞAM MERKEZİ", en="Social centre"), dict(u=7, v=-44, n=[0, -1], w=4.4, fl=0, tr="KÜTÜPHANE YÖNÜ", en="Towards the library")]
-    return dict(id="sosyal", tr="Sosyal Yaşam Merkezi", en="Social centre", kind="uni", lat=40.992811, lon=27.586828, turn=-27, levels=3, h=13.6, ring=[-44, -30, -20, -30, -20, -44, 30, -44, 30, -30, 40, -30, 40, 30, 10, 30, 10, 36, -30, 36, -30, 30, -44, 30], off=[-44, -44], w=84, d=80, base=0,
+    gates = [dict(u=-10, v=36, n=[0, 1], w=6, fl=1, tr="SOSYAL YAŞAM MERKEZİ", en="Social centre"), dict(u=7, v=-44, n=[0, -1], w=4.4, fl=1, tr="KÜTÜPHANE YÖNÜ", en="Towards the library")]
+    return dict(id="sosyal", tr="Sosyal Yaşam Merkezi", en="Social centre", kind="uni", lat=40.992811, lon=27.586828, turn=-27, levels=3, h=13.6, ring=[-44, -30, -20, -30, -20, -44, 30, -44, 30, -30, 40, -30, 40, 30, 10, 30, 10, 36, -30, 36, -30, 30, -44, 30], off=[-44, -44], w=84, d=80, base=1,
                 yards=yards, parts=parts, bits=bits, gates=gates, lifts=lifts, floors=[f.o for f in floors])
 
 
@@ -647,14 +717,23 @@ def grounds(o, hos, tip, sos, kut):
         o.at(tip, "bench", 22, v, 1, 0); o.at(tip, "planter", 27, v, 0, 1, "", 2.6); o.at(tip, "bench", 32, v, 1, 0); o.at(tip, "tree", 38, v, 0, 1, "", 14)
     o.at(tip, "bicycles", 24, 10.4, 0, 1); o.at(tip, "bin", 20.6, 4, 1, 0); o.at(tip, "terrace", 26, 8, 0, 1, "shade", 3, "A9B21C"); o.at(tip, "club", 33, 1, 1, 0, "TIP ÖĞRENCİLERİ", 0, "1F5FAE"); o.at(tip, "lamp", 20, -6.6); o.at(tip, "lamp", 36, 6)
     la, lo, _ = o.by(tip, 23, -2, 0, 1); o.group(la, lo, 5, "donem1", (100, 108, 100, 0, 106), 8, 19, .9); la, lo, _ = o.by(tip, 29, 4, 0, 1); o.group(la, lo, 3, "mola", (106, 100, 8), 9, 21); o.who(tip, 31.6, 1.4, -1, 0, "kulup", 100, 3, 9, 18)
-    # the two gardens between the blocks
-    for u, v, k, a in ((-30, -2, "tree", 16), (-20, -4, "tree", 16), (-10, 1, "tree", 16), (-26, -2, "picnic", 0), (-15, -1, "picnic", 0), (-5, -3, "bench", 0), (-34, 3, "tree", 17)):
+    # the garden between the blocks, and birches with flowers under them in the sunken court
+    for u, v, k, a in ((-31, -3, "tree", 16), (-22.5, -4, "tree", 16), (-28, 1, "picnic", 0), (-36, -5, "picnic", 0), (-42, 1, "tree", 17), (-50, -4, "tree", 17), (-46, 4, "bench", 0), (-15.5, -5, "tree", 16), (-10.5, 2.4, "tree", 16), (-6, -5.4, "tree", 16), (-1.6, 1.6, "tree", 16), (-13, -.6, "planter", 2.6), (-8, -2.4, "planter", 2.6), (-3.4, -1.6, "planter", 2.6), (-20, 3, "hedge", 4), (-20, -5, "hedge", 4)):
         o.at(tip, k, u, v, 0, 1, "", a)
+    # flowers before the birch walls, the twin's own way in, the car park to the north
+    for u, v in ((20.6, 14), (20.6, 26), (-28, 40), (-12, 40), (8, 40), (37, -20), (37, -32)):
+        o.at(tip, "planter", u, v, *((1, 0) if u > 18.9 else (0, 1)), "", 2.8)
+    for u in (-57, -42, -33):
+        o.at(tip, "planter", u, -46, 0, -1, "", 2.6)
+    for u in (-55.5, -43.5):
+        o.at(tip, "bench", u, -47.6, 0, -1); o.at(tip, "tree", u - 1.5, -49.6, 0, -1, "", 16)
+    o.at(tip, "totem", -56, -51.6, 0, -1, "SAĞLIK BİLİMLERİ FAKÜLTESİ|Hemşirelik|Beslenme ve Diyetetik|Acil Yardım ve Afet Yönetimi", 2.1, "2F6A5A"); o.at(tip, "totem", -30, 58.4, 0, 1, "OTOPARK|Tıp Fakültesi", 1.6, "2F6EA5")
+    la, lo, _ = o.by(tip, -46, -51, 0, 1); o.group(la, lo, 4, "", (102, 107, 100, 8), 8, 18, .8)
     for (u, v, n, t, j, a, b) in ((3, -51, 3, "", (100, 108, 0), 8, 18), (-24, -5, 5, "rehber", (40, 40, 40, 14, 40), 10, 19), (-44, 34, 3, "", (100, 107, 100), 8, 18)):
         la, lo, _ = o.by(tip, u, v, 0, 1); o.group(la, lo, n, t, j, a, b, 1.2 if 40 in j else .75)
     o.who(tip, -12.6, -53, 0, 1, "", 6, 0, 8, 17); o.who(tip, 40.8, -58.6, 0, -1, "durak", 8, 0, 7, 22)
     # ---- between the social centre, the library and the rector's house
-    o.at(sos, "fountain", -10, 60, 0, 1); o.at(sos, "flags", -38, 46, 0, 1, "", 4); o.at(sos, "totem", 18, 52, 0, 1, "SOSYAL YAŞAM MERKEZİ|Yemekhane|Çarşı|Kulüpler", 2.1, "D0702E")
+    o.at(sos, "fountain", -10, 60, 0, 1); o.at(sos, "flags", -38, 46, 0, 1, "", 4); o.at(sos, "totem", 18, 52, 0, 1, "SOSYAL YAŞAM MERKEZİ|Yemekhane|Şenlik Salonu  -1|Kulüpler", 2.1, "D0702E")
     for i, (t, c) in enumerate((("TİYATRO", "8A2A3A"), ("DAĞCILIK", "2F7A4A"), ("FOTOĞRAF", "3A3F45"), ("SATRANÇ", "5A4632"), ("MÜZİK", "6A3A8A"), ("TIP ÖĞRENCİLERİ", "1F5FAE"), ("HAYVAN DOSTLARI", "C06A2A"))):
         o.at(sos, "club", -36 + i * 7.4, 70, 0, -1, t, 0, c); o.who(sos, -35.4 + i * 7.4, 71, 0, -1, ("tiyatro", "dagci", "", "satranc", "muzik", "kulup", "")[i], 0, 3, 10, 18)
         la, lo, _ = o.by(sos, -36 + i * 7.4, 67.6, 0, 1); o.man(la, lo, o.by(sos, 0, 0, 0, 1)[2], "", (8, 0, 16, 1, 6, 108, 2)[i], 3, 10, 18)
@@ -787,6 +866,9 @@ def place():
     # the bay before the hospital's doors: off the road, under the roof, back to the road
     bay = [(-40, 100.6), (-35.5, 95.2), (-29.5, 91.4), (-22, 90), (-14.5, 89.8), (-7, 90), (.5, 91.4), (6.5, 95.4), (11, 102)]
     osm.append(dict(type="way", id=7800000500, tags={"highway": "service", "service": "driveway", "oneway": "yes", "width": "5.6", "surface": "asphalt"}, geometry=[dict(lat=round(a, 7), lon=round(b, 7)) for a, b, _ in (o.by(hos, u, v, 0, 1) for u, v in bay)]))
+    # the car park north of the faculty of medicine
+    lot = [(-29, 61.5), (50, 53.5), (50, 75), (-29, 75), (-29, 61.5)]
+    osm.append(dict(type="way", id=7800000520, tags={"amenity": "parking", "surface": "asphalt"}, geometry=[dict(lat=round(a, 7), lon=round(b, 7)) for a, b, _ in (o.by(tip, u, v, 0, 1) for u, v in lot)]))
     paves = [[[40.98972, 27.57725, 40.9885, 27.57783, 40.98571, 27.57972, 40.98468, 27.58004], 25, "B4AEA2"], [[40.98475, 27.58035, 40.98477, 27.57900, 40.98482, 27.57760], 15, "C2B8A4"]]
     return dict(paves=paves, osm=osm, id="nku", tr="Namık Kemal Üniversitesi", en="Namık Kemal University", about_tr="Hastane, Tıp Fakültesi, kampüs ve Değirmenaltı", about_en="The hospital, the faculty of medicine, the campus and Değirmenaltı",
                 lat=40.9912, lon=27.5832, reach=1300, houses=[hos, tip, sos, kut], known=known, things=o.things, people=o.people, talks=TALKS, lessons=LESSONS)
