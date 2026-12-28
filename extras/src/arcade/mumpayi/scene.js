@@ -80,7 +80,7 @@ class Room3{
     const X=new Geo();X.ink(0xf4e6c4,0,2,.28).lathe(0,0,0,[.15,0,.16,.5,.14,1,.01,1],10);X.ink(0xfff0d0,0,2,.3).lathe(.13,.55,.05,[.01,0,.04,.05,.03,.4,.01,.44],6);this.wax=e.build(X);
     const B=new Geo();B.ink(0xe8dcc0,0,2).lathe(0,0,0,[.01,0,.3,0,.32,.03,.01,.03],12);B.ink(0xb03a20,0,1,.1).lathe(0,.03,0,[.1,0,.08,.12,.13,.26,.01,.26],9);this.tea=e.build(B)}
   fit(){const e=this.e;e.size();const W=innerWidth,H=innerHeight,land=W>H;this.land=land;const v=SC.view;
-    if(v==='table'){if(land){const k=W/H;this.hx=1.95*k/2.16;e.camera([0,5.7,7.2],[0,1.05,-.9],.84,0);this.cp=[this.hx+1.75,1.06,-2.3]}else{e.camera([0,7.9,7.9],[0,.62,-.2],.74*clamp(H/W/2,.86,1.2),0);this.cp=[-1.62,1.06,-2.5]}}
+    if(v==='table'){if(land){const k=W/H;this.hx=1.95*k/2.16;e.camera([0,5.7,7.2],[0,1.05,-.9],.84,0);this.cp=[this.hx+1.75,1.06,-2.3]}else{e.camera([0,7.9,7.9],[0,.62,-.2],.74*clamp(H/W/2,.86,1.2),0);this.cp=[-1.85,1.06,-3.15]}}
     else if(v==='map'){e.camera([0,8,2.4],[0,1,.2],land?.9:1.02,0);this.cp=[land?-3.3:-1.95,1.06,-2.2]}
     else{this.cp=[-1.5,1.06,-.2];this.turn()}
     this.cast=1}

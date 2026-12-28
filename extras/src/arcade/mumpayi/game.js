@@ -32,11 +32,11 @@ let sayT=0;function hint(s,n=2.6){const e=$('say');e.innerHTML=coins(s);e.style.
 const speak=(who,line,n)=>{SND.speak();hint((who?'<b>'+who+'</b> ':'')+line,n||3.4)};
 let toasts=0;function toast(k,s){const e=el('div','toast p',ico(k,22)+'<span>'+s+'</span>');e.style.bottom=(14+toasts*52)+'px';toasts++;document.body.append(e);SND.coin();setTimeout(()=>{e.remove();toasts--},3200)}
 /** Coins are drawn, never typed. */
-const coins=s=>s.replace(/ ?₵/g,' '+ico('coin',15));
-function panel(h,on={},cls=''){veil.className=cls;veil.innerHTML=coins(h);veil.hidden=false;for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();wake();SND.tap();on[e.dataset.k]&&on[e.dataset.k](e.dataset.v,e)}}
+const coins=s=>s.replace(/\(?(\d+) ₵( [^)<]*)?\)?/g,(_,n,w)=>'<i class="cost">'+n+ico('coin',15)+(w&&w.trim()?w:'')+'</i>').replace(/ ?₵/g,' '+ico('coin',15));
+function panel(h,on={},cls=''){$('say').style.opacity=0;veil.className=cls;veil.innerHTML=coins(h);veil.hidden=false;for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();wake();SND.tap();on[e.dataset.k]&&on[e.dataset.k](e.dataset.v,e)}}
 const sheet=(title,body,buttons='',cls='')=>'<div class="card p '+cls+'">'+(title?'<h2>'+cutWords(title,20)+'</h2>':'')+body+(buttons?'<div class="row">'+buttons+'</div>':'')+'</div>';
 const btn=(k,label,go,extra='')=>'<button class="btn'+(go?' go':'')+'" data-k="'+k+'" '+extra+'>'+label+'</button>';
-const shut=()=>{veil.hidden=true;veil.innerHTML='';$('info').hidden=true};
+const shut=()=>{$('say').style.opacity=0;veil.hidden=true;veil.innerHTML='';$('info').hidden=true};
 const HOST=t('The Host','Ev sahibi'),FACE={k:['kirpi',CARD.kirpi[0]],s:['saksagan',CARD.saksagan[0]],p:['kaplumbaga',CARD.kaplumbaga[0]],g:['akguve',CARD.akguve[0]]},whoIs={kirpi:'k',saksagan:'s',kaplumbaga:'p',akguve:'g'};
 const picture=(id,s=120)=>{const c=cv(232),g=c.getContext('2d');g.drawImage(paper('wax',1),0,0,232,232);g.globalCompositeOperation='multiply';g.drawImage(art(id),0,0);c.className='pic';c.style.width=s+'px';return c};
 function talk(lines,then){let i=0;const show=()=>{if(i>=lines.length){shut();then&&then();return}const[w,en,tr]=lines[i];if(w==='h')SND.speak();else if(w)pluck(9+i%4,0,.06);
@@ -73,7 +73,7 @@ function sitDown(){const D=G.D;Object.assign(SC,{mode:D.mode,mask:D.boss?D.boss.
 function keepDuel(){if(!G||G.D.quiz)return;const R=RUN();if(R){const D=G.D;R.duel={r:G.row,D:{...D,ev:[]}};save()}}
 const resName=m=>m==='wax'?t('Ash','Kül'):m==='volt'?t('Power','Akım'):t('Ink','Mürekkep');
 function render(){if(!G)return;const D=G.D,v=G.v,R=RUN(),m=D.mode;sizeCards();SC.tall=D.wick/D.tall;SC.dark=D.wick<=0;SC.mode=m;
-  ui.innerHTML='<div id="table" class="'+m+'"><div id="hud"><button class="sq" data-a="menu">'+ico('menu')+'</button><span class="ttl">'+(D.quiz?t('Riddle ','Bilmece ')+(G.z+1):D.boss?D.boss.n:t('Night ','Gece ')+(R.act+1)+' · '+t('path ','yol ')+(R.reg+1))+'</span>'+(D.air?'<button class="chip" data-a="air">'+ico(D.air,18)+' '+AIR[D.air][0]+'</button>':'')+(D.boss?'<button class="chip" data-a="rule">'+ico('boss',18)+'</button>':'')+(D.quiz?'':'<span class="lights">'+ico('flame',18).repeat(Math.max(0,R.wax))+'</span>')+'<button class="sq" data-a="help">'+ico('help')+'</button></div>'+
+  ui.innerHTML='<div id="table" class="'+m+'"><div id="hud"><button class="sq" data-a="menu">'+ico('menu')+'</button><span class="ttl">'+cut(D.quiz?t('Riddle ','Bilmece ')+(G.z+1):D.boss?D.boss.n:t('Night ','Gece ')+(R.act+1),14)+'</span>'+(D.air?'<button class="chip" data-a="air">'+ico(D.air,18)+'<span>'+AIR[D.air][0]+'</span></button>':'')+(D.boss?'<button class="chip" data-a="rule">'+ico('boss',18)+'</button>':'')+(D.quiz?'':'<span class="lights">'+ico('flame',18).repeat(Math.max(0,R.wax))+'</span>')+'<button class="sq" data-a="help">'+ico('help')+'</button></div>'+
     '<div id="mid"><div id="board"><div id="ray"></div><div class="lanes" id="q"></div><div class="lanes" id="foe"></div><div id="beam"></div><div class="lanes" id="me"></div><div class="lanes" id="sock"></div></div></div><div id="low"><div id="shelf"></div><div id="bar"></div><div id="hand"></div></div></div>';
   for(const w of['q','foe','me']){const box=$(w);for(let i=0;i<4;i++){const d=el('div','slot');d.dataset.w=w;d.dataset.i=i;box.append(d);fillSlot(d,w,i)}}
   for(let i=0;i<4;i++){const b=el('button','sk'+(v.lit===i&&v.wick>0?' on':'')+(D.moved||v.wick<=0?' off':''),ico('flame',18));b.dataset.lit=i;$('sock').append(b)}
