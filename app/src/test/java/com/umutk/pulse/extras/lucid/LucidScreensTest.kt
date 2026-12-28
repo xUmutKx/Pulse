@@ -70,7 +70,7 @@ class LucidScreensTest {
     private fun open() {
         rule.mainClock.autoAdvance = false; LucidLang.set("tr")
         rule.setContent { LucidClockScreen {} }
-        run(3000); tap("İptal", last = true)
+        run(3000); if (rule.onAllNodes(hasText("Pil Optimizasyonu")).fetchSemanticsNodes().isNotEmpty()) tap("İptal", last = true)
     }
 
     @Test fun tabs() {
