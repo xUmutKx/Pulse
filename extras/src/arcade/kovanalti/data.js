@@ -1,17 +1,17 @@
 'use strict';
 // Kovan Altı: the words and the numbers. Text is [English, Turkish].
 const TR=(typeof navigator!=='undefined'&&(navigator.language||'').toLowerCase().startsWith('tr')),t=(e,r)=>TR?r:e,L=a=>TR?a[1]:a[0];
-// region look: sky top, sky bottom, far shapes, near shapes, rock, rock edge, accent
+// region look: paper top, paper bottom, far print, engraving, rock ink, lip, accent
 const RG={
- loam:{n:['Rootsoil','Kök Toprağı'],c:['#141a22','#2c333c','#3a4450','#222a34','#0d1015','#8a93a0','#e8b060'],deco:'roots',map:30},
- comb:{n:['The Old Comb','Eski Petek'],c:['#181a20','#353440','#48465a','#2a2a36','#100f14','#b8a480','#ffc050'],deco:'hex',map:20},
- mould:{n:['Mould Gardens','Küf Bahçeleri'],c:['#0e1c20','#23383c','#33504e','#1b2e30','#0a1112','#7fb0a0','#8ef0c0'],deco:'caps',map:50},
- resin:{n:['Resin Road','Reçine Yolu'],c:['#1c1614','#3a2a24','#54382a','#2e201a','#120c0a','#c08a60','#ff9a38'],deco:'drips',map:60},
- cistern:{n:['Rain Cistern','Yağmur Sarnıcı'],c:['#0a1420','#1c3148','#28445e','#162638','#080d14','#70a0c8','#60d8ff'],deco:'pipes',map:80},
- thorn:{n:['Thornwall','Dikenlik'],c:['#1a1220','#35243a','#4c3150','#271a2c','#100a12','#b07898','#ff6a88'],deco:'thorns',map:80},
- winter:{n:['Winter Cluster','Kış Salkımı'],c:['#1a2432','#4a5c74','#6c809a','#36465c','#111824','#d8ecff','#bfe8ff'],deco:'ice',map:90},
- archive:{n:['Leaf Archive','Yaprak Arşivi'],c:['#18160f','#343022','#4a4430','#28241a','#100e09','#c0b080','#f0e090'],deco:'pages',map:90},
- queen:{n:['The Mother Cell','Ana Oda'],c:['#100c1c','#2a2048','#3e2e62','#1e1634','#0a0712','#d0a8f0','#ffd060'],deco:'hex',map:120}};
+ loam:{n:['Rootsoil','Kök Toprağı'],c:['#f4ead0','#e4d3a8','#c9b586','#6e5436','#2a1f14','#d09028','#c67c06'],deco:'roots',map:30},
+ comb:{n:['The Old Comb','Eski Petek'],c:['#fcf0c8','#f4d98a','#e0bc5c','#82601c','#2b2010','#f2a91c','#b87000'],deco:'hex',map:20},
+ mould:{n:['Mould Gardens','Küf Bahçeleri'],c:['#ecf2df','#cfe1c2','#a6c29e','#3a6a50','#132019','#52ac7a','#1a805a'],deco:'caps',map:50},
+ resin:{n:['Resin Road','Reçine Yolu'],c:['#fae8d2','#f0c69c','#dba26e','#86441e','#2c160c','#e46c16','#bc4a08'],deco:'drips',map:60},
+ cistern:{n:['Rain Cistern','Yağmur Sarnıcı'],c:['#e8f1f4','#c4dbe5','#98b9ce','#306082','#0f1c2a','#3e90c4','#12689e'],deco:'pipes',map:80},
+ thorn:{n:['Thornwall','Dikenlik'],c:['#f7e7e8','#e8c4ce','#cd9cae','#823252','#240e18','#d4466e','#b02252'],deco:'thorns',map:80},
+ winter:{n:['Winter Cluster','Kış Salkımı'],c:['#f7f9fb','#dce7f1','#b6cadc','#567694','#1c2636','#7eaad0','#2a6ea8'],deco:'ice',map:90},
+ archive:{n:['Leaf Archive','Yaprak Arşivi'],c:['#f0e7cd','#dacba0','#bca978','#645432','#221d10','#a48632','#806406'],deco:'pages',map:90},
+ queen:{n:['The Mother Cell','Ana Oda'],c:['#efe7f4','#d6c3e6','#b69ccf','#55387e','#1a102c','#8e5cc4','#6a30aa'],deco:'hex',map:120}};
 // creatures: hp, pollen, half width, height
 const FOE={crawl:{hp:10,pay:2,w:14,h:16},hop:{hp:14,pay:3,w:12,h:20},gnat:{hp:8,pay:2,w:10,h:16,fly:1},shell:{hp:22,pay:5,w:16,h:20,arm:1},
  guardlet:{hp:24,pay:6,w:12,h:30},spit:{hp:14,pay:4,w:13,h:22},mite:{hp:6,pay:1,w:10,h:11},puffer:{hp:16,pay:4,w:14,h:26,fly:1},

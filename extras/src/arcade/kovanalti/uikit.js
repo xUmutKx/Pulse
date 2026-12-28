@@ -23,14 +23,12 @@ const fitH=(s,h,max)=>{const w=textW(s,h);return w>max?h*max/w:h};
 // ---------- papers
 const TEX={};
 function tex(name){if(TEX[name])return TEX[name];const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');let k=name.length*97;const r=()=>hash(k++,11,name.charCodeAt(0));
-  const base={wax:'#241a18',wood:'#4a2f1a',paper:'#d9c6a0',gold:'#8a5a18',night:'#141622'}[name];g.fillStyle=base;g.fillRect(0,0,256,256);
+  const base={wax:PAPER,wood:CREAM,paper:'#f0e4c4',gold:HONEY,night:DIM}[name];g.fillStyle=base;g.fillRect(0,0,256,256);
   const dot=(x,y,rx,ry,col,a)=>{g.fillStyle=col;g.globalAlpha=a;for(const ox of[-256,0,256])for(const oy of[-256,0,256]){g.beginPath();g.ellipse(x+ox,y+oy,rx,ry,0,0,TAU);g.fill()}};
-  for(let i=0;i<60;i++)dot(r()*256,r()*256,10+r()*34,8+r()*24,r()<.5?(name==='paper'?'#8a6a38':'#000000'):(name==='paper'?'#f8e8c0':'#c89060'),name==='paper'?.04+r()*.04:.05+r()*.05);
-  for(let i=0;i<1400;i++)dot(r()*256,r()*256,.5+r()*1.3,.5+r(),r()<.6?'#000000':'#fff0d0',.06+r()*.16);
-  g.globalAlpha=1;
-  if(name==='wood'||name==='gold')for(let i=0;i<34;i++){const y=r()*256,a=1+r()*5;g.strokeStyle=r()<.6?'#1c0e06':'#d8a860';g.globalAlpha=.12+r()*.22;g.lineWidth=.6+r()*1.8;for(const oy of[-256,0,256]){g.beginPath();g.moveTo(0,y+oy);g.bezierCurveTo(70,y+oy+a*3,170,y+oy-a*3,256,y+oy);g.stroke()}if(i<5){g.beginPath();g.ellipse(r()*256,r()*256,9+r()*8,3+r()*3,0,0,TAU);g.stroke()}}
-  else{for(let i=0;i<150;i++){const x=r()*256,y=r()*256,a=r()*TAU,l=4+r()*13;g.strokeStyle=name==='paper'?'#6a4a20':'#e8c890';g.globalAlpha=.08+r()*.12;g.lineWidth=.7;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a+.6)*l*.6,y+Math.sin(a+.6)*l*.6,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
-    if(name==='wax'){g.strokeStyle='#e8a848';g.globalAlpha=.07;g.lineWidth=1.4;const R=18.475;for(let j=0;j<9;j++)for(let i=0;i<9;i++){const x=i*32+(j%2)*16,y=j*28.44;g.beginPath();for(let q=0;q<7;q++){const a=q*TAU/6+TAU/12;q?g.lineTo(x+Math.cos(a)*R,y+Math.sin(a)*R):g.moveTo(x+Math.cos(a)*R,y+Math.sin(a)*R)}g.stroke()}}}
+  // paper grain: soft clouds, specks and short fibres
+  for(let i=0;i<36;i++)dot(r()*256,r()*256,12+r()*34,8+r()*22,r()<.5?'#9a7a40':'#fffdf2',.035+r()*.03);
+  for(let i=0;i<700;i++)dot(r()*256,r()*256,.4+r()*.9,.4+r()*.6,r()<.7?'#6a5430':'#ffffff',.06+r()*.14);
+  for(let i=0;i<110;i++){const x=r()*256,y=r()*256,a=r()*TAU,l=3+r()*9;g.strokeStyle='#8a6e40';g.globalAlpha=.08+r()*.1;g.lineWidth=.6;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a+.6)*l*.6,y+Math.sin(a+.6)*l*.6,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
   g.globalAlpha=1;return TEX[name]=c}
 const PATS=new WeakMap(); // weak: the room's painted pieces are thrown away and must take their patterns along
 function pat(g,name){let m=PATS.get(g);if(!m)PATS.set(g,m={});return m[name]||(m[name]=g.createPattern(tex(name),'repeat'))}
@@ -41,20 +39,21 @@ function roughPath(g,x,y,w,h,r,seed,amp){amp=amp===undefined?2:amp;const pts=[];
 function comb(g,x,y,r,f,s){g.beginPath();for(let i=0;i<7;i++){const a=i*TAU/6+TAU/12;i?g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r):g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=1.3;g.stroke()}}
 // a hand-turned circle
 function roughCircle(g,x,y,r,seed,amp){const n=14,p=[];for(let i=0;i<n;i++){const a=i*TAU/n,q=r+(hash(seed,i,7)-.5)*amp*2;p.push([x+Math.cos(a)*q,y+Math.sin(a)*q])}g.beginPath();g.moveTo((p[n-1][0]+p[0][0])/2,(p[n-1][1]+p[0][1])/2);for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],k=1.02;g.quadraticCurveTo(x+(a[0]-x)*k,y+(a[1]-y)*k,(a[0]+b[0])/2,(a[1]+b[1])/2)}g.closePath()}
-// the great frame of a panel: paper, double ink, comb corners, honey drips, a bee asleep on top
-function frame9(g,x,y,w,h,paper,seed){g.save();g.shadowColor='#000c';g.shadowBlur=22;g.shadowOffsetY=8;roughPath(g,x,y,w,h,16,seed,2.4);g.fillStyle='#000';g.fill();g.restore();
-  roughPath(g,x,y,w,h,16,seed,2.4);g.fillStyle=pat(g,paper||'wax');g.fill();
-  const q=g.createRadialGradient(x+w/2,y+h*.3,10,x+w/2,y+h/2,Math.max(w,h)*.72);q.addColorStop(0,paper==='paper'?'#fff4d030':'#ffb05018');q.addColorStop(1,'#00000090');g.fillStyle=q;g.fill();
-  g.strokeStyle='#0d0806';g.lineWidth=6;g.stroke();g.strokeStyle='#c89848';g.lineWidth=2.2;g.stroke();roughPath(g,x+7,y+7,w-14,h-14,11,seed+9,1.6);g.strokeStyle=paper==='paper'?'#6a4a2090':'#c8984855';g.lineWidth=1.1;g.stroke();
-  for(const[cx,cy,dx,dy]of[[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){comb(g,cx+dx*8,cy+dy*8,9,'#e0a838','#3a2208');comb(g,cx+dx*23,cy+dy*7,7,'#a87820','#3a2208');comb(g,cx+dx*8,cy+dy*23,6,'#7a5416','#3a2208');ell(g,cx+dx*6,cy+dy*6,2.4,1.6,'#fff0c0')}
-  for(let i=0;i<3;i++){const dx=x+w*(.16+i*.31+hash(seed,i,1)*.08),l=7+hash(seed,i,2)*15;g.beginPath();g.moveTo(dx-7,y+1);g.quadraticCurveTo(dx-2,y+4,dx-2.4,y+l);g.arc(dx,y+l,3,Math.PI,0,true);g.quadraticCurveTo(dx+2,y+4,dx+7,y+1);g.fillStyle='#e0a030';g.fill();ell(g,dx-.8,y+l-.5,.9,1.6,'#fff0c0')}}
-function sleeper(g,x,y,time){const b=Math.sin(time*2)*.8;ell(g,x-9,y-6,12,8+b*.4,'#1a1410','#e8c880',1.2);for(const d of[-13,-7])line(g,[x+d,y-13,x+d+2,y+1],'#e8a838',2.6);ell(g,x+7,y-7,8,7.5,'#161210','#e8c880',1.2);curve(g,x+3,y-8,x+7,y-6,x+11,y-8,'#fff2cc',1.3);curve(g,x+7,y-13,x+12,y-21,x+18,y-18,'#e8c880',1);wing(g,x-8,y-12,14,-2.5+b*.05,.7)}
-// a plank of a button
-function plank(g,x,y,w,h,kind,seed,focus){g.save();g.shadowColor='#000a';g.shadowBlur=8;g.shadowOffsetY=3;roughPath(g,x,y,w,h,Math.min(14,h/3),seed,1.4);g.fillStyle='#000';g.fill();g.restore();roughPath(g,x,y,w,h,Math.min(14,h/3),seed,1.4);g.fillStyle=pat(g,kind==='go'?'gold':kind==='off'?'night':'wood');g.fill();
-  const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,'#ffffff24');q.addColorStop(.5,'#ffffff00');q.addColorStop(1,'#00000066');g.fillStyle=q;g.fill();g.strokeStyle='#140a04';g.lineWidth=4;g.stroke();g.strokeStyle=focus?'#fff0b0':kind==='go'?'#ffd070':kind==='off'?'#4a4a5a':'#a87c44';g.lineWidth=focus?2.4:1.4;g.stroke();
-  if(kind!=='off')for(const px of[x+7,x+w-7]){ell(g,px,y+h/2,2.4,2.4,'#2a1808','#e8c070',.8)}}
+// a rectangle with cut corners, and a cell drawn long: the two shapes of this book
+function cutPath(g,x,y,w,h,c){g.beginPath();g.moveTo(x+c,y);g.lineTo(x+w-c,y);g.lineTo(x+w,y+c);g.lineTo(x+w,y+h-c);g.lineTo(x+w-c,y+h);g.lineTo(x+c,y+h);g.lineTo(x,y+h-c);g.lineTo(x,y+c);g.closePath()}
+function cellPath(g,x,y,w,h){const e=Math.min(h*.32,15);g.beginPath();g.moveTo(x+e,y);g.lineTo(x+w-e,y);g.lineTo(x+w,y+h/2);g.lineTo(x+w-e,y+h);g.lineTo(x+e,y+h);g.lineTo(x,y+h/2);g.closePath()}
+// a title printed twice, the honey a little off the ink
+function printed(g,s,x,y,h,align){letter(g,s,x+h*.11,y+h*.11,h,HONEY,align);letter(g,s,x,y,h,INK,align)}
+// the great frame of a panel: a page with cut corners, a double rule and a row of cells at its head
+function frame9(g,x,y,w,h,paper,seed){cutPath(g,x+5,y+6,w,h,22);g.fillStyle='#1d1626';g.fill();cutPath(g,x,y,w,h,22);g.fillStyle=pat(g,paper||'wax');g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();cutPath(g,x+6,y+6,w-12,h-12,18);g.lineWidth=1;g.stroke();
+  const n=Math.max(3,Math.min(9,w/60|0))|1;for(let i=0;i<n;i++){const cx=x+w/2+(i-(n-1)/2)*15;comb(g,cx,y+(i%2?4:0),8,i%3===1?CREAM:HONEY,INK)}
+  for(const[cx,cy,dx,dy]of[[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){comb(g,cx+dx*13,cy+dy*13,4.5,HONEY,INK)}}
+function sleeper(g,x,y,time){const b=Math.sin(time*2)*.8;ell(g,x-9,y-6,12,8+b*.4,'#1a1410',INK,1.2);for(const d of[-13,-7])line(g,[x+d,y-13,x+d+2,y+1],'#e8a838',2.6);ell(g,x+7,y-7,8,7.5,'#161210',INK,1.2);curve(g,x+3,y-8,x+7,y-6,x+11,y-8,'#fff2cc',1.3);curve(g,x+7,y-13,x+12,y-21,x+18,y-18,INK,1.2);wing(g,x-8,y-12,14,-2.5+b*.05,.7)}
+// a button: one long cell, flat, with its ink shadow
+function plank(g,x,y,w,h,kind,seed,focus){cellPath(g,x+2,y+3,w,h);g.fillStyle=kind==='off'?'#1d162640':INK;g.fill();cellPath(g,x,y,w,h);g.fillStyle=pat(g,kind==='go'?'gold':kind==='off'?'night':'wood');g.fill();g.strokeStyle=kind==='off'?'#1d162660':INK;g.lineWidth=2;g.stroke();
+  if(focus){cellPath(g,x+4,y+4,w-8,h-8);g.strokeStyle=kind==='go'?INK:HONEY;g.lineWidth=2.4;g.stroke()}}
 // ---------- icons, each drawn by hand in a box of 24 around (0,0)
-function icon(g,name,x,y,s,col){g.save();g.translate(x,y);g.scale(s/24,s/24);col=col||'#f4e4c0';const L_=(p,w,c)=>line(g,p,c||col,w||2),C=(a,b,c,d,e,f,w,co)=>curve(g,a,b,c,d,e,f,co||col,w||2),E=(a,b,c,d,f,s_,w,r)=>ell(g,a,b,c,d,f,s_,w,r);
+function icon(g,name,x,y,s,col){g.save();g.translate(x,y);g.scale(s/24,s/24);col=col||INK;const L_=(p,w,c)=>line(g,p,c||col,w||2),C=(a,b,c,d,e,f,w,co)=>curve(g,a,b,c,d,e,f,co||col,w||2),E=(a,b,c,d,f,s_,w,r)=>ell(g,a,b,c,d,f,s_,w,r);
   switch(name){
   case'jump':wing(g,-2,3,13,-2.5,.9);wing(g,2,3,13,-.64,.9);L_([0,9,0,-7],2.6);L_([-5,-3,0,-9,5,-3],2.6);break;
   case'needle':L_([-8,8,9,-9],2.6);L_([5,-9,10,-10,9,-5],1.6);L_([-8,2,-2,8],2.8,'#e8a838');L_([-10,10,-7,7],4,'#a8783a');break;
@@ -82,7 +81,7 @@ function icon(g,name,x,y,s,col){g.save();g.translate(x,y);g.scale(s/24,s/24);col
   case'heartp':comb(g,0,0,10,'#4a3010','#fff0c0');poly(g,[0,-10,8.6,-5,8.6,5,0,0],'#ffb838');break;
   case'notch':E(0,0,8,8,null,'#ffd880',3.4);E(0,0,8,8,null,'#5a3a08',1);E(-5,-6,1.6,1.6,'#fff');break;
   case'soul':E(0,2,8,9,'#284858','#a0e8ff',1.8);L_([-5,-9,5,-9],3,'#a8783a');E(0,4,5,4,'#e0f8ff');E(-3,-2,1.4,2,'#fff');break;
-  case'wire':C(-10,6,0,-14,10,4,2.4,'#e0e6f4');C(-7,9,2,-8,11,9,1.8,'#c0c8d8');L_([-11,3,-6,10],3,'#a8783a');break;
+  case'wire':C(-10,6,0,-14,10,4,2.4,STEEL);C(-7,9,2,-8,11,9,1.8,STEEL);L_([-11,3,-6,10],3,'#a8783a');break;
   case'name':poly(g,[-8,-10,8,-9,7,10,-9,9],'#e8e0ff','#4a3870',1.4);for(const k of[-5,-1,3])L_([-5,k,4,k+1],1.4,'#4a3870');E(4,7,2.4,2.4,'#a0301c');break;
   case'larva':for(let i=0;i<4;i++)E(-7+i*4.6,4-(i===3?5:i),5,5.4,'#f0e8d0','#8a7a50',1);E(5,-3,1.2,1.6,'#1a1210');E(9,-3,1.2,1.6,'#1a1210');break;
   case'spell1':E(0,-4,6,6,'#302050','#d0b0ff',1.6);L_([0,-4,0,9],2.6,'#d0b0ff');L_([-5,4,0,10,5,4],2.4,'#d0b0ff');break;
@@ -92,7 +91,7 @@ function icon(g,name,x,y,s,col){g.save();g.translate(x,y);g.scale(s/24,s/24);col
   g.restore()}
 // thirty charms, thirty little medals
 function charmIcon(g,id,col){const n=+String(id).slice(1)||1,hue=['#c8782c','#3f8a78','#8a5ab0','#b04858','#5a78b8','#8a8a38'][n%6];
-  ell(g,0,0,11.5,11.5,'#20120a','#e8c070',1.6);ell(g,0,0,9,9,hue+'');ell(g,-3,-4,3,2,'#ffffff50');for(let i=0;i<(n%5)+4;i++){const a=i*TAU/((n%5)+4)+n;ell(g,Math.cos(a)*10.2,Math.sin(a)*10.2,1,1,'#fff0c0')}
+  comb(g,0,0,12.5,HONEY,INK);comb(g,0,0,9.6,hue,INK);for(let i=0;i<(n%5)+4;i++){const a=i*TAU/((n%5)+4)+n;ell(g,Math.cos(a)*10.2,Math.sin(a)*10.2,1,1,'#fff0c0')}
   const c='#fff4d8',L_=(p,w)=>line(g,p,c,w||1.8),E=(a,b,r,r2,f)=>ell(g,a,b,r,r2||r,f?c:null,f?null:c,1.6),C=(a,b,d,e,f,h)=>curve(g,a,b,d,e,f,h,c,1.8);
   [()=>{L_([-6,6,6,-6],2);L_([2,-6,6,-6,6,-2])},()=>{for(const d of[[0,-4],[-4,3],[4,3]])E(d[0],d[1],2.4,2.4,1)},()=>{C(-6,5,-2,-8,6,-5);C(-4,6,2,-2,6,2)},()=>{for(let i=0;i<5;i++){const a=i*TAU/5;E(Math.cos(a)*5,Math.sin(a)*5,1.6,1.6,1)}E(0,0,2)},()=>{C(-6,-2,-6,7,0,7);C(0,7,6,7,6,-2);L_([-6,-2,6,-2])},()=>{L_([-6,3,1,-4]);L_([-2,6,5,-1]);L_([-6,-3,-3,-6])},()=>{L_([-4,-6,-4,3,4,3,4,6]);L_([-7,6,7,6])},()=>{C(-7,-2,0,-9,7,-2);C(-5,2,0,-4,5,2);E(0,5,1.6,1.6,1)},()=>{L_([-7,0,7,0]);L_([2,-5,7,0,2,5])},()=>{L_([-7,-4,2,-4]);L_([-7,4,2,4]);L_([0,-7,7,0,0,7])},
    ()=>{for(let i=0;i<6;i++){const a=i*TAU/6;L_([Math.cos(a)*2,Math.sin(a)*2,Math.cos(a)*7,Math.sin(a)*7],1.4)}},()=>{C(-7,4,-6,-8,6,-6);C(-7,4,2,2,6,-6)},()=>{for(const r of[2,5])E(0,2,r,r)},()=>{C(-5,6,-7,-3,0,-7);C(0,-7,7,-3,5,6);L_([-5,6,5,6])},()=>{L_([-6,6,3,-3]);E(4,-4,3,3,1)},()=>{for(const k of[-4,0,4])C(-7,k,-3,k-4,0,k);C(0,-4,3,0,7,-4)},()=>{C(-7,6,0,-12,4,-2);C(4,-2,5,4,0,2);E(6,6,1.4,1.4,1)},()=>{E(-3,2,4,4,1);E(4,-3,3,3);E(5,5,2,2,1)},()=>{L_([0,-7,0,4],3);L_([-5,1,0,7,5,1])},()=>{L_([-5,7,5,3,-5,-1,5,-5])},
