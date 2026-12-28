@@ -136,9 +136,7 @@ class LucidUpdateTest {
 
     @Test fun snoozeAndDismiss() {
         val sch = AlarmScheduler(c); sch.scheduleAlarm(everyDay); val t0 = System.currentTimeMillis()
-        val m = AlarmScheduler::class.java.methods.first { it.name == "scheduleSnooze" }; say("8 snooze signature ${m.parameterTypes.map { it.simpleName }}")
-        val args = m.parameterTypes.mapIndexed { i, p -> when (p) { AlarmEntity::class.java -> everyDay; Int::class.javaPrimitiveType -> if (i == 1) 7 else 1; Long::class.javaPrimitiveType -> t0 + 7 * 60_000L; Boolean::class.javaPrimitiveType -> true; else -> null } }
-        m.invoke(sch, *args.toTypedArray())
+        sch.scheduleSnooze(alarmId = 1, label = "Her gün", hour = 1, minute = 1, volumeLevel = 0.4f, ringtoneUri = null, vibrate = true, snoozeMinutes = 7)
         val r = ringsOf(1).map { shadowOf(it.operation).requestCode to (it.triggerAtMs - t0) / 60_000.0 }; say("8 with a snooze: $r")
         assertEquals(2, r.size)
         sch.cancelSnooze(1); assertEquals("only the snooze goes", 1, ringsOf(1).size); assertEquals(AlarmScheduler.ringRequestCode(1), shadowOf(ringsOf(1)[0].operation).requestCode)
