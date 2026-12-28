@@ -73,6 +73,9 @@ object TrAddress {
             Hit(p.optString("street").ifBlank { p.optString("name") }, listOf(p.optString("name"), p.optString("street"), p.optString("locality"), p.optString("district"), p.optString("city"), p.optString("county"), p.optString("state")).filter { it.isNotBlank() }.distinct().joinToString(", "), c.getDouble(1), c.getDouble(0), p.optString("housenumber"), false) }
     }.getOrDefault(emptyList())
 
+    /** What stands behind a building's own name: "Deniz Apt." is not the Deniz Museum. */
+    private val BLOCKS = listOf("apt", "apartmani", "apartman", "ap", "sitesi", "site", "sit", "konutlari", "rezidans", "is merkezi", "is hani", "plaza", "binasi", "blok")
+
     /** The door, the building or a neighbour's door on the street that was found: OpenStreetMap's own numbers and names round it. */
     private fun doors(p: Parts, at: Hit): Place? {
         val o = runCatching { JSONObject(Overpass.query("[out:json][timeout:12];(nwr(around:700,${at.lat},${at.lon})[\"addr:housenumber\"];nwr(around:700,${at.lat},${at.lon})[building][name];);out center tags 1500;", 14000)).optJSONArray("elements") }.getOrNull() ?: return null
@@ -81,8 +84,8 @@ object TrAddress {
             if (!c.has("lat")) null else D(t.optString("addr:housenumber"), t.optString("addr:street"), t.optString("name"), c.getDouble("lat"), c.getDouble("lon")) }
         val b = fold(p.bare); val here = all.filter { it.road.isNotBlank() && same(it.road, b) }
         val tail = detail(p, at)
-        if (p.door.isNotEmpty()) here.firstOrNull { fold(it.no) == fold(p.door) }?.let { return Place("${at.name} No: ${it.no}", listOf(it.name, tail).filter { s -> s.isNotBlank() }.joinToString(" · "), it.la, it.lo) }
-        if (p.building.length > 2) { val want = fold(p.building); all.firstOrNull { it.name.isNotBlank() && (" " + fold(it.name) + " ").contains(" $want ") && (it.road.isBlank() || same(it.road, b)) }?.let { return Place(it.name, tail, it.la, it.lo) } }
+        if (p.door.isNotEmpty()) here.firstOrNull { fold(it.no) == fold(p.door) }?.let { return Place("${at.name} No: ${it.no}", tail, it.la, it.lo) }
+        if (p.building.length > 2) { val want = fold(p.building); all.firstOrNull { it.name.isNotBlank() && (" " + fold(it.name) + " ").let { f -> f == " $want " || BLOCKS.any { k -> f.contains(" $want $k ") } } && (it.road.isBlank() || same(it.road, b)) }?.let { return Place(it.name, tail, it.la, it.lo) } }
         // the nearest number on the same side of the street (odd with odd)
         val n = p.door.takeWhile { it.isDigit() }.toIntOrNull() ?: return null
         val by = here.mapNotNull { d -> d.no.takeWhile { it.isDigit() }.toIntOrNull()?.let { it to d } }.filter { Math.abs(it.first - n) <= 12 }.minByOrNull { Math.abs(it.first - n) + (if (it.first % 2 == n % 2) 0 else 5) } ?: return null
@@ -92,7 +95,9 @@ object TrAddress {
     private val WAYS = setOf("sokak", "sokagi", "sok", "sk", "cadde", "caddesi", "cad", "cd", "bulvar", "bulvari", "blv", "bul", "yolu", "cikmaz", "cikmazi", "meydani", "meydan")
     /** "Moda Caddesi" for "moda", but not "Moda Bostanı Sokağı". */
     private fun same(road: String, bare: String): Boolean { val f = fold(road); return f == bare || f.startsWith("$bare ") && f.removePrefix("$bare ") in WAYS }
-    private fun detail(p: Parts, h: Hit): String { val skip = fold(h.name); return h.said.split(',').map { it.trim() }.filter { it.isNotEmpty() && fold(it) != skip && !it.equals("Türkiye", true) && !it.matches(Regex("\\d{5}|\\d+\\S?")) }.distinct().take(4).joinToString(", ").ifBlank { p.quarter } }
+    private fun detail(p: Parts, h: Hit): String { val skip = fold(h.name); val all = h.said.split(',').map { it.trim() }
+        // (what comes before the street is a shop or a number at that spot, not where the street is)
+        return all.drop(all.indexOfFirst { fold(it) == skip } + 1).filter { it.isNotEmpty() && fold(it) != skip && !it.equals("Türkiye", true) && !it.matches(Regex("\\d{5}|\\d+\\S?")) }.distinct().take(4).joinToString(", ").ifBlank { p.quarter } }
 
     /** The address's place first: the door, else the building, else a neighbour's door, else the street with a word that the number is not there. */
     suspend fun find(p: Parts, lat: Double?, lon: Double?): List<Place> = withContext(Dispatchers.IO) {
@@ -117,7 +122,12 @@ object TrAddress {
         val door = p.door.ifBlank { null }?.let { "${p.street} $it" }
         val hits = look(listOfNotNull(door?.let { of(it, q, tail) }, of(p.street, q, tail), other?.let { of(it, q, tail) }, if (q != null) of(p.street, p.quarter, tail) else null, if (tail.isNotBlank()) of(p.street, tail) else p.street).distinct())
             .sortedByDescending { score(it) }
-        val best = hits.firstOrNull() ?: return@withContext emptyList()
+        val best = hits.firstOrNull() ?: run {
+            // the street is in nobody's data: the quarter at least, said plainly
+            if (q == null) return@withContext emptyList(); kotlinx.coroutines.delay(1100)
+            val at = (ask(of(q, tail), lat, lon) + (if (tail.isEmpty()) emptyList() else photon(of(q, tail), lat, lon))).filter { (" " + fold(it.said) + " ").contains(" $qu ") }.maxByOrNull { score(it) } ?: return@withContext emptyList()
+            return@withContext listOf(Place(q, tr("${p.street} is not on the map, this is the quarter", "${p.street} haritada yok, mahallenin kendisi") + " · " + detail(p, at), at.lat, at.lon))
+        }
         val sure = qu.isEmpty() || (" " + fold(best.said) + " ").contains(" $qu ")
         val out = ArrayList<Place>()
         if (p.door.isNotEmpty() && fold(best.door) == fold(p.door)) out += Place("${best.name} No: ${best.door}", detail(p, best), best.lat, best.lon)
