@@ -3,12 +3,40 @@
 Yeni bir oturumda aşağıdaki "Başlangıç promptu"nu, ardından yapılacak oyunun ya da işin kendi promptunu yapıştır.
 Her prompt tek başına yeter. Bir oturumda bir ya da iki oyun yaptır; böylece token yetmeden yarım kalmaz.
 
-## Durum
-- Çalışma dalı: `ccr-bb265349-4k1qwr`, taslak PR #311 (2.8.51). `main` hâlâ 2.8.50.
-- 2.8.51 için Kotlin derleme kontrolü daha yapılmadı, APK derlenmedi, telefonda denenmedi.
-- Bitenler: kutu kapakları, oyun odası (raf, kutudan çıkma), Söğüt Kurbağaları, satranç, Tapu ve Son Kaşık yenilikleri, Yumurcak Avı, Oba,
-  masadaki kişilerin oranları, durdurmaya basılı tutunca gelen dört gotik misafir, VoxelCraft eli, sokakta herkesin yeni modellerden olması.
-- Yarım: Köz Tacı (kurallar ve 32 tahta yazıldı; ekran, hikâye ve harita yok). Oyun listesinde görünmüyor.
+## Durum (28 Aralık 2026, akşam)
+- Çalışma dalı artık `ccr-08391553-4zk6u9` (öncekinin üstünde). `main` hâlâ 2.8.50. 2.8.51 APK'sı derlenmedi, hiçbir şey telefonda denenmedi.
+- Kotlin kontrolü `68668f8f0` için geçti; ondan sonra yalnızca web oyunları değişti. En sonda bir kontrol daha yapılacak.
+- Sahibinin isteği: farklı oyunlara farklı ajan, hepsi bitince `main`e push. Ajanların ortak kuralları: `docs/devam/OYUN_KURALLARI.md`.
+- Token azaldığı için ajanlar yarıda durduruldu. Aşağıdakilerin hiçbiri oyun listesinde değil, paketler de yeniden kurulmadı; uygulama eskisi gibi çalışır.
+
+### İksirhane (`extras/src/arcade/iksir/`): 2B oynanıyor
+Bitti: laboratuvar, harita, otların parçalanması, boş raflara iksir dizme, etiket ve fiyat, kayan dolaplar, kasa defteri, pazarlık, 24 tip insan ve replikler,
+sekiz komşunun hikâyesi, kasaba (tezgâhlar, pano, çalı toplama), bahçe, kristal mağara, mevsim ve hava, simya makinesi, yatak odası, uyuma.
+İlk günün akışı (öğüt, kaynat, şişele, sat, pazarlık, uyu) dik ve yatay ekranda otomatik denendi.
+Kalan:
+1. **3B görünüm.** 3D düğmesi şimdilik bir şey yapmıyor. Plan: `d3.html` (iframe, `_g3.js` + `_fig.js`) sahneyi çizer, `d3.js` onu yönetir. Kamera düz bakar, ufuk `cam.sy` ile kayar
+   (`_g3.js` içine eklendi, denenmedi). 2B yerleşimdeki noktalar 3B yere ışınla çevrilir; böylece dokunma mantığı aynı kalır. Eşya, ot, insan ve makine 3B model olacak, otlar gerçek parçalara ayrılacak.
+   İnsan, `People.make` tohumundan kurulacak. Sonra `pot3.html` silinecek.
+2. Küçükler: açılan sayfanın üstünde kalan bildirim gizlensin; pazarlıktaki "akçe" yazısı koyu zeminde okunmuyor; İksirhane 5. ve 6. bölümde üç yıldızlı ve üç etkili iksir hedefi elle denensin.
+3. `scripts/arcadepack.py` ortak dosyaları yalnızca `index.html` içine koyuyor, `d3.html` için de yapmalı. Yeni kapak, paket, `InlinePack.kt` boyut/SHA/sürüm, sürüm notu ve `WHATS_NEW`.
+Deneme araçları: `scripts/iksir/` (`tour.js` ilk günü oynar, `ses.js` ekran görüntüsü alır, `iks_play.js` 140 günü hesaplar, `iks_reach.js` etkilere ulaşılıyor mu bakar). İçlerindeki yolları kendi oturumuna göre düzelt.
+
+### Yarım kalan oyunlar (parçalar yazıldı, birleştirilmedi, ekranda görülmedi)
+| Oyun | Klasör | Var | Yok |
+|---|---|---|---|
+| Köz Tacı | `koztac` | kurallar, tahtalar, 3B motor, arazi, minyatürler | hikâye, harita, arayüz, `index.html` |
+| Katmer | `katmer` | eski oyun çalışıyor; yeni kurallar, tılsımlar, çizimler ayrı dosyada | yenilerin `index.html` ile bağlanması |
+| Mum Payı | `mumpayi` | kartlar, düello, çizimler, yüzler, 3B | oda, arayüz, ses, `index.html` |
+| Kovan Altı | `kovanalti` | veri, fizik | çizim, bölümler, arayüz, `index.html` |
+| Söğütlü | `sogutlu` | yazı tipi, zemin, evler, insanlar, eşyalar, veri | oyun döngüsü, arayüz, `index.html` |
+| Erlik'in Kapısı | `erlik` | veri, 3B motor, modeller, iskelet, dünya | dövüş, bölümler, arayüz, `index.html` |
+| Lüfer | `lufer` | çekirdek, balıklar, hikâye, ses, çizim, 3B | dalış ve meyhane ekranları, `index.html` |
+| Kara Koç | `karakoc` | veri, çizimler, ses, iskelet, stil, arayüzün başı | oyunun kendisi; `index.html` daha boş |
+
+Sonraki tur: A3 yaratıklar, B5, B6, B9 ile B14 arası, B16, B10 (promptlar aşağıda).
+A4'ten kalan: `WHATS_NEW` içinde Punk Store satırı, son Kotlin kontrolü, deneme derlemesi.
+Yeni oyun fikirleri: **Kırk Kilit** (Hıdrellez gecesi köy köy kapı açılan bilmece), **Halay Başı** (ritimle büyüyen halay, yerel oyunlar), **Yel Ana** (küçük Anadolu tanrılarıyla köy koruma),
+**Nazar** (kötü bakışları cam boncukla geri yansıtma), **Kervankıran** (yıldızlara bakarak kervan yürütme).
 
 ---
 
