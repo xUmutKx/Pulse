@@ -42,6 +42,9 @@ class Floor:
             cur = nxt
 
     def prop(self, kind, x, y, turn=0, text="", size=0):
+        if "|" in text and "~" in text.split("|")[0]:  # lines of a board, each in both tongues: all of the one, then all of the other
+            l = [q.split("~") for q in text.split("|")]
+            text = "|".join(q[0] for q in l) + "~" + "|".join(q[-1] for q in l)
         self.o["props"].append([kind, r1(x), r1(y), turn, text, size])
 
     def way(self, *p):

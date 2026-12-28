@@ -118,7 +118,7 @@ def hospital():
     f.row(47, 130, 88, 138, "s", [("waiting", 2, "Radyoloji Bekleme~Radiology waiting"), ("change", 1), ("waiting", 2, "Laboratuvar Bekleme~Laboratory waiting")])
     hall(f)
     wing_b(f, [("pharm", 2, "Hastane Eczanesi~Hospital pharmacy"), ("store", 1), ("store", 1), ("wc", 1, "WC"), ("change", 1.4, "Personel Soyunma~Staff changing"), ("change", 1.4), ("store", 1)],
-           [("store", 1), ("store", 1), ("meeting", 1.4, "Eğitim Salonu~Training room"), ("store", 1), ("store", 1), ("office", 1)],
+           [("store", 1), ("store", 1), ("meeting", 1.4, "Eğitim Salonu~Training room"), ("waiting", 1.6, "Yakınlar İçin Bekleme~Room for relatives"), ("morgue", 1, "Morg~Morgue"), ("office", 1)],
            [("prayer", 1.4, "Mescit~Prayer room"), ("wc", 1, "WC"), ("store", 1), ("office", 1), ("store", 1), ("office", 1), ("store", 1)])
     wing_c(f, [("dialysis", 2, "Diyaliz~Dialysis"), ("dialysis", 2, "Diyaliz~Dialysis"), ("nurse", 1)], [("office", 1, "Nefroloji~Nephrology"), ("exam", 1, "Nefroloji~Nephrology"), ("store", 1)], [("dialysis", 2, "Diyaliz~Dialysis"), ("exam", 1), ("office", 1), ("wc", 1, "WC")])
     wing_d(f, [("exam", 1, "Psikiyatri~Psychiatry"), ("office", 1, "Psikiyatri~Psychiatry"), ("office", 1), ("meeting", 1.6, "Grup Odası~Group room"), ("office", 1), ("wc", 1, "WC")], [("gym", 1.4, "Uğraş Atölyesi~Workshop"), ("meeting", 1.4), ("office", 1), ("store", 1)], [("exam", 1), ("office", 1), ("exam", 1), ("office", 1), ("store", 1), ("office", 1)])
@@ -128,17 +128,19 @@ def hospital():
 
     # ---- the ground floor
     f = Floor("Z", "Zemin kat", "Ground floor", "2F7FB8", base, wall="F2F5F5", tile="DDE2E2", high=3.6, open_=[58, 47, 78, 67])
-    wing_a(f, [("exam", 1, "Çocuk ve Ergen Ruh Sağlığı~Child psychiatry"), ("office", 1, "Çocuk ve Ergen Ruh Sağlığı~Child psychiatry"), ("exam", 1, "Meme - Endokrin Cerrahisi~Breast and endocrine surgery"), ("scan", 1, "Meme - Endokrin Cerrahisi~Breast and endocrine surgery"), ("office", 1, "Hasta Hakları~Patient rights"), ("wc", 1, "WC")],
+    wing_a(f, [("exam", 1, "Çocuk ve Ergen Ruh Sağlığı~Child psychiatry"), ("office", 1, "Çocuk ve Ergen Ruh Sağlığı~Child psychiatry"), ("exam", 1, "Meme - Endokrin Cerrahisi~Breast and endocrine surgery"), ("scan", 1, "Meme - Endokrin Cerrahisi~Breast and endocrine surgery"), ("office", 1, "Hasta Hakları~Patient rights"), ("wc", .8, "Kadın WC~Women's WC"), ("wc", .8, "Erkek WC~Men's WC")],
            [("office", 1, "Sekreterlik~Secretaries"), ("office", 1, "Sekreterlik~Secretaries"), ("desk", 1.2, "Randevu~Appointments"), ("office", 1, "Sosyal Hizmet~Social services")],
-           [("xray", 1.2, "Röntgen~X-ray"), ("xray", 1.2, "Röntgen~X-ray"), ("office", .8), ("exam", 1, "Aşı ve Pansuman~Vaccines and dressings"), ("wc", 1, "WC"), ("exam", 1)], 122)
+           [("xray", 1.2, "Röntgen~X-ray"), ("xray", 1.2, "Röntgen~X-ray"), ("office", .8), ("exam", 1, "Aşı ve Pansuman~Vaccines and dressings"), ("wc", .8, "Kadın WC~Women's WC"), ("wc", .8, "Erkek WC~Men's WC")], 122)
     f.room("desk", 45, 127, 54, 139, "e", "Hasta Kayıt - Vezne~Registration and cash desk")
     f.room("blood", 81, 126, 90, 139, "w", "Kan Alma~Blood tests")
     f.glass(54, 140, 81, 140)
-    f.prop("info", 67.5, 131, 0, "Danışma~Information")
-    f.prop("guide", 60.5, 126.5, 2, "Bu kat~This floor", 0)
-    for x in (58.6, 76.4):
-        f.prop("pair", x, 126.2, 0, "", 5)
-        f.prop("ticket", x - 3.4 if x > 70 else x + 3.6, 122.6, 2)
+    f.prop("reception", 67.5, 127.6, 2, "Danışma~Information", 5)
+    f.prop("guide", 59.4, 124.6, 2, "Zemin kat~Ground floor|Poliklinikler~Clinics|Röntgen~X-ray|Acil Servis~Emergency|Kantin~Canteen|WC", 0)
+    for x, t in ((57.6, 3), (77.4, 1)):  # seats on both sides of the way in, a machine for the numbers by each
+        f.prop("seats", x, 134.4, t, "", 6); f.prop("seats", x + (1.5 if t == 3 else -1.5), 134.4, t, "", 6)
+        f.prop("ticket", x + (3.4 if t == 3 else -3.4), 131.6, 2)
+    f.prop("island", 62.6, 134.6, 0, "", 1.1); f.prop("island", 72.4, 134.6, 0, "", 1.1); f.prop("screen", 60.6, 138.4, 2, "Sıra numaraları~Queue numbers"); f.prop("screen", 74.4, 138.4, 2, "Ziyaret saatleri~Visiting hours")
+    f.prop("gifts", 56.4, 129.4, 3, "Çiçekçi~Flowers"); f.prop("coffee", 79.6, 130.2, 1); f.prop("cafe", 78.6, 127.8); f.prop("wcs", 55.8, 119.4, 2)
     f.prop("hang", 54.2, 124, 0, "Poliklinikler~Clinics", 1.2)
     f.prop("hang", 80.8, 124, 0, "Röntgen~X-ray", 1.2)
     f.prop("atm", 56, 139.3, 0); f.prop("vending", 58, 139.3, 0); f.prop("plant", 60.6, 139); f.prop("plant", 74.4, 139)
@@ -174,7 +176,7 @@ def hospital():
     wing_d(f, wards("Enfeksiyon Servisi~Infectious diseases ward", "", "", "", "Hemşire Bankosu~Nurses", "", ""), [("nurse", 1), ("store", 1), ("office", 1), ("meeting", 1.4)], [("exam", 1, "Enfeksiyon Polikliniği~Infectious diseases clinic"), ("exam", 1), ("office", 1), ("single", 1), ("single", 1), ("single", 1)])
     f.prop("mural", 67.5, 117.08, 2, "", 5); f.prop("mural", 141, 45.9, 0, "", 2.6); f.prop("mural", 145.07, 63, 3, "", 2.4); f.prop("wall", 145.07, 63, 3, "Acil Servis~Emergency", 1.6); f.prop("mural", 82, 70.42, 0, "", 2)
     f.zone(45, 98, 90, 140, "Poliklinik Girişi~Clinics entrance"); f.zone(46, 34, 90, 78, "Zemin Kat Holü~Ground floor hall"); f.zone(90, 34, 152, 78, "Acil Servis~Emergency department"); f.zone(48, 1, 80, 34, "Fizik Tedavi ve Rehabilitasyon~Physiotherapy"); f.zone(1, 40.5, 46, 72.5, "Enfeksiyon Hastalıkları~Infectious diseases"); f.zone(46, 68, 62, 78, "Servis Girişi~Wards entrance"); f.zone(77, 44.2, 89, 54, "Kantin~Canteen")
-    f.folk("danisma", 2, 0, 65.4, 128.4, 180); f.folk("yakin", 9, 0, 71, 126.6, 200); f.folk("intern", 0, 0, 62, 70.4, 90); f.folk("hemsire", 2, 0, 135.4, 58, 90); f.folk("guvenlik", 9, 0, 49.4, 73.4, 250); f.folk("dede", 9, 0, 79.8, 55, 200); f.folk("stajyer", 0, 0, 82.8, 45.6, 0)
+    f.folk("danisma", 2, 0, 66.2, 130.9, 0); f.folk("yakin", 9, 0, 70.4, 132.4, 200); f.folk("intern", 0, 0, 62, 70.4, 90); f.folk("hemsire", 2, 0, 135.4, 58, 90); f.folk("guvenlik", 9, 0, 49.4, 73.4, 250); f.folk("dede", 9, 0, 79.8, 55, 200); f.folk("stajyer", 0, 0, 82.8, 45.6, 0)
     floors.append(f)
 
     # ---- first
@@ -268,7 +270,7 @@ def hospital():
         ["letters", [72, -4, 1, 0, 9.5, 9.3], "F2F3F1", "24304A", "T.C. NAMIK KEMAL ÜNİVERSİTESİ"], ["letters", [72, -4, 1, 0, 9.5, 7.2], "F2F3F1", "24304A", "ARAŞTIRMA VE UYGULAMA HASTANESİ"], ["letters", [79.3, -4, 1, 0, 5.4, 4.82], "F4F5F4", "D0141C", "ACİL"],
         # the way in to the wards, between the north and the west wing
         ["canopy", [-36.6, 17.6, -36.6, 11.9, 4, 3.6, .4, 5], "F4F5F4", "C8CED2"], ["letters", [-40.7, 14.7, -1, 0, 2.2, 3.62], "F4F5F4", "1E4E9E", "SERVİS GİRİŞİ"]]
-    yards = [[back(-40, 79, -40, 100, 14, 100, 14, 74, 8, 74.5, -9.9, 79, -28.8, 78.2, -36.4, 74.6), "B4A79A"], [[70, -30, 100, -30, 100, 20, 70, 20], "77797B", "road"], [[70, -26, 78, -26, 78, 16, 70, 16], "B9B2A6"], [back(-36, 11.5, -36, 20, -52, 20, -52, 11.8), "B4A79A"]]
+    yards = [[back(-40, 79, -40, 87, 12, 87, 14, 74, 8, 74.5, -9.9, 79, -28.8, 78.2, -36.4, 74.6), "B4A79A"], [[70, -30, 100, -30, 100, 20, 70, 20], "77797B", "road"], [[70, -26, 78, -26, 78, 16, 70, 16], "B9B2A6"], [back(-36, 11.5, -36, 20, -52, 20, -52, 11.8), "B4A79A"]]
     gates = [dict(u=-14.5, v=79.3, n=[0, 1], w=6, fl=1, x=67.5, y=140, tr="POLİKLİNİK GİRİŞİ", en="Clinics entrance"),
              dict(u=72, v=-17.5, n=[1, 0], w=3.4, fl=1, x=152, y=43.4, tr="ÇOCUK ACİL", en="Children's emergency", red=True), dict(u=72, v=-4.6, n=[1, 0], w=4, fl=1, x=152, y=56, tr="AMBULANS GİRİŞİ", en="Ambulance entrance", red=True), dict(u=72, v=7, n=[1, 0], w=3.4, fl=1, x=152, y=68.6, tr="ACİL SERVİS", en="Emergency department", red=True),
              dict(u=-36.4, v=14.7, n=[-1, 0], w=3.2, fl=1, x=46, y=75.7, tr="SERVİS GİRİŞİ", en="Wards entrance")]
@@ -610,13 +612,21 @@ def grounds(o, hos, tip, sos, kut):
     red, blue, green = "7A1E2A", "1F5FAE", "2F7A66"
     # ---- before the hospital
     o.at(hos, "totem", -40, 92, 0, 1, "NKÜ HASTANESİ|Poliklinikler|Acil Servis", 1.9, "1E4E9E"); o.at(hos, "shelter", 24, 98, 0, 1, "HASTANE"); o.at(hos, "kiosk", 20, 88, 0, 1, "ÇİÇEK", 0, red); o.at(hos, "cart", 9, 96, 0, 1)
-    for u in (-34, -26, -4, 4):
-        o.at(hos, "bench", u, 97, 0, 1)
-    for u in (-38, -30, 0, 8):
-        o.at(hos, "planter", u, 90, 0, 1, "", 2.4)
-    o.at(hos, "bin", -22, 97, 0, 1); o.at(hos, "lamp", -40, 98); o.at(hos, "lamp", 12, 98); o.at(hos, "flags", -46, 86, 0, 1, "", 3); o.at(hos, "terrace", 14, 84, 0, 1, "shade", 3, "3E8C7E")
-    o.who(hos, 9.6, 97.4, 0, 1, "simitci", 21, 0, 6, 17); o.who(hos, -30, 93, 1, 0, "ziyaretci", 0, 0, 9, 20); o.who(hos, 24.6, 97.6, 0, 1, "durak", 8, 0, 6, 23); o.who(hos, 17, 99, -1, 0, "taksici", 0, 3, 0, 24); o.who(hos, -16, 90, 0, 1, "", 7, 3, 8, 22)
-    la, lo, _ = o.by(hos, -6, 93, 0, 1); o.group(la, lo, 3, "", (100, 100, 0), 8, 18)
+    # in the bend of the bay for those who are driven up: a garden with a fountain, the three letters, flags
+    o.at(hos, "fountain", -14.5, 96.4); o.at(hos, "name", -14.5, 93.9, 0, -1, "NKÜ", 3.2, "1E4E9E"); o.at(hos, "flags", -14.5, 99, 0, 1, "", 3)
+    for u in (-24.5, -20, -9, -4.5):
+        o.at(hos, "planter", u, 94.6, 0, 1, "", 2.6); o.at(hos, "tree", u + 1.4, 97.8, 0, 1, "", 18)
+    for u in (-23, -6):
+        o.at(hos, "bench", u, 96.4, 0, -1)
+    for u in (-37, 8.5):
+        o.at(hos, "planter", u, 84.6, 0, 1, "", 2.4)
+    o.at(hos, "bollards", -34, 87.4, 0, 1, "", 4); o.at(hos, "bollards", 5, 87.4, 0, 1, "", 4)
+    o.at(hos, "bench", -33, 83, 0, 1); o.at(hos, "bench", 4, 83, 0, 1); o.at(hos, "bicycles", 11, 80, 0, 1, "", 4)
+    o.at(hos, "bin", -30, 84, 0, 1); o.at(hos, "lamp", -40, 92); o.at(hos, "lamp", 11, 92); o.at(hos, "terrace", 17, 80, 0, 1, "shade", 3, "3E8C7E")
+    o.who(hos, 9.6, 97.4, 0, 1, "simitci", 21, 0, 6, 17); o.who(hos, -27, 85.4, 0, 1, "ziyaretci", 0, 0, 9, 20); o.who(hos, 24.6, 97.6, 0, 1, "durak", 8, 0, 6, 23); o.who(hos, 17, 99, -1, 0, "taksici", 0, 3, 0, 24); o.who(hos, -20, 85.6, 0, 1, "", 7, 3, 8, 22); o.who(hos, -8, 85.8, 0, 1, "", 2, 3, 7, 21)
+    la, lo, _ = o.by(hos, 0, 84.8, 0, 1); o.group(la, lo, 3, "", (100, 100, 0), 8, 18)
+    # the way in for cars from the avenue, and signs to the car parks
+    o.at(hos, "gate", -30.8, 112, 0, 1, "NAMIK KEMAL ÜNİVERSİTESİ HASTANESİ", 5.4, "1E4E9E"); o.at(hos, "totem", -44, 105.4, 0, 1, "OTOPARK|Poliklinikler|Acil Servis", 1.8, "2F6EA5"); o.at(hos, "totem", 97, 84, -1, 0, "OTOPARK|Acil Servis", 1.6, "2F6EA5")
     # the emergency ward: a board, posts, the crew between two calls
     o.at(hos, "totem", 82, -26, 1, 0, "ACİL|Ambulans|Çocuk Acil", 1.7, "C4161C"); o.at(hos, "bollards", 80, 10, 1, 0, "", 5); o.at(hos, "bench", 74.5, 12, 1, 0); o.at(hos, "bench", 74.5, -22, 1, 0); o.at(hos, "bin", 74.5, 14.4, 1, 0)
     o.at(hos, "ambulance", 80, -7, 0, 1); o.at(hos, "ambulance", 85, 2, 0, 1); o.who(hos, 77.4, -4, 0, 1, "ambulans", 0, 3); o.who(hos, 77.6, -2.6, 0, -1, "", 0, 3); o.who(hos, 75, 9.4, 1, 0, "gececi", 100, 0, 0, 7)
@@ -774,6 +784,9 @@ def place():
         la, lo, _ = main.at(12 + i // 2 * 25.5, 15.5 if i % 2 else -15.5)
         k, n = kinds[(i * 5 + i // 14) % 14]
         osm.append(dict(type="node", id=7800000100 + i, lat=round(la, 6), lon=round(lo, 6), tags={**({"shop": k[5:]} if ":" in k else {"amenity": k}), "name": n}))
+    # the bay before the hospital's doors: off the road, under the roof, back to the road
+    bay = [(-40, 100.6), (-35.5, 95.2), (-29.5, 91.4), (-22, 90), (-14.5, 89.8), (-7, 90), (.5, 91.4), (6.5, 95.4), (11, 102)]
+    osm.append(dict(type="way", id=7800000500, tags={"highway": "service", "service": "driveway", "oneway": "yes", "width": "5.6", "surface": "asphalt"}, geometry=[dict(lat=round(a, 7), lon=round(b, 7)) for a, b, _ in (o.by(hos, u, v, 0, 1) for u, v in bay)]))
     paves = [[[40.98972, 27.57725, 40.9885, 27.57783, 40.98571, 27.57972, 40.98468, 27.58004], 25, "B4AEA2"], [[40.98475, 27.58035, 40.98477, 27.57900, 40.98482, 27.57760], 15, "C2B8A4"]]
     return dict(paves=paves, osm=osm, id="nku", tr="Namık Kemal Üniversitesi", en="Namık Kemal University", about_tr="Hastane, Tıp Fakültesi, kampüs ve Değirmenaltı", about_en="The hospital, the faculty of medicine, the campus and Değirmenaltı",
                 lat=40.9912, lon=27.5832, reach=1300, houses=[hos, tip, sos, kut], known=known, things=o.things, people=o.people, talks=TALKS, lessons=LESSONS)
