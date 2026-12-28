@@ -259,7 +259,7 @@ class HtmlGameActivity : Activity() {
                 if (to == id && request.isForMainFrame && request.url.path == "/index.html" && request.url.query == null) { onBackPressed(); return true }
                 if (to == id) return false
                 if (ArcadePack.table(id) && ArcadePack.table(to) && File(HtmlGames.dir(this@HtmlGameActivity, to), "index.html").isFile) {
-                    startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("room", id == ROOM))
+                    startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("table", request.url.encodedFragment ?: "").putExtra("room", id == ROOM))
                     finish(); runCatching { @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
                 }
                 return true
@@ -292,7 +292,9 @@ class HtmlGameActivity : Activity() {
         w.addJavascriptInterface(GameSaves.Bridge(this, id), "PulseSave")
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
-        w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: ""))
+        w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: "") +
+            // the online table that moves here from another game, with everybody at it (_online.js)
+            (intent.getStringExtra("table")?.takeIf { TABLE.matches(it) }?.let { "#$it" } ?: ""))
     }
 
     /**
@@ -365,7 +367,7 @@ class HtmlGameActivity : Activity() {
         web?.postDelayed({ leave() }, 600)
     }
 
-    private companion object { const val ROOM = "arcsalon" }
+    private companion object { const val ROOM = "arcsalon"; val TABLE = Regex("oda=[A-Z0-9]{8}&ad=[A-Za-z0-9%._~!*'()-]{0,200}(&gizli=1)?(&ev=[1-8])?") }
 }
 
 /** The Arcade pack (extras/packs/arcade.zip, built by scripts/arcadepack.py): small web games, one folder each, shown with the web games
