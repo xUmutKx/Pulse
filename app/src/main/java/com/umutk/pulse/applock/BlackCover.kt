@@ -182,10 +182,12 @@ class BlackCover(private val s: AccessibilityService) {
 
         /**
          * Whether a full-size window of a locked app is black. [ask]: the app has to be unlocked first. [split]: split screen, both halves are in use. [homeUsed]: the home screen or
-         * recents is being used. [front]: the app itself is. [was]: how it is now (something else is over it, for example another app's dialog: nothing changes).
+         * recents is being used. [front]: the app itself is. [was]: how it is now (something else is over it, for example another app's dialog: nothing changes). [back]: it asks again
+         * once it is left; an app that stays unlocked is never black.
          */
-        fun rule(ask: Boolean, split: Boolean, homeUsed: Boolean, front: Boolean, was: Boolean): Boolean = when {
+        fun rule(ask: Boolean, split: Boolean, homeUsed: Boolean, front: Boolean, was: Boolean, back: Boolean): Boolean = when {
             ask -> true
+            !back -> false
             split -> false
             homeUsed -> true
             front -> false

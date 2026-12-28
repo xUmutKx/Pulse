@@ -545,7 +545,7 @@ class LockService : AccessibilityService() {
         if (lock && !ask) { leftAt.remove(pkg); b.show(pkg, false) }
         if (ask && pkg !in small && !(cardPkg == pkg && (shown || authing)) && (AppLock.lockBubbles || !com.umutk.pulse.features.NotifLog.hasBubble(pkg))) b.curtainUp()
         val old = current
-        if (AppLock.black && !splitNow && old != null && old != pkg && old in AppLock.locked && old !in never && old !in small && (isHome(pkg, cls) || opaque(pkg, cls))) { leftAt[old] = SystemClock.uptimeMillis(); b.show(old, true) }
+        if (AppLock.black && !splitNow && old != null && old != pkg && old in AppLock.locked && old !in never && old !in small && (isHome(pkg, cls) || opaque(pkg, cls)) && AppLock.asksBack(old)) { leftAt[old] = SystemClock.uptimeMillis(); b.show(old, true) }
     }
 
     private val opaqueCls = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -609,7 +609,7 @@ class LockService : AccessibilityService() {
             }
             smallSince.remove(p); small -= p
             // left a moment ago: this window list may still be the one from before
-            val on = BlackCover.rule(AppLock.needsAsk(p, System.currentTimeMillis()), split, homeUsed, front, b.isOn(p)) || (!split && b.isOn(p) && now - (leftAt[p] ?: 0L) < 300)
+            val on = BlackCover.rule(AppLock.needsAsk(p, System.currentTimeMillis()), split, homeUsed, front, b.isOn(p), AppLock.asksBack(p)) || (!split && b.isOn(p) && now - (leftAt[p] ?: 0L) < 300)
             for (w in mine) if (big(w)) b.put(p, w.id, m.width(), m.height(), on) else if (homeUsed) b.put(p, w.id, 0, 0, on) else b.put(p, w.id, w.r.width(), w.r.height(), on)
             if (!(shown && cardPkg == p)) b.gone(p, mine.mapTo(HashSet()) { it.id })
         }

@@ -218,6 +218,9 @@ object AppLock {
         return graceMin > 0 && now - at >= graceMin * 60_000L
     }
 
+    /** Whether [pkg] will be asked for again once it is left: only then its picture in recents is black. An app that was unlocked and stays so shows itself. */
+    fun asksBack(pkg: String): Boolean = pkg in locked && (graceMin == 0 || needsAsk(pkg, System.currentTimeMillis()))
+
     fun label(c: Context, pkg: String): String = try {
         c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Exception) { pkg }

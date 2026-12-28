@@ -27,7 +27,7 @@ internal object StreetPlace {
     fun student(x: Float, y: Float, lat0: Double, lon0: Double): Boolean { val a = lat(y, lat0); val o = lon(x, lat0, lon0); return a in 40.9842..40.9896 && o in 27.5735..27.5835 }
     /** Houses the map has not got yet: corners as latitude and longitude, floors, the colour of the walls, the name. The bazaar on Yılmaz Büyükerşen street stands on the campus side of it. */
     private class New(val p: DoubleArray, val floors: Int, val colour: String, val name: String)
-    private val MISSING = listOf(New(doubleArrayOf(40.9898086, 27.5773833, 40.9895191, 27.5773833, 40.9895191, 27.5776213, 40.9898086, 27.5776213), 4, "#EADFC6", "Değirmenaltı Çarşısı"))
+    private val MISSING = listOf(New(doubleArrayOf(40.9898086, 27.5773833, 40.9895191, 27.5773833, 40.9895191, 27.5776213, 40.9898086, 27.5776213), 2, "#EADFC6", "Değirmenaltı Çarşısı"))
     fun missing(lat0: Double, lon0: Double, f: (Map<String, String>, FloatArray, Long) -> Unit) { if (lat0 !in 40.95..41.03 || lon0 !in 27.54..27.62) return; val kx = 111320.0 * cos(Math.toRadians(lat0)); for ((i, h) in MISSING.withIndex()) { val n = h.p.size / 2; f(mapOf("building" to "yes", "building:levels" to "${h.floors}", "building:colour" to h.colour, "roof:shape" to "flat", "name" to h.name), FloatArray(n * 2 + 2) { j -> val q = j / 2 % n; if (j % 2 == 0) ((h.p[q * 2 + 1] - lon0) * kx).toFloat() else ((h.p[q * 2] - lat0) * 110540).toFloat() }, 770000001L + i) } }
     /** What is sold under the bazaar, and on which signs. */
     private val EATS = listOf("restaurant" to "Közde Kebap", "restaurant" to "Köşe Burger", "restaurant" to "Usta Dönerci", "cafe" to "Çıtır Waffle", "market" to "Büfe 59")
