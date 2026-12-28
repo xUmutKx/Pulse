@@ -34,4 +34,11 @@ for(const c of Cold.CASES){Cold.build(c);const{have,phone}=Cold.reach(c),e=c.end
   if(suspects.some(w=>w!==e.who&&c.al.who[w]===c.al.who[e.who]))fail(c,'culprit shares a place');
   if(!Cold.alibi(c,Cold.fresh(),c.al.who))fail(c,'alibi refused');
   console.log(c.id.padEnd(8),Object.keys(c.cl).length,'clues,',suspects.length,'suspects,',c.links.length,'strings, ok so far')}
+// the save: nothing written before is ever lost
+const Save=require('../save.js'),box=init=>{const m=new Map(Object.entries(init));return{m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v))}},say=(ok,w)=>{if(!ok){bad++;console.log('save: '+w)}};
+{const b=box({});const r=Save.load(b);Save.writer(b,r.data,r.safe)();say(JSON.parse(b.m.get('dosyalar')).v===Save.VER,'fresh')}
+{const b=box({dosyalar:'{broken'});const r=Save.load(b);Save.writer(b,r.data,r.safe)();say(b.m.get('dosyalar.bak-unreadable')==='{broken','unreadable kept');say(r.note==='unreadable','unreadable told')}
+{const old=JSON.stringify({snd:0,cases:{stairs:{pin:['a']}}});const b=box({dosyalar:old});const r=Save.load(b);Save.writer(b,r.data,r.safe)();say(b.m.get('dosyalar.bak-v1')===old,'old kept');say(r.data.cases.stairs.pin[0]==='a'&&r.data.snd===0,'old carried over')}
+{const nw=JSON.stringify({v:99,cases:{},extra:1});const b=box({dosyalar:nw});const r=Save.load(b);Save.writer(b,r.data,r.safe)();say(b.m.get('dosyalar.bak-v99')===nw,'newer kept');say(JSON.parse(b.m.get('dosyalar')).extra===1,'unknown fields kept')}
+{const b=box({dosyalar:'{broken'});const set=b.setItem;b.setItem=(k,v)=>{if(k.includes('bak'))throw 1;set(k,v)};const r=Save.load(b);Save.writer(b,r.data,r.safe)();say(b.m.get('dosyalar')==='{broken','no backup, no overwrite')}
 console.log(Cold.CASES.length,'cases,',bad,'problems');process.exit(bad?1:0);

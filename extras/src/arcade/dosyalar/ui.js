@@ -3,11 +3,15 @@
 'use strict';
 const{CASES,build,fresh,has,pin,unpin,tie,ask,show,order,judge,needs,solve,alibi,miss,cross,diffs}=Cold;
 const $=s=>document.querySelector(s),app=$('#app'),ov=$('#ov');
-let K={snd:1,lang:'',cases:{},last:null};try{K={...K,...JSON.parse(localStorage.getItem('dosyalar')||'{}')}}catch(e){}
+let STORE;try{STORE=window.localStorage}catch(e){STORE={getItem(){throw e},setItem(){}}}
+const LOADED=ColdSave.load(STORE),K=LOADED.data;
 let TR=K.lang?K.lang==='tr':(navigator.language||'').toLowerCase().startsWith('tr');
 const t=s=>{const a=String(s).split('|');return a[TR&&a.length>1?1:0]},T=(e,r)=>TR?r:e;
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-const save=()=>{try{localStorage.setItem('dosyalar',JSON.stringify(K))}catch(e){}};
+const write=ColdSave.writer(STORE,K,LOADED.safe);
+// where the player stands is part of the save: the file, the page, and anything half done on it
+const save=()=>{K.ui=c?{id:c.id,tab,app:ph.app,who:ph.who,sit:who,btab}:null;if(c&&s)s.mid={al,tline,acc,pz};write()};
+addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 let openPuz=null,c=null,s=null,tab='desk',ph={app:null,who:null},who=null,sel=null,btab='strings',tline=[],acc={who:null,why:null,how:null,ev:[null,null,null]},photoItem=null,zoom=false,flipped=false,openDoc=null;
 // ---------------------------------------------------------------- sound
 let ac=null;const tone=(f,d=.08,v=.06,ty='triangle',at=0,to=0)=>{if(!K.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=ty;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0005,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d+.02)}catch(e){}};
@@ -73,7 +77,7 @@ function lamp(i){const q=c.puz[i],o=puzState(i),box=ov.querySelector('.dark'),cv
   const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};let from=null;
   cv.onpointerdown=e=>{from=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);[o.lx,o.ly]=at(e);draw()};
   cv.onpointermove=e=>{if(from){[o.lx,o.ly]=at(e);draw()}};
-  cv.onpointerup=e=>{if(!from)return;const still=Math.hypot(e.clientX-from[0],e.clientY-from[1])<12;from=null;if(!still)return;const[px,py]=at(e),j=q.hidden.findIndex((h,n)=>!o.found.includes(n)&&Math.hypot(px*400-h[1],py*260-h[2])<34);if(j<0)return;o.found.push(j);snd.pin();toast(t(q.hidden[j][3]));if(o.found.length===q.hidden.length)return void setTimeout(()=>{if(openPuz===i&&!s.solved[i])solved(i)},120);ov.querySelector('.count').textContent=o.found.length+' / '+q.hidden.length;draw()};
+  cv.onpointerup=e=>{if(!from)return;const still=Math.hypot(e.clientX-from[0],e.clientY-from[1])<12;from=null;if(!still)return;const[px,py]=at(e),j=q.hidden.findIndex((h,n)=>!o.found.includes(n)&&Math.hypot(px*400-h[1],py*260-h[2])<34);if(j<0)return;o.found.push(j);save();snd.pin();toast(t(q.hidden[j][3]));if(o.found.length===q.hidden.length)return void setTimeout(()=>{if(openPuz===i&&!s.solved[i])solved(i)},120);ov.querySelector('.count').textContent=o.found.length+' / '+q.hidden.length;draw()};
   draw()}
 function puzView(i){const q=c.puz[i],o=puzState(i);let body='';
   if(q.need&&!has(s,q.need))body=`<div class="paper"><p>${T('A piece is missing. It will make sense once you have found more.','Bir parça eksik. Biraz daha şey bulunca anlam kazanacak.')}</p></div>`;
@@ -154,11 +158,13 @@ function overlay(h,kind){const keep=ov.dataset.kind===kind?[...ov.querySelectorA
 function closeOv(){ov.hidden=true;ov.innerHTML='';ov.dataset.kind='';openDoc=null;openPuz=null}
 function toggle(id){if(has(s,id)){unpin(s,id);if(sel===id)sel=null;snd.tap()}else{pin(s,id);snd.pin();toast(T('Pinned to the board','Panoya iğnelendi'))}}
 let slot=0,asking=0,al={},pz={};
+function enter(id){c=build(CASES.find(q=>q.id===id));const old=K.cases[id];s=K.cases[id]=old?{...fresh(),...old}:fresh();tab='desk';ph={app:null,who:null};who=null;sel=null;btab='strings';const m=s.mid||{};tline=m.tline||[];acc=m.acc||{who:null,why:null,how:null,ev:[null,null,null]};al=m.al||{};pz=m.pz||{};}
+function resume(){const u=K.ui;if(!u||!CASES.some(q=>q.id===u.id))return;enter(u.id);if(!s.open)return;tab=u.tab||'desk';ph={app:u.app||null,who:u.who??null};who=u.sit||null;btab=u.btab||'strings'}
 function act(a){const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1);
   if(k==='snd'){K.snd^=1;save();ambience(K.snd&&c&&s.open?c.amb:null)}
   else if(k==='lang'){TR=!TR;K.lang=TR?'tr':'en'}
-  else if(k==='case'){c=build(CASES.find(q=>q.id===v));s=K.cases[v]=K.cases[v]||fresh();tab='desk';ph={app:null,who:null};who=null;sel=null;btab='strings';tline=[];acc={who:null,why:null,how:null,ev:[null,null,null]};al={};snd.tap();if(s.open)ambience(c.amb)}
-  else if(k==='home'){closeOv();hush();c=null;ambience(null)}
+  else if(k==='case'){enter(v);snd.tap();if(s.open)ambience(c.amb)}
+  else if(k==='home'){save();closeOv();hush();c=null;ambience(null)}
   else if(k==='open'){s.open=1;snd.yes();ambience(c.amb)}
   else if(k==='tab'){hush();tab=v;sel=null;snd.tap()}
   else if(k==='doc'){openDoc=+v;s.seen[v]=1;zoom=flipped=false;photoItem=null;save();snd.tap();render();return docView()}
@@ -186,10 +192,10 @@ function act(a){const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1
   else if(k==='posts'){snd.tap();postsView();return}
   else if(k==='puz'){openPuz=+v;snd.tap();return puzView(+v)}
   else if(k==='fp'){if(v===c.puz[openPuz].who)return solved(openPuz);snd.no();return toast(T('The ridges do not match.','Çizgiler uymuyor.'),'bad')}
-  else if(k==='strip'){const o=puzState(openPuz),q=c.puz[openPuz],j=+v;if(o.sel==null)o.sel=j;else{[o.order[o.sel],o.order[j]]=[o.order[j],o.order[o.sel]];o.sel=null}snd.tap();if(o.order.every((x,n)=>x===n))return solved(openPuz);return puzView(openPuz)}
-  else if(k==='rot'){puzState(openPuz).n+=+v;snd.tap();return puzView(openPuz)}
+  else if(k==='strip'){const o=puzState(openPuz),q=c.puz[openPuz],j=+v;if(o.sel==null)o.sel=j;else{[o.order[o.sel],o.order[j]]=[o.order[j],o.order[o.sel]];o.sel=null}snd.tap();if(o.order.every((x,n)=>x===n))return solved(openPuz);save();return puzView(openPuz)}
+  else if(k==='rot'){puzState(openPuz).n+=+v;snd.tap();save();return puzView(openPuz)}
   else if(k==='read'){const o=puzState(openPuz),L=ABC[TR?1:0].length;if(o.n%L===0)return solved(openPuz);snd.no();return toast(T('Still nonsense.','Hâlâ anlamsız.'),'bad')}
-  else if(k==='dial'){const o=puzState(openPuz),[j,d]=v.split(':').map(Number);o.d[j]=(o.d[j]+d+10)%10;tone(900,.03,.05,'square');return puzView(openPuz)}
+  else if(k==='dial'){const o=puzState(openPuz),[j,d]=v.split(':').map(Number);o.d[j]=(o.d[j]+d+10)%10;tone(900,.03,.05,'square');save();return puzView(openPuz)}
   else if(k==='unlatch'){if(puzState(openPuz).d.join('')===c.puz[openPuz].code)return solved(openPuz);snd.no();return toast(T('It stays shut.','Açılmıyor.'),'bad')}
   else if(k==='hear'){const q=c.phone.voice.find(q=>q.id===v);(NOISE[q.snd]||NOISE.room)();return}
   else if(k==='al'){const n=c.al.places.length;al[v]=al[v]==null?0:(al[v]+1)%n;snd.tap()}
@@ -212,7 +218,7 @@ addEventListener('touchmove',e=>{if(drag&&drag.armed&&e.cancelable)e.preventDefa
 const drop=e=>{if(!drag||e.pointerId!==drag.id)return;const{d}=drag;if(moved){const p=d.parentElement;s.pos[d.dataset.drag]=[d.offsetLeft/p.clientWidth,d.offsetTop];p.style.height=Math.max(p.offsetHeight,d.offsetTop+d.offsetHeight+90)+'px';save()}let_go()};
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('click',e=>{if(moved){moved=false;e.preventDefault();return}
-  const sp=e.target.closest('.spot');if(sp&&openPuz!=null){const o=puzState(openPuz),j=+sp.dataset.d;if(!o.found.includes(j)){o.found.push(j);snd.pin();if(o.found.length===diffs(c.puz[openPuz]).length)return solved(openPuz);puzView(openPuz)}return}
+  const sp=e.target.closest('.spot');if(sp&&openPuz!=null){const o=puzState(openPuz),j=+sp.dataset.d;if(!o.found.includes(j)){o.found.push(j);save();snd.pin();if(o.found.length===diffs(c.puz[openPuz]).length)return solved(openPuz);puzView(openPuz)}return}
   const it=e.target.closest('.ph .it');if(it&&openDoc!=null){photoItem=+it.dataset.i;snd.tap();return docView()}
   const b=e.target.closest('[data-a]');if(b&&!b.disabled)return act(b.dataset.a);
   if(e.target===ov&&downOnOv&&ov.dataset.kind!=='result')closeOv()});
@@ -220,5 +226,6 @@ function back(){if(!ov.hidden){closeOv();return render()}if(!c)return;if(tab==='
 history.pushState(1,'');addEventListener('popstate',()=>{if(c||!ov.hidden){history.pushState(1,'');back()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')back()});
 addEventListener('resize',()=>{layout();render()});document.addEventListener('contextmenu',e=>e.preventDefault());
-layout();render();
+layout();resume();render();
+if(LOADED.note)setTimeout(()=>toast(LOADED.note==='unreadable'?T('The old save could not be read. It was kept aside, untouched.','Eski kayıt okunamadı. Silinmedi, kenara ayrıldı.'):LOADED.note==='blocked'?T('This device will not let the game keep a save.','Bu cihaz oyunun kayıt tutmasına izin vermiyor.'):T('A save from another version was copied aside and carried on.','Başka sürümün kaydı yedeklendi, kaldığın yerden devam.')),300);
 })();
