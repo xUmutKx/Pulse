@@ -339,11 +339,11 @@ class HtmlGameActivity : Activity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
-    /** The game is told it is being left, so that it saves, and its save is copied at once. */
-    private fun keepSave(then: (() -> Unit)? = null) {
+    /** The game is told it is being left, so that it saves, and its save is copied at once. [then] is told whether an online table was open (_online.js): its goodbye, or the game handed on to the next host, is still on its way. */
+    private fun keepSave(then: ((Boolean) -> Unit)? = null) {
         val w = web
-        if (w == null || HtmlGames.Online.of(intent.getStringExtra("id").orEmpty()) != null) { then?.invoke(); return }
-        w.evaluateJavascript(if (then == null) "window.__pulseSave&&__pulseSave()" else "try{dispatchEvent(new Event('pagehide'))}catch(e){}window.__pulseSave&&__pulseSave()", then?.let { t -> android.webkit.ValueCallback<String> { t() } })
+        if (w == null || HtmlGames.Online.of(intent.getStringExtra("id").orEmpty()) != null) { then?.invoke(false); return }
+        w.evaluateJavascript(if (then == null) "window.__pulseSave&&__pulseSave()" else "(function(){var r=false;try{r=!!Online.room}catch(e){}try{dispatchEvent(new Event('pagehide'))}catch(e){}window.__pulseSave&&__pulseSave();return r})()", then?.let { t -> android.webkit.ValueCallback<String> { r -> t(r == "true") } })
     }
     override fun onPause() { super.onPause(); keepSave(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
@@ -362,9 +362,9 @@ class HtmlGameActivity : Activity() {
                 finish()
             }
         }
-        keepSave(leave)
+        keepSave { table -> val w = web; if (table && w != null) w.postDelayed({ leave() }, 500) else leave() }
         // a page that does not answer is left all the same
-        web?.postDelayed({ leave() }, 600)
+        web?.postDelayed({ leave() }, 1100)
     }
 
     private companion object { const val ROOM = "arcsalon"; val TABLE = Regex("oda=[A-Z0-9]{8}&ad=[A-Za-z0-9%._~!*'()-]{0,200}(&dog=1)?(&k=[0-9a-f]{64})?(&ev=[1-8])?(&al=[0-9a-f.]{0,220})?") }
