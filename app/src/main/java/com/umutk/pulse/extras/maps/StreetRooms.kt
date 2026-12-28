@@ -9,8 +9,12 @@ import kotlin.math.sin
 
 /** Somewhere to be in a room: standing, sitting (pose 1), dancing (2) or busy with the hands (3). */
 internal class SSpot(val x: Float, val y: Float, val head: Float, val pose: Int = 0, val z: Float = 0f)
+/** A floor that climbs in steps within x0..x1, y0..y1: from [ox], [oy] along [dx], [dy] the first step comes after [first], then one every [pitch], [n] of them, each [rise] high. */
+internal class SRise(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val ox: Float, val oy: Float, val dx: Float, val dy: Float, val first: Float, val pitch: Float, val rise: Float, val n: Int) {
+    fun at(x: Float, y: Float): Float { val s = ((x - ox) * dx + (y - oy) * dy - first) / pitch + 1f; if (s <= .8f) return 0f; val k = kotlin.math.floor(s); val t = ((s - k - .8f) / .2f).coerceIn(0f, 1f); return (k + t).coerceIn(0f, n.toFloat()) * rise }
+}
 /** Who lives or works there and where they go. [who] 0-7 is a person, 20 a cat, 21 a dog. */
-internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f; /** Dances on the spot. */ var beat = false }
+internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f; /** The trade whose clothes they wear, -1 for their own (StreetDoll.staff). */ var trade = -1; /** Dances on the spot. */ var beat = false; /** Dances in a ring with others: its middle, how wide, where in it. */ var ring: FloatArray? = null; /** What they talk about when one speaks to them. */ var talk: STalk? = null; /** Belongs to a room of a great house: nobody out in the hall sees them. */ var near = false }
 internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor>, val w: Float, val d: Float, val floor: Int, val floors: Int, val event: Int, val panes: FloatArray, /** Where along the front wall the lift stands. */ val lx: Float, /** How high one sees inside. */ val high: Float = StreetRooms.HIGH,
     /** Moving stairs: where they stand along x, from which y to which, from which height to which. */ val rides: List<FloatArray> = emptyList(), val storey: Float = 0f, /** Cones of light under the lamps, drawn over the rest. */ val air: SMesh? = null,
     /** What is written within, on a picture of its own, four in a row. */ val signs: List<SSign> = emptyList(), /** Pieces of the mesh one may leave out when they are behind: x, y, height, reach, first corner, corners; what comes before the first of them is always drawn. */ val pieces: List<FloatArray> = emptyList()) {
@@ -18,6 +22,8 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     /** Where one may sit, and where beds stand. */ var seats: List<SSpot> = emptyList(); var beds: List<FloatArray> = emptyList()
     /** So many of the first numbers of [walls] are the house itself; the rest is furniture. */ var solid = 0
     /** A hall under skylights, whose light is reckoned as such: its open middle (x0, x1, y0, y1), the gallery's height, the roof's, half the width of the roof's ribs. */ var hall: FloatArray? = null
+    /** The ways out of a house of a pack, its lifts (x, y and the way their doors look), what its storeys are called for short, what its parts are called and the storey itself. */ var gates: List<SGate> = emptyList(); var lifts: List<FloatArray> = emptyList(); var names: List<String> = emptyList(); var zones: List<Pair<FloatArray, SWord>> = emptyList(); var title: SWord? = null
+    /** Lamps in rows: how far apart, where the first hangs (x, y), how high, their colour, 1 when they are round. */ var grid: FloatArray? = null
     /** Whether a play is on, see StreetStage. */ var play = false
     /** Somebody's own rooms, where they go about in what one wears at home. */ var homely = false
     /** Lessons given here. */ var lessons: List<SLesson> = emptyList()
@@ -29,11 +35,15 @@ internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor
     fun lamps() { val m = mesh; val st = SMesh.STRIDE; if (m.a.size < m.n || m.n == 0) return; val by = HashMap<Long, FloatArray>(); var i = 0
         while (i + st * 3 <= m.n) { if (Float.fromBits(m.a[i + 7]) == K.GLOW) { val z = Float.fromBits(m.a[i + 2]); if (z > 1.45f && z < 6f) { fun f(c: Int, o: Int): Float { return Float.fromBits(m.a[i + c * st + o]) }; val x = (f(0, 0) + f(1, 0) + f(2, 0)) / 3; val y = (f(0, 1) + f(1, 1) + f(2, 1)) / 3; val ux = f(1, 0) - f(0, 0); val uy = f(1, 1) - f(0, 1); val uz = f(1, 2) - f(0, 2); val vx = f(2, 0) - f(0, 0); val vy = f(2, 1) - f(0, 1); val vz = f(2, 2) - f(0, 2); val cx = uy * vz - uz * vy; val cy = uz * vx - ux * vz; val cz = ux * vy - uy * vx; val a = kotlin.math.sqrt(cx * cx + cy * cy + cz * cz) / 2
                 val q = by.getOrPut((kotlin.math.floor(x / 1.3f).toLong() shl 32) xor (kotlin.math.floor(y / 1.3f).toLong() and 0xffffffffL)) { FloatArray(4) }; q[0] += x * a; q[1] += y * a; q[2] += z * a; q[3] += a } }; i += st * 3 }
-        lamps = by.values.filter { it[3] > .012f }.sortedByDescending { it[3] }.take(28).flatMap { listOf(it[0] / it[3], it[1] / it[3], it[2] / it[3] - .12f, (it[3] * 3.2f).coerceIn(.55f, 1f)) }.toFloatArray() }
+        lamps = by.values.filter { it[3] > .012f }.sortedByDescending { it[3] }.take(if (pieces.isEmpty()) 28 else 600).flatMap { listOf(it[0] / it[3], it[1] / it[3], it[2] / it[3] - .12f, (it[3] * 3.2f).coerceIn(.55f, 1f)) }.toFloatArray() }
     /** The ground under one who stands at [x], [y]: the floor, or a step of the stairs. */
-    fun step(x: Float, y: Float): Float { val s = stair ?: return 0f; if (x < s[0] - .1f || x > s[1] + .1f || y < s[2] || y > s[3]) return 0f; val t = (y - s[2]) / (s[3] - s[2]); return if (s[5] > 0f) s[4] * t else -s[4] * (1f - t) }
+    fun step(x: Float, y: Float): Float { if (rises.isNotEmpty()) rises.firstOrNull { x > it.x0 && x < it.x1 && y > it.y0 && y < it.y1 }?.let { return it.at(x, y) }; val s = stair ?: return 0f; if (x < s[0] - .1f || x > s[1] + .1f || y < s[2] || y > s[3]) return 0f; val t = (y - s[2]) / (s[3] - s[2]); return if (s[5] > 0f) s[4] * t else -s[4] * (1f - t) }
+    /** Floors that rise in steps, as in a lecture theatre; and rooms higher than their storey: x0, y0, x1, y1, how high. */ var rises: List<SRise> = emptyList(); var tall: List<FloatArray> = emptyList()
+    /** Where something goes on in this house: x, y, the tune, 1 when one may dance; and tables where cards are played: x, y. */ var show: FloatArray? = null; val tables = ArrayList<FloatArray>()
+    /** How high the room is above this spot. */
+    fun top(x: Float, y: Float): Float { if (tall.isEmpty()) return high; return tall.firstOrNull { x > it[0] && x < it[2] && y > it[1] && y < it[3] }?.get(4) ?: high }
     /** Whether a camera may hang at this height here: within a storey, or in the opening between the two. */
-    fun airy(x: Float, y: Float, z: Float): Boolean { if (z > .25f && z < high - .15f) return true; val s = stair ?: return false; val t = (y - s[2]) / (s[3] - s[2]); val foot = if (s[5] > 0f) s[4] * t else -s[4] * (1f - t); if (x > s[0] && x < s[1] - .12f && y > s[2] + .12f && y < s[3] - .1f && z > foot + .3f && z < (if (s[5] > 0f) s[4] else 0f) + high - .15f) return true; val o = z - s[4] * s[5]; return o > .25f && o < high - .15f }
+    fun airy(x: Float, y: Float, z: Float): Boolean { if (rises.isNotEmpty() && z < step(x, y) + .22f) return false; if (tall.isNotEmpty()) { val t = top(x, y); if (t > high) return z > .25f && z < t - .15f }; if (z > .25f && z < high - .15f) return true; val s = stair ?: return false; val t = (y - s[2]) / (s[3] - s[2]); val foot = if (s[5] > 0f) s[4] * t else -s[4] * (1f - t); if (x > s[0] && x < s[1] - .12f && y > s[2] + .12f && y < s[3] - .1f && z > foot + .3f && z < (if (s[5] > 0f) s[4] else 0f) + high - .15f) return true; val o = z - s[4] * s[5]; return o > .25f && o < high - .15f }
 }
 
 /** The insides: every door opens into a room of its own, the same one each time, with whoever is there at that hour. */
@@ -49,6 +59,7 @@ internal object StreetRooms {
     /** [night] from 0 to 1, [luck] a number below 1000 drawn anew for every visit. */
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
         if (door.b.kind == "mall" && (door.name.isBlank() || door.name == door.b.name)) return StreetMall.make(door, floor, night, luck)
+        door.b.pack?.let { (p, h) -> return StreetPackIn.make(p, h, floor, night, luck) }
         val food = door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy")
         if (StreetStage.fits(door, floor)) return StreetStage.room(door, night, luck)
         if (floor == 0) StreetBig.of(door)?.let { return StreetBig.room(door, it, night) }
@@ -56,6 +67,7 @@ internal object StreetRooms {
         if (StreetHalls.palace(door.b) && (!food || door.name == door.b.name)) return if (StreetPalace.late(door.b)) StreetPalace.room(door, floor, night, luck) else StreetHalls.hall(door, floor, night, luck)
         if (door.kind == "mosque") return StreetHalls.mosque(door, night, luck)
         if (door.kind == "church") return StreetNave.room(door, night, luck)
+        if (door.kind == "hospital" && door.b.area > StreetClinic.LEAST) return StreetPackIn.make(StreetClinic.place, StreetClinic.of(door.b), floor, night, luck)
         if (door.kind == "hospital" && door.b.area > 90f) return StreetHospital.make(door, floor, night, luck)
         // a faculty of medicine: lectures below, its own practice wards, laboratories and scanners on every other floor above
         if (door.kind == "school" && door.b.area > 90f && floor % 2 == 1) { val n = door.b.name.lowercase(java.util.Locale("tr")); if ("tıp fak" in n || "medicine" in n || "medical school" in n || "diş hek" in n) return StreetHospital.make(door, floor, night, luck) }
@@ -64,6 +76,7 @@ internal object StreetRooms {
         // over the shops and in the houses of a town people do not only live: here and there a workshop, a practice, a studio or an office has a storey
         if (floor > 0 && door.b.levels > 2 && (food || door.kind == "home" && door.b.area > 130f || door.kind == "office")) { val h = mix(door.b.seed, floor * 53 + 11); if (h % (if (door.kind == "office") 2 else if (food) 3 else 7) == 0) { val o = SDoor(door.b, "shop", "", door.wall, door.at, door.w, door.x, door.y, door.nx, door.ny); val l = if (door.kind == "office") DESKS else ABOVE; o.trade = l[mix(h, 5) % l.size]; return StreetShops.room(o, floor, night) } }
         if (door.kind == "home" || food && floor > 0 && door.b.levels > 2) return StreetHomes.make(door, floor, night, luck).also { it.homely = it.event != PARTY }
+        if (food && StreetTea.fits(door, floor)) return StreetTea.house(door, night, luck)
         if (food) return StreetShops.room(door, floor, night)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"
         val side = kotlin.math.sqrt(b.area.coerceAtLeast(20f)); val s = mix(door.seed, floor * 31 + 7); fun r(n: Int, of: Int) = mix(s, n) % of
