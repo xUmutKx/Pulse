@@ -1,0 +1,8 @@
+/* VoxelCraft's opening menu on the web: a look of its own */
+#vxPanel.ttl .mm{align-items:flex-start!important;text-align:left}
+#vxPanel .lg img{display:none!important}
+#vxPanel .lg:before{content:'VoxelCraft';display:block;font:900 clamp(40px,11vw,84px)/1 "Trebuchet MS",system-ui,sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 4px 0 #1d5fd6,0 8px 24px rgba(4,14,44,.55)}
+#vxPanel .lg i{position:static!important;transform:none!important;animation:none!important;display:block;margin-top:10px;font:600 18px/1.2 system-ui,sans-serif!important;color:#d6e6ff!important;text-shadow:0 1px 6px rgba(4,14,44,.6)!important}
+#vxPanel .mb{height:50px;border:0;border-radius:14px;background:#12275c;box-shadow:none;color:#fff;text-shadow:none;font:700 17px system-ui,sans-serif}
+#vxPanel .mb[data-m="play"]{background:#2e7bff;font-size:21px;height:58px}
+#vxPanel .mb:active{background:#1d5fd6}

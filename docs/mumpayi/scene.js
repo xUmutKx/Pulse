@@ -3,7 +3,7 @@
    Drawn small and coarse by gl.js with one flame that throws real shadows; a plain painting stands in where the phone cannot do it. */
 const SC={pan:0,px:0,after:null,mode:'wax',mask:null,mood:0,look:0,shut:0,tall:1,view:'table',on:true,dark:0,leave:0};
 const tile=(f,seed=1)=>{const c=cv(128),g=c.getContext('2d');f(g,Rng(seed));return c};
-const speck=(g,r,k)=>{const d=g.getImageData(0,0,128,128),a=d.data;for(let i=0;i<a.length;i+=4){const n=(r()-.5)*k;a[i]+=n;a[i+1]+=n;a[i+2]+=n}g.putImageData(d,0,0)};
+const speck=(g,r,k)=>dust(g,128,128,r,k);
 const lozenge=(g,x,y,a,b,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-b);g.lineTo(x+a,y);g.lineTo(x,y+b);g.lineTo(x-a,y);g.fill()};
 /** The weave everyone sits around. */
 function kilimOn(g,r,pal,big){g.fillStyle=pal[0];g.fillRect(0,0,128,128);const s=big?64:32;for(let y=0;y<=128;y+=s)for(let x=0;x<=128;x+=s){const o=(y/s%2)*s/2;lozenge(g,x+o,y,s*.5,s*.5,pal[1]);lozenge(g,x+o,y,s*.36,s*.36,pal[2]);lozenge(g,x+o,y,s*.22,s*.22,pal[0]);lozenge(g,x+o,y,s*.1,s*.1,pal[3])}g.globalAlpha=.16;g.fillStyle='#000';for(let y=0;y<128;y+=2)g.fillRect(0,y,128,1);g.globalAlpha=1;speck(g,r,22)}
@@ -92,7 +92,7 @@ class Room3{
     e.look=Object.assign({W:[3.6,4,-4.9],WD:[-.45,-.42,.78]},K);if(out)e.look.A=K.A.map((v,i)=>v*[.75,.9,1.25][i]);
     const L=[cp[0],top+.25,cp[2]+.1];if(this.cast||Math.abs(L[1]-this.ly)>.12){this.ly=L[1];e.L=L;e.needCast=1;this.cast=0}
     const at=(p,s=1,sy=s)=>M4.pose(p[0],p[1],p[2],0,0,0,s,sy,s);e.solid=[{g:this.still},{g:this.table},{g:this.stand,m:at(cp),nocast:1},{g:this.wax,m:at([cp[0],cp[1]+.32,cp[2]],1,k*.95),nocast:1},{g:this.tea,m:at([this.land?this.hx-1.6:1.62,1.1,this.land?-2.2:-2.4]),nocast:1}];if(S.view==='room')e.solid.push({g:this.roof});if(S.mode==='volt')e.solid.push({g:this.volt});if(S.mode==='ink')e.solid.push({g:this.ink});
-    const hk=[S.mode,S.mask,S.mood,Math.round(S.look*3),S.shut].join();if(hk!==this.hk){this.hk=hk;printed(drawHost(this.hc,{...S,look:Math.round(S.look*3)/3})||this.hc,S.mode);this.ht=e.picture(this.ht,this.hc)}
+    const hk=[S.mode,S.mask,S.mood,Math.round(S.look*3),S.shut].join();if(hk!==this.hk){this.hk=hk;drawHost(this.hc,{...S,look:Math.round(S.look*3)/3});this.ht=e.print(this.ht,this.hc,INKS[S.mode])}
     const sh=[],lean=Math.sin(T*.7)*.03;if(!S.leave){const v=S.view,z=v==='table'?-3.1:-3.2,h=v==='table'?(this.land?2.7:2.02):3.6,hx=v==='table'&&this.land?this.hx:0;sh.push({m:M4.pose(hx,(v==='table'?1.12:1.05)+h/2+lean,z,v==='table'?-.32:v==='map'?-.6:0,0,Math.sin(T*.4)*.012),w:h,h,t:this.ht,x:1,y:S.dark?.55:1})}
     const eye=e.e,f=[cp[0],top+.2,cp[2]],ry=Math.atan2(eye[0]-f[0],eye[2]-f[2]),rx=-Math.atan2(eye[1]-f[1],Math.hypot(eye[0]-f[0],eye[2]-f[2])),col=S.mode==='volt'?[.55,.85,1]:S.mode==='ink'?[1,.9,.7]:[1,.62,.22];
     const so=out?[]:[{m:M4.pose(f[0],f[1]+.02,f[2],rx*.4,ry,0,.52,.62,1),k:2,c:[...col,1],e:[Math.sin(T*2.1)*.3,.95+Math.random()*.08,1.1,0]},{m:M4.pose(...f,rx,ry,0,3.4),k:1,c:[...col,.3*e.flick]}];
@@ -101,16 +101,21 @@ class Room3{
 }
 // ------------------------------------------------------------------ the plain painting
 class Room2{
-  constructor(c){this.c=c;this.g=c.getContext('2d');this.h=cv(400);this.fit()}
-  fit(){const d=Math.min(1.5,devicePixelRatio||1);this.c.width=innerWidth*d|0;this.c.height=innerHeight*d|0;this.g.setTransform(d,0,0,d,0,0)}
-  draw(now){const g=this.g,W=innerWidth,H=innerHeight,T=now/1000,m=SC.mode,pal=m==='volt'?['#0e1c24','#2a4450','#5a7c86','150,215,255']:m==='ink'?['#1a1918','#4a4640','#8a8478','255,235,200']:['#1c100a','#5a3a22','#a8794a','255,170,80'];
-    g.fillStyle=pal[1];g.fillRect(0,0,W,H*.42);g.fillStyle=pal[0];g.fillRect(0,H*.42,W,H);const s=Math.min(W*.62,H*.36);drawHost(this.h,SC);g.drawImage(this.h,W/2-s/2,H*.3-s*.86,s,s);
-    g.fillStyle=pal[2];g.beginPath();g.ellipse(W/2,H*.72,W*.8,H*.46,0,0,TAU);g.fill();g.fillStyle='#8e2f22';g.fillRect(W*.06,H*.32,W*.88,H*.7);
-    const x=W*(W>H?.06:.12),y=H*(W>H?.3:.17),k=SC.tall*34;let a=g.createRadialGradient(x,y,3,x,y,Math.max(W,H)*.8);a.addColorStop(0,'rgba('+pal[3]+',.4)');a.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=a;g.fillRect(0,0,W,H);g.fillStyle='#e8d8b0';g.fillRect(x-6,y+8,12,k);if(!SC.dark){g.fillStyle='rgb('+pal[3]+')';g.beginPath();g.moveTo(x-5,y+7);g.quadraticCurveTo(x-6,y-5,x+Math.sin(T*7)*2,y-18);g.quadraticCurveTo(x+6,y-5,x+5,y+7);g.fill()}}
+  constructor(c){this.c=c;this.g=c.getContext('2d');this.h=cv(420);this.pics={};this.fit()}
+  fit(){const d=Math.min(1.5,devicePixelRatio||1);this.c.width=innerWidth*d|0;this.c.height=innerHeight*d|0;this.g.setTransform(d,0,0,d,0,0);this.hk=''}
+  pic(k){if(!this.pics[k]){const i=this.pics[k]=new Image();i.onload=()=>this.hk='';i.src='room-'+k+'.jpg'}return this.pics[k]}
+  /** The print of the room with nobody in it, and the host set down in his place. */
+  draw(){const g=this.g,W=innerWidth,H=innerHeight,S=SC,L=W>H,k=S.mode,table=S.view==='table',hk=[k,S.mask,S.mood,Math.round(S.look*3),S.shut,L,W,H,S.view,S.leave,S.dark,S.pan].join();if(hk===this.hk)return;this.hk=hk;
+    const p=this.pic(k+(L?'-l':'-p')),C=INKS[k];g.fillStyle=C.ink;g.fillRect(0,0,W,H);if(p.complete&&p.naturalWidth){const s=Math.max(W/p.width,H/p.height),w=p.width*s,h=p.height*s;g.drawImage(p,(W-w)/2-S.pan*(w-W)/2,table||L?0:(H-h)/2,w,h)}
+    if(!S.leave){const s=table?(L?H*.5:H*.21):Math.min(W*.86,H*.62),x=L?(table?W*.6:W*.5):W*.5,b=table?(L?H*.55:H*.255):H*.64;drawHost(this.h,{...S,look:Math.round(S.look*3)/3});g.drawImage(hatched(this.h,k),x-s/2,b-s,s,s)}
+    if(S.dark){g.fillStyle='#000a';g.fillRect(0,0,W,H)}}
 }
 let ROOM=null,lastFrame=0,nextBlink=2;
-function openRoom(){let c=$('bg');try{ROOM=FLAT=new Room3(c)}catch(err){const n=document.createElement('canvas');n.id='bg';c.replaceWith(n);ROOM=new Room2(n);M.d3=0}
-  if(M.d3)seat3(true,true);
+/** The phone may take the graphics chip away while the game lies in a pocket. Then the room is built again on a fresh canvas and nobody loses a card. */
+let lost=0;
+function raise(again){let c=$('bg');const fresh=()=>{const n=document.createElement('canvas');n.id='bg';c.replaceWith(n);c=n;return n};if(again)fresh();DEN=FLAT=null;try{if(lost>3)throw 0;ROOM=FLAT=new Room3(c);c.addEventListener('webglcontextlost',e=>{e.preventDefault();if($('bg')!==e.target)return;lost++;ROOM={draw(){},fit(){}};const go=()=>{if(document.hidden)return setTimeout(go,500);const w=M.d3;raise(1);dressed='';if(G&&$('table')){G.v=viewState();render()}else if($('walk')&&veil.hidden)backToWalk();if(w!==M.d3)save()};setTimeout(go,400)})}catch(err){ROOM=new Room2(fresh())}
+  if(M.d3&&!seat3(true,true)){save();setTimeout(()=>hint(t('This phone cannot draw the 3D room, so the table is in 2D.','Bu telefon 3B odayı çizemiyor, masa 2B açıldı.'),6),900)}}
+function openRoom(){raise()
   const loop=now=>{requestAnimationFrame(loop);if(document.hidden||!SC.on||now-lastFrame<(d3()?26:48))return;if(lastFrame)pace(now-lastFrame);if(dressed!==SC.mode)dress(SC.mode);lastFrame=now;const T=now/1000;SC.shut=T>nextBlink&&T<nextBlink+.13?1:0;if(T>nextBlink+.13)nextBlink=T+2+Math.random()*4;ROOM.draw(now);SC.after&&SC.after()};requestAnimationFrame(loop)}
 const refit=()=>{if(ROOM)ROOM.fit()};
 function look(v){if(v==='room')$('ui').innerHTML='';if(v==='room'){SC.sit=null;SC.pan=0}if(SC.view!==v){SC.view=v;if(d3()){if(v==='room')DEN.lookUp=false;DEN.stir=performance.now()+1500}else refit()}}
