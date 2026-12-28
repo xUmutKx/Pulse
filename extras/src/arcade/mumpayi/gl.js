@@ -45,20 +45,20 @@ class Eye{
       float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}
       void main(){float a=0.;vec3 c=C.rgb;if(K<.5){vec2 q=max(abs(u)-.62,0.)/.38;a=max(0.,1.-length(q));a*=a;}
        else if(K<1.5){a=max(0.,1.-length(u));a=a*a*a;}
-       else if(K<2.5){vec2 q=u;q.x+=sin(T*3.1+q.y*2.)*.1*(q.y+1.)+E.x*(q.y+1.)*.5;q.y=(q.y+.72)*.82/E.y;float w=.34*sqrt(max(0.,q.y*3.2))*pow(max(0.,1.-q.y),1.05);float s=smoothstep(w,w*.35,abs(q.x))*step(0.,q.y);a=s*E.z;c=mix(C.rgb,vec3(1.,.93,.7),smoothstep(w*.9,w*.1,abs(q.x))*(1.-q.y*.6));c=mix(c,vec3(.25,.35,.9),smoothstep(.2,.0,q.y)*.7);}
+       else if(K<2.5){vec2 q=u;q.x+=sin(T*3.1+q.y*2.)*.1*(q.y+1.)+E.x*(q.y+1.)*.5;q.y=(q.y+.72)*.82/E.y;float w=.34*sqrt(max(0.,q.y*3.2))*pow(max(0.,1.-q.y),1.05)+.0001;float s=smoothstep(w,w*.35,abs(q.x))*step(0.,q.y)*step(q.y,1.);a=s*E.z;c=mix(C.rgb,vec3(1.,.93,.7),smoothstep(w*.9,w*.1,abs(q.x))*(1.-q.y*.6));c=mix(c,vec3(.25,.35,.9),smoothstep(.2,.0,q.y)*.7);}
        else if(K<3.5){vec2 q=u;float sd=sign(q.x);q.x=abs(q.x)-.5;q.y+=q.x*E.w*.5;float lid=(.34-q.x*q.x*2.1)*E.z;float ey=smoothstep(.03,-.03,abs(q.y)-lid);vec2 pu=q-vec2(E.x*sd*.13,E.y*.12);float ring=length(pu);vec3 iris=C.rgb*(.55+.5*h(floor(vec2(atan(pu.y,pu.x)*9.,3.))));float ir=smoothstep(.26,.2,ring);c=mix(vec3(.09,.05,.03),iris,ir);c*=smoothstep(.055,.12,length(pu*vec2(1.7,.8)));c+=vec3(1.,.8,.5)*smoothstep(.05,.02,length(pu-vec2(-.07*sd,.08)))*.9;a=ey*C.a;float gl=max(0.,1.-length(vec2(q.x*1.6,q.y*2.2)));c+=C.rgb*0.;o=vec4(c*a+C.rgb*gl*gl*.16*E.z*C.a,a);return;}
        else{float r=length(u);a=smoothstep(1.,.86,r)*smoothstep(.6,.82,r);}
        a*=C.a;o=vec4(c*a,K>.9&&K<2.8?a*.0:a);}`,['a']);
     this.post=pr(`in vec2 a;out vec2 u;void main(){u=a+.5;gl_Position=vec4(a*2.,0.,1.);}`,`in vec2 u;uniform sampler2D T;uniform vec2 S;uniform float K,Q,D;out vec4 o;
       float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*37.7);}
-      void main(){vec2 v=u;if(K>.5&&K<1.5){vec2 q=v-.5;v+=q*dot(q,q)*.05;}ivec2 i=ivec2(floor(v*S));vec3 c=texelFetch(T,clamp(i,ivec2(0),ivec2(S)-1),0).rgb;
+      void main(){vec2 v=u;ivec2 i=ivec2(floor(v*S));vec3 c=texelFetch(T,clamp(i,ivec2(0),ivec2(S)-1),0).rgb;
        int b=(i.x&3)+(i.y&3)*4;float m=float((b*7+(i.y&3)*3+((i.x^i.y)&1)*8)%16)/16.-.47;
        if(K<.5){c=pow(c,vec3(.96,1.02,1.12));c=floor(c*22.+m*.9+.5)/22.;}
-       else if(K<1.5){float l=dot(c,vec3(.36,.5,.3));l=floor(l*9.+m*1.1+.5)/9.;l*=.82+.18*sin(float(i.y)*3.1416);c=mix(vec3(0.,.035,.02),vec3(.35,1.,.55),l)*l*1.25+vec3(0.,.02,.012);}
+       else if(K<1.5){c=pow(c,vec3(1.06,.98,.92));c=floor(c*22.+m*.9+.5)/22.;}
        else{float l=dot(c,vec3(.3,.55,.2));c=mix(vec3(l)*vec3(.86,.93,1.02),c,.42);c=floor(c*18.+m*.9+.5)/18.;}
        c+=(h(vec2(i)+Q*17.)-.5)*(K>1.5?.045:.055);o=vec4(c*D,1.);}`,['a']);
     this.film=pr(`in vec2 a;out vec2 u;void main(){u=a+.5;gl_Position=vec4(a*2.,0.,1.);}`,`in vec2 u;uniform float K,Q,D;uniform vec2 S;out vec4 o;float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*37.7);}
-      void main(){vec2 q=u-.5;float v=1.-smoothstep(.32,.86,length(q*vec2(1.,.92)))*.8;float g=1.-h(floor(u*S/1.5)+Q*31.)*.17;float s=fract(Q*.37);if(K<.5&&abs(u.x-s)<.0012&&h(vec2(Q,floor(u.y*9.)))>.72)g*=1.35;if(K>.5&&K<1.5)g*=.86+.14*sin(u.y*S.y*1.05);o=vec4(vec3(v*g*D),1.);}`,['a']);
+      void main(){vec2 q=u-.5;float v=1.-smoothstep(.42,.95,length(q*vec2(1.,.92)))*.6;float g=1.-h(floor(u*S/1.5)+Q*31.)*.1;float s=fract(Q*.37);if(K<.5&&abs(u.x-s)<.0012&&h(vec2(Q,floor(u.y*9.)))>.72)g*=1.35;o=vec4(vec3(v*g*D),1.);}`,['a']);
     const quad=[];const nx=6,ny=6;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=i/nx-.5,b=(i+1)/nx-.5,c=j/ny-.5,d=(j+1)/ny-.5;quad.push(a,c,b,c,b,d,a,c,b,d,a,d)}
     this.qv=g.createVertexArray();g.bindVertexArray(this.qv);const qb=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,qb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(quad),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,8,0);this.qn=quad.length/2;
     // the flame's view all round

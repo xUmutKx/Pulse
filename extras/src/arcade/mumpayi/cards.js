@@ -1,7 +1,7 @@
 'use strict';
-/* The thirty seals, the cards, the things on the table, and what the host brings. Costs: w wax (cards melted), a ash; the later acts work theirs out of worth(). */
+/* The forty-four seals, the cards, the things on the table, and what the host brings. Costs: w wax (cards melted), a ash; the later acts work theirs out of worth(). */
 const SEAL={
- kanat:[2,t('Wing','Kanat'),t('Strikes over the card in front and hits the scale.','Önündeki kartın üstünden geçer, teraziye vurur.')],
+ kanat:[2,t('Wing','Kanat'),t('Strikes over the card in front and hits the scale.','Önündeki kartın üstünden geçer, kantara vurur.')],
  set:[1,t('Tall Neck','Uzun Boyun'),t('Stops cards with a Wing.','Kanatlı kartları durdurur.')],
  agu:[4,t('Venom','Ağu'),t('Whatever it wounds is gone.','Yaraladığı kart kalkar.')],
  catal:[2,t('Fork','Çatal'),t('Strikes the lanes to its left and right, not ahead.','Önüne değil, sağındaki ve solundaki yola vurur.')],
@@ -26,21 +26,44 @@ const SEAL={
  oren:[2,t('Fence','Çit'),t('Puts a fence on both sides when it lands.','Masaya konunca iki yanına çit örer.')],
  kovan:[2,t('Hive','Kovan'),t('Each time it is struck a bee flies to your hand.','Her vuruşta eline bir arı gelir.')],
  yas:[2,t('Mourner','Yasçı'),t('Gains 1 strength whenever a card of yours falls.','Senden kart düştükçe gücü 1 artar.')],
- dirhem:[3,t('Dirhem','Dirhem'),t('Puts 1 weight on your side when it lands.','Masaya konunca senin kefene 1 ağırlık koyar.')],
+ dirhem:[3,t('Dirhem','Dirhem'),t('Puts 1 weight on your side when it lands.','Masaya konunca senin tarafına 1 ağırlık koyar.')],
  isik:[1,t('Warmth','Sıcak'),t('Heals the cards beside it by 1 when your turn ends.','Sıran bitince yanındakileri 1 iyileştirir.')],
  ayaz:[2,t('Frost','Ayaz'),t('Whatever it wounds misses its next strike.','Yaraladığı kart bir sonraki vuruşunu kaçırır.')],
  kuyruk:[1,t('Loose Tail','Kopan Kuyruk'),t('Slips aside from the first blow and leaves its tail.','İlk vuruşta yana kaçar, yerine kuyruğunu bırakır.')],
- ayna:[1,t('Mirror','Ayna'),t('Its strength is that of the card across.','Gücü, karşısındaki kartın gücüdür.')]};
+ ayna:[1,t('Mirror','Ayna'),t('Its strength is that of the card across.','Gücü, karşısındaki kartın gücüdür.')],
+ cift:[4,t('Twofold','Çifte'),t('Strikes twice.','İki kez vurur.')],
+ kalkan:[2,t('Shield','Kalkan'),t('Cards beside it take 1 less from every blow.','Yanındaki kartlar her vuruştan 1 az yara alır.')],
+ avci:[2,t('Stalker','İz Süren'),t('+2 strength against a wounded card.','Yaralı karta karşı gücü 2 artar.')],
+ gece:[1,t('Night-born','Gececi'),t('+1 strength outside the light. The light does not help it.','Işığın dışında gücü 1 artar. Işık ona yaramaz.')],
+ gunes:[1,t('Sunward','Işık Seven'),t('Gains 2 in the light, not 1.','Işıkta 1 değil 2 güçlenir.')],
+ emici:[2,t('Leech','Sülük'),t('Heals 1 whenever it wounds.','Yaraladıkça 1 iyileşir.')],
+ cagri:[2,t('Call','Çağrı'),t('Brings a card from your deck when it lands.','Masaya konunca destenden bir kart getirir.')],
+ bedel:[-2,t('Debt','Borçlu'),t('Puts 1 weight on the other side when it lands.','Masaya konunca karşı tarafa 1 ağırlık verir.')],
+ ugur:[1,t('Fortune','Uğur'),t('A coin for every card it fells.','Düşürdüğü her kart için 1 akçe.')],
+ agirbas:[1,t('Steadfast','Yerinden Oynamaz'),t('No rule moves it, swaps it or takes its seals.','Hiçbir kural onu yerinden oynatamaz, mührünü alamaz.')],
+ pusu:[2,t('Ambush','Pusu'),t('Wounds by 1 whatever lands across.','Karşısına konan karta hemen 1 vurur.')],
+ kor:[2,t('Ember','Kor'),t('When it falls, the card across takes 2.','Düşünce karşısındaki kart 2 yara alır.')],
+ sayar:[3,t('Patience','Sabır'),t('+1 strength for each turn it stays, up to 3.','Masada kaldığı her tur gücü 1 artar, en çok 3.')],
+ bagis:[2,t('Gift','Bağış'),t('Melted, it gives +1 and +1 to the card it pays for.','Eritilince bedelini ödediği karta +1 güç, +1 can verir.')]};
 /** Two seals on one card that make a third thing. */
 const JOIN=[
  ['diken','kabuk',t('Chestnut','Kestane'),t('Thorns do 2, and the shell grows back each turn.','Diken 2 vurur, kabuk her tur yenilenir.')],
- ['kanat','agu',t('Night Needle','Gece İğnesi'),t('+1 weight whenever it reaches the scale.','Teraziye her ulaştığında +1 ağırlık.')],
+ ['kanat','agu',t('Night Needle','Gece İğnesi'),t('+1 weight whenever it reaches the scale.','Kantara her ulaştığında +1 ağırlık.')],
  ['yuva','yumurta',t('Brood','Kuluçka'),t('The nest brings two.','Yuvadan iki yavru gelir.')],
  ['lider','yas',t('Pack Grief','Sürü Yası'),t('Leads the whole row, not just its neighbours.','Yalnız yanındakileri değil bütün sırayı yönetir.')],
  ['dalis','ayaz',t('Cold Bottom','Dip Soğuğu'),t('While it is under, the card across cannot strike.','Dipteyken karşısındaki kart vuramaz.')],
  ['dokuz','agir',t('Endless Tallow','Bitmez Yağ'),t('Counts as 4 wax, every turn.','Her tur 4 mum sayılır.')],
  ['kosucu','catal',t('Gust','Bora'),t('+1 strength each time it moves.','Her yer değiştirişte gücü 1 artar.')],
- ['isik','dirhem',t("Candle's Share",'Mum Payı'),t('Puts 1 weight on your side at the end of each of your turns.','Her sıranın sonunda kefene 1 ağırlık koyar.')]];
+ ['isik','dirhem',t("Candle's Share",'Mum Payı'),t('Puts 1 weight on your side at the end of each of your turns.','Her sıranın sonunda senin tarafına 1 ağırlık koyar.')],
+ ['gunes','isik',t('High Noon','Öğle Vakti'),t('Your whole row stands in the light.','Bütün sıran ışıkta sayılır.')],
+ ['gece','kanat',t('Night Wing','Gece Kanadı'),t('No Tall Neck can stop it.','Uzun Boyun bile durduramaz.')],
+ ['kor','yumurta',t('Ember Egg','Köz Yumurtası'),t('The ember does 3.','Kor 3 vurur.')],
+ ['kalkan','kabuk',t('Rampart','Sur'),t('Cards beside it take 2 less.','Yanındakiler 2 az yara alır.')],
+ ['cagri','yuva',t('Full House','Dolu Ev'),t('The call brings two.','Çağrı iki kart getirir.')],
+ ['sayar','bekci',t('Long Watch','Uzun Nöbet'),t('Its patience has no end.','Sabrının sınırı yoktur.')],
+ ['pusu','diken',t('Bramble','Böğürtlenlik'),t('The ambush does 2.','Pusu 2 vurur.')],
+ ['donen','bedel',t('On the Slate','Veresiye'),t('The debt is never paid.','Borç hiç ödenmez.')],
+ ['cift','emici',t('Thirst','Susuzluk'),t('Wounding heals it whole.','Yaralayınca tamamen iyileşir.')]];
 const joined=(s,a,b)=>s.includes(a)&&s.includes(b);
 const joinsOf=s=>JOIN.filter(j=>joined(s,j[0],j[1]));
 
@@ -56,7 +79,7 @@ const CARD={
  kaplumbaga:[t('Tortoise','Kaplumbağa'),1,4,1,0,['kabuk'],2,{talk:'kaplumbaga'}],
  kostebek:[t('Mole','Köstebek'),0,4,1,0,['tunel'],0],
  tilki:[t('Fox','Tilki'),2,2,1,0,['kosucu'],0],
- cakal:[t('Jackal','Çakal'),2,1,0,4,[],0],
+ cakal:[t('Jackal','Çakal'),2,1,0,4,['gece'],0],
  kurt:[t('Wolf','Kurt'),3,2,2,0,[],0],
  kurtyavru:[t('Wolf Cub','Kurt Yavrusu'),1,1,1,0,['buyur'],0,{art:'cakal',grow:'kurt'}],
  ayi:[t('Bear','Ayı'),4,6,3,0,[],0],
@@ -74,7 +97,7 @@ const CARD={
  porsuk:[t('Badger','Porsuk'),2,3,0,6,['tunel'],0],
  susamuru:[t('Otter','Su Samuru'),1,2,1,0,['dalis'],0],
  sincap:[t('Squirrel','Sincap'),1,1,0,1,['yuva'],0,{kid:'cira'}],
- yarasa:[t('Bat','Yarasa'),1,1,0,3,['kanat'],0],
+ yarasa:[t('Bat','Yarasa'),1,1,0,3,['kanat','gece'],0],
  baykus:[t('Owl','Baykuş'),2,3,2,0,['kanat','set'],0],
  karga:[t('Crow','Karga'),2,2,2,0,['kanat'],0],
  leylek:[t('Stork','Leylek'),1,3,1,0,['set','yuva'],0,{kid:'kurbaga'}],
@@ -92,7 +115,7 @@ const CARD={
  kovan:[t('Hollow Hive','Karakovan'),0,3,1,0,['kovan'],0,{art:'ari'}],
  orumcek:[t('Spider','Örümcek'),1,2,0,5,['set','agu'],1],
  akrep:[t('Scorpion','Akrep'),1,1,0,4,['agu','diken'],0],
- atesbocegi:[t('Firefly','Ateş Böceği'),0,2,1,0,['isik','kanat'],0],
+ atesbocegi:[t('Firefly','Ateş Böceği'),1,2,1,0,['isik','kanat'],0],
  karinca:[t('Ant','Karınca'),1,2,1,0,['itici'],0],
  basbug:[t('Ant Queen','Karınca Beyi'),1,3,2,0,['lider','yuva'],1,{art:'karinca',kid:'karinca'}],
  salyangoz:[t('Snail','Salyangoz'),1,2,0,2,['kabuk'],0],
@@ -101,7 +124,7 @@ const CARD={
  sahmeran:[t('Queen of Serpents','Şahmeran'),2,5,3,0,['agu','lider'],1],
  tepegoz:[t('Tepegöz','Tepegöz'),6,6,4,0,['gurultu'],1],
  simurg:[t('Simurgh','Simurg'),3,3,3,0,['kanat','donen'],1],
- karabasan:[t('The Night Weight','Karabasan'),1,3,0,6,['koku','ayaz'],1],
+ karabasan:[t('The Night Weight','Karabasan'),1,3,0,6,['koku','ayaz','gece'],1],
  keloglan:[t('Baldy Boy','Keloğlan'),1,2,1,0,['ayna','dokuz'],1],
  devanasi:[t("Giants' Mother",'Dev Anası'),3,6,3,0,['yuva'],1,{kid:'tepegozcuk'}],
  tepegozcuk:[t('One-Eyed Boy','Tek Göz Oğlan'),2,2,1,0,['buyur'],2,{art:'tepegoz',grow:'tepegoz'}],
@@ -128,33 +151,74 @@ const CARD={
  cit:[t('Fence','Çit'),0,3,0,0,[],2,{art:'korkuluk'}],
  kaya:[t('Boulder','Kaya'),0,5,0,0,[],2,{art:'keci'}],
  cam:[t('Pine','Çam'),0,3,0,0,['set'],2,{art:'cinar'}],
+ vasak:[t('Lynx','Vaşak'),3,2,2,0,['avci'],0],
+ sansar:[t('Marten','Sansar'),2,1,0,3,['pusu'],0],
+ turna:[t('Crane','Turna'),1,2,2,0,['kanat','cagri'],0],
+ ibibik:[t('Hoopoe','İbibik'),1,1,0,2,['cagri'],0],
+ guvercin:[t('Pigeon','Güvercin'),1,1,0,3,['kanat','donen'],0],
+ bulbul:[t('Nightingale','Bülbül'),1,2,1,0,['gece','lider'],1],
+ yengec:[t('Crab','Yengeç'),1,3,1,0,['kalkan','itici'],0],
+ yunus:[t('Dolphin','Yunus'),2,3,2,0,['dalis','cagri'],0],
+ deve:[t('Camel','Deve'),2,5,2,0,['agirbas'],0],
+ cekirge:[t('Locust','Çekirge'),1,1,0,4,['cift'],0],
+ ipekbocegi:[t('Silkworm','İpekböceği'),0,1,0,1,['bagis'],0],
+ semender:[t('Salamander','Semender'),1,3,1,0,['kor','gunes'],0],
+ kirlangic:[t('Swallow','Kırlangıç'),1,2,1,0,['kanat','kosucu'],0],
+ ejder:[t('Evren the Dragon','Evren'),4,5,4,0,['ucleme','kor'],1],
+ hoca:[t('The Hodja','Hoca'),1,4,2,0,['ayna','cagri'],1],
+ karagoz:[t('Karagöz','Karagöz'),2,3,2,0,['cift','gurultu'],1],
+ hacivat:[t('Hacivat','Hacivat'),1,4,2,0,['lider','cagri'],1],
+ davul:[t('Drum','Davul'),0,3,1,0,['lider','gurultu'],0],
+ saz:[t('Long-Necked Lute','Bağlama'),0,3,1,0,['isik','cagri'],0],
+ ibrik:[t('Copper Ewer','İbrik'),0,2,0,1,['isik','bagis'],0],
+ fener:[t('Lantern','Fener'),0,3,1,0,['gunes','isik'],1],
+ semaver:[t('Samovar','Semaver'),0,5,2,0,['isik','kalkan'],0],
+ kapan:[t('Snare','Kapan'),0,2,0,3,['pusu','diken'],1],
+ bekcibaba:[t('The Night Watchman','Bekçi Baba'),1,4,2,0,['bekci','sayar'],1],
+ hamal:[t('Porter','Hamal'),1,5,2,0,['agirbas','kalkan'],0],
+ cadi:[t('Hag of the Mill','Değirmen Cadısı'),2,3,0,6,['ayaz','cagri'],1],
+ pehlivan:[t('Wrestler','Pehlivan'),4,4,2,0,['agirbas','bedel'],0],
+ kafdagi:[t('Mount Kaf','Kaf Dağı'),0,9,2,0,['agirbas','kalkan'],1],
+ akguve:[t('White Moth','Ak Güve'),1,1,0,0,['kanat','gunes','donen'],2,{talk:'akguve'}],
+ kardelen:[t('Snowdrop','Kardelen'),0,1,0,0,['isik'],0],
+ nar:[t('Pomegranate','Nar'),0,2,1,0,['kor','yumurta'],1,{egg:'cira'}],
+ tespihbocegi:[t('Pill Bug','Tespih Böceği'),1,2,0,4,['kabuk','sayar'],0],
+ kunduz:[t('Beaver','Kunduz'),1,3,1,0,['oren'],0],
+ sirtlan:[t('Hyena','Sırtlan'),2,3,0,6,['yas','avci'],0],
+ bukalemun:[t('Chameleon','Bukalemun'),0,3,1,0,['ayna','pusu'],0],
  bos:[t('Misprint','Hatalı Baskı'),2,3,1,0,[],2,{art:'bos'}]};
-const nameOf=e=>e.n||(e.sw?t(CARD[e.id][0]+'-'+CARD[e.sw][0],CARD[e.id][0]+'-'+CARD[e.sw][0]):CARD[e.id][0]);
+const nameOf=e=>(e.r?t('Famed ','Namlı '):'')+plainName(e);
+const plainName=e=>e.n||(e.sw?t(CARD[e.id][0]+'-'+CARD[e.sw][0],CARD[e.id][0]+'-'+CARD[e.sw][0]):CARD[e.id][0]);
 const extra=id=>CARD[id]&&CARD[id][7]||{};
 /** What an owned card comes to: a plain row of numbers. An entry is {id, p,h extra, s extra seals, x seals taken away, sw sewn half, own drawing…}. */
 function facts(e){let b=CARD[e.id]||CARD.bos,p=b[1],h=b[2],w=b[3],a=b[4],s=b[5].slice();
   if(e.sw){const q=CARD[e.sw];p=Math.max(p,q[1])+(Math.min(p,q[1])>1?1:0);h=Math.max(h,q[2])+Math.ceil(Math.min(h,q[2])/2);if(a&&q[4]||!w&&!q[3]){a=Math.max(a,q[4]);w=0}else{w=Math.max(w,q[3]);a=0}for(const k of q[5])if(!s.includes(k))s.push(k)}
   if(e.f){[p,h,w,a]=e.f;s=[]}
-  p+=e.p||0;h+=e.h||0;for(const k of e.s||[])if(!s.includes(k))s.push(k);if(e.x)s=s.filter(k=>!e.x.includes(k));return{p:Math.max(0,p),h:Math.max(1,h),w,a,s}}
+  p+=(e.p||0)+(e.r?1:0);h+=(e.h||0)+(e.r>1?2:0);for(const k of e.s||[])if(!s.includes(k))s.push(k);if(e.x)s=s.filter(k=>!e.x.includes(k));return{p:Math.max(0,p),h:Math.max(1,h),w,a,s}}
 const worth=f=>f.p*2+f.h*.8+f.s.reduce((n,k)=>n+SEAL[k][0],0);
 /** What it costs under each act's rule. */
-function price(e,mode){const f=facts(e);if(mode==='wax')return f.a?{a:f.a}:{w:f.w};if(['cira','bit','harf','ari','yumurta'].includes(e.id)&&!e.f)return{n:0};
+function price(e,mode){const f=facts(e),c=e.c||0;if(mode==='wax')return f.a?{a:Math.max(0,f.a+c*2)}:{w:Math.max(0,f.w+c)};if(['cira','bit','harf','ari','yumurta','akguve','kardelen'].includes(e.id)&&!e.f)return{n:0};
   // a card made dearer or cheaper by hand stays so
-  const b=e.f?f.w*1.6+f.a*.6:worth(facts({id:e.id,sw:e.sw}))*.46+.3;return{n:clamp(Math.round(b),1,6)}}
+  const b=e.f?f.w*1.6+f.a*.6:worth(facts({id:e.id,sw:e.sw}))*.46+.3;return{n:clamp(Math.round(b)+c,1,6)}}
 const SIDE={wax:'cira',volt:'bit',ink:'harf'};
 
 // ------------------------------------------------------------------ what lies beside the board, one use each
 const ITEM={
- dirhem:[t('Brass weight: 1 to your side','Pirinç dirhem: kefene 1 ağırlık')],
- makas:[t('Scissors: cut one of his cards','Makas: onun bir kartını kes')],
+ dirhem:[t('Brass weight: 1 to your side','Pirinç dirhem: senin tarafına 1 ağırlık')],
+ makas:[t('Scraper: takes every seal off one of his cards, and 1 life','Kazıma bıçağı: onun bir kartının bütün mühürlerini ve 1 canını kazır')],
  kav:[t('Tinderbox: two kindling','Kav kutusu: iki çıra')],
- kum:[t('Hourglass: his cards miss a turn','Kum saati: kartları bir tur vuramaz')],
+ kum:[t('Jar of snow: a card of his and the ones beside it miss a strike','Kar kavanozu: onun bir kartı ve yanındakiler bir vuruş kaçırır')],
  sapan:[t('Slingshot: 2 to one of his cards','Sapan: bir kartına 2 vur')],
  ekmek:[t('Bread: heals all your cards by 2','Ekmek: bütün kartların 2 iyileşir')],
  supurge:[t('Broom: sweeps his waiting cards away','Süpürge: bekleyen kartlarını süpür')],
  kulluk:[t('Ash pan: 5 ash, power or ink','Küllük: 5 kül, akım ya da mürekkep')],
- muska:[t('Paper charm: one of your cards gets a Shell and a Wing','Muska: bir kartına Kabuk ve Kanat')]};
-const AIMED={makas:1,sapan:1,muska:2};
+ muska:[t('Paper charm: one of your cards gets a Shell and a Wing','Muska: bir kartına Kabuk ve Kanat')],
+ kibrit:[t('Matches: the candle grows by 5','Kibrit: mum 5 çentik uzar')],
+ mektup:[t('Letter: two cards from your deck','Mektup: destenden iki kart')],
+ cay:[t('Glass of tea: one of your cards strikes twice','Çay: bir kartın iki kez vurur')],
+ tuz:[t('Salt: one of his cards loses 2 strength','Tuz: onun bir kartı 2 güç kaybeder')],
+ yular:[t('Halter: drags one of his cards to an empty lane beside it','Yular: onun bir kartını yandaki boş yola çeker')]};
+const AIMED={makas:1,sapan:1,kum:1,tuz:1,yular:1,muska:2,cay:2};
 
 // ------------------------------------------------------------------ the host's side: who comes, by act and region
 const THEMES={
@@ -171,10 +235,80 @@ const BOSS=[
  {id:'coban',act:0,mask:'coban',n:t('The Shepherd','Çoban'),rule:t('Every second turn he whistles and his strongest goes where you are open.','İki turda bir ıslık çalar: en güçlüsü açık yoluna geçer.'),sets:[['kuzu','kangal','koc','kangal'],['kangal','kurt','koc','kurt']]},
  {id:'degirmenci',act:0,mask:'degirmenci',n:t('The Miller','Değirmenci'),rule:t('Every second turn the stone turns: every card on the table moves one lane right.','İki turda bir taş döner: masadaki her kart bir yol sağa kayar.'),sets:[['karinca','esek','kaya','fare','domuz'],['degirmen','domuz','esek','at']]},
  {id:'mumcu',act:0,mask:'mumcu',n:t('The Chandler','Mumcu'),rule:t('One lane goes dark each turn: cards in it cannot strike. What you melted sits on his side.','Her tur bir yol karanlıkta kalır, oradaki kart vuramaz. Erittiklerin onun tarafında oturur.'),sets:[['guve','yarasa','baykus','karga'],['karabasan','baykus','kurt','ayi'],['karabasan','ayi','mum','kartal']]},
- {id:'nobetci',act:1,mask:'nobetci',n:t('The Night Watch','Gece Nöbetçisi'),rule:t('He locks one lane each turn: nothing can be put there.','Her tur bir yolu kilitler: oraya kart konmaz.'),sets:[['kangal','baykus','kedi','karakulak'],['karakulak','kangal','kartal','baykus']]},
- {id:'bellek',act:1,mask:'bellek',n:t('The Memory','Bellek'),rule:t('It remembers: the strongest card you put down each turn comes back on its side.','Hatırlar: her tur koyduğun en güçlü kart onun tarafında da belirir.'),sets:[['nazar','guve','kedi'],['nazar','keloglan','karabasan','yayin']]},
- {id:'dizge',act:1,mask:'dizge',n:t('The System','Dizge'),rule:t('Every third turn it swaps strength and health on the whole table.','Üç turda bir masadaki bütün güç ve canları yer değiştirir.'),sets:[['salyangoz','kaplumbaga','yarasa','esek'],['cinar','kostebek','manda','esek'],['tepegoz','yayin','sahmeran']]},
+ {id:'nobetci',act:1,mask:'nobetci',n:t('The Night Clerk','Gece Memuru'),rule:t('He pulls one plug each turn: nothing can be put in that lane.','Her tur bir fişi çeker: o yola kart konmaz.'),sets:[['kangal','baykus','kedi','karakulak'],['karakulak','kangal','kartal','baykus']]},
+ {id:'bellek',act:1,mask:'bellek',n:t('The Echo','Yankı'),rule:t('The line repeats you: the strongest card you put down each turn comes back on its side.','Hat seni tekrarlar: her tur koyduğun en güçlü kart onun tarafında da belirir.'),sets:[['nazar','guve','kedi'],['nazar','keloglan','karabasan','yayin']]},
+ {id:'dizge',act:1,mask:'dizge',n:t('The Crossed Line','Ters Hat'),rule:t('Every third turn the lines cross: strength and life change places on the whole table.','Üç turda bir hatlar karışır: masadaki bütün güç ve canlar yer değiştirir.'),sets:[['salyangoz','kaplumbaga','yarasa','esek'],['cinar','kostebek','manda','esek'],['tepegoz','yayin','sahmeran']]},
  {id:'mureettip',act:2,mask:'murettip',n:t('The Typesetter','Mürettip'),rule:t('Every second turn he takes a seal off your strongest card and sets it on his.','İki turda bir en güçlü kartından bir mühür söker, kendininkine dizer.'),sets:[['kursunharf','cirak','harf','horoz'],['cirak','sandik','horoz','geyik']]},
  {id:'sansur',act:2,mask:'sansur',n:t('The Censor','Sansürcü'),rule:t('He blacks out one card in your hand each turn. It cannot be played until he forgets it.','Her tur elindeki bir kartı karalar. Unutana kadar oynanmaz.'),sets:[['karga','orumcek','yilan','karabasan'],['yilan','sahmeran','karabasan','ayi']]},
  {id:'ziya',act:2,mask:'ziya',n:'Ziya',rule:t('All three nights at one table: the rule changes each time you beat him.','Üç gece tek masada: her yenilgisinde kural değişir.'),sets:[['kurt','baykus','guve','ayi'],['nazar','yayin','kartal','keloglan'],['simurg','bos','tepegoz','tulpar','bos']]}];
+/** Others who may sit at the end of the first two paths of a night: ALT[act*2+region]. */
+const ALT=[
+ {id:'arici',act:0,mask:'arici',n:t('The Beekeeper','Arıcı'),rule:t('Whatever you fell on his side lets a bee out.','Onun tarafında düşürdüğün her karttan bir arı çıkar.'),sets:[['ari','kovan','atesbocegi','karinca'],['kovan','ayi','ari','basbug']]},
+ {id:'kayikci',act:0,mask:'kayikci',n:t('The Ferryman','Kayıkçı'),rule:t('The river is over one edge lane, then the other: your card there loses 1 life unless it dives.','Irmak bir bu kenarı bir öbürünü basar: oradaki kartın dalamıyorsa 1 can kaybeder.'),sets:[['alabalik','susamuru','kurbaga','yengec'],['yayin','manda','suiyesi','yunus']]},
+ {id:'postaci',act:1,mask:'postaci',n:t('The Postman','Postacı'),rule:t('Every third turn he takes a card from your hand. It comes back two turns later, 1 stronger.','Üç turda bir elinden bir kart götürür. İki tur sonra 1 güçlü döner.'),sets:[['guvercin','at','kirlangic','esek'],['turna','at','kartal','guvercin']]},
+ {id:'saatci',act:1,mask:'saatci',n:t('The Clockmaker','Saatçi'),rule:t('Every fourth turn his whole row strikes twice.','Dört turda bir bütün sırası iki kez vurur.'),sets:[['tespihbocegi','cekirge','horoz','salyangoz'],['bekcibaba','cekirge','domuz','tespihbocegi']]},
+ {id:'ciltci',act:2,mask:'ciltci',n:t('The Bookbinder','Ciltçi'),rule:t('His cards are sewn together: when one falls, those beside it grow by 1 and 1.','Kartları birbirine dikili: biri düşünce yanındakiler +1 güç, +1 can alır.'),sets:[['ipekbocegi','kursunharf','kunduz','cirak'],['hamal','cirak','deve','karakulak']]},
+ {id:'hattat',act:2,mask:'hattat',n:t('The Calligrapher','Hattat'),rule:t('Each turn he writes a new seal on his strongest card.','Her tur en güçlü kartına yeni bir mühür yazar.'),sets:[['karga','cirak','leylek','sulun'],['simurg','karakulak','kartal','baykus']]}];
+const hostOf=R=>R.alt&&R.alt[R.reg]&&R.reg<2?ALT[R.act*2+R.reg]:BOSS[R.act*3+R.reg];
+/** People who stop one on the way: one round each, with a trick of their own. */
+const RIVAL=[
+ {id:'kolcu',n:t('The Toll Keeper','Kolcu'),rule:t('From your third card in a turn on, each costs you 1 weight.','Bir turda üçüncü karttan sonrası için her kart onun tarafına 1 ağırlık koyar.'),k:['kangal','domuz','kaplumbaga','karakulak']},
+ {id:'eskici',n:t('The Ragman','Eskici'),rule:t('Every third turn he trades his weakest card for your strongest.','Üç turda bir en zayıf kartını senin en güçlünle değiş tokuş eder.'),k:['fare','kup','kedi','esek','tilki']},
+ {id:'nisanci',n:t('The Marksman','Nişancı'),rule:t('He aims at one lane. When his turn ends, your card there takes 2.','Bir yola nişan alır. Sırası bitince oradaki kartın 2 yara alır.'),k:['kangal','tilki','karga','vasak']},
+ {id:'kahya',n:t('The Steward','Kâhya'),rule:t('The first card he lays each turn has a Shell.','Her tur koyduğu ilk kart Kabuklu gelir.'),k:['koc','at','horoz','deve']},
+ {id:'falci',n:t('The Reader','Falcı'),rule:t('The light helps her cards too.','Işık onun kartlarına da yarar.'),k:['kedi','baykus','nazar','yilan']},
+ {id:'ufurukcu',n:t('The Blower','Üfürükçü'),rule:t('He blows: the candle burns twice as fast.','Üfler: mum iki kat hızlı erir.'),k:['yarasa','karabasan','cakal','guve']},
+ {id:'ikizler',n:t('The Twins','İkizler'),rule:t('Every second turn, what one lays the other lays too, in the lane facing it from the far side.','İki turda bir, birinin koyduğunu öbürü de karşı uçtaki yola koyar.'),k:['karga','kurt','tilki','kirlangic']},
+ {id:'tahsildar',n:t('The Taxman','Tahsildar'),rule:t('While you lead by 4 or more, he takes 1 weight back each turn.','4 ve üstü öndeyken her tur 1 ağırlığını geri alır.'),k:['akrep','guve','kokarca','porsuk']},
+ {id:'kuyumcu',n:t('The Goldsmith','Kuyumcu'),rule:t('His cards have 1 more life. Each one you fell pays a coin.','Kartlarının 1 fazla canı var. Düşürdüğün her biri 1 akçe bırakır.'),k:['huma','sulun','salyangoz','karakulak']}];
+/** What the night does to the table. */
+const AIR={
+ sis:[t('Fog','Sis'),t('His waiting cards are hidden.','Bekleyen kartları görünmez.')],
+ don:[t('Hard frost','Ayaz'),t('A card does not strike on the turn it lands.','Kartlar konduğu tur vuramaz.')],
+ firtina:[t('Storm','Fırtına'),t('Winged cards strike with 1 less.','Kanatlı kartlar 1 eksik vurur.')],
+ dolunay:[t('Full moon','Dolunay'),t('Night-born cards gain 1 more.','Gececi kartlar 1 daha güçlenir.')],
+ kuraklik:[t('Drought','Kuraklık'),t('Nothing can dive.','Hiçbir kart dalamaz.')],
+ bereket:[t('Harvest','Bereket'),t('You draw one more card each turn.','Her tur bir kart fazla çekersin.')],
+ cereyan:[t('Draught','Cereyan'),t('The light walks one lane each turn by itself.','Işık her tur kendiliğinden bir yol kayar.')],
+ deprem:[t('Tremor','Sarsıntı'),t('Every third turn all cards with more than 1 life lose 1.','Üç turda bir canı 1\'den çok olan bütün kartlar 1 can kaybeder.')],
+ panayir:[t('Fair day','Panayır'),t('Each card you fell pays a coin.','Düşürdüğün her kart 1 akçe bırakır.')],
+ kar:[t('Deep snow','Kalın kar'),t('Runners and Shoves stay where they are.','Koşucular ve Omuzlar yerinden kımıldamaz.')],
+ kisa:[t('Short beam','Kısa kantar'),t('The scale tips at 7.','Kantar 7\'de devrilir.')],
+ uzun:[t('Long beam','Uzun kantar'),t('The scale tips at 14.','Kantar 14\'te devrilir.')]};
+/** Things that hang from the edge of the table for a whole walk. [name, what it does, rare] */
+const CHARM={
+ nal:[t('Horseshoe','Nal'),t('The first card you lay in each game has a Shell.','Her oyunda koyduğun ilk kart Kabuklu olur.')],
+ corek:[t('Black Cumin','Çörekotu'),t('One more card in your first hand.','İlk elinde bir kart fazla olur.')],
+ makara:[t('Spool of Wick','Fitil Makarası'),t('The candle is 4 notches taller.','Mum 4 çentik uzundur.')],
+ fitil:[t('Thin Knife','İnce Bıçak'),t('Shaving the candle costs 2 notches, not 3.','Mumdan pay kesmek 3 değil 2 çentik götürür.')],
+ kulah:[t('Tin Mirror','Teneke Ayna'),t('The light gives your card 1 more strength.','Işık kartına 1 güç daha verir.'),1],
+ boncuk:[t('Blue Bead','Mavi Boncuk'),t('The first blow that reaches your side of the scale does nothing.','Sana ulaşan ilk vuruş boşa gider.')],
+ cingirak:[t('Goat Bell','Çıngırak'),t('Every game starts with 1 weight on your side.','Her oyun senin tarafında 1 ağırlıkla başlar.')],
+ orak:[t('Sickle','Orak'),t('Each card you fell gives 1 more ash, power or ink.','Düşürdüğün her kart 1 kül, akım ya da mürekkep daha bırakır.')],
+ kese:[t('Purse','Kese'),t('2 more coins after each game won.','Kazandığın her oyundan sonra 2 akçe daha.')],
+ hirka:[t('Cardigan','Hırka'),t('Your free cards have 1 more life.','Bedava kartlarının canı 1 fazladır.')],
+ kozlu:[t('Live Coal','Korlu Maşa'),t('Your free cards have 1 strength.','Bedava kartlarının gücü 1 olur.'),1],
+ tuzluk:[t('Salt Cellar','Tuzluk'),t('Venom does not work on your cards.','Ağu senin kartlarına işlemez.')],
+ kilim:[t('Kilim Scrap','Kilim Parçası'),t('Cards you lay in the edge lanes have 1 more life.','Kenar yollara koyduğun kartların canı 1 fazladır.')],
+ dis:[t('Wolf Tooth','Kurt Dişi'),t('While your row is full, all your cards have 1 more strength.','Sıran doluyken bütün kartların 1 güçlüdür.'),1],
+ ipek:[t('Silk Thread','İpek İplik'),t('Sewn cards have 1 more strength and life.','Dikilmiş kartların gücü ve canı 1 fazladır.')],
+ kavak:[t('Ash Sieve','Kül Eleği'),t('Your own cards leave 1 more ash, power or ink when they fall.','Senin düşen kartların 1 kül, akım ya da mürekkep daha bırakır.')],
+ asik:[t('Loaded Knucklebone','Kurşunlu Aşık'),t('Luck leans to you at the well and at knucklebones.','Kuyuda ve aşık oyununda şans senden yana.')],
+ anahtar:[t('Iron Key','Demir Anahtar'),t('One more card to choose from.','Seçerken bir kart fazla görürsün.')],
+ ferman:[t('Old Decree','Eski Ferman'),t('A host\'s rule holds only from the third turn on.','Ev sahiplerinin kuralı üçüncü turdan sonra işler.')],
+ tespih:[t('String of Beads','Tespih'),t('Every third turn all your cards heal 1.','Üç turda bir bütün kartların 1 iyileşir.')],
+ kekik:[t('Sprig of Thyme','Kekik Dalı'),t('He starts one turn late.','Karşı taraf bir tur geç başlar.'),1],
+ kirik:[t('Mirror Shard','Ayna Kırığı'),t('The first card you lay in each game leaves a pale copy in your hand.','Her oyunda koyduğun ilk kart eline soluk bir eşini bırakır.'),1],
+ tas:[t('Stone Weight','Taş Ağırlık'),t('A blow of 4 or more on the scale counts 1 more.','Kantara inen 4 ve üstü vuruş 1 fazla sayılır.')],
+ toz:[t('Moth Dust','Güve Tozu'),t('Winged cards of yours have 1 more life.','Kanatlı kartlarının canı 1 fazladır.')]};
+/** What one may leave home with. need: how it is earned. */
+const BAGS=[
+ {id:'yolcu',n:t('Traveller','Yolcu'),d:t('A little of everything.','Her şeyden biraz.')},
+ {id:'agil',n:t('The Fold','Ağıl'),d:t('Good tallow pays for big cards.','Has yağ büyük kartların bedelini öder.'),deck:['kirpi','keci','kuzu','kangal','kedi','koc','domuz'],c:'hirka'},
+ {id:'kanat',n:t('The Dovecote','Güvercinlik'),d:t('Everything flies.','Her şey uçar.'),deck:['kirpi','guvercin','karga','kirlangic','sulun','leylek','keklik'],c:'toz',need:['wins',5,t('Win 5 games','5 oyun kazan')]},
+ {id:'kul',n:t('The Ash House','Küllük'),d:t('What falls pays for what comes.','Düşen, gelenin bedelini öder.'),deck:['kirpi','cakal','sansar','fare','besik','salyangoz','porsuk'],c:'kavak',need:['deaths',1,t('Let your candle go out once','Mumun bir kez sönsün')]},
+ {id:'gece',n:t('The Dark Side','Karanlık Taraf'),d:t('At home outside the light.','Işığın dışında evinde.'),deck:['kirpi','yarasa','cakal','baykus','kedi','yarasa','kokarca'],c:'orak',need:['host',2,t('Beat the Chandler','Mumcu\'yu yen')]},
+ {id:'perde',n:t('The Shadow Play','Gölge Perdesi'),d:t('Two old friends and a lantern.','İki eski dost ve bir fener.'),deck:['kirpi','karagoz','hacivat','kardelen','kedi','ibrik','davul'],c:'fitil',need:['events',12,t('See 12 things on the road','Yolda 12 olay gör')]},
+ {id:'su',n:t('The Boathouse','Kayıkhane'),d:t('Under the blows, over the scale.','Vuruşların altından, kantarın üstünden.'),deck:['kirpi','susamuru','alabalik','kurbaga','yengec','kunduz','manda'],c:'kilim',need:['host',5,t('Beat the Crossed Line','Ters Hat\'ı yen')]},
+ {id:'usta',n:t('The Workshop','Atölye'),d:t('Few cards, every one sewn.','Az kart, hepsi dikili.'),deck:['kirpi',{id:'tilki',sw:'kedi'},{id:'kurt',sw:'kirpi',x:['diken']},{id:'karga',sw:'fare'},{id:'esek',sw:'kostebek'}],c:'ipek',need:['sewn',8,t('Sew 8 cards','8 kart dik')]}];
 const STARTERS=[['kirpi','kedi','tilki','fare','kurt','tavsan','kurbaga'],['kirpi','guve','esek','karga','susamuru','kurtyavru','at'],['kirpi','cirak','kursunharf','karga','horoz','domuz','leylek']];
