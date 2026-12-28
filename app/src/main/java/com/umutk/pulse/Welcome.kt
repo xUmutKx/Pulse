@@ -382,6 +382,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("On its side: search and route at the left, the map in all the rest.", "Yatayda: arama ve rota solda, geri kalan her yer harita."),
         tr("Your place has a thin ring instead of a blue sheet over the map.", "Konumda haritayı kaplayan mavi leke yerine ince halka."),
         tr("Touch the little person to pick the street view: Google or the game. Mapillary is in the settings.", "Küçük adama dokun, sokak görünümünü seç: Google ya da oyun. Mapillary ayarlarda."),
+        tr("A whole address is found, with its quarter, building and door.", "Mahallesi, apartmanı ve kapı numarasıyla tam adres bulunuyor."),
+        tr("Street View: earlier years, and a small map that shows where you look.", "Sokak Görünümü: geçmiş yıllar ve nereye baktığını gösteren küçük harita."),
         tr("The location button looks again when the place is old.", "Konum eskiyse düğme yeniden arıyor."),
         tr("Street game: a bazaar and couriers in Değirmenaltı, a real faculty of medicine.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler, gerçek bir tıp fakültesi."),
         tr("Street game: a corner for Ferhan Şensoy in the theatre of 1885.", "Sokak oyunu: Ses Tiyatrosu 1885'te Ferhan Şensoy köşesi."),
