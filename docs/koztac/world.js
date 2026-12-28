@@ -51,12 +51,12 @@ function toast(s,c=''){if(!toastEl){toastEl=$('toast')}const d=document.createEl
 // ---------------------------------------------------------------- faces, painted once from the figures
 const FACES={},faceQ=[];
 /** The face of [k], or a stand-in until it is painted: one is painted in a frame, so that nothing waits. */
-function face(k){if(k==='sen'&&!(G&&G.me))k='defne';if(FACES[k])return FACES[k];if(!(k in Mini.M))return'';if(!faceQ.includes(k))faceQ.push(k);return'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==#f_'+k+'_'}
-function faceOne(){const k=faceQ.shift();if(!FACES[k]){if(k==='sen'&&!(G&&G.me))return;paintFace(k)}for(const e of document.querySelectorAll('[style*="#f_'+k+'_"]'))e.style.backgroundImage='url('+FACES[k]+')'}
+function face(k){if(k==='sen'&&!(G&&G.me))k='defne';if(FACES[k])return FACES[k].u;if(!(k in Mini.M))return'';if(!faceQ.includes(k))faceQ.push(k);return Pics.of('f-'+k)}
+function faceOne(){const k=faceQ.shift();if(!FACES[k]){if(k==='sen'&&!(G&&G.me))return;paintFace(k)}Pics.set('f-'+k,FACES[k].c)}
 function paintFace(k){const g=Mini.mesh(k),S=112,d=Mini.M[k];const man=Mini.body(k)===2,big=!man,hy=man?g.h*(/helm:'hat'|W.staff|w:'staff'|fork|spear|halberd|great|horns/.test(String(d))?.80:.90):g.h*.62;
   let head=null;if(man&&Mini.heads[k])head=Mini.heads[k];const y=head?head[1]:hy,x=head?head[0]:0,r=head?head[2]:man?g.h*.17:Math.max(g.h*.5,g.r*.62),z=6*r+1,save0=[G3.w,G3.h];
   const c={x:x+z*.36,y:y+r*.35,z:(head?head[3]:0)+z*.93,yaw:.37,pitch:-.05,fov:.36,near:.1};void save0;G3.begin(c,{sun:[.6,.7,.8],sunC:0xffe4c0,power:2.5,sky:[0x1c4a9a,0x3a80b8,0x0c1c50],amb:[0xa0a8c8,0x6a4c36],ambK:1.15,fog:[0x201008,.0001],far:60,shade:3,at:[0,.5,0],time:0,lights:[[-1.5,y+.6,-1,5,0xff8a40,1.6]]});G3.put(g,0,0,0);G3.end({tilt:[.5,1,1,0],dark:.35,bloom:.4});
-  const q=document.createElement('canvas');q.width=q.height=S;const as=innerWidth/innerHeight,fv=c.fov*(as<1?1.18:1),px=r*1.25/(Math.tan(fv/2)*z)*G3.h/2,X2=q.getContext('2d');X2.drawImage(cv,G3.w/2-px,G3.h/2-px,px*2,px*2,0,0,S,S);void big;return FACES[k]=q.toDataURL('image/jpeg',.86)}
+  const q=document.createElement('canvas');q.width=q.height=S;const as=innerWidth/innerHeight,fv=c.fov*(as<1?1.18:1),px=r*1.25/(Math.tan(fv/2)*z)*G3.h/2,X2=q.getContext('2d');X2.drawImage(cv,G3.w/2-px,G3.h/2-px,px*2,px*2,0,0,S,S);void big;return FACES[k]={c:q,u:Pics.of('f-'+k)}}
 
 // ---------------------------------------------------------------- the eye over the shoulder
 const sh={yaw:0,pitch:-.2,dist:3.6,x:0,y:0,z:0,cut:null,k:1};
