@@ -83,7 +83,7 @@ function bargain(cur,done){const c=Object.keys(CURSES).sort(()=>Math.random()-.5
 function curseStep(){const c=G.run.curse;if(!c||c.left<=0)return;if(--c.left<=0){G.run.bless=G.run.bless||[];G.run.bless.push(c.b);G.run.curse=null;calcMods();Snd.play('gift');UI.toast(`${svg('chaos')} ${L(BLESS[c.b][0])}`)}else calcMods()}
 
 // ---------------- everything above written into the sums
-function extraMods(add){const w=SV.weapon,a=aspOf(w),r=G.run;
+function extraMods(add){const w=SV.weapon,a=aspOf(w),r=G.run,qb=SV.qb||{};add('dmg',(qb.dmg||0)+(r&&r.evDmg||0));add('maxHp',qb.hp||0);add('regenRoom',qb.regen||0);
  if(a)M['asp_'+w+a]=1;if(w==='sabre'&&a===2)add('crit',10);
  if(!r)return;for(const k of r.hams||[])M['h_'+k]=1;
  if(M.h_fast)add('atkSpd',22);if(M.h_swift)add('atkSpd',25);if(M.h_brain)add('crit',20);if(M.h_long)add('reach',35);if(M.h_thirst)add('lifesteal',2);
@@ -113,7 +113,7 @@ function onHit(f,dmg,o){const p=G.p,slot=o.slot||'atk';if(slot==='proc'||o.dot)r
 function onKill(f){const p=G.p;
  if(M.asp_claws2){p.dashes=maxDash();p.specT=0}if(M.h_hunt&&p.act&&p.act.type==='spec')p.specT=0;
  affixDeath(f);
- SV.foe=SV.foe||{};SV.foe[f.k]=(SV.foe[f.k]||0)+1;if(f.champ)tally('champ');check()}
+ SV.foe=SV.foe||{};SV.foe[f.k]=(SV.foe[f.k]||0)+1;if(f.champ){tally('champ');qProg('champ')}qProg('kill',f.k);check()}
 
 // ---------------- prophecies: what Suna has ruled a box for
 const PRO=[];
@@ -156,4 +156,4 @@ function takeShape(i){const w=SV.weapon;SV.asp=SV.asp||{};SV.aspOwn=SV.aspOwn||{
 function carveMenu(done){const list=carveLeft().sort(()=>Math.random()-.5).slice(0,3),w=SV.weapon;
  UI.open(`<h2>${svg('hammer')} ${t('A carving in the iron','Demire bir oyma')}</h2>${list.map((c,i)=>`<button class="boon" data-a="${i}">${svg(WEAPONS[w].icon)}<span><b>${L(c[1])}</b><i>${L(c[2])}</i></span></button>`).join('')}`,a=>{UI.close();G.run.hams=G.run.hams||[];G.run.hams.push(list[+a][0]);calcMods();Snd.play('slam');check();done()},{cls:'low'})}
 function ledgerExtra(){SV.pro=SV.pro||{};const n=Object.keys(SV.pro).length;
- return`<details><summary>${svg('book')} ${t('Prophecies','Kehanetler')} ${n}/${PRO.length}</summary>${PRO.map(q=>`<p>${SV.pro[q.id]?svg('check'):'○'} <b>${L(q.n)}</b> <i>${SV.pro[q.id]?'':`${Math.min(q.need,q.f())}/${q.need} · ${svg(q.rw)}${q.c}`}</i></p>`).join('')}</details><details><summary>${svg('skull')} ${t('Bestiary','Yaratıklar')}</summary>${bestiary()}</details>`}
+ return`${questLedger()}<details><summary>${svg('book')} ${t('Prophecies','Kehanetler')} ${n}/${PRO.length}</summary>${PRO.map(q=>`<p>${SV.pro[q.id]?svg('check'):'○'} <b>${L(q.n)}</b> <i>${SV.pro[q.id]?'':`${Math.min(q.need,q.f())}/${q.need} · ${svg(q.rw)}${q.c}`}</i></p>`).join('')}</details><details><summary>${svg('skull')} ${t('Bestiary','Yaratıklar')}</summary>${bestiary()}</details>`}

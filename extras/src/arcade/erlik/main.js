@@ -43,7 +43,7 @@ function step(dt){G.time+=dt;const p=G.p,talking=!!UI.talk;
  else if(p&&G.mode!=='boot'){const A=p.A.a;poseHuman(A,{t:G.time,run:0,phase:0,style:WEAPONS[p.w].style,seed:1},dt);A.solve(p.x,0,p.z,p.yaw,1);for(const it of p.A.it)it.tint=null}
  In.atkP=In.spec=In.cast=In.dash=In.nara=In.use=false;
  if(G.mode==='room')for(const f of G.foes)f.boss?poseBoss(f,talking?0:dt):f.state!==undefined&&poseFoe(f,talking?0:dt);
- for(const n of G.npcs){const A=n.A.a;poseHuman(A,{t:G.time+n.seed,run:0,phase:0,seed:n.seed},dt);A.solve(n.x,0,n.z,n.yaw,n.model==='erlik'||n.model==='tepe'?.92:1)}
+ for(const n of G.npcs){const A=n.A.a;if(n.A.kind==='man')poseHuman(A,{t:G.time+n.seed,run:0,phase:0,seed:n.seed},dt);else if(n.A.kind==='quad')poseQuad(A,{t:G.time+n.seed,run:0,phase:0,seed:n.seed},dt);else{A.a.fill(0);A.o.fill(0)}A.solve(n.x,0,n.z,n.yaw,n.model==='erlik'||n.model==='tepe'?.92:1)}
  // things that drift
  const R=G.room;if(R)for(const e of R.emit){if(Math.random()>dt*(e.k==='drip'?5:e.k==='flame'?16:4))continue;
    if(e.k==='flame'||e.k==='candle')part({x:e.x+rnd(-.12,.12),y:e.y,z:e.z+rnd(-.12,.12),vy:rnd(.7,1.4),life:.5,s:e.k==='candle'?.09:.24,spr:S.flame,col:[1,.62,.18]});
@@ -86,10 +86,10 @@ function drawThings(){const R=G.room,p=G.p,T=G.time;
   if(p.act&&p.act.type==='atk'&&p.act.c.kind==='shot'&&p.act.charge>0){const l=2+p.act.charge*3;Fx.gnd(S.lane,p.x+sin(p.yaw)*l/2,p.z+cos(p.yaw)*l/2,l/2,[1,.9,.6],.25+p.act.charge*.4,false,p.yaw-PI/2,.14)}}
  for(const f of G.foes){if(!f.alive||f.state==='spawn'||f.hidden||f.boss)continue;if(f.hp<f.max||f.elite)fxBar(f.x,(f.k==='hawk'?2.4:f.k==='leech'?.9:f.k==='beetle'?1:2.15)*f.sc,f.z,f.elite?.6:.42,clamp(f.hp/f.max),f.st.charm>0?[1,.4,.8]:f.elite?[1,.75,.2]:[.95,.16,.22]);if(f.st.mark>0)Fx.spr(S.drop,f.x,2.5*f.sc,f.z,.16,[1,.4,.75],1,false,PI);if(f.aff)f.aff.forEach((k,i)=>Fx.spr(S.star,f.x+Cam.r[0]*(i-(f.aff.length-1)/2)*.36,2.55*f.sc,f.z+Cam.r[2]*(i-(f.aff.length-1)/2)*.36,.17,AFFIX[k].c,1,false,T*2));if(f.st.weak>0)Fx.spr(S.wave,f.x,2.35*f.sc,f.z,.2,[.8,.6,1],.8,false,-PI/2)}
  for(const o of G.orbs){const y=.55+sin(T*5+o.x)*.12;if(o.k==='akce')Fx.spr(S.coin,o.x,y,o.z,.2,[1,.82,.3]);else{Fx.spr(S.glow,o.x,y,o.z,.5,[.5,1,.6],.8,true);Fx.spr(S.plus,o.x,y,o.z,.2,[.8,1,.8])}}
- for(const s of G.spots){if(s.rune){Fx.gnd(S.rune,s.x,s.z,1.8,[.7,.5,1],.9,true,-T*.6);Fx.spr(S.glow,s.x,1.2,s.z,1.6,[.5,.3,.9],.6,true);Fx.spr(ICELL.chaos,s.x,1.3+sin(T*2)*.15,s.z,.8,[.85,.7,1])}if(!s.orb)continue;const y=1.25+sin(T*2.4)*.14,c=rewardCol(G.run.cur.reward);Fx.gnd(S.rune,s.x,s.z,1.1,c,.8,true,T);Fx.spr(S.glow,s.x,y,s.z,1.3,c,.55,true);Fx.spr(ICELL[s.icon]||S.star,s.x,y,s.z,.55,c)}
- if(G.mode==='home'){for(const s of G.spots){if(s.npc){if(!G.visit[s.npc]){const list=TALK[s.npc],c_=list[SV.talk[s.npc]||0];if(c_&&c_.w<=SV.wins&&c_.r<=SV.runs)Fx.spr(ICELL.talk,s.x,2.75+sin(T*3+s.x)*.08,s.z,.26,[1,.85,.35])}}else if(ICELL[s.icon]!==undefined&&!s.door)Fx.spr(ICELL[s.icon],s.x,2.5+sin(T*2+s.z)*.07,s.z,.24,[1,.95,.82],.85)}}
+ for(const s of G.spots){if(s.rune){Fx.gnd(S.rune,s.x,s.z,1.8,[.7,.5,1],.9,true,-T*.6);Fx.spr(S.glow,s.x,1.2,s.z,1.6,[.5,.3,.9],.6,true);Fx.spr(ICELL.chaos,s.x,1.3+sin(T*2)*.15,s.z,.8,[1,1,1])}if(!s.orb)continue;const y=1.25+sin(T*2.4)*.14,c=rewardCol(G.run.cur.reward);Fx.gnd(S.rune,s.x,s.z,1.1,c,.8,true,T);Fx.spr(S.glow,s.x,y,s.z,1.3,c,.55,true);Fx.spr(ICELL[s.icon]||S.star,s.x,y,s.z,.6,[1,1,1])}
+ if(G.mode==='home'){for(const s of G.spots){if(s.npc){if(!G.visit[s.npc]){const list=TALK[s.npc],c_=list[SV.talk[s.npc]||0];if(c_&&c_.w<=SV.wins&&c_.r<=SV.runs)Fx.spr(ICELL.talk,s.x,2.75+sin(T*3+s.x)*.08,s.z,.3,[1,1,1])}}else if(ICELL[s.icon]!==undefined&&!s.door)Fx.spr(ICELL[s.icon],s.x,2.5+sin(T*2+s.z)*.07,s.z,.3,[1,1,1],.95)}}
  if(R)for(const s of R.slots){if(!s.d)continue;const x=s.x-s.n[0]*.55,z=s.z-s.n[1]*.55,d=s.d.d,c=rewardCol(d),open=G.cleared,y=2.35+(open?sin(T*3+x)*.1:0);
-  if(ICELL[d]!==undefined){Fx.spr(S.disc,x,y,z,.52,[.05,0,.08],.85);Fx.spr(ICELL[d],x,y,z,.42,c,open?1:.55)}
+  if(ICELL[d]!==undefined){Fx.spr(S.disc,x,y,z,.52,[.05,0,.08],.85);Fx.spr(ICELL[d],x,y,z,.48,[1,1,1],open?1:.6)}
   if(open){Fx.gnd(S.disc,x-s.n[0]*.35,z-s.n[1]*.35,1.05,c,.35+.15*sin(T*4),true);Fx.spr(S.glow,x,y,z,1,c,.35,true)}}}
 const rewardCol=d=>GODS[d]?GODS[d].c:{hammer:[1,.7,.4],chaos:[.75,.55,1],skull:[1,.35,.3],crown:[1,.8,.25],coin:[1,.85,.3],night:[.65,.75,1],nail:[.8,.85,.95],key:[.55,1,.8],bead:[1,.6,.85],bowl:[1,.6,.45],up:[.6,1,.55],shop:[1,.9,.6],spring:[.5,1,.95],talk:[1,.95,.85],door:[1,.95,.85]}[d]||[1,1,1];
 
@@ -118,7 +118,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;if(!l
  render();if(G.mode!=='boot')UI.hud()}
 
 function boot(){const c=$('c');if(!Glx.init(c)){$('card').innerHTML=`<p>${t('This phone cannot draw the game.','Bu telefon oyunu çizemiyor.')}</p>`;$('veil').hidden=false;return}
- Glx.atlas=makeAtlas();Snd.on=!!SV.opt.sfx;Snd.music=!!SV.opt.music;document.documentElement.lang=TR?'tr':'en';
+ artInit();Glx.atlas=makeAtlas();Snd.on=!!SV.opt.sfx;Snd.music=!!SV.opt.music;document.documentElement.lang=TR?'tr':'en';
  $('bPause').innerHTML=svg('pause');bindInput();
  G.room=new Room(4,'home',5,[{d:'door'}]);G.mode='boot';G.p=mkPlayer();G.p.A.a.solve(0,0,0,0,1);npc('erlik',1.9,-4.6,.2);npc('sekiz',-3.4,-5,.5,'spear');npc('suna',3.1,-4.4,-.3);Snd.key=4;G.fade=1;G.fadeTo=0;fit();UI.title();requestAnimationFrame(frame)}
 // a small window for tests
