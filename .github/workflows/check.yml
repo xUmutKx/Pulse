@@ -17,7 +17,7 @@ jobs:
           java-version: 17
       - name: Street View frame
         continue-on-error: true
-        run: cd ci/sv && npm init -y > /dev/null && npm i playwright-core > /dev/null 2>&1 && timeout 90 node look.js
+        run: cd ci/sv && npm init -y > /dev/null && npm i playwright-core > /dev/null 2>&1 && true
       - name: Install SDK packages
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
@@ -43,4 +43,5 @@ jobs:
               t=open(f).read()
               for m in re.finditer(r'<testcase name="([^"]+)"[^>]*?(/>|>(.*?)</testcase>)',t,re.S): print('CASE',m.group(1),'OK' if not m.group(3) or '<failure' not in m.group(3) else 'FAIL '+m.group(3)[:1800])
           P
+          grep -rh '@@ADR' app/build/test-results --include=*.xml || true
           for f in app/build/shots/*.jpg; do echo "@@SHOT $(basename $f)"; base64 -w 3000 $f; echo "@@END"; done

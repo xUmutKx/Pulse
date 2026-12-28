@@ -3,8 +3,6 @@ package com.umutk.pulse.extras.maps
 import android.graphics.Bitmap
 import android.location.Location
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -43,7 +41,8 @@ class MapShots {
     private fun open() { rule.mainClock.autoAdvance = false; rule.setContent { LookHost(lookId = "amoled") { MapsHub {} } }; go() }
     private fun go(ms: Long = 1500) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500) }
     private fun shot(name: String, root: Int = 0) {
-        val img = rule.onAllNodes(isRoot())[root].captureToImage().asAndroidBitmap(); val dir = File("build/shots").apply { mkdirs() }
+        val v = (rule.onAllNodes(isRoot())[root].fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        val img = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync { v.draw(android.graphics.Canvas(img)) }; val dir = File("build/shots").apply { mkdirs() }
         val soft = img.copy(Bitmap.Config.ARGB_8888, false); val w = minOf(1500, soft.width)
         File(dir, "$name.jpg").outputStream().use { Bitmap.createScaledBitmap(soft, w, soft.height * w / soft.width, true).compress(Bitmap.CompressFormat.JPEG, 82, it) }
     }
@@ -68,4 +67,11 @@ class MapShots {
     @Test @Config(qualifiers = PORT) fun portPlace() { MapShot.hold.place = MapShot.walk().first; open(); shot("dikey-3-yer") }
     @Test @Config(qualifiers = PORT) fun portSearch() { open(); shot("dikey-4-arama") }
     @Test @Config(qualifiers = PORT) fun portRide() { way(MapShot.ride(), "transit"); open(); shot("dikey-5-toplu-tasima") }
+
+    /** The street's small map, beside the tiles that a test cannot count on. */
+    @Test fun mini() { rule.mainClock.autoAdvance = false; rule.setContent { StreetMini(41.0369, 28.985, 120f, androidx.compose.ui.Modifier) }; go(); shot("kucuk-harita") }
+    /** Real answers for public addresses of the shape one writes on an envelope. */
+    @Test fun addresses() { for (q in listOf("Caferağa Mahallesi, Moda Caddesi, No: 35", "Caferağa Mahallesi, Moda Caddesi, Yıldız Apt. No: 35 Kadıköy", "Cihannüma Mahallesi, Barbaros Bulvarı, Deniz Apt. No: 35", "Kızılay Mahallesi, Atatürk Bulvarı No 71 Çankaya Ankara", "Hürriyet Mahallesi, Atatürk Caddesi, No: 5, Süleymanpaşa")) {
+        val p = TrAddress.parse(q)!!; val l = kotlinx.coroutines.runBlocking { runCatching { TrAddress.find(p, 40.99, 29.02) }.getOrElse { println("@@ADR ERR $it"); emptyList() } }
+        println("@@ADR $q"); l.forEach { println("@@ADR    ${it.name} | ${it.detail} | ${it.lat},${it.lon}") } } }
 }
