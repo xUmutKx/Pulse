@@ -258,6 +258,8 @@ class HtmlGameActivity : Activity() {
                 // a game's way out leads to the index above its own folder, which here is the game again: it is taken as leaving
                 if (to == id && request.isForMainFrame && request.url.path == "/index.html" && request.url.query == null) { onBackPressed(); return true }
                 if (to == id) return false
+                // the library behind the room's door opens any game, or Game Hub's list
+                if (id == ROOM && to == GameLibrary.HOST) { GameLibrary.go(this@HtmlGameActivity, request.url); return true }
                 if (ArcadePack.table(id) && ArcadePack.table(to) && File(HtmlGames.dir(this@HtmlGameActivity, to), "index.html").isFile) {
                     startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("table", request.url.encodedFragment ?: "").putExtra("room", id == ROOM))
                     finish(); runCatching { @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
@@ -276,6 +278,7 @@ class HtmlGameActivity : Activity() {
                 if (!host.endsWith(suffix)) return null
                 if (host != id + suffix) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val rel = (u.path ?: "/").trimStart('/').ifEmpty { "index.html" }
+                if (id == ROOM && rel.startsWith("_lib/")) return GameLibrary.serve(this@HtmlGameActivity, u) ?: WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 // the people of the night lie once in the pack, for all the tables
                 val people = rel == "people.bin"
                 val f = if (people) File(base.parentFile, "salon/people.bin") else File(base, rel)
@@ -358,7 +361,7 @@ class HtmlGameActivity : Activity() {
         val leave = {
             if (!left && !isFinishing) {
                 left = true
-                if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", "from=${id.removePrefix("arc")}"))
+                if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", (if (intent.getBooleanExtra("lib", false)) "lib=" else "from=") + id.removePrefix("arc")))
                 finish()
             }
         }
