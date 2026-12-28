@@ -1,0 +1,3 @@
+const{R3}=require('../r3.js'),{F}=require('../furn.js'),{Sheet}=require('./png.js');
+const names=Object.keys(F);const k=2,cw=250,ch=280,cols=6,open=process.argv[3]==='open',r=+process.argv[4]||0;const s=new Sheet(cols*cw,Math.ceil(names.length/cols)*ch);const t0=Date.now();
+names.forEach((n,i)=>{const f=F[n]({}),g=new R3.Pen(),st={};f.doors.forEach(d=>st[d.id]=open&&(d.k!=='drawer'||/[02]$/.test(d.id)));f.draw(g,st);const p=R3.draw(g.p,r);const kk=p.w>120?1:k;s.spr(p,(i%cols)*cw+cw/2-((p.w/2-p.ox)*kk|0),((i/cols|0)+1)*ch-10-(p.h-p.oy)*kk,kk)});s.save(process.argv[2]);console.log(names.length,names.join(' '),Date.now()-t0)
