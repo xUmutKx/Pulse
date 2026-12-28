@@ -23,7 +23,7 @@ const ASK=[
  {id:'sir',q:t('What is Ziya hiding?','Ziya ne saklıyor?'),k:['yazi','kis'],a:t('I have told him every winter. He lets me forget.','Her kış söylemişim. Unutmamı bekliyor.'),s:[
   ['','Seventeen notches. Seventeen times you have come up this road with the words ready.','On yedi çentik. On yedi kez bu yoldan, söyleyeceklerin hazır çıkıp gelmişsin.'],['','Seventeen times you have said them.','On yedi kez söylemişsin.'],['k','It is the candle. Whoever sits by it all night wakes up in the morning a little lighter. He trims it himself.','Mumdan oluyor. Yanında bütün gece oturan, sabaha biraz hafiflemiş uyanır. Fitilini kendi düzeltiyor.'],['k','He forgave you the third year, if you want to know. That is not what he is afraid of. He is afraid you will stop coming.','Merak ediyorsan, üçüncü yıl bağışladı seni. Korktuğu o değil. Korkusu, artık gelmemen.']]}];
 const T0=()=>M.tale=M.tale||{warm:0},warm=n=>{T0().warm+=n;save()},knows=k=>!!(M.clue&&M.clue[k]),solved=k=>!!(M.ask&&M.ask[k]);
-function clue(...l){M.clue=M.clue||{};for(const k of l)if(!M.clue[k]){M.clue[k]=1;toast('ipucu',t('A clue','Bir ipucu'))}save();badges()}
+function clue(...l){M.clue=M.clue||{};for(const k of l)if(!M.clue[k]){M.clue[k]=1;toast('ipucu',t('Notebook: a clue','Defter: bir ipucu'))}save();badges()}
 const givesVial=k=>{const R=RUN();if(!R)return'';const kk=k||BREW[Math.random()*BREW.length|0];return addVial(R,kk)?VIAL[kk][0]:(R.coins+=2,'')};
 
 /** Plays the steps one after the other, then goes on. */
