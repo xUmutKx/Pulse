@@ -60,6 +60,7 @@ internal object StreetRooms {
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
         if (door.b.kind == "mall" && (door.name.isBlank() || door.name == door.b.name)) return StreetMall.make(door, floor, night, luck)
         door.b.pack?.let { (p, h) -> return StreetPackIn.make(p, h, floor, night, luck) }
+        if (StreetDorm.fits(door)) return StreetPackIn.make(StreetDorm.place, StreetDorm.of(door.b), floor, night, luck)
         val food = door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy")
         if (StreetStage.fits(door, floor)) return StreetStage.room(door, night, luck)
         if (floor == 0) StreetBig.of(door)?.let { return StreetBig.room(door, it, night) }

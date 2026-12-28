@@ -33,6 +33,8 @@ internal class StreetWardFine(private val o: StreetWard, private val sign: (SKit
                 "office", "meeting", "music", "club" -> Look(intArrayOf(0x8A5E3C, 0x94683F, 0x7A5236)[v], K.BOARDS, intArrayOf(0x5B4636, 0x3E4B40, 0x46495A)[v], intArrayOf(0xCDB88E, 0xB8BC9E, 0xBFB0A2)[v], 1.0f, trim = WALNUT)
                 "canteen", "shop", "games", "barber" -> Look(0xA0583C, K.TILES, 0x6B3F2C, 0xD2B27C, 1.1f, trim = WALNUT)
                 "dining" -> Look(0x8C6A4C, K.TILES, mixed(line, 0x4A2E1C, .5f), 0xD6BC8C, 1.1f, trim = WALNUT)
+                "dorm1", "dorm2", "dorm3", "dorm4", "dorm5", "dorm6" -> Look(0xC4A882, K.BOARDS, 0xEBDFC6, 0xF1E8D4, .5f, trim = 0xE4D6BA)
+                "laundry", "kitchen" -> Look(0x8E9698, K.TILES, 0x9FB4B8, 0xEDE4D0, 1.3f, trim = STEEL)
                 "prayer" -> Look(0x6E2A30, K.CLOTH, 0x2F5E62, 0xD4C49C, 1.2f, trim = 0xB08A4A)
                 "store" -> Look(0x5E6266, K.TILES, 0x55606A, 0x9A9C98, 1f, trim = STEEL)
                 "class", "amphi", "library", "computers" -> Look(if (kind == "library") 0x84583A else 0x6E6A62, if (kind == "library") K.BOARDS else K.TILES, if (kind == "library") 0x4B3A2C else mixed(deep, 0x4A4A44, .4f), 0xCDBE9E, 1.0f, trim = WALNUT)
