@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Erlik's Gate</title>
+<meta name="description" content="Erlik's Gate: the daughter of the lord of the underworld fights her way up. Six weapons, a hundred and twenty gifts of the old gods, four lords, ten mornings.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#12061a;color:#fff4e2;font:14px/1.35 system-ui,Roboto,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ic{width:1.25em;height:1.25em;vertical-align:-.26em}
+#zone{position:absolute;left:0;top:0;bottom:0;width:100%;touch-action:none}
+#stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #fff6;background:#12061a55;pointer-events:none}
+#knob{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#fff4e2cc;box-shadow:0 0 0 3px #12061a}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));pointer-events:none}
+#bars{width:min(46vw,260px)}
+#hp{position:relative;height:18px;background:#12061acc;border:2px solid #fff4e2;transform:skewX(-14deg);overflow:hidden}
+#hpf,#shf{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff5a5a,#c01838)}#shf{background:#ffdf7acc;bottom:auto;height:5px}
+#hpt{position:absolute;inset:0;text-align:center;font:800 12px/14px system-ui;text-shadow:0 1px 2px #000;transform:skewX(14deg)}#hpt small{opacity:.7}
+#purse{display:flex;flex-wrap:wrap;gap:10px;margin-top:5px;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;max-width:62vw}
+#purse span{display:flex;gap:3px;align-items:center}
+#where{position:absolute;right:calc(62px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));text-align:right;font:700 13px Georgia,serif;text-shadow:0 1px 3px #000,0 0 6px #000;max-width:36vw}
+#where b{color:#ffcf6a;margin-left:4px}
+#bPause{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;background:#12061acc;border:2px solid #fff4e2;border-radius:8px;transform:rotate(-2deg);pointer-events:auto;font-size:18px}
+#boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));width:min(78vw,520px);text-align:center;font:italic 800 16px Georgia,serif;text-shadow:0 2px 4px #000,0 0 10px #000}
+#boss i{display:block;height:10px;margin-top:3px;background:#12061acc;border:2px solid #ffcf6a;transform:skewX(-20deg);overflow:hidden}#boss i u{display:block;height:100%;background:linear-gradient(#ff7a3a,#c01838)}
+#pad{position:absolute;inset:0;pointer-events:none}
+#pad button,#stick{pointer-events:auto}#stick{pointer-events:none}
+#acts{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:200px;height:200px;pointer-events:none}
+#acts button{position:absolute;border-radius:50%;background:#12061ab8;border:3px solid #fff4e2cc;display:grid;place-items:center}
+#acts button.down{transform:scale(.92);background:#7a1030e0}
+#acts button.no{opacity:.45}
+#acts button b{position:absolute;right:-2px;bottom:-4px;font:800 13px system-ui;text-shadow:0 1px 2px #000,0 0 4px #000}
+#bAtk{right:4px;bottom:4px;width:92px;height:92px;font-size:34px}
+#bDash{right:110px;bottom:0;width:66px;height:66px;font-size:24px}
+#bSpec{right:96px;bottom:82px;width:62px;height:62px;font-size:23px}
+#bCast{right:18px;bottom:110px;width:58px;height:58px;font-size:21px}
+#bNara{right:128px;bottom:152px;width:52px;height:52px;font-size:20px}
+#bSpec:before,#bNara:before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffcf6a calc(var(--f,1)*360deg),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 82%,#000 84%);mask:radial-gradient(closest-side,#0000 82%,#000 84%)}
+#bNara.full{animation:pulse .8s infinite alternate;background:#8a2a08e8}
+@keyframes pulse{to{box-shadow:0 0 18px 6px #ff8a2a}}
+#acts.calm button{display:none}
+#bUse{position:absolute;right:calc(20px + env(safe-area-inset-right));bottom:calc(228px + env(safe-area-inset-bottom));padding:10px 18px;background:#ffcf6a;color:#1a0a14;font-weight:800;border-radius:6px;transform:rotate(-2deg);box-shadow:4px 4px 0 #12061a;font-size:16px;display:flex;gap:8px;align-items:center}
+#acts.calm~#bUse{bottom:calc(36px + env(safe-area-inset-bottom));font-size:19px;padding:16px 24px}
+#banner{position:absolute;left:0;right:0;top:28%;text-align:center;font:italic 900 clamp(28px,8vw,56px) Georgia,serif;color:#fff4e2;text-shadow:0 4px 0 #c01838,0 0 30px #000;opacity:0;pointer-events:none}
+#banner.on{animation:ban 2.4s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#toast{position:absolute;left:0;right:0;top:calc(92px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#toast div{padding:6px 14px;background:#12061ae8;border:2px solid #ffcf6a;border-radius:6px;font-weight:700;max-width:92vw;text-align:center;animation:ts 2.6s forwards}
+@keyframes ts{0%{opacity:0;transform:translateY(8px)}8%,85%{opacity:1;transform:none}100%{opacity:0}}
+#talk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(660px,94vw);min-height:118px;padding:14px 18px 16px;background:#12061af2;border:2px solid #fff4e2;border-radius:4px 18px 4px 18px;box-shadow:6px 6px 0 #0008;cursor:pointer}
+#talk b{display:block;font:italic 900 19px Georgia,serif;margin-bottom:4px}#talk p{font-size:16.5px;line-height:1.45}
+#talk:after{content:"▶";position:absolute;right:14px;bottom:8px;font-size:11px;opacity:.6}
+#talk.tale{min-height:150px}#talk.tale p{font-family:Georgia,serif;font-style:italic;font-size:18px}
+#veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));background:#0d0314b8}
+#veil.low{align-items:flex-end}
+#card{width:min(620px,100%);max-height:100%;overflow-y:auto;text-align:center;padding:4px}
+h2{font:italic 900 24px Georgia,serif;margin:4px 0 8px;text-shadow:0 2px 0 #000}h3{font:italic 800 17px Georgia,serif;margin:14px 0 4px;color:#ffcf6a}
+#card p{margin:6px 0}
+.say{font:italic 15px Georgia,serif;opacity:.92}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.btn{padding:11px 18px;background:#2a1030;border:2px solid #fff4e2aa;border-radius:4px 12px 4px 12px;min-width:104px;font-weight:700;touch-action:manipulation}
+.btn.go{background:#c01838;border-color:#ffcf6a}.btn.small{min-width:44px;padding:9px 12px}.btn small{display:block;font-size:11px;opacity:.85;font-weight:500}
+button:focus-visible{outline:3px solid #ffcf6a;outline-offset:2px}
+.boon{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:11px 12px;background:#24102cf4;border:2px solid var(--g,#fff4e255);border-radius:4px 16px 4px 16px;touch-action:pan-y}
+.boon>.ic{flex:none;width:34px;height:34px;color:var(--g,#ffcf6a)}
+.boon span{flex:1;min-width:0}.boon b{display:block;font-size:15.5px}.boon i{display:block;font-style:normal;opacity:.86;font-size:13px}.boon em{display:block;font-style:normal;font-size:11px;color:var(--g,#ffcf6a);font-weight:700}
+.boon u{text-decoration:none;color:#ffcf6a;font-weight:800}.boon s{display:block;text-decoration:none;font-size:11px;color:#ff9a8a}
+.boon q{flex:none;quotes:none;font-weight:800;color:#ffcf6a;display:flex;align-items:center;gap:3px}
+.boon small{font-size:10px;color:#ffcf6a;letter-spacing:1px}
+.boon.r1{background:linear-gradient(100deg,#24102cf4 60%,#3a5a2cf4)}.boon.r2{background:linear-gradient(100deg,#24102cf4 55%,#1c3a8af4)}.boon.r3{background:linear-gradient(100deg,#24102cf4 45%,#8a5a10f4)}
+.boon.on{border-color:#ffcf6a;background:#4a1830f4}.boon:disabled{opacity:.42}
+.stat{display:grid;grid-template-columns:auto auto;gap:4px 16px;justify-content:center;text-align:left;margin:10px 0}.stat b{color:#ffcf6a}
+details{text-align:left;background:#24102c;margin:6px 0;padding:8px 10px;border-radius:8px}details p{font-size:12.5px}summary{font-weight:700;cursor:pointer}
+.gl{max-height:34vh;overflow-y:auto;text-align:left}.gl p{font-size:13px}.gl i{font-style:normal;opacity:.8;color:#fff4e2}
+#veil.op{align-items:flex-end;background:linear-gradient(#0d031400 30%,#0d0314e8 88%)}
+.op h1{font:italic 900 clamp(46px,14vw,104px)/.95 Georgia,"Noto Serif",serif;color:#fff4e2;text-shadow:0 4px 0 #c01838,0 8px 0 #4a0818,0 0 50px #ff3a5a88;margin-bottom:26px}
+.op .btn.go{font-size:20px;padding:14px 40px}
+.op #card{padding-bottom:5vh}
+@media (orientation:landscape) and (max-height:520px){
+ #talk{width:min(560px,60vw);min-height:96px;padding:10px 16px}#talk p{font-size:14.5px}#talk.tale p{font-size:15.5px}#talk.tale{min-height:110px}
+ .op h1{font-size:52px;margin-bottom:12px}.op h1 br{display:none}.boon{margin:5px 0;padding:7px 12px}
+ #acts{transform:scale(.88);transform-origin:100% 100%}#bUse{bottom:calc(196px + env(safe-area-inset-bottom))}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="zone"></div>
+<div id="hud" hidden>
+  <div id="bars"><div id="hp"><i id="hpf"></i><i id="shf"></i><div id="hpt"></div></div></div>
+  <div id="purse"></div><div id="where"></div>
+  <div id="boss" hidden><span id="bossn"></span><i><u id="bossf"></u></i></div>
+  <button id="bPause" aria-label="pause"></button>
+</div>
+<div id="pad" hidden>
+  <div id="acts"><button id="bAtk" aria-label="attack"></button><button id="bDash" aria-label="dash"></button><button id="bSpec" aria-label="special"></button><button id="bCast" aria-label="soul stone"></button><button id="bNara" aria-label="war cry"></button></div>
+  <button id="bUse" hidden></button>
+</div>
+<div id="stick" hidden><div id="knob"></div></div>
+<div id="banner"></div>
+<div id="toast"></div>
+<div id="talk" hidden><b id="talkn"></b><p id="talkt"></p></div>
+<div id="veil" hidden><div id="card"></div></div>
+<script src="gl.js"></script>
+<script src="data.js"></script>
+<script src="story.js"></script>
+<script src="icons.js"></script>
+<script src="rig.js"></script>
+<script src="models.js"></script>
+<script src="world.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+<script src="boss.js"></script>
+<script src="flow.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
