@@ -16,6 +16,7 @@ hokey:['Air Hockey','The fastest table in the room','Bungee',['#4ad8ff','#0a1c6a
 okey101:['101 Okey','Open with 101. Mind the okey!','Titan One',['#4ac88a','#0a4a3a','#ffffff20'],['#ffffff','#ffd84a','#0a3a2c','#ffffff'],-2,'2–4','40','8','tiles',[.96,0,86]],
 batak:['Batak','Bid high. Fall hard.','Rye',['#4a80d8','#0c1840','#ffffff18'],['#ffffff','#c8dcff','#0c1840','#e8c060'],0,'2–4','30','8','suits',[.95,0,110]],
 pisti:['Pişti','Match the top. Take it all!','Chango',['#ffd23a','#e0601c','#ffffff34'],['#ffffff','#fff2b0','#a0201c','#ffffff'],-4,'2–4','15','6','suits',[.82,0,110]],
+tombala:['Tombala','Ninety barrels. One loud winner!','Chango',['#ffb84a','#8a1430','#ffffff2c'],['#ffffff','#ffd84a','#5a0c20','#ffffff'],-3,'2–12','15','5','dots',[.92,0,108]],
 yirmibir:['Twenty-One','Hit, stand, or walk away','Rye',['#c8283a','#3a0410','#ffd08a20'],['#fff6d8','#f0b83a','#2a0408','#ffe8b0'],0,'1','10','18','suits',[.86,0,110]],
 yumurcak:['Imp Hunt','Find them. Befriend them. Grow them!','Lilita One',['#ffe86a','#ff8a2a','#ffffff40'],['#ffffff','#ffe03a','#2a4ab0','#ffffff'],-3,'1–2','120','6','grass',[.95,0,96]],
 oba:['Oba','From one tent to an empire','Cinzel Decorative',['#9ae0f8','#3a8ad0','#ffffff2c'],['#fff8dc','#f0c04a','#5a2410','#fff0c8'],0,'1–2','60','8','grass',[.98,0,70]],

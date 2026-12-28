@@ -58,7 +58,7 @@ def relabel(t):
     # a way out that shows only a house says it too
     return re.sub(r'(data-arcade-home(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>(?:\s*<span class="lbl-short">)?)🏠', r'\1Exit', t).replace('<span class="lbl-short">🏠</span>', '<span class="lbl-short">EXIT</span>')
 
-TABLES = ('salon', 'okey101', 'batak', 'pisti', 'yirmibir', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
+TABLES = ('salon', 'okey101', 'batak', 'pisti', 'yirmibir', 'tombala', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
 
 def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
