@@ -72,6 +72,9 @@ used = {n for t in re.findall(r'\bt:\[([\d,]+)\]', read(V, 'voxel.js') + read(V,
 if used - known: warn('VoxelCraft: tiles with no picture of our own: ' + ' '.join(sorted(used - known, key=int)))
 
 # ---- the two pages
+def webp(p):
+    """[width, height] of a lossy WebP"""
+    b = open(p, 'rb').read(30); return [int.from_bytes(b[26:28], 'little') & 0x3fff, int.from_bytes(b[28:30], 'little') & 0x3fff]
 site = os.path.join(out, '_site'); esc = lambda t: html.escape(t, quote=True); BASE = 'https://xumutkx.github.io/Pulse/'
 for d in ('games', 'app', 'fonts', 'covers', 'art', 'clips'):
     if os.path.isdir(os.path.join(here, d)): shutil.copytree(os.path.join(here, d), os.path.join(site, d), ignore=shutil.ignore_patterns('index.html', '*.md'))
@@ -103,7 +106,7 @@ def fill(page, parts):
 data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'FRONT': json.dumps([byid[i.split('/')[-1]] for i in LIST['front'] if i.split('/')[-1] in byid], ensure_ascii=False)}))
+if has('app', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'app', 'index.html'), {'COVERS': json.dumps([{k: c[k] for k in ('u', 'v', 't', 'c')} for c in sorted(cards, key=lambda c: LIST['front'].index(c['id']) if c['id'] in LIST['front'] else 99) if c['v'] and c['id'] != 'erlik'][:34], ensure_ascii=False), 'SIZES': json.dumps({f[:-5]: webp(os.path.join(here, 'app', 'shots', f)) for f in sorted(os.listdir(os.path.join(here, 'app', 'shots')))})}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs)
 print(f'{len(cards)} games, {len(minis)} mini games, {total / 1e6:.1f} MB in {out}')
