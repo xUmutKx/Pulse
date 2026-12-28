@@ -6,7 +6,7 @@ const BEAT=3,LONG=7.5,HARDS=[[3.4,.22],[4,.26],[4.2,.29]];let HARD=HARDS[1];// h
 const PAD=[[150,150,82],[62,168,62],[78,92,58],[146,72,58],[10,112,54],[24,42,54],[92,20,54]];// main, roll, then the skills: x, y, size
 function beginAct(){const S=B.S,h=S.u.filter(u=>u.hero&&!u.side),me=h.find(u=>u.who==='sen')||h[0];
   A={me,live:1,t:0,rt:LONG,q:[],shots:[],lock:null,page:0,hk:'',pk:'',stop:0,slow:0,over:0,cam:0,at:u=>{const v=UV(u),o=(u.z-1)/2;return[wx(v.x+o),wz(v.y+o)]}};
-  S.round=1;S.mild=.3;HARD=HARDS[S.lv];for(const u of S.u){const v=UV(u);u.react=0;u.act=u.bon=1;u.mv=u.spd;v.cd={};v.beat=BEAT*(.4+Math.random()*.6);v.rest=u.side?.8+Math.random()*1.4:.4+Math.random()*.6;v.x=u.x;v.y=u.y;v.plan=null;if(!B.o.wavy&&(u.side===1||u.npc)){u.max=u.hp=Math.round(u.max*(u.npc?1.5:u.thing?S.goal==='break'?3.5:1:HARD[0]));v.hp=v.max=u.hp}if(u.hero){u.hit+=5;u.ac+=1}}
+  S.round=1;S.mild=.3;HARD=HARDS[S.lv];for(const u of S.u){const v=UV(u);u.react=0;u.act=u.bon=1;u.mv=u.spd;v.cd={};v.beat=BEAT*(.4+Math.random()*.6);v.rest=u.side?.8+Math.random()*1.4:.4+Math.random()*.6;v.x=u.x;v.y=u.y;v.plan=null;if(!B.o.wavy&&(u.side===1||u.npc)){u.max=u.hp=Math.round(u.max*(u.npc?1.5:u.thing?S.goal==='break'?3.5:1:HARD[0]*(B.k==='regent'?.7:1)));v.hp=v.max=u.hp}if(u.hero){u.hit+=5;u.ac+=1}}
   A.boss=S.u.some(u=>u.boss&&u.side===1);bot.innerHTML='';hk='';$('stick').hidden=false;$('pad').hidden=false;$('pad').innerHTML='';$('use').className='act';joy.on=0;joy.id=null;joy.dx=joy.dy=0;sh.dist=innerHeight>innerWidth?4.2:3.7;sh.pitch=-.3;boardKey='';B.shape='';remesh();say(titleOf(),2.4);hudAct()}
 function endAct(){A=null;$('use').className='';$('stick').hidden=true;$('pad').hidden=true;$('pad').innerHTML='';$('use').hidden=true;$('boss').hidden=true;joy.on=0;joy.id=null}
 
@@ -128,7 +128,7 @@ function stepAct(dt){if(A.stop>0){A.stop-=dt;return}const S=B.S;if(A.slow>0){A.s
     if(v.grow){v.show=Math.min(1,v.show+dt*3);if(v.show>=1)v.grow=0}if(u.gone||v.gone)continue;
     for(const k in v.cd)if(v.cd[k]>0)v.cd[k]-=dt;if(v.busy>0)v.busy-=dt;if(v.run>0)v.run-=dt;if(v.wind){v.wind.t+=dt}
     // one's own turn of the clock: wounds burn, blessings fade
-    if(!S.over&&!u.caged&&!u.thing&&(v.beat-=dt)<=0){v.beat=BEAT;const L0=[];S.cur=u.id;L0.push(...R0.end(S));if(!S.over&&!u.gone)R0.upkeep(S,u,L0);u.react=0;R0.done(S,L0);S.cur=A.me.id;if(L0.length)showAct(L0);if(u.gone)continue}
+    if(!S.over&&!u.caged&&!u.thing&&(v.beat-=dt)<=0){v.beat=BEAT;const L0=[];S.cur=u.id;L0.push(...R0.end(S));if(!S.over&&!u.gone){const so=u.soft;if(u.side)u.soft=so*HARD[1]*1.9;R0.upkeep(S,u,L0);u.soft=so}u.react=0;R0.done(S,L0);S.cur=A.me.id;if(L0.length)showAct(L0);if(u.gone)continue}
     if(v.tw){const w=v.tw;w.t+=dt;const q=Math.min(1,w.t/w.d);const nx=mix(w.a,w.x,q),ny=mix(w.b,w.y,q);if(!w.soft||REAL(S,u,nx,ny)){v.x=nx;v.y=ny}v.lift=Math.sin(q*PI)*w.h;if(q>=1){v.tw=null;v.lift=0;settle(u,v)}}
     if(u.down){v.v=0;continue}
     if(u===A.me&&(!AUTO||v.roll))stepMe(u,v,dt);else if(!S.over&&!u.caged&&!u.thing)mind(u,v,dt);
