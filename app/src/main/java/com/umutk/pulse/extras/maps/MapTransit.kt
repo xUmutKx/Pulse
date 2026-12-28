@@ -840,7 +840,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     val open = (selT != null || selO != null || selI != null) && !farT
     LaunchedEffect(open, selT, selO, selI) { grow = 0f }
     val tall = grow > screenH * 0.12f
-    val maxH = ((if (open) 0.22f else 0.42f) * screenH + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
+    // an open line has room for the second line under its buses (why nothing newer came): the stops below were cut in half by it
+    val maxH = ((if (open) 0.22f * screenH + 24f else 0.42f * screenH) + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
     val dragH = androidx.compose.foundation.gestures.rememberDraggableState { d -> grow = (grow - d / dens).coerceIn(-screenH * 0.1f, screenH * 0.6f) }
     Column(modifier.fillMaxWidth().heightIn(max = maxH.dp)
         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
