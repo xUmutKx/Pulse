@@ -68,10 +68,31 @@ const PR={
  lighthouse:()=>P('M-16 50l6-78h20l6 78Z','#eee8da',`stroke="${INK}" stroke-width="2"`)+R(-12,-44,24,16,'#ffd45c',2,`stroke="${INK}" stroke-width="2"`)+P('M-15-44L0-58l15 14Z','#b3202c')+R(-11,-4,22,11,'#b3202c')+P('M12-36l60-12v26Z','#ffe9a0','opacity=".45"'),
  boat:()=>P('M-42 8h84l-14 20h-56Z','#c8d0d8',`stroke="${INK}" stroke-width="2"`)+L('M0 8v-50',INK,3)+P('M3-40l30 42h-30Z','#f4efe0')+P('M-3-32l-24 34h24Z','#e2b34a'),
  snow:()=>[[-30,-20],[10,-34],[34,-8],[-6,0],[-38,14],[22,18],[48,-30]].map(([x,y])=>L(`M${x-4} ${y}h8M${x} ${y-4}v8`,'#fff',2)).join('')};
+// the clutter that makes a room somebody's room, and the weather out of doors
+const pic=(x,y,w,h,c)=>R(x,y,w,h,'#6a4a30',2)+R(x+4,y+4,w-8,h-8,c)+P(`M${x+4} ${y+h-4}l${w*.3} ${-h*.45} ${w*.2} ${h*.2} ${w*.2} ${-h*.35} ${w*.2} ${h*.6}Z`,'#0003'),
+ plant=(x,y)=>P(`M${x-10} ${y}h20l-4 22h-12Z`,'#8a4b36')+[-40,-15,10,35].map((d,i)=>`<ellipse cx="${x+d/3}" cy="${y-14-(i%2)*8}" rx="6" ry="17" fill="${i%2?'#3f6b3a':'#527f45'}" transform="rotate(${d} ${x+d/3} ${y-6})"/>`).join(''),
+ shade=(x,y,w,h)=>R(x,y,w,h,'#000',0,'opacity=".12"');
+const DECOR={
+ stair:()=>R(14,100,44,90,'#5c4a38',2)+L('M24 120h24M24 132h24',INK,2)+E(48,148,3,3,'#d8b13c')+pic(96,30,44,34,'#9fb3b8')+[0,1,2,3].map(i=>R(322+i*17,120,13,18,'#4a423a',1)).join('')+L('M0 188h400','#0004',6)+shade(0,0,400,30),
+ study:()=>pic(20,30,62,48,'#b5a46a')+pic(300,24,70,54,'#8aa0a8')+R(12,100,78,70,'#5c3a22',2)+[0,1].map(r=>Array.from({length:8},(_,i)=>R(18+i*9,106+r*32,7,26,['#8a3b32','#31574a','#b08a3c','#3b466e'][(i+r)%4],1)).join('')).join('')+plant(370,148)+P('M130 100l-18 70h40Z','#fff5d0','opacity=".10"')+E(200,245,150,14,'#7a2f38','opacity=".5"'),
+ prop:()=>R(322,130,50,50,'#7a5a3a',2)+L('M322 130l50 50M372 130l-50 50',INK,2)+E(36,190,20,34,'#6a5a7e')+P('M20 80q16-20 32 0v70h-32Z','#8a3b32')+L('M36 80v-22',INK,2)+pic(280,50,44,52,'#c9b27a')+L('M0 8h400','#2a2620',5),
+ room:()=>pic(100,30,58,44,'#9ab0a0')+pic(176,44,40,52,'#c9a98a')+E(264,48,18,18,'#f3eee0',`stroke="${INK}" stroke-width="3"`)+L('M264 48v-11M264 48h8',INK,2)+plant(368,158)+R(336,60,38,4,'#5c3a22')+R(336,100,38,4,'#5c3a22'),
+ roof:()=>E(350,40,16,16,'#e9e6d2')+L('M20 160h380','#c3cfe0',3)+R(90,100,20,44,'#4a3c38')+R(86,94,28,8,'#e8eef6')+[280,330].map(x=>R(x,160,0,0,'#000')).join('')+P('M0 230q100-24 200 0t200-6v36H0Z','#c9d4e4'),
+ yard:()=>[220,262,304,346].map((x,i)=>L(`M${x} 150v-${28+i%2*8}`,'#3a342c',5)).join('')+L('M214 130h150','#3a342c',3)+[30,70,320,380].map(x=>E(x,234,16,7,'#3a3730')).join('')+L('M0 205q120-10 400 8','#0003',8),
+ stage:()=>[60,340].map(x=>E(x,20,12,9,'#ffdf8a')+P(`M${x} 24l-34 130h68Z`,'#fff0b0','opacity=".07"')).join('')+R(130,40,140,110,'#3a2a3e',4)+[0,1,2].map(i=>L(`M${142+i*46} 150q10-60 36-100`,'#5a4660',3)).join('')+Array.from({length:9},(_,i)=>E(24+i*44,258,18,20,'#14090e')).join(''),
+ office:()=>pic(352,36,36,48,'#c9d8a0')+plant(20,140)+R(70,150,44,14,'#d9dde2',2)+R(150,154,60,9,'#2b2f36',2)+[0,1,2,3].map(i=>R(182,26+i*18,44,5,'#6a7178')).join('')+L('M286 140q14 40-6 110','#22252a',2),
+ garden:()=>R(150,60,110,90,'#e6d8bd')+P('M140 62L205 30 270 62Z','#8a4b36')+R(190,100,30,50,'#6a4a30')+Array.from({length:16},(_,i)=>E(14+i*26,236+(i%3)*6,4,4,['#d96a8a','#e8c14a','#fff'][i%3])).join(''),
+ hall:()=>[46,354].map(x=>plant(x,140)).join('')+[80,160,240,320].map(x=>E(x,184,9,4,'#c9a24a')+R(x-1,166,2,18,'#f3eee0')+E(x,162,3,5,'#ffcf5a')).join(''),
+ deck:()=>E(330,34,14,14,'#e9e6d2')+P('M0 122q60-36 120-12t120-6 160 14v12H0Z','#27324a')+[60,90,300].map(x=>E(x,108,2,2,'#ffd45c')).join('')+E(362,162,20,20,'none',`stroke="#d9563a" stroke-width="9"`)+R(20,186,70,18,'#6a5236',2),
+ sea:()=>P('M0 142q50-26 110-8t130-10 160 12v8H0Z','#25304a')+[36,66,210,330].map(x=>E(x,128,2,2,'#ffd45c')).join(''),
+ shop:()=>E(330,200,26,26,'#31574a')+L('M306 200h48M330 176v48','#d8c7a8',1.500)+R(14,206,46,12,'#8a3b32',2)+R(18,218,42,10,'#3b466e',2)+R(12,228,50,14,'#b08a3c',2)+P('M200 0l-60 190h120Z','#ffe9a0','opacity=".07"'),
+ set:()=>R(30,60,40,30,'#222',3)+E(78,74,10,10,'#3a3d42')+L('M50 90l-16 90M50 90l16 90M50 90v80','#222',3)+R(330,150,52,34,'#4a3c2a',2)+L('M0 214q140 20 400-14','#1b1b1e',4)+pic(150,20,100,30,'#e6d8bd')};
+const WEATHER={roof:'snow',deck:'spray',sea:'spray',yard:'rain',stair:''};
+function weather(kind){if(!kind)return'';let o='';for(let i=0;i<(kind==='spray'?14:34);i++){const x=(i*97)%400,y=(i*53)%260,d=1.4+(i%5)*.35;o+=kind==='snow'?`<circle cx="${x}" cy="${y}" r="${1+(i%3)*.6}" fill="#fff" opacity=".8"><animate attributeName="cy" values="-6;266" dur="${d*3}s" begin="-${(i%9)/2}s" repeatCount="indefinite"/></circle>`:kind==='rain'?`<path d="M${x} -20l-4 14" stroke="#b9cbe0" opacity=".45"><animateTransform attributeName="transform" type="translate" values="0 0;-60 290" dur="${d/2.4}s" begin="-${(i%11)/10}s" repeatCount="indefinite"/></path>`:`<circle cx="${x}" cy="${150+y/3}" r="1.3" fill="#cfe6f0" opacity=".6"><animate attributeName="opacity" values="0;.8;0" dur="${d}s" begin="-${(i%7)/3}s" repeatCount="indefinite"/></circle>`}return`<g pointer-events="none">${o}</g>`}
 const art={
- scene(name,items,pinned){return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">${(BG[name]||BG.room)()}${(items||[]).map((it,i)=>`<g class="it" data-i="${i}">${g(it.x,it.y,(PR[it.p]||PR.paper)())}<circle cx="${it.x}" cy="${it.y}" r="30" fill="#000" fill-opacity="0"/>${pinned&&pinned(it)?`<circle cx="${it.x+24}" cy="${it.y-24}" r="7" fill="#d9382c" stroke="#fff" stroke-width="2"/>`:''}</g>`).join('')}<rect width="400" height="260" fill="url(#v)" pointer-events="none"/><defs><radialGradient id="v" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120c06" stop-opacity=".5"/></radialGradient></defs></svg>`},
+ scene(name,items,pinned,extra,live){return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">${(BG[name]||BG.room)()}<g pointer-events="none">${(DECOR[name]||DECOR.room)()}${(items||[]).map(it=>E(it.x+4,it.y+32,34,6,'#000',it.y>150?'opacity=".22"':'opacity="0"')).join('')}</g>${(items||[]).map((it,i)=>`<g class="it" data-i="${i}">${g(it.x,it.y,(PR[it.p]||PR.paper)())}<circle cx="${it.x}" cy="${it.y}" r="30" fill="#000" fill-opacity="0"/>${pinned&&pinned(it)?`<circle cx="${it.x+24}" cy="${it.y-24}" r="7" fill="#d9382c" stroke="#fff" stroke-width="2"/>`:''}</g>`).join('')}${live?weather(WEATHER[name]):''}<rect width="400" height="260" fill="url(#v)" pointer-events="none"/><defs><radialGradient id="v" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120c06" stop-opacity=".5"/></radialGradient></defs>${extra||''}</svg>`},
  thing:p=>`<svg viewBox="-70 -70 140 140">${(PR[p]||PR.paper)()}</svg>`,
- face(look){const[s,h,c,x,k]=[...look].map(Number),skin=['#f1c9a5','#dfa87e','#c4895e','#a66e48'][s%4],hair=['#241a16','#5a3420','#a8552a','#c9c4bc','#d2a558'][c%5],coat=['#3d4a66','#7a2f38','#2f5d50','#6a5a7e','#8a6a3a','#3a3a40','#b9b0a0'][k%7];
+ face(look,mood){const[s,h,c,x,k]=[...look].map(Number),skin=['#f1c9a5','#dfa87e','#c4895e','#a66e48'][s%4],hair=['#241a16','#5a3420','#a8552a','#c9c4bc','#d2a558'][c%5],coat=['#3d4a66','#7a2f38','#2f5d50','#6a5a7e','#8a6a3a','#3a3a40','#b9b0a0'][k%7];
   let o=R(0,0,100,100,['#cdbb98','#b9c4bd','#c9b3ae'][(s+k)%3]);
   if(h===1||h===4)o+=P(h===4?'M20 44q0-36 30-36t30 36v42h-60Z':'M24 46q-2-36 26-36t26 36v22h-52Z',hair);
   o+=P('M16 100q4-30 34-30t34 30Z',coat)+P('M40 72l10 14 10-14Z','#eee6d6')+R(43,60,14,16,skin)+E(50,45,22,26,skin)+E(28,48,4,6,skin)+E(72,48,4,6,skin);
@@ -81,6 +102,8 @@ const art={
   if(x===3)o+=P('M38 60q12-8 24 0q-6 4-12 0q-6 4-12 0Z',hair);
   if(x===1||x===4)o+=L('M33 45a8 7 0 1 0 16 0a8 7 0 1 0-16 0M51 45a8 7 0 1 0 16 0a8 7 0 1 0-16 0M49 44h2M33 43l-5-2M67 43l5-2',INK,1.8);
   if(x===5)o+=E(28,57,3,4,'#e6c66a')+E(72,57,3,4,'#e6c66a');
+  if(mood===1)o+=P('M74 30q6 9 0 12q-6-3 0-12Z','#8fc4e8')+L('M36 36l10 3M64 36l-10 3',INK,2);
+  if(mood===2)o+=L('M35 35l11 5M65 35l-11 5',INK,3)+L('M43 65q7-5 14 0','#7a3a34',3)+E(34,55,5,3,'#c2463c',' opacity=".5"')+E(66,55,5,3,'#c2463c',' opacity=".5"');
   return `<svg viewBox="0 0 100 100">${o}</svg>`}};
 window.Art=art;
 })();

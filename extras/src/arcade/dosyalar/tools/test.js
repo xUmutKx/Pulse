@@ -1,5 +1,5 @@
 // node tools/test.js : every case builds, can be solved from what it shows, and only one person fits.
-const path=require('path'),Cold=require('../core.js');global.Cold=Cold;for(const f of['cases1','cases2','cases3'])require('../'+f+'.js');
+const path=require('path'),Cold=require('../core.js');global.Cold=Cold;for(const f of['cases1','cases2','cases3','more1','more2'])require('../'+f+'.js');
 let bad=0;const fail=(c,m)=>{bad++;console.log(c.id+': '+m)};
 for(const c of Cold.CASES){Cold.build(c);const{have,phone}=Cold.reach(c),e=c.end,ids=x=>Cold.build(c).cl[x];
   if(!phone)fail(c,'phone stays locked');
@@ -28,5 +28,10 @@ for(const c of Cold.CASES){Cold.build(c);const{have,phone}=Cold.reach(c),e=c.end
   if(Cold.judge(c,Cold.fresh(),e.who,0,0,[picks[0],picks[0],picks[0]]))fail(c,'one proof thrice accepted');
   // hints walk towards the answer without going round in circles
   if(Cold.needs(c).some(x=>!c.cl[x]))fail(c,'hint list');
+  // the puzzles and the who-was-where
+  for(const q of c.puz){if(q.k==='torn'&&q.lines.length<3)fail(c,'torn too short');if(q.k==='diff'){const d=Cold.diffs(q);if(d.length<2)fail(c,'nothing to spot')}if(q.k==='dial'&&!/^\d{3}$/.test(q.code))fail(c,'dial');if(q.k==='cipher'&&!(q.shift>0))fail(c,'cipher')}
+  for(const w of suspects)if(!(e.clear[w]||w===e.who)||!(c.al.who[w]>=0&&c.al.who[w]<c.al.places.length))fail(c,'alibi place '+w);
+  if(suspects.some(w=>w!==e.who&&c.al.who[w]===c.al.who[e.who]))fail(c,'culprit shares a place');
+  if(!Cold.alibi(c,Cold.fresh(),c.al.who))fail(c,'alibi refused');
   console.log(c.id.padEnd(8),Object.keys(c.cl).length,'clues,',suspects.length,'suspects,',c.links.length,'strings, ok so far')}
 console.log(Cold.CASES.length,'cases,',bad,'problems');process.exit(bad?1:0);
