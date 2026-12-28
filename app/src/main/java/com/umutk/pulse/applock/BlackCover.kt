@@ -106,7 +106,7 @@ class BlackCover(private val s: AccessibilityService) {
         if (c.w == 0) return
         if (fresh && now - c.sent > 250) c.stale = true
         if (c.stale) { c.tries = 0; c.ok = false }
-        if (c.stale || (!c.ok && c.tries < 6 && now - c.sent > 250)) { c.stale = false; c.tries++; c.sent = now; hand(c) }
+        if (c.stale || (!c.ok && c.tries < 6 && now - c.sent > 600)) { c.stale = false; c.tries++; c.sent = now; hand(c) }
     }
 
     /** Hands the covers of [pkg] over again where the first try did not take (its window can be missing from the window list while the lock is over it). */
@@ -163,19 +163,13 @@ class BlackCover(private val s: AccessibilityService) {
     private fun hand(c: Cover) {
         val gen = ++c.gen
         val win = c.win
-        fun took() = synchronized(this) { if (c.gen == gen) c.ok = true }
-        fun tookMaybe() = synchronized(this) { if (c.gen == gen && c.sure) c.ok = true }
         h.post {
-            if (synchronized(this) { closed || c.gen != gen }) return@post
-            val told = Build.VERSION.SDK_INT >= 35 && runCatching {
-                s.attachAccessibilityOverlayToWindow(win, c.layer.sc, { r -> h.post(r) }) { if (it == AccessibilityService.OVERLAY_RESULT_SUCCESS) took() else Log.d("AppLock", "cover refused: $it") }
-            }.isSuccess
-            if (!told) runCatching {
-                // Android 14 gives no answer: taken as done after a moment, and handed over once more in case the window had no surface yet
-                s.attachAccessibilityOverlayToWindow(win, c.layer.sc)
-                h.postDelayed({ tookMaybe() }, 150)
-                h.postDelayed({ if (synchronized(this) { !closed && c.gen == gen }) runCatching { s.attachAccessibilityOverlayToWindow(win, c.layer.sc) } }, 500)
-            }.onFailure { Log.e("AppLock", "cover attach failed", it) }
+            fun live() = synchronized(this) { !closed && c.gen == gen }
+            if (!live()) return@post
+            // the public call gives no answer: taken as done after a moment, when the window was really seen, and handed over once more in case it had no surface yet
+            runCatching { s.attachAccessibilityOverlayToWindow(win, c.layer.sc) }.onFailure { Log.e("AppLock", "cover attach failed", it) }
+            h.postDelayed({ synchronized(this) { if (c.gen == gen && c.sure) c.ok = true } }, 150)
+            h.postDelayed({ if (live()) runCatching { s.attachAccessibilityOverlayToWindow(win, c.layer.sc) } }, 500)
         }
     }
 
