@@ -74,7 +74,7 @@ const Net=(()=>{
     async post(o,few){if(!this.live)return;return this.relays.say(await seal(this.key,{...o,f:this.id}),few)}
     async with(pk){const k=await C().importKey('raw',un64(pk),{name:'ECDH',namedCurve:'P-256'},false,[]),b=new Uint8Array(await C().deriveBits({name:'ECDH',public:k},this.pair.privateKey,256)),x=new Uint8Array(48);x.set(b);x.set(this.salt,32);return aes(await sha(x))}
     async hear(s){let m;try{m=await unseal(this.key,s)}catch(e){return}if(!this.live||!m||typeof m!=='object'||typeof m.f!=='string'||!/^[0-9a-f]{16}$/.test(m.f)||m.f===this.id||m.t&&m.t!==this.id)return;try{await this.letter(m)}catch(e){}}
-    async letter(m){if(m.k==='p'){const l=this.lines.get(m.f);if(l&&l.sid===m.s)l.take(await unseal(l.key,m.c));else if(!this.mine&&m.f===this.hostId&&!l)this.phase='seek';return}
+    async letter(m){if(this.going&&m.k!=='p')return;if(m.k==='p'){const l=this.lines.get(m.f);if(l&&l.sid===m.s)l.take(await unseal(l.key,m.c));else if(!this.mine&&m.f===this.hostId&&!l)this.phase='seek';return}
       if(m.k==='hi'&&this.mine){if(m.e>this.epoch){this.post({k:'who'});return}if(typeof m.pk!=='string'||typeof m.s!=='string'||m.s.length>40)return;const l=this.lines.get(m.f);if(l&&l.sid===m.s){this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}if(!l&&this.lines.size>=11)return;const key=await this.with(m.pk);if(l)l.end();const L=new Line(this,m.f,m.s,key,false);L.known=false;this.lines.set(m.f,L);await this.post({k:'yo',t:m.f,s:m.s,pk:this.pk,e:this.epoch});return}
       if(m.k==='yo'&&!this.mine){if(m.s!==this.sid||this.phase!=='call'||m.e<this.epoch)return;this.phase='in';this.epoch=m.e;this.hostId=m.f;const L=new Line(this,m.f,m.s,await this.with(m.pk),true);this.lines.set(m.f,L);L.send({k:'me',v:this.secret,n:this.nick,e:this.epoch});this.mood();return}
       if(m.k==='who'&&this.mine){this.post({k:'host',e:this.epoch});return}
@@ -104,7 +104,7 @@ const Net=(()=>{
     get state(){if(this.mine)return this.relays&&this.relays.open||[...this.lines.values()].some(l=>l.fast)?'ok':'off';const l=this.lines.get(this.hostId);return this.phase==='in'&&l?l.fast?'fast':'ok':this.relays&&this.relays.open?'seek':'off'}
     mood(){if(this.live&&this.on.state)this.on.state(this.state)}
     /** Leaves. The host hands [heir] (the game as it stands) to the next in line first. */
-    async bye(heir){if(this.mine){const n=this.order.map(id=>this.lines.get(id)).find(l=>l&&l.known);if(n&&heir)n.send({k:'heir',v:heir(n.id)});else await this.post({k:'bye'})}else this.send(this.hostId,{k:'bye'});const l=[...this.lines.values()];for(let i=0;i<8&&l.some(x=>x.box.length);i++){await new Promise(ok=>setTimeout(ok,120))}this.close()}
+    async bye(heir){this.going=true;/* one who leaves answers nobody any more, least of all the new host */if(this.mine){const n=this.order.map(id=>this.lines.get(id)).find(l=>l&&l.known);if(n&&heir)n.send({k:'heir',v:heir(n.id)});else await this.post({k:'bye'})}else this.send(this.hostId,{k:'bye'});const l=[...this.lines.values()];for(let i=0;i<8&&l.some(x=>x.box.length);i++){await new Promise(ok=>setTimeout(ok,120))}this.close()}
     close(){if(!this.live)return;this.live=false;clearInterval(this.t);this.leave();if(this.relays)this.relays.close()}}
   return{Room,tidy,fresh,nick,show:c=>c.slice(0,4)+'-'+c.slice(4),LEN,sign:signer,
     can:()=>typeof WebSocket!=='undefined'&&typeof crypto!=='undefined'&&!!crypto.subtle,open(o){const r=new Room(o);return r.start(o.secret)},hex,rnd}})();
