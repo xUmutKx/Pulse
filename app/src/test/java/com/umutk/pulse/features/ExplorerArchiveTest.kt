@@ -33,12 +33,12 @@ class ExplorerArchiveTest {
         val root = Files.createTempDirectory("pulse-archive-delete").toFile()
         try {
             val good = zip(root, "good.zip", "inside.txt", "content")
-            archiveExtractEach(listOf(good), deleteSources = true)
+            archiveExtractEach(listOf(good), deletePolicy = ArchiveDeletePolicy.EACH_SUCCESS)
             assertFalse(good.exists())
             assertEquals("content", File(root, "good/inside.txt").readText())
 
             val broken = File(root, "broken.zip").apply { writeText("not a zip") }
-            archiveExtractEach(listOf(broken), deleteSources = true)
+            archiveExtractEach(listOf(broken), deletePolicy = ArchiveDeletePolicy.EACH_SUCCESS)
             assertTrue(broken.exists())
         } finally {
             root.deleteRecursively()
