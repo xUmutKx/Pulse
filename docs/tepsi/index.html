@@ -45,7 +45,7 @@ const Rules=(()=>{const SPOTS=[],SETS={4:[1,2,3,4,5],2:[1,2,2,3,3,4,5]},FINE=10;
 </script>
 <script>
 'use strict';
-let S=null,P=[],ask=null,sel=null,drag=null,hi=-1,G={},tl={a:0,b:0,va:0,vb:0,th:0},fall=null;const MODES=[[4,4],[4,8],[2,4],[2,8]],WHO=[3,0,1],OWN=[0xf2b32e,0x3f8fd6,0xd8563f,0x4fae62],chair=j=>S&&S.p===2?j*2:j,name=j=>j===0?t('You','Sen'):FOLK[[0,WHO[0],WHO[1],WHO[2]][chair(j)]].name;
+let S=null,P=[],ask=null,sel=null,drag=null,hi=-1,G={},tl={a:0,b:0,va:0,vb:0,th:0},fall=null;const MODES=[[4,4],[4,8],[2,4],[2,8]],WHO=[3,0,1],OWN=[0xf2b32e,0x3f8fd6,0xd8563f,0x4fae62],chair=j=>S&&S.p===2?j*2:j,name=j=>j===0?t('You','Sen'):Link.who(j)||FOLK[[0,WHO[0],WHO[1],WHO[2]][chair(j)]].name;
 /** The tray: where it stands, how far apart its places are. */
 function geo(){const tall=T.tall;G={tall,x:0,z:tall?.2:-1.2,h:2.5,g:tall?1.82:1.6};G.R=G.g*3+.86;const n=S?Rules.SETS[S.p].length:5,W=innerWidth,H=innerHeight;G.gap=Math.min(tall?W/(n+.95):W*.62/n,tall?74:84);G.y=H-(tall?70:46);{let a=H*.4,b=G.y;if(T.on(W/2,b)[1]>T.hd-1.9){for(let k=0;k<18;k++){const m=(a+b)/2;if(T.on(W/2,m)[1]>T.hd-1.9)b=m;else a=m}G.y=a}}G.dial=tall?{x:4.7,z:-8.4,s:.95}:{x:9.7,z:3.7,s:1};T.low=H-G.y+(tall?56:50)}
 const flat=i=>{const[q,r]=Rules.SPOTS[i];return[(q+r/2)*G.g,r*Math.sqrt(3)/2*G.g]};
@@ -78,13 +78,14 @@ function touch(k,e){const x=e.clientX,y=e.clientY;if(!S||S.phase==='end')return;
 // ---------------------------------------------------------------- the round
 function words(){for(let j=1;j<S.p;j++)T.name(chair(j),'<b>'+name(j)+'</b><small>'+(S.pts[j]>0?'+':'')+S.pts[j]+'</small>',S.phase!=='end'&&S.turn===j);T.name(0,'<b>'+(S.pts[0]>0?'+':'')+S.pts[0]+'</b>',S.phase!=='end'&&S.turn===0);Kit.hud([...S.total.map((v,j)=>[v+(S.phase==='end'?0:S.pts[j]),name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
 const save=()=>{Kit.keep.g=S;Kit.save()};
-async function doTurn(){const j=S.turn;words();let m;if(j===0&&!T.robot){lay(.2);m=await new Promise(ok=>{ask=ok});ask=null}else{await T.wait(.5+Math.random()*.5);m=Rules.choose(S,Math.random,.15)}
+async function doTurn(){const j=S.turn;words();let m;if(j===0&&!T.robot){lay(.2);m=await new Promise(ok=>{ask=ok});ask=null}else if(Link.hear(j))m=await Link.next();else{await T.wait(.5+Math.random()*.5);m=Rules.choose(S,Math.random,.15)}
+  await Link.go(j,{w:m.w,at:m.at});
   const p=m.p||P.find(p=>p.j===j&&p.at<0&&p.w===m.w),e=Rules.put(S,j,m.w,m.at);p.at=m.at;save();const q=poseAt(m.at);T.to(p.i,q,j===0?.22:.5,0,j===0?.3:2.2,()=>{p.down=true;const[x,z]=flat(p.at);if(!fall){tl.va+=z*p.w*.022;tl.vb-=x*p.w*.022}T.tick(2);T.stir()});await T.wait(j===0?.26:.54);
   if(e.tip){const[x,z]=load(),l=Math.hypot(x,z)||1;await T.wait(.5);fall={x:x/l,z:z/l,th:Math.hypot(tl.a,tl.b),t:0,n:0};Kit.tone(180,.5,'triangle',.1,70);T.speak(chair(j),'-10',1.8);T.stir();words();await T.wait(3.1)}else{if(e.pay)T.speak(chair(j),'+'+e.pay,.9);if(j===0)lay(.25);words();await T.wait(.45);T.dim=S.limit}}
 async function run(){for(;;){if(S.phase!=='end'){await doTurn();continue}
     if(S.rounds.length&&!S.told){S.told=1;const end=Rules.done(S),hi=Math.max(...S.total),won=S.total[0]===hi,tip=S.tipped;if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save();Kit.tune(won?[523,659,784,1047]:[440,392,330],.12)}else{save();if(tip<0)Kit.tune([523,659,784],.09,.08)}await T.wait(.9);
       const go=await T.sheet(end?(won?t('You win','Kazandın'):name(S.total.indexOf(hi))+t(' wins',' kazandı')):tip>=0?name(tip)+' -10':t('Steady!','Sapasağlam!'),S.total.map((_,j)=>name(j)),S.rounds.map(r=>r.map(v=>v===Math.max(...r)?'<b class="w">+'+v+'</b>':(v>0?'+':'')+v)),S.total,{last:end});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
-    Rules.deal(S);S.told=0;fall=null;sel=null;tl.va=tl.vb=0;tl.a*=.4;tl.b*=.4;geo();build();for(const p of P){const c=p.j?T.chairs[chair(p.j)]:{x:0,z:14};Object.assign(p.i,{x:c.x*.9,y:.6,z:c.z*.9})}lay(.5);T.tick(2);save();words();await T.wait(.7)}}
+    await Link.deal(S,()=>Rules.deal(S));S.told=0;fall=null;sel=null;tl.va=tl.vb=0;tl.a*=.4;tl.b*=.4;geo();build();for(const p of P){const c=p.j?T.chairs[chair(p.j)]:{x:0,z:14};Object.assign(p.i,{x:c.x*.9,y:.6,z:c.z*.9})}lay(.5);T.tick(2);save();words();await T.wait(.7)}}
 function fresh(m){S=Rules.make(...MODES[m]);S.mode=m;go()}
 function people(){T.people=S&&S.p===2?[null,null,{who:1},null]:[null,{who:0},{who:1},{who:2}]}
 function go(){people();fall=null;sel=drag=null;hi=-1;P=[];tl={a:0,b:0,va:0,vb:0,th:0};geo();if(S.phase!=='end'){build();lay(.01);words()}T.laid=()=>{if(!S)return;geo();if(S.phase!=='end'){lay(.01);words()}};run()}
@@ -111,6 +112,7 @@ let trayG=0;T.more=st=>{const M=T.M;if(!G.g)return;if(trayG!==G.g){if(M.tray){G3
   if(!T.playing)return;const d=G.dial,[mx,mz]=load(),k=1.36/8.4,L=lim(),m=Math.hypot(mx,mz),c=Math.min(1,8.4/Math.max(m,.001));T.lv=T.lv==null?L:T.lv+(L-T.lv)*.12;if(Math.abs(L-T.lv)>.02)T.calm=0;else T.lv=L;const b=T.bx=T.bx||[0,0];const tx=mx*c,tz=mz*c;b[0]+=(tx-b[0])*.12;b[1]+=(tz-b[1])*.12;if(Math.hypot(tx-b[0],tz-b[1])>.03)T.calm=0;else{b[0]=tx;b[1]=tz}
   st.push().move(d.x,0,d.z).size(d.s);G3.draw(M.dial);const hot=Math.min(1,m/L);st.push().move(0,.315,0).size(T.lv*k,1,T.lv*k);G3.draw(M.hoop,hot>.85?0xff5a3a:hot>.6?0xffb030:0x58d080);st.pop();st.push().move(b[0]*k,.29,b[1]*k);G3.draw(M.ball);st.pop();st.pop()};
 </script>
+<script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

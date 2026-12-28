@@ -233,6 +233,7 @@ function back(){if(!ov.hidden){closeOv();return render()}if(!c)return;if(tab==='
 history.pushState(1,'');addEventListener('popstate',()=>{if(c||!ov.hidden){history.pushState(1,'');back()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')back()});
 addEventListener('resize',()=>{layout();render()});document.addEventListener('contextmenu',e=>e.preventDefault());
+window.__desk=()=>({TR,T,c,s,tab,btab,ov});
 layout();resume();render();
 if(LOADED.note)setTimeout(()=>toast(LOADED.note==='unreadable'?T('The old save could not be read. It was kept aside, untouched.','Eski kayıt okunamadı. Silinmedi, kenara ayrıldı.'):LOADED.note==='blocked'?T('This device will not let the game keep a save.','Bu cihaz oyunun kayıt tutmasına izin vermiyor.'):T('A save from another version was copied aside and carried on.','Başka sürümün kaydı yedeklendi, kaldığın yerden devam.')),300);
 })();

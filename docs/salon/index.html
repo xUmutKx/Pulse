@@ -199,5 +199,6 @@ Guide.kit({live:true,wait:2700,look:{bg:'#1b130df2',radius:16},first:()=>{let e0
   // come from a game: still at its table, the head turns to the shelves
   if(from){eye.x=1.7;eye.z=1.86;eye.yaw=-.2;eye.pitch=-.5;eye.h=1.12;sit=1;const b=box.find(b=>b.g[0]===from);setTimeout(()=>{sit=0;walk({x:.9,z:-1.9},0,-.03,null);if(b)go.look=[b.x*.4,1.5,b.z]},500)}else{eye.x=-.35;eye.z=3.7;eye.yaw=0;setTimeout(()=>walk({x:0,z:-1.5},0,0),700)}Kit.go();Kit.hud([]);setTimeout(()=>dim(0),60)};im.onload=ready;im.src='boxes.jpg'}
 </script>
+<script src="../_net.js"></script><script src="../_online.js"></script>
 </body>
 </html>

@@ -25,6 +25,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().ca
 </head>
 <body>
 <script src="../_g3.js"></script>
+<script src="../_pics.js"></script>
 <script src="../_table.js"></script>
 <script id="rules">
 /* Last Spoon, a shedding game of our own. Four jams of 22 cards each (1..8 twice, two naps, two stirs, two toasts), four mixed jars and four spills: 96 cards.
@@ -146,7 +147,7 @@ const Art={
     else if(k===8){x.fillStyle=b;x.beginPath();x.arc(w*.55,h*.66,80,0,TAU);x.fill();this.moon(x,w*.52,h*.67,54,'#ffe9a8');this.zed(x,w*.68,h*.6,13,'#fff');this.zed(x,w*.76,h*.53,9,'#fff')}
     else if(k===9){x.fillStyle=b;x.beginPath();x.arc(w*.55,h*.66,80,0,TAU);x.fill();x.fillStyle=a;x.beginPath();x.arc(w*.55,h*.66,66,0,TAU);x.fill();this.whirl(x,w*.55,h*.66,56,CREAM,.2);this.spoon(x,w*.55,h*.66,36,CREAM)}
     else{this.toast(x,w*.55,h*.66,84,'#a8642a',a);x.fillStyle=CREAM;x.beginPath();x.arc(w*.55,h*.68,33,0,TAU);x.fill();x.fillStyle=b;x.font='800 40px "Segoe UI",Roboto,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('+2',w*.55,h*.69)}},
-  icon(f){return'<i style="background:'+JAM[f][0]+';width:26px;height:26px" role="img" aria-label="'+JAM[f][2]+'"></i>'}};
+  icon(f){this.c=this.c||[];if(this.c[f])return this.c[f];const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=JAM[f][0];x.beginPath();x.roundRect(0,0,64,64,18);x.fill();this.fruit(x,f,32,32,21,'#fff',JAM[f][0]);return this.c[f]='<img width="30" height="30" alt="'+JAM[f][2]+'" src="'+(Pics.set('jam-'+f,c),Pics.of('jam-'+f))+'">'}};
 
 let S=null,IT=[],ask=null,named={},ready=false,spin=0;const RULE=()=>[t('Classic','Klasik'),t('All mixed','Hepsi serbest'),t('Sums','Toplam'),t('Two sides','Ters yüz'),t('Bend','Esnek')],GOAL=[150,300],SEAT8=[4,3,2,0,1,5,8],name=j=>Link.who(j)||(j===0?t('You','Sen'):(FOLK[SEAT8[j-1]]||CAST[SEAT8[j-1]]).name);
 /** How many play: chairs for four stand as in every game here, for others all round the far side. */
@@ -205,5 +206,6 @@ T.more=(st,dt)=>{if(!S||S.over||!T.playing)return;const m=mid(),k=stock(),x=(m.x
 </script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>
