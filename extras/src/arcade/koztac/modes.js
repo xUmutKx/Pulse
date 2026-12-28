@@ -1,8 +1,8 @@
 'use strict';
 /* The Ember Crown: other ways to play. The bottomless well, the tide, the hunt of the great ones, the fight of the day, and two at one table.
    Each has a party of its own, made for it; the tale is not touched. */
-const REC=(()=>{try{return JSON.parse(localStorage.getItem('koztac.rec')||'{}')}catch(e){return{}}})();
-const recSave=()=>{try{localStorage.setItem('koztac.rec',JSON.stringify(REC))}catch(e){}};
+const REC=(()=>{let w=null;try{w=localStorage.getItem('koztac.rec');const r=JSON.parse(w||'{}');return r&&typeof r==='object'?r:{}}catch(e){try{localStorage.setItem('koztac.rec.aside',w)}catch(e){}return{}}})();
+const recSave=()=>{REC.v=1;try{localStorage.setItem('koztac.rec',JSON.stringify(REC))}catch(e){}};
 const best=(k,n)=>{const w=n>(REC[k]||0);if(w){REC[k]=n;recSave()}return w};
 const dayNo=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 /** The great ones, in the order one meets them: board, level one stands before them at, how far in the tale. */
@@ -40,10 +40,15 @@ const LORDS=[['ogre','alpha'],['spider','alpha'],['mimic','ringer'],['yeti','gia
 /** A floor of the well out of its number and the seed of the run. */
 function floorOf(f,seed){const r=Gen.rng(seed+f*7919),ti=Math.min(5,(f-1)/4|0),lord=f%5===0,look=DEEP[ti][r()*DEEP[ti].length|0],l=FOES[ti].slice(),n=Math.min(8,3+(f%4)+(f>12?1:0)),u={};let left=lord?2:n;'abce'.split('').forEach(k=>{if(left<=0)return;const i=r()*l.length|0,m=Math.min(left,1+(r()*3|0));u[k]=[l.splice(i,1)[0],m];left-=m});if(lord)u.M=[LORDS[ti][r()*2|0],1];
   const b=Gen.make({w:12+(r()*3|0),h:8+(r()*3|0),look,seed:1+(r()*1e6|0),foes:u,goal:'kill',tier:ti,chest:1,loot:[]});if(b&&lord){b.boss='M';b.hp={M:R0.F[u.M[0]].boss?.8:1.7}}return b}
-function wellStart(){pickTeam(t('The Bottomless Well','Dipsiz Kuyu'),4,(ids,o)=>{const seed=Math.random()*1e6|0;sideLife(ids,2,{...o,seed});G.run={f:0,seed};floor()},{on:REC.team})}
-function floor(){REC.team=G.team;const f=++G.run.f,b=floorOf(f,G.run.seed);G.n=Math.min(30,2+f*1.25|0);if(!b)return floor();const p=G.party.map(id=>{const h=R0.hero(build(id)),w=G.run.hp&&G.run.hp[id];if(w!=null)h.hp=Math.max(1,Math.min(h.max,Math.round(h.max*w)));return h}),e=Kit.ease(G.n,p.length,level()-lvAt(G.n),G.diff),q=[1.45,1.35,1.2],deep=Math.max(0,f-24),S=R0.begin(b,p,{lv:G.diff,bag:{...G.bag},k:e.map((v,i)=>v*q[i]*(1+deep*.06))});
-  begin('well',{b,S,style:G.style,title:t('Floor ','Kat ')+f,goal:()=>t('Clear the floor','Katı temizle'),quit:()=>wellOver(f-1),end:(S,won)=>{if(!won)return wellOver(f-1);const hp={};for(const u of S.u)if(u.hero)hp[u.who]=Math.min(1,(u.down?0:u.hp/u.max)+(f%5===0?1:.45));G.run.hp=hp;G.bag={...S.bag};S.found.forEach(give);G.gold+=20+f*4;G.xp+=Math.round((Kit.XP[Math.min(12,level()+1)]-Kit.XP[level()]||400)*.62);if(f%3===0)G.bag.potion=(G.bag.potion||0)+1;leave();SND.win();boons(t('Floor ','Kat ')+f+t(' is clear',' temiz'),Gen.rng(G.run.seed+f*31+7),floor)}})}
-function wellOver(f){const w=best('well',f);runEnd(t('The Well','Kuyu'),t('You came down '+f+' floors.',f+' kat indin.'),w&&f>0,wellStart)}
+/** The run that was left in the middle, if there is one. */
+const keptRun=()=>{try{const r=JSON.parse(localStorage.getItem('koztac.run')||'null');return r&&r.v===1&&r.G&&r.G.run?r.G:null}catch(e){return null}};
+const dropRun=()=>{try{localStorage.removeItem('koztac.run')}catch(e){}};
+function wellStart(){const k=keptRun();if(!k)return wellNew();panel('<div class="card pap"><h2>'+t('The Bottomless Well','Dipsiz Kuyu')+'</h2><p>'+t('Floor ','Kat ')+(k.run.f+(k.run.gift?0:1))+'</p><div class="basics">'+k.party.map(id=>'<i class="mug" style="background-image:url('+face(id)+')"></i>').join('')+'</div><div class="row"><button class="btn" data-k="b">'+t('Back','Geri')+'</button><button class="btn" data-k="n">'+t('New','Yeni')+'</button><button class="btn go" data-k="g">'+t('Go on','Devam')+'</button></div></div>',{b:title,n:wellNew,g:()=>{G=k;G.run.gift?wellGift():floor()}})}
+const wellGift=()=>{G.run.gift=1;runSave();const f=G.run.f;boons(t('Floor ','Kat ')+f+t(' is clear',' temiz'),Gen.rng(G.run.seed+f*31+7),()=>{G.run.gift=0;runSave();floor()})};
+function wellNew(){pickTeam(t('The Bottomless Well','Dipsiz Kuyu'),4,(ids,o)=>{const seed=Math.random()*1e6|0;sideLife(ids,2,{...o,seed});G.run={f:0,seed,keep:1};runSave();floor()},{on:REC.team})}
+function floor(){REC.team=G.team;const f=G.run.f+1,b=floorOf(f,G.run.seed);G.n=Math.min(30,2+f*1.25|0);if(!b){G.run.seed++;return floor()}const p=G.party.map(id=>{const h=R0.hero(build(id)),w=G.run.hp&&G.run.hp[id];if(w!=null)h.hp=Math.max(1,Math.min(h.max,Math.round(h.max*w)));return h}),e=Kit.ease(G.n,p.length,level()-lvAt(G.n),G.diff),q=[1.45,1.35,1.2],deep=Math.max(0,f-24),S=R0.begin(b,p,{lv:G.diff,bag:{...G.bag},k:e.map((v,i)=>v*q[i]*(1+deep*.06))});
+  begin('well',{b,S,style:G.style,title:t('Floor ','Kat ')+f,goal:()=>t('Clear the floor','Katı temizle'),quit:()=>wellOver(f-1),end:(S,won)=>{if(!won)return wellOver(f-1);G.run.f=f;const hp={};for(const u of S.u)if(u.hero)hp[u.who]=Math.min(1,(u.down?0:u.hp/u.max)+(f%5===0?1:.45));G.run.hp=hp;G.bag={...S.bag};S.found.forEach(give);G.gold+=20+f*4;G.xp+=Math.round((Kit.XP[Math.min(12,level()+1)]-Kit.XP[level()]||400)*.62);if(f%3===0)G.bag.potion=(G.bag.potion||0)+1;leave();SND.win();wellGift()}})}
+function wellOver(f){dropRun();const w=best('well',f);runEnd(t('The Well','Kuyu'),t('You came down '+f+' floors.',f+' kat indin.'),w&&f>0,wellStart)}
 
 // ---------------------------------------------------------------- the tide: live, on one field
 function tideStart(){pickTeam(t('The Tide','Akın'),4,(ids,o)=>{sideLife(ids,3,{...o,bag:{potion:4}});REC.team=ids;const look=pick(['arena','fort','ash','snow','forest','wall']),M=['##....EE....##','#............#','...G......G...','E............E','.....1234.....','E............E','...G......G...','#............#','##....EE....##'];

@@ -55,7 +55,7 @@ function face(k){if(k==='sen'&&!(G&&G.me))k='defne';if(FACES[k])return FACES[k];
 function faceOne(){const k=faceQ.shift();if(!FACES[k]){if(k==='sen'&&!(G&&G.me))return;paintFace(k)}for(const e of document.querySelectorAll('[style*="#f_'+k+'_"]'))e.style.backgroundImage='url('+FACES[k]+')'}
 function paintFace(k){const g=Mini.mesh(k),S=112,d=Mini.M[k];const man=Mini.body(k)===2,big=!man,hy=man?g.h*(/helm:'hat'|W.staff|w:'staff'|fork|spear|halberd|great|horns/.test(String(d))?.80:.90):g.h*.62;
   let head=null;if(man&&Mini.heads[k])head=Mini.heads[k];const y=head?head[1]:hy,x=head?head[0]:0,r=head?head[2]:man?g.h*.17:Math.max(g.h*.5,g.r*.62),z=6*r+1,save0=[G3.w,G3.h];
-  const c={x:x+z*.36,y:y+r*.35,z:(head?head[3]:0)+z*.93,yaw:.37,pitch:-.05,fov:.36,near:.1};void save0;G3.begin(c,{sun:[.6,.7,.8],sunC:0xffe4c0,power:2.5,sky:[0x4a3624,0x6a4a2c,0x1c120a],amb:[0xa0a8c8,0x6a4c36],ambK:1.15,fog:[0x201008,.0001],far:60,shade:3,at:[0,.5,0],time:0,lights:[[-1.5,y+.6,-1,5,0xff8a40,1.6]]});G3.put(g,0,0,0);G3.end({tilt:[.5,1,1,0],dark:.35,bloom:.4});
+  const c={x:x+z*.36,y:y+r*.35,z:(head?head[3]:0)+z*.93,yaw:.37,pitch:-.05,fov:.36,near:.1};void save0;G3.begin(c,{sun:[.6,.7,.8],sunC:0xffe4c0,power:2.5,sky:[0x1c4a9a,0x3a80b8,0x0c1c50],amb:[0xa0a8c8,0x6a4c36],ambK:1.15,fog:[0x201008,.0001],far:60,shade:3,at:[0,.5,0],time:0,lights:[[-1.5,y+.6,-1,5,0xff8a40,1.6]]});G3.put(g,0,0,0);G3.end({tilt:[.5,1,1,0],dark:.35,bloom:.4});
   const q=document.createElement('canvas');q.width=q.height=S;const as=innerWidth/innerHeight,fv=c.fov*(as<1?1.18:1),px=r*1.25/(Math.tan(fv/2)*z)*G3.h/2,X2=q.getContext('2d');X2.drawImage(cv,G3.w/2-px,G3.h/2-px,px*2,px*2,0,0,S,S);void big;return FACES[k]=q.toDataURL('image/jpeg',.86)}
 
 // ---------------------------------------------------------------- the eye over the shoulder
@@ -84,7 +84,7 @@ function around(look,w,h){const key=look+w+'x'+h;if(AROUND[key])return AROUND[ke
 // ---------------------------------------------------------------- a place on foot
 let Z=null;const BLOCK='#TPRt~LOBG';
 const ZS=1.26;// how large folk are beside a square
-function enterZone(i,at){const d=ZONES[i];Z={i,d,...mapOf(d),kind:'zone'};openZone(at||[d.at[0]+.5,d.at[1]+.5]);if(!G.flags['z'+i]){G.flags['z'+i]=1;save()}say(L(d.n),2.4)}
+function enterZone(i,at){const d=ZONES[i];Z={i,d,...mapOf(d),kind:'zone'};openZone(at||[d.at[0]+.5,d.at[1]+.5]);G.flags['z'+i]=1;for(const e of Z.ents)if(e.chest&&G.flags['c'+i+e.l]===1&&!G.flags['c'+i+e.l+'g']){G.flags['c'+i+e.l+'g']=1;e.loot.forEach(give)}save();say(L(d.n),2.4)}
 /** Reads a drawn place: the ground, what stands in the way, and who is in it. */
 function mapOf(d){const m=d.m,h=m.length,w=m[0].length,c=[],ents=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){let k=m[y][x];const e=d.e[k];if(e){ents.push({...e,l:k,x:x-w/2+.5,z:y-h/2+.5,f:e.f||0,f0:e.f||0});k='.'}c.push(k)}
   for(const e of ents)if(e.near)ents.push({k:e.near,x:e.x-(e.near==='forge1'?.2:0),z:e.z-(e.near==='stall'?-1.0:1.5),f:0,b:e.near==='hearth'?[.9,.9]:e.near==='sledge'?[.8,.9]:[.8,.55],deco:1});return{w,h,c,ents}}
@@ -104,7 +104,7 @@ function useIt(){if(A){useHand();return}const e=Z&&nearest();if(!e||Z.talk)retur
   const back=()=>{if(!Z)return;Z.talk=null;sh.cut=null;zoneHud()};
   if(e.guest)return guest(e.guest,back);
   if(e.chest)return openChest(e,back);
-  const id=e.s2&&cond(e.s2[0])?e.s2[1]:e.s;if(e.one)G.flags['s_'+e.s]=1;scene(SC[id],f=>{if(!f)return back();if(f.smith)return smithUI(back);if(f.shop)return shop(back);if(f.fight){const at=[Z.me.x+Z.w/2,Z.me.z+Z.h/2],i=Z.i;Z.talk=null;sh.cut=null;sideFight(f.fight,()=>enterZone(i,at))}})}
+  const id=e.s2&&cond(e.s2[0])?e.s2[1]:e.s;scene(SC[id],f=>{if(e.one)G.flags['s_'+e.s]=1;save();if(!f)return back();if(f.smith)return smithUI(back);if(f.shop)return shop(back);if(f.fight){const at=[Z.me.x+Z.w/2,Z.me.z+Z.h/2],i=Z.i;Z.talk=null;sh.cut=null;sideFight(f.fight,()=>enterZone(i,at))}})}
 function openChest(e,back){const id='c'+Z.i+e.l;scene({a:{l:[['',e.chest>13?'A strong lock, and scratches from someone who gave up.':'A small lock that has seen better hands.',e.chest>13?'Sağlam bir kilit, üstünde pes etmiş birinin çizikleri.':'Daha iyi eller görmüş küçük bir kilit.']],o:[['Pick it.','Maymuncukla aç.',{ck:['dex',e.chest],to:'ok',no:'no'}],['Break it.','Kır.',{ck:['str',e.chest+1],to:'ok',no:'no'}],['Leave it.','Bırak.',{}]]},ok:{fx:{xp:20,gold:e.g||20,flag:{[id]:1}},to:'l'},l:{l:[['','It opens with a sound like a sigh.','İç çeker gibi bir sesle açılıyor.']]},no:{l:[['','Something in it snaps. Half of what was inside is still good.','İçinde bir şey kırılıyor. İçindekilerin yarısı hâlâ sağlam.']],fx:{flag:{[id]:2},gold:(e.g||20)>>1}}},()=>{if(G.flags[id]===1&&!G.flags[id+'g']){G.flags[id+'g']=1;e.loot.forEach(g=>{give(g);toast('+ '+gname(g),'y')});SND.chest();save()}back()})}
 
 // ---------------------------------------------------------------- the camp
@@ -112,7 +112,7 @@ const LOOKC=()=>CAMPS[chapter(Math.min(G.n,ROAD.length-1))];
 function enterCamp(){freshHeroes();const look=LOOKC(),w=16,h=11,e={},m=CAMPMAP.map(r=>/snow|ash/.test(look)?r.replace(/T/g,'R'):r);Z={i:'camp',kind:'camp',d:{n:['Camp','Kamp'],look,at:[8,8],e,big:2.3},w,h,c:m.join('').split(''),ents:[]};
   Z.ents.push({k:'campfire',x:0,z:0,f:0,b:[.5,.5],fire:1,deco:1});for(const[x,z,f]of[[-5,-2.6,1.1],[5,-2.6,-1.1],[-5.2,2.4,1.9]])Z.ents.push({k:'tent',x,z,f,b:[1.1,1.1],deco:1});
   const ld=G.me&&G.party.includes('sen')?'sen':G.party[0],l=roster().filter(id=>id!==ld);l.forEach((id,i)=>{const n=l.length,ring=n>9&&i%2?1:0,a=PI/2+.55+(i+.5)/n*(TAU-1.1),r=2.15+ring*1.25;Z.ents.push({guest:id,k:id,x:Math.cos(a)*r,z:Math.sin(a)*r,f:Math.atan2(-Math.cos(a),-Math.sin(a)),sit:id!=='ors'&&id!=='duman'&&(i*7)%3!==0})});for(const e of Z.ents)e.f0=e.f;
-  openZone([8,9]);sh.yaw=0;Z.me.f=PI;say(t('Camp','Kamp'),1.6)}
+  openZone([8,9]);save();sh.yaw=0;Z.me.f=PI;say(t('Camp','Kamp'),1.6)}
 /** A friend by the fire. */
 function guest(id,back){const T=TALKS[id],b=bondOf(id),fl=k=>'t_'+id+k,q='q_'+id,o=[];const menu=()=>{speaker=id;const l=[];
     if(T){if(!flag(fl('hi')))l.push(['hi',t('Sit down next to them.','Yanına otur.')]);else if(b>=50&&!flag(q+'won'))l.push(['b',t('"Something is on your mind."','"Aklında bir şey var."')]);else if(flag(q+'won')&&!flag(fl('w')))l.push(['w',t('"How are you, after that?"','"Ondan sonra nasılsın?"')]);else if(b>=85&&!flag(fl('c')))l.push(['c',t('Watch the fire together.','Ateşi birlikte seyret.')])}
@@ -120,7 +120,7 @@ function guest(id,back){const T=TALKS[id],b=bondOf(id),fl=k=>'t_'+id+k,q='q_'+id
     panel('<div id="talk" class="pap"><div class="hd"><i style="background-image:url('+face(id)+')"></i><b>'+L(NAMES[id])+'<small>'+L(Kit.CLS[clsOf(id)].n)+'</small></b>'+hearts(b)+'</div><div class="opts">'+l.map(([k,s])=>'<button class="opt" data-k="o" data-v="'+k+'"><span>'+s+'</span></button>').join('')+'</div></div>',{o:k=>{
       if(k==='x')return done();if(k==='page')return partyUI(()=>{Z.talk=Z.ents.find(e=>e.guest===id)||Z.talk;top0.hidden=true;menu()},id);if(k==='gift'){if(G.gold<30)return toast(t('Not enough gold','Altın yetmiyor'),'b');G.gold-=30;G.flags['g_'+id+G.n]=1;SND.heal();bond(id,8);save();return menu()}
       if(k==='party'){const i=G.party.indexOf(id);if(i>=0){if(G.party.length>1)G.party.splice(i,1)}else if(G.party.length<4)G.party.push(id);else{toast(t('Four walk together at most','En çok dört kişi yürür'),'b');return menu()}save();return done()}
-      if(k!=='b')G.flags[fl(k)]=1;if(k==='w')bond(id,10);if(k==='c'&&!hero(id).ps.includes('bond')){hero(id).ps.push('bond');toast(svg('heart','blood')+L(R0.PS.bond.n)+': '+L(R0.PS.bond.d),'y')}save();const S0=k==='hi'?{...T,a:T.hi}:k==='b'?{...T,a:T.b,bb:T.bb}:{a:T[k]};scene(S0,f=>{if(f&&f.fight){Z.talk=null;sh.cut=null;if(!G.party.includes(id)){if(G.party.length>3)G.party.pop();G.party.push(id)}return sideFight(f.fight,()=>enterCamp())}if(k==='hi'&&!hero(id).bond)hero(id).bond=28;menu()})}},true)};const done=()=>{speaker=null;shut();back()};void o;menu()}
+      if(k==='w'&&!G.flags[fl(k)])bond(id,10);if(k==='c'&&!hero(id).ps.includes('bond')){hero(id).ps.push('bond');toast(svg('heart','blood')+L(R0.PS.bond.n)+': '+L(R0.PS.bond.d),'y')}save();const S0=k==='hi'?{...T,a:T.hi}:k==='b'?{...T,a:T.b,bb:T.bb}:{a:T[k]};scene(S0,f=>{if(k!=='b')G.flags[fl(k)]=1;save();if(f&&f.fight){Z.talk=null;sh.cut=null;if(!G.party.includes(id)){if(G.party.length>3)G.party.pop();G.party.push(id)}return sideFight(f.fight,()=>enterCamp())}if(k==='hi'&&!hero(id).bond)hero(id).bond=28;menu()})}},true)};const done=()=>{speaker=null;shut();back()};void o;menu()}
 const hearts=b=>'<span class="hearts" title="'+b+'">'+[20,40,60,80,100].map(v=>svg('heart','blood').replace('ic"','ic'+(b>=v-10?' on':'')+'"')).join('')+'</span>';
 
 // ---------------------------------------------------------------- hands: a stick on the left, the eye on the right
@@ -146,7 +146,7 @@ const warmQ=[];
 const warm=ks=>{for(const k of ks)for(const[a,n]of[['walk',6]])for(let i=0;i<n;i++)warmQ.push([k,a,i])};
 function warmOne(){while(warmQ.length){const q=warmQ.shift();if(!Mini.ready(...q)){Mini.pose(...q);return}}}
 
-function stepZone(dt){const me=Z.me;for(const e of Z.ents)if(!e.b&&!e.sit&&e.k&&!e.deco){const dx=me.x-e.x,dz=me.z-e.z,n=Math.hypot(dx,dz)<2.6||Z.talk===e,w=n?Math.atan2(dx,dz):e.f0;e.f+=turn(w-e.f)*Math.min(1,dt*5)}
+function stepZone(dt){const me=Z.me;if(!Z.talk&&(Z.keep=(Z.keep||0)+dt)>12){Z.keep=0;save()}for(const e of Z.ents)if(!e.b&&!e.sit&&e.k&&!e.deco){const dx=me.x-e.x,dz=me.z-e.z,n=Math.hypot(dx,dz)<2.6||Z.talk===e,w=n?Math.atan2(dx,dz):e.f0;e.f+=turn(w-e.f)*Math.min(1,dt*5)}
   if(Z.talk||!veil.hidden){moving(me,0,dt);for(const q of Z.mates)moving(q,0,dt);return}
   const[wx0,wz0,m]=wish(),sp=3.5*m;let vx=wx0*sp*dt,vz=wz0*sp*dt;if(m>0){const w=Math.atan2(wx0,wz0);me.f+=turn(w-me.f)*Math.min(1,dt*12);const ox=me.x,oz=me.z;if(freeZ(me.x+vx,me.z+vz)){me.x+=vx;me.z+=vz}else if(freeZ(me.x+vx,me.z))me.x+=vx;else if(freeZ(me.x,me.z+vz))me.z+=vz;moving(me,Math.hypot(me.x-ox,me.z-oz)/dt/3.5*1.0,dt);
       if(!(sh.free>0))sh.yaw+=turn(Math.atan2(-wx0,-wz0)-sh.yaw)*Math.min(1,dt*(Math.abs(turn(Math.atan2(-wx0,-wz0)-sh.yaw))>2.2?0:.9))}else moving(me,0,dt);sh.free=Math.max(0,(sh.free||0)-dt);
@@ -182,5 +182,5 @@ function bubble(s,x,y){const max=Math.min(innerWidth-24,300);X.font='600 '+13*DP
 let stage=null;// {k, f, at:[cx,cy], h}
 function drawStage(dt){const s=stage,tall=innerHeight>innerWidth;s.f=(s.f||.3)+(s.spin||0);s.spin=(s.spin||0)*.92;const k=s.k,g=s.an?figure(k,s):Mini.mesh(k);if(s.an){s.an.t+=dt;if(s.an.t>s.an.d)s.an=null}const c={x:0,y:1,z:5,yaw:0,pitch:-.08,fov:.6,near:.2};Object.assign(cam,c);
   const as=innerWidth/innerHeight,fv=c.fov*(as<1?1.18:1),ty=Math.tan(fv/2),tx=ty*as,D=5,cx=tall?0:-.64,cy=tall?.47:-.16,hf=tall?.185:.56,H=Math.max(1,Math.min(g.h,1.9)),sc=hf*2*ty*D/H/1.12,x=cx*tx*D,y=1+cy*ty*D-sc*H*.5;
-  G3.begin(cam,{sun:[.5,.8,.7],sunC:0xffe0b8,power:2.3,sky:[0x1c120c,0x3a2414,0x120a06],amb:[0x98a0c4,0x5a3c28],ambK:1.1,fog:[0x140c08,.0005],far:60,shade:4,at:[x,y,0],time:clockT,lights:[[x-2,y+1.5,-1.4,6,0xff7a30,2.2],[x+2.2,y+.8,1.6,5,0xffc880,.8]]});
-  const st=Mini.stand();G3.put(st[0],x,y,0,0,sc*1.15,0xe0b050,.1);G3.put(st[1],x,y,0,0,sc*1.15);G3.put(g,x,y+.07*sc,0,s.f+Math.sin(clockT*.5)*.12,sc);if(Math.random()<dt*5)Bits.add(x+any(-1,1)*sc*.6,y,any(-.4,.4),{c:0xffa040,v:.15,vy:.6,g:-.5,s:.014,l:2,f:1});Bits.step(dt);Bits.draw();G3.end({tilt:[.5,1,1,0],dark:.9,bloom:1});X.clearRect(0,0,fx.width,fx.height)}
+  G3.begin(cam,{sun:[.5,.8,.7],sunC:0xffe0b8,power:2.3,sky:[0x0a1440,0x1c4a96,0x081030],amb:[0x98a0c4,0x5a3c28],ambK:1.1,fog:[0x140c08,.0005],far:60,shade:4,at:[x,y,0],time:clockT,lights:[[x-2,y+1.5,-1.4,6,0xff7a30,2.2],[x+2.2,y+.8,1.6,5,0xffc880,.8]]});
+  const st=Mini.stand();G3.put(st[0],x,y,0,0,sc*1.15,0x2aa4ae,.1);G3.put(st[1],x,y,0,0,sc*1.15);G3.put(g,x,y+.07*sc,0,s.f+Math.sin(clockT*.5)*.12,sc);if(Math.random()<dt*5)Bits.add(x+any(-1,1)*sc*.6,y,any(-.4,.4),{c:0xffa040,v:.15,vy:.6,g:-.5,s:.014,l:2,f:1});Bits.step(dt);Bits.draw();G3.end({tilt:[.5,1,1,0],dark:.9,bloom:1});X.clearRect(0,0,fx.width,fx.height)}
