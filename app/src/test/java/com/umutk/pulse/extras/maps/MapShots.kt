@@ -55,6 +55,19 @@ class MapShots {
         rule.onAllNodesWithText("Başlat").onFirst().performClick(); go(); assertEquals(true, MapShot.hold.on); shot("yatay-3-yolda") }
     @Test fun landWalkBack() { way(MapShot.walk(), "foot"); open(); drag(90f, 140f, 120f); drag(90f, 345f, -80f); rule.onAllNodesWithText("Başlat").onFirst().performClick(); go(); assertEquals(true, MapShot.hold.on) }
     @Test fun landRide() { way(MapShot.ride(), "transit"); open(); shot("yatay-4-toplu-tasima") }
+    private fun side(x: Float, y: Float, by: Float) { rule.onAllNodes(isRoot()).onFirst().performTouchInput { val d = density; down(Offset(x * d, y * d)); repeat(12) { moveBy(Offset(by * d / 12, 0f)); advanceEventTime(16) }; up() }; go() }
+    private fun gone(what: String) { assertEquals(what, 0, MapDock.side); assertEquals(what, true, MapDock.wide) }
+    private fun back(what: String) { assertEquals(what, true, MapDock.side > 300) }
+    @Test fun landSlide() { way(MapShot.walk(), "foot"); open(); back("open"); side(90f, 140f, -160f); gone("name"); shot("yatay-10-panel-kenarda")
+        tap(10f, 336f); back("tab tapped"); shot("yatay-11-panel-geri")
+        side(110f, 210f, -160f); gone("ways"); side(8f, 336f, 120f); back("tab pulled")
+        side(90f, 140f, -20f); back("short pull"); tap(343f, 336f); gone("tab shuts"); tap(10f, 336f); back("again")
+        drag(90f, 140f, 120f); side(90f, 345f, -160f); gone("lowered"); tap(10f, 336f); back("lowered back")
+        rule.onAllNodesWithText("Başlat").onFirst().performClick(); go(); assertEquals(true, MapShot.hold.on); side(60f, 345f, -160f); gone("on the way"); shot("yatay-12-yolda-kenarda") }
+    @Test fun landSearchSlide() { open(); side(200f, 35f, -160f); gone("search"); shot("yatay-13-arama-kenarda"); tap(10f, 336f); back("search back") }
+    @Test fun landScroll() { way(MapShot.walk(9), "foot"); open(); drag(90f, 280f, -170f); shot("yatay-14-liste-kaydi"); back("still there"); drag(90f, 220f, 110f); drag(90f, 220f, 110f); drag(90f, 220f, 110f); shot("yatay-15-liste-basta") }
+    @Test fun landRideSlide() { way(MapShot.ride(), "transit"); open(); drag(90f, 280f, -120f); shot("yatay-16-toplu-kaydi"); side(90f, 280f, -160f); gone("ride") }
+    @Test fun landLayersShut() { MapShot.panel = "layers"; open(); assertEquals(1, rule.onAllNodesWithText("Harita").fetchSemanticsNodes().size); side(300f, 30f, -160f); assertEquals(0, rule.onAllNodesWithText("Harita").fetchSemanticsNodes().size) }
     @Test fun landPlace() { MapShot.hold.place = MapShot.walk().first; open(); shot("yatay-5-yer") }
     @Test fun landSearch() { open(); shot("yatay-6-arama")
         // the tools and the little person stand at the right
