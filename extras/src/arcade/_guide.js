@@ -43,6 +43,8 @@ const Guide=(()=>{const TR=(navigator.language||'').toLowerCase().startsWith('tr
     /** Where a thing in the room stands on the page: a point [x,y,z] with a radius in metres, or a card or tile of the table (or several). */
     at(p,r=.5){const q=G3.spot(...p),e=q&&G3.spot(p[0]+Math.cos(G3.cam.yaw||0)*r,p[1],p[2]-Math.sin(G3.cam.yaw||0)*r);if(!e)return null;const d=Math.max(12,Math.hypot(e[0]-q[0],e[1]-q[1]));return{x:q[0]-d,y:q[1]-d,w:2*d,h:2*d}},
     item(l){return(Array.isArray(l)?l:[l]).filter(i=>i&&!i.hide).map(i=>{const[a,b]=i.kind==='card'||!T.theme.tile?[T.cards.w,T.cards.h]:[T.theme.tile.w||2,T.theme.tile.h||2.7],m=T.mat(i).m;G3.st.pop();const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const x=u*a/2,z=v*b/2;return G3.spot(m[0]*x+m[2]*z+m[3],m[4]*x+m[6]*z+m[7],m[8]*x+m[10]*z+m[11])}).filter(Boolean);if(P.length<4)return null;const X=P.map(q=>q[0]),Y=P.map(q=>q[1]),x=Math.max(2,Math.min(...X)),y=Math.max(2,Math.min(...Y));return{x,y,w:Math.min(innerWidth-2,Math.max(...X))-x,h:Math.min(innerHeight-2,Math.max(...Y))-y}}).filter(b=>b&&b.w>6&&b.h>6)},
+    /** The box round points of the room, or null. */
+    area(l,p=0){const q=l.map(v=>G3.spot(...v)).filter(Boolean);if(!q.length)return null;const x=Math.min(...q.map(v=>v[0]))-p,y=Math.min(...q.map(v=>v[1]))-p;return{x,y,w:Math.max(...q.map(v=>v[0]))+p-x,h:Math.max(...q.map(v=>v[1]))+p-y}},
     tag:k=>()=>T.tags[k]&&T.tags[k].e,num:n=>'#hud .s:nth-child('+n+')',
     stop(){G.running=false;if(on&&on.end)on.end('out')},place:()=>place(1),
     /** For a game of the kit. [o.first](mode) gives its steps, [o.look] over the colours of the kit; they run at the first game, and again from the pause and the title page. */
