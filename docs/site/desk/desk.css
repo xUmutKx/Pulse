@@ -134,3 +134,5 @@ table.tm{border-collapse:collapse;width:100%;font-size:12px}.tm td,.tm th{paddin
 /* a phone keeps its icons in reach of the thumb */
 @media(max-width:700px){#desk{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);grid-template-rows:none!important;grid-auto-rows:94px;align-content:end;padding-bottom:14px}}
 @media(max-height:520px){#desk{grid-auto-flow:column}}
+/* a phone on its side, a small tablet: no weather, the search box is a button, so the tasks do not run into the tray */
+@media(min-width:701px) and (max-width:1000px){#bar .wxb{display:none}#bar .bl{flex:0 0 auto}#bar .bm{flex:1 1 0;justify-content:center;overflow:hidden}#bar .br{flex:none}#bar .sbx{width:40px;padding:0;justify-content:center;gap:0;overflow:hidden;font-size:0}#bar .bm .tk{flex:0 1 auto;min-width:26px}}
