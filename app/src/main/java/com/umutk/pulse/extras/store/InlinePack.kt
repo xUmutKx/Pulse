@@ -154,8 +154,8 @@ object HdWalls {
             "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1534481L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "415b0f31b17198638ee3df3837a4015e35e86030a899446a219a4e8efb9094e6", null, null, null, null, "GPL-3.0-only", null, null, "Boxshelf web shelf", "Boxshelf web rafı", 121L, "2026-12-25T00:00:00Z")
             // VoxelCraft (the block world of the games): not in the APK, downloaded by itself the first time it is played and whenever this version is newer; built by scripts/voxelpack.py
-            "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 26083424L, "1.4.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
-                "d421ae2476ddf265a452a49804025247f282ef3463d630f51761351714a6ccf6", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 143L, "2026-12-28T00:00:00Z")
+            "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 26084182L, "1.4.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
+                "482ddd14b3ba4223331cf9ad7a8d8575896171d5b3cf3b20b15ad095c185b2cc", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 143L, "2026-12-28T00:00:00Z")
             // our own card and tile games (101 Okey, Batak, Pişti...): a small pack of their own, so they are there at once; built by scripts/arcadepack.py --tables
             "tables" -> return ExtraModule(id, "Table games", "Masa oyunları", "veri", "oyun", 4651419L, "1.5.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "467d1085f088ad91c3bb5c6f0805dfbb61c751721fb5eb9921a597ae9eb2a954", null, null, null, null, "LicenseRef-Pulse", null, null, "Table games", "Masa oyunları", 121L, "2026-12-28T00:00:00Z")
