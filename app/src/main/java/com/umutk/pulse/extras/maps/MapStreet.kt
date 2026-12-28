@@ -62,26 +62,31 @@ object MapStreet {
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
 
-    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch goes on to the next picture of the street (game, Google, Mapillary), shown in its corner, and brought back to its button nothing opens. */
+    /** The little person on the map's buttons: a finger takes it along at once and it lands on the street where it is let go; a mere touch asks which picture of the street it opens (Google, the game, and Mapillary when it is switched on; the one in use stands in its corner), and brought back to its button nothing opens. */
     @Composable
     fun Person(glass: Color, shape: androidx.compose.ui.graphics.Shape, ink: Color, map: org.maplibre.android.maps.MapLibreMap?, drop: (Pair<Double, Double>) -> Unit) {
         val root = remember { arrayOf(Offset.Zero) }; val m by androidx.compose.runtime.rememberUpdatedState(map); val put by androidx.compose.runtime.rememberUpdatedState(drop)
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val hop = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = androidx.compose.runtime.rememberCoroutineScope()
         val away by remember { androidx.compose.runtime.derivedStateOf { held != null } }
-        val sp = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) } }; var src by remember(away) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
+        val c0 = androidx.compose.ui.platform.LocalContext.current; val src = StreetPick.shown(c0); var asks by remember { mutableStateOf(false) }
+        // back from the street, where another source may have been picked
+        val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(life) { val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) StreetPick.look(c0) }; life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) } }
         Box(Modifier.size(46.dp).onGloballyPositioned { root[0] = it.positionInRoot() }.clip(shape).background(glass)
             .pointerInput(Unit) { awaitEachGesture {
-                val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false
-                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break; at = c.position; if (!c.pressed) { c.consume(); up = true; break }
+                val first = awaitFirstDown(); first.consume(); val slop = 5.dp.toPx(); var at = first.position; var taken = false; var up = false; var far = 0f
+                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break; at = c.position; far = maxOf(far, (at - first.position).getDistance()); if (!c.pressed) { c.consume(); up = true; break }
                     if (!taken && (at - first.position).getDistance() > slop) { taken = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); m?.let { q -> cover(q, true) } }
                     if (taken) held = root[0] + at; c.consume() }
                 held = null; if (taken) m?.let { q -> cover(q, false)
                     val home = at.x > -size.width * .5f && at.x < size.width * 1.5f && at.y > -size.height * .5f && at.y < size.height * 1.5f
                     if (up && !home) { val f = root[0] + at - base; val l = q.projection.fromScreenLocation(android.graphics.PointF(f.x, f.y)); put(l.latitude to l.longitude) } }
-                else if (up) { src = when (sp.getString("street_view", "google")) { "google" -> "game"; "game" -> "mapillary"; else -> "google" }; sp.edit().putString("street_view", src).apply(); scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationX = -4.dp.toPx(); translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+                // (a finger that trembled a little on the button meant to touch it, not to take the person along)
+                if (up && (!taken || far < 16.dp.toPx())) { asks = true; scope.launch { hop.animateTo(1f, androidx.compose.animation.core.tween(130)); hop.animateTo(0f, androidx.compose.animation.core.spring(.45f, 500f)) } } } }, contentAlignment = Alignment.Center) { if (away) PIcon("close", ink, 19.dp) else Box(Modifier.graphicsLayer { translationX = -4.dp.toPx(); translationY = -hop.value * 9.dp.toPx() }) { Figure(30.dp) }
+            if (asks) StreetPick.Menu(src, ink, shape, { StreetPick.set(c0, it); asks = false }) { asks = false }
             // which street view it opens: Google's, our own streets as a game, or Mapillary
             if (!away) { val dark = ink.luminance() > .5f; val face = if (dark) Color.Black else Color.White
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(17.dp).background(face, androidx.compose.foundation.shape.CircleShape).border(1.dp, ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { MapGlyph(if (src == "google" || src == "game") src else "road", ink, 11.dp) } } }
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(17.dp).background(face, androidx.compose.foundation.shape.CircleShape).border(1.dp, ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { MapGlyph(StreetPick.glyph(src), ink, 11.dp) } } }
     }
     /** Where the map starts on the screen. */
     private var base = Offset.Zero
@@ -168,28 +173,39 @@ object MapStreet {
     }
 
     /** The panorama's page can say two things: the street it stands in, and that its picture is there. */
-    private class Teller(val on: (String) -> Unit, val there: () -> Unit) {
+    /** Where a Google Maps address stands and which way it looks (north when it does not say): "@41.03,28.98,3a,75y,120h", or "cbll=" and "cbp=". */
+    private fun placeOf(u: String): Spot? = runCatching { val t = android.net.Uri.decode(u)
+        Regex("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+),\\d+a(?:,[\\d.]+y)?(?:,(-?[\\d.]+)h)?").find(t)?.let { m -> Spot(m.groupValues[1].toDouble(), m.groupValues[2].toDouble(), (m.groupValues[3].toFloatOrNull() ?: 0f).toInt()) }
+            ?: Regex("cbll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)").find(t)?.let { m -> Spot(m.groupValues[1].toDouble(), m.groupValues[2].toDouble(), Regex("cbp=[\\d.]*,(-?[\\d.]+)").find(t)?.groupValues?.get(1)?.toFloatOrNull()?.toInt() ?: 0) } }.getOrNull()
+
+    private class Teller(val on: (String) -> Unit, val there: () -> Unit, val at: (String) -> Unit) {
+        @android.webkit.JavascriptInterface fun place(u: String?) = at(u.orEmpty().take(600))
         @android.webkit.JavascriptInterface fun road(t: String?) = on(t.orEmpty().take(80))
         @android.webkit.JavascriptInterface fun ready() = there()
     }
     private const val BARE = "(function(){if(top===self)return;setInterval(function(){if(!document.getElementById('pgs')&&document.head){var s=document.createElement('style');s.id='pgs';" +
         "s.textContent='.gm-iv-address{opacity:0!important;pointer-events:none!important}.gm-bundled-control,.gm-compass,.gm-iv-back,.gm-fullscreen-control,.gm-style-cc button{display:none!important}';document.head.appendChild(s)}" +
         "var a=document.querySelector('.gm-iv-address');if(a&&!window.__k&&innerHeight>50&&document.querySelector('canvas')){window.__k=1;try{PulseStreet.ready()}catch(e){}}var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
-        "var r=t[0]||'';if(r&&r!==window.__r){window.__r=r;try{PulseStreet.road(r)}catch(e){}}},600)})()"
+        "var r=t[0]||'';if(r&&r!==window.__r){window.__r=r;try{PulseStreet.road(r)}catch(e){}}" +
+        // the picture's own link to Google Maps says where it stands and which way it looks: for the small map
+        "var l=document.querySelectorAll('a[href]');for(var i=0;i<l.length;i++){var h=l[i].href;if(/@-?[0-9.]+,-?[0-9.]+,[0-9]+a|cbll=/.test(h)){if(h!==window.__h){window.__h=h;try{PulseStreet.place(h)}catch(e){}}break}}},600)})()"
 
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
     fun View(at: Pair<Double, Double>, close: () -> Unit) {
         val c = androidx.compose.ui.platform.LocalContext.current
-        val sp = remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) }
         // Google's panorama first; the choice is kept
-        var src by remember(at) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
+        var src by remember(at) { mutableStateOf(StreetPick.get(c)) }
         // what the view was last asked to show, so it loads once per choice
         var way by remember(at, src) { androidx.compose.runtime.mutableIntStateOf(0) }
         val key = "$src ${at.first} ${at.second} $way"
         var road by remember(at, src) { mutableStateOf("") }
         var spot by remember(at) { mutableStateOf<Spot?>(null) }; var looked by remember(at) { mutableStateOf(false) }
         androidx.compose.runtime.LaunchedEffect(at, src) { if (src == "google" && !looked) { spot = nearest(at.first, at.second); looked = true } }
+        // where one has walked to since, and which way one looks
+        var now by remember(at) { mutableStateOf<Spot?>(null) }
+        // Google's own page: the only place where Google lets the pictures of earlier years be chosen ("See more dates"); it has its small map of its own
+        val years = src == "google" && way == 2
         // the way whose picture is there; until it is the one asked for, a wheel stands over the black. Google's outer page is "finished" long before
         // the street in it is drawn, so the panorama itself says when it is there; one that stays silent is asked for another way, and after the
         // last way the view says so (it stood black for ever before)
@@ -202,13 +218,13 @@ object MapStreet {
         }
         // over everything the map draws (the search bar and the bus lines stood on top of the street)
         Box(Modifier.fillMaxSize().zIndex(30f).background(Color.Black)) {
-            if (src == "game") StreetGame.View(at) { id -> if (id == "open") openApp(c, at.first, at.second) else { src = id; sp.edit().putString("street_view", id).apply() } } else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
+            if (src == "game") StreetGame.View(at) { id -> if (id == "open") openApp(c, at.first, at.second) else { src = id; StreetPick.set(c, id) } } else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
                 WebView(ctx).apply {
                     // without a size of its own the web view lays pages out with no height at all: Google's frame (100% high) stood black and Mapillary never came
                     layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                     setBackgroundColor(android.graphics.Color.BLACK)
                     // Google's own boxes over the picture go (its name and terms stay); the address is told to the bar above
-                    addJavascriptInterface(Teller({ t -> post { road = t } }, { post { shown = tag as? String ?: "" } }), "PulseStreet")
+                    addJavascriptInterface(Teller({ t -> post { road = t } }, { post { shown = tag as? String ?: "" } }, { u -> post { placeOf(u)?.let { now = it } } }), "PulseStreet")
                     if (told) androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this, BARE, setOf("https://www.google.com", "https://maps.google.com"))
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                     settings.useWideViewPort = true; settings.loadWithOverviewMode = true
@@ -217,6 +233,8 @@ object MapStreet {
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http")
                         override fun onPageFinished(v: WebView, url: String?) { val k = v.tag as? String ?: return; if (!told || k.startsWith("mapillary") || k.endsWith(" 2")) shown = k }
+                        // (its address follows every step and turn)
+                        override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) { url?.let { placeOf(it) }?.let { now = it } }
                         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: android.webkit.WebResourceError) { if (r.isForMainFrame && src == "google" && way < WAYS) way++ }
                         override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail?): Boolean { shown = ""; gone++; return true }
                     }
@@ -225,7 +243,7 @@ object MapStreet {
                 val to = spot
                 if (w.tag != key && (src != "google" || (to != null && way < WAYS))) {
                     w.tag = key
-                    if (src == "google" && to != null) load(w, way, to) else { w.settings.userAgentString = null; w.loadUrl(mapillary(at.first, at.second)) }
+                    if (src == "google" && to != null) load(w, way, now ?: to) else { w.settings.userAgentString = null; w.loadUrl(mapillary(at.first, at.second)) }
                 }
             }) }
             val bare = src == "google" && looked && spot == null
@@ -237,22 +255,29 @@ object MapStreet {
                 Text(com.umutk.pulse.tr("Street View did not load", "Sokak Görünümü yüklenemedi"), color = Color.White, fontSize = 14.sp)
                 Box(Modifier.padding(start = 10.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xFF24262B)).clickable { shown = ""; way = 0 }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 20.dp) }
             }
-            if (src == "google" && road.isNotBlank()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6000000)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PIcon("location", Color.White, 18.dp); Text(road, color = Color.White, fontSize = 14.sp, maxLines = 1) }
+            val stands = now ?: spot
+            if (src == "google" && !years && !bare && !stuck && stands != null) StreetMini(stands.lat, stands.lon, stands.heading.toFloat(), Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp))
+            if (src == "google" && !years && road.isNotBlank()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 150.dp, end = 66.dp, top = 12.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6000000)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PIcon("location", Color.White, 18.dp); Text(road, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             // the way out, in the very top right corner (the game's own buttons sit under it)
             val clear = src != "game" || !StreetGame.covered
             if (clear) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
+            // Google's page has its dates and its small map at the foot: only the way back to the plain picture stands over it, under the cross
+            if (years) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 62.dp).size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).clickable { shown = ""; way = 0 }, contentAlignment = Alignment.Center) { PIcon("clock", Color.Black, 20.dp) }
             // one bar at the bottom: the three pictures of the street, the Google Maps app (in the game they are on its telephone)
-            if (src != "game" || StreetGame.broken) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
+            if ((src != "game" || StreetGame.broken) && !years) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Street View", "google"), Triple("mapillary", "Mapillary", "street")).filter { it.first in StreetPick.ids(c) }.forEach { (id, n, glyph) ->
                     val on = src == id
-                    Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; sp.edit().putString("street_view", id).apply() }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; StreetPick.set(c, id) }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapGlyph(glyph, if (on) Color.Black else Color.White, 21.dp)
                         if (on) Text(n, color = Color.Black, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                     }
                 }
                 Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).clickable { openApp(c, at.first, at.second) }, contentAlignment = Alignment.Center) { PIcon("open", Color.White, 20.dp) }
+                // the pictures of earlier years
+                if (src == "google" && !bare) Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).clickable { shown = ""; way = 2 }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    PIcon("clock", Color.White, 20.dp); Text(com.umutk.pulse.tr("Years", "Yıllar"), color = Color.White, fontSize = 14.sp, maxLines = 1) }
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).clickable { openApp(c, now?.lat ?: at.first, now?.lon ?: at.second) }, contentAlignment = Alignment.Center) { PIcon("open", Color.White, 20.dp) }
             }
         }
     }
