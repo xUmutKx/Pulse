@@ -2,12 +2,13 @@ package com.umutk.pulse.extras.lucid.ui.theme
 
 import com.umutk.pulse.extras.lucid.ui.theme.LucidLookState
 import com.umutk.pulse.extras.lucid.ui.theme.LucidLook
-import android.app.Activity
 import android.os.Build
+import com.umutk.pulse.extras.lucid.util.findActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalTonalElevationEnabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,8 +21,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
 import com.umutk.pulse.extras.lucid.data.prefs.AccentColor
 import com.umutk.pulse.extras.lucid.data.prefs.AppFontStyle
@@ -139,7 +138,7 @@ fun LucidAlarmTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val window = view.context.findActivity()?.window ?: return@SideEffect
             WindowCompat.setDecorFitsSystemWindows(window, false)
             @Suppress("DEPRECATION")
             window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -156,7 +155,8 @@ fun LucidAlarmTheme(
 
     CompositionLocalProvider(
         LocalAppFont provides appFontFamily,
-        LocalClockFont provides clockFontFamily
+        LocalClockFont provides clockFontFamily,
+        LocalTonalElevationEnabled provides dark
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

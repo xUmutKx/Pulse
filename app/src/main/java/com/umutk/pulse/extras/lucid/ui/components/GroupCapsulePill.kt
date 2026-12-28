@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AlarmOff
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AlarmOff
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AlarmOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +32,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.umutk.pulse.extras.lucid.util.lt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -84,6 +83,7 @@ fun GroupCapsulePill(
         val circleIconTint = when {
             selected && hasEnabled -> MaterialTheme.colorScheme.primary
             selected -> Color(0xFF484952)
+            hasEnabled -> MaterialTheme.colorScheme.onPrimary
             else -> Color.White
         }
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -107,7 +107,7 @@ fun GroupCapsulePill(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (hasEnabled) Icons.Filled.Alarm else Icons.Filled.AlarmOff,
+                        imageVector = if (hasEnabled) Icons.Rounded.Alarm else Icons.Rounded.AlarmOff,
                         contentDescription = null,
                         tint = circleIconTint,
                         modifier = Modifier.size(20.dp)
@@ -129,8 +129,8 @@ fun GroupCapsulePill(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Outlined.Alarm,
-                            contentDescription = "Active alarms",
+                            imageVector = Icons.Rounded.Alarm,
+                            contentDescription = lt("Active alarms", "Açık alarmlar"),
                             tint = countColor,
                             modifier = Modifier.size(14.dp)
                         )
@@ -142,8 +142,8 @@ fun GroupCapsulePill(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Outlined.AlarmOff,
-                            contentDescription = "Inactive alarms",
+                            imageVector = Icons.Rounded.AlarmOff,
+                            contentDescription = lt("Inactive alarms", "Kapalı alarmlar"),
                             tint = countColor.copy(alpha = 0.7f),
                             modifier = Modifier.size(14.dp)
                         )

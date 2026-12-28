@@ -1,16 +1,12 @@
 package com.umutk.pulse.extras.lucid.ui
 
+import android.content.Context
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -44,30 +40,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AlarmOff
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AlarmOff
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOff
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.ui.window.Dialog
 import com.umutk.pulse.extras.lucid.ui.components.FrostedBlurBox
 import com.umutk.pulse.extras.lucid.ui.components.GroupCapsulePill
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.SelectAll
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,6 +68,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -115,34 +108,42 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.AlarmEntity
 import com.umutk.pulse.extras.lucid.data.prefs.AlarmSortMode
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.data.prefs.VolumePolicy
+import com.umutk.pulse.extras.lucid.receiver.AlarmScheduler
 import com.umutk.pulse.extras.lucid.ui.components.AlarmCard
 import com.umutk.pulse.extras.lucid.ui.components.AlarmEditSheet
 import com.umutk.pulse.extras.lucid.ui.components.AppDropdownMenu
 import com.umutk.pulse.extras.lucid.ui.components.AppMenuItem
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarExitTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingButtonExitTransition
 import com.umutk.pulse.extras.lucid.ui.components.edgeFadeMask
 import com.umutk.pulse.extras.lucid.ui.components.SelectionChipShape
 import com.umutk.pulse.extras.lucid.ui.components.selectedChipColors
-import com.umutk.pulse.extras.lucid.ui.theme.onColorFor
+import com.umutk.pulse.extras.lucid.ui.theme.onAccentFabIconColor
 import com.umutk.pulse.extras.lucid.ui.viewmodel.AlarmViewModel
 import com.umutk.pulse.extras.lucid.util.TimeLeftFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.umutk.pulse.extras.lucid.util.ls
+import com.umutk.pulse.extras.lucid.util.lt
+import com.umutk.pulse.extras.lucid.util.LucidLang
 
 private data class DayFilter(val calendarConstant: Int, val label: String)
 
-private enum class AlarmFilterStatus(val label: String) {
-    ALL("All"),
-    ENABLED("Turned On"),
-    DISABLED("Turned Off")
+private enum class AlarmFilterStatus(val labelRes: Int) {
+    ALL(R.string.lucid_filter_all),
+    ENABLED(R.string.lucid_filter_turned_on),
+    DISABLED(R.string.lucid_filter_turned_off)
 }
 
 private val DAY_FILTERS = listOf(
@@ -193,6 +194,8 @@ fun MainAlarmsScreen(
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
     var showGroupDialog by remember { mutableStateOf(false) }
     var groupEditTarget by remember { mutableStateOf<String?>(null) }
+    var groupRenameTarget by remember { mutableStateOf<String?>(null) }
+    var alarmRenameTarget by remember { mutableStateOf<AlarmEntity?>(null) }
     var showSortDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showFilterDialog by remember { mutableStateOf(false) }
@@ -394,7 +397,7 @@ fun MainAlarmsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No alarms scheduled",
+                            text = ls(R.string.lucid_no_alarms_scheduled),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -433,7 +436,11 @@ fun MainAlarmsScreen(
                                     selectedGroupNames + group
                                 }
                             },
-                            onEditGroup = { groupEditTarget = it },
+                            onEnterSelection = { group ->
+                                selectionActive = true
+                                selectedGroupNames = setOf(group)
+                                selectedIds = emptySet()
+                            },
                             onReorderGroups = { newOrder ->
                                 scope.launch { settingsDataStore.setAlarmGroupOrder(newOrder) }
                             }
@@ -448,7 +455,7 @@ fun MainAlarmsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No alarms scheduled",
+                                text = ls(R.string.lucid_no_alarms_scheduled),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -630,25 +637,34 @@ fun MainAlarmsScreen(
 
         AnimatedVisibility(
             visible = selectionMode,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = FloatingBarEnterTransition,
+            exit = FloatingBarExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(2f)
-                .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
+            Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 20.dp)) {
             val groupAlarmIds = alarms
                 .filter { it.groupName in selectedGroupNames }
                 .map { it.id }
             val groupsOnly = selectedGroupNames.isNotEmpty() && selectedIds.isEmpty()
             val mixedSelection = selectedGroupNames.isNotEmpty() && selectedIds.isNotEmpty()
             val allSelectedIds = (selectedIds + groupAlarmIds).toList()
+            val singleGroup = if (selectedGroupNames.size == 1 && selectedIds.isEmpty()) selectedGroupNames.first() else null
+            val singleAlarm = if (selectedIds.size == 1 && selectedGroupNames.isEmpty()) alarms.firstOrNull { it.id == selectedIds.first() } else null
             SelectionActionBar(
                 selectedCount = selectedIds.size + selectedGroupNames.size,
                 allSelected = filteredAlarms.isNotEmpty() &&
                     selectedIds.containsAll(filteredAlarms.map { it.id }),
                 groupsOnly = groupsOnly,
                 mixedSelection = mixedSelection,
+                onRename = if (singleGroup != null) {
+                    if (singleGroup != AlarmEntity.DEFAULT_GROUP) {
+                        { groupRenameTarget = singleGroup }
+                    } else null
+                } else if (singleAlarm != null) {
+                    { alarmRenameTarget = singleAlarm }
+                } else null,
                 onClose = {
                     selectionActive = false
                     selectedIds = emptySet()
@@ -708,12 +724,13 @@ fun MainAlarmsScreen(
                     selectedGroupNames = emptySet()
                 }
             )
+            }
         }
 
         AnimatedVisibility(
             visible = !selectionMode && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -723,18 +740,17 @@ fun MainAlarmsScreen(
             val accentColor = MaterialTheme.colorScheme.primary
             SmallFloatingActionButton(
                 onClick = {
-                    if (!fabInteractive) return@SmallFloatingActionButton
                     editingAlarm = null
                     showEditSheet = true
                 },
                 containerColor = accentColor,
-                contentColor = onColorFor(accentColor),
+                contentColor = onAccentFabIconColor(accentColor),
                 shape = CircleShape,
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "Add alarm",
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = ls(R.string.lucid_add_alarm),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -742,8 +758,8 @@ fun MainAlarmsScreen(
 
         AnimatedVisibility(
             visible = showScrollToTop && !selectionMode && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -754,10 +770,7 @@ fun MainAlarmsScreen(
                 onClick = {
                     scope.launch {
                         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) return@launch
-                        if (listState.firstVisibleItemIndex > 6) {
-                            listState.scrollToItem(6)
-                        }
-                        listState.animateScrollToItem(0, 0)
+                        listState.animateScrollToItem(0)
                     }
                 },
                 shape = CircleShape,
@@ -769,8 +782,8 @@ fun MainAlarmsScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Back to top",
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = ls(R.string.lucid_action_back_to_top),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -779,8 +792,8 @@ fun MainAlarmsScreen(
 
         AnimatedVisibility(
             visible = !selectionMode && barsVisible,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = FloatingButtonEnterTransition,
+            exit = FloatingButtonExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
@@ -788,34 +801,38 @@ fun MainAlarmsScreen(
                 .zIndex(4f)
         ) {
             Box {
-                SmallFloatingActionButton(
+                Surface(
                     onClick = {
-                        if (!fabInteractive) return@SmallFloatingActionButton
                         showOverflowMenu = true
                     },
-                    containerColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
+                    color = if (isLight) Color(0xFFFFFFFF) else Color(0xFF2C2D35),
                     contentColor = if (isLight) Color(0xFF1E1E1E) else Color.White,
                     shape = CircleShape,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 6.dp,
+                    border = null,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "More options",
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = ls(R.string.lucid_action_more_options),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
                 AppDropdownMenu(
                     expanded = showOverflowMenu,
                     onDismissRequest = { showOverflowMenu = false },
                     items = listOf(
-                        AppMenuItem("Select", Icons.Outlined.Checklist) { selectionActive = true },
-                        AppMenuItem("Sort", Icons.AutoMirrored.Outlined.Sort) { showSortDialog = true },
-                        AppMenuItem("Filter", Icons.Outlined.Tune) { showFilterDialog = true },
-                        AppMenuItem("Filter by Days", Icons.Outlined.DateRange) {
+                        AppMenuItem(ls(R.string.lucid_action_select), Icons.Rounded.Checklist) { selectionActive = true },
+                        AppMenuItem(ls(R.string.lucid_action_sort), Icons.AutoMirrored.Rounded.Sort) { showSortDialog = true },
+                        AppMenuItem(ls(R.string.lucid_action_filter), Icons.Rounded.Tune) { showFilterDialog = true },
+                        AppMenuItem(ls(R.string.lucid_action_filter_by_days), Icons.Rounded.DateRange) {
                             showDayFilterDialog = true
                         },
-                        AppMenuItem("Recycle Bin", Icons.Outlined.DeleteOutline) { onOpenRecycleBin() },
-                        AppMenuItem("Settings", Icons.Outlined.Settings) { onOpenSettings() }
+                        AppMenuItem(ls(R.string.lucid_recycle_bin), Icons.Rounded.DeleteOutline) { onOpenRecycleBin() },
+                        AppMenuItem(ls(R.string.lucid_clock_settings), Icons.Rounded.Settings) { onOpenSettings() }
                     )
                 )
             }
@@ -864,11 +881,49 @@ fun MainAlarmsScreen(
                 viewModel.renameGroup(target, newName)
                 selectedGroup = newName.trim().ifBlank { target }
                 groupEditTarget = null
+                selectionActive = false
+                selectedIds = emptySet()
+                selectedGroupNames = emptySet()
             },
             onDelete = {
                 viewModel.deleteGroup(target)
                 if (selectedGroup == target) selectedGroup = null
                 groupEditTarget = null
+                selectionActive = false
+                selectedIds = emptySet()
+                selectedGroupNames = emptySet()
+            }
+        )
+    }
+
+    groupRenameTarget?.let { group ->
+        CompactRenameDialog(
+            title = ls(R.string.lucid_rename_group),
+            initialValue = group,
+            label = ls(R.string.lucid_group_name),
+            onDismiss = { groupRenameTarget = null },
+            onConfirm = { newName ->
+                viewModel.renameGroup(group, newName)
+                groupRenameTarget = null
+                selectionActive = false
+                selectedIds = emptySet()
+                selectedGroupNames = emptySet()
+            }
+        )
+    }
+
+    alarmRenameTarget?.let { target ->
+        CompactRenameDialog(
+            title = ls(R.string.lucid_rename_alarm),
+            initialValue = target.label,
+            label = ls(R.string.lucid_alarm_label),
+            onDismiss = { alarmRenameTarget = null },
+            onConfirm = { newLabel ->
+                viewModel.updateAlarm(target.copy(label = newLabel))
+                alarmRenameTarget = null
+                selectionActive = false
+                selectedIds = emptySet()
+                selectedGroupNames = emptySet()
             }
         )
     }
@@ -886,10 +941,14 @@ fun MainAlarmsScreen(
 
     if (showFilterDialog) {
         var draftStatus by remember { mutableStateOf(filterStatus) }
+        val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+        val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
         AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showFilterDialog = false },
-            title = { Text("Filter alarms") },
+            containerColor = dialogBg,
+            titleContentColor = dialogContentColor,
+            textContentColor = dialogContentColor,
+            title = { Text(ls(R.string.lucid_filter_alarms)) },
             text = {
                 Column {
                     AlarmFilterStatus.entries.forEach { status ->
@@ -904,7 +963,7 @@ fun MainAlarmsScreen(
                                 onClick = { draftStatus = status }
                             )
                             Text(
-                                text = status.label,
+                                text = ls(status.labelRes),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(start = 8.dp)
@@ -917,14 +976,14 @@ fun MainAlarmsScreen(
                 TextButton(onClick = {
                     filterStatus = draftStatus
                     showFilterDialog = false
-                }) { Text("Apply") }
+                }) { Text(ls(R.string.lucid_action_apply)) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         draftStatus = AlarmFilterStatus.ALL
-                    }) { Text("Reset") }
-                    TextButton(onClick = { showFilterDialog = false }) { Text("Cancel") }
+                    }) { Text(ls(R.string.lucid_action_reset)) }
+                    TextButton(onClick = { showFilterDialog = false }) { Text(ls(R.string.lucid_action_cancel)) }
                 }
             }
         )
@@ -949,7 +1008,7 @@ private fun MainHeader(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Alarms",
+            text = ls(R.string.lucid_tab_alarms),
             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -965,13 +1024,24 @@ private fun SortModeDialog(
     onDismiss: () -> Unit,
     onSelect: (AlarmSortMode) -> Unit
 ) {
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
     AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
-        title = { Text("Sort alarms by") },
+        containerColor = dialogBg,
+        titleContentColor = dialogContentColor,
+        textContentColor = dialogContentColor,
+        title = { Text(ls(R.string.lucid_sort_alarms_by)) },
         text = {
             Column {
                 AlarmSortMode.entries.filter { it == AlarmSortMode.TIME || it == AlarmSortMode.DAY || it == AlarmSortMode.CUSTOM }.forEach { mode ->
+                    val modeLabel = when (mode) {
+                        AlarmSortMode.TIME -> ls(R.string.lucid_sort_time)
+                        AlarmSortMode.DAY -> ls(R.string.lucid_sort_day)
+                        AlarmSortMode.CUSTOM -> ls(R.string.lucid_sort_custom)
+                        else -> mode.label
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -983,7 +1053,7 @@ private fun SortModeDialog(
                             onClick = { onSelect(mode) }
                         )
                         Text(
-                            text = mode.label,
+                            text = modeLabel,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
@@ -993,7 +1063,7 @@ private fun SortModeDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_close)) }
         }
     )
 }
@@ -1013,11 +1083,10 @@ private fun NextAlarmHeader(
         }
     }
 
-    val skipCtx = androidx.compose.ui.platform.LocalContext.current
     val now = remember(nowTick) { Calendar.getInstance() }
     val upcoming = alarms
         .filter { it.isEnabled }
-        .minByOrNull { nextTriggerMillis(skipCtx, it, now) }
+        .minByOrNull { nextTriggerMillis(it, now) }
 
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val titleColor = if (isLight) Color(0xFF0B0C10) else Color.White
@@ -1031,7 +1100,7 @@ private fun NextAlarmHeader(
     ) {
         if (upcoming == null) {
             Text(
-                text = "All alarms are off",
+                text = ls(R.string.lucid_all_alarms_off),
                 fontSize = 36.sp,
                 lineHeight = 42.sp,
                 fontWeight = FontWeight.Bold,
@@ -1042,7 +1111,7 @@ private fun NextAlarmHeader(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "No upcoming alarms",
+                text = ls(R.string.lucid_no_upcoming_alarms),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -1050,9 +1119,10 @@ private fun NextAlarmHeader(
                 maxLines = 1
             )
         } else {
-            val triggerMillis = nextTriggerMillis(skipCtx, upcoming, now)
+            val triggerMillis = nextTriggerMillis(upcoming, now)
+            val context = LocalContext.current
             Text(
-                text = formatCountdownLines(triggerMillis - nowTick),
+                text = formatCountdownLines(context, triggerMillis - nowTick),
                 fontSize = 36.sp,
                 lineHeight = 42.sp,
                 fontWeight = FontWeight.Bold,
@@ -1063,7 +1133,7 @@ private fun NextAlarmHeader(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = nextAlarmSubtitle(upcoming, triggerMillis, is24Hour, removeLeadingZero),
+                text = nextAlarmSubtitle(upcoming, triggerMillis, is24Hour, removeLeadingZero, context),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -1075,58 +1145,31 @@ private fun NextAlarmHeader(
     }
 }
 
-private fun nextTriggerMillis(ctx: android.content.Context, alarm: AlarmEntity, now: Calendar): Long {
-    if (com.umutk.pulse.extras.lucid.receiver.AlarmSpan.on(alarm)) return com.umutk.pulse.extras.lucid.receiver.AlarmSpan.nextRing(alarm).let { if (it > 0L) it else Long.MAX_VALUE }
-    val target = (now.clone() as Calendar).apply {
-        set(Calendar.HOUR_OF_DAY, alarm.hour.coerceIn(0, 23))
-        set(Calendar.MINUTE, alarm.minute.coerceIn(0, 59))
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-        if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
-    }
-    val days = alarm.daysOfWeek
-    if (days.isEmpty() && alarm.onDate > 0L) {
-        val day = Calendar.getInstance().apply {
-            timeInMillis = alarm.onDate
-            set(Calendar.HOUR_OF_DAY, alarm.hour.coerceIn(0, 23)); set(Calendar.MINUTE, alarm.minute.coerceIn(0, 59)); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        if (day.after(now)) return com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(ctx, alarm.id, alarm.hour, alarm.minute, days, day.timeInMillis, clearOld = false)
-    }
-    if (days.isNotEmpty()) {
-        var guard = 0
-        while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
-            target.add(Calendar.DAY_OF_YEAR, 1)
-            guard++
-        }
-    }
-    return com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(ctx, alarm.id, alarm.hour, alarm.minute, days, target.timeInMillis, clearOld = false)
-}
+/** The next ring that sounds, as the scheduler sees it (its day, its weeks, its span, a skipped ring). */
+private fun nextTriggerMillis(alarm: AlarmEntity, now: Calendar): Long = AlarmScheduler.nextRing(alarm, now.timeInMillis).let { if (it > 0L) it else Long.MAX_VALUE }
 
-private fun formatCountdownLines(diffMillis: Long): String {
-    val human = TimeLeftFormatter.humanized(diffMillis)
-    if (human == "less than a minute") return "Alarm in\nless than a minute"
-    val tokens = human
-        .replace(" and ", " ")
-        .replace(",", " ")
-        .split(" ")
-        .filter { it.isNotBlank() }
-    if (tokens.size <= 2) return "Alarm in $human"
-    return "Alarm in ${tokens[0]} ${tokens[1]}\n" + tokens.drop(2).joinToString(" ")
+private fun formatCountdownLines(context: Context, diffMillis: Long): String {
+    val human = TimeLeftFormatter.humanized(context, diffMillis)
+    if (TimeLeftFormatter.remainingMinutes(diffMillis) <= 0L) {
+        return context.ls(R.string.lucid_alarm_in_less_than_minute)
+    }
+    return context.ls(R.string.lucid_countdown_rings_in, human)
 }
 
 private fun nextAlarmSubtitle(
     alarm: AlarmEntity,
     triggerMillis: Long,
     is24Hour: Boolean,
-    removeLeadingZero: Boolean = false
+    removeLeadingZero: Boolean = false,
+    context: Context? = null
 ): String {
     val trigger = Calendar.getInstance().apply { timeInMillis = triggerMillis }
-    val date = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(trigger.time)
+    val date = SimpleDateFormat("EEE d MMM", LucidLang.locale()).format(trigger.time)
     val time = formatHourMinute(alarm.hour, alarm.minute, is24Hour, removeLeadingZero) +
         if (is24Hour) {
             ""
         } else {
-            " " + amPmSuffix(alarm.hour, is24Hour).lowercase(Locale.getDefault())
+            " " + amPmSuffix(alarm.hour, is24Hour, context)
         }
     return "$date, $time"
 }
@@ -1144,7 +1187,7 @@ private fun GroupFilterRow(
     counts: (String?) -> Pair<Int, Int>,
     onGroupSelected: (String?) -> Unit,
     onToggleSelection: (String) -> Unit,
-    onEditGroup: (String) -> Unit,
+    onEnterSelection: (String) -> Unit,
     onReorderGroups: (List<String>) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1238,8 +1281,13 @@ private fun GroupFilterRow(
                         }
                     }
 
+                    val groupLabel = when (group) {
+                        null -> ls(R.string.lucid_filter_all)
+                        AlarmEntity.DEFAULT_GROUP -> ls(R.string.lucid_group_general)
+                        else -> group
+                    }
                     GroupCapsulePill(
-                        label = group ?: "All",
+                        label = groupLabel,
                         selected = groupSelected,
                         counts = counts(group),
                         onClick = {
@@ -1254,7 +1302,7 @@ private fun GroupFilterRow(
                                 if (selectionMode) {
                                     onToggleSelection(group)
                                 } else {
-                                    onEditGroup(group)
+                                    onEnterSelection(group)
                                 }
                             }
                         } else null,
@@ -1277,14 +1325,19 @@ private fun DayFilterDialog(
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
     AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
-        title = { Text("Filter by days") },
+        containerColor = dialogBg,
+        titleContentColor = dialogContentColor,
+        textContentColor = dialogContentColor,
+        title = { Text(ls(R.string.lucid_action_filter_by_days)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 UniformChip(
-                    label = "All",
+                    label = ls(R.string.lucid_filter_all),
                     selected = selectedDay == null,
                     onClick = { onSelect(null) },
                     modifier = Modifier
@@ -1297,8 +1350,14 @@ private fun DayFilterDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         row.forEach { day ->
+                            val cal = remember(day.calendarConstant) {
+                                java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_WEEK, day.calendarConstant) }
+                            }
+                            val dayLabel = remember(cal) {
+                                java.text.SimpleDateFormat("EEE", LucidLang.locale()).format(cal.time)
+                            }
                             UniformChip(
-                                label = day.label,
+                                label = dayLabel,
                                 selected = selectedDay == day.calendarConstant,
                                 onClick = {
                                     onSelect(
@@ -1319,11 +1378,11 @@ private fun DayFilterDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_done)) }
         },
         dismissButton = {
             if (selectedDay != null) {
-                TextButton(onClick = { onSelect(null) }) { Text("Clear Filter") }
+                TextButton(onClick = { onSelect(null) }) { Text(ls(R.string.lucid_action_reset)) }
             }
         }
     )
@@ -1345,10 +1404,10 @@ private fun UniformChip(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val chipBg = when {
-        selected -> MaterialTheme.colorScheme.primary
-        isLight -> Color(0x1F000000)
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val chipBg = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
     Row(
         modifier = modifier
@@ -1379,14 +1438,14 @@ private fun UniformChip(
         if (counts != null) {
             Spacer(modifier = Modifier.width(6.dp))
             CountChip(
-                icon = Icons.Outlined.NotificationsActive,
+                icon = Icons.Rounded.NotificationsActive,
                 count = counts.first,
                 tint = if (selected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.width(6.dp))
             CountChip(
-                icon = Icons.Outlined.NotificationsOff,
+                icon = Icons.Rounded.NotificationsOff,
                 count = counts.second,
                 tint = labelColor.copy(alpha = 0.8f)
             )
@@ -1427,26 +1486,37 @@ private fun GroupEditDialog(
 ) {
     var name by remember(group) { mutableStateOf(group) }
     val isDefault = group == AlarmEntity.DEFAULT_GROUP
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
 
     AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
-        title = { Text(if (isDefault) "General alarms" else "Edit group") },
+        containerColor = dialogBg,
+        titleContentColor = dialogContentColor,
+        textContentColor = dialogContentColor,
+        title = { Text(if (isDefault) ls(R.string.lucid_title_general_alarms) else ls(R.string.lucid_edit_group)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!isDefault) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Group name") },
+                        label = { Text(ls(R.string.lucid_group_name)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = dialogContentColor,
+                            unfocusedTextColor = dialogContentColor,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            unfocusedLabelColor = if (isLight) Color(0xFF757575) else Color(0xFFAAAAAA)
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
                     Text(
-                        text = "This group contains your general alarms.",
+                        text = ls(R.string.lucid_global_group_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1461,7 +1531,7 @@ private fun GroupEditDialog(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (isDefault) "Delete general alarms" else "Delete group")
+                        Text(if (isDefault) ls(R.string.lucid_delete_general_alarms) else ls(R.string.lucid_action_delete_group))
                     }
                 }
             }
@@ -1472,14 +1542,77 @@ private fun GroupEditDialog(
                     onClick = { onRename(name) },
                     enabled = name.isNotBlank() && name != group
                 ) {
-                    Text("Rename")
+                    Text(ls(R.string.lucid_rename_group))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_cancel)) }
         }
     )
+}
+
+@Composable
+private fun CompactRenameDialog(
+    title: String,
+    initialValue: String,
+    label: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val contentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
+    var textValue by remember(initialValue) { mutableStateOf(initialValue) }
+    Dialog(onDismissRequest = onDismiss) {
+        FrostedBlurBox(
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = { textValue = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = contentColor,
+                        unfocusedTextColor = contentColor,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = if (isLight) Color(0xFF757575) else Color(0xFFAAAAAA)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(ls(R.string.lucid_action_cancel))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(
+                        onClick = { onConfirm(textValue.trim()) },
+                        enabled = textValue.isNotBlank()
+                    ) {
+                        Text(ls(R.string.lucid_action_save))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1496,7 +1629,8 @@ private fun SelectionActionBar(
     onTurnOn: () -> Unit,
     onTurnOff: () -> Unit,
     onUngroup: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: (() -> Unit)? = null
 ) {
     // Delete asks first: the chosen alarms go to the recycle bin only after the confirm
     var askDelete by remember { mutableStateOf(false) }
@@ -1508,10 +1642,10 @@ private fun SelectionActionBar(
             AlertDialog(
         containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                 onDismissRequest = { askDelete = false },
-                title = { Text("Delete the selected alarms?") },
-                text = { Text("They go to the recycle bin.") },
-                confirmButton = { TextButton(onClick = { askDelete = false; onDelete() }) { Text("Delete") } },
-                dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Cancel") } }
+                title = { Text(lt("Delete the selected alarms?", "Seçilen alarmlar silinsin mi?")) },
+                text = { Text(lt("They go to the recycle bin.", "Geri dönüşüm kutusuna giderler.")) },
+                confirmButton = { TextButton(onClick = { askDelete = false; onDelete() }) { Text(ls(R.string.lucid_action_delete)) } },
+                dismissButton = { TextButton(onClick = { askDelete = false }) { Text(ls(R.string.lucid_action_cancel)) } }
             )
         }
         val lightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -1528,14 +1662,14 @@ private fun SelectionActionBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$selectedCount selected",
+                    text = ls(R.string.lucid_count_selected, selectedCount),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 TextButton(onClick = onClose) {
                     Text(
-                        text = "Cancel",
+                        text = ls(R.string.lucid_action_cancel),
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontWeight = FontWeight.Bold
                     )
@@ -1561,34 +1695,37 @@ private fun SelectionActionBar(
             Row(
                 modifier = Modifier
                     .height(52.dp)
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 when {
-
                     groupsOnly -> {
-                        SelectionAction(Icons.Outlined.NotificationsOff, "Turn Off", onTurnOff)
-                        SelectionAction(Icons.Outlined.FolderOff, "Ungroup", onUngroup)
-                        SelectionAction(Icons.Outlined.DeleteOutline, "Delete") { askDelete = true }
+                        SelectionAction(Icons.Rounded.NotificationsActive, ls(R.string.lucid_action_turn_on), onTurnOn)
+                        SelectionAction(Icons.Rounded.NotificationsOff, ls(R.string.lucid_action_turn_off), onTurnOff)
+                        if (selectedCount == 1 && onRename != null) SelectionAction(Icons.Rounded.Edit, ls(R.string.lucid_action_rename), onRename)
+                        SelectionAction(Icons.Rounded.FolderOff, ls(R.string.lucid_action_ungroup), onUngroup)
+                        SelectionAction(Icons.Rounded.DeleteOutline, ls(R.string.lucid_action_delete)) { askDelete = true }
                     }
 
                     mixedSelection -> {
-                        SelectionAction(Icons.Outlined.NotificationsActive, "Turn On", onTurnOn)
-                        SelectionAction(Icons.Outlined.NotificationsOff, "Turn Off", onTurnOff)
-                        SelectionAction(Icons.Outlined.DeleteOutline, "Delete") { askDelete = true }
+                        SelectionAction(Icons.Rounded.NotificationsActive, ls(R.string.lucid_action_turn_on), onTurnOn)
+                        SelectionAction(Icons.Rounded.NotificationsOff, ls(R.string.lucid_action_turn_off), onTurnOff)
+                        SelectionAction(Icons.Rounded.DeleteOutline, ls(R.string.lucid_action_delete)) { askDelete = true }
                     }
 
                     else -> {
                         SelectionAction(
-                            Icons.Outlined.SelectAll,
-                            if (allSelected) "Deselect" else "Select",
+                            Icons.Rounded.SelectAll,
+                            if (allSelected) ls(R.string.lucid_action_deselect) else ls(R.string.lucid_action_select),
                             onSelectAllToggle
                         )
-                        SelectionAction(Icons.Outlined.CreateNewFolder, "Group", onMoveToGroup)
-                        SelectionAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
-                        SelectionAction(Icons.Outlined.DeleteOutline, "Delete") { askDelete = true }
-                        SelectionAction(Icons.Outlined.PowerSettingsNew, "Toggle", onToggle)
+                        if (selectedCount == 1 && onRename != null) SelectionAction(Icons.Rounded.Edit, ls(R.string.lucid_action_rename), onRename)
+                        SelectionAction(Icons.Rounded.CreateNewFolder, ls(R.string.lucid_action_group), onMoveToGroup)
+                        SelectionAction(Icons.Rounded.ContentCopy, ls(R.string.lucid_action_duplicate), onCopy)
+                        SelectionAction(Icons.Rounded.DeleteOutline, ls(R.string.lucid_action_delete)) { askDelete = true }
+                        SelectionAction(Icons.Rounded.PowerSettingsNew, ls(R.string.lucid_action_toggle), onToggle)
                     }
                 }
             }
@@ -1638,19 +1775,30 @@ private fun GroupAssignmentDialog(
 ) {
     var groupName by remember { mutableStateOf(groups.firstOrNull() ?: AlarmEntity.DEFAULT_GROUP) }
     var newGroup by remember { mutableStateOf("") }
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val dialogBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+    val dialogContentColor = if (isLight) Color(0xFF111318) else Color(0xFFFFFFFF)
 
     AlertDialog(
-        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
-        title = { Text("Move / Add to group") },
+        containerColor = dialogBg,
+        titleContentColor = dialogContentColor,
+        textContentColor = dialogContentColor,
+        title = { Text(lt("Move / Add to group", "Gruba taşı veya ekle")) },
         text = {
             Column {
                 OutlinedTextField(
                     value = newGroup,
                     onValueChange = { newGroup = it },
-                    label = { Text("New group name") },
+                    label = { Text(lt("New group name", "Yeni grubun adı")) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = dialogContentColor,
+                        unfocusedTextColor = dialogContentColor,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = if (isLight) Color(0xFF757575) else Color(0xFFAAAAAA)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1669,8 +1817,9 @@ private fun GroupAssignmentDialog(
                                 groupName = group
                             },
                             shape = SelectionChipShape,
+                            border = null,
                             colors = selectedChipColors(),
-                            label = { Text(group) }
+                            label = { Text(if (group == AlarmEntity.DEFAULT_GROUP) ls(R.string.lucid_group_general) else group) }
                         )
                     }
                 }
@@ -1680,11 +1829,11 @@ private fun GroupAssignmentDialog(
             TextButton(onClick = {
                 onConfirm(newGroup.ifBlank { groupName }.ifBlank { AlarmEntity.DEFAULT_GROUP })
             }) {
-                Text("Move")
+                Text(ls(R.string.lucid_action_move))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ls(R.string.lucid_action_cancel)) }
         }
     )
 }

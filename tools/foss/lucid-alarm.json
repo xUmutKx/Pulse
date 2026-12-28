@@ -6,7 +6,7 @@
   "pulse": [
     "app/src/main/java/com/umutk/pulse/extras/lucid/"
   ],
-  "base": "v1.0.0",
+  "base": "1.5.1",
   "track": "tags",
   "map": [
     [
@@ -25,8 +25,15 @@
     "app/build.gradle.kts"
   ],
   "notes": [
-    "Alarms are kept in a JSON file instead of Room (data/AppDatabase.kt).",
-    "Shown in Pulse's own tool window (LucidEntry.kt) instead of Lucid's activity.",
-    "2026-12-11: 1.5.1 held back. A trial merge left 21 files with conflicts (about 80 blocks) and 25 new upstream files; Pulse's clock is built around the 1.0.0 code."
-  ]
+    "Alarms are kept in a JSON file (lucid_alarms.json) instead of Room, the timers in their own (lucid_timers.json) (data/AppDatabase.kt). New fields of an alarm need a default there, so files written by older versions keep loading.",
+    "Shown in Pulse's own tool window (LucidEntry.kt); Lucid's activity (MainActivity.kt) is opened by its notifications and widgets.",
+    "The base is one commit past the 1.5.1 tag (upstream main of 2026-11-11, \"fixes\").",
+    "Skipping one ring (\"Turn back on for Friday\") is Pulse's own: skipRingAt with the alarm left on, not upstream's skipUntilEpochMillis. Everything that shows or sets the next ring asks AlarmScheduler.nextRing.",
+    "Request codes: AlarmScheduler.code(id, offset) starts at 1,000,000. Upstream's id * 10 + offset meets the codes older Pulse versions left on the phone; those old ones are cancelled whenever an alarm is set.",
+    "Language: upstream changes the locale of the whole process; here util/LucidLang.kt gives only the clock its language. Texts are ls(R.string.lucid_...) and Pulse's own are lt(en, tr); never stringResource, Locale.getDefault or Locale.setDefault in this package.",
+    "Resources carry the prefix lucid_ (values*/lucid_strings.xml, layout, drawable, xml); only the ones in use are kept.",
+    "Pulse runs from Android 5: the widgets send one size before Android 12 (WidgetThemeHelper.sized), and their services and receivers are in the main manifest (run scripts/gen_standalone.py after a change).",
+    "Kept from Pulse: the look (One UI, Material, AMOLED), extra fonts and Windows clock faces, spans (\"every 30 min\"), dated alarms, spoken labels, the alarm task, one awake check that does not come back after it was answered, other alarms' snoozes left alone, the volume given back without a loud tail."
+  ],
+  "base_commit": "fd0c0ac930d5f9856f9e469096279b8b323ce49e"
 }

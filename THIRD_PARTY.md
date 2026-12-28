@@ -56,6 +56,12 @@ a light glass stand-in instead of the Kyant backdrop shaders, songs saved to Mus
 [OkHttp](https://square.github.io/okhttp/) and [Coil](https://coil-kt.github.io/coil/) (Apache 2.0).
 
 
+## Lucid Alarm (extras/lucid, the Clock)
+
+The Clock (alarms, ring screen, timers, stopwatch, world clock, its home-screen widgets, texts in seven languages and icons) is [Lucid Alarm](https://github.com/DarkAspect1/Lucid-Alarm)
+by DarkAspect1, licensed under GPL-3.0 like Pulse, copied into `app/src/main/java/com/umutk/pulse/extras/lucid/` and into the resources that start with `lucid_`; based on version 1.5.1.
+Changed for Pulse by UmutK in 2026: other package and resource names, JSON files instead of a database, Pulse's own window, looks, fonts and clock faces, Android 5 and up. The changes are listed in `tools/foss/lucid-alarm.json`.
+
 ## Free Exercise DB (exercise photos)
 
 The two-photo exercise loops of the gym (Extra store pack "gym-anim") come from the Free Exercise DB, github.com/yuhonas/free-exercise-db, released into the public domain (Unlicense).

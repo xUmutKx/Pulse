@@ -1,15 +1,14 @@
 package com.umutk.pulse.extras.lucid.ui
 
-import android.app.Activity
+import android.os.SystemClock
 import android.widget.Toast
+import com.umutk.pulse.extras.lucid.util.findActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -34,14 +33,10 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Timer
 import com.umutk.pulse.extras.lucid.ui.theme.OneUiAppBackground
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -79,38 +74,49 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.umutk.pulse.R
 import com.umutk.pulse.extras.lucid.data.prefs.AppBackgroundStyle
 import com.umutk.pulse.extras.lucid.data.prefs.SettingsDataStore
 import com.umutk.pulse.extras.lucid.data.prefs.TimeFormat
 import com.umutk.pulse.extras.lucid.service.NowBarNotification
 import com.umutk.pulse.extras.lucid.service.TimerStopwatchManager
+import com.umutk.pulse.extras.lucid.service.TimerService
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingBarExitTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingTooltipEnterTransition
+import com.umutk.pulse.extras.lucid.ui.components.FloatingTooltipExitTransition
 import com.umutk.pulse.extras.lucid.ui.screens.AlarmCustomizationScreen
 import com.umutk.pulse.extras.lucid.ui.screens.AppThemeScreen
+import com.umutk.pulse.extras.lucid.ui.screens.MultiTimerScreen
 import com.umutk.pulse.extras.lucid.ui.screens.RecycleBinScreen
 import com.umutk.pulse.extras.lucid.ui.screens.SettingsScreen
 import com.umutk.pulse.extras.lucid.ui.screens.StopwatchScreen
+import com.umutk.pulse.extras.lucid.ui.screens.TimerRecycleBinScreen
 import com.umutk.pulse.extras.lucid.ui.screens.TimerScreen
 import com.umutk.pulse.extras.lucid.ui.screens.WorldClockRecycleBinScreen
 import com.umutk.pulse.extras.lucid.ui.screens.WorldClockScreen
 import com.umutk.pulse.extras.lucid.ui.theme.BoxColors
 import com.umutk.pulse.extras.lucid.ui.theme.LocalBoxColors
 import com.umutk.pulse.extras.lucid.ui.viewmodel.AlarmViewModel
+import com.umutk.pulse.extras.lucid.ui.viewmodel.TimerViewModel
 import com.umutk.pulse.extras.lucid.ui.viewmodel.WorldClockViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.umutk.pulse.extras.lucid.util.ls
 
 enum class ClockTab(
-    val title: String,
+    val titleRes: Int,
     val activeIcon: ImageVector,
     val inactiveIcon: ImageVector
 ) {
-    ALARMS("Alarms", Icons.Filled.Alarm, Icons.Outlined.Alarm),
-    WORLD_CLOCK("World Clock", Icons.Filled.Public, Icons.Outlined.Public),
-    STOPWATCH("Stopwatch", Icons.Filled.Timer, Icons.Outlined.Timer),
-    TIMER("Timer", Icons.Filled.HourglassEmpty, Icons.Outlined.HourglassEmpty)
+    ALARMS(R.string.lucid_tab_alarms, Icons.Rounded.Alarm, Icons.Rounded.Alarm),
+    WORLD_CLOCK(R.string.lucid_tab_world_clock, Icons.Rounded.Public, Icons.Rounded.Public),
+    STOPWATCH(R.string.lucid_tab_stopwatch, Icons.Rounded.Timer, Icons.Rounded.Timer),
+    TIMER(R.string.lucid_tab_timer, Icons.Rounded.HourglassEmpty, Icons.Rounded.HourglassEmpty)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +125,7 @@ fun ClockAppScaffold(
     alarmViewModel: AlarmViewModel,
     worldClockViewModel: WorldClockViewModel,
     settingsDataStore: SettingsDataStore,
+    timerViewModel: TimerViewModel = viewModel(),
     navRequest: Pair<String, Long>? = null,
     onNavRequestHandled: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -126,11 +133,14 @@ fun ClockAppScaffold(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showRecycleBin by rememberSaveable { mutableStateOf(false) }
     var showWorldClockRecycleBin by rememberSaveable { mutableStateOf(false) }
+    var showTimerRecycleBin by rememberSaveable { mutableStateOf(false) }
+    var showMultiTimer by rememberSaveable { mutableStateOf(false) }
     var settingsSubScreen by rememberSaveable { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.MAIN) }
 
     var alarmsSelectionActive by remember { mutableStateOf(false) }
 
     var worldClockSelectionActive by remember { mutableStateOf(false) }
+    var timerSelectionActive by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -157,6 +167,8 @@ fun ClockAppScaffold(
     LaunchedEffect(navRequest) {
         val request = navRequest ?: return@LaunchedEffect
         val target = when (request.first) {
+            NowBarNotification.INITIAL_TAB_ALARMS -> ClockTab.ALARMS
+            NowBarNotification.INITIAL_TAB_WORLD_CLOCK -> ClockTab.WORLD_CLOCK
             NowBarNotification.INITIAL_TAB_TIMER -> ClockTab.TIMER
             NowBarNotification.INITIAL_TAB_STOPWATCH -> ClockTab.STOPWATCH
             else -> null
@@ -165,6 +177,8 @@ fun ClockAppScaffold(
         showSettings = false
         showRecycleBin = false
         showWorldClockRecycleBin = false
+        showTimerRecycleBin = false
+        showMultiTimer = false
         settingsSubScreen = SettingsSubScreen.MAIN
         pagerState.animateScrollToPage(target.ordinal)
         onNavRequestHandled()
@@ -254,30 +268,32 @@ fun ClockAppScaffold(
 
     BackHandler(enabled = true) {
         when {
-            showWorldClockRecycleBin -> showWorldClockRecycleBin = false
-            showRecycleBin -> showRecycleBin = false
             showSettings && settingsSubScreen != SettingsSubScreen.MAIN -> {
                 settingsSubScreen = SettingsSubScreen.MAIN
             }
             showSettings -> {
                 showSettings = false
             }
+            showTimerRecycleBin -> showTimerRecycleBin = false
+            showWorldClockRecycleBin -> showWorldClockRecycleBin = false
+            showRecycleBin -> showRecycleBin = false
+            showMultiTimer -> showMultiTimer = false
             pagerState.currentPage != 0 -> {
                 scope.launch { pagerState.animateScrollToPage(0) }
             }
             else -> {
                 val now = System.currentTimeMillis()
                 if (now - lastBackPressMillis <= 2000L) {
-                    (context as? Activity)?.finish()
+                    context.findActivity()?.finish()
                 } else {
                     lastBackPressMillis = now
-                    Toast.makeText(context, "Press back again to exit", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.ls(R.string.lucid_press_back_again_to_exit), Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
-    val showingTabs = !showSettings && !showRecycleBin && !showWorldClockRecycleBin
+    val showingTabs = !showSettings && !showRecycleBin && !showWorldClockRecycleBin && !showTimerRecycleBin && !showMultiTimer
 
     val boxColors = remember(settingsCardColor, alarmCardColor, worldClockCardColor) {
         BoxColors(
@@ -305,6 +321,10 @@ fun ClockAppScaffold(
             val isSwitchingTabs = pagerState.isScrollInProgress || abs(pagerState.currentPageOffsetFraction) > 0.01f
             OneUiAppBackground(dark = isDark, accentColor = accent, modifier = Modifier.fillMaxSize())
             when {
+                showTimerRecycleBin -> TimerRecycleBinScreen(
+                    viewModel = timerViewModel,
+                    onBack = { showTimerRecycleBin = false }
+                )
                 showWorldClockRecycleBin -> WorldClockRecycleBinScreen(
                     viewModel = worldClockViewModel,
                     is24Hour = timeFormat.is24Hour,
@@ -349,6 +369,41 @@ fun ClockAppScaffold(
                         )
                     }
                 }
+                showMultiTimer -> MultiTimerScreen(
+                    timerViewModel = timerViewModel,
+                    removeLeadingZero = removeLeadingZero,
+                    onBack = { showMultiTimer = false },
+                    onOpenSettings = {
+                        showSettings = true
+                        settingsSubScreen = SettingsSubScreen.MAIN
+                    },
+                    onOpenRecycleBin = {
+                        showTimerRecycleBin = true
+                    },
+                    onOpenTimer = { timer ->
+                        showMultiTimer = false
+                        val now = System.currentTimeMillis()
+                        val rem = if (timer.remainingMillis > 0L) timer.remainingMillis else timer.durationMillis
+                        val sec = ((rem + 999L) / 1000L).coerceIn(0L, timer.durationMillis / 1000L).toInt()
+                        val tot = (timer.durationMillis / 1000L).toInt()
+                        if (!timer.isRunning) {
+                            timerViewModel.startTimerCard(timer)
+                        } else {
+                            val liveRem = (timer.endTimestamp - now).coerceIn(0L, timer.durationMillis)
+                            val liveSec = ((liveRem + 999L) / 1000L).coerceIn(0L, timer.durationMillis / 1000L).toInt()
+                            val endRt = SystemClock.elapsedRealtime() + liveRem
+                            TimerStopwatchManager.setTimer(
+                                running = true,
+                                totalSeconds = tot,
+                                secondsLeft = liveSec,
+                                endRealtime = endRt,
+                                timerId = timer.id,
+                                label = timer.label
+                            )
+                            TimerService.focusTimer(context, timer.id, timer.label, liveSec, tot, liveRem, endRt)
+                        }
+                    }
+                )
                 else -> HorizontalPager(
                     state = pagerState,
 
@@ -368,12 +423,15 @@ fun ClockAppScaffold(
                             onCanScrollChange = { alarmsCanScroll = it },
                             onScrollInProgressChange = { alarmsScrolling = it },
                             dismissTransientUi = navRequest?.second,
-                            fabInteractive = !isSwitchingTabs
+                            fabInteractive = true
                         )
                         ClockTab.TIMER -> TimerScreen(
                             settingsDataStore = settingsDataStore,
-                            barsVisible = true,
+                            barsVisible = resolvedBarsVisible,
                             onOpenSettings = { showSettings = true },
+                            onOpenRecycleBin = { showTimerRecycleBin = true },
+                            onOpenMultiTimer = { showMultiTimer = true },
+                            timerViewModel = timerViewModel,
                             timerState = timerState
                         )
                         ClockTab.STOPWATCH -> StopwatchScreen(
@@ -390,7 +448,7 @@ fun ClockAppScaffold(
                             onOpenRecycleBin = { showWorldClockRecycleBin = true },
                             onCanScrollChange = { worldClockCanScroll = it },
                             onScrollInProgressChange = { worldClockScrolling = it },
-                            fabInteractive = !isSwitchingTabs
+                            fabInteractive = true
                         )
                     }
                 }
@@ -400,18 +458,19 @@ fun ClockAppScaffold(
 
                 val selectionHidesBar =
                     (currentTab == ClockTab.ALARMS && alarmsSelectionActive) ||
-                        (currentTab == ClockTab.WORLD_CLOCK && worldClockSelectionActive)
+                        (currentTab == ClockTab.WORLD_CLOCK && worldClockSelectionActive) ||
+                        (currentTab == ClockTab.TIMER && timerSelectionActive)
                 AnimatedVisibility(
                     visible = resolvedBarsVisible && !selectionHidesBar,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(animationSpec = tween(180)),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(animationSpec = tween(150)),
+                    enter = FloatingBarEnterTransition,
+                    exit = FloatingBarExitTransition,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .zIndex(2f)
                 ) {
                     FloatingPillBottomBar(
                         pagerState = pagerState,
-                        interactive = !pagerState.isScrollInProgress,
+                        interactive = true,
                         onTabSelected = { tab ->
                             scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
                         },
@@ -422,15 +481,14 @@ fun ClockAppScaffold(
 
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val statusBarBgColor = MaterialTheme.colorScheme.background
-            val isCustomizingAlarm = showSettings && settingsSubScreen == SettingsSubScreen.CUSTOMIZATION
-            if (!isCustomizingAlarm) {
+            val hideStatusBarShadow = showSettings && settingsSubScreen == SettingsSubScreen.CUSTOMIZATION
+            if (!hideStatusBarShadow) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(statusBarTop + 32.dp)
                         .align(Alignment.TopCenter)
                         .zIndex(4f)
-                        .pointerInput(Unit) {}
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
@@ -466,13 +524,16 @@ fun FloatingPillBottomBar(
     interactive: Boolean = true
 ) {
     val tabs = ClockTab.entries
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    val resolvedContainer = containerColor ?: if (isLight) {
-        Color(0xFFF0F2F6).copy(alpha = 0.88f)
+    val resolvedContainer = if (containerColor != null && containerColor != Color(0xFF181920) && containerColor != Color(0xFF2D2D2E)) {
+        containerColor
+    } else if (isLight) {
+        Color(0xFFFFFFFF)
     } else {
-        Color(0xFF23242C).copy(alpha = 0.86f)
+        Color(0xFF2C2D35)
     }
     val indicatorColor = MaterialTheme.colorScheme.primary
     val borderColor = if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f)
@@ -500,8 +561,8 @@ fun FloatingPillBottomBar(
 
         AnimatedVisibility(
             visible = tooltipIndex != null,
-            enter = fadeIn(animationSpec = tween(120)),
-            exit = fadeOut(animationSpec = tween(180)),
+            enter = FloatingTooltipEnterTransition,
+            exit = FloatingTooltipExitTransition,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(10f)
@@ -554,8 +615,7 @@ fun FloatingPillBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(innerCellPx, interactive) {
-                            if (!interactive) return@pointerInput
+                        .pointerInput(innerCellPx) {
                             detectHorizontalDragGestures { change, _ ->
                                 val page = (change.position.x / innerCellPx)
                                     .roundToInt()
@@ -577,14 +637,13 @@ fun FloatingPillBottomBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(50))
-                                .pointerInput(tab, interactive) {
-                                    if (!interactive) return@pointerInput
+                                .pointerInput(tab) {
                                     detectTapGestures(
                                         onTap = { onTabSelected(tab) },
                                         onLongPress = {
                                             tooltipIndex = index
                                             lastTooltipIndex = index
-                                            tooltipTitle = tab.title
+                                            tooltipTitle = context.ls(tab.titleRes)
                                         }
                                     )
                                 },
@@ -592,7 +651,7 @@ fun FloatingPillBottomBar(
                         ) {
                             Icon(
                                 imageVector = iconVector,
-                                contentDescription = tab.title,
+                                contentDescription = ls(tab.titleRes),
                                 tint = contentColor,
                                 modifier = Modifier.size(24.dp)
                             )

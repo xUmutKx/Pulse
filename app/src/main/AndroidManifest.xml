@@ -1426,7 +1426,12 @@
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
         <service android:name="com.umutk.pulse.extras.lucid.service.AlarmAudioService" android:foregroundServiceType="mediaPlayback" android:exported="false" />
@@ -1436,6 +1441,78 @@
         <service android:name="com.umutk.pulse.extras.lucid.service.StopwatchService" android:foregroundServiceType="specialUse" android:exported="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
         </service>
+        <!-- several timers at once: each one past the first has its own ongoing notification, and Android allows one per service -->
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot1Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot2Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot3Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot4Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot5Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot6Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <service android:name="com.umutk.pulse.extras.lucid.service.MultiTimerSlot7Service" android:foregroundServiceType="specialUse" android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer_and_stopwatch" />
+        </service>
+        <!-- the clock's home-screen widgets -->
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.NextAlarmWidgetProvider" android:label="@string/lucid_tab_alarms" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lucid_widget_next_alarm_info" />
+        </receiver>
+        <service android:name="com.umutk.pulse.extras.lucid.widget.NextAlarmRemoteViewsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.TimerWidgetProvider" android:label="@string/lucid_tab_timer" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lucid_widget_timer_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.StopwatchWidgetProvider" android:label="@string/lucid_tab_stopwatch" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lucid_widget_stopwatch_info" />
+        </receiver>
+        <service android:name="com.umutk.pulse.extras.lucid.widget.StopwatchLapsRemoteViewsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.WorldClockWidgetProvider" android:label="@string/lucid_tab_world_clock" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lucid_widget_world_clock_info" />
+        </receiver>
+        <service android:name="com.umutk.pulse.extras.lucid.widget.WorldClockRemoteViewsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.lucid.widget.ClockWidgetProvider" android:label="@string/lucid_widget_clock_title" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lucid_clock_widget_info" />
+        </receiver>
+        <activity android:name="com.umutk.pulse.extras.lucid.widget.ClockWidgetSettingsActivity" android:exported="false" android:theme="@style/Theme.Lucid" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" />
         <!-- style picker opened when a widget is added or reconfigured (see widgets/WidgetConfig.kt); the launcher starts it, so it is exported -->
         <activity android:name="com.umutk.pulse.widgets.WidgetConfigActivity" android:exported="true" android:label="Widget style" android:theme="@style/Theme.Pulse.Floating">
             <intent-filter>
