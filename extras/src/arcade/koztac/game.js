@@ -356,8 +356,6 @@ function pauseMenu(){if(paused)return;paused=true;const was=!veil.hidden?veil.in
     on:()=>{paused=false;shut()},re:()=>{paused=false;const k=B.k;leave();begin(k)},map:()=>{paused=false;toMap()},ti:()=>{paused=false;title()},snd:()=>{opt.sound=opt.sound?0:1;saveOpt();d()}});d()}
 addEventListener('keydown',e=>{if(e.code==='Escape'){if(paused){paused=false;shut()}else if(!top0.hidden)pauseMenu()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&B&&veil.hidden)pauseMenu()});
-/** The back button of the app: true when there was something to step out of. */
-window.back=()=>{if(paused){paused=false;shut();return true}if(!top0.hidden){pauseMenu();return true}return false};
 
 // ---------------------------------------------------------------- hands
 const pts=new Map();let gest=null;
