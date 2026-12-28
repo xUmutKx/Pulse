@@ -22,8 +22,8 @@ function hud(){const run=M.mode==='run'&&Run.R,show=M.mode==='camp'||run;topEl.h
 // ---------------------------------------------------------------- stopping
 function pause(){if(busy||M.mode==='title')return;M.paused=true;const run=M.mode==='run';
   const draw=()=>panel(card(t('Paused','Duraklatıldı'),`<p class="dim">${run?t('Leaving now gives up what you carry.','Şimdi dönersen topladıkların burada kalır.'):''}</p>`,
-    `<button class="btn go" data-k="c">${t('Continue','Devam')}</button><button class="btn" data-k="s">${opt.sound?t('Sound: on','Ses: açık'):t('Sound: off','Ses: kapalı')}</button>${run?`<button class="btn" data-k="h">${t('Back to camp','Obaya dön')}</button>`:`<button class="btn" data-k="t">${t('First page','İlk sayfa')}</button>`}`),
-    {c:resume,s:()=>{opt.sound=opt.sound?0:1;saveOpt();SND.set(!!opt.sound);draw()},h:()=>{resume();leaveRun()},t:()=>{M.paused=false;shut();save();title()}},{close:resume});draw()}
+    `<button class="btn go" data-k="c">${t('Continue','Devam')}</button><button class="btn" data-k="s">${opt.sound?t('Sound: on','Ses: açık'):t('Sound: off','Ses: kapalı')}</button>${run?`<button class="btn" data-k="h">${t('Back to camp','Obaya dön')}</button>`:`<button class="btn" data-k="d">${t('Notebook','Defter')}</button><button class="btn" data-k="t">${t('First page','İlk sayfa')}</button>`}`),
+    {c:resume,d:()=>More.book('ach',draw),s:()=>{opt.sound=opt.sound?0:1;saveOpt();SND.set(!!opt.sound);draw()},h:()=>{resume();leaveRun()},t:()=>{M.paused=false;shut();save();title()}},{close:resume});draw()}
 function resume(){M.paused=false;shut()}
 function leaveRun(){if(Run.R&&Run.R.kind==='tut'){title();return}Run.abort();M.mode='camp';Camp.enter();save();SND.music('camp')}
 
