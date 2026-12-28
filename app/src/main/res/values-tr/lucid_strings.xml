@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">Şehir, bölge veya saat dilimi ara</string>
     <string name="lucid_timer_times_up">Süre doldu!</string>
     <string name="lucid_dialog_battery_optimization_title">Pil Optimizasyonu</string>
-    <string name="lucid_dialog_battery_optimization_desc">Alarmlarınızın zamanında çalması ve sistem tarafından susturulmaması için lütfen Lucid\'in arka planda kısıtlamasız çalışmasına izin verin.</string>
+    <string name="lucid_dialog_battery_optimization_desc">Alarmlarınızın zamanında çalması ve sistem tarafından susturulmaması için lütfen Pulse\'ın arka planda kısıtlamasız çalışmasına izin verin.</string>
     <string name="lucid_action_allow">İzin Ver</string>
     <string name="lucid_group_general">Genel</string>
     <string name="lucid_title_general_alarms">Genel Alarmlar</string>

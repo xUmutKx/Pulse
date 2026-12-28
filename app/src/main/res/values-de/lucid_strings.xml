@@ -227,7 +227,7 @@
     <string name="lucid_search_city_placeholder">Stadt, Region oder Zeitzone suchen</string>
     <string name="lucid_timer_times_up">Die Zeit ist abgelaufen!</string>
     <string name="lucid_dialog_battery_optimization_title">Akku-Optimierung</string>
-    <string name="lucid_dialog_battery_optimization_desc">Damit Alarme zuverlässig pünktlich klingeln, erlaube Lucid die uneingeschränkte Ausführung im Hintergrund.</string>
+    <string name="lucid_dialog_battery_optimization_desc">Damit Alarme zuverlässig pünktlich klingeln, erlaube Pulse die uneingeschränkte Ausführung im Hintergrund.</string>
     <string name="lucid_action_allow">Zulassen</string>
     <string name="lucid_group_general">Allgemein</string>
     <string name="lucid_title_general_alarms">Allgemeine Alarme</string>

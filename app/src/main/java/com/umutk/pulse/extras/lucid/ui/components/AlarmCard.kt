@@ -314,7 +314,7 @@ private fun repeatSummary(context: Context, alarm: AlarmEntity): String {
         if (alarm.isEnabled && !isCurrentWeekActive) {
             val nextTriggerMillis = AlarmScheduler.nextRing(alarm)
             val triggerDate = Instant.ofEpochMilli(nextTriggerMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-            val formatter = DateTimeFormatter.ofPattern("EEE, MMM d", LucidLang.locale())
+            val formatter = DateTimeFormatter.ofPattern(LucidLang.dateOrder("EEEdMMM"), LucidLang.locale())
             return context.ls(R.string.lucid_skips_this_week) + " \u2022 " + context.ls(R.string.lucid_next_trigger_prefix, triggerDate.format(formatter)) + intervalSuffix
         }
         return "$base$intervalSuffix"

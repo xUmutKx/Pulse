@@ -40,6 +40,9 @@ object LucidLang {
         }
     }
 
+    /** The parts of a date in the order of the language: "Monday, December 28", "28 Aralık Pazartesi". */
+    fun dateOrder(parts: String, l: Locale = locale()): String = android.text.format.DateFormat.getBestDateTimePattern(l, parts)
+
     fun resources(c: Context): Resources {
         val want = locale(c); val own = c.resources
         @Suppress("DEPRECATION") val now = if (Build.VERSION.SDK_INT >= 24) own.configuration.locales[0] else own.configuration.locale
