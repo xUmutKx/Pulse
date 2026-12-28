@@ -26,7 +26,8 @@ html[data-look=win95] .ic{image-rendering:pixelated}
 .di .ic{--s:46px}.di:hover{background:rgba(255,255,255,.09)}.di.on{background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.2)}
 #band{position:absolute;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent);pointer-events:none}
 /* windows */
-#wins{position:absolute;inset:0 0 var(--bar) 0}
+/* the layer of the windows lies over the icons: only the windows in it take a touch */
+#wins{position:absolute;inset:0 0 var(--bar) 0;pointer-events:none}.win,#asst{pointer-events:auto}
 .win{position:absolute;left:0;top:0;width:var(--w);height:var(--h);transform:translate(var(--x),var(--y));display:flex;flex-direction:column;border-radius:var(--r);background:var(--bg);color:var(--fg);box-shadow:var(--wshadow);min-width:0;outline:none}
 .win::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--wline);pointer-events:none;z-index:9}
 .win.glide{transition:transform .22s cubic-bezier(.1,.9,.2,1),width .22s cubic-bezier(.1,.9,.2,1),height .22s cubic-bezier(.1,.9,.2,1)}
