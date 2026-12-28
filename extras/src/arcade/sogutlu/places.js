@@ -10,7 +10,7 @@ function paintRoom(M){const W=M.w*16,H=M.h*16,p=P(W,H),q=M.room,rp=q.wall==='tas
   else{let v=fl(x,y);if(y<48+7)v=dk(v,.3-(y-48)*.035);if((x>>4)===1&&(x&15)<3)v=dk(v,.2);p.set(x,y,v)}}
  p.rect(16,13,W-32,3,WOOD[1]).hl(16,13,W-32,WOOD[3]);for(const x of[13,W-16])p.rect(x,13,3,H-26,WOOD[1]).vl(x,13,H-26,WOOD[2]);p.rect(13,H-16,W-26,3,WOOD[1]).hl(13,H-16,W-26,WOOD[3]);
  const d=q.door*16;p.rect(d,H-16,32,8,WOOD[2]).hl(d,H-16,32,WOOD[3]);p.rect(d+3,H-27,26,10,'#8a4a3a').rect(d+5,H-25,22,6,'#c8824a').hl(d+3,H-22,26,'#8a4a3a');
- for(const c of q.rugs||[]){const o=obj('carpet',1,c[2]);const s=o.cv.getContext('2d').getImageData(0,0,o.w,o.h),u=new Uint32Array(s.data.buffer);for(let j=0;j<o.h;j++)for(let i=0;i<o.w;i++)if(u[j*o.w+i])p.set(c[0]*16+i,c[1]*16+j,u[j*o.w+i])}
+ for(const c of q.rugs||[]){p.put(OB.carpet(1,c[2]).p,c[0]*16,c[1]*16)}
  return{cv:p.cv(),shore:[],W,H}}
 function room(id,w,h,q,put){ROOMS[id]=Object.assign({id,w,h},q);MAPS['in_'+id]=S=>{const d=typeof w==='function'?w(S):[w,h],M=mapNew(d[0],d[1],id.length*7+3);const dr=q.door===undefined?(d[0]>>1)-1:q.door;M.fill(0,0,d[0],d[1],T_.VOID);M.fill(1,1,d[0]-2,2,T_.WALL);M.fill(1,3,d[0]-2,d[1]-4,T_.FLOOR);M.fill(dr,d[1]-1,2,1,T_.FLOOR);
  M.room=Object.assign({},q,{id,door:dr,rugs:typeof q.rugs==='function'?q.rugs(S):q.rugs});M.exits.push({x:dr,y:d[1]-1,w:2,h:1,out:1});M.spots={start:[dr,d[1]-2]};M.p=(n,x,y,s,act,v,o)=>M.put(n,x,y,Object.assign({s:s===0?0:s||[1,1],act,v:v||0},o||{}));put(M,S);return M}}
