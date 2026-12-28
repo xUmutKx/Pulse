@@ -39,26 +39,26 @@ function talk(lines,who){return new Promise(res=>{let i=0;const next=()=>{if(i>=
   panel(`<div id="talk" class="p${w?'':' tale'}">${face?img(face,'class="face"'):''}${w?`<b>${w}</b>`:''}<p>${T(l[1])}</p><div class="row"><button class="btn go" data-k="n">${img('@next')}</button></div></div>`,{n:next},{cls:'low',close:null});veil.onclick=()=>{SND.play('page');next()};SND.play(w?'say':'page',w?w.length:0)};next()})}
 /** A question with answers; gives back the key picked. */
 function ask(title,body,answers,o){return new Promise(res=>{const on={};answers.forEach((a,i)=>on['a'+i]=()=>{shut();res(a.k)});
-  panel(card(title,body,answers.map((a,i)=>`<button class="btn ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${a.n}${a.d?`<small>${a.d}</small>`:''}</button>`).join('')),on,{close:null,...o})})}
+  panel(card(title,body,(answers.some(a=>a.ic)?answers.map((a,i)=>a.ic?`<button class="btn pickrow ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${img(a.ic)}<span>${a.n}${a.d?`<small>${a.d}</small>`:''}</span></button>`:`<button class="btn" data-k="a${i}">${a.n}</button>`):answers.map((a,i)=>`<button class="btn ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${a.n}${a.d?`<small>${a.d}</small>`:''}</button>`)).join('')),on,{close:null,...o})})}
 let sayT=0;function say(s,n){$('say').textContent=s;sayT=n||2.2}
 
 // ---------------------------------------------------------------- fingers and keys
-const In={x:0,y:0,b:[0,0,0],hit:[0,0,0]};
+const In={x:0,y:0,b:[0,0,0,0],hit:[0,0,0,0]};
 let stickId=null,sx0=0,sy0=0;const keys={};
 const stick=$('stick'),cv=$('c');
-function stopStick(){stickId=null;stick.hidden=true;In.x=In.y=0;In.b=[0,0,0]}
-cv.addEventListener('pointerdown',e=>{SND.init();SND.hush(false);if(busy||stickId!==null)return;e.preventDefault();stickId=e.pointerId;sx0=e.clientX;sy0=e.clientY;stick.style.left=sx0+'px';stick.style.top=sy0+'px';stick.firstChild.style.transform='';stick.hidden=false;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;let dx=e.clientX-sx0,dy=e.clientY-sy0;const d=Math.hypot(dx,dy),R=46;if(d>R){const k=(d-R)/d;sx0+=dx*k;sy0+=dy*k;stick.style.left=sx0+'px';stick.style.top=sy0+'px';dx-=dx*k;dy-=dy*k}stick.firstChild.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.hypot(dx,dy);if(m<7){In.x=In.y=0}else{In.x=dx/R;In.y=dy/R}});
-const lift=e=>{if(e.pointerId===stickId)stopStick()};
+function stopStick(){stickId=null;stick.hidden=true;In.x=In.y=0;In.b=[0,0,0,0]}
+cv.addEventListener('pointerdown',e=>{SND.init();SND.hush(false);if(busy||stickId!==null)return;e.preventDefault();if(Main.mode==='camp'&&Camp.drag(e.clientX,e.clientY)){stickId=-e.pointerId-9;return}stickId=e.pointerId;sx0=e.clientX;sy0=e.clientY;stick.style.left=sx0+'px';stick.style.top=sy0+'px';stick.firstChild.style.transform='';stick.hidden=false;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(stickId===-e.pointerId-9){Camp.drag(e.clientX,e.clientY);return}if(e.pointerId!==stickId)return;let dx=e.clientX-sx0,dy=e.clientY-sy0;const d=Math.hypot(dx,dy),R=46;if(d>R){const k=(d-R)/d;sx0+=dx*k;sy0+=dy*k;stick.style.left=sx0+'px';stick.style.top=sy0+'px';dx-=dx*k;dy-=dy*k}stick.firstChild.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.hypot(dx,dy);if(m<7){In.x=In.y=0}else{In.x=dx/R;In.y=dy/R}});
+const lift=e=>{if(stickId===-e.pointerId-9){Camp.drag(0,0,1);stickId=null;return}if(e.pointerId===stickId)stopStick()};
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
-for(let i=0;i<3;i++){const b=$('b'+i);const up=()=>{In.b[i]=0;b.classList.remove('down')};
+for(let i=0;i<4;i++){const b=$('b'+i);const up=()=>{In.b[i]=0;b.classList.remove('down')};
   b.addEventListener('pointerdown',e=>{e.preventDefault();SND.init();SND.hush(false);if(busy)return;In.b[i]=1;In.hit[i]=1;b.classList.add('down')});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)}
-const KB={KeyJ:0,Space:0,KeyE:0,Enter:0,KeyK:1,KeyQ:1,KeyL:2,ShiftLeft:2};
+const KB={KeyJ:0,Space:0,KeyE:0,Enter:0,KeyK:1,KeyQ:1,KeyL:2,ShiftLeft:2,KeyI:3,KeyR:3};
 addEventListener('keydown',e=>{if(e.code==='Escape'){window.back();return}if(busy)return;keys[e.code]=1;const b=KB[e.code];if(b!==undefined&&!e.repeat){In.hit[b]=1;In.b[b]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=0;const b=KB[e.code];if(b!==undefined)In.b[b]=0});
-function axis(){let x=In.x,y=In.y;x+=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);y+=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);const d=Math.hypot(x,y);return d>1?[x/d,y/d,1]:[x,y,d]}
+function axis(){let x=In.x+(In.gx||0),y=In.y+(In.gy||0);x+=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);y+=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);const d=Math.hypot(x,y);return d>1?[x/d,y/d,1]:[x,y,d]}
 const took=i=>{const v=In.hit[i];In.hit[i]=0;return v};
-const btnCache=['','',''];
+const btnCache=['','','',''];
 function setButton(i,ic,label,off){const k=ic+'|'+label+'|'+(off?1:0),b=$('b'+i);if(btnCache[i]===k)return;btnCache[i]=k;b.innerHTML=(ic?img(ic):'')+(label?`<span>${label}</span>`:'');b.classList.toggle('no',!!off)}
 
 /** How far the camera stands, so the same ground is seen on a tall and a wide screen. */

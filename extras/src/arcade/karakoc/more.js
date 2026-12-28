@@ -2,7 +2,7 @@
 /* The deeper half: a companion who grows, things the herd asks for, the pond, keepsakes, the notebook and the hard winter. */
 const More=(()=>{
 const X=()=>{const d={relics:[],worn:[],fish:{},kills:{},ach:{},wishes:0,catches:0,elites:0,shrines:0,chests:0,heat:0,comp:0,wishT:35,wins:0};S.x=S.x||{};for(const k in d)if(S.x[k]===undefined)S.x[k]=d[k];return S.x};
-const TT=a=>t(a[0],a[1]);
+const TT=a=>a?t(a[0],a[1]):'';
 const stars=(n,s)=>img('@star',`style="width:${s||18}px;height:${s||18}px;display:inline-block;vertical-align:middle"`).repeat(n);
 
 // ---------------------------------------------------------------- a fish for the sheet, and what can be cooked from it
@@ -34,17 +34,18 @@ function perkSheet(f,back){const all=Object.keys(PERKS).filter(k=>!perk(f,k));le
 const speed=f=>(1+((f.lv||1)-1)*.05)*(perk(f,'gayret')?1.2:1);
 
 // ---------------------------------------------------------------- what the herd asks for
-const WK=['cook','give','run','build','fish','rite','clean'];
+const WK=['cook','give','run','build','fish','rite','clean','hat','deco','dice'];
 function newWish(){const free=S.fol.filter(f=>!f.wish);if(!free.length||S.fol.filter(f=>f.wish).length>=Math.min(3,1+S.fol.length/5|0))return;const f=choice(free);
   const k=choice(WK);let w={k};
   if(k==='cook')w.r=choice(['komposto','kokcorba','kavurma','guvec','ekmek','corek','tava']);
   if(k==='give'){w.r=choice(['odun','tas','kemik','bez','yemis','mantar']);w.n=w.r==='bez'?3:6+irand(5)}
+  if(k==='hat'){if((S.res.kumas||0)<2&&!Herd.X().hats.length)return;w.r=RIG.lookOf(f).h}if(k==='deco'){w.r=choice(['flag','candles','totem','topiary','flowerbed','sundial','hangbells','skull']);w.have=S.bld.filter(b=>b.type===w.r).length}if(k==='dice'&&!S.spirit.includes(0))return;
   if(k==='build'){const l=['dosek','tarla','fener','bayrak','kilim','hela','mezar'].filter(b=>!DB.bld[b].t||Camp.node(DB.bld[b].t));w.r=choice(l);w.have=S.bld.filter(b=>b.type===w.r).length;if(DB.bld[w.r].max&&w.have>=DB.bld[w.r].max)return}
   f.wish=w;say(t('{a} wants something.','{a} bir şey istiyor.').replace('{a}',Camp.nameOf(f)),2.4);SND.play('page')}
-function wishText(w){const r=w.k==='cook'?TT(DB.rec[w.r].n):w.k==='give'?w.n+' '+TT(DB.res[w.r]):w.k==='build'?TT(DB.bld[w.r].n):'';
-  return{cook:t(`“I keep thinking about ${r}. Cook it once.”`,`“Aklımdan ${r} çıkmıyor. Bir kere pişir.”`),give:t(`“Could I have ${r}? I will not say why.”`,`“${r} versen? Niye diye sorma.”`),run:t('“Take me beyond the gate. And bring me back, if possible.”','“Beni de kapının ardına götür. Mümkünse geri de getir.”'),build:t(`“This camp needs one more: ${r}.”`,`“Bu obaya bir ${r} daha lazım.”`),fish:t('“I want to see a fish up close.”','“Yakından bir balık görmek istiyorum.”'),rite:t('“Let us have a rite. Any rite.”','“Bir tören yapalım. Hangisi olursa.”'),clean:t('“I want one evening with nothing on the ground.”','“Yerde hiçbir şey olmayan tek bir akşam istiyorum.”')}[w.k]}
-const ready=f=>{const w=f.wish;if(!w)return false;return w.k==='give'?(S.res[w.r]||0)>=w.n:w.k==='fish'?(S.res.balik||0)>0:w.k==='clean'?!S.mess.length:w.k==='build'?S.bld.filter(b=>b.type===w.r&&b.built>=1).length>w.have:!!w.done};
-function grant(f){const w=f.wish;if(!ready(f))return;if(w.k==='give')pay({[w.r]:w.n});if(w.k==='fish')pay({balik:1});f.wish=null;const x=X();x.wishes++;Camp.addFaith(f,30);grow(f,14);gain('kemik',5);if(x.wishes%4===0)find();SND.play('heart');S.pts+=x.wishes%5===0?1:0;save()}
+function wishText(w){const r=w.k==='cook'?TT(DB.rec[w.r].n):w.k==='give'?w.n+' '+TT(DB.res[w.r]):w.k==='build'||w.k==='deco'?TT(DB.bld[w.r].n):'';
+  return{hat:t('“Everyone has a face. I would like a hat.”','“Yüz herkeste var. Ben şapka istiyorum.”'),deco:t(`“It is a good camp. It lacks one thing: ${r}.”`,`“Oba güzel de bir şeyi eksik: ${r}.”`),dice:t('“Win a game of Forty at the leaning table. For me.”','“Yamuk masada bir el Kırk kazan. Benim için.”'),cook:t(`“I keep thinking about ${r}. Cook it once.”`,`“Aklımdan ${r} çıkmıyor. Bir kere pişir.”`),give:t(`“Could I have ${r}? I will not say why.”`,`“${r} versen? Niye diye sorma.”`),run:t('“Take me beyond the gate. And bring me back, if possible.”','“Beni de kapının ardına götür. Mümkünse geri de getir.”'),build:t(`“This camp needs one more: ${r}.”`,`“Bu obaya bir ${r} daha lazım.”`),fish:t('“I want to see a fish up close.”','“Yakından bir balık görmek istiyorum.”'),rite:t('“Let us have a rite. Any rite.”','“Bir tören yapalım. Hangisi olursa.”'),clean:t('“I want one evening with nothing on the ground.”','“Yerde hiçbir şey olmayan tek bir akşam istiyorum.”')}[w.k]}
+const ready=f=>{const w=f.wish;if(!w)return false;return w.k==='give'?(S.res[w.r]||0)>=w.n:w.k==='fish'?(S.res.balik||0)>0:w.k==='clean'?!S.mess.length:w.k==='hat'?RIG.lookOf(f).h&&RIG.lookOf(f).h!==w.r:w.k==='build'||w.k==='deco'?S.bld.filter(b=>b.type===w.r&&b.built>=1).length>w.have:!!w.done};
+function grant(f){const w=f.wish;if(!ready(f))return;if(w.k==='give')pay({[w.r]:w.n});if(w.k==='fish')pay({balik:1});f.wish=null;const x=X();x.wishes++;Camp.addFaith(f,30);grow(f,14);gain('kemik',5);if(x.wishes%4===0)find();else if(x.wishes%2)gain('soz',1);else gain('kumas',1);SND.play('heart');S.pts+=x.wishes%5===0?1:0;save()}
 const mark=(k,r)=>{for(const f of S.fol)if(f.wish&&f.wish.k===k&&(!r||f.wish.r===r))f.wish.done=1};
 
 // ---------------------------------------------------------------- keepsakes
@@ -57,9 +58,9 @@ function relicSheet(back){const x=X();sheet(t('Keepsakes','Yadigârlar')+` · ${
 
 // ---------------------------------------------------------------- the pond
 const POND={x:7.9,z:3.7,r:1.7};Camp.SPOT.pond=POND;
-const FISH=[['kefal','Silver mullet','Gümüş kefal',0,1],['sazan','Plum carp','Mürdüm sazanı',0,1],['kaya','Pebble goby','Çakıl kayası',0,1],['kagit','Paper perch','Kâğıt levreği',0,2],['gece','Night eel','Gece yılan balığı',1,2],['fener','Lantern fish','Fenerli balık',1,3],['boynuz','Horned carp','Boynuzlu sazan',0,3],['ay','Moon bream','Ay çipurası',1,4],['can','Bell pike','Çanlı turna',0,4],['koca','The Old One','Koca Dede',0,5]];
-let fishing=null;
-function cast(){const night=S.tod>.66,pool=FISH.filter(f=>!f[3]||night),w=pool.map(f=>[0,40,22,11,5,1.6][f[4]]);let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while((r-=w[i])>0)i++;const f=pool[i],star=f[4];
+const FISH=[['kefal','Silver mullet','Gümüş kefal',0,1],['sazan','Plum carp','Mürdüm sazanı',0,1],['kaya','Pebble goby','Çakıl kayası',0,1],['kagit','Paper perch','Kâğıt levreği',0,2],['gece','Night eel','Gece yılan balığı',1,2],['fener','Lantern fish','Fenerli balık',1,3],['boynuz','Horned carp','Boynuzlu sazan',0,3],['ay','Moon bream','Ay çipurası',1,4],['can','Bell pike','Çanlı turna',0,4],['koca','The Old One','Koca Dede',0,5],['cam','Glass sprat','Cam çaça',0,2,1],['dugum','Knot eel','Düğüm balığı',0,3,1],['taht','King flounder','Kral pisi',0,4,1],['yildiz','Star ray','Yıldız vatozu',1,5,1]];
+let fishing=null,deep=false;
+function cast(d){if(d===true||d===false)deep=d;const night=S.tod>.66,pool=FISH.filter(f=>(!f[3]||night)&&(!f[5]||deep)&&!(deep&&f[4]===1)),w=pool.map(f=>[0,40,22,11,5,1.6][f[4]]);let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while((r-=w[i])>0)i++;const f=pool[i],star=f[4];
   let pos=0,dir=1,hits=0,miss=0,zone=rand(.2,.7),last=performance.now();const size=.3-star*.033,sp=.55+star*.17;
   panel(card(t('Something bites','Bir şey vurdu'),`<p>${stars(star)}</p><div style="position:relative;height:26px;background:#000a;border-radius:13px;overflow:hidden"><i id="fz" style="position:absolute;top:0;bottom:0;background:#c3202f"></i><i id="fm" style="position:absolute;top:0;bottom:0;width:5px;background:#f3e6ca"></i></div><p id="fh" class="dim"></p>`,`<button class="btn go" data-k="h" style="min-width:160px;min-height:64px">${t('Pull!','Çek!')}</button><button class="btn" data-k="x">${t('Let go','Bırak')}</button>`),{h:()=>{},x:()=>{fishing=null;shut()}},{close:()=>{fishing=null;shut()}});
   const show=()=>{$('fz').style.left=zone*100+'%';$('fz').style.width=size*100+'%';$('fh').innerHTML=[0,1,2].map(i=>img(i<hits?'@dot':'@ring','style="width:20px;height:20px;display:inline-block"')).join('')+img('@cross','style="width:20px;height:20px;display:inline-block;margin-left:6px"').repeat(miss)};show();
@@ -67,9 +68,9 @@ function cast(){const night=S.tod>.66,pool=FISH.filter(f=>!f[3]||night),w=pool.m
     if(hits>=3){fishing=null;const x=X(),first=!x.fish[f[0]];x.fish[f[0]]=(x.fish[f[0]]||0)+1;x.catches++;gain('balik',star);if(star>=5||first&&star>=4)find();mark('fish');save();SND.play('win');sheet(TT([f[1],f[2]]),`<p>${img('i_balik','style="width:64px;margin:auto"')}</p><p>+${star} ${TT(DB.res.balik)}${first?' · '+t('new in the notebook','deftere yeni'):''}</p>`,{a:cast},`<button class="btn" data-k="x">${t('Enough','Yeter')}</button><button class="btn go" data-k="a">${t('Cast again','Yine at')}</button>`)}
     else if(miss>=3){fishing=null;sheet(t('It got away','Kaçtı'),'',{a:cast},`<button class="btn" data-k="x">${t('Enough','Yeter')}</button><button class="btn go" data-k="a">${t('Cast again','Yine at')}</button>`)}};
   const tick=now=>{if(fishing!==me)return;const dt=Math.min(.05,(now-last)/1000);last=now;pos+=dir*sp*dt;if(pos>1){pos=1;dir=-1}if(pos<0){pos=0;dir=1}const m=$('fm');if(!m){fishing=null;return}m.style.left=`calc(${pos*100}% - 2px)`;requestAnimationFrame(tick)};requestAnimationFrame(tick)}
-function drawPond(T_){const p=POND;G.lay('disc',p.x,p.z,{sx:p.r*1.12,sz:p.r*.82,t:[.2,.08,.25],a:1,gl:1});G.lay('disc',p.x,p.z,{sx:p.r,sz:p.r*.72,t:[.22,.3,.75],a:1,gl:1});
+function drawPond(T_){const p=POND;G.lay('disc',p.x,p.z,{sx:p.r*1.12,sz:p.r*.82,t:[.1,.17,.2],a:1,gl:1});G.lay('disc',p.x,p.z,{sx:p.r,sz:p.r*.72,t:[.2,.45,.62],a:1,gl:1});
   for(let i=0;i<3;i++){const k=(T_*.22+i/3)%1;G.lay('ring',p.x+Math.sin(i*2.4)*.6,p.z+Math.cos(i*3.1)*.3,{sx:.15+k*.6,sz:.1+k*.4,t:[.8,.8,1],a:.5*(1-k),gl:1.2})}
-  for(const[dx,dz]of[[-1.7,-.5],[1.6,.6],[1.2,-1],[-1.1,1]]){G.plate(p.x+dx,0,p.z+dz,0,-.16);for(let i=0;i<3;i++)G.part('grass',mat((i-1)*.2,0,Math.sin(T_*1.3+dx+i)*.08,.9),{t:[.55,.4,.75]})}}
+  for(const[dx,dz]of[[-1.7,-.5],[1.6,.6],[1.2,-1],[-1.1,1]]){G.plate(p.x+dx,0,p.z+dz,0,-.16);for(let i=0;i<3;i++)G.part('grass',mat((i-1)*.2,0,Math.sin(T_*1.3+dx+i)*.08,.9),{t:[.42,.74,.5]})}}
 
 // ---------------------------------------------------------------- the notebook
 const BEASTS=[[['Seedhead','Tohumbaş'],['Scarecrow','Korkuluk'],['Burr wheel','Dikenli top'],['Spit flower','Tüküren çiçek']],[['Hopper','Zıpzıp'],['Night moth','Gece kelebeği'],['Drowsy snail','Uykulu sümüklü'],['Reed eyes','Kamış gözü']],[['Bone hound','Kemik tazı'],['Loose millstone','Kaçak değirmen taşı'],['Sack ghost','Çuval hayaleti'],['Flour keg','Un fıçısı']],[['Ash walker','Kül yürüyen'],['Ash wolf','Kül kurdu'],['Ash cloak','Kül cübbe'],['Ember bird','Kor kuşu']]];
@@ -128,7 +129,7 @@ function compUpdate(dt,R,api){if(!C_)return;const c=C_,me=api.ME,s=SK[c.f.sp],tx
   const dmg=(s.dmg||0)*(1+(lv-1)*.11)*(perk(c.f,'guc')?1.33:1)*(worn('islik')?1.5:1),n=api.nearest(s.range+Math.hypot(c.x-me.x,c.z-me.z));
   const reset=()=>{c.cd=s.cd*(api.has('cingirak')?.6:1)*(perk(c.f,'cevik')?.75:1)*(1-(lv-1)*.025);c.act=.5};
   if(sp==='sheep'){if(R.hp<R.max){api.heal(1);reset()}return}
-  if(sp==='deer'){if(!R.wool&&api.foes().length){R.wool=1;SND.play('pop');reset();hudDirty=true}return}
+  if(sp==='deer'||sp==='turtle'){if(!R.wool&&api.foes().length){R.wool=1;SND.play('pop');reset();hudDirty=true}return}
   if(!n)return;const ex=n.x-c.x,ez=n.z-c.z,ed=Math.hypot(ex,ez),a=Math.atan2(ez,ex);
   if(sp==='goat'){c.x=n.x-Math.cos(a)*n.r;c.z=n.z-Math.sin(a)*n.r;api.hurtFoe(n,dmg,Math.cos(a)*7,Math.sin(a)*7);api.ring(n.x,n.z,1);SND.play('heavy')}
   else if(sp==='hare'||sp==='cat'||sp==='fox'){if(ed>s.range+n.r)return;c.x=n.x-Math.cos(a)*(n.r+.3);c.z=n.z-Math.sin(a)*(n.r+.3);const crit=sp==='cat'&&Math.random()<.25;api.hurtFoe(n,dmg*(crit?3:1),Math.cos(a)*2,Math.sin(a)*2,1);if(sp==='fox'&&Math.random()<.22)api.drop(n.x,n.z,'kemik',1);SND.play('swing')}
@@ -136,6 +137,11 @@ function compUpdate(dt,R,api){if(!C_)return;const c=C_,me=api.ME,s=SK[c.f.sp],tx
   else if(sp==='owl')api.shot(c.x,c.z,a,9,'bInk',{me:1,dmg,home:3})
   else if(sp==='crow'){for(const q of[-.5,.5])api.shot(c.x,c.z,a+q,7,'bCrow',{me:1,dmg,home:7})}
   else if(sp==='badger')api.zone({x:n.x,z:n.z,r:1.1,d:.3,me:1,dmg,burn:1.5})
+  else if(sp==='wolf'){const w=api.foes().slice().sort((p,q)=>p.hp-q.hp)[0]||n,b=Math.atan2(w.z-c.z,w.x-c.x);c.x=w.x-Math.cos(b)*(w.r+.3);c.z=w.z-Math.sin(b)*(w.r+.3);api.hurtFoe(w,dmg,Math.cos(b)*3,Math.sin(b)*3,1);SND.play('swing')}
+  else if(sp==='frog'){if(!n.boss){n.x=c.x+Math.cos(a)*1.1;n.z=c.z+Math.sin(a)*1.1;n.frz=1.2}api.hurtFoe(n,dmg,0,0,1);SND.play('pop')}
+  else if(sp==='squirrel'){for(const q of[-.22,0,.22])api.shot(c.x,c.z,a+q,9,'bSeed',{me:1,dmg})}
+  else if(sp==='boar'){for(const e of api.foes().slice()){const u=(e.x-c.x)*Math.cos(a)+(e.z-c.z)*Math.sin(a),v=Math.abs(-(e.x-c.x)*Math.sin(a)+(e.z-c.z)*Math.cos(a));if(u>-.5&&u<ed+1.5&&v<.9+e.r)api.hurtFoe(e,dmg,Math.cos(a)*8,Math.sin(a)*8,1)}c.x=n.x;c.z=n.z;api.ring(c.x,c.z,1.2);SND.play('heavy')}
+  else if(sp==='duck'){if(ed>s.range+n.r)return;api.ring(c.x,c.z,s.range);for(const e of api.foes().slice())if(Math.hypot(e.x-c.x,e.z-c.z)<s.range+e.r){api.hurtFoe(e,dmg,0,0);e.frz=e.boss?.25:1.1}SND.play('say',5)}
   else if(sp==='mole'){n.frz=n.boss?.5:2;api.hurtFoe(n,dmg,0,0);api.ring(n.x,n.z,.9)}
   reset()}
 function compDraw(R){if(!C_)return;const c=C_;G.lay('blob',c.x,c.z,{sx:.7,sz:.35,t:[.05,0,.08],a:.45,gl:1});RIG.fol(c.f,{x:c.x,z:c.z,t:c.t,mv:c.mv,pose:c.act>0?'cheer':'',yaw:c.face<0?.3:-.3,s:.92})}
@@ -168,5 +174,5 @@ async function visit(room,R,api){room.used=1;const ty=room.type,x=X();
 function winterRow(){const x=X();return S.ended?`<div class="it">${img('b_grr')}<div><b>${t('Hard winter','Kara kış')} ${x.heat}/3</b><small>${t('Tougher nights, richer spoils, more keepsakes','Sert akınlar, bol ganimet, çok yadigâr')}</small></div><button class="btn go" data-k="h">${x.heat<3?'+':'0'}</button></div>`:''}
 const winter=()=>{const x=X();x.heat=(x.heat+1)%4;save()};
 const lootMul=()=>1+heat()*.25;
-return{X,grow,speed,perk,mark,grant,ready,campUpdate,talkPart,findSpot,cast,drawPond,bubble,book,relicSheet,find,worn,pickComp,runStart,power,costMul,cursed,roomEnter,roomClear,makeElite,onKill,slow,dodgeMul,hurtBy,keepAll,compUpdate,compDraw,runEnd,ROOMS,setup,draw,visit,winterRow,winter,lootMul,FISH,RELIC,SK,PERKS,newWish,get comp(){return C_}}
+return{POND,X,grow,speed,perk,mark,grant,ready,campUpdate,talkPart,findSpot,cast,drawPond,bubble,book,relicSheet,find,worn,pickComp,runStart,power,costMul,cursed,roomEnter,roomClear,makeElite,onKill,slow,dodgeMul,hurtBy,keepAll,compUpdate,compDraw,runEnd,ROOMS,setup,draw,visit,winterRow,winter,lootMul,FISH,RELIC,SK,PERKS,newWish,get comp(){return C_}}
 })();
