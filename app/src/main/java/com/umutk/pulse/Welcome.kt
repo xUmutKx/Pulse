@@ -377,6 +377,11 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Katmer: 120 charms, fifteen decks, a hand of the day, and a lesson that is played.", "Katmer: 120 uğur, on beş deste, günün eli ve oynayarak öğreten ders."),
         tr("Hush Word: tell the word without the five that are locked.", "Yasak Kelime: beş yasağı söylemeden kelimeyi anlat."),
         tr("Air hockey and table football.", "Hava hokeyi ve langırt."),
+        tr("Tombala: two to twelve, numbers draw themselves.", "Tombala: 2-12 kişi, sayılar kendi çekiliyor."),
+        tr("Online tables: send a link, everybody plays on their own phone.", "Online masalar: bağlantıyı gönder, herkes kendi telefonundan oynasın."),
+        tr("Last Shell moved behind an old theatre's stage.", "Son Fişek eski bir tiyatronun kulisine taşındı."),
+        tr("Hands at the table hold, reach and move.", "Masadakilerin elleri tutuyor, uzanıyor, oynatıyor."),
+        tr("Games room: a neon library of every game.", "Oyun odası: bütün oyunların olduğu neon kütüphane."),
         tr("Two people at one table over Wi-Fi, a browser or Bluetooth.", "Wi-Fi, tarayıcı ya da Bluetooth ile aynı masada iki kişi."),
         tr("Deeds: fuller Istanbul, Paris, London, New York, Tokyo and countries.", "Tapu: dolu dolu İstanbul, Paris, Londra, New York, Tokyo ve ülkeler."),
         tr("Last Spoon: four more ways to play.", "Son Kaşık: dört yeni oynanış."),
@@ -394,7 +399,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("A whole address is found, with its quarter, building and door.", "Mahallesi, apartmanı ve kapı numarasıyla tam adres bulunuyor."),
         tr("Street View: earlier years, and a small map that shows where you look.", "Sokak Görünümü: geçmiş yıllar ve nereye baktığını gösteren küçük harita."),
         tr("The location button looks again when the place is old.", "Konum eskiyse düğme yeniden arıyor."),
-        tr("Street game: a bazaar and couriers in Değirmenaltı, a real faculty of medicine.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler, gerçek bir tıp fakültesi."),
+        tr("Street game: a bazaar and couriers in Değirmenaltı, a campus with a seven-floor hospital, twin faculties and a festival hall.", "Sokak oyunu: Değirmenaltı'nda çarşı ve kuryeler; yedi katlı hastanesi, ikiz fakülteleri ve şenlik salonuyla kampüs."),
+        tr("Street game: students' halls with rooms to walk into.", "Sokak oyunu: odalarına kadar gezilen öğrenci yurtları."),
+        tr("An open bus line has a simpler bar.", "Açık otobüs hattının çubuğu sadeleşti."),
         tr("Street game: a corner for Ferhan Şensoy in the theatre of 1885.", "Sokak oyunu: Ses Tiyatrosu 1885'te Ferhan Şensoy köşesi."),
         tr("A turn card that draws the road; a shared route picture of your own.", "Yolu çizen dönüş kartı; kendine göre rota paylaşım resmi."),
         tr("Street game: detailed people everywhere, creatures caught on the spot.", "Sokak oyunu: herkes detaylı modellerden, yaratıklar olduğu yerde yakalanıyor."),
@@ -409,6 +416,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("Far fewer right words are changed.", "Doğru yazılan kelimeler çok daha az değişiyor."),
     )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Opening the search brings the keyboard up.", "Arama açılınca klavye kendiliğinden geliyor."),
+    )),
     Triple("image", tr("Photos", "Fotoğraflar"), listOf(
         tr("Merging albums takes effect at once.", "Albüm birleştirme hemen görünüyor."),
         tr("Smart search is on by itself.", "Akıllı arama kendiliğinden açık."),
@@ -422,6 +432,18 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("convert", tr("Converter", "Dönüştürücü"), listOf(
         tr("Quality, size and a large preview.", "Kalite, boyut ve büyük önizleme."),
+    )),
+    Triple("store", "Punk Store", listOf(
+        tr("Readable messages in every colour, dates on reviews.", "Her renkte okunan mesajlar, yorumlarda tarih."),
+    )),
+    Triple("panel", tr("Edge panel", "Kenar paneli"), listOf(
+        tr("The long-press menu is as wide as its lines.", "Uzun basınca açılan menü satırları kadar geniş."),
+    )),
+    Triple("lock", "App Lock", listOf(
+        tr("A locked app is black in recents and while it opens.", "Kilitli uygulama son uygulamalarda ve açılırken siyah."),
+    )),
+    Triple("clock", tr("Clock", "Saat"), listOf(
+        tr("Several named timers, alarms every 2 or 3 weeks, five widgets, seven languages.", "Adlı birden çok zamanlayıcı, 2-3 haftada bir alarm, beş widget, yedi dil."),
     )),
 )
 

@@ -302,10 +302,11 @@ private fun WmpLibrary(
             }
             Text(if (cat.startsWith("pl:")) "Library › Playlists › $catName" else "Library › Music › $catName", color = W_TEXT, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-            Row(Modifier.width(if (roomy) 160.dp else 110.dp).height(24.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val keys = com.umutk.pulse.extras.music.rememberSearchKeys()
+            Row(Modifier.width(if (roomy) 160.dp else 110.dp).height(24.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(3.dp)).then(keys.box).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Text(tr("Search", "Ara"), color = W_SUB, fontSize = 11.sp)
-                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth().then(keys.field))
                 }
                 com.umutk.pulse.PIcon("search", W_SUB, 13.dp)
             }

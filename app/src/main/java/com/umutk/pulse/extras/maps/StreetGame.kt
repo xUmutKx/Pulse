@@ -92,7 +92,9 @@ object StreetGame {
     @Composable
     private fun Whole(from: Pair<Double, Double>) {
         val app = LocalContext.current.applicationContext; var go by remember { mutableStateOf(PackAssets.ready(app, PackAssets.STREET)) }
-        if (go) return Street(from)
+        // the real places that were fetched are read before the street is put up, and again when one comes or goes
+        val rev by StoreInstaller.rev.collectAsState(); var packs by remember { mutableIntStateOf(0) }; LaunchedEffect(rev) { val c = withContext(Dispatchers.IO) { StreetPacks.load(app) }; if (packs == 0 || c) packs++ }
+        if (go && packs > 0) return Street(from, packs)
         val done by StoreInstaller.progress.collectAsState(); LaunchedEffect(Unit) { PackAssets.fetch(app, PackAssets.STREET); var n = 0; while (!PackAssets.ready(app, PackAssets.STREET) && n < 240 && StoreInstaller.errors.value[PackAssets.STREET] == null) { delay(500); if (StoreInstaller.progress.value[PackAssets.STREET] == null) n += 4 else n++ }; go = true }
         val p = done[PackAssets.STREET] ?: 0f; Opening(p, strait(from))
     }
@@ -118,13 +120,13 @@ object StreetGame {
             if (p > 0f) CircularProgressIndicator({ p.coerceIn(0f, 1f) }, m, color = Color.White, strokeWidth = 2.5.dp) else CircularProgressIndicator(m, color = Color.White, strokeWidth = 2.5.dp) }
     }
     @Composable
-    private fun Street(from: Pair<Double, Double>) {
+    private fun Street(from: Pair<Double, Double>, packs: Int) {
         // the telephone can take one anywhere: the street then starts there
         var at by remember(from) { mutableStateOf(from) }; var phone by remember { mutableStateOf(false) }
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
         remember { StreetBoards.letters = { n -> LETTERS[n]?.let { androidx.core.content.res.ResourcesCompat.getFont(app, it) } }; 0 }
-        val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> PackAssets.open(app, PackAssets.STREET, name).use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
+        val g = remember(at, packs) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> PackAssets.open(app, PackAssets.STREET, name).use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
         remember(at) { StreetHeads.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "heads.bin").use { it.readBytes() } }.getOrNull() }; StreetDoll.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "dolls.bin").use { it.readBytes() } }.getOrNull() }; StreetScans.open = { runCatching { PackAssets.open(app, PackAssets.STREET, "scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var shop by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
@@ -157,7 +159,7 @@ object StreetGame {
                     for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (LiveAge.old(v, System.currentTimeMillis()) || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
                     g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
-        androidx.compose.runtime.SideEffect { broken = g.failed; covered = phone || shop || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
+        androidx.compose.runtime.SideEffect { broken = g.failed; covered = phone || shop || g.talk != null || g.closet > 0 || g.decor || g.opened != null || g.playing.isNotEmpty(); g.veiled = phone || shop || g.playing.isNotEmpty() }; DisposableEffect(Unit) { onDispose { covered = false } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetWindow); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this
@@ -191,7 +193,7 @@ object StreetGame {
                 drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             androidx.compose.animation.AnimatedVisibility(g.loading && !g.failed, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(900), targetScale = 1.25f)) { Opening(0f, strait(at)) }
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
-            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed && set.story.line != null && !phone && !shop) with(StreetStoryUi) { Scene(g) } else if (!g.loading && !g.failed) Hud(g, set, { phone = !phone }, { shop = true })
+            if (!g.loading && !g.failed && g.closet > 0) with(StreetCloset) { Mirror(g, set) } else if (g.decor) with(StreetFurnishUi) { Furnish(g) } else if (!g.loading && !g.failed && set.story.line != null && !phone && !shop) with(StreetStoryUi) { Scene(g) } else if (!g.loading && !g.failed && g.talk != null && !phone && !shop) g.talk?.let { t -> key(t) { with(StreetPackUi) { Talk(g, t) } } } else if (!g.loading && !g.failed) { Hud(g, set, { phone = !phone }, { shop = true }); if (!phone && !g.indoors) with(StreetPackUi) { Near(at.first, at.second, app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) } }
             with(StreetStoryUi) { Title(g) }
             g.sight?.let { s -> Sight(s) }; g.price?.let { s -> Price(s, g::grab) }
             g.lesson?.let { l -> if (g.closet == 0 && !g.loading) key(l) { with(StreetLessonUi) { Said(g, set, l) } } }
@@ -252,8 +254,8 @@ object StreetGame {
         // ---- what can be done here
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             var pick by remember(g.floorNow) { mutableStateOf(false) }
-            if (g.lift != 0 && g.floors > 2) { if (pick) Column(Modifier.heightIn(max = 260.dp).clip(RoundedCornerShape(22.dp)).background(glass).verticalScroll(rememberScrollState()).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) { for (n in g.floors - 1 downTo 0) Box(Modifier.size(42.dp).clip(CircleShape).background(if (n == g.floorNow) Color.White else Color.Transparent).clickable { pick = false; g.ask { g.rideTo(n) } }, contentAlignment = Alignment.Center) { Text(if (n == 0) tr("G", "Z") else "$n", color = if (n == g.floorNow) Color(0xFF15181B) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
-                Round(on = { pick = !pick }) { Text(if (g.floorNow == 0) tr("G", "Z") else "${g.floorNow}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) } }
+            if (g.lift != 0 && g.floors > 2) { if (pick) Column(Modifier.heightIn(max = 260.dp).clip(RoundedCornerShape(22.dp)).background(glass).verticalScroll(rememberScrollState()).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) { for (n in g.floors - 1 downTo 0) Box(Modifier.size(42.dp).clip(CircleShape).background(if (n == g.floorNow) Color.White else Color.Transparent).clickable { pick = false; g.ask { g.rideTo(n) } }, contentAlignment = Alignment.Center) { Text(g.storeyName(n), color = if (n == g.floorNow) Color(0xFF15181B) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
+                Round(on = { pick = !pick }) { Text(g.storeyName(g.floorNow), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) } }
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
             if (g.driving) Box { Box(Modifier.offset(x = (-70).dp)) { StreetThrillUi.Boost(g) }; Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) } }
             if (g.flying) Round(on = { g.ask { g.touchdown() } }) { PIcon("down", Color.White, 23.dp) }
@@ -277,7 +279,7 @@ object StreetGame {
             }
             Round(54, phone) { PIcon("phone", Color.White, 25.dp) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
-            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "play" -> PIcon("games", Color.White, 26.dp); "imp" -> PIcon("paw", Color(0xFFFFC83D), 27.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
+            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "play" -> PIcon("games", Color.White, 26.dp); "imp" -> PIcon("paw", Color(0xFFFFC83D), 27.dp); "talk" -> PIcon("chat", Color.White, 25.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); "park" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out", "inside" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "ride" -> MapGlyph("kick", ink, 30.dp); "crane" -> MapGlyph("crane", ink, 30.dp); "bank" -> PIcon("coin", ink, 28.dp); "lower" -> PIcon("down", ink, 28.dp); "hoist" -> PIcon("up", ink, 28.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "sleep" -> MapGlyph("hotel", ink, 31.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }

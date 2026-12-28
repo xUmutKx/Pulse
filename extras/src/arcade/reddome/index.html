@@ -103,5 +103,6 @@ Kit.setup({id:'reddome',name:'Red Dome',about:t('Five people, one lander, no sky
   keys:{}});
 {const d=()=>{$('sp').innerHTML=[0,1,2,4].map(v=>'<button data-s="'+v+'" class="'+(v===speed?'on':'')+'">'+(v?v+'×':'❚❚')+'</button>').join('');$('sp').querySelectorAll('button').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;d()})};d();const g=Kit.go;Kit.go=function(){g.call(this);d()};document.body.appendChild($('veil'))}
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

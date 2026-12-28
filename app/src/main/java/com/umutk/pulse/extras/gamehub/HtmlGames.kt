@@ -258,8 +258,10 @@ class HtmlGameActivity : Activity() {
                 // a game's way out leads to the index above its own folder, which here is the game again: it is taken as leaving
                 if (to == id && request.isForMainFrame && request.url.path == "/index.html" && request.url.query == null) { onBackPressed(); return true }
                 if (to == id) return false
+                // the library behind the room's door opens any game, or Game Hub's list
+                if (id == ROOM && to == GameLibrary.HOST) { GameLibrary.go(this@HtmlGameActivity, request.url); return true }
                 if (ArcadePack.table(id) && ArcadePack.table(to) && File(HtmlGames.dir(this@HtmlGameActivity, to), "index.html").isFile) {
-                    startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("room", id == ROOM))
+                    startActivity(Intent(this@HtmlGameActivity, HtmlGameActivity::class.java).putExtra("id", to).putExtra("say", request.url.query ?: "").putExtra("table", request.url.encodedFragment ?: "").putExtra("room", id == ROOM))
                     finish(); runCatching { @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
                 }
                 return true
@@ -276,6 +278,7 @@ class HtmlGameActivity : Activity() {
                 if (!host.endsWith(suffix)) return null
                 if (host != id + suffix) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val rel = (u.path ?: "/").trimStart('/').ifEmpty { "index.html" }
+                if (id == ROOM && rel.startsWith("_lib/")) return GameLibrary.serve(this@HtmlGameActivity, u) ?: WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 // the people of the night lie once in the pack, for all the tables
                 val people = rel == "people.bin"
                 val f = if (people) File(base.parentFile, "salon/people.bin") else File(base, rel)
@@ -292,7 +295,9 @@ class HtmlGameActivity : Activity() {
         w.addJavascriptInterface(GameSaves.Bridge(this, id), "PulseSave")
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
-        w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: ""))
+        w.loadUrl("https://$id$suffix/index.html" + (intent.getStringExtra("say")?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '=' || ch == '&' } }?.let { "?$it" } ?: "") +
+            // the online table that moves here from another game, with everybody at it (_online.js)
+            (intent.getStringExtra("table")?.takeIf { TABLE.matches(it) }?.let { "#$it" } ?: ""))
     }
 
     /**
@@ -337,11 +342,11 @@ class HtmlGameActivity : Activity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
-    /** The game is told it is being left, so that it saves, and its save is copied at once. */
-    private fun keepSave(then: (() -> Unit)? = null) {
+    /** The game is told it is being left, so that it saves, and its save is copied at once. [then] is told whether an online table was open (_online.js): its goodbye, or the game handed on to the next host, is still on its way. */
+    private fun keepSave(then: ((Boolean) -> Unit)? = null) {
         val w = web
-        if (w == null || HtmlGames.Online.of(intent.getStringExtra("id").orEmpty()) != null) { then?.invoke(); return }
-        w.evaluateJavascript(if (then == null) "window.__pulseSave&&__pulseSave()" else "try{dispatchEvent(new Event('pagehide'))}catch(e){}window.__pulseSave&&__pulseSave()", then?.let { t -> android.webkit.ValueCallback<String> { t() } })
+        if (w == null || HtmlGames.Online.of(intent.getStringExtra("id").orEmpty()) != null) { then?.invoke(false); return }
+        w.evaluateJavascript(if (then == null) "window.__pulseSave&&__pulseSave()" else "(function(){var r=false;try{r=!!Online.room}catch(e){}try{dispatchEvent(new Event('pagehide'))}catch(e){}window.__pulseSave&&__pulseSave();return r})()", then?.let { t -> android.webkit.ValueCallback<String> { r -> t(r == "true") } })
     }
     override fun onPause() { super.onPause(); keepSave(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
@@ -356,16 +361,16 @@ class HtmlGameActivity : Activity() {
         val leave = {
             if (!left && !isFinishing) {
                 left = true
-                if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", "from=${id.removePrefix("arc")}"))
+                if (intent.getBooleanExtra("room", false) && id != null && id != ROOM && File(HtmlGames.dir(this, ROOM), "index.html").isFile) startActivity(Intent(this, HtmlGameActivity::class.java).putExtra("id", ROOM).putExtra("say", (if (intent.getBooleanExtra("lib", false)) "lib=" else "from=") + id.removePrefix("arc")))
                 finish()
             }
         }
-        keepSave(leave)
+        keepSave { table -> val w = web; if (table && w != null) w.postDelayed({ leave() }, 500) else leave() }
         // a page that does not answer is left all the same
-        web?.postDelayed({ leave() }, 600)
+        web?.postDelayed({ leave() }, 1100)
     }
 
-    private companion object { const val ROOM = "arcsalon" }
+    private companion object { const val ROOM = "arcsalon"; val TABLE = Regex("oda=[A-Z0-9]{8}&ad=[A-Za-z0-9%._~!*'()-]{0,200}(&dog=1)?(&k=[0-9a-f]{64})?(&ev=[1-8])?(&al=[0-9a-f.]{0,220})?") }
 }
 
 /** The Arcade pack (extras/packs/arcade.zip, built by scripts/arcadepack.py): small web games, one folder each, shown with the web games
@@ -376,7 +381,7 @@ internal object ArcadePack {
     fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
     fun dir(c: Context, id: String): File { val n = id.removePrefix(P); if (n in TABLES) File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE), n).let { if (File(it, "index.html").isFile) return it }; return File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), n) }
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
-    private val TABLES = listOf("salon", "tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "lastspoon", "kurbaga", "yasak", "tepsi", "yumurcak", "oba")
+    private val TABLES = listOf("salon", "tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "tombala", "lastspoon", "kurbaga", "yasak", "tepsi", "yumurcak", "oba")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
     private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }

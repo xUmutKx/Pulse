@@ -459,5 +459,6 @@ function snd(k){if(!sound||!ac)return;try{({tick:()=>tone(620,.05,'triangle',.05
 let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;const w=waiters;waiters=[];w.forEach(f=>f());draw(now,dt);requestAnimationFrame(loop)}
 size();title();requestAnimationFrame(loop);
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

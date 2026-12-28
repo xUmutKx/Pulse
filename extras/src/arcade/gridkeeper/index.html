@@ -250,5 +250,6 @@ function snd(k){if(!sound||!ac)return;try{({tick:()=>tone(700,.05,'triangle',.05
 let last=0,uiT=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(S&&speed&&$('veil').hidden)for(let i=0;i<speed&&!S.over&&speed;i++)tick(dt);draw(now,dt);uiT+=dt;if(S&&uiT>.2&&!$('top').hidden){uiT=0;head();card();const s=[tool,!!from,...Object.keys(KIND).map(k=>S.coin>=KIND[k].cost)].join();if(s!==lastTools)ui()}requestAnimationFrame(loop)}
 size();title();requestAnimationFrame(loop);
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+/* The first draws of Tombala, explained as they come. */
+Guide.kit({first:()=>[async()=>{await Guide.til(()=>S&&S.phase==='play'&&CARD[0]&&!T.busy());return{h:t('Your cards','Kartların'),p:t('Fifteen numbers on each. A number that is drawn is covered for you.','Her birinde on beş sayı var. Çekilen sayı kartında kendiliğinden kapanır.'),at:()=>Guide.item(CARD[0])}},
+  {h:t('Drawn numbers','Çekilen sayılar'),p:t('Every barrel goes to its place here, so you can look back.','Her taş buradaki yerine konur, istediğin an bakarsın.'),at:()=>{const a=G3.spot(slot(1).x,0,slot(1).z),b=G3.spot(slot(90).x,0,slot(90).z);return a&&b?{x:a[0],y:a[1],w:b[0]-a[0],h:b[1]-a[1]}:null}},
+  {h:t('Three prizes','Üç ödül'),p:t('One full row pays 10, two full rows on the same card 20, the whole card 50. Whoever gets there on the same draw shares.','Bir sıra dolunca çinko: 10 puan. Aynı kartta iki sıra: 20. Kartın tamamı tombala: 50. Aynı taşla bitirenler paylaşır.')}]});

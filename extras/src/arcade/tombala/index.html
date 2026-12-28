@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tombala</title>
+<meta name="description" content="Tombala: ninety little barrels in a bag, up to three cards each, two to twelve round one table. One row, two rows, then the whole card.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script>
+<script id="rules">
+/* Tombala: ninety numbers in a bag. A card has three rows of nine places with five numbers in each; a column holds its own ten. The first full row, the first two rows on one card and the first
+   full card are paid, for points only; whoever gets there on the same draw shares. */
+const Rules=(()=>{const PRIZE=[10,20,50],mix2=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;const q=a[i];a[i]=a[j];a[j]=q}return a},span=c=>c===0?[1,9]:c===8?[80,90]:[c*10,c*10+9];
+  /** 27 places, 0 where there is no number. */
+  function card(r){for(;;){const n=Array(9).fill(1);for(let k=0;k<6;){const c=r()*9|0;if(n[c]<(k<5?2:3)){n[c]++;k++}}const rows=[0,0,0],o=Array(27).fill(0),cs=mix2([...Array(9).keys()],r).sort((a,b)=>n[b]-n[a]);
+      for(const c of cs){const l=[0,1,2].map(q=>[rows[q]+r()*.9,q]).sort((a,b)=>a[0]-b[0]).slice(0,n[c]).map(q=>q[1]);for(const q of l){rows[q]++;o[q*9+c]=1}}if(rows.some(q=>q!==5))continue;
+      for(let c=0;c<9;c++){const[a,b]=span(c),p=mix2(Array.from({length:b-a+1},(_,i)=>a+i),r).slice(0,n[c]).sort((x,y)=>x-y);let k=0;for(let q=0;q<3;q++)if(o[q*9+c])o[q*9+c]=p[k++]}return o}}
+  const make=(n,p,k,hand)=>({n,p,k,hand:hand?1:0,score:Array(p).fill(0),rounds:[],cards:[],bag:[],out:[],won:[],phase:'end',turn:0,first:-1});
+  function open(S,r=Math.random){S.first=(S.first+1)%S.p;S.cards=Array.from({length:S.p},()=>Array.from({length:S.k},()=>card(r)));S.bag=mix2(Array.from({length:90},(_,i)=>i+1),r);S.out=[];S.won=[];S.gain=Array(S.p).fill(0);S.phase='play';if(S.hand)S.turn=S.first}
+  /** How many numbers each row of [c] still waits for. */
+  const left=(c,has)=>[0,1,2].map(q=>{let n=0;for(let i=0;i<9;i++){const v=c[q*9+i];if(v&&!has.has(v))n++}return n});
+  /** The next number out of the bag, and who is paid for it. */
+  function draw(S){if(S.phase!=='play'||!S.bag.length)throw Error('draw');const v=S.bag.shift(),by=S.turn;S.out.push(v);const has=new Set(S.out),full=S.cards.map(l=>Math.max(...l.map(c=>left(c,has).filter(n=>!n).length))),got=[];
+    while(S.won.length<3){const need=S.won.length+1,w=full.map((n,j)=>n>=need?j:-1).filter(j=>j>=0);if(!w.length)break;const p=Math.round(PRIZE[need-1]/w.length);for(const j of w){S.score[j]+=p;S.gain[j]+=p}S.won.push(w);got.push({k:need-1,w,p})}
+    if(S.won.length===3){S.phase='end';S.rounds.push(S.gain.slice())}else if(S.hand)S.turn=(S.turn+1)%S.p;return{v,by,got}}
+  /** The numbers on cards of player [j] that would win the next prize at once. */
+  function near(S,j){const has=new Set(S.out),o=new Set(),need=S.won.length+1;if(need>3)return o;for(const c of S.cards[j]||[]){const l=left(c,has),q=l.map((n,i)=>[n,i]).sort((a,b)=>a[0]-b[0]).slice(0,need),n=q.reduce((a,x)=>a+x[0],0);if(n===1){for(const[x,i]of l.map((x,i)=>[x,i])){const base=l.filter((y,m)=>m!==i&&!y).length;if(x===1&&base>=need-1)for(let m=0;m<9;m++){const v=c[i*9+m];if(v&&!has.has(v))o.add(v)}}}}return o}
+  const done=S=>S.phase==='end'&&S.rounds.length>=S.n;
+  return{make,open,draw,card,left,near,done,PRIZE}})();
+</script>
+<script>
+'use strict';
+let S=null,ask=null,CARD=[],KEG={},TOK=[],bagI=null,last=0,seenN=new Set();const LEN=[1,3,5],GAP=[4.6,3,1.6],SEATS=[4,3,2,0,1,5,6,7,8,9,10],TINT=[0xb8322e,0x2f6fb0,0x2f8a4e,0xc98a1e,0x7a4aa8,0x1f8f8f,0xc05a8a,0x6a7a2a,0xa85a2a,0x4a5ac0,0x8a6a4a,0x5a6068];
+const name=j=>Link.who(j)||(j===0?t('You','Sen'):CAST[SEATS[j-1]].name),cl=(v,a,b,d)=>Number.isInteger(v)?clamp(v,a,b):d,OPT=()=>({p:cl(Kit.keep.n,2,12,6),k:cl(Kit.keep.k,1,3,2),gap:cl(Kit.keep.gap,0,3,1)}),PACE=()=>[t('Slow','Yavaş'),t('Normal','Normal'),t('Fast','Hızlı'),t('By hand','Elle')],PRIZES=()=>[t('One row','Birinci çinko'),t('Two rows','İkinci çinko'),'Tombala'];
+const P=()=>S&&S.p||OPT().p,K=()=>S&&S.k||OPT().k;
+// ---------------------------------------------------------------- where everything is
+/** Who sits where: how many at each side, how many at the far end. Chair 1 is at the right, nearest to you; then all the way round. */
+function ring(tall){const n=P()-1,[a,b]=(tall?[0,[0,1],[1,0],[1,1],[1,2],[2,1],[2,2],[3,1],[3,2],[3,3],[4,2],[4,3]]:[0,[0,1],[0,2],[1,1],[1,2],[1,3],[1,4],[1,5],[2,4],[2,5],[3,4],[3,5]])[n],s=tall?n>6?.62:n>3?.7:.8:n>7?.7:.8,X=tall?10:20.4,Z=tall?-15.2:-12.6,o=[null],side=tall?{0:[],1:[-3.6],2:[-1.4,-6.6],3:[-.4,-4.2,-8],4:[.3,-2.7,-5.7,-8.7]}[a]:{0:[],1:[-3],2:[-1,-5.4],3:[.2,-3.1,-6.4]}[a],far=tall?{0:[],1:[0],2:[2.9,-2.9],3:[4.2,0,-4.2]}[b]:{0:[],1:[0],2:[5,-5],3:[7,0,-7],4:[10.2,3.4,-3.4,-10.2],5:[12,6,0,-6,-12]}[b];
+  for(const z of side)o.push({x:X,z,a:PI/2,s});for(const x of far)o.push({x,z:Z,a:PI,s});for(const z of side.slice().reverse())o.push({x:-X,z,a:-PI/2,s});return o}
+/** Card [i] of player [j]: its middle, turn and the size of one place on it. */
+function lie(j,i){const n=K(),T0=T.tall;if(!j){if(T0){const s=[0,1.36,1.22,1.08][n],h=3.5*s;return{x:0,z:[0,7.6,7.4,6.9][n]+(i-(n-1)/2)*h,ry:0,s}}const s=[0,1.55,1.32,1.16][n],w=9.6*s;return{x:(i-(n-1)/2)*w,z:4.9,ry:0,s}}
+  const c=T.chairs[j],far=Math.abs(c.a)>3,s=T0?P()>7?.29:.33:P()>8?.32:.38,d=(far?T0?3.9:3.6:T0?3.6:4)+i*3.5*s;return{x:c.x-Math.sin(c.a)*d,z:c.z-Math.cos(c.a)*d,ry:c.a,s}}
+const COLS=()=>T.tall?10:18,slot=v=>{const c=COLS(),i=v-1,g=.66;return{x:(i%c-(c-1)/2)*g+(T.tall?-.0:0),z:(T.tall?-4.6:-2.6)+((i/c|0)-(90/c-1)/2)*g}},sack=()=>T.tall?K()>2?{x:4.35,z:.7,s:.62}:{x:4.6,z:1.6,s:.8}:{x:8.4,z:-2.4,s:1};
+const cell=(i,q)=>{const s=i.s,a=(q%9-4)*s,b=((q/9|0)-1)*s,c=Math.cos(i.ry),d=Math.sin(i.ry);return{x:i.x+a*c+b*d,z:i.z-a*d+b*c}};
+function lay(d=.4){S.cards.forEach((l,j)=>{CARD[j]=CARD[j]||[];l.forEach((c,i)=>{const p=lie(j,i);let k=CARD[j][i];if(!k){k=CARD[j][i]=T.add(0,{model:'tc',tint:flatc(TINT[(j+turned())%12]),x:0,y:3,z:T.tall?-4.6:-2.6,ry:p.ry,rz:0,s:p.s*.5})}T.to(k,{...p,y:.07,rx:0,rz:0},d,d>.1?(j*S.k+i)*.05:0,1.6)})});
+  const at=k=>{const e=k.end||k;return e};for(const v of S.out){keg(v);if(v!==last)T.to(KEG[v],{...slot(v),y:.12,rx:0,s:1,ry:0},d,0,.3)}
+  S.cards.forEach((l,j)=>l.forEach((c,i)=>c.forEach((v,q)=>{if(!v||!S.out.includes(v)||v===last&&d>.1)return;const p=cell(at(CARD[j][i]),q),id=j+'.'+i+'.'+q;if(!TOK[id])TOK[id]=T.add(0,{model:'tok',tint:flatc(TOKC(j)),x:p.x,y:.1,z:p.z,rz:0});T.to(TOK[id],{...p,y:.07+.06*at(CARD[j][i]).s,s:at(CARD[j][i]).s,rz:0},d,0,.4)})))}
+/** Colours go with the person, not with the chair, so that all phones show the same. */
+const turned=()=>Link.on&&Link.chair0?Link.chair0():0,TOKC=j=>{const q=E3(TINT[(j+turned())%12]);return q.map(v=>Math.min(255,v*.8+70|0)).reduce((a,v)=>a<<8|v,0)};
+const keg=v=>KEG[v]||(KEG[v]=T.add(0,{model:'keg',num:v,...sack(),y:1.2,rz:0,s:1}));
+// ---------------------------------------------------------------- the words
+function words(){for(let j=1;j<P();j++){const c=T.chairs[j],far=Math.abs(c.a)>3,on=S.hand&&S.phase==='play'&&S.turn===j;if(on)T.turnOf=j;const n=S.cards.length?Rules.near(S,j).size:0;if(T.people[j]){if(!!T.people[j].on!==!!on)T.stir();T.people[j].on=on}T.tag('p'+j,'<b>'+name(j)+'</b>'+(S.score[j]?' '+S.score[j]:'')+(n&&S.phase==='play'?' <span style="color:#ffd060">●</span>':''),c.x*(far?1:T.tall?.86:.95),far?T.tall?3.4:4:T.tall?3.2:4,c.z+(far?.2:.4),on)}
+  const l=S.won.map((w,i)=>[w.map(j=>name(j)).slice(0,2).join(', ')+(w.length>2?' +'+(w.length-2):''),PRIZES()[i]]);Kit.hud([[S.score[0],name(0)],[S.out.length+'/90',t('Drawn','Çekilen')],[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')],...l.slice(-1)])}
+T.whose=()=>S&&S.phase==='play'&&S.hand?S.turn:-1;
+const save=()=>{Kit.keep.g=S;Kit.save()};
+/** The number said aloud, where the phone can. */
+function call(v){Kit.tone(660,.1,'triangle',.08);Kit.tone(880,.14,'triangle',.07,0,.09);if(!Kit.keep.sound||T.speed>1.5)return;try{const y=window.speechSynthesis;if(!y)return;y.cancel();const u=new SpeechSynthesisUtterance(''+v);u.lang=TR?'tr-TR':'en-US';u.rate=1.05;y.speak(u)}catch(e){}}
+const ICO_BAG='M9 3h6l-1.500 4h-3zM10.500 7C6 9 4 13 4 16.500 4 20 7 21 12 21s8-1 8-4.500C20 13 18 9 13.500 7M12 12v5M9.500 14.500h5';
+async function shown(e){const v=e.v,k=keg(v),b=sack(),up=T.above?{x:0,y:5,z:1}:T.tall?{x:0,y:7,z:1.2}:{x:0,y:5.6,z:1.6};last=v;Object.assign(k,{x:b.x,z:b.z,y:1.4,s:1});T.carry(e.by,k);T.to(k,{...up,rx:T.above?0:T.tall?.42:.62,ry:0,s:T.tall?3.6:3},.42,0,.4);Kit.hiss(.16,700,.12,1500,'bandpass');await T.wait(.34);call(v);words();await T.wait(.72);
+  T.to(k,{...slot(v),y:.12,rx:0,s:1},.4,0,.6);await T.wait(.26);let n=0;S.cards.forEach((l,j)=>l.forEach((c,i)=>{const q=c.indexOf(v);if(q<0)return;const id=j+'.'+i+'.'+q,p=cell(CARD[j][i],q),h=T.chairs[j]||{x:3,z:14},m=TOK[id]=T.add(0,{model:'tok',tint:flatc(TOKC(j)),x:h.x*.72,y:.6,z:h.z*(j?.72:.9),rz:0,s:CARD[j][i].s});if(!n&&j)T.carry(j,m);T.to(m,{...p,y:.07+.06*CARD[j][i].s},.36,0,1.1,()=>{T.tick(2);if(!j)Kit.tone(520,.12,'sine',.08,780)});n++}));await T.wait(.42);last=0;words();
+  for(const g of e.got){const me=g.w.includes(0),w=PRIZES()[g.k];for(const j of g.w)T.speak(j,w+'!',2);Kit.say(w+': '+g.w.map(name).join(', ')+' +'+g.p,2.2);Kit.tune(me?g.k===2?[523,659,784,1047,1319]:[523,659,784]:[440,554,659],.1);for(const j of g.w){const c=T.chairs[j]||{x:0,z:8},n=g.k===2?70:26;for(let i=0;i<n;i++)Bits.add(c.x*.7+any(-1.5,1.5),1.5,c.z*.7+any(-1.5,1.5),{c:pick([0xffd060,0xff6a5a,0x6ad0ff,0x8af0a0]),v:7,s:.24,l:1.5,g:12,f:1})}await T.wait(g.k===2?2.2:1.5)}}
+async function run(){for(;;){
+    if(S.phase==='play'){words();const j=S.turn;if(S.hand&&j===0&&!T.robot){await new Promise(ok=>{ask=ok;T.bar([{i:ICO_BAG,n:t('Draw','Çek'),go:1,f:()=>ok(1)}])});ask=null;T.bar([])}else if(Link.hear(j))await Link.next();else await T.wait(S.hand?.8:Math.max(.2,GAP[OPT().gap]??3)-1.4);
+      await Link.go(j,1);const e=Rules.draw(S);save();await shown(e);continue}
+    if(S.rounds.length&&!S.told){S.told=1;save();await T.wait(1);
+      if(Rules.done(S)){const best=Math.max(...S.score),won=S.score[0]===best,q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save();Kit.tune(won?[523,659,784,1047,1319]:[440,392,330],.12);
+        // many at the table: the ones with most points, and always oneself
+        const o=S.score.map((v,j)=>j).sort((a,b)=>S.score[b]-S.score[a]||a-b);let l=o.slice(0,5);if(!l.includes(0))l[4]=0;l=l.filter(j=>j!=null);const go=await T.sheet(won?t('You win','Kazandın'):name(o[0])+t(' wins',' kazandı'),l.map(name),S.rounds.map(r=>l.map(j=>r[j]?'+'+r[j]:'·')),l.map(j=>S.score[j]),{last:1});if(go){const m=S.mode;T.begin();fresh(m)}return}}
+    if(S.rounds.length){for(const i of T.items)if(i.model!=='sack')T.to(i,{...sack(),y:.6,s:.3},.4,any(0,.25),1);T.tick(3);await T.wait(.75)}
+    clear();await Link.deal(S,()=>Rules.open(S));S.told=0;save();lay(.45);if(T.speed<4)for(let i=0;i<Math.min(14,S.p*S.k);i++)setTimeout(()=>T.tick(),i*50);words();await T.wait(1.1+S.p*S.k*.05)}}
+/** Everything off the table but the bag. */
+function clear(){T.items.filter(i=>i.model!=='sack').forEach(i=>T.drop(i));CARD=[];KEG={};TOK={};last=0}
+function folk(){const w=n=>{const c=CAST[n],i=T.who.findIndex(q=>q.p===c);if(i>=0)return i;T.who.push(T.body(c,T.who.length));return T.who.length-1};T.people=[null];for(let j=1;j<P();j++)T.people[j]={who:w(SEATS[j-1])};T.tall=null;T.shape()}
+function fresh(m){const o=OPT();S=Rules.make(LEN[m]||1,o.p,o.k,o.gap===3);S.mode=m;go()}
+function go(){folk();ask=null;CARD=[];KEG={};TOK={};last=0;T.tags={};$('bubs').innerHTML='';bagI=T.add(0,{model:'sack',...sack(),y:0,rz:0});T.laid=()=>{T.to(bagI,sack(),.01);if(S.cards.length)lay(.01);words()};if(S.cards.length&&S.phase==='play')lay(.01);run()}
+// ---------------------------------------------------------------- what is printed
+/** 0..89 a number on a card, 90..179 the end of a barrel, 180..269 a number on a counter, 270 a place without a number, 271 a number not drawn yet has no face of its own. */
+function face(x,i,w,h){const f='800 %px Georgia,"Noto Serif",serif',txt=(s,z,c,y=h/2+3)=>{x.font=f.replace('%',z);x.textAlign='center';x.textBaseline='middle';x.fillStyle=c;x.fillText(s,w/2,y)};
+  if(i<90){x.fillStyle='#fbf3df';x.fillRect(0,0,w,h);x.fillStyle='#00000008';for(let k=0;k<26;k++)x.fillRect((k*37)%w,(k*53)%h,9,2);x.strokeStyle='#c9b48a';x.lineWidth=5;x.strokeRect(2.5,2.5,w-5,h-5);txt(i+1,i>8?66:74,'#2b1c16')}
+  else if(i<180){const v=i-89;x.fillStyle='#e2b878';x.beginPath();x.arc(w/2,h/2,w/2-2,0,TAU);x.fill();x.strokeStyle='#b98444';x.lineWidth=2;for(let r=14;r<w/2-6;r+=11){x.beginPath();x.arc(w/2+4,h/2-3,r,0,TAU);x.globalAlpha=.28;x.stroke()}x.globalAlpha=1;x.strokeStyle='#8a5426';x.lineWidth=7;x.beginPath();x.arc(w/2,h/2,w/2-6,0,TAU);x.stroke();txt(v,v>9?62:72,'#7a1a14');if(v===6||v===9||v===66||v===68||v===86||v===89||v===61||v===16||v===19||v===90||v===60||v===80||v===8){x.fillStyle='#7a1a14';x.fillRect(w/2-17,h-29,34,5)}}
+  else if(i<270){const v=i-179;x.lineWidth=11;x.lineJoin='round';x.strokeStyle='#00000090';x.font=f.replace('%',v>9?64:74);x.textAlign='center';x.textBaseline='middle';x.strokeText(v,w/2,h/2+3);txt(v,v>9?64:74,'#fff')}
+  else if(i===270){x.fillStyle='#e6d6b4';x.fillRect(0,0,w,h);x.strokeStyle='#c9b48a';x.lineWidth=5;x.strokeRect(2.5,2.5,w-5,h-5);x.fillStyle='#b9a06c';for(let q=0;q<8;q++){x.save();x.translate(w/2,h/2);x.rotate(q*PI/4);x.beginPath();x.ellipse(0,-24,7,16,0,0,TAU);x.fill();x.restore()}x.fillStyle='#a8483a';x.beginPath();x.arc(w/2,h/2,9,0,TAU);x.fill()}}
+const quad=(m,f,w,z=0,d=.004)=>T.q.push(...m,f%17/17,(f/17|0)/16,1/17,1/16,w,w,z,d),flatm=(x,y,z,a=0)=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,s,x,0,1,0,y,-s,0,c,z]};
+T.more=(st,dt)=>{const near=S&&S.phase==='play'&&T.playing?Rules.near(S,0):new Set();
+  if(T.playing){const c=slot(1),e=slot(90);st.push().move((c.x+e.x)/2,.05,(c.z+e.z)/2).size(Math.abs(e.x-c.x)+.95,1,Math.abs(e.z-c.z)+.95);G3.draw(T.M.tray);st.pop();for(let v=1;v<91;v++){const k=KEG[v];if(k&&Math.abs(k.y-.12)<.05)continue;const p=slot(v);quad(flatm(p.x,.115,p.z),179+v,.56,.35)}}
+  for(const i of T.items){if(i.model==='keg'&&i.num){T.mat(i);st.move(0,.235,0);quad(st.m.slice(),89+i.num,.52,i.num===last?.35:0);st.pop()}}
+  if(!S)return;const has=new Set(S.out);S.cards.forEach((l,j)=>l.forEach((c,k)=>{const i=CARD[j]&&CARD[j][k];if(!i)return;c.forEach((v,q)=>{const p=cell(i,q),T0=v&&TOK[j+'.'+k+'.'+q],on=T0&&!T0.go;if(on&&!j){quad(flatm(p.x,i.y+.21*i.s+.01,p.z,i.ry),179+v,.62*i.s);}if(!on||j)quad(flatm(p.x,i.y+.06*i.s+.006,p.z,i.ry),v?v-1:270,.95*i.s,!j&&v&&(v===last?.8:near.has(v)?.4+.25*Math.sin(T.time*4):0)||0)})}))};
+T.kit({bird:true,cast:false,link:null,id:'tombala',name:'Tombala',about:t('Ninety barrels in a bag. One row, two rows, tombala!','Torbada doksan taş. Çinko, çinko, tombala!'),accent:'#ffc04a',dark:'#2c1602',back:'#120c0a',
+  table:()=>({cols:17,rows:16,cw:120,ch:120,back:-1,atlas:face,id:57,people:[CAST[4],CAST[3],CAST[2]],felt:0x7a2230,line:0xe8c070,rim:0x5a3018,wall:0x9a8468,dado:0x4a2e22,rugA:0x2c4a5a,rugB:0xd8b870,rugC:0x7a2a34,tea:[],size:tall=>tall?[7.9,12.8]:[17.6,9.4],round:tall=>tall?4.6:5.4,seats:ring,
+    eye:(tall,as,k)=>tall?{y:28.4*k,z:12.6*k,pitch:-1.14,fov:.95}:{y:20.5*k,z:15*k,pitch:-.93,fov:.9},
+    models(M){M.tc=T.slab(9.35,3.35,.12,.22,0xffffff,GLOSS,.05).done();
+      const k=new Mesh();for(const[y,h,a,b]of[[-.15,.14,.235,.275],[0,.16,.275,.275],[.15,.14,.275,.235]])k.ink(0xc98f4e,WOOD).push().move(0,y,0).post(a,b,h,16).pop();for(const y of[-.1,.1])k.ink(0x7a4a22,WOOD).push().move(0,y,0).post(.284,.284,.045,16).pop();k.ink(0xe2b878,WOOD).push().move(0,.222,0).post(.235,.225,.012,16).pop();M.keg=k.done();
+      const c=new Mesh().ink(0xffffff,GLOSS);c.post(.4,.4,.1,18).push().move(0,.075,0).post(.4,.32,.05,18).pop();M.tok=c.done();
+      const b=new Mesh().ink(0x8a5a34,WOOD);b.box(1,.1,1);M.tray=b.done();
+      // a cloth bag, gathered at the neck, with barrels lying at its foot
+      const s=new Mesh().ink(0x8a2a34),R=[[0,.9],[.08,1.25],[.5,1.5],[1,1.42],[1.5,1.05],[1.85,.62],[1.98,.5],[2.12,.6],[2.4,.98],[2.52,1.02],[2.45,.9],[2.1,.42]];Hands.loft(s,R.map(([y,r],i)=>({c:[0,y,0],u:[1,0,0],v:[0,0,1],a:r*1.05,b:r*.95})),22,(u,v)=>(v*22|0)&1?0x8a2a34:0x98323c);s.ink(0xe0b048,GLOSS).push().move(0,1.95,0).post(.56,.56,.14,18).pop();for(const a of[-1,1])s.limb([a*.3,1.95,.5],[a*.42,1.2,1.2],.05,.05,6).push().move(a*.42,1.15,1.2).ball(.13).pop();M.sack=s.done()}}),
+  light:{power:1.4,sunC:0xfff0d8},
+  options:()=>{const o=OPT(),cyc=(k,v)=>()=>{Kit.keep[k]=v;Kit.keep.g=Kit.keep.g;Kit.save();if(k==='n'&&!T.playing){T.clear();show()}Kit.title()};return[['M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18.500 14.500c2 .8 3 2.700 3 5.500',o.p+t(' players',' kişi'),cyc('n',o.p>=12?2:o.p+1)],['M3 6h18v12H3zM3 10h18M3 14h18M9 6v12M15 6v12',o.k+t(o.k>1?' cards each':' card each',' kart'),cyc('k',o.k%3+1)],['M12 21a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17M12 8v5l3 2M9 1.500h6',t('Draw','Çekiliş')+': '+PACE()[o.gap],cyc('gap',(o.gap+1)%4)]]},
+  show(){show()},
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t(n>1?'rounds':'round','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.out.length+' / 90',2]);return l},
+  start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;S=null;CARD=[];KEG={};TOK={};T.over()},touch(k,e){if(k==='down'&&ask&&bagI){const p=G3.spot(bagI.x,1.2,bagI.z);if(p&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)<70)ask(1)}}});
+function show(){S=null;CARD=[];KEG={};TOK={};folk();T.add(0,{model:'sack',x:3.4,y:0,z:-1,rz:0,s:1.3});seed(7);const c=Rules.card(rnd),d=Rules.card(rnd);S=null;SHOW=[T.add(0,{model:'tc',tint:flatc(TINT[0]),x:0,y:.07,z:6.6,ry:.05,rz:0,s:1.15}),T.add(0,{model:'tc',tint:flatc(TINT[1]),x:-.6,y:.07,z:2.4,ry:-.06,rz:0,s:1})].map((i,k)=>[i,k?d:c]);[[7,-3.4,-1,.2],[90,-2.2,-2.4,.5],[23,-.9,-.9,-.3],[41,.5,-2.8,.1],[66,1.3,-.4,-.2],[12,-4.4,-3.4,0]].forEach(([v,x,z,r])=>T.add(0,{model:'keg',num:v,x,y:.3,z,ry:r,rz:0,s:1.7}));
+  SHOW[0][1].forEach((v,q)=>{if(v&&q%4!==1){const p=cell(SHOW[0][0],q);T.add(0,{model:'tok',tint:flatc(0xe0b048),...p,y:.14,rz:0,s:1.15})}})}
+let SHOW=[];{const f=T.more;T.more=(st,dt)=>{f(st,dt);if(T.playing)return;for(const[i,c]of SHOW)c.forEach((v,q)=>{const p=cell(i,q);quad(flatm(p.x,i.y+.066,p.z,i.ry),v?v-1:270,.95*i.s)})}}
+</script>
+<script src="../_net.js"></script><script src="../_online.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
+</body>
+</html>

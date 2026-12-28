@@ -133,5 +133,6 @@ function snd(k){if(!keep.sound||!ac)return;try{if(k==='join')[0,1,2,3].forEach(i
 let last=0,mt=0;function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;T+=dt;if(G&&($('veil').hidden||G.idle)){if($('veil').hidden)keys();if(wind){wind.p.push([wind.x,wind.y]);if(wind.p.length>18)wind.p.shift();if(performance.now()-wind.t>60){wind.vx*=.9;wind.vy*=.9}}if(G.roost){for(let i=0;i<N;i++){VY[i]+=260*U*dt;VX[i]+=(vw*.5+Math.sin(i)*vw*.45-X[i])*dt*1.4}C.y=vh;for(let i=N-1;i>=0;i--)if(Y[i]>vh*.84&&Math.random()<dt*2.2){Y[i]=vh*3;X[i]=-900}}play(dt)}draw();mt+=dt;if(mt>.25){mt=0;music()}requestAnimationFrame(loop)}
 size();title();requestAnimationFrame(loop);
 </script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
 </body>
 </html>

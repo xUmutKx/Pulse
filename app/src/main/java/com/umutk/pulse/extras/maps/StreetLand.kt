@@ -46,7 +46,13 @@ internal class SRelief(private val dir: File?, private val lat0: Double, private
     private val levels by lazy { StreetMarks.near(lat0, lon0, 30_000.0).mapNotNull { m -> m.ground?.takeIf { it[2] > 14f || it[3] > 14f }?.let { Level(m, ((m.lon - lon0) * kx).toFloat(), ((m.lat - lat0) * 110540.0).toFloat(), it) } } }
     private fun levelled(x: Float, y: Float, was: Float): Float { var h = was; for (q in levels) { val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > 420f) continue; val g = q.g; val o = max(0f, max(abs(q.m.ix(dx, dy) - g[0]) - g[2], abs(q.m.iy(dx, dy) - g[1]) - g[3])); if (o >= 115f) continue
             if (q.z.isNaN()) { val l = ArrayList<Float>(); var sea = false; for (a in -2..2) for (b in -2..2) { val e = g[0] + a * g[2] / 2; val f = g[1] + b * (g[3] / 2 + 8f); val (px, py) = px(q.x + q.m.ex(e, f), q.y + q.m.ey(e, f), 12); val r = raw(px, py, 12); if (r < .4f) sea = true; l += r }; l.sort(); q.z = if (sea) min(l[12], 2.4f).coerceAtLeast(1.6f) else l[12] }
-            h += (q.z - h) * (1f - ((o - 80f) / 35f).coerceIn(0f, 1f)) }; return h }
+            h += (q.z - h) * (1f - ((o - 80f) / 35f).coerceIn(0f, 1f)) }
+        // so does a house of a pack, whose ways in lie on several sides
+        for (q in plans) { val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > 420f) continue; val u = dx * q.h.ux + dy * q.h.uy; val v = -dx * q.h.uy + dy * q.h.ux; val o = max(0f, max(abs(u - q.mu) - q.ru, abs(v - q.mv) - q.rv)); if (o >= 105f) continue
+            if (q.z.isNaN()) { val l = ArrayList<Float>(); for (a in -2..2) for (b in -2..2) { val e = q.mu + a * q.ru / 2; val f = q.mv + b * q.rv / 2; val (px, py) = px(q.h.wx(q.x, e, f), q.h.wy(q.y, e, f), 12); l += raw(px, py, 12) }; l.sort(); q.z = l[12] }
+            h += (q.z - h) * (1f - ((o - 75f) / 30f).coerceIn(0f, 1f)) }; return h }
+    private class Plan(val h: StreetPack.House, val x: Float, val y: Float) { var z = Float.NaN; val mu = (h.ring.indices.filter { it % 2 == 0 }.let { l -> l.minOf { h.ring[it] } + l.maxOf { h.ring[it] } }) / 2; val mv = (h.ring.indices.filter { it % 2 == 1 }.let { l -> l.minOf { h.ring[it] } + l.maxOf { h.ring[it] } }) / 2; val ru = h.ring.indices.filter { it % 2 == 0 }.maxOf { h.ring[it] } - mu; val rv = h.ring.indices.filter { it % 2 == 1 }.maxOf { h.ring[it] } - mv }
+    private val plans by lazy { StreetPack.near(lat0, lon0, 30_000f).flatMap { it.houses }.map { Plan(it, ((it.lon - lon0) * kx).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) } }
     /** The height at a crossing of the net, smoothed over its neighbourhood; the sea is flat. */
     @Synchronized fun node(ix: Int, iy: Int): Float { if (!real) return 0f; return nodes.getOrPut((ix.toLong() shl 32) xor (iy.toLong() and 0xffffffffL)) { val (x, y) = px(ix * SHills.STEP, iy * SHills.STEP, 12); if (raw(x, y, 12) < .4f) return@getOrPut 0f; var s = 0f; var w = 0f; for (a in -2..2) for (b in -2..2) { val q = 1f / (1 + a * a + b * b); s += raw(x + a, y + b, 12) * q; w += q }; levelled(ix * SHills.STEP, iy * SHills.STEP, s / w) } }
     fun net(cx: Float, cy: Float): SHills { val n = SHills.N; val i0 = Math.round(cx / SHills.STEP) - n / 2; val j0 = Math.round(cy / SHills.STEP) - n / 2; return SHills(i0 * SHills.STEP, j0 * SHills.STEP, FloatArray(n * n) { node(i0 + it % n, j0 + it / n) }) }
@@ -56,7 +62,7 @@ internal class SRelief(private val dir: File?, private val lat0: Double, private
     @Synchronized fun far(x: Float, y: Float): Float { if (!real) return 0f; val (a, b) = px(x, y, 10); var s = 0f; for (i in -1..1) for (j in -1..1) s += raw(a + i, b + j, 10); return if (raw(a, b, 10) <= 0f) -1f else s / 9 }
     companion object {
         @Volatile private var last: Pair<String, SRelief>? = null
-        fun of(dir: File?, lat0: Double, lon0: Double): SRelief { val k = "$lat0,$lon0"; last?.let { if (it.first == k) return it.second }; return SRelief(dir, lat0, lon0).also { if (dir != null) last = k to it } }
+        fun of(dir: File?, lat0: Double, lon0: Double): SRelief { val k = "$lat0,$lon0,${StreetPack.stamp}"; last?.let { if (it.first == k) return it.second }; return SRelief(dir, lat0, lon0).also { if (dir != null) last = k to it } }
         /** A picture of 256 by 256 in plain red, green and blue, as metres. */
         fun read(b: ByteArray): FloatArray { var p = 8; val inf = Inflater(); var bpp = 3; val raw = ByteArray(256 * (256 * 4 + 1)); var n = 0
             fun int(o: Int) = (b[o].toInt() and 255 shl 24) or (b[o + 1].toInt() and 255 shl 16) or (b[o + 2].toInt() and 255 shl 8) or (b[o + 3].toInt() and 255)
@@ -109,8 +115,8 @@ internal class SFields(lat0: Double, lon0: Double) {
 
 /** The trees one meets, each made once and drawn wherever one stands; far away a simple crown takes its place. */
 internal object StreetTrees {
-    const val STRIDE = 5; const val CYPRESS = 8; const val PINE = 9; const val PALM = 10; const val PALM2 = 11; const val POPLAR = 12; const val OLIVE = 13; const val PLANE = 14; const val FRUIT = 15; const val BIRCH = 16; const val CHERRY = 17; const val COUNT = 18
-    private val seeds = intArrayOf(172, 177, 190, 199, 212, 442, 403, 421); private val high = floatArrayOf(6f, 7f, 5.5f, 6.5f, 6f, 5f, 7f, 5.6f, 7f, 8f, 5f, 6f, 11f, 3.4f, 9.5f, 3.2f, 8.5f, 5f)
+    const val STRIDE = 5; const val CYPRESS = 8; const val PINE = 9; const val PALM = 10; const val PALM2 = 11; const val POPLAR = 12; const val OLIVE = 13; const val PLANE = 14; const val FRUIT = 15; const val BIRCH = 16; const val CHERRY = 17; /** The plum with dark red leaves that lines the streets of Thrace. */ const val PLUM = 18; const val COUNT = 19
+    private val seeds = intArrayOf(172, 177, 190, 199, 212, 442, 403, 421); private val high = floatArrayOf(6f, 7f, 5.5f, 6.5f, 6f, 5f, 7f, 5.6f, 7f, 8f, 5f, 6f, 11f, 3.4f, 9.5f, 3.2f, 8.5f, 5f, 4.6f)
     fun height(v: Int) = high[v]
     /** Each kind twice: as seen close by, then plainer. Made once, away from the drawing. */
     val all: Array<SMesh> by lazy { Array(COUNT * 2) { model(it / 2, it % 2 == 0) } }
@@ -120,7 +126,7 @@ internal object StreetTrees {
             POPLAR -> { val c = 0x5E8A44; limb(0f, 0f, 0f, 0f, 0f, h * .9f, .17f, .17f, .02f, .02f, 7, 0x6E5F4C, K.BARK, false); if (near) { val r = h * .10f; style = 7; ball(0f, 0f, h * .54f, r * .72f, r * .72f, h * .40f, (c shr 1) and 0x7F7F7F, K.FLAT, 9, 9); style = 0; for (i in 0 until 4) { val a = i * 1.7f; with(StreetShapes) { leaves(cos(a) * r * .22f, sin(a) * r * .22f, h * (.50f + i * .035f), r * (1.02f - i * .07f), h * (.43f - i * .03f), 110, h * .034f, StreetWorld.shade(c, .92f + i * .08f), 61 + i) } }; style = 255 } else ball(0f, 0f, h * .54f, h * .115f, h * .115f, h * .44f, c, K.LEAF, 8, 7) }
             OLIVE -> { StreetShapes.tree(this, 0f, 0f, h, 638, near); tint(.95f, .98f, 1.35f) }; PLANE -> { StreetShapes.tree(this, 0f, 0f, h, 630, near); tint(1.05f, 1.08f, .9f) }; FRUIT -> { StreetShapes.tree(this, 0f, 0f, h, 608, near); val r = SMesh(); for (i in 0 until 14) { val a = i * 2.4f; val q = .55f + i % 3 * .12f; ball(cos(a) * q, sin(a) * q, h * (.48f + i % 5 * .08f), .06f, .06f, .06f, if (i % 2 == 0) 0xD8402F else 0xE07A2A, K.FLAT, 5, 3) }; add(r) }
             BIRCH -> { StreetShapes.tree(this, 0f, 0f, h, 232, near); tint(1.12f, 1.10f, .92f); for (i in 0 until n / SMesh.STRIDE) { val o = i * SMesh.STRIDE; a[o] = (Float.fromBits(a[o]) * .72f).toRawBits(); a[o + 1] = (Float.fromBits(a[o + 1]) * .72f).toRawBits(); if (Float.fromBits(a[o + 7]) == K.BARK) { val w = if ((Float.fromBits(a[o + 2]) * 5).toInt() % 4 == 1) 0x9A968E else 0xE6E3DA; a[o + 4] = (a[o + 4] and 0xff000000.toInt()) or (w shr 16 and 255) or (w and 0xff00) or (w and 255 shl 16) } } }
-            CHERRY -> StreetShapes.tree(this, 0f, 0f, h, 972, near)
+            CHERRY -> StreetShapes.tree(this, 0f, 0f, h, 972, near); PLUM -> { StreetShapes.tree(this, 0f, 0f, h, 608, near); tint(.74f, .26f, .52f) }
             else -> StreetShapes.tree(this, 0f, 0f, h, seeds[v], near) } }
     /** What grows along the streets of a land, from the draw [q]; -1 what grows everywhere. [warm]: palms stand the winter. */
     fun local(land: StreetCulture.Land, q: Int, lat: Double, sea: Boolean): Int { val k = q / 7 % 20; val hot = kotlin.math.abs(lat) < 25.0
@@ -137,7 +143,7 @@ internal object StreetTrees {
     fun blob(m: SMesh, x: Float, y: Float, size: Float, v: Int) { val h = high[v] * size
         when (v) { CYPRESS -> cone(m, x, y, h, .14f, 0x35563A); PINE -> cone(m, x, y, h, .25f, 0x3B6440); PALM, PALM2 -> { m.wall(x - .15f, y, x + .15f, y, 0f, h, 0x7A6148); m.ball(x, y, h, 1.5f * size, 1.5f * size, .5f * size, 0x5F8F46, K.LEAF, 6, 2) }
             POPLAR -> m.ball(x, y, h * .55f, h * .13f, h * .13f, h * .45f, 0x4F7F3A, K.LEAF, 6, 4)
-            else -> { val c = when (v) { OLIVE -> 0x7F9478; PLANE -> 0x74984A; FRUIT -> 0x5C8A3E; BIRCH -> 0x86A650; CHERRY -> 0xE7B4C6; else -> StreetShapes.GREENS[seeds[v] % 4] }; val r = h * (if (v == PLANE || v == 2) .38f else if (v == BIRCH) .22f else .31f); val bark = if (v == BIRCH) 0xDEDBD2 else 0x6B5642; m.wall(x - .13f, y, x + .13f, y, 0f, h * .42f, bark, K.WOOD); m.wall(x, y - .13f, x, y + .13f, 0f, h * .42f, bark, K.WOOD); m.ball(x, y, h * .66f, r, r, h * .34f, c, K.LEAF, 6, 3) } } }
+            else -> { val c = when (v) { OLIVE -> 0x7F9478; PLANE -> 0x74984A; FRUIT -> 0x5C8A3E; BIRCH -> 0x86A650; CHERRY -> 0xE7B4C6; PLUM -> 0x5A2230; else -> StreetShapes.GREENS[seeds[v] % 4] }; val r = h * (if (v == PLANE || v == 2) .38f else if (v == BIRCH) .22f else .31f); val bark = if (v == BIRCH) 0xDEDBD2 else 0x6B5642; m.wall(x - .13f, y, x + .13f, y, 0f, h * .42f, bark, K.WOOD); m.wall(x, y - .13f, x, y + .13f, 0f, h * .42f, bark, K.WOOD); m.ball(x, y, h * .66f, r, r, h * .34f, c, K.LEAF, 6, 3) } } }
 }
 
 // ------------------------------------------------------------ grass and crops

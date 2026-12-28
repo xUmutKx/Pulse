@@ -97,7 +97,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -561,12 +560,13 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
             Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { askDelete = true }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, tr("Delete", "Sil"), tint = Color(0xFFFF5A5F), modifier = Modifier.size(22.dp)) }
             Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "Vazgeç"), tint = style.accent, modifier = Modifier.size(22.dp)) }
         } else Column {
-        if (searchable) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(CircleShape).background(style.chip).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        val keys = com.umutk.pulse.extras.music.rememberSearchKeys()
+        if (searchable) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(CircleShape).background(style.chip).then(keys.box).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, null, tint = style.textDim, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 if (q.isEmpty()) Text(tr("Search", "Ara"), color = style.textDim, fontSize = 15.sp)
-                androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = style.onBackdrop, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(style.accent), modifier = Modifier.fillMaxWidth())
+                androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = style.onBackdrop, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(style.accent), modifier = Modifier.fillMaxWidth().then(keys.field))
             }
             if (q.isNotEmpty()) Icon(Icons.Rounded.Close, null, tint = style.textDim, modifier = Modifier.size(20.dp).clickable { q = "" })
         }
@@ -777,18 +777,13 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
         online = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.umutk.pulse.extras.music.OnlineMusic.merge(library, yt, sp) }
     }
     // the search always opens with the keyboard up; an earlier text comes back selected, ready to be typed over
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // the search drawn under the now playing page while it is pulled down, and the one that takes over after the pull, keep the keyboard down:
     // each of them asked for it, so a pull down made the keyboard come up, go down and come up again
-    LaunchedEffect(Unit) {
-        if (!autoKeyboard || android.os.SystemClock.uptimeMillis() - com.umutk.pulse.extras.music.MusicNav.pulledBackAt < 2_000L) return@LaunchedEffect
-        delay(120); runCatching { focus.requestFocus(); keyboard?.show() }
-    }
+    val keys = com.umutk.pulse.extras.music.rememberSearchKeys(open = remember { autoKeyboard && android.os.SystemClock.uptimeMillis() - com.umutk.pulse.extras.music.MusicNav.pulledBackAt >= 2_000L })
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).clip(CircleShape).background(SearchGlass).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp).clip(CircleShape).background(SearchGlass).then(keys.box).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Search, null, tint = style.textDim, modifier = Modifier.size(22.dp))
@@ -803,7 +798,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                     if (kotlin.math.abs(fg.luminance() - chipL) < .35f || fg.alpha < .5f) (if (chipL > .5f) Color.Black else Color.White) else fg
                 }, fontSize = 17.sp),
                 cursorBrush = SolidColor(Color.White),
-                modifier = Modifier.weight(1f).focusRequester(focus),
+                modifier = Modifier.weight(1f).then(keys.field),
             )
             if (query.isNotEmpty()) {
                 // a 40 dp touch target around the 22 dp glyph
