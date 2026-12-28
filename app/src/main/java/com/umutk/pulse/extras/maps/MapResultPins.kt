@@ -50,6 +50,7 @@ object ResultPins {
         val mm = m ?: return
         val pts = list.take(8)
         if (pts.size < 2) return
+        if (MapDock.side > 0) { MapDock.fit(mm, pts.map { LatLng(it.lat, it.lon) }, 700); return }
         runCatching {
             val b = LatLngBounds.Builder(); pts.forEach { b.include(LatLng(it.lat, it.lon)) }
             mm.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), padPx), 700)
