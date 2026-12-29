@@ -496,7 +496,7 @@ internal object StreetWorld {
         // a footprint hardly thicker than a wall is a wall, not a house of one front: it is built as one, no higher than a wall
         val thinWalls = ArrayList<FloatArray>(); fun thin(p: FloatArray): Boolean { var l = 0f; var s = 0f; val n = p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; l += hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]); s += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1] }; return l > 9f && abs(s) / l < 1.7f }
         val outer = ArrayList<SBuilding>(); val buildings = ArrayList<SBuilding>(); for (t in things) if (home(t) && close(t.p[0], t.p[1], seen)) { val p = ring(t.p, true) ?: continue; if (thin(p)) { if (t.s("building") != "roof") thinWalls += p; continue }; for (b in pieces(t, p)) if (hypot(b.mx - cx, b.my - cy) < near + 30f) buildings += b else outer += b }
-        kin(buildings + outer)
+        StreetDorm.mates(buildings, outer); kin(buildings + outer)
         for ((m, mx, my) in marks) if (hypot(mx - cx, my - cy) < near + m.reach) { for (q in m.gone) { val p = FloatArray(8); for (i in 0..3) { val x = q[0] + (if (i == 1 || i == 2) q[2] else -q[2]); val y = q[1] + (if (i > 1) q[3] else -q[3]); p[i * 2] = mx + m.ex(x, y); p[i * 2 + 1] = my + m.ey(x, y) }; full.fill(p, 1); soil.fill(p, G.NONE) }
             for (q in m.climbs) q.walls { a, b, c, d -> walls.add(mx + m.ex(a, b), my + m.ey(a, b), mx + m.ex(c, d), my + m.ey(c, d)) }
             for (q in m.solid) if (q.size == 5) walls.add(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), mx + m.ex(q[2], q[3]), my + m.ey(q[2], q[3])) else walls.block(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), m.ex(1f, 0f), m.ey(1f, 0f), q[2] * 2, q[3] * 2) }

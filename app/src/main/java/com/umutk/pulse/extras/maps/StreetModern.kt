@@ -186,7 +186,7 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
     fun plain(b: SBuilding): Design? { if (StreetCulture.land != StreetCulture.Land.TURKEY) return b.modern; val d = b.modern; val l = SETS.getValue(if (b.height > 45f) "high" else if (b.height > 21f) "mid" else "low"); return if (d != null && d in l) d else l[StreetShapes.mix(b.skin, 43) % l.size] }
     /** The design of [b] standing there: the same on the map as in the street. */
     /** The halls of the state are no flats: each in a way of its own, the blocks of one hall alike. */
-    private fun hall(b: SBuilding): Design { val l = SETS.getValue("hall"); return if ("Sadık Ahmet" in b.name) l[0] else l[1 + StreetShapes.mix(b.name.replace(Regex("\\d.*"), "").trim().let { if (it.length < 4) b.skin else it.hashCode() and 0x7fffffff }, 97) % (l.size - 1)] }
+    fun hall(b: SBuilding): Design { val l = SETS.getValue("hall"); return if ("Sadık Ahmet" in b.name) l[0] else l[1 + StreetShapes.mix(b.name.replace(Regex("\\d.*"), "").trim().let { if (it.length < 4) b.skin else it.hashCode() and 0x7fffffff }, 97) % (l.size - 1)] }
     fun at(b: SBuilding, la: Double, lo: Double) = if (StreetDorm.fits(b)) hall(b) else pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
     /** A wall of such a house for the 3D map, [w] wide, in few pieces, the front at the low y (see StreetFronts.blocks): [fine] 2 with rails and frames, 0 only its windows and bands. */
     fun blocks(d: Design, w: Double, deep: Double, h: Double, s: Int, fine: Int): List<StreetFronts.Block> { val out = ArrayList<StreetFronts.Block>(); val y = -deep / 2; val c = color(d, s); val t = d.accent; val pane = 0x34445E

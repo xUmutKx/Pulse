@@ -21,4 +21,4 @@ internal object StreetBeasts {
 /** What a small picture in the wardrobe shows: who, in what, and which part of them ([part]: 0 all, 1 the head, 2 the breast, 3 the legs, 4 a shoe, 5 the back and side, 6 the right hand, 7 the left, 8 the neck). Two that are equal share one picture. */
 internal data class SPose(val who: Int, val wear: SWear, val part: Int, val beast: Int = -1)
 /** One such picture: null until the game has drawn it. */
-internal class SSnap(val key: SPose) { var pic by mutableStateOf<android.graphics.Bitmap?>(null); @Volatile var asked = false; @Volatile var users = 0 }
+internal class SSnap(val key: SPose) { var pic by mutableStateOf<android.graphics.Bitmap?>(null); @Volatile var asked = false; @Volatile var users = 0; /** How often it could not be drawn. */ @Volatile var missed = 0 }
