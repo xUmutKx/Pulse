@@ -12,7 +12,7 @@ function hud(){const run=M.mode==='run'&&Run.R,pl=M.mode==='place',show=M.mode==
   if(!bossEl.hidden){const k=b.boss+b.i;if(bossEl.dataset.k!==k){bossEl.dataset.k=k;bossEl.innerHTML=`${Run.bossName(b)}<i><s></s></i>`}bossEl.querySelector('s').style.width=clamp(b.hp/b.max*100,0,100)+'%'}
   let h;
   if(run){const loot=Object.entries(R.loot).filter(([,n])=>n>0);
-    h=`<div id="hp" class="p">${Array.from({length:R.max},(_,i)=>img('i_kalp',i<R.hp?'':'class="off"')).join('')}${img('pellet').repeat(R.wool)}<div id="ink"><i style="width:${R.ink|0}%"></i></div></div><div id="res" class="p"><span>${R.kind==='final'?'':T(DB.land[R.k].n)+' '+(R.kind==='endless'?R.depth:R.n+1+'/'+R.total)}</span>${loot.map(([k,n])=>`<span>${img('i_'+k)}${n}</span>`).join('')}</div>`}
+    h=`<div id="hp" class="p">${Array.from({length:R.max},(_,i)=>img('i_kalp',i<R.hp?'':'class="off"')).join('')}${img('pellet').repeat(R.wool)}<div id="ink"><i style="width:${R.ink|0}%"></i></div></div>${R.kind==='final'&&!loot.length?'':`<div id="res" class="p">${R.kind==='final'?'':`<span>${T(DB.land[R.k].n)} ${R.kind==='endless'?R.depth:R.n+1+'/'+R.total}</span>`}${loot.map(([k,n])=>`<span>${img('i_'+k)}${n}</span>`).join('')}</div>`}`}
   else{const res=Object.entries(S.res).filter(([k,n])=>n>0||k==='odun'||k==='yemis');
     h=`<div id="res" class="p">${res.map(([k,n])=>`<span>${img('i_'+k)}${n}</span>`).join('')}<span class="z">${img('b_hun')}${Camp.servings()}</span></div>`}
   h=`<div id="tl">${h}</div><button id="gear" class="p">${img('@pause')}</button>`;

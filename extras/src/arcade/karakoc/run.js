@@ -33,6 +33,7 @@ function tutorial(){begin(0,'tut',{w:'makas',e:'yok'});More.runStart(R,null);M.g
 M={go(type,idx){const k=R.k;R.n++;R.depth++;if(idx!==undefined)R.at=idx;const boss=type==='boss';
   const room=R.room={type,hw:boss?7.4:6.2+(R.n%2)*.6,hh:boss?5.8:4.8+((R.n+1)%2)*.5,seed:irand(9999)+1,en:[],shots:[],zones:[],lanes:[],waves:[],drops:[],parts:[],urns:[],haz:[],walls:[],doors:[],cleared:0,boss:null,tied:null,mag:null,t:0,first:1,blocks:[],nums:[],decals:[],dying:[],lamps:[],next:R.kind==='tut'?[]:Trail.exits(R)};
   const{hw,hh}=room,rr=ART.rng(room.seed);
+  for(let i=0;i<16;i++)(room.tufts=room.tufts||[]).push([rr()<.3?'flower':'grass',(rr()-.5)*hw*1.7,(rr()-.5)*hh*1.6,.45+rr()*.35]);
   for(let i=0;i<72;i++){const side=i%3,x=side===0?(rr()-.5)*hw*2:(side===1?-1:1)*(hw-.1-rr()*1.2),z=side===0?-hh+.1+rr()*1.1:(rr()-.5)*hh*2;room.tufts=room.tufts||[];room.tufts.push([rr()<.18?'flower':rr()<.22?'fern':'grass',x,z,.6+rr()*.5])}
   G.ground(ART.land.ground(k,hw,hh,room.seed,boss?[0]:room.next.length?room.next.map(d=>d.x):[0]));Trail.furnish(room,R,rr);
   for(let x=-hw-1;x<=hw+1.1;x+=2.5){if(!room.next.some(d=>Math.abs(d.x-x)<1.35)||boss)room.walls.push([rr()<.5?'wallA':'wallB',x+rr()*.5,-hh-.9-rr()*.6,.85+rr()*.3])}
@@ -237,7 +238,7 @@ function update(dt){const room=R.room,real=dt;Trail.fx(room,dt,R);if(R.stop>0){R
   else if(m>.1){ME.x+=ax*sp*dt;ME.z+=ay*sp*dt;if(!ME.atk&&Math.abs(ax)>.2)ME.face=ax<0?-1:1;if((ME.step=(ME.step||0)+dt)>.27){ME.step=0;SND.play('step')}}
   ME.x+=ME.vx*dt;ME.z+=ME.vz*dt;ME.vx*=Math.pow(.002,dt);ME.vz*=Math.pow(.002,dt);bound(ME,.35);
   // the buttons
-  const nearMag=room.mag&&Math.hypot(room.mag.x-ME.x,room.mag.z-ME.z)<2,cost=DB.curse[R.curse].c*(has('ofke')?.7:1)*More.costMul(R);
+  $('b2').hidden=$('b3').hidden=false;const nearMag=room.mag&&Math.hypot(room.mag.x-ME.x,room.mag.z-ME.z)<2,cost=DB.curse[R.curse].c*(has('ofke')?.7:1)*More.costMul(R);
   setButton(0,nearMag?'i_zil':'w_'+R.weapon,nearMag?t('Trade','Takas'):'');setButton(1,'@u_'+R.curse,T(DB.curse[R.curse].n),R.ink<cost);setButton(2,'@dodge',t('Dodge','Sıyrıl'),ME.rcd>0);
   const hc=Trail.heavyCost(R);setButton(3,'@heavy','',R.ink<hc||ME.cd>.1);if(took(3)&&ME.cd<=0.1&&!ME.roll){if(R.ink>=hc){R.ink-=hc;hudDirty=true;Trail.heavy(R,api)}else SND.play('bad')}
   if(took(2)&&ME.rcd<=0&&!ME.roll)dodge();
@@ -289,7 +290,7 @@ function parts(dt){const P=R.room.parts;for(let i=P.length-1;i>=0;i--){const p=P
 // ---------------------------------------------------------------- the stage
 function draw(){const room=R.room,T0=R.dark?DARK:TONE[R.k],c=G.cam,e=G.env,T_=room.t;frame(c,lerp(.86,.7,clamp(R.slowT*1.6,0,1))*(room.boss?1.04:1));R.kx=(R.kx||0)*.8;R.kz=(R.kz||0)*.8;
   const halfW=Math.tan(c.fov/2)*c.d*G.aspect,mx=Math.max(0,room.hw+1.6-halfW),mz=Math.max(.3,room.hh-(innerWidth>innerHeight?2.8:3.4));
-  c.x=lerp(c.x,clamp(ME.x,-mx,mx),.14);c.z=lerp(c.z,clamp(ME.z-.8,-mz-(room.doors.length?1.3:0),mz),.08);c.y=.5;c.yaw=0;c.sh*=.86;if(c.sh<.01)c.sh=0;if(opt.shake!==0){c.x+=R.kx;c.z+=R.kz}
+  c.x=lerp(c.x,clamp(ME.x,-mx,mx),.14);c.z=lerp(c.z,clamp((room.boss&&!room.boss.dead?lerp(ME.z,room.boss.z,.42)-1.1:ME.z-.8),-mz-(room.doors.length||room.boss?1.3:0),mz),.08);c.y=.5;c.yaw=0;c.sh*=.86;if(c.sh<.01)c.sh=0;if(opt.shake!==0){c.x+=R.kx;c.z+=R.kz}
   e.amb=T0.amb.map(v=>v*1.06);e.rim=RIM[R.k];e.rk=.6;e.bounce=T0.fog.map(v=>v*2.1);e.sky0=T0.s0;e.sky1=T0.s1;e.fog=T0.fog;e.night=R.dark?.9:R.k===1||R.k===3?.7:.45;e.shade=.4;e.sx=.45;e.sz=.3;
   G.begin();const L=e.lights;L.push({x:ME.x,z:ME.z,r:4,c:[1,.85,.75],i:R.dark?.7:.4});
   for(const l of room.lamps){const f=1+Math.sin(T_*8+l.x)*.05;L.push({x:l.x,z:l.z,r:3.6*f,c:LAMP[R.k],i:R.dark?1:.7});G.glow(l.x,.95,l.z+.1,1.35*f,LAMP[R.k],.42)}

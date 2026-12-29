@@ -4,7 +4,7 @@ const Places=(()=>{
 const X=()=>{const x=Herd.X();if(!x.dq)x.dq={};if(!x.stone)x.stone=0;return x};
 const p=d=>new Path2D(d),{wool,el,motif,rng}=ART;
 let cur=null,tgt=null,T_=0;const me={x:0,z:4,face:1,t:0,mv:0};
-const U=64,W=24,H=18;
+const U=52,W=28,H=25;
 /** Ground in sheets of paper, as in the camp. */
 function base(back,cols,seed,paint){const c=document.createElement('canvas');c.width=W*U;c.height=H*U;const x=c.getContext('2d'),r=rng(seed);x.fillStyle=back;x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.scale(U,U);
   const sh=(d,f,o)=>{x.save();x.shadowColor='rgba(8,2,16,.6)';x.shadowBlur=.3*U;x.shadowOffsetY=.18*U;x.fillStyle=f;x.fill(d);x.restore();x.lineWidth=.05;x.strokeStyle=C.ink;if(!o)x.stroke(d)};
