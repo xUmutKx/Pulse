@@ -1,4 +1,8 @@
 # Seven Deep / Yedi Kat: state of the work
-Done: core, data (518 things, 384 recipes), gen, pictures (pix/mats/objs/beings/foes), world, hero, fight, town (rules, all run in node), gl/sky/view (picture), sound, save, letters (_build/font.py -> font.css), style.css, index.html.
-Tests: _test/gen.js (worlds), prog.js (way from wood to the last one), fight.js (nine fights), save.js (text round trip), art.html, shot.js.
-Left: ui.js, touch.js, main.js, guide.js, looking at pages, whole-play bot, cover.jpg, _art/scene.jpg.
+Playable: title, hero, world, digging, making, bag, map, folk, shops, saving, text out and in, guide, cover.jpg, _art/scene.jpg.
+Tests: gen.js, prog.js (reach only), ores.js (ore enough), fight.js (nine fights), save.js, nan.js (all beasts), hand.js (real touches, close and open again), play.js (a whole life in the real beat), art.js (cover and scene), ui.js/shot.js/art.html (helpers).
+Left:
+- play.js gets from bare hands past the second great one (dusk set), then stops: no wood found any more on the small world. Not known whether the bot is at fault or trees grow back too slowly (growStep in world.js). The last seven fights are not yet won in one whole life.
+- fight.js: evren and the sword fights with kemikhan and yelbegen were lost before the last easing and have not been measured again.
+- Not looked at: tablet and desktop pages; Turkish in landscape; boss fights on the page. Frame time only on this machine, not on a phone.
+- Folk moving into a built room, wiring, raids and fishing have rules but no test of their own.

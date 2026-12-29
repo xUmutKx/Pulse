@@ -57,7 +57,7 @@ function*genWorld(o){
   const NAT=new Uint8Array(256);for(const k of['dirt','stone','clay','mud','snow','ice','redrock','sandstone','blight','moss','silt','bonerock','ash','basalt','sand'])NAT[T[k]]=1;
   const vein=(x,y,k,n,on)=>{let a=x,b=y;for(let i=0;i<n;i++){for(const[p,q]of[[0,0],[1,0],[0,1],[-1,0]])if(r.c(.72)&&inb(a+p,b+q)){const z=I(a+p,b+q);if(on?on[tile[z]]:NAT[tile[z]])tile[z]=k}a+=r.i(-1,1);b+=r.i(-1,1)}};w.areaN=WW*HH/8e5;
   yield[.5,t('Ores are sown','Cevherler ekiliyor')];const ar=WW*deep/1000; // per thousand cells
-  for(const[k,l0,l1,den,n]of[['coal',1,4,.09,6],['copperore',0,3,.3,6],['ironore',1,4,.26,6],['silverore',2,4,.2,6],['goldore',2,5,.17,6],['moonore',3,4,.16,5],['duskore',4,5,.13,5],['emberore',6,6,.2,6],['turquoisegem',2,3,.05,4],['ambergem',2,4,.045,4],['garnetgem',3,4,.05,4],['jadegem',3,5,.05,4]])spots(l0,l1,ar*den*(l1-l0+1)/2.6|0,(x,y)=>vein(x,y,T[k],n));
+  for(const[k,l0,l1,den,n]of[['coal',1,4,.09,6],['copperore',0,3,.3,6],['ironore',1,4,.26,6],['silverore',2,4,.2,6],['goldore',2,5,.17,6],['moonore',3,4,.36,5],['duskore',4,5,.18,5],['emberore',6,6,.5,6],['turquoisegem',2,3,.05,4],['ambergem',2,4,.045,4],['garnetgem',3,4,.05,4],['jadegem',3,5,.05,4]])spots(l0,l1,ar*den*(l1-l0+1)/2.6|0,(x,y)=>vein(x,y,T[k],n));
   for(const q of w.seg)if(q.b===BI.blight)for(let i=0;i<(q.x1-q.x0)*.5;i++)vein(r.i(q.x0,q.x1),r.i(sb+22,w.lay[3]),T.duskore,5);
   // ember iron also stands in the roof of the sixth layer
   // --- geodes

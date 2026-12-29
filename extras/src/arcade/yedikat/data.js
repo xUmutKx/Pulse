@@ -106,7 +106,7 @@ M('giantcore','Giant’s Knucklebone','Tepegöz Aşığı',['bone','#f0d890'],12
 /* metals and the things of each */
 const MET=[ // key, EN, TR, colour, pick, sword, armour head/body/legs, use time, bar needs
  ['wood','Wooden','Tahta','#a8743f',26,8,[1,1,1],24],['copper','Copper','Bakır','#d8824a',36,11,[1,3,2],23],['iron','Iron','Demir','#b8a8a0',46,14,[3,4,3],22],['silver','Silver','Gümüş','#d4dee8',52,17,[4,5,4],21],['gold','Golden','Altın','#f0c440',60,21,[5,6,5],20],
- ['moon','Moonstone','Aytaşı','#80c4f8',70,27,[5,7,6],19],['dusk','Dusk','Alaca','#a868d8',85,36,[7,8,7],19],['ember','Ember','Köz','#f07838',100,48,[9,12,10],18],['sky','Skysteel','Gökçelik','#66dcd0',150,66,[14,18,13],16],['evren','Evren','Evren','#e85838',185,92,[18,24,18],15],['seven','Sevenfold','Yedi Kat','#d070e8',230,130,[22,30,22],14]];
+ ['moon','Moonstone','Aytaşı','#80c4f8',70,27,[6,9,7],19],['dusk','Dusk','Alaca','#a868d8',85,36,[7,8,7],19],['ember','Ember','Köz','#f07838',100,48,[9,12,10],18],['sky','Skysteel','Gökçelik','#66dcd0',150,66,[14,18,13],16],['evren','Evren','Evren','#e85838',185,92,[18,24,18],15],['seven','Sevenfold','Yedi Kat','#d070e8',230,130,[22,30,22],14]];
 const METI={};MET.forEach((m,i)=>METI[m[0]]=i);
 const TIERVAL=[2,10,25,50,90,160,260,420,800,1400,3000];
 const BAR={copper:['Copper Bar','Bakır Külçe'],iron:['Iron Bar','Demir Külçe'],silver:['Silver Bar','Gümüş Külçe'],gold:['Gold Bar','Altın Külçe'],moon:['Moonstone Bar','Aytaşı Külçe'],dusk:['Dusk Bar','Alaca Külçe'],ember:['Ember Bar','Köz Külçe'],sky:['Skysteel Bar','Gökçelik Külçe'],evren:['Evren Bar','Evren Külçe'],seven:['Sevenfold Bar','Yedi Kat Külçe']};

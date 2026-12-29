@@ -18,11 +18,11 @@ const addBuff=(k,sec)=>{if(!BF[k]||!H)return;H.buffs[k]=Math.max(H.buffs[k]||0,M
 /* ---- a body in the world ---- */
 function free(x,y,w,h){const x0=Math.floor(x/S),x1=Math.floor((x+w-.01)/S),y0=Math.floor(y/S),y1=Math.floor((y+h-.01)/S);for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++)if(solidAt(a,b))return false;return true}
 /** Moves a body by its speed and stops it at the ground. b.hit side it ran into, b.ground stands, b.head knocked. */
-function moveBody(b){const was=b.ground;b.hit=0;b.head=0;b.ground=false;
+function moveBody(b){const was=b.ground;b.hit=0;b.bump=0;b.ground=false;
   if(b.vx){let nx=b.x+b.vx;const d=b.vx>0?1:-1,cx=Math.floor((d>0?nx+b.w-.01:nx)/S),y0=Math.floor(b.y/S),y1=Math.floor((b.y+b.h-.01)/S);let hit=false,low=true;for(let y=y0;y<=y1;y++)if(solidAt(cx,y)){hit=true;if(y<y1)low=false}if(hit){if(low&&(was||b.vy>=0&&b.canStep===2)&&b.canStep&&free(nx,y1*S-b.h,b.w,b.h)){const ny=y1*S-b.h;b.step=(b.step||0)+(b.y-ny);b.y=ny}else{nx=d>0?cx*S-b.w:(cx+1)*S;b.hit=d;b.hitX=cx;b.vx=0}}b.x=nx}
   let ny=b.y+b.vy;const x0=Math.floor(b.x/S),x1=Math.floor((b.x+b.w-.01)/S);
   if(b.vy>=0){const from=Math.floor((b.y+b.h-.01)/S),to=Math.floor((ny+b.h)/S);out:for(let y=from+(b.y+b.h>(from+1)*S-.02?1:0);y<=to;y++)for(let x=x0;x<=x1;x++)if(solidAt(x,y)||!b.sink&&platAt(x,y)&&b.y+b.h<=y*S+.5){if(y*S<b.y+b.h-.5&&solidAt(x,y))continue;ny=y*S-b.h;b.ground=true;b.on=tileAt(x,y);b.vy=0;break out}}
-  else{const cy=Math.floor(ny/S);for(let x=x0;x<=x1;x++)if(solidAt(x,cy)){ny=(cy+1)*S;b.vy=0;b.head=1;break}}
+  else{const cy=Math.floor(ny/S);for(let x=x0;x<=x1;x++)if(solidAt(x,cy)){ny=(cy+1)*S;b.vy=0;b.bump=1;break}}
   b.y=ny;if(b.x<S*2){b.x=S*2;b.vx=0}if(b.x+b.w>(G.w-2)*S){b.x=(G.w-2)*S-b.w;b.vx=0}if(b.y<8){b.y=8;b.vy=Math.max(0,b.vy)}}
 const liqIn=(b,fy)=>{const v=liqAt(Math.floor((b.x+b.w/2)/S),Math.floor((b.y+b.h*fy)/S));if(!(v&63))return 0;const f=(b.y+b.h*fy)/S,top=Math.floor(f)+1-(v&63)/63;return f>=top?v>>6:0};
 const IN={x:0,y:0,jump:0,use:0,ax:0,ay:0,stick:null,hook:0,auto:true,smart:true,press:0};
