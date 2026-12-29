@@ -71,7 +71,7 @@ h0 = markup.index('<div id="hubScreen">'); h1 = markup.index('<div id="gameScree
 ids = re.findall(r'<(\w+)[^>]*\bid="([^"]+)"', markup[h0:h1])[1:]
 markup = markup[:h0] + '<div id="hubScreen" style="display:none">' + ''.join(f'<{t} id="{n}"></{t}>' for t, n in ids) + '</div>' + markup[h1:]
 markup = re.sub(r'<!--.*?-->', '', markup, flags=re.S)
-css.append('#pload{position:fixed;inset:0;z-index:99999;background:#0a1430;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;font:600 22px/1.4 system-ui,sans-serif}#pload p{max-width:22em;margin:0}#pload button{min-height:56px;padding:0 28px;border:0;border-radius:14px;background:#2e7bff;color:#fff;font:700 19px system-ui,sans-serif}#pload i{width:44px;height:44px;border-radius:50%;border:5px solid #2b4386;border-top-color:#fff;animation:pld 1s linear infinite}@keyframes pld{to{transform:rotate(1turn)}}')
+css.append('#pload{position:fixed;inset:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;font:600 22px/1.4 system-ui,sans-serif}#pload p{max-width:22em;margin:0}#pload button{min-height:56px;padding:0 28px;border:0;border-radius:14px;background:#e5202b;color:#fff;font:700 19px system-ui,sans-serif}#pload i{width:44px;height:44px;border-radius:50%;border:5px solid #3a3a40;border-top-color:#fff;animation:pld 1s linear infinite}@keyframes pld{to{transform:rotate(1turn)}}')
 write(os.path.join(M, 'games.css'), '\n'.join(css)); vers = lambda t: hashlib.sha1(t.encode()).hexdigest()[:8]
 write(os.path.join(M, 'body.js'), 'document.body.insertAdjacentHTML("afterbegin",' + json.dumps(markup, ensure_ascii=False) + ');\nif(!window.tr)window.tr=function(e,t){return /^tr/i.test(navigator.language||"")?t:e};')
 first, rest = js[0], js[1:]
@@ -144,7 +144,7 @@ for m in minis:
     taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); shelf.append([slug, m[1], kinds.get(m[0], '')]); m[0] = slug
 write(os.path.join(M, 'start.js'), read(here, 'mega.js').replace('/*URLS*/{}', json.dumps(URLS)).replace('/*BIG*/[]', json.dumps(big)))
 # the old addresses (mega/?g=voxel) lead to the new ones
-write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#0a1430}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
+write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#000}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
 def fill(page, parts):
     for k, v in parts.items(): page = page.replace(f'/*{k}*/null', v).replace(f'/*{k}*/', v)
     return page

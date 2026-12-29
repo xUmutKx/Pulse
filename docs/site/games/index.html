@@ -6,14 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Every game of Pulse in the browser, on a phone or a computer: VoxelCraft, Ember Crown, Son Perde, Erlik's Gate, table games and /*NMINI*/ mini games. No ads, no account.">
 <meta property="og:title" content="Pulse Games"><meta property="og:description" content="Play every Pulse game in the browser. No ads, no account."><meta property="og:image" content="https://xumutkx.github.io/Pulse/_site/art/erlik.jpg">
-<meta name="theme-color" content="#07080c">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="../_site/icon.png">
 <link rel="preload" as="font" type="font/woff2" href="../_site/fonts/outfit-latin.woff2" crossorigin>
 <link rel="stylesheet" href="../_site/games/swiper-bundle.min.css"><link rel="stylesheet" href="../_site/console.css"><link rel="stylesheet" href="../_site/games/games.css">
 </head>
 <body>
+<script>/* the start-up plays once a visit */try{if(!sessionStorage.getItem("pulse-boot")&&!matchMedia("(prefers-reduced-motion:reduce)").matches&&!location.hash){document.documentElement.className="wait";document.write('<div id="boot"><canvas></canvas></div>')}}catch(e){}</script>
 <section class="stage" id="stage">
- <div class="bg" id="bg" aria-hidden="true"></div>
+ <div class="bg" id="bg" aria-hidden="true"></div><canvas id="dust" aria-hidden="true"></canvas>
  <header><a class="logo" href="./"><img src="../_site/icon.png" alt="" width="36" height="36">Pulse</a>
   <div class="r"><a href="#all" class="find" data-t="find"></a><button type="button" id="lang"></button><a href="../" data-t="app"></a></div></header>
  <div class="info"><span class="tag" id="tag"></span><h1 id="title"></h1><p id="line"></p>
@@ -32,6 +33,6 @@
 </main>
 <footer><p data-t="save"></p><p><a href="../" data-t="app2"></a><a href="https://github.com/xUmutKx/Pulse">GitHub</a><a href="../privacy.html" data-t="priv"></a></p></footer>
 <noscript><ul>/*LIST*/</ul></noscript>
-<script>window.PULSE=/*DATA*/null</script><script src="../_site/games/swiper-bundle.min.js"></script><script src="../_site/games/games.js"></script>
+<script>window.PULSE=/*DATA*/null</script><script src="../_site/games/swiper-bundle.min.js"></script><script src="../_site/games/games.js"></script><script src="../_site/games/move.js"></script>
 </body>
 </html>
