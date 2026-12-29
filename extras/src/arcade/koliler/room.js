@@ -7,7 +7,7 @@ class Room{
     this.furn=(def.furn||[]).map((f,i)=>this.place(f,i));this.sprites=new Map();this.places();if(!o.dry)this.stat()}
   /** [name, side, u, options] at a wall ('r': the right one, 'l': the left one), or [name,'f',x,y,turn,options] */
   place(f,i){const[n,s,a,b,c,d]=f;let o,r,x,y,z;if(s==='f'){o=d||{};r=c;x=a;y=b}else{o=b||{};r=s==='l'?1:0;x=s==='l'?(o.off||0):a;y=s==='l'?a:(o.off||0)}z=o.z||0;if(typeof F[n]!=='function')throw Error('no furniture '+n);
-    const q=F[n]({...(this.def.style||{}),...o}),W=(r&1)?q.d:q.w,D=(r&1)?q.w:q.d;return{n,i,q,r,x,y,z,W,D,o}}
+    const q=F[n]({...(this.def.style||{}),...o}),W=(r&1)?q.d:q.w,D=(r&1)?q.w:q.d;for(const e of q.doors)if(e.hinge)e.hinge=r===1||r===2?'r':'l';return{n,i,q,r,x,y,z,W,D,o}}
   /** a rectangle of a piece of furniture in the room */
   rect(f,x,y,w,d){const{q,r}=f;return r===0?[f.x+x,f.y+y,w,d]:r===1?[f.x+y,f.y+q.w-x-w,d,w]:r===2?[f.x+q.w-x-w,f.y+q.d-y-d,w,d]:[f.x+q.d-y-d,f.y+x,d,w]}
   places(){const d=this.def,P=this.surf=[],S=this.solid=[];P.push({id:'floor',t:['floor','floor.'+d.kind],x:1,y:1,w:this.W-2,d:this.D-2,z:0,h:96,r:-1,m:d.fm||'wood'});this.doors=[];
@@ -46,7 +46,7 @@ class Room{
   /** the point of the room that shows at a pixel */
   at(px,py){const x=Math.round(px),y=Math.round(py);if(x<0||y<0||x>=this.w||y>=this.h)return null;const i=y*this.w+x,z=this.Z[i];if(z<-1e8)return null;const s=x-this.OX,t=2*(y-this.OY+z*KZ);return{x:(t+s)/2,y:(t-s)/2,z,o:this.O[i],n:this.N[i]}}
   /** the door or drawer at a point */
-  doorAt(p){if(!p)return null;let best=null;for(const d of this.doors){const f=this.furn[d.f],op=!!this.open[d.id];let{x,y,w,d:dd,z,h}=d;if(op){if(d.k==='drawer'){const[a,b,c,e]=this.rect(f,d.e.b[0],d.e.b[1],d.e.b[3],d.e.pull+3);x=a;y=b;w=c;dd=e;z=d.z;h=d.h}else if(d.k==='lid'){h=d.e.d;}else{const l=d.e.hinge!=='r',[a,b,c,e]=this.rect(f,l?d.e.b[0]-.6:d.e.b[0]+d.e.b[3]-1.8,d.e.b[1]+1,2.4,d.e.b[3]);x=a;y=b;w=c;dd=e}}
+  doorAt(p){if(!p)return null;let best=null;for(const d of this.doors){const f=this.furn[d.f],op=!!this.open[d.id];let{x,y,w,d:dd,z,h}=d;if(op){if(d.k==='drawer'){const[a,b,c,e]=this.rect(f,d.e.b[0],d.e.b[1],d.e.b[3],d.e.pull+3);x=a;y=b;w=c;dd=e;z=d.z;h=d.h}else if(d.k==='lid'){h=d.e.d;}else{const l=d.e.hinge!=='r',[a,b,c,e]=this.rect(f,l?d.e.b[0]-.6:d.e.b[0]+d.e.b[3]-1.8,d.e.b[1]+1,2.4,Math.min(d.e.b[3],LEAF));x=a;y=b;w=c;dd=e}}
       if(p.x>=x-1&&p.y>=y-1&&p.x<=x+w+1.8&&p.y<=y+dd+1.8&&p.z>=z-.6&&p.z<=z+h+.6)best=d}return best}
   /** where the picture of a thing lies: [x0,y0,x1,y1] */
   area(t,m=9){const x=Math.round(t.x-t.y)+this.OX-t.s.ox,y=Math.round((t.x+t.y)/2-t.z*KZ)+this.OY-t.s.oy;return[x-m,y-m,x+t.s.w+m,y+t.s.h+m]}
@@ -63,7 +63,7 @@ class Room{
     const tn=d.tint||[1,1,1],sol=this.solid;
     for(let j=Y0;j<Y1;j++)for(let i=X0;i<X1;i++){const q=j*w+i,c=C[q];if(!(c>>>24)){out[q]=0;continue}const z=Z[q],s=i-OX,v=2*(j-OY+z*KZ),x=(v+s)/2,y=(v-s)/2,by=(((i&1)*2+(j&1)*3)&3)/4-.375;let r,g,b;
       if(E[q]){if(nt){r=.34;g=.36;b=.55;if(O[q]){r=g=1.02;b=1}}else r=g=b=1;const sm=O[q]&&nt?1:1;r*=sm}
-      else{let a=S[q];if(!this.lite){if(x>=0&&y>=0&&z>=0){a*=1-.17*Math.exp(-x/8)-.17*Math.exp(-y/8);if(N[q]!==1)a*=1-.16*Math.exp(-z/7)}else if(z<0)a*=.82}
+      else{let a=S[q];if(!this.lite){const wx=N[q]===3||x>1.2?Math.max(0,x):0,wy=Math.max(0,y);if(x>-2&&y>-2&&z>=0){a*=1-(x<1.6?.07:.17*Math.exp(-wx/8))-(y<1.6?.07:.17*Math.exp(-wy/8));if(N[q]!==1)a*=1-.16*Math.exp(-z/7)}else if(z<0)a*=.82}
         if(nt){r=.40*a;g=.40*a;b=.60*a;for(const l of lamps){const dx=x-l[0],dy=y-l[1],dz=z-l[2],e=Math.hypot(dx,dy,dz*.9)/(46*l[3]);if(e<1.35){let k=Math.max(0,1-e/1.35);k=Math.round((k*k*(3-2*k)+by*.09)*9)/9;k*=(N[q]===1&&dz>2?.45:1)*(.6+.4*a);r+=k*.74;g+=k*.52;b+=k*.16}}}
         else{let gl=0,sun=0;for(const e of wins){const cu=e.u+e.w/2,dx=e.l?x:x-cu,dy=e.l?y-cu:y,dz=z-e.z-e.h/2;gl+=Math.max(0,1-Math.hypot(dx,dy,dz)/110)*.12;if(N[q]===1||N[q]===0){const k=e.l?x:y;if(k>0){const u=(e.l?y:x)-k*.42,zz=z+k*.78;if(u>e.u+1.5&&u<e.u+e.w-1.5&&zz>e.z+1.5&&zz<e.z+e.h-1.5&&Math.abs(u-cu)>1.1&&!(e.h>34&&Math.abs(zz-e.z-e.h*.64)<1)){let sh=0;for(const p of sol){let t0=.03,t1=k-.5;const ox=x,oy=y,oz=z+.4,ddx=e.l?-1:-.42,ddy=e.l?-.42:-1,ddz=.78;const f=(o,dd,lo,hi)=>{let A=(lo-o)/dd,B=(hi-o)/dd;if(A>B){const t=A;A=B;B=t}if(A>t0)t0=A;if(B<t1)t1=B};f(ox,ddx,p.x,p.x+p.w);if(t0<t1)f(oy,ddy,p.y,p.y+p.d);if(t0<t1)f(oz,ddz,p.z,p.z+p.h);if(t0<t1){sh=1;break}}if(!sh)sun=Math.max(sun,N[q]===1?.3:.16)}}}}
           a*=.93+Math.min(.16,gl);a=Math.round((a+by*.03)*32)/32;r=(a+sun)*tn[0];g=(a+sun*.82)*tn[1];b=(a*.985+sun*.42)*tn[2]}}

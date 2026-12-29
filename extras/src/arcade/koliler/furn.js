@@ -1,6 +1,7 @@
 /* Every Box: what stands in the rooms. Drawn from the corner at 0,0 with the face to +y. Colours: a wood, b second wood, c cloth, m metal.
    A place (surface): {id,t:[what it is],x,y,w,d,z,h (air above it),g (door or drawer it lies behind),k ('hang' for a rail or hook, 'wall' for a wall)}. */
 const F={};
+const LEAF=11;
 {const K='c9a24a~';
 const W=(o,k)=>(o[k||'a']||'a9713f')+'/wd', V=(o,k)=>(o[k||'a']||'a9713f')+'/wu';
 const dk=h=>{let n=parseInt(h,16),f=.46;return((n>>16&255)*f<<16|(n>>8&255)*f<<8|(n&255)*f).toString(16).padStart(6,'0')};
@@ -10,7 +11,7 @@ const box=(g,o,x,y,z,w,d,h,t=1.2,nt)=>{g.b(x+.5,y+.3,z+.5,w-1,1,h-1,inn(o)).b(x,
 const doorDraw=(g,o,q,st)=>{const[x,y,z,w,h]=q.b,m=q.m||V(o),kn=q.kn||K;
   if(q.k==='drawer'){const p=st?q.pull:0;if(st){g.b(x+1,y,z+.6,w-2,p,.8,'d2ab78/wd').b(x+.8,y,z+.6,.8,p,h-2.4,'c39a68').b(x+w-1.6,y,z+.6,.8,p,h-2.4,'c39a68')}g.b(x+.3,y+p,z+.3,w-.6,1.2,h-.6,m);g.b(x+1.6,y+p+1,z+1.5,w-3.2,.4,h-3,m);if(q.kn==='slot')g.b(x+w/2-3,y+p+1.2,z+h-2.4,6,.5,1,dk(o.a||'a9713f'));else g.s(x+w/2,y+p+1.8,z+h/2,1,.9,1,kn)}
   else if(q.k==='lid'){if(st)g.b(x,y-1,z,w,1.4,q.d*.8,m).b(x,y-1.2,z+q.d*.8-2,w,1.6,2,q.m2||m);else g.b(x-.4,y,z,w+.8,q.d+.8,h,m)}
-  else{const l=q.hinge!=='r';if(st)g.b(l?x:x+w-1.2,y,z+.3,1.2,w-.6,h-.6,m).b(l?x+.9:x+w-1.6,y+2,z+2.5,.6,w-4.6,h-5,q.in||m);else{g.b(x+.3,y,z+.3,w-.6,1.2,h-.6,m);if(q.glass){g.b(x+2,y+1,z+2,w-4,.5,h-4,'5b4a42');g.b(x+2,y+1.3,z+2,w-4,.4,h-4,'cfe4e8%')}else if(!q.flat)g.b(x+2,y+1,z+2,w-4,.5,h-4,m)}g.s(l?(st?x+1.8:x+w-2.2):(st?x+w-1.9:x+2.2),st?y+w-2.6:y+1.9,z+(q.kz??h/2),.9,.9,.9,kn)}};
+  else{const l=q.hinge!=='r';const lw=Math.min(w-.6,LEAF);if(st)g.b(l?x:x+w-1.2,y,z+.3,1.2,lw,h-.6,m).b(l?x+.9:x+w-1.6,y+1.6,z+2.5,.6,lw-3.2,h-5,q.in||m);else{g.b(x+.3,y,z+.3,w-.6,1.2,h-.6,m);if(q.glass){g.b(x+2,y+1,z+2,w-4,.5,h-4,'5b4a42');g.b(x+2,y+1.3,z+2,w-4,.4,h-4,'cfe4e8%')}else if(!q.flat)g.b(x+2,y+1,z+2,w-4,.5,h-4,m)}g.s(l?(st?x+1.8:x+w-2.2):(st?x+w-1.9:x+2.2),st?y+lw-1.6:y+1.9,z+(q.kz??h/2),.9,.9,.9,kn)}};
 /* n drawers one over the other */
 const drs=(id,x,y,z,w,h,n,pull,q)=>Array.from({length:n},(_,i)=>({id:id+i,k:'drawer',b:[x,y,z+i*h/n,w,h/n],pull,...q}));
 const inDr=(q,t,d)=>({id:q.id,t,x:q.b[0]+2,y:q.b[1],w:q.b[3]-4,d:q.pull-1,z:q.b[2]+1.6,h:q.b[4]+1.5,g:q.id,dr:1});
