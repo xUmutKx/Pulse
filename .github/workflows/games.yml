@@ -1,0 +1,23 @@
+name: Games
+# Puts every game, one by one, on the branch "games" (scripts/gamelive.py): Game Hub looks there for newer ones, so a game is brought up to date without a new Pulse.
+on:
+  push:
+    branches: [main]
+    paths: [extras/src/arcade/**, extras/src/megagames/**, extras/src/voxelcraft/**, scripts/gamelive.py, scripts/arcadepack.py, .github/workflows/games.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: games
+jobs:
+  games:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build what changed and keep it
+        run: |
+          git fetch -q --depth 1 origin games && git worktree add -q /tmp/out FETCH_HEAD || { git worktree add -q --detach /tmp/out && cd /tmp/out && git checkout -q --orphan games && git rm -rfq . && cd - > /dev/null ; }
+          python3 scripts/gamelive.py /tmp/out
+          cd /tmp/out && git add -A
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Games" && git push -q origin HEAD:refs/heads/games

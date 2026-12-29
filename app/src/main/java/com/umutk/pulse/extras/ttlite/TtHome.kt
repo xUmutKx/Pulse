@@ -133,7 +133,11 @@ internal fun TtHome(m: TtModel, onBill: () -> Unit) {
         PCard {
             CardTitle(R.drawable.ttlite_ic_gift, "Sil Süpür")
             val g = remember(m.campaigns) { gifts(m.campaigns) }
-            if (g.isEmpty()) PkNote(tr("No Sil Süpür gift right now", "Şu an Sil Süpür hakkı yok"))
+            if (g.isEmpty()) PkNote(when {
+                m.giftError.isNotEmpty() -> tr("The gifts did not come", "Hediyeler alınamadı") + "\n" + m.giftError
+                m.campaigns == null -> if (m.busy) tr("Loading…", "Yükleniyor…") else tr("The gifts did not come", "Hediyeler alınamadı")
+                else -> others(m.campaigns).let { n -> tr("No Sil Süpür gift right now", "Şu an Sil Süpür hakkı yok") + (if (n > 0) tr(" ($n paid or other offers left out)", " (ücretli ya da başka $n teklif gösterilmedi)") else "") }
+            })
             g.forEach { (o, second) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(giftTitle(o), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 10.dp))

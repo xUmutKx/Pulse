@@ -29,6 +29,10 @@ import java.util.concurrent.TimeUnit
 internal object TtCheck {
     private const val HOURLY = "ttlite_check"
     private const val NOW = "ttlite_now"
+    private const val FRIDAY = "ttlite_friday"
+    private const val WEEK = 7 * 86_400_000L
+    /** Friday 2 January 1970, 06:00 in Turkey: the gifts are new every week at that hour. */
+    private const val FIRST = 27 * 3_600_000L
     private const val CH = "ttlite_usage"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -38,8 +42,9 @@ internal object TtCheck {
     /** The check exists only while a line is signed in. */
     fun sync(c: Context) {
         val wm = WorkManager.getInstance(c.applicationContext)
-        if (!TtStore(c).loggedIn()) { wm.cancelUniqueWork(HOURLY); wm.cancelUniqueWork(NOW); return }
+        if (!TtStore(c).loggedIn()) { wm.cancelUniqueWork(HOURLY); wm.cancelUniqueWork(NOW); wm.cancelUniqueWork(FRIDAY); return }
         wm.enqueueUniquePeriodicWork(HOURLY, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<TtCheckWorker>(1, TimeUnit.HOURS).setConstraints(online).build())
+        wm.enqueueUniqueWork(FRIDAY, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<TtCheckWorker>().setInitialDelay(WEEK - Math.floorMod(System.currentTimeMillis() - FIRST, WEEK) + 120_000L, TimeUnit.MILLISECONDS).setConstraints(online).build())
     }
 
     /** Once, as soon as there is a connection: a widget was added. */
@@ -52,6 +57,8 @@ internal object TtCheck {
     fun run(c: Context) {
         val s = TtStore(c)
         if (!s.loggedIn()) { TtWidget.update(c); return }
+        // the Friday check is laid again after it has run
+        sync(c)
         val gen = s.gen
         val api = TtApi(s)
         val notif = s.flag("notif", true)
@@ -77,8 +84,9 @@ internal object TtCheck {
             val seen = s.get("ssSeen")
             var now = seen
             for ((o, _) in gifts(api.campaigns())) {
-                val id = o.str("campaignDetailId")
-                if (o.optBoolean("activated") || id.isEmpty() || "|$id|" in seen) continue
+                // the same number in a new week is a new gift
+                val id = Math.floorDiv(System.currentTimeMillis() - FIRST, WEEK).toString() + ":" + o.str("campaignDetailId").ifEmpty { giftTitle(o) }
+                if (o.optBoolean("activated") || "|$id|" in seen) continue
                 post(c, 100 + id.hashCode(), tr("Your Sil Süpür gift is ready", "Sil Süpür hakkın hazır"), giftTitle(o))
                 now += "|$id|"
             }

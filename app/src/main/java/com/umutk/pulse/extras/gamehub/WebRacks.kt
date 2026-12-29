@@ -87,6 +87,7 @@ internal object WebRacks {
 
     /** All, the installed ones and the built-in ones beside each other; the kinds stand together behind one button. */
     @Composable fun Switch(now: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) = Row(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)).horizontalScroll(rememberScrollState())) {
+        GameUpdates.Pill()
         for (k in listOf(ALL, PHONE, OWN)) Text(name(k), maxLines = 1, color = if (now == k) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (now == k) Color.White else Color.Transparent).clickable { pick(k) }.padding(horizontal = 14.dp, vertical = 8.dp))
         val kind = now in TABLE..CALM; val ink = if (kind) Color.Black else Color.White; val open = remember { androidx.compose.runtime.mutableStateOf(false) }
         // what is installed on the phone has no kinds: the button folds away

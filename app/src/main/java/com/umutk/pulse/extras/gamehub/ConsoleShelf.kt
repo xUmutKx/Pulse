@@ -238,6 +238,7 @@ private fun Page(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDetails: (Ga
         val w = maxWidth; val h = maxHeight
         if (search) SearchPage(games, w, onPlay = { pick(it); onPlay(it) }, onDetails = onDetails) { search = false }
         else Racks(racks, rack, cur, walked, w, h, { g, r -> pick(g, r) }, onPlay, onDetails, onMenu, onSettings) { search = true }
+        GameUpdates.Pill(Modifier.align(Alignment.BottomEnd).padding(18.dp))
     }
 }
 

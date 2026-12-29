@@ -218,7 +218,12 @@ internal class TtApi(private val s: TtStore) {
     fun commitment() = moim("GET", "dashboard/getCommitmentForDashboard")
     /** The standing payment order (postpaidOrderList). */
     fun autopay() = moim("GET", "pgw/paymentOrder")
-    fun campaigns() = moim("GET", "cbox/getCampaigns")
+    /** The gifts. When there is none the session is opened anew once and asked again: the gift of a new week may be missing in an old session. */
+    fun campaigns(): JSONObject {
+        val d = moim("GET", "cbox/getCampaigns")
+        if (gifts(d).isNotEmpty()) return d
+        return runCatching { moimLogin(); moim("GET", "cbox/getCampaigns") }.getOrDefault(d)
+    }
 
     /** The lines of a bill (invoiceDetailList). The periods are tried in order, each in the ways the server writes one; null asks without a period. */
     fun invoice(periods: List<String?>): JSONObject {
@@ -239,7 +244,7 @@ internal class TtApi(private val s: TtStore) {
 
     /** Takes a free Sil Süpür gift the user chose; anything that could cost money is refused here again. */
     fun activate(c: JSONObject, second: Boolean): Boolean {
-        if (!isSilSupur(c)) throw Err(tr("This is not a free Sil Süpür gift, it was not taken", "Bu bir Sil Süpür hakkı değil, tanımlanmadı"), 0)
+        if (!isSilSupur(c, second)) throw Err(tr("This is not a free Sil Süpür gift, it was not taken", "Bu bir Sil Süpür hakkı değil, tanımlanmadı"), 0)
         val b = JSONObject().put("campaignDetailId", c.optString("campaignDetailId")).put("offerCode", c.optString("offerCode"))
             .put("priority", c.optInt("priority")).put("transactionId", c.optString("transactionId")).put("afterOvit", "")
         return moim("POST", if (second) "cbox/sendSecondFeaturedCampaignActivation" else "cbox/sendFeaturedCampaignActivation", b).optBoolean("result", false)
@@ -267,29 +272,38 @@ internal class TtApi(private val s: TtStore) {
     }
 }
 
+private val TR = Locale.forLanguageTag("tr")
+private val SUM = Regex("[1-9]\\d*([.,]\\d+)?\\s*(tl|₺)(?![a-zçğıöşü])")
+private val ZERO = Regex("0+([.,]0+)?")
+private fun String.bare() = lowercase(TR).replace('ü', 'u').replace('ı', 'i').filter { it in 'a'..'z' }
+
 /**
- * Only the real, free Sil Süpür gift: whatever has a price, "TL" in its name, or is an offer is left out, so the app never starts a purchase.
+ * Only a free Sil Süpür gift: it is on the list the server keeps for them ([extra]), or says so in its name, its words or its kind.
+ * Whatever has a price anywhere is left out, so the app never starts a purchase.
  */
-internal fun isSilSupur(o: JSONObject?): Boolean {
+internal fun isSilSupur(o: JSONObject?, extra: Boolean): Boolean {
     if (o == null) return false
-    val tr = Locale.forLanguageTag("tr")
-    val t = (o.optString("title") + " " + o.optString("campaignName") + " " + o.optString("upperTitle")).lowercase(tr)
-    if ("sil süpür" !in t && "silsüpür" !in t && "sil supur" !in t) return false
-    if (Regex("\\d+\\s*(tl|₺)").containsMatchIn(t) || "₺" in t || "yerine" in t || "avantaj" in t) return false
-    val price = o.str("price").trim()
-    if (price.isNotEmpty() && !price.matches(Regex("0+([.,]0+)?"))) return false
-    if (o.str("priceDescription").isNotBlank()) return false
-    val n = o.optJSONObject("subCampaignTypes")?.optString("name").orEmpty().lowercase(tr)
-    if (listOf("avantaj", "monetization", "dijital", "fırsat", "lira", "paket").any { it in n }) return false
-    // the distance-selling form belongs to paid products
-    return (o.optJSONObject("mesafeliParameters")?.length() ?: 0) == 0
+    val kind = o.optJSONObject("subCampaignTypes")?.optString("name").orEmpty().lowercase(TR)
+    val all = listOf("title", "campaignName", "upperTitle", "subTitle", "offer", "description", "campaignType").joinToString(" ") { o.str(it) } + " " + kind
+    if (!extra && "silsupur" !in all.bare()) return false
+    var name = listOf("title", "campaignName", "upperTitle", "offer").joinToString(" ") { o.str(it) }.lowercase(TR)
+    // a gift that is not called Sil Süpür has its words looked through for a price as well
+    if ("silsupur" !in name.bare()) name += " " + o.str("description").lowercase(TR)
+    if (SUM.containsMatchIn(name) || "₺" in name || "yerine" in name) return false
+    if (listOf("price", "priceDescription").any { k -> o.str(k).any { it in '1'..'9' } } || "monetization" in kind) return false
+    // the distance-selling form belongs to paid products; empty fields of it say nothing
+    val form = o.optJSONObject("mesafeliParameters") ?: return true
+    return form.keys().asSequence().all { k -> form.str(k).trim().let { it.isEmpty() || it == "false" || it == "{}" || it == "[]" || it.matches(ZERO) } }
 }
 
 internal fun giftTitle(o: JSONObject): String =
     listOf("title", "campaignName", "offer", "description").firstNotNullOfOrNull { k -> o.str(k).ifEmpty { null } } ?: tr("Gift", "Hediye")
 
+private const val EXTRA = "silSupurExtraList"
+private fun offers(cp: JSONObject?, key: String): List<JSONObject> { val a: JSONArray = cp?.optJSONArray(key) ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+
 /** Both lists of gifts; the second one has its own address for taking a gift. */
-internal fun gifts(cp: JSONObject?): List<Pair<JSONObject, Boolean>> = listOf("featuredCampaignList", "silSupurExtraList").flatMapIndexed { li, key ->
-    val a: JSONArray = cp?.optJSONArray(key) ?: JSONArray()
-    (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { isSilSupur(it) }.map { it to (li == 1) }
-}
+internal fun gifts(cp: JSONObject?): List<Pair<JSONObject, Boolean>> = listOf("featuredCampaignList", EXTRA).flatMap { key -> offers(cp, key).filter { isSilSupur(it, key == EXTRA) }.map { it to (key == EXTRA) } }
+
+/** How many offers came that are no free gift. */
+internal fun others(cp: JSONObject?): Int = offers(cp, "featuredCampaignList").size + offers(cp, EXTRA).size - gifts(cp).size

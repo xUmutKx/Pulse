@@ -2327,6 +2327,11 @@ private fun PackRows(pal: Pal) {
             if (!done && st != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) com.umutk.pulse.extras.store.StoreInstaller.download(ctx, m)
         }
     }
+    // games that are newer than the ones on the phone, one by one
+    val waiting by GameUpdates.waiting.collectAsState(); val coming by GameUpdates.moving.collectAsState(); val failed by GameUpdates.failed.collectAsState(); val scope = androidx.compose.runtime.rememberCoroutineScope(); var looking by remember { mutableStateOf(false) }
+    IconRow(pal, "refresh", tr("Game updates", "Oyun güncellemeleri"), if (looking) "…" else if (waiting.isEmpty()) tr("Up to date", "Güncel") else "${waiting.size}") { if (!looking) { looking = true; scope.launch { withContext(Dispatchers.IO) { GameUpdates.look(ctx, true) }; looking = false } } }
+    if (waiting.size > 1) IconRow(pal, "download", tr("Update all", "Tümünü güncelle"), "%.1f MB".format(waiting.sumOf { it.size } / 1e6)) { GameUpdates.all(ctx) }
+    waiting.forEach { g -> IconRow(pal, "download", g.name, coming[g.id]?.let { "%${(it * 100).toInt()}" } ?: if (g.id in failed) tr("Try again", "Tekrar dene") else if (g.fresh) tr("New", "Yeni") else tr("Update", "Güncelle")) { GameUpdates.get(ctx, g) } }
 }
 
 /** A setting with a few choices: a row with the choice made, and a tap opens the choices as radio rows. */

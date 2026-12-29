@@ -60,6 +60,10 @@ def relabel(t):
 
 TABLES = ('salon', 'okey101', 'batak', 'pisti', 'yirmibir', 'tombala', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
 
+def whole(s, src):
+    """A game is served from its own folder alone, so what they share (_g3.js) is laid into its page."""
+    return re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
+
 def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -68,7 +72,8 @@ def pack(src, out=out):
             z.writestr(info, open(os.path.join(src, rel), 'rb').read())
     data = open(out, 'rb').read(); print(len(data), hashlib.sha256(data).hexdigest())
 
-if sys.argv[1] == '--zip': pack(sys.argv[2])
+if __name__ != '__main__': pass
+elif sys.argv[1] == '--zip': pack(sys.argv[2])
 elif sys.argv[1] in ('--own', '--tables'):
     src = os.path.join(root, 'extras', 'src', 'arcade'); few = sys.argv[1] == '--tables'
     t = tempfile.mkdtemp()
@@ -78,7 +83,7 @@ elif sys.argv[1] in ('--own', '--tables'):
     # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
     for p in [os.path.join(t, d, f) for d in os.listdir(src) if not d.startswith('_') and os.path.isdir(os.path.join(t, d)) for f in os.listdir(os.path.join(t, d)) if f.endswith('.html')]:
         s = open(p, encoding='utf-8').read()
-        s = re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
+        s = whole(s, src)
         open(p, 'w', encoding='utf-8').write(s)
     # the games that are not ours say on their page in Game Hub where they are from
     for d in [] if few else os.listdir(t):

@@ -166,10 +166,7 @@ internal fun TrackSheet(
                     add(Tile(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle"), "playlist") { pane = "playlist" })
                     add(Tile(Icons.Rounded.Repeat, tr("Repeat a part", "Bir bölümü tekrarla"), "ab") { com.umutk.pulse.extras.music.playThis(engine, track); page("ab") })
                     add(Tile(Icons.Rounded.Bookmark, tr("Bookmarks", "Yer imleri"), "marks") { page("marks") })
-                    if (!com.umutk.pulse.extras.music.Chapters.isChapter(track.path)) add(Tile(Icons.Rounded.ContentCut, tr("Split into songs", "Şarkılara ayır"), "split") {
-                        val app = ctx.applicationContext
-                        com.umutk.pulse.extras.music.SongMenus.open(track, "split")
-                    })
+                    if (!com.umutk.pulse.extras.music.Chapters.isChapter(track.path)) add(Tile(Icons.Rounded.ContentCut, tr("Split into songs", "Şarkılara ayır"), "split") { page("split") })
                     if (local) add(Tile(Icons.Rounded.Notifications, tr("Set as ringtone", "Zil sesi yap"), "ring") { page("ring") })
                     add(Tile(Icons.Rounded.Cast, tr("Play on TV or speaker", "TV veya hoparlörde çal"), "cast") { if (!current) com.umutk.pulse.extras.music.playThis(engine, track); page("cast") })
                     add(Tile(Icons.Rounded.Delete, tr("Delete", "Sil"), "delete") { pane = "delete" })

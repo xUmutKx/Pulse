@@ -84,6 +84,7 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
     var usage by mutableStateOf<JSONObject?>(null)
     var commitment by mutableStateOf<JSONObject?>(null)
     var campaigns by mutableStateOf<JSONObject?>(null)
+    var giftError by mutableStateOf("")
     var autopay by mutableStateOf<JSONObject?>(null)
     var status by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -106,7 +107,8 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
                 val d = withContext(Dispatchers.IO) { api.usage().also { s.putIn(gen, "snap", it.toString()); s.putIn(gen, "snapT", System.currentTimeMillis().toString()); TtWidget.update(app) } }
                 usage = d
                 withContext(Dispatchers.IO) { runCatching { api.commitment() }.getOrNull()?.also { s.putIn(gen, "snapC", it.toString()) } }?.let { commitment = it }
-                withContext(Dispatchers.IO) { runCatching { api.campaigns() }.getOrNull() }?.let { campaigns = it }
+                giftError = ""
+                for (n in 0..1) { val r = withContext(Dispatchers.IO) { runCatching { api.campaigns() } }; r.onSuccess { campaigns = it; giftError = "" }.onFailure { if (it is CancellationException) throw it; giftError = it.message ?: it.javaClass.simpleName }; if (r.isSuccess) break }
                 if (d.optString("_t") == "post") withContext(Dispatchers.IO) { runCatching { api.autopay() }.getOrNull()?.also { s.putIn(gen, "snapA", it.toString()) } }?.let { autopay = it }
             } catch (e: CancellationException) { throw e } catch (e: TtApi.Err) {
                 err = (if (e.code == 401) tr("The session could not be opened. Sign out and sign in again.\n", "Oturum açılamadı, çıkış yapıp tekrar gir.\n") else "") + e.message
@@ -132,7 +134,7 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
         s.logout()
         TtApi.forget()
         api = TtApi(s)
-        usage = null; commitment = null; campaigns = null; autopay = null; status = ""; busy = false
+        usage = null; commitment = null; campaigns = null; giftError = ""; autopay = null; status = ""; busy = false
         logged = false
         TtCheck.sync(app)
         TtWidget.update(app)
