@@ -102,7 +102,7 @@ function chains(still){const s=S,h=hero;let x,y;if(TRN&&OLD){const u=ez(1-TRN);x
   h.braid.move(x+4-f*3,y+2+bob,f,w*.7,0,FR,.62);h.scarf.move(x+4-f*2,y+5+bob,f,w,-run*.24,FR,.38-.22*Math.min(1,run));h.scarf2.move(x+4-f*2,y+5+bob,f*.8,w*.8,-run*.1,FR+9,.5-.22*Math.min(1,run));for(const q of h.ghost)q.l--;while(h.ghost.length&&h.ghost[0].l<=0)h.ghost.shift()}
 function parts(){for(let i=PT.length-1;i>=0;i--){const p=PT[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;if(p.d){p.vx*=p.d;p.vy*=p.d}if(--p.l<=0)PT.splice(i,1)}}
 const ez=u=>u<0?0:u>1?1:u*u*(3-2*u);
-function camTo(now){let hx=S[0]+4,hy=S[1]+5;const W=R.w*8,H=R.h*8,c=(v,n,sz)=>sz<=n?(sz-n)/2:Math.max(0,Math.min(sz-n,v-n/2));let x=c(hx+S[Q.FACE]*18,VW,W),y=H<VH?-Math.max((VH-H)/2,VH-H-26):c(hy-(VH>230?0:4),VH,H);if(R.chase&&!SET.still){}if(now){CAMX=x;CAMY=y}else{CAMX+=(x-CAMX)*.1;CAMY+=(y-CAMY)*.12}}
+function camTo(now){let hx=S[0]+4,hy=S[1]+5;const W=R.w*8,H=R.h*8,side=TOUCH&&!portrait()&&!BOT?1:0,c=(v,n,sz,a,b)=>sz+a+b<=n?(sz-n)/2:Math.max(-a,Math.min(sz-n+b,v-n/2));let x=c(hx+S[Q.FACE]*18,VW,W,side*50,side*50),y=H<VH?-Math.max((VH-H)/2,VH-H-26):c(hy-(VH>230?0:4)+side*14,VH,H,0,side*30);if(R.chase&&!SET.still){}if(now){CAMX=x;CAMY=y}else{CAMX+=(x-CAMX)*.1;CAMY+=(y-CAMY)*.12}}
 /* ---------- the picture */
 const WX=[];for(let i=0;i<120;i++)WX.push([Math.random(),Math.random(),Math.random(),Math.random()]);
 function weather(front){const w=SKY.S.wx;if(!w)return;const n=(SET.lite?.45:1)*(VW*VH/62000),t0=FR,wind=PHY.windAt(R,S[Q.T]);const cx=CAMX,cy=CAMY;

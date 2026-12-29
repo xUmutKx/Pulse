@@ -1,4 +1,7 @@
 # Thin Air / İnce Hava: state of the work
-Done: phys.js (physics), gen.js (room builder), data.js (chapters), solve.js (solver), bake.js/pack.js (campaign -> rooms.js), pix/art/sky/cast (pictures), game.js, input.js.
-Bake: `node --max-old-space-size=4000 _test/bake.js 0,1,...,7` then `node _test/pack.js`.
-Left: story.js, face.js, audio.js, ui.js, guide.js, index.html, tests, cover, scene.
+Bake a chapter: `node --max-old-space-size=4000 _test/bake.js 0` (0..7, about 5 min each), then `node _test/pack.js` (rooms.js, proofs.json).
+Tests: `basic.js` (moves), `try.js each` (every move can be built), `play.js [chapters] [A,B,H]` (whole game in the browser by the solver's keys), `endless.js seeds rooms every` (endless rooms), `end.js n` (endless in the browser),
+`touch.js prefix w h` (touch, guide, save, broken save, export), `keys.js` (keyboard, gamepad), `sound.js` (loudness), `hours.js` (length), `shot.js` (pictures).
+Pictures: `node _art/cover.js cover cover.jpg`, `node _art/cover.js scene _art/scene.jpg 3,37,.25,.3`.
+Done: all code, story, sound, pages, guide, cover, scene, 8 chapters baked.
+Left: full play-through of every chapter, last look, frame time.
