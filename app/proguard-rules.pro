@@ -163,3 +163,8 @@
     static void checkNotNullExpressionValue(java.lang.Object, java.lang.String);
     static void checkExpressionValueIsNotNull(java.lang.Object, java.lang.String);
 }
+
+# small updates of the code (Live.kt): Android makes it by its name; one name for all source files, or every build would change every class
+-keep class com.umutk.pulse.LiveFactory { *; }
+-keep class com.umutk.pulse.PulseApp { <init>(); }
+-renamesourcefileattribute SourceFile

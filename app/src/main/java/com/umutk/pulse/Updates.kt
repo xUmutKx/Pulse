@@ -53,7 +53,7 @@ object Updates {
     private const val NOTIFICATION_ID = 2049
 
     /** version is the tag without its "v"; url is the APK when the release has one, else the release page. */
-    data class Release(val version: String, val notes: List<String>, val url: String, val sizeBytes: Long = 0L)
+    data class Release(val version: String, val notes: List<String>, val url: String, val sizeBytes: Long = 0L, /** A small update of the code alone ([Live]) instead of an APK. */ val live: Live.Patch? = null)
 
     fun installed(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 
@@ -67,6 +67,17 @@ object Updates {
         }
         return false
     }
+
+    /** A whole release that is newer, else a small update for the APK that is installed, else the latest release as it is (nothing to do). */
+    suspend fun look(ctx: Context): Release? {
+        val r = fetch()
+        if (r != null && newer(r.version, installed(ctx))) return r
+        val p = Live.look(ctx) ?: return r
+        return Release("${p.v} · ${p.n}", p.notes, "", p.size, p)
+    }
+
+    /** True when there is something to install in [r]. */
+    fun fresh(ctx: Context, r: Release) = r.live != null || newer(r.version, installed(ctx))
 
     /** Reads the latest release now. Null when offline, on an error, or when the release has no tag. */
     suspend fun fetch(): Release? = withContext(Dispatchers.IO) {
@@ -114,8 +125,8 @@ object Updates {
     suspend fun due(ctx: Context): Release? {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         withContext(Dispatchers.IO) { SelfUpdate.sweep(ctx) }
-        val r = fetch() ?: return null
-        if (!newer(r.version, installed(ctx)) || r.version == p.getString("skip", null)) return null
+        val r = look(ctx) ?: return null
+        if (!fresh(ctx, r) || r.version == p.getString("skip", null)) return null
         notifyAvailable(ctx, r)
         return r
     }
@@ -124,7 +135,7 @@ object Updates {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (release.version == prefs.getString("skip", null) ||
             release.version == prefs.getString("notified", null) ||
-            !newer(release.version, installed(ctx))
+            !fresh(ctx, release)
         ) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -142,10 +153,10 @@ object Updates {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         // an APK is fetched in the background (a receiver; an activity started from a notification's broadcast is blocked on Android 12+), a release page opens directly
-        val download = if (release.url.contains(".apk", ignoreCase = true)) PendingIntent.getBroadcast(
+        val download = if (release.live != null || release.url.contains(".apk", ignoreCase = true)) PendingIntent.getBroadcast(
             ctx, NOTIFICATION_ID + 1,
             Intent(ctx, UpdateDownloadReceiver::class.java)
-                .putExtra("version", release.version)
+                .putExtra("version", release.version).putExtra("live", release.live != null)
                 .putExtra("url", release.url)
                 .putExtra("size", release.sizeBytes),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -158,19 +169,21 @@ object Updates {
             NOTIFICATION_ID,
             NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif_download)
-                .setContentTitle(tr("Pulse ${release.version} is available", "Pulse ${release.version} hazır"))
+                .setContentTitle(if (release.live != null) tr("Update available (${kb(release.sizeBytes)})", "Güncelleme mevcut (${kb(release.sizeBytes)})") else tr("Pulse ${release.version} is available", "Pulse ${release.version} hazır"))
                 .setContentText(release.notes.firstOrNull() ?: tr("A new version is ready to download.", "Yeni sürüm indirilmeye hazır."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
-                .addAction(R.drawable.ic_notif_download, tr("Download", "İndir"), download)
+                .addAction(R.drawable.ic_notif_download, if (release.live != null) tr("Update", "Güncelle") else tr("Download", "İndir"), download)
                 .build()
         )
         prefs.edit().putString("notified", release.version).apply()
     }
 
+    fun kb(n: Long) = if (n >= 1_000_000) "%.1f MB".format(n / 1e6) else "${(n / 1000).coerceAtLeast(1)} KB"
+
     fun schedule(ctx: Context) {
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, java.util.concurrent.TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(6, java.util.concurrent.TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(ctx.applicationContext).enqueueUniquePeriodicWork(
@@ -190,6 +203,12 @@ object Updates {
 class UpdateDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val version = intent?.getStringExtra("version")?.takeIf { it.isNotBlank() } ?: return
+        if (intent.getBooleanExtra("live", false)) {
+            Updates.dismissAvailable(context)
+            val app = context.applicationContext; val done = goAsync()
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { try { Live.look(app)?.let { Live.start(app, it) } } finally { done.finish() } }
+            return
+        }
         val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return
         Updates.dismissAvailable(context)
         if (url.contains(".apk", ignoreCase = true)) SelfUpdate.start(context, version, url, intent.getLongExtra("size", 0L))
@@ -350,7 +369,7 @@ object SelfUpdate {
 class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Update check")
-        val release = Updates.fetch() ?: return Result.retry()
+        val release = Updates.look(applicationContext) ?: return Result.retry()
         Updates.notifyAvailable(applicationContext, release)
         return Result.success()
     }
@@ -373,6 +392,7 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
     val progress by SelfUpdate.progress.collectAsState()
     val msg by SelfUpdate.message.collectAsState()
     val downloading = progress != null
+    val ready by Live.ready.collectAsState()
     fun close() { Updates.skip(ctx, r.version); onDone() }
     WinAlert(
         onDismissRequest = { if (!downloading) close() else onDone() },
@@ -382,6 +402,7 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(rememberLauncherLogo(), null, Modifier.size(64.dp))
                 Text("Pulse ${r.version}", color = w.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                if (r.live != null) Text(Updates.kb(r.sizeBytes), color = w.sub, fontSize = 12.sp)
                 r.notes.forEach { Text("•  $it", color = w.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
                 progress?.let { p ->
                     androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.padding(top = 12.dp))
@@ -391,10 +412,11 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            PButton(if (downloading) tr("Hide", "Gizle") else tr("Download and install", "İndir ve kur")) {
+            PButton(if (downloading) tr("Hide", "Gizle") else if (r.live != null) (if (ready) tr("Restart", "Yeniden başlat") else tr("Update", "Güncelle")) else tr("Download and install", "İndir ve kur")) {
                 // the download goes on in the background with its bar in the notification shade
                 if (downloading) { onDone(); return@PButton }
-                if (!r.url.contains(".apk", ignoreCase = true)) {
+                if (r.live != null) { if (ready) Live.restart(ctx) else { Updates.dismissAvailable(ctx); Live.start(ctx, r.live) } }
+                else if (!r.url.contains(".apk", ignoreCase = true)) {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     close()
                 } else {

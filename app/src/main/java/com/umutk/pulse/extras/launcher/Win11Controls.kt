@@ -154,11 +154,12 @@ internal fun Win11Controls(ctx: Context, action: String) {
             Text(when { state == "busy" -> tr("Checking for updates…", "Güncellemeler denetleniyor…"); state == "latest" -> tr("You're up to date", "Güncelsiniz"); state == "fail" -> tr("Could not check", "Denetlenemedi"); rel != null -> tr("Update available: ", "Güncelleme var: ") + rel!!.version; else -> "" }, color = T.sub, fontSize = 12.sp)
             PButton(tr("Check for updates", "Güncellemeleri denetle")) {
                 state = "busy"
-                scope.launch { val r = runCatching { com.umutk.pulse.Updates.fetch() }.getOrNull()
-                    if (r == null) state = "fail" else if (com.umutk.pulse.Updates.newer(r.version, com.umutk.pulse.Updates.installed(ctx))) { rel = r; state = "new" } else state = "latest" }
+                scope.launch { val r = runCatching { com.umutk.pulse.Updates.look(ctx) }.getOrNull()
+                    if (r == null) state = "fail" else if (com.umutk.pulse.Updates.fresh(ctx, r)) { rel = r; state = "new" } else state = "latest" }
             }
             rel?.let { r -> PButton(tr("Download", "İndir")) {
-                if (r.url.contains(".apk", ignoreCase = true)) com.umutk.pulse.features.Downloads.add(ctx, r.url, "Pulse-${r.version}", into = com.umutk.pulse.PulseDirs.updates())
+                if (r.live != null) { if (com.umutk.pulse.Live.ready.value) com.umutk.pulse.Live.restart(ctx) else com.umutk.pulse.Live.start(ctx, r.live) }
+                else if (r.url.contains(".apk", ignoreCase = true)) com.umutk.pulse.features.Downloads.add(ctx, r.url, "Pulse-${r.version}", into = com.umutk.pulse.PulseDirs.updates())
                 else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             } }
         }

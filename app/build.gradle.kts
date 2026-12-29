@@ -29,6 +29,8 @@ android {
         resourceConfigurations += listOf("en", "tr", "ar", "de", "es", "fr", "it")
         // where the downloaded packs of this very build are: the commit on GitHub Actions, main anywhere else
         buildConfigField("String", "PACK_REF", "\"" + (System.getenv("GITHUB_SHA")?.takeIf { s -> s.length == 40 && s.all { it.isLetterOrDigit() } } ?: "main") + "\"")
+        // which APK this is: small updates of the code are made for exactly one APK (Live.kt, scripts/livepatch.py)
+        buildConfigField("String", "LIVE_BASE", "\"" + (System.getenv("LIVE_BASE")?.takeIf { s -> s.length < 60 && s.all { it.isLetterOrDigit() || it == '-' } } ?: "") + "\"")
         // the 32-bit APK knows it is one: its update takes the next 32-bit APK, whatever the phone's processor reports
         buildConfigField("boolean", "ABI32", if ((project.findProperty("pulseAbi") as String?)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.all { it == "armeabi-v7a" || it == "x86" } == true) "true" else "false")
     }
@@ -118,6 +120,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            (project.findProperty("pulseRules") as String?)?.let { proguardFiles(it) } // a small update keeps the names of the APK it is for
             signingConfig = signingConfigs.getByName("pulse")
         }
     }

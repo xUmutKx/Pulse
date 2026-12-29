@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +81,7 @@ fun AboutPage() {
         Text("Pulse", color = T.text, fontSize = 30.sp, fontWeight = FontWeight.Black)
         Text("by UmutK", color = Look.accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         PCard {
-            InfoRows(listOf("Version" to ver, "Package" to ctx.packageName, "Android" to "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})", "Device" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+            InfoRows(listOf("Version" to ver + Live.number(ctx).let { if (it > 0) " · $it" else "" }, "Package" to ctx.packageName, "Android" to "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})", "Device" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
         }
         val openTool = LocalOpenTool.current
         PButton(tr("Guide", "Kılavuz"), Modifier.fillMaxWidth()) { openTool("guide") }
@@ -94,10 +95,10 @@ fun AboutPage() {
         PCard(Modifier.clickable {
             scope.launch {
                 updMsg = tr("Checking...", "Denetleniyor...")
-                val r = Updates.fetch()
+                val r = Updates.look(ctx)
                 updMsg = when {
                     r == null -> tr("Could not check", "Denetlenemedi")
-                    Updates.newer(r.version, Updates.installed(ctx)) -> { Updates.notifyAvailable(ctx, r); upd = r; "" }
+                    Updates.fresh(ctx, r) -> { Updates.notifyAvailable(ctx, r); upd = r; "" }
                     else -> tr("Up to date", "Güncel")
                 }
             }
@@ -108,6 +109,16 @@ fun AboutPage() {
             }
         }
         upd?.let { r -> UpdateDialog(r) { upd = null } }
+        // a small update from a file, and back to the APK as it was installed
+        if (Live.on) {
+            val ready by Live.ready.collectAsState()
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) Live.fromFile(ctx, u) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ready) PButton(tr("Restart", "Yeniden başlat"), Modifier.weight(1f)) { Live.restart(ctx) }
+                else PButton(tr("Update from file", "Dosyadan güncelle"), Modifier.weight(1f)) { runCatching { pick.launch(arrayOf("*/*")) } }
+                if (Live.number(ctx) > 0) PButton(tr("Undo update", "Güncellemeyi geri al"), Modifier.weight(1f)) { Live.undo(ctx) }
+            }
+        }
         Text("An all-in-one file manager for Android with the look of Windows, plus a task manager, a file explorer, downloads, an app installer, network usage, a 20-tool toolkit, widgets and a terminal.", color = T.sub, fontSize = 13.sp)
         PCard {
             Fold("Privacy") {

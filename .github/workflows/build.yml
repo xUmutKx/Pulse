@@ -235,6 +235,8 @@ jobs:
         shell: bash
         env:
           VARIANT: ${{ matrix.variant }}
+          # small updates find the APK they are for by this (the Play builds and the apps on their own have none)
+          LIVE_BASE: ${{ (matrix.variant == 'full' || matrix.variant == 'lite' || matrix.variant == 'mini' || matrix.variant == '32bit') && format('{0}-{1}', github.run_id, matrix.variant) || '' }}
         run: |
           set -o pipefail
           G() { gradle "$@" -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon 2>&1 | tee -a build.log; }

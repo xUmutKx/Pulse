@@ -65,6 +65,10 @@ internal object GameSaves {
             write(file(c, id), seq.toLong(), JSONObject(data))
             true
         }.getOrDefault(false)
+        /** The language chosen in a game, for all of them: "tr", "en" or "" (nothing chosen yet). */
+        @JavascriptInterface fun lang(): String = langs().getString("lang", null) ?: ""
+        @JavascriptInterface fun setLang(v: String) { if (v == "tr" || v == "en") langs().edit().putString("lang", v).apply() }
+        private fun langs() = c.getSharedPreferences("gamehub_lang", Context.MODE_PRIVATE)
     }
 
     private val SCRIPT = """(function(){

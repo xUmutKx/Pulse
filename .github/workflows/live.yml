@@ -1,0 +1,139 @@
+name: Live
+# A small update of Pulse's code (some kilobytes) for APKs that are out already, without a new APK (app/.../Live.kt, scripts/livepatch.py).
+# Pushing .github/live.json starts it: "runs" are the runs of "Build APK" whose APKs get it, "en" and "tr" the notes. Only code and assets can change this way:
+# with new pictures, texts of res/, permissions or native code it stops and says that a whole APK is needed.
+on:
+  push:
+    branches: [main]
+    paths: [.github/live.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency: live
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: p
+        shell: bash
+        run: |
+          set -euo pipefail
+          M=()
+          for r in $(jq -r '.runs[]' .github/live.json); do
+            SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r" -q .head_sha)
+            C=$(git diff --name-only "$SHA" HEAD -- app/src native lean/src | grep -E '^app/src/[^/]+(/[^/]+)*/res/|AndroidManifest\.xml$|^native/|\.(cpp|c|h)$' || true)
+            if [ -n "$C" ]; then echo "::error::run $r: these need a whole APK: $(echo "$C" | head -8 | tr '\n' ' ')"; exit 1; fi
+            D=$(git diff "$SHA" HEAD -- app/build.gradle.kts | grep -E '^[+-] *(implementation|"?[a-zA-Z]+Implementation|versionCode|versionName)' || true)
+            if [ -n "$D" ]; then echo "::error::run $r: libraries or the version changed: a whole APK is needed"; exit 1; fi
+            for v in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts?per_page=100" -q '.artifacts[] | select(.expired | not) | .name' | grep -xE 'pulse-(full|lite|mini|32bit)' | sed 's/^pulse-//'); do M+=("{\"run\":\"$r\",\"variant\":\"$v\"}"); done
+          done
+          echo "m=[$(IFS=,; echo "${M[*]:-}")]" | tee -a "$GITHUB_OUTPUT"
+  make:
+    needs: plan
+    if: needs.plan.outputs.m != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        t: ${{ fromJSON(needs.plan.outputs.m) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
+      PULSE_STORE_PASSWORD: ${{ secrets.PULSE_STORE_PASSWORD }}
+      PULSE_KEY_PASSWORD: ${{ secrets.PULSE_KEY_PASSWORD }}
+      LIVE_BASE: ${{ matrix.t.run }}-${{ matrix.t.variant }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -I scripts/check_api.py && python3 -I scripts/check_imports.py
+      - name: The APK it is for, and its name map
+        run: |
+          gh run download "${{ matrix.t.run }}" -n "pulse-${{ matrix.t.variant }}" -D base
+          gh run download "${{ matrix.t.run }}" -n "mapping-${{ matrix.t.variant }}" -D map
+          MAP=$(find "$PWD/map" -name mapping.txt | head -1)
+          printf -- '-applymapping %s\n' "$MAP" > "$RUNNER_TEMP/live.pro"
+          pip install -q bsdiff4
+      - name: Release key (a temporary file, never in the repo)
+        env:
+          PULSE_KEYSTORE_B64: ${{ secrets.PULSE_KEYSTORE_B64 }}
+        run: |
+          echo "$PULSE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pulse.keystore"
+          echo "PULSE_KEYSTORE=$RUNNER_TEMP/pulse.keystore" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK packages
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+      - name: The code alone, with the names of that APK
+        shell: bash
+        run: |
+          set -o pipefail
+          X=""
+          case "${{ matrix.t.variant }}" in full) F=FossFull ;; mini) F=FossMini ;; 32bit) F=FossLite; X="-PpulseAbi=armeabi-v7a" ;; *) F=FossLite ;; esac
+          mkdir -p localai/vendor
+          gradle ":app:minify${F}ReleaseWithR8" ":app:l8DexDesugarLib${F}Release" ":app:merge${F}ReleaseAssets" $X "-PpulseRules=$RUNNER_TEMP/live.pro" \
+            -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx8g -Porg.gradle.workers.max=4 --no-daemon 2>&1 | tee build.log
+      - name: The patch, signed
+        shell: bash
+        run: |
+          set -euo pipefail
+          I=app/build/intermediates; mkdir -p dex/a dex/l8 out
+          find "$I" -name 'classes*.dex' | head -40
+          D=$(find "$I/dex" -type d -name 'minify*ReleaseWithR8' | head -1); cp "$D"/classes*.dex dex/a/
+          L=$(find "$I" -path '*desugar_lib_dex*' -name 'classes*.dex' | head -1 || true); [ -z "$L" ] || cp "$(dirname "$L")"/classes*.dex dex/l8/
+          A=$(find "$I/assets" -type d -name 'merge*ReleaseAssets' | head -1)
+          keytool -importkeystore -srckeystore "$PULSE_KEYSTORE" -srcstorepass "$PULSE_STORE_PASSWORD" -srcalias pulse -srckeypass "$PULSE_KEY_PASSWORD" -destkeystore "$RUNNER_TEMP/k.p12" -deststoretype PKCS12 -deststorepass "$PULSE_KEY_PASSWORD" -noprompt 2> /dev/null
+          openssl pkcs12 -in "$RUNNER_TEMP/k.p12" -nodes -nocerts -passin env:PULSE_KEY_PASSWORD | openssl pkey -out "$RUNNER_TEMP/k.pem"
+          V=$(jq -r .v .github/live.json)
+          python3 scripts/livepatch.py base/*.apk dex "$A" "$RUNNER_TEMP/k.pem" "out/$LIVE_BASE-$GITHUB_RUN_NUMBER.plp" --base "$LIVE_BASE" --n "$GITHUB_RUN_NUMBER" --v "$V" | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/k.p12" "$RUNNER_TEMP/k.pem"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: live-${{ matrix.t.run }}-${{ matrix.t.variant }}
+          path: out/*
+      - name: Compile errors as annotations
+        if: failure()
+        run: |
+          grep -E '^e: |What went wrong|error:|AAPT|FAILED|Execution failed' -A3 build.log | grep -v '^--$' | head -45 | while IFS= read -r line; do echo "::error::${line}"; done
+  publish:
+    needs: make
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: live-*
+          path: got
+          merge-multiple: true
+      - name: Put them on the branch "live"
+        run: |
+          git fetch -q --depth 1 origin live && git worktree add -q /tmp/out FETCH_HEAD || { git worktree add -q --detach /tmp/out && cd /tmp/out && git checkout -q --orphan live && git rm -rfq . && cd - > /dev/null ; }
+          python3 -I - "$GITHUB_RUN_NUMBER" <<'P'
+          import json, os, re, shutil, sys
+          n = int(sys.argv[1]); d = '/tmp/out/live.json'; src = json.load(open('.github/live.json'))
+          j = json.load(open(d)) if os.path.isfile(d) else {'patches': {}}
+          for f in sorted(os.listdir('got')):
+              b = re.fullmatch(r'(\d+-[a-z0-9]+)-\d+\.plp', f).group(1); old = j['patches'].get(b)
+              if old and os.path.isfile('/tmp/out/' + old['file']): os.remove('/tmp/out/' + old['file'])
+              shutil.copy('got/' + f, '/tmp/out/' + f)
+              j['patches'][b] = {'n': n, 'v': src['v'], 'file': f, 'size': os.path.getsize('got/' + f), 'en': src['en'], 'tr': src['tr']}
+          json.dump(j, open(d, 'w'), ensure_ascii=False, indent=1)
+          P
+          cd /tmp/out && git add -A
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Small update $GITHUB_RUN_NUMBER" && git push -q origin HEAD:refs/heads/live

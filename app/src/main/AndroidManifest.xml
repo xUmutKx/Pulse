@@ -138,6 +138,8 @@
     </queries>
     <application
         android:name=".PulseApp"
+        android:appComponentFactory="com.umutk.pulse.LiveFactory"
+        tools:replace="android:appComponentFactory"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
