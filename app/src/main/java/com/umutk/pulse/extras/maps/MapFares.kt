@@ -103,6 +103,8 @@ internal object Fares {
     private fun lira(s: Step, source: String, date: String) = RideFare(s.full, s.student, s.reduced, "TRY", source, date)
     private fun flat(full: Double, student: Double, reduced: Double?, source: String, date: String) = RideFare(full, student, reduced, "TRY", source, date)
     private fun held(s: Step, most: Step?) = RideFare(s.full, s.student, s.reduced, "TRY", "İstanbulkart", IST, held = most?.takeIf { it.full > s.full }?.let { lira(it, "İstanbulkart", IST) })
+    /** The stations ridden on Marmaray: as the timetable counts them, or by where one gets on and off. */
+    private fun ridden(l: Leg): Int { if (l.stops > 0) return l.stops; val e = ends(l) ?: return 0; val st = IstRail.marmarayStops; fun at(a: Double, o: Double): Int { return st.indices.minByOrNull { MapNav.meters(a, o, st[it].lat, st[it].lon) } ?: 0 }; return kotlin.math.abs(at(e[0], e[1]) - at(e[2], e[3])) }
     /** Marmaray takes the fare to the station farthest from the one boarded at. */
     private fun longest(l: Leg): Step? { val a = ends(l) ?: return null; val st = IstRail.marmarayStops; val i = st.indices.minByOrNull { MapNav.meters(a[0], a[1], st[it].lat, st[it].lon) } ?: return null; if (MapNav.meters(a[0], a[1], st[i].lat, st[i].lon) > 900) return null; val n = maxOf(i, st.lastIndex - i); return MARMARAY.first { n <= it.upTo } }
     /** Whether a ride goes by İstanbul's ordinary tariff: no airport, express or night bus, no M11, no minibus. */
@@ -110,7 +112,11 @@ internal object Fares {
         "bus" -> n.isNotEmpty() && !Regex("^(H-?\\d+|HV.*|SG-?\\d+|E-?(3|10))$").matches(n) && l.dep.substringBefore(':').toIntOrNull() !in 0..5
         "subway" -> Regex("^M\\d+[AB]?$").matches(n) && n != "M11"; "tram" -> n in setOf("T1", "T4", "T5"); "funicular" -> Regex("^F\\d$").matches(n); else -> false } }
     /** What the tariffs say of one ride by itself, null when they say nothing. */
-    fun known(l: Leg): RideFare? { l.fare?.let { return it }; val e = ends(l) ?: return null; if (!turkey(e[0], e[1]) || !turkey(e[2], e[3])) return null
+    fun known(l: Leg): RideFare? { val e = ends(l) ?: return l.fare
+        // the feed adds the price of the card itself to İstanbul's rides (₺212.17 on Marmaray): there the published tariff goes first
+        if (IstRail.inArea(e[0], e[1]) && IstRail.inArea(e[2], e[3])) return tariff(l, e) ?: l.fare?.takeIf { (it.full ?: 0.0) < 130 }
+        return l.fare ?: tariff(l, e) }
+    private fun tariff(l: Leg, e: DoubleArray): RideFare? { if (!turkey(e[0], e[1]) || !turkey(e[2], e[3])) return null
         fun both(a: ClosedFloatingPointRange<Double>, o: ClosedFloatingPointRange<Double>) = e[0] in a && e[2] in a && e[1] in o && e[3] in o
         if (l.mode == "train") { if (!l.line.contains("YHT", true) && !l.headsign.contains("YHT", true) && !l.line.contains("hızlı", true)) return null
             val a = l.from.lowercase(TURKISH); val b = l.to.lowercase(TURKISH); fun at(s: String, town: String) = if (town == "istanbul") IST_HALTS.any { it in s } else town in s
@@ -122,7 +128,7 @@ internal object Fares {
             return YHT.firstOrNull { (x, y, _) -> at(a, x) && at(b, y) || at(a, y) && at(b, x) }?.let { RideFare(it.third, null, null, "TRY", "TCDD", "17.08.2026", page, note = tr("Economy", "Ekonomi")) } }
         return when {
             both(40.80..41.45, 28.30..29.40) -> when { plain(l) -> lira(CHANGES[0], "İstanbulkart", IST)
-                l.mode == "metrobus" && l.stops > 0 -> held(METROBUS.first { l.stops <= it.upTo }, METROBUS.last()); l.mode == "marmaray" && l.stops > 0 -> held(MARMARAY.first { l.stops <= it.upTo }, longest(l)); else -> null }
+                l.mode == "metrobus" && l.stops > 0 -> held(METROBUS.first { l.stops <= it.upTo }, METROBUS.last()); l.mode == "marmaray" -> ridden(l).let { n -> if (n > 0) held(MARMARAY.first { n <= it.upTo }, longest(l)) else null }; else -> null }
             both(39.78..40.08, 32.48..33.02) && l.mode in setOf("bus", "subway") -> flat(40.0, 20.0, 30.0, "EGO", "23.08.2026")
             both(38.30..38.56, 26.95..27.28) && l.mode in setOf("bus", "subway", "tram") -> flat(35.0, 17.5, 23.5, "ESHOT", "01.04.2026")
             both(40.15..40.27, 28.80..29.20) && l.mode == "subway" -> flat(50.0, 12.5, 44.5, "BursaRay", "09.2026")

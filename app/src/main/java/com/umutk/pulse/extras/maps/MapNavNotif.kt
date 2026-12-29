@@ -20,13 +20,13 @@ object MapNavNotif {
             val nm = c.getSystemService(NotificationManager::class.java)
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mapnav", com.umutk.pulse.tr("Navigation", "Yol tarifi"), NotificationManager.IMPORTANCE_LOW))
             val st = r.steps.getOrNull(stepIdx) ?: return
-            val nx = r.steps.getOrNull(stepIdx + 1)
+            val on = RideNow.riding(r, stepIdx, me); val ride = r.legs.getOrNull(on); val nx = r.steps.getOrNull(if (ride != null) RideNow.step(r, on, stepIdx) + 1 else stepIdx + 1)
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, "mapnav") else @Suppress("DEPRECATION") Notification.Builder(c)
             // the Maps window itself (one task): a tap brings it back and does not start a second Maps next to it
             val it = android.content.Intent().setClassName(c.packageName, "com.umutk.pulse.MapsActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             val open = android.app.PendingIntent.getActivity(c, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
             active = true
-            b.setSmallIcon(android.R.drawable.ic_menu_directions).setContentTitle(st.text)
+            b.setSmallIcon(android.R.drawable.ic_menu_directions).setContentTitle(if (ride != null) RideNow.out(ride) else st.text)
                 .setContentText(nx?.let { tr("Then: ", "Sonra: ") + it.text } ?: place).setSubText(place).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             // where on the route the person is, as 0..1000 (the nearest point of the line; the start of the step when there is no fix)
             val cum = lengths(r)

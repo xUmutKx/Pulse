@@ -58,6 +58,12 @@ internal fun NavSoundRows(c: Context, ink: Color, muted: Boolean, mute: (Boolean
 @Composable
 internal fun PipTurn(r: Route?, stepIdx: Int, me: Location?, modifier: Modifier) {
     val st = r?.steps?.getOrNull(stepIdx) ?: return
+    val ride = r.legs.getOrNull(RideNow.riding(r, stepIdx, me))
+    if (ride != null) { val k = LocalDensity.current; fun small(v: Float) = with(k) { v.dp.toSp() }
+        Row(modifier.fillMaxWidth().background(Color(0xE6000000)).padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapGlyph(glyphOf(ride.mode), Color.White, 20.dp)
+            Column(Modifier.padding(start = 6.dp)) { Text(tr("Get off: ", "İn: ") + ride.to, color = Color.White, fontSize = small(12.5f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis); val more = RideNow.line(ride, me); if (more.isNotEmpty()) Text(more, color = Color(0xFFB8C4D6), fontSize = small(10.5f), maxLines = 1) } }
+        return }
     val leg = r.legs.getOrNull(st.leg)?.takeIf { it.line.isNotBlank() }
     val d = LocalDensity.current; fun size(v: Float) = with(d) { v.dp.toSp() }
     Column(modifier.fillMaxWidth().background(Color(0xE6000000)).padding(horizontal = 7.dp, vertical = 4.dp)) {

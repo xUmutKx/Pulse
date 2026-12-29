@@ -446,6 +446,8 @@ object IstRail {
     fun stationNear(lat: Double, lon: Double, r: Double = 120.0): Station? =
         stationsMem.filter { Tekulas.m(lat, lon, it.lat, it.lon) < r }.minByOrNull { Tekulas.m(lat, lon, it.lat, it.lon) }
 
+    /** The lines that are on the phone. */
+    internal fun lines(): List<RLine> = mem.orEmpty()
     fun byId(id: String): RLine? = mem?.firstOrNull { it.id == id } ?: worldLines().firstOrNull { it.id == id }
 
     // ---------------------------------------------------------------- on the map
@@ -464,12 +466,12 @@ object IstRail {
         s.addLayer(LineLayer("pulse-rail-glow", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 5f), Expression.stop(12, 10f), Expression.stop(15, 16f), Expression.stop(18, 24f))),
             PropertyFactory.lineBlur(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2f), Expression.stop(12, 4f), Expression.stop(15, 7f), Expression.stop(18, 10f))),
-            PropertyFactory.lineOpacity(if (dark) 0.32f else 0.2f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)).apply { setFilter(Expression.neq(Expression.get("k"), "ferry")) })
+            PropertyFactory.lineOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0f), Expression.stop(13, if (dark) 0.32f else 0.2f))), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)).apply { setFilter(Expression.neq(Expression.get("k"), "ferry")) })
         s.addLayer(LineLayer("pulse-rail-casing", "pulse-rail").withProperties(PropertyFactory.lineColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.lineWidth(wc),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.9f)).apply { setFilter(Expression.neq(Expression.get("k"), "ferry")) })
         // the boats' ways stay faint (there are many of them over the sea); they are still there to be tapped
         s.addLayer(LineLayer(LINE_LAYER, "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
-            PropertyFactory.lineOpacity(Expression.match(Expression.get("k"), Expression.literal(1f), Expression.stop("ferry", 0f))),
+            PropertyFactory.lineOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, Expression.match(Expression.get("k"), Expression.literal(.45f), Expression.stop("ferry", 0f))), Expression.stop(12.5, Expression.match(Expression.get("k"), Expression.literal(1f), Expression.stop("ferry", 0f))))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
         s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.45f), Expression.stop(12, 0.9f), Expression.stop(15, 1.6f), Expression.stop(18, 2.5f))),
@@ -477,7 +479,7 @@ object IstRail {
         // a ferry's way at sea: dashes with the water between them
         s.addLayer(LineLayer("pulse-rail-sea", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.6f), Expression.stop(12, 1.1f), Expression.stop(15, 2f), Expression.stop(18, 3f))),
-            PropertyFactory.lineDasharray(arrayOf(2.2f, 2.4f)), PropertyFactory.lineOpacity(0.4f)).apply { setFilter(Expression.eq(Expression.get("k"), "ferry")) })
+            PropertyFactory.lineDasharray(arrayOf(2.2f, 2.4f)), PropertyFactory.lineOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, .12f), Expression.stop(13, .4f)))).apply { setFilter(Expression.eq(Expression.get("k"), "ferry")) })
         // the line's name along it now and then (M4, T1, B1): white letters on its own colour
         s.addLayer(SymbolLayer("pulse-rail-ref", "pulse-rail").withProperties(PropertyFactory.textField(Expression.get("r")),
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(320f), PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
@@ -496,15 +498,19 @@ object IstRail {
         val xr = Expression.toBool(Expression.get("x"))
         s.addLayer(CircleLayer(ST_LAYER, "pulse-rail-sts").withProperties(PropertyFactory.circleColor("#FFFFFF"),
             PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(10, Expression.switchCase(xr, Expression.literal(3f), Expression.literal(2f))),
-                Expression.stop(13, Expression.switchCase(xr, Expression.literal(6f), Expression.literal(4.5f))),
+                Expression.stop(11.5, Expression.switchCase(xr, Expression.literal(1.3f), Expression.literal(.9f))),
+                Expression.stop(13, Expression.switchCase(xr, Expression.literal(2.8f), Expression.literal(2f))),
+                Expression.stop(14.5, Expression.switchCase(xr, Expression.literal(5.5f), Expression.literal(4.2f))),
                 Expression.stop(17, Expression.switchCase(xr, Expression.literal(9f), Expression.literal(7f))))),
             PropertyFactory.circleStrokeColor(Expression.switchCase(xr, Expression.toColor(Expression.literal(if (dark) "#E6E6E6" else "#1B1B1F")), Expression.toColor(Expression.get("c")))),
-            PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 1f), Expression.stop(14, 2.5f)))).apply { minZoom = 10.5f })
+            // from far the lines alone are read: the stations come faint and small with the zoom
+            PropertyFactory.circleOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11.5, 0f), Expression.stop(12.3, .45f), Expression.stop(14, 1f))),
+            PropertyFactory.circleStrokeOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11.5, 0f), Expression.stop(12.3, .45f), Expression.stop(14, 1f))),
+            PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11.5, .5f), Expression.stop(13, 1f), Expression.stop(14.5, 2.3f)))).apply { minZoom = 11.5f })
         s.addLayer(SymbolLayer("pulse-rail-name", "pulse-rail-sts").withProperties(PropertyFactory.textField(Expression.get("n")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11.5f),
             PropertyFactory.textColor(if (dark) "#E6E6E6" else "#1B1B1F"), PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.6f),
-            PropertyFactory.textOffset(arrayOf(0f, 1.25f)), PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP), PropertyFactory.textOptional(true)).apply { minZoom = 13f })
+            PropertyFactory.textOffset(arrayOf(0f, 1.25f)), PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP), PropertyFactory.textOptional(true)).apply { minZoom = 13.6f })
     }
 
     /** One line drawn wide and bright over the others (none with null). */

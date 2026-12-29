@@ -88,6 +88,8 @@ internal fun StopCard(stop: MStop, map: MapLibreMap?, style: Style?, glass: Colo
         // what has gone by since the last answer leaves the list on its own
         val coming = soon.filter { it.at > now - 30_000L }
         LazyColumn(Modifier.fillMaxWidth().weight(1f, false)) {
+            // a station: its own timetable first
+            if (stop.kind != "bus" && stop.kind != "ferry") item("rail") { MetroTimes.Card(remember(stop) { Place(stop.name, "", stop.lat, stop.lon) }, ink, null) }
             if (coming.isEmpty()) item("none") { Text(if (done) tr("Nothing is coming now", "Şu an yaklaşan araç yok") else "…", color = soft, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
             items(if (all) coming.take(40) else coming.take(5)) { x -> SoonRow(x, now, ink) { line = x.line } }
             if (coming.size > 5) item("more") { Box(Modifier.fillMaxWidth().height(28.dp).clickable { all = !all }, contentAlignment = Alignment.Center) { PIcon(if (all) "up" else "down", soft, 16.dp) } }

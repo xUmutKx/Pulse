@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.maps
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -71,7 +72,7 @@ internal object StreetDoll {
 
     private const val U = 1f / 16000
     // where the joints are in the body as it was modelled: hip, knee under it, shoulder, elbow under it, and how far before the middle hip and shoulder lie
-    private const val HIP = .835f; private const val KNEE = .385f; private const val SHOULDER = 1.283f; private const val ELBOW = .222f; private const val HIPY = .010f; private const val SHOULDERY = -.012f
+    private const val HIP = .835f; private const val KNEE = .385f; private const val SHOULDER = 1.283f; private const val ELBOW = .222f; private const val WRIST = .955f; private const val HIPY = .010f; private const val SHOULDERY = -.012f
 
     /** The body of [d] in the fineness [level] (0 right before one, 3 far off); the mesh carries its joints and its paint. Null when the shapes are not there. */
     fun make(d: SDoll, level: Int): SMesh? { val t = data ?: return null; val m = SMesh(1 shl (if (level == 0) 18 else if (level == 1) 16 else 14))
@@ -156,11 +157,30 @@ internal object StreetDoll {
         if (level < 3) for (e in 0..1) { val at = t.eyes[e * 2]; val k = t.eyes[e * 2 + 1]; var x = 0f; var y = 0f; var z = 0f; fun g(i: Int, j: Int): Float { return t.base[i * 3 + j] * U + (mv?.get(i * 3 + j) ?: 0f) }; for (i in at until at + k) { x += g(i, 0) / k; y += g(i, 1) / k; z += g(i, 2) / k }; val r = .0146f; m.part = 0; m.style = 0; val a9 = if (level == 0) 20 else 8; val b9 = if (level == 0) 12 else 5
             fun c(i: Int, j: Int) { val th = PI.toFloat() * .55f * j / b9; val ph = 2 * PI.toFloat() * i / a9; val nx = sin(th) * cos(ph); val nz = sin(th) * sin(ph); val ny = cos(th); val rr = sin(th); val out = if (rr < .5f) .055f * (1 - (rr / .5f).pow(2)) else 0f; m.v(x + nx * r, y + (ny + out) * r, z + nz * r + lift, nx, ny, nz, 0xFFFFFF, nx, nz, EYE) }
             for (i in 0 until a9) for (j in 0 until b9) { c(i, j); c(i, j + 1); c(i + 1, j + 1); if (j > 0) { c(i, j); c(i + 1, j + 1); c(i + 1, j) } } }
-        rest(m, paint); m.part = 0; m.style = 255; return m }
+        if (d.man) broad(m, paint); hang(m, paint, d.man, WRIST + joint(WRIST, .26f, 2) + lift); rest(m, paint); m.part = 0; m.style = 255; return m }
+    /** A man as modelled is far too broad, his shoulders high and round as if padded: they are drawn in and slope down from the neck, the arms go in with them. */
+    private fun broad(m: SMesh, paint: FloatArray) { val top = paint[2]; val st = SMesh.STRIDE; var i = 0; while (i < m.n) { val part = m.a[i + 3] ushr 24; if (part == 0 || part == 3 || part == 4) { var x = Float.fromBits(m.a[i]); var z = Float.fromBits(m.a[i + 2]); if (z > top - .75f && z < top + .24f) { val ax = abs(x); val s = if (x < 0) -1f else 1f
+                val trunk = ax * .15f * soft(top - .36f, top - .08f, z) * (1f - soft(top + .07f, top + .13f, z)); val kind = Float.fromBits(m.a[i + 7]); val whole = floor(kind + .5f); val w = if (part == 0) 0f else (1f - (whole - kind) / .45f).coerceIn(0f, 1f); val arm = .037f + max(0f, ax - .27f) * .22f * soft(top - .30f, top - .05f, z)
+                x -= s * (trunk + (arm - trunk) * w); z -= max(0f, ax - .13f) * .34f * soft(top - .16f, top + .01f, z) * (1f - soft(top + .10f, top + .16f, z)); m.a[i] = x.toRawBits(); m.a[i + 2] = z.toRawBits() } }; i += st }; paint[2] = top - .035f; paint[3] = max(.1f, paint[3] - .035f) }
+    /** The arms as long as a grown person's, the hands a little fuller, the palms turned to the body and the fingers together and slightly bent. */
+    private fun hang(m: SMesh, paint: FloatArray, man: Boolean, wrist: Float) { val top = paint[2]; val elbow = top - paint[3]; if (elbow - wrist < .04f) return; val k1 = if (man) 1.12f else 1.18f; val k2 = if (man) 1.26f else 1.46f; val k3 = if (man) 1.10f else 1.12f; val st = SMesh.STRIDE; val low = wrist - .24f
+        // the middle of the arm at every height, on either side
+        val bins = 26; val step = (elbow + .03f - low) / bins; val box = FloatArray(bins * 8) { if (it % 2 == 0) 9f else -9f }; fun bin(z: Float): Int { return ((z - low) / step).toInt() }; var i = 0
+        while (i < m.n) { val part = m.a[i + 3] ushr 24; if (part == 3 || part == 4) { val b = bin(Float.fromBits(m.a[i + 2])); if (b in 0 until bins) { val x = Float.fromBits(m.a[i]); val y = Float.fromBits(m.a[i + 1]); val o = b * 8 + (part - 3) * 4; box[o] = min(box[o], x); box[o + 1] = max(box[o + 1], x); box[o + 2] = min(box[o + 2], y); box[o + 3] = max(box[o + 3], y) } }; i += st }
+        val mid = FloatArray(bins * 4); for (s in 0..1) { var last = -1; for (b in bins - 1 downTo 0) { val o = b * 8 + s * 4; val q = b * 4 + s * 2; if (box[o + 1] - box[o] > .015f) { mid[q] = (box[o] + box[o + 1]) / 2; mid[q + 1] = (box[o + 2] + box[o + 3]) / 2; last = b } else if (last >= 0) { mid[q] = mid[last * 4 + s * 2]; mid[q + 1] = mid[last * 4 + s * 2 + 1] } } }
+        // the hand keeps the line of the wrist: a thumb must not draw the middle to its side
+        val wb = bin(wrist + .01f).coerceIn(3, bins - 1); val up = min(bins - 1, wb + 4); for (s in 0..1) for (b in wb - 1 downTo 0) for (j in 0..1) { val slope = if (j == 1) ((mid[up * 4 + s * 2 + 1] - mid[wb * 4 + s * 2 + 1]) / (up - wb)).coerceIn(-.012f, .012f) else 0f; mid[b * 4 + s * 2 + j] = mid[wb * 4 + s * 2 + j] - slope * (wb - b) }
+        i = 0; while (i < m.n) { val part = m.a[i + 3] ushr 24; val z = Float.fromBits(m.a[i + 2]); if ((part == 3 || part == 4) && z < top) { val kind = Float.fromBits(m.a[i + 7]); val whole = floor(kind + .5f); val w = (1f - (whole - kind) / .45f).coerceIn(0f, 1f); val side = if (part == 4) 1f else -1f; var x = Float.fromBits(m.a[i]); var y = Float.fromBits(m.a[i + 1])
+            if (z < elbow + .02f) { val g = ((z - low) / step - .5f).coerceIn(0f, bins - 1.001f); val b = g.toInt(); val t = g - b; val q = (part - 3) * 2; val cx = mid[b * 4 + q] * (1 - t) + mid[b * 4 + 4 + q] * t; val cy = mid[b * 4 + q + 1] * (1 - t) + mid[b * 4 + 5 + q] * t
+                val h = soft(wrist + .02f, wrist - .03f, z); val fing = soft(wrist - .075f, wrist - .15f, z); val a = side * ((if (man) .26f else .46f) * soft(elbow, wrist, z)); val c = cos(a); val s = sin(a); val dx = x - cx; val dy = y - cy; var u = dx * c - dy * s; var v = dx * s + dy * c
+                u *= 1f + .16f * h; v *= 1f + .06f * h; val thumb = .034f; if (v > thumb) v = thumb + (v - thumb) * (1f - .72f * h); v *= 1f - .26f * fing; val d = max(0f, wrist - .085f - z); u -= side * d * d * 1.7f; x = cx + u; y = cy + v
+                val p = m.a[i + 3]; val nx = (p shl 24 shr 24) / 127f; val ny = (p shl 16 shr 24) / 127f; m.a[i + 3] = (((nx * c - ny * s) * 127).toInt() and 255) or ((((nx * s + ny * c) * 127).toInt() and 255) shl 8) or (p and 0xFF0000) or (part shl 24) }
+            val z1 = if (z > elbow) top - (top - z) * k1 else if (z > wrist) top - paint[3] * k1 - (elbow - z) * k2 else top - paint[3] * k1 - (elbow - wrist) * k2 - (wrist - z) * k3; m.a[i] = x.toRawBits(); m.a[i + 1] = y.toRawBits(); m.a[i + 2] = (z + (z1 - z) * w).toRawBits() }; i += st }
+        paint[3] *= k1 }
     /** How the arms have to be drawn in to hang down beside the body: measured on the finished body, clothes and all, for every build. The slopes above and below the elbow go into [paint]. */
     private fun rest(m: SMesh, paint: FloatArray) { val top = paint[2]; val elbow = top - paint[3]; val hand = elbow - .20f; val s = FloatArray(6); var side = 0f; val st = SMesh.STRIDE; var i = 0
         while (i < m.n) { val part = m.a[i + 3] ushr 24; val x = abs(Float.fromBits(m.a[i])); val z = Float.fromBits(m.a[i + 2]); if (part == 3 || part == 4) { val k = if (abs(z - elbow) < .025f) 0 else if (abs(z - hand) < .03f) 1 else -1; if (k >= 0) { s[k * 2] += x; s[k * 2 + 1] += 1f } } else if (abs(z - hand) < .06f && x < .40f) { s[4] = max(s[4], x) } else if (abs(z - elbow) < .04f && x < .35f) side = max(side, x); i += st }
-        if (s[1] < 1f || s[3] < 1f) return; val e = s[0] / s[1]; val h = s[2] / s[3]; val shoulder = .172f + max(0f, (top - 1.36f) * .35f); val e1 = min(e, max(shoulder + .030f, side + .045f)); val h1 = min(h + .02f, max(e1 + .012f, s[4] + .040f)); paint[42] = (e1 - e) / paint[3]; paint[43] = ((h1 - h) - (e1 - e)) / .20f }
+        if (s[1] < 1f || s[3] < 1f) return; val e = s[0] / s[1]; val h = s[2] / s[3]; val shoulder = .172f + max(0f, (top - 1.36f) * .35f); val e1 = min(e, max(shoulder + .030f, side + .045f)); val h1 = min(min(h + .02f, max(e1 + .006f, s[4] + .030f)), e1 + .022f); paint[42] = (e1 - e) / paint[3]; paint[43] = ((h1 - h) - (e1 - e)) / .20f }
     /** What hangs on the clothes of a trade: a stethoscope round the neck, a badge on the breast. [s] is how high the shoulders are, [f] how far before the middle the cloth lies there. */
     private fun worn(m: SMesh, kit: Int, s: Float, f: (Float, Float) -> Float) { m.part = 0; m.style = RUBBER + 140; fun tube(vararg p: Float) { for (i in 0 until p.size / 3 - 1) { val o = i * 3; m.limb(p[o], p[o + 1], p[o + 2], p[o + 3], p[o + 4], p[o + 5], .0048f, .0048f, .0048f, .0048f, 7, 0x20262C, CLOTH) } }
         if (kit and 1 != 0) { fun q(x: Float, z: Float): FloatArray { return floatArrayOf(x, f(x, z) + .006f, z) }; val c = q(-.015f, s - .20f); for (g in floatArrayOf(-1f, 1f)) { val a = q(g * .070f, s + .035f); val b = q(g * .066f, s - .04f); val e = q(g * .052f, s - .12f); tube(0f, -.072f, s + .118f, g * .048f, -.050f, s + .112f, g * .068f, 0f, s + .092f, *a, *b, *e, *(if (g < 0) c else q(.050f, s - .21f))) }; tube(*q(-.052f, s - .12f), *c, *q(.018f, s - .235f), *q(.050f, s - .21f))

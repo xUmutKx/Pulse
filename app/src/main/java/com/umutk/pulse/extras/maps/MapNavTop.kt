@@ -101,13 +101,25 @@ object NavTop {
         "slight left" -> tr("Keep left", "Soldan devam et"); "slight right" -> tr("Keep right", "Sağdan devam et"); "straight" -> tr("Straight on", "Düz git"); "uturn" -> tr("Turn round", "Geri dön"); else -> null }
 
     @Composable fun Card(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, shape: Shape, lanes: Int, setStep: (Int) -> Unit) {
-        val black = amoled || T.dark; val st = r?.steps?.getOrNull(stepIdx)
+        val black = amoled || T.dark; val small = MapDock.wide
+        // in the train or on the bus there is one thing to know: where to get off
+        val on = RideNow.riding(r, stepIdx, me); val leg = r?.legs?.getOrNull(on)
+        if (r != null && leg != null) { val c = androidx.compose.ui.platform.LocalContext.current; val fare = remember(r, on, Fares.city(c), Fares.who(c)) { rideFare(c, r, leg) }
+            Row(Modifier.fillMaxWidth().clip(shape).background(if (black) Color.Black else Color(0xFF0B5D3B)).then(if (black) Modifier.border(1.dp, Color(0x33FFFFFF), shape) else Modifier).padding(horizontal = 14.dp, vertical = if (small) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { MapGlyph(glyphOf(leg.mode), Color.White, if (small) 26.dp else 34.dp) }
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(RideNow.out(leg), color = Color.White, fontSize = if (small) 17.sp else 21.sp, lineHeight = if (small) 20.sp else 25.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val more = RideNow.line(leg, me); if (more.isNotEmpty()) Text(more, color = Color.White.copy(alpha = .85f), fontSize = 14.sp, maxLines = 1)
+                    Text(listOfNotNull(rideName(leg), fare).joinToString(" · "), color = Color.White.copy(alpha = .62f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).clickable { RideNow.off(); setStep(minOf(RideNow.step(r, on, stepIdx) + 1, r.steps.size - 1)) }, contentAlignment = Alignment.Center) { PIcon("close", Color.White.copy(alpha = .8f), 15.dp) } }
+            return }
+        val st = r?.steps?.getOrNull(stepIdx)
         val d = if (r != null && st != null && me != null) left(r, stepIdx, me) else null
         Column(Modifier.fillMaxWidth().clip(shape).background(if (black) Color.Black else Color(0xFF0B5D3B)).then(if (black) Modifier.border(1.dp, Color(0x33FFFFFF), shape) else Modifier)) {
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { if (r != null && st != null) Mark(r, stepIdx, 64.dp) }
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = if (small) 7.dp else 12.dp, bottom = if (small) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val mark = if (small) 42.dp else 64.dp; Box(Modifier.size(mark), contentAlignment = Alignment.Center) { if (r != null && st != null) Mark(r, stepIdx, mark) }
                 Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = if (small) 21.sp else 30.sp, lineHeight = if (small) 24.sp else 33.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     val w = if (st == null || st.type == "arrive" || st.type == "depart" || r.profile == "transit" || st.exit.isNotEmpty()) null else word(st)
                     val told = st?.text.orEmpty(); val twice = w == null || told.length <= w.length + 2
                     if (!twice) Text(w!!, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -131,3 +143,6 @@ object NavTop {
         }
     }
 }
+
+/** "Marmaray → Gebze": the line one sits in and where it goes. */
+private fun rideName(l: Leg): String { val n = if (l.mode == "marmaray" || l.line.contains("Marmaray", true)) "Marmaray" else l.line.ifBlank { MapProviders.kindName(l.mode) }; return n + (if (l.headsign.isNotBlank()) " → " + l.headsign else "") }

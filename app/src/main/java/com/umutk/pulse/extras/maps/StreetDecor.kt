@@ -29,7 +29,8 @@ internal object StreetDecor {
             fun face(a: Float, e: Float, z0: Float, z1: Float, c: Int, k: Float = K.FLAT, o: Float = .05f) =
                 m.wall(px(a, o), py(a, o), px(e, o), py(e, o), z0, z1, c, k, 0f, e - a, z0, z1)
             val s = StreetShapes.mix(b.seed, i * 13 + 5)
-            val door = doors.any { it.wall == i }
+            // a hall of the state is kept clean: no paint, posters or ivy on it
+            val hall = StreetDorm.fits(b); val door = hall || doors.any { it.wall == i }
             val top = min(3f, b.height - .2f)
             // the ground floor's own facing, where no door or shop front stands
             if (!door && b.front < 0) when (s % 9) {
@@ -51,7 +52,7 @@ internal object StreetDecor {
                 for (r in 0 until 3) face(a + .12f, a + .63f - (h shr r and 3) * .06f, 1f + r * .1f, 1.04f + r * .1f, 0x3A3A40, K.FLAT, .085f)
             }
             // ivy up one side, thick at the foot and thinning above
-            if (s / 7 % 6 == 0) {
+            if (!hall && s / 7 % 6 == 0) {
                 val from = (s % 100) / 100f * (l - 1.6f)
                 val high = min(b.height - .3f, 2.5f + s % 50 / 10f)
                 for (k in 0 until 34) {

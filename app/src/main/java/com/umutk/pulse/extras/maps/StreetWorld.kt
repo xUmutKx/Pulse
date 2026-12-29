@@ -125,12 +125,12 @@ internal object StreetWorld {
         fun wall(a: SBuilding, b: SBuilding): Boolean { val hit = ArrayList<Float>(8); for ((p, q) in listOf(a to b, b to a)) for (i in 0 until p.p.size / 2) { val x = p.p[i * 2]; val y = p.p[i * 2 + 1]; if (x > q.x0 - .5f && x < q.x1 + .5f && y > q.y0 - .5f && y < q.y1 + .5f && StreetShapes.edge(q.p, x, y) < .45f) { hit += x; hit += y } }
             for (i in 0 until hit.size / 2) for (j in 0 until i) if (hypot(hit[i * 2] - hit[j * 2], hit[i * 2 + 1] - hit[j * 2 + 1]) > 2.5f) return true; return false }
         // blocks of one size standing together were put up by one builder: an ordinary estate, all of a kind
-        l.filter { it.kind == "home" && it.modern != null && it.area > 90f }.groupBy { (it.area / 9f + .5f).toInt() * 100000 + it.levels * 1000 }.values.forEach { g -> if (g.size < 3) return@forEach; val left = g.toMutableList()
+        l.filter { it.kind == "home" && it.modern != null && it.area > 90f && !StreetDorm.fits(it) }.groupBy { (it.area / 9f + .5f).toInt() * 100000 + it.levels * 1000 }.values.forEach { g -> if (g.size < 3) return@forEach; val left = g.toMutableList()
             while (left.size > 2) { val a = left.removeAt(0); val by = left.filter { hypot(it.mx - a.mx, it.my - a.my) < 130f }; if (by.size < 2) continue; left.removeAll(by.toSet()); val d = StreetModern.plain(a) ?: continue; a.modern = d; for (b in by) { b.modern = d; b.skin = a.skin } } }
         for (c in cells.values) for (i in c.indices) for (j in 0 until i) { val a = l[c[i]]; val b = l[c[j]]; if (a.x0 > b.x1 + .5f || b.x0 > a.x1 + .5f || a.y0 > b.y1 + .5f || b.y0 > a.y1 + .5f || max(a.height, b.height) > min(a.height, b.height) * 2.2f + 3f || (a.kind == "school" || a.kind == "hospital") != (b.kind == "school" || b.kind == "hospital")) continue
             val ra = root(c[i]); val rb = root(c[j]); if (ra == rb || many[ra] + many[rb] > 6 || !wall(a, b)) continue; up[rb] = ra; many[ra] += many[rb] }
         l.indices.groupBy { root(it) }.values.forEach { g -> if (g.size < 2) return@forEach; val first = l[g.maxByOrNull { l[it].area }!!]; if (first.front < 0 && first.modern == null) return@forEach; val n = mix(first.skin, 29) % 10; if (n >= (if (first.front >= 0) 6 else 9)) return@forEach
-            for (i in g) { val b = l[i]; if (b === first || b.front < 0 && b.modern == null) continue; b.skin = first.skin; b.front = first.front; b.modern = first.modern } } }
+            for (i in g) { val b = l[i]; if (b === first || b.front < 0 && b.modern == null || StreetDorm.fits(b)) continue; b.skin = first.skin; b.front = first.front; b.modern = first.modern } } }
     /** The board over a shop: the colours people know the big names by, else quiet ones by its kind. */
     private fun board(name: String, kind: String, seed: Int, icon: String = ""): SSign {
         val n = name.lowercase(java.util.Locale("tr")); val ic = icon.ifBlank { StreetBoards.iconOf(name, kind) }

@@ -146,19 +146,6 @@ internal object MarmarayTimes {
         Box(Modifier.size(36.dp).clickable { open = true }, contentAlignment = Alignment.Center) { PIcon("clock", ink, 20.dp) }
         if (open) Day(i) { open = false } }
 
-    /** The next trains of a station, both ways, by the phone's clock. */
-    @Composable
-    fun Next(p: Place, ink: Color) { val i = remember(p) { of(p) }; if (i < 0) return; val c = LocalContext.current
-        var t by remember(p) { mutableStateOf(now()) }; LaunchedEffect(Unit) { refresh(c) }; LaunchedEffect(p) { while (true) { t = now(); delay(5_000) } }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (g in listOf(true, false)) { val l = next(i, g, 4, t); if (l.isEmpty()) continue
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(BLUE)); Text(tr("To ", "") + (if (g) "Gebze" else "Halkalı") + tr("", " yönü"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp)) }
-                    for (x in l) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { val m = x.at - t.minute
-                        Text(hm(x.at), color = ink, fontSize = 14.sp, modifier = Modifier.width(54.dp))
-                        Text(x.end?.let { "→ $it" }.orEmpty(), color = ink.copy(alpha = .65f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(if (m <= 0) tr("now", "şimdi") else if (m < 60) tr("$m min", "$m dk") else tr("${m / 60} h ${m % 60} min", "${m / 60} sa ${m % 60} dk"), color = if (x === l[0]) BLUE else ink.copy(alpha = .8f), fontSize = 13.sp, fontWeight = if (x === l[0]) FontWeight.SemiBold else FontWeight.Normal) } } } } }
-
     /** The day's trains hour by hour, one way at a time; the arrows go along the line. */
     @Composable
     private fun Day(start: Int, close: () -> Unit) { var i by remember { mutableIntStateOf(start) }; var east by remember { mutableStateOf(start < rows.lastIndex) }; val c = LocalContext.current

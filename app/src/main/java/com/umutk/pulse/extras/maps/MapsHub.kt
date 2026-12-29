@@ -479,7 +479,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     val st = if (rail && m.cameraPosition.zoom >= 11) runCatching { IstRail.stationAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
                     // any stop: its card with what is coming and the lines (a station right under the finger keeps the tap from a bus stop beside it)
                     val pole = if (stopHold.on && !navigating && !measuring && picking == null) runCatching { MapStops.at(m, p, tap.x, tap.y, 20 * dens) }.getOrNull() else null
-                    if (pole != null && (st == null || pole.first.kind != "bus" || proj.toScreenLocation(LatLng(st.lat, st.lon)).let { hypot((it.x - tap.x).toDouble(), (it.y - tap.y).toDouble()) } > pole.second)) {
+                    if (pole != null && (st == null || pole.first.kind == "ferry" || proj.toScreenLocation(LatLng(st.lat, st.lon)).let { hypot((it.x - tap.x).toDouble(), (it.y - tap.y).toDouble()) } > pole.second)) {
                         railLine = null; place = null; route = null; follow = false; stopHold.at = pole.first; return@addOnMapClickListener true }
                     val hitPlace = if (st != null) Place(st.name, st.lines.take(3).joinToString(" · ") { IstRail.lineText(it.kind, it.ref) } +
                         (if (st.lines.size > 3) " +${st.lines.size - 3}" else ""), st.lat, st.lon)
@@ -1012,8 +1012,9 @@ private fun MapsHubBody(back: () -> Unit) {
         if ((follow && !(facing && !navigating)) || inPip || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
-                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) .6 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
-                .tilt(if (inPip) 40.0 else if (navigating) 60.0 else m.cameraPosition.tilt)
+                // the small window shows the way ahead, not the doorstep; in a train the stations round one
+                .zoom(if (navigating) { val ride = RideNow.riding(route, stepIdx, loc) >= 0; val speed = (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f); if (inPip) (if (ride) 12.8 else 15.0 - 1.0 * speed) else if (ride) 14.6 else 16.8 - 1.2 * speed } else if (inPip) 14.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
+                .tilt(if (inPip) 0.0 else if (navigating) 60.0 else m.cameraPosition.tilt)
                 // the mark stands below the middle, with the way ahead in sight and clear of the turn card
                 .padding(doubleArrayOf(side.toDouble(), if (inPip) view.height * .34 else if (navigating) view.height * .24 else 0.0, 0.0, 0.0))
                 .bearing(if (navigating) route?.let { ahead(it, loc.latitude, loc.longitude, progress - 3) } ?: if (loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing else m.cameraPosition.bearing).build()
@@ -1034,13 +1035,14 @@ private fun MapsHubBody(back: () -> Unit) {
         if (next == 0 && r.steps.size > 1) next = 1
         if (next > stepIdx) { stepIdx = next; spoken = 0 }
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
-        val d = NavTop.left(r, stepIdx, loc)
+        val d = NavTop.left(r, stepIdx, loc); val ridden = r.legs.getOrNull(RideNow.riding(r, stepIdx, loc))
+        val told = if (ridden != null) NavVoice.t("Get off at ${ridden.to}", "${ridden.to} durağında in") else st.voice
         if (st.type == "arrive" && d < 25) { NavBuzz.go(ctx, 3); say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
         // a stop on the way is reached: it is done with, and a new way later on does not lead back to it
         stops.firstOrNull()?.let { s -> if (MapNav.meters(loc.latitude, loc.longitude, s.lat, s.lon) < 60) { stops.removeAt(0); NavBuzz.go(ctx, 3); say(s.name) } }
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
-        if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); NavBuzz.go(ctx, 1); spoken = 1 }
-        if (spoken < 2 && d <= now0) { say(st.voice); NavBuzz.go(ctx, 2); spoken = 2 }
+        if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + told.replaceFirstChar { it.lowercase() }); NavBuzz.go(ctx, 1); spoken = 1 }
+        if (spoken < 2 && d <= now0) { say(told); NavBuzz.go(ctx, 2); spoken = 2 }
         // on a bus: each stop is named as it is reached, with the next one (the last one says to get off)
         if (profile == "transit") {
             val li = r.steps.getOrNull(stepIdx - 1)?.leg ?: -1
@@ -1062,7 +1064,8 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         // off the route by more than 60 m: a new route from here (at most every 10 s)
         val now = System.currentTimeMillis()
-        val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0)
+        // in a train, often under the ground, the fixes stray far: no new way is looked for because of that
+        val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0) + (if (ridden != null) 400 else 0)
         if (now - lastReroute > 8_000 && MapNav.offRoute(loc.latitude, loc.longitude, r.coords, maxOf(0, progress - 5)) > slack) {
             lastReroute = now
             place?.let { p -> say(NavVoice.t("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
@@ -1149,7 +1152,8 @@ private fun MapsHubBody(back: () -> Unit) {
                 Text(tr("OK", "Tamam"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White).clickable { arrived = false }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
             // by public transport: "on this one?" at the stop, then the ride itself
-            Column(if (dock.on) Modifier.width(dock.width) else Modifier) {
+            val rideTall = remember { mutableIntStateOf(0) }
+            Column(if (dock.on) (if (navigating) Modifier.dockSlide(dock) else Modifier).width(dock.width).onSizeChanged { rideTall.intValue = it.height } else Modifier) {
             TubeCard(route?.profile == "transit", ink, glass, shape) { listen++; locOn++ }
             RideWatch(route, navigating, me, ink, glass, shape) { route?.let { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) } } }
             }
@@ -1180,7 +1184,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 }
                 // on its side: the turn in the column, the junction, the cameras and the speed beside it
                 if (dock.on) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.width(dock.width).onSizeChanged { dock.top = it.height + (20 * dens).toInt() }) { turn() }
+                    Column(Modifier.dockSlide(dock).width(dock.width).onSizeChanged { dock.top = it.height + rideTall.intValue + (20 * dens).toInt() }) { turn() }
                     Column(Modifier.widthIn(max = 230.dp)) { road() }
                 } else { turn(); road() }
             } else {
@@ -1522,7 +1526,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 val look = hold.peek
                 if (look != null) Box(Modifier.weight(1f, false)) { NavPeek(look, me, stops, p, r, r.seconds * (if (r.coords.size > 1) (1.0 - progress.toDouble() / (r.coords.size - 1)).coerceIn(0.0, 1.0) else 1.0), profile, avoidTolls, ink, glass, shape, T.accent, { street = look.lat to look.lon }, { hold.peek = null }) {
                     stops.add(0, look); hold.peek = null; navFree = false; place?.let { routeTo(it) } } }
-                else NavStepsLeft(r, stepIdx, ink, glass, shape, screenH)
+                else NavStepsLeft(r, RideNow.riding(r, stepIdx, me).let { if (it >= 0) RideNow.step(r, it, stepIdx) else stepIdx }, ink, glass, shape, screenH)
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(horizontal = 14.dp, vertical = if (dock.on) 7.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -1580,18 +1584,19 @@ private fun MapsHubBody(back: () -> Unit) {
                     var dy = 0f
                     detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragCancel = { pull = 0f }, onDragEnd = { pull = 0f; if (dy < -12 * dens) dock.down = false else if (dy > 24 * dens) dock.down = true }) { c, d -> c.consume(); dy += d; pull = dy }
                 }
-                Column(Modifier.fillMaxWidth().then(if (dock.on) (if (dock.down) Modifier else Modifier.fillMaxHeight()).graphicsLayer { translationY = pull.coerceAtLeast(0f) } else if (steady) Modifier.height(sheetNow) else Modifier.heightIn(max = sheetNow)).clip(shape).background(glass.copy(alpha = 1f)).then(lower).padding(horizontal = 14.dp).padding(bottom = if (dock.on) 9.dp else 14.dp),
+                Column(Modifier.fillMaxWidth().then(if (dock.on) (if (dock.down) Modifier else Modifier.fillMaxHeight()).graphicsLayer { translationY = pull.coerceAtLeast(0f) } else if (dock.down) Modifier else if (steady) Modifier.height(sheetNow) else Modifier.heightIn(max = sheetNow)).clip(shape).background(glass.copy(alpha = 1f)).then(lower).padding(horizontal = 14.dp).padding(bottom = if (dock.on) 9.dp else 14.dp),
                     verticalArrangement = Arrangement.spacedBy(if (dock.on) 6.dp else 10.dp)) {
-                    Box(if (dock.on) Modifier.fillMaxWidth().height(18.dp).clickable { dock.down = !dock.down } else Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % (most + 1) }.pointerInput(p, steady) {
+                    Box(if (dock.on) Modifier.fillMaxWidth().height(18.dp).clickable { dock.down = !dock.down } else Modifier.fillMaxWidth().height(22.dp).clickable { if (dock.down) dock.down = false else tall = (tall + 1) % (most + 1) }.pointerInput(p, steady) {
                         var dy = 0f
                         detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragCancel = { pull = 0f }, onDragEnd = {
                             pull = 0f
-                            if (dy < -30) tall = minOf(most, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { if (going) endRoute() else { place = null; route = null } } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
+                            // pulled right down only the name is left, so the place is seen on the map; the cross on it closes it
+                            if (dock.down) { if (dy < -20) dock.down = false } else if (dy < -30) tall = minOf(most, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0 || dy > 420 * dens) { tall = 0; dock.down = true } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
                         }) { c, d -> c.consume(); dy += d; pull = dy }
                     }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
-                    if (dock.on && dock.down) {
+                    if (dock.down) {
                         DockSlim(p.name, if (r != null) "${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}" else "", ink, if (!going) tr("Route", "Rota") else if (r != null) tr("Start", "Başlat") else null,
                             go = { if (going) start() else askFor = p }) { if (going) endRoute() else { place = null; route = null; startPlace = null; stops.clear() } }
                         return@Column
@@ -1695,7 +1700,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                     if (r != null && r.profile == "car") RouteAlts.Chips(r, ink) { route = it }
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     if (!going) {
-                    MarmarayTimes.Next(p, ink)
+                    MetroTimes.Card(p, ink, me?.let { it.latitude to it.longitude })
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink) { street = p.lat to p.lon }
                     // the address (a tap copies it)
@@ -1815,7 +1820,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
         }
 
         // on its side: the tab that sends the column off the screen and brings it back
-        Split { if (wide) DockTab(dock, navigating || place != null || showBus || showPharm || cardsOpen || stopHold.at != null, saveMsg, glass, ink) }
+        Split { if (wide) DockTab(dock, navigating || place != null || showBus || showPharm || cardsOpen || stopHold.at != null, saveMsg.ifBlank { if (navigating) route?.let { r -> r.legs.getOrNull(RideNow.riding(r, stepIdx, me))?.let { RideNow.out(it) } ?: r.steps.getOrNull(stepIdx)?.text }.orEmpty() else "" }, glass, ink) }
 
         // the layers panel: map sources, look switches, own source and saved areas
         // its own method (MapsHub alone is over the JVM method size)

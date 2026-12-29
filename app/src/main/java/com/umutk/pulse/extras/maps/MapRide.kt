@@ -45,30 +45,55 @@ internal object Rides {
         return s.indices.firstOrNull { MapNav.onWay(s[it].second, s[it].third, l.coords, 0) > here } ?: s.lastIndex }
 }
 
+/** The ride one sits in now, known to all that tells the way: the card at the top, the small window, the notification and the voice. */
+internal object RideNow {
+    private var trip by mutableStateOf(""); private var leg by mutableIntStateOf(-1); var since by mutableLongStateOf(0L); private set
+    /** By the lines ridden, not the object: a way found again underway is the same trip. */
+    fun key(r: Route) = r.legs.filter { it.mode != "walk" }.joinToString { it.line + it.from }
+    fun of(r: Route): Int = if (leg >= 0 && trip == key(r) && leg < r.legs.size) leg else -1
+    fun set(r: Route, i: Int) { trip = key(r); leg = i; since = System.currentTimeMillis() }
+    fun off() { leg = -1 }
+    /** The ride (its place among the legs) one is on: said by the person or by the speed, or plain from the way itself, the boarding stop well behind and the last stop still ahead. -1: on none. */
+    fun riding(r: Route?, stepIdx: Int, me: Location?): Int { if (r == null || r.profile != "transit") return -1; val i = of(r); if (i >= 0) return i; if (me == null) return -1
+        val k = r.steps.getOrNull(stepIdx - 1)?.leg ?: return -1; val l = r.legs.getOrNull(k) ?: return -1; if (l.mode == "walk" || l.mode == "car" || l.coords.size < 2) return -1
+        return if (Rides.along(l, me.latitude, me.longitude)) k else -1 }
+    /** The step after which that ride is over, so that what follows is told as the next thing. */
+    fun step(r: Route, i: Int, stepIdx: Int): Int = r.steps.indexOfLast { it.leg == i }.takeIf { it >= 0 } ?: stepIdx
+    /** Stops still to go, the one to get off at included; -1 when they are not known. */
+    fun left(l: Leg, me: Location?): Int { if (me == null) return -1; val n = Rides.next(l, me.latitude, me.longitude); return if (n < 0) -1 else l.stopPts.size - n }
+    fun out(l: Leg) = tr("Get off at ${l.to}", "${l.to} durağında in")
+    /** "4 stops left · 14:52". */
+    fun line(l: Leg, me: Location?): String { val n = left(l, me); return listOfNotNull(if (n == 1) tr("Next stop", "Sıradaki durak") else if (n > 1) tr("$n stops left", "$n durak kaldı") else null, l.arr.takeIf { it.isNotBlank() }).joinToString(" · ") }
+}
+
+/** What the card is charged for one ride, in the card one has; with the student's price beside the full one, where there is one. */
+internal fun rideFare(c: android.content.Context, r: Route, l: Leg): String? = Fares.of(c, r).firstOrNull { it.first === l }?.second?.let { f -> Fares.mine(c, f)?.let { v -> Fares.money(v, f.currency) + (if (Fares.who(c) == "full" && f.student != null && f.student < v) " · " + Fares.whoName("student") + " " + Fares.money(f.student, f.currency) else "") } }
+
 /**
  * Over the map, on a way by public transport: at the first stop of a ride, or as soon as the phone moves along its road, it asks whether one is on it, with the line,
- * where it goes and what the card is charged. Then it holds the next stop, how many are left and since when; it goes with the last stop. A yes also starts the way.
+ * where it goes and what the card is charged. With the yes it is gone: from then on the card at the top says where to get off ([RideNow]). A yes also starts the way.
  */
 @Composable
 internal fun RideWatch(r: Route?, going: Boolean, me: Location?, ink: Color, glass: Color, shape: Shape, start: () -> Unit) {
     if (r == null || r.profile != "transit" || me == null) return
     val c = LocalContext.current
     // by the lines ridden, not the object: a way found again underway is the same trip
-    val trip = r.legs.filter { it.mode != "walk" }.joinToString { it.line + it.from }
-    var on by remember(trip) { mutableIntStateOf(-1) }; var since by remember(trip) { mutableLongStateOf(0L) }; var done by remember(trip) { mutableIntStateOf(-1) }
+    val trip = RideNow.key(r)
+    val on = RideNow.of(r); val since = RideNow.since; var done by remember(trip) { mutableIntStateOf(-1) }
     var ask by remember(trip) { mutableIntStateOf(-1) }; var fast by remember(trip) { mutableIntStateOf(0) }; var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    fun board(i: Int) { on = i; ask = -1; since = System.currentTimeMillis(); now = since; if (!going) start() }
+    fun board(i: Int) { if (!going) start(); ask = -1; RideNow.set(r, i); now = System.currentTimeMillis() }
     LaunchedEffect(me.time, trip) {
         val la = me.latitude; val lo = me.longitude
-        if (on >= 0) { val l = r.legs.getOrNull(on); if (l == null || MapNav.meters(la, lo, l.coords.last()[1], l.coords.last()[0]) < 50) { done = on; on = -1 } }
+        if (on >= 0) { val l = r.legs.getOrNull(on); if (l == null || MapNav.meters(la, lo, l.coords.last()[1], l.coords.last()[0]) < 50) { done = on; RideNow.off() } }
         else { val i = Rides.at(r, la, lo, done) ?: -1; ask = i
             // three fixes in a row at a vehicle's speed on the ride's road: nobody has to answer
             fast = if (i >= 0 && me.hasSpeed() && me.speed > 5f && Rides.along(r.legs[i], la, lo)) fast + 1 else 0
             if (fast >= 3 && going) board(i) }
     }
     if (on >= 0) LaunchedEffect(on) { while (true) { delay(20_000); now = System.currentTimeMillis() } }
+    if (on >= 0 && going) return
     val i = if (on >= 0) on else ask; val l = r.legs.getOrNull(i) ?: return
-    val fare = remember(r, i, Fares.city(c), Fares.far(c), Fares.who(c)) { Fares.of(c, r).firstOrNull { it.first === l }?.second?.let { f -> Fares.mine(c, f.held ?: f)?.let { Fares.money(it, f.currency) } } }
+    val fare = remember(r, i, Fares.city(c), Fares.far(c), Fares.who(c)) { rideFare(c, r, l) }
     // the live vehicle right here: its number on the door
     val here by androidx.compose.runtime.rememberUpdatedState(me)
     var plate by remember(trip, i) { mutableStateOf("") }
@@ -82,7 +107,7 @@ internal fun RideWatch(r: Route?, going: Boolean, me: Location?, ink: Color, gla
                 Text(listOfNotNull(if (on < 0) "→ " + l.headsign.ifBlank { l.to } else if (left > 0) tr("$left stops left", "$left durak kaldı") else null, if (on >= 0) tr("${(now - since) / 60000} min on board", "${(now - since) / 60000} dk oldu") else null, plate.takeIf { it.isNotBlank() }, fare).joinToString(" · "), color = ink.copy(alpha = .7f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (on < 0) Box(Modifier.size(42.dp).clip(shape).background(T.accent).clickable { board(i) }, contentAlignment = Alignment.Center) { PIcon("check", com.umutk.pulse.onAccent(T.accent), 20.dp) }
-            Box(Modifier.size(42.dp).clickable { done = i; on = -1; ask = -1 }, contentAlignment = Alignment.Center) { PIcon("close", ink, 16.dp) }
+            Box(Modifier.size(42.dp).clickable { done = i; RideNow.off(); ask = -1 }, contentAlignment = Alignment.Center) { PIcon("close", ink, 16.dp) }
         }
     }
 }
