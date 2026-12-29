@@ -2,25 +2,25 @@
 /* Thin Air: the mountain. Eight themes, each with its own rock, coat, thorns, skies and weather. */
 const TH=[
 { // The Skirts
- rock:['#170f2a','#2c1d45','#4d325f','#80526f','#c98f7d'],coat:['#1f4a3a','#4a8a3e','#a8cf4e','#ecf08a'],kind:'grass',tex:'basalt',wall:['#1d1636','#2a1f48'],thorn:['#3a1c3a','#9a3a5a','#f0a0a0'],deco:['tuft','poppy','poppy','stone','tuft','thistle'],glow:'#ffb870',
+ rock:['#170f2a','#2c1d45','#4d325f','#80526f','#c98f7d'],coat:['#1f4a3a','#4a8a3e','#a8cf4e','#ecf08a'],kind:'grass',tex:'basalt',wall:['#1d1636','#2a1f48'],thorn:['#5a1c40','#e0486c','#ffdcc8'],deco:['tuft','poppy','poppy','stone','tuft','thistle'],glow:'#ffb870',
  sky:[{c:['#2c2f6b','#6a4c93','#d8697a','#ffb072','#ffe3a0'],m:['#8a5a94','#5b3f7c','#37305f','#231f45'],sun:[.72,.42,'#fff1c0'],see:'lake',wx:'petal'},
   {c:['#1f5f8b','#3f9aa8','#8ed0b0','#f3e6a4','#ffe9bd'],m:['#6fb0a6','#3f7f86','#2b5a6c','#1e3c54'],sun:[.3,.2,'#ffffe4'],see:'walls',wx:'petal'},
   {c:['#6b2d5c','#b4405e','#f07a4a','#ffb850','#fff0a8'],m:['#b0566a','#7a3a62','#4c2a56','#2c1d42'],sun:[.55,.55,'#fff6c8'],see:'camp',wx:'petal'},
   {c:['#0d1030','#1c1f52','#3a3478','#6a4a90','#b0709a'],m:['#4a3d7c','#322c62','#22204c','#151534'],moon:[.7,.24,'#f6f0dc'],stars:1,see:'camp',wx:'fly'}]},
 { // Bell Pasture
- rock:['#0b1a28','#143444','#28595f','#53897a','#b3cf9a'],coat:['#2a5a2e','#6a9a34','#cfd24a','#fff3a0'],kind:'grass',tex:'slab',wall:['#0f2836','#183a44'],thorn:['#3a3a20','#8a7a30','#f0e08a'],deco:['tuft','daisy','tuft','stone','daisy','cairn'],glow:'#ffd870',
+ rock:['#0b1a28','#143444','#28595f','#53897a','#b3cf9a'],coat:['#2a5a2e','#6a9a34','#cfd24a','#fff3a0'],kind:'grass',tex:'slab',wall:['#0f2836','#183a44'],thorn:['#4a3a18','#d8a030','#fff4b0'],deco:['tuft','daisy','tuft','stone','daisy','cairn'],glow:'#ffd870',
  sky:[{c:['#1e6f9c','#4aa8b8','#a0dcc0','#f0f0b0','#fff6d0'],m:['#80c0b0','#4c9490','#306a70','#1c4652'],sun:[.25,.22,'#fffff0'],see:'flock',wx:'seed'},
   {c:['#234a8c','#4a7ec0','#8cc0e0','#d8ecd8','#fdf6d8'],m:['#90b8c8','#5a8aa4','#38607e','#22405a'],sun:[.6,.16,'#ffffff'],see:'flock',wx:'seed'},
   {c:['#40306c','#8a4a7c','#e07a68','#ffc070','#ffeaa8'],m:['#a86a80','#744a74','#483660','#2a2444'],sun:[.45,.5,'#fff0b8'],see:'palace',wx:'leaf'},
   {c:['#101a3c','#1d3560','#3a6480','#7a9a8c','#e0c080'],m:['#4a6e80','#325068','#20384e','#142438'],moon:[.25,.22,'#fff4d0'],stars:1,see:'bell',wx:'fly'}]},
 { // Rope Gorge
- rock:['#230c1c','#4a1a2a','#833430','#c2623a','#f7b268'],coat:['#6a3a24','#b07a30','#e8bc50','#fff0a0'],kind:'dry',tex:'strata',wall:['#341424','#48202c'],thorn:['#4a2418','#a85a30','#ffd890'],deco:['tuft','stone','bone','tuft','cairn','thistle'],glow:'#ffc080',
+ rock:['#230c1c','#4a1a2a','#833430','#c2623a','#f7b268'],coat:['#6a3a24','#b07a30','#e8bc50','#fff0a0'],kind:'dry',tex:'strata',wall:['#341424','#48202c'],thorn:['#2a1420','#6a3a5a','#ffe8b0'],deco:['tuft','stone','bone','tuft','cairn','thistle'],glow:'#ffc080',
  sky:[{c:['#2a7a9c','#5cb4b4','#b8dcb0','#ffe4a0','#fff2cc'],m:['#e0a070','#b86a50','#80403c','#4c2430'],sun:[.7,.2,'#fffbe0'],see:'arch',wx:'dust'},
   {c:['#3c5cae','#7a90d0','#d0b0d0','#ffd0b0','#ffeccc'],m:['#d08a80','#a05860','#6a3850','#3c203a'],sun:[.3,.3,'#fff8e0'],see:'bridge',wx:'dust'},
   {c:['#7a3a30','#c06838','#eca04c','#ffd478','#fff0b0'],m:['#c87848','#944c38','#602e30','#381a26'],sun:[.5,.36,'#fff8d0'],see:'arch',wx:'dust2'},
   {c:['#1c1440','#40246a','#8a3a7c','#e0647a','#ffa87c'],m:['#883c6c','#5c2858','#3a1c44','#220f2e'],sun:[.62,.6,'#ffd8a0'],see:'bridge',wx:'dust'}]},
 { // Blue Ice
- rock:['#081238','#122a70','#2354ae','#4f9fe2','#bff0ff'],coat:['#7ab4e8','#c4e8ff','#ffffff','#ffffff'],kind:'snow',tex:'ice',wall:['#0c1d50','#143070'],thorn:['#1c4a9c','#7cd0f4','#ffffff'],deco:['mound','crystal','mound','cairn','crystal'],glow:'#a0f0ff',
+ rock:['#081238','#122a70','#2354ae','#4f9fe2','#bff0ff'],coat:['#7ab4e8','#c4e8ff','#ffffff','#ffffff'],kind:'snow',tex:'ice',wall:['#0c1d50','#143070'],thorn:['#3a3a9c','#c0a0ff','#ffffff'],deco:['mound','crystal','mound','cairn','crystal'],glow:'#a0f0ff',
  sky:[{c:['#1450a0','#3a8cd4','#84c8f0','#cdeefa','#ffffff'],m:['#a4d4f0','#6aaee0','#3c7cc0','#1f4c90'],sun:[.7,.2,'#ffffff'],see:'berg',wx:'snow'},
   {c:['#0c2c6c','#1f5cae','#4a9cd8','#a0dcee','#e8fff8'],m:['#78b8e0','#4688c4','#285c9c','#163a70'],sun:[.3,.3,'#f4ffff'],see:'berg',wx:'snow'},
   {c:['#061038','#0f2468','#1c4c98','#3c88c0','#80c8d8'],m:['#346cac','#234c88','#163264','#0c1e44'],moon:[.6,.25,'#e8ffff'],stars:1,see:'fall',wx:'glint'},
@@ -32,13 +32,13 @@ const TH=[
   {c:['#2c0c2c','#6a1c44','#b83c4c','#f08048','#ffd078'],m:['#a44048','#6c283c','#421a30','#280f20'],see:'plume',wx:'ash'},
   {c:['#140410','#3c0818','#801818','#d84018','#ffa030'],m:['#701c1c','#4c1218','#300a14','#1c060e'],see:'crater',wx:'ember2'}]},
 { // The Ship in the Ice
- rock:['#160c1c','#341c2c','#603634','#96603e','#dfae6c'],coat:['#6a9cc8','#b4def4','#f4ffff','#ffffff'],kind:'frost',tex:'wood',wall:['#22132a','#301c34'],thorn:['#4a3a3c','#a89a94','#ffffff'],deco:['lamp','jar','rope','crystal','jar'],glow:'#ffd080',
+ rock:['#160c1c','#341c2c','#603634','#96603e','#dfae6c'],coat:['#6a9cc8','#b4def4','#f4ffff','#ffffff'],kind:'frost',tex:'wood',wall:['#22132a','#301c34'],thorn:['#3a4a6c','#a8c4e0','#ffffff'],deco:['lamp','jar','rope','crystal','jar'],glow:'#ffd080',
  sky:[{c:['#0c1838','#183864','#2c6890','#5aa0b4','#a8dcd0'],m:['#3c7898','#285878','#1c3c5a','#12263e'],see:'ribs',wx:'glint'},
   {c:['#170c34','#34185c','#643088','#a858a8','#f0a0b8'],m:['#6a3c88','#4a2a6c','#301c50','#1c1034'],see:'beasts',wx:'mote'},
   {c:['#1a1018','#3c2028','#6c3c34','#a86c44','#e8b068'],m:['#7a4a3c','#563230','#382026','#22131c'],see:'ribs',wx:'mote'},
   {c:['#080424','#1a0c50','#3c1c90','#7a40d0','#f088e0'],m:['#4c2c9c','#341f78','#221454','#140c34'],moon:[.5,.3,'#ffe8ff'],stars:2,see:'beasts',wx:'mote2'}]},
 { // White Storm
- rock:['#141830','#2a3154','#4c5a86','#8597c0','#e2eeff'],coat:['#94a8d0','#d4e0f4','#ffffff','#ffffff'],kind:'snow',tex:'crag',wall:['#1c2240','#28304f'],thorn:['#38406c','#a0b4e0','#ffffff'],deco:['mound','cairn','mound','flag','mound'],glow:'#d0e0ff',
+ rock:['#141830','#2a3154','#4c5a86','#8597c0','#e2eeff'],coat:['#94a8d0','#d4e0f4','#ffffff','#ffffff'],kind:'snow',tex:'crag',wall:['#1c2240','#28304f'],thorn:['#2a2a5c','#8a7ae0','#ffffff'],deco:['mound','cairn','mound','flag','mound'],glow:'#d0e0ff',
  sky:[{c:['#4a5a80','#7488b0','#a4b8d4','#d0dcec','#f4f8ff'],m:['#b0c0d8','#8498b8','#5c7098','#3c4c74'],see:'cairns',wx:'storm'},
   {c:['#2c3454','#4c5a80','#7888ac','#a8b8d0','#dce4f0'],m:['#8494b4','#5e6e94','#404e76','#283456'],see:'flags',wx:'storm2'},
   {c:['#3c3464','#6c5890','#a884b0','#e0b4c0','#ffe4d8'],m:['#a890b8','#7a6a9c','#524c7c','#343058'],see:'clouds',wx:'storm'},

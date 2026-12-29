@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Thin Air</title>
+<meta name="description" content="Thin Air: a precision climb of Mount Ararat in detailed pixel art. Suna, a reed player who lost her breath, dashes, climbs and leaps through eight chapters of wind, bells, ropes, ice, steam and dreams, and on into a climb without an end.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#120a24;color:#fff4dc;font:18px/1.32 IncePix,ui-monospace,Menlo,monospace;touch-action:none;font-variant-ligatures:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;touch-action:manipulation}
+:root{--w:repeating-linear-gradient(90deg,#c8452e 0 8px,#f2c25a 8px 12px,#2f8f86 12px 20px,#f2c25a 20px 24px)}
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;text-shadow:2px 0 #120a24,-2px 0 #120a24,0 2px #120a24,0 -2px #120a24,2px 2px #120a24}
+#hud .l{display:flex;flex-direction:column;gap:2px}#hud .l span{display:flex;align-items:center;gap:7px;min-height:22px}#hud canvas{image-rendering:pixelated}
+#hud .r{display:flex;gap:8px}#hud .r button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;background:#1a1130d9;box-shadow:inset 0 0 0 2px #120a24,inset 0 0 0 4px #f2c25a;clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px)}
+#hud .better{color:#a8f08a}#hud .worse{color:#ff9a8a}
+/* pages */
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#ui.dim{background:#120a24b0}
+.pn{position:relative;width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:linear-gradient(#241842,#1a1130);filter:drop-shadow(0 6px 0 #0008);clip-path:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px))}
+.pn::before,.pn::after{content:"";flex:none;height:14px;background:linear-gradient(#120a24 2px,#0000 2px 12px,#120a24 12px),conic-gradient(from 135deg at 50% 0,#0000 0 0),var(--k);background-size:auto,auto,24px 14px}
+:root{--k:conic-gradient(from 45deg at 50% 50%,#f2c25a 0 25%,#c8452e 0 50%,#2f8f86 0 75%,#c8452e 0)}
+.pn h2{font:inherit;font-size:27px;line-height:1.1;text-align:center;padding:12px 16px 8px;color:#ffd87a;text-shadow:0 3px #7a2430}
+.bd{overflow:auto;padding:6px 18px 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#7a4a5a #0000}
+.bd.x{touch-action:pan-x pan-y}
+.ft{display:flex;gap:8px;padding:4px 18px 12px;flex:none}.ft>*{flex:1}
+.b{min-height:46px;padding:9px 16px;text-align:center;background:linear-gradient(#a8683e,#7a4636);box-shadow:inset 0 3px #d89a58,inset 0 -4px #4a2430;color:#fff4dc;text-shadow:0 2px #3a1828;clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px);display:flex;align-items:center;justify-content:center;gap:10px}
+.b.g{background:linear-gradient(#e0633c,#b03a30);box-shadow:inset 0 3px #ffa868,inset 0 -4px #6a1c30}
+.b.t{background:linear-gradient(#3a9a90,#256a70);box-shadow:inset 0 3px #80e0c8,inset 0 -4px #16404c}
+.b:active{transform:translateY(2px)}.b[disabled],.rw[disabled]{opacity:.42;pointer-events:none}
+.b.f,.rw.f,.cd.f,.sq.f{outline:3px solid #fff4a0;outline-offset:-5px}
+.b small{display:block;opacity:.8;font-size:15px}
+.rw{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;background:#120a2480;box-shadow:inset 0 -2px #4a3468}.rw b{font-weight:400;flex:1;min-width:0}.rw small{display:block;opacity:.72;font-size:15px;line-height:1.2}.rw em{font-style:normal;color:#ffd87a;text-align:right}
+.sw{width:50px;height:26px;background:#3a2850;box-shadow:inset 0 0 0 3px #120a24;position:relative;flex:none}.sw::after{content:"";position:absolute;left:5px;top:5px;width:16px;height:16px;background:#a890b8}.on .sw{background:#2f8f86}.on .sw::after{left:29px;background:#fff4dc}
+.sl{display:flex;align-items:center;gap:6px;flex:none}.sl button{width:42px;height:38px;display:grid;place-items:center;background:#4a3468;box-shadow:inset 0 3px #7a5a98,inset 0 -3px #2a1a48;font-size:22px}.sl i{font-style:normal;width:62px;text-align:center;color:#ffd87a}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cd{min-height:104px;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;position:relative;box-shadow:inset 0 0 0 3px #120a24,inset 0 0 0 5px #ffffff22;text-shadow:0 2px #120a24,2px 0 #120a24,-2px 0 #120a24;overflow:hidden}.cd canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}.cd{isolation:isolate}.cd small{font-size:15px;line-height:1.2;opacity:.92}.cd.lk{filter:grayscale(.9) brightness(.45)}
+.st{display:grid;grid-template-columns:1fr auto;gap:3px 16px}.st i{font-style:normal;opacity:.78}.st b{font-weight:400;color:#ffd87a;text-align:right}
+.mp{overflow:auto;touch-action:pan-x pan-y;background:#0c0620;box-shadow:inset 0 0 0 3px #120a24;max-height:46vh;min-height:120px;flex:1 1 auto}.mp canvas{display:block;image-rendering:pixelated}
+#title{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+#title h1{font-weight:400;line-height:.95;text-align:center;color:#fff8e8;letter-spacing:2px;text-shadow:0 .035em #f2c25a,0 .07em #e8653c,0 .105em #c8452e,0 .14em #7a2430,0 .175em #2a1030,.02em .22em 0 #120a2466}
+.tm{position:fixed;display:flex;flex-direction:column;gap:7px;width:min(300px,84vw)}.tm .b{min-height:46px}.two{display:flex;gap:7px}.two>*{flex:1;padding:9px 6px}
+/* talk */
+#talk{position:fixed;left:50%;transform:translateX(-50%);width:min(760px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;align-items:flex-end;pointer-events:none}
+#talk .pn{width:100%;min-height:104px;pointer-events:none}#talk .tx{padding:8px 16px 12px;min-height:82px}#talk .nm{color:#ffd87a;margin-bottom:2px}#talk canvas{flex:none;width:clamp(120px,34vmin,210px);height:clamp(120px,34vmin,210px);margin-right:-18px;z-index:1;filter:drop-shadow(0 4px 0 #0007)}#talk.rt{flex-direction:row-reverse}#talk.rt canvas{margin:0 0 0 -18px;transform:scaleX(-1)}
+#tskip{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));min-height:44px}
+#slide{position:fixed;inset:0;display:grid;place-items:center;background:#0c0620;text-align:center;padding:8vw;font-size:22px;line-height:1.5;transition:opacity .5s}#slide p{max-width:26em}
+#toast{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:88vw;padding:8px 16px;background:#1a1130ee;box-shadow:inset 0 -3px #f2c25a;text-align:center;pointer-events:none;transition:opacity .4s}
+#bar{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:2px 0 #120a24,-2px 0 #120a24,0 2px #120a24,0 -2px #120a24,0 5px #120a2488;font-size:30px;line-height:1.1;transition:opacity .6s;width:94vw}#bar small{display:block;font-size:18px;color:#ffd87a}
+#ed{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(520px,96vw)}#ed .b{padding:6px 12px}
+@media(max-height:430px){.pn h2{font-size:23px;padding:6px 12px 2px}.bd{padding:4px 16px 8px;gap:6px}.rw{min-height:44px}.pn{width:min(680px,100%)}#talk .tx{min-height:64px}#talk .pn{min-height:84px}}
+@media(min-width:700px) and (min-height:600px){html,body{font-size:20px}.pn{width:min(680px,100%)}.rw small,.b small,.cd small{font-size:17px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="safe"></div>
+<div id="hud" hidden><div class="l"><span id="hn"></span><span id="ht"></span><span id="hs"></span></div><div class="r"><button id="br" aria-label="retry"></button><button id="bp" aria-label="pause"></button></div></div>
+<div id="title" hidden></div><div id="bar"></div><div id="toast" style="opacity:0"></div>
+<div id="talk" hidden></div><button id="tskip" class="b t" hidden></button><div id="ed" hidden></div><div id="ui" hidden></div><div id="slide" hidden></div>
+<script src="font.js"></script>
+<script src="phys.js"></script>
+<script src="gen.js"></script>
+<script src="data.js"></script>
+<script src="rooms.js"></script>
+<script src="pix.js"></script>
+<script src="art.js"></script>
+<script src="sky.js"></script>
+<script src="cast.js"></script>
+<script src="story.js"></script>
+<script src="face.js"></script>
+<script src="audio.js"></script>
+<script src="save.js"></script>
+<script src="game.js"></script>
+<script src="input.js"></script>
+<script src="tale.js"></script>
+<script src="ui.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
+</body>
+</html>
