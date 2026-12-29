@@ -60,18 +60,51 @@ https://github.com/user-attachments/assets/f3ad02ad-b30b-4174-8fca-da37350e7aee
 
 Around it: a task manager and system monitor; a music player with Winamp, Poweramp, Windows Media Player, BitChord and Spotify looks; YTXTube, YouTube without ads; a video player with online subtitles; a keyboard that learns; Circle to Search; Files, Photos, Office, Notes, Studio and a code editor; Game Hub; a screen cover with dozens of clocks; a toolkit of 50+ tools; a Galaxy Buds and Wear OS manager; and AI that runs on the phone. 33 of the apps also install on their own, and every screen is drawn for every look. Free and open source (GPL-3.0), with no ads and no account.
 
-### The games, in your browser
+### The game shelf
 
-<p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all at xumutkx.github.io/Pulse/games</a></b><br>On a phone or a computer, with nothing to install. A picture opens its game.</p>
+<p align="center"><a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/room.jpg" width="900" alt="The Games Room: a desk with a television, two consoles and a computer, the games in their cases"></a></p>
+
+<p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all in your browser</a></b>, on a phone or a computer, with nothing to install. They are in the app as well: each is fetched once and then plays without a connection.</p>
+
+<p align="center">
+  <a href="https://xumutkx.github.io/Pulse/sisalti/"><img src="docs/media/games/sisalti.jpg" width="168" alt="Under the Fog" title="Under the Fog"></a>
+  <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="docs/media/games/karakoc.jpg" width="168" alt="Black Ram" title="Black Ram"></a>
+  <a href="https://xumutkx.github.io/Pulse/incehava/"><img src="docs/media/games/incehava.jpg" width="168" alt="Thin Air" title="Thin Air"></a>
+  <a href="https://xumutkx.github.io/Pulse/ocak/"><img src="docs/media/games/ocak.jpg" width="168" alt="The Last Hearth" title="The Last Hearth"></a>
+  <a href="https://xumutkx.github.io/Pulse/yedikat/"><img src="docs/media/games/yedikat.jpg" width="168" alt="Seven Deep" title="Seven Deep"></a>
+  <a href="https://xumutkx.github.io/Pulse/tabya/"><img src="docs/media/games/tabya.jpg" width="168" alt="Redoubt" title="Redoubt"></a>
+  <a href="https://xumutkx.github.io/Pulse/koliler/"><img src="docs/media/games/koliler.jpg" width="168" alt="Every Box" title="Every Box"></a>
+  <a href="https://xumutkx.github.io/Pulse/gecit/"><img src="docs/media/games/gecit.jpg" width="168" alt="The Pass" title="The Pass"></a>
+  <a href="https://xumutkx.github.io/Pulse/hileli/"><img src="docs/media/games/hileli.jpg" width="168" alt="Loaded Dice" title="Loaded Dice"></a>
+</p>
+
+| | |
+|---|---|
+| **[Under the Fog](https://xumutkx.github.io/Pulse/sisalti/)** | Fish the islands by day. Be in harbour before the fog wakes. |
+| **[Black Ram](https://xumutkx.github.io/Pulse/karakoc/)** | Run a paper camp by day, win back the bell from four old spirits by night. |
+| **[Thin Air](https://xumutkx.github.io/Pulse/incehava/)** | Climb Mount Ararat breath by breath, through eight chapters and then without end. |
+| **[The Last Hearth](https://xumutkx.github.io/Pulse/ocak/)** | Keep the last fire burning while the whole night comes for it. |
+| **[Seven Deep](https://xumutkx.github.io/Pulse/yedikat/)** | Dig, build and go down seven storeys of the world. |
+| **[Redoubt](https://xumutkx.github.io/Pulse/tabya/)** | Three clockwork machines, a small board, and every blow seen before it falls. |
+| **[Every Box](https://xumutkx.github.io/Pulse/koliler/)** | Unpack a life, one home after another. |
+| **[The Pass](https://xumutkx.github.io/Pulse/gecit/)** | A booth, a stamp and a queue. Who gets through is up to you. |
+| **[Loaded Dice](https://xumutkx.github.io/Pulse/hileli/)** | Backgammon bent out of shape by charms, crooked dice and stubborn tea-house keepers. |
+
+**More big ones**
 
 | | | |
 |:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/site/art/voxel-s.jpg" width="290" alt="VoxelCraft"></a><br>**[VoxelCraft](https://xumutkx.github.io/Pulse/voxelcraft/)** | <a href="https://xumutkx.github.io/Pulse/koztac/"><img src="extras/src/arcade/koztac/cover.jpg" width="290" alt="Ember Crown"></a><br>**[Ember Crown](https://xumutkx.github.io/Pulse/koztac/)** | <a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="extras/src/arcade/sonperde/cover.jpg" width="290" alt="Son Perde"></a><br>**[Son Perde](https://xumutkx.github.io/Pulse/sonperde/)** |
-| <a href="https://xumutkx.github.io/Pulse/erlik/"><img src="docs/site/covers/en/erlik.jpg" width="290" alt="Erlik's Gate"></a><br>**[Erlik's Gate](https://xumutkx.github.io/Pulse/erlik/)** | <a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="extras/src/arcade/mumpayi/cover.jpg" width="290" alt="A Share of the Candle"></a><br>**[A Share of the Candle](https://xumutkx.github.io/Pulse/mumpayi/)** | <a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="extras/src/arcade/sogutlu/cover.jpg" width="290" alt="Söğütlü"></a><br>**[Söğütlü](https://xumutkx.github.io/Pulse/sogutlu/)** |
-| <a href="https://xumutkx.github.io/Pulse/lufer/"><img src="extras/src/arcade/lufer/cover.jpg" width="290" alt="Lüfer"></a><br>**[Lüfer](https://xumutkx.github.io/Pulse/lufer/)** | <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="extras/src/arcade/karakoc/cover.jpg" width="290" alt="Black Ram"></a><br>**[Black Ram](https://xumutkx.github.io/Pulse/karakoc/)** | <a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/site/covers/en/kovanalti.jpg" width="290" alt="Under the Hive"></a><br>**[Under the Hive](https://xumutkx.github.io/Pulse/kovanalti/)** |
-| <a href="https://xumutkx.github.io/Pulse/oba/"><img src="extras/src/arcade/oba/cover.jpg" width="290" alt="Oba: From Tent to Throne"></a><br>**[Oba: From Tent to Throne](https://xumutkx.github.io/Pulse/oba/)** | <a href="https://xumutkx.github.io/Pulse/yumurcak/"><img src="extras/src/arcade/yumurcak/cover.jpg" width="290" alt="Imp Hunt"></a><br>**[Imp Hunt](https://xumutkx.github.io/Pulse/yumurcak/)** | <a href="https://xumutkx.github.io/Pulse/kandil/"><img src="extras/src/arcade/kandil/cover.jpg" width="290" alt="Kandil"></a><br>**[Kandil](https://xumutkx.github.io/Pulse/kandil/)** |
+| <a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/site/art/voxel-s.jpg" width="270" alt="VoxelCraft"></a><br>**[VoxelCraft](https://xumutkx.github.io/Pulse/voxelcraft/)** | <a href="https://xumutkx.github.io/Pulse/koztac/"><img src="extras/src/arcade/koztac/cover.jpg" width="270" alt="Ember Crown"></a><br>**[Ember Crown](https://xumutkx.github.io/Pulse/koztac/)** | <a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="extras/src/arcade/sonperde/cover.jpg" width="270" alt="Son Perde"></a><br>**[Son Perde](https://xumutkx.github.io/Pulse/sonperde/)** |
+| <a href="https://xumutkx.github.io/Pulse/erlik/"><img src="docs/site/covers/en/erlik.jpg" width="270" alt="Erlik's Gate"></a><br>**[Erlik's Gate](https://xumutkx.github.io/Pulse/erlik/)** | <a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="extras/src/arcade/mumpayi/cover.jpg" width="270" alt="A Share of the Candle"></a><br>**[A Share of the Candle](https://xumutkx.github.io/Pulse/mumpayi/)** | <a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="extras/src/arcade/sogutlu/cover.jpg" width="270" alt="Söğütlü"></a><br>**[Söğütlü](https://xumutkx.github.io/Pulse/sogutlu/)** |
+| <a href="https://xumutkx.github.io/Pulse/lufer/"><img src="extras/src/arcade/lufer/cover.jpg" width="270" alt="Lüfer"></a><br>**[Lüfer](https://xumutkx.github.io/Pulse/lufer/)** | <a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/site/covers/en/kovanalti.jpg" width="270" alt="Under the Hive"></a><br>**[Under the Hive](https://xumutkx.github.io/Pulse/kovanalti/)** | <a href="https://xumutkx.github.io/Pulse/oba/"><img src="extras/src/arcade/oba/cover.jpg" width="270" alt="Oba: From Tent to Throne"></a><br>**[Oba: From Tent to Throne](https://xumutkx.github.io/Pulse/oba/)** |
 
-And [the table games](https://xumutkx.github.io/Pulse/games/#okey101) (101 Okey, tavla, batak, pişti, chess, tapu and more), [the short ones](https://xumutkx.github.io/Pulse/games/#hookline), [the arcade](https://xumutkx.github.io/Pulse/games/#blade) and [more than 230 mini games](https://xumutkx.github.io/Pulse/games/#mh).
+**Also:** [Imp Hunt](https://xumutkx.github.io/Pulse/yumurcak/) · [Potion House](https://xumutkx.github.io/Pulse/iksir/) · [Kandil](https://xumutkx.github.io/Pulse/kandil/) · [Katmer](https://xumutkx.github.io/Pulse/katmer/) · [Cold Files](https://xumutkx.github.io/Pulse/dosyalar/)
+
+**At the table**, against the computer or with friends online: [Games Room](https://xumutkx.github.io/Pulse/salon/) · [101 Okey](https://xumutkx.github.io/Pulse/okey101/) · [Tavla](https://xumutkx.github.io/Pulse/tavla/) · [Batak](https://xumutkx.github.io/Pulse/batak/) · [Pişti](https://xumutkx.github.io/Pulse/pisti/) · [Chess](https://xumutkx.github.io/Pulse/satranc/) · [Dama](https://xumutkx.github.io/Pulse/dama/) · [Tapu](https://xumutkx.github.io/Pulse/tapu/) · [Last Spoon](https://xumutkx.github.io/Pulse/lastspoon/) · [Last Shell](https://xumutkx.github.io/Pulse/fisek/) · [Tombala](https://xumutkx.github.io/Pulse/tombala/) · [Twenty-One](https://xumutkx.github.io/Pulse/yirmibir/) · [Willow Frogs](https://xumutkx.github.io/Pulse/kurbaga/) · [Steady Tray](https://xumutkx.github.io/Pulse/tepsi/) · [Hush Word](https://xumutkx.github.io/Pulse/yasak/) · [Table Football](https://xumutkx.github.io/Pulse/langirt/) · [Air Hockey](https://xumutkx.github.io/Pulse/hokey/)
+
+**Short ones:** [Hookline](https://xumutkx.github.io/Pulse/hookline/) · [Ten Thousand Wings](https://xumutkx.github.io/Pulse/dusk/) · [Dust Rally](https://xumutkx.github.io/Pulse/dustrally/) · [Deep Lantern](https://xumutkx.github.io/Pulse/deeplantern/) · [Bug Hunt: Night Shift](https://xumutkx.github.io/Pulse/bughunt/) · [Hollow Keep](https://xumutkx.github.io/Pulse/hollowkeep/) · [Ember Pass](https://xumutkx.github.io/Pulse/emberpass/) · [Red Dome](https://xumutkx.github.io/Pulse/reddome/) · [Sky Marble](https://xumutkx.github.io/Pulse/skymarble/) · [Gridkeeper](https://xumutkx.github.io/Pulse/gridkeeper/) · [Tidelands](https://xumutkx.github.io/Pulse/tidelands/) · [Under the Stone](https://xumutkx.github.io/Pulse/understone/)
+
+And [the arcade](https://xumutkx.github.io/Pulse/games/#blade) and [more than 230 mini games](https://xumutkx.github.io/Pulse/games/#mh).
 
 ### Every feature on one map
 

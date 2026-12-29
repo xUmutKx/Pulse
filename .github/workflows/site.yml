@@ -1,10 +1,8 @@
 name: Website
 # Builds the website (docs/site/build.py: the Pulse page, the games' page and every web game) and puts it where GitHub Pages serves it from:
 # the folder docs/ of the branch batch-1.0.166 (Settings > Pages). That branch holds nothing else anyone uses; its history is kept, never rewritten.
+# Started by hand only: nothing goes on the public site by itself.
 on:
-  push:
-    branches: [main]
-    paths: [docs/**, extras/src/**, app/src/main/java/com/umutk/pulse/extras/gamehub/MegaGames.kt, .github/workflows/site.yml]
   workflow_dispatch:
 permissions:
   contents: write
