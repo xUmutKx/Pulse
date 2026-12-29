@@ -63,7 +63,10 @@ def('lock',x=>{ln(x,'M20 30V20Q22 8 32 8Q42 8 44 20V30',INK,11);ln(x,'M20 30V20Q
 def('book',x=>{P(x,'M8 12Q22 8 32 16Q42 8 56 12V52Q42 48 32 56Q22 48 8 52Z',BONE);ln(x,'M32 16V54',BD,3);for(let i=0;i<4;i++)ln(x,`M14 ${22+i*7}Q20 ${20+i*7} 27 ${23+i*7}M37 ${23+i*7}Q44 ${20+i*7} 50 ${22+i*7}`,PU,2.4);P(x,'M44 9H52V34L48 29L44 34Z',RED,{ow:2})});
 def('snd',x=>{P(x,'M10 46Q16 40 16 28Q18 10 32 10Q46 10 46 28Q46 40 52 46Z',FIRE);P(x,el(31,51,6),BD);ln(x,'M55 18Q62 28 56 38M9 18Q2 28 8 38',BONE,4)});
 def('mute',x=>{P(x,'M10 46Q16 40 16 28Q18 10 32 10Q46 10 46 28Q46 40 52 46Z',BD);P(x,el(31,51,6),BD);ln(x,'M10 10L54 56',INK,12);ln(x,'M10 10L54 56',COR,6)});
-def('dodge',x=>{P(x,'M8 44Q10 16 38 14L36 6L58 20L38 34L39 26Q22 28 20 46Q14 52 8 44Z',LI);ln(x,'M24 54Q40 56 52 44M34 60Q48 60 56 54',BONE,3.5)});
+def('paint',x=>{for(const[a,b,c]of[[24,24,'#c3202f'],[42,28,'#ffb347'],[30,44,'#8846a0']])ART.pc(x,ART.wool(a,b,15,14,9,.12),c,{ow:3,cast:2,box:[0,0,64,64]})});
+  def('face',x=>{ART.pc(x,ART.el(32,34,24,23),'#f3e6ca',{ow:3,cast:2,box:[0,0,64,64]});ART.fi(x,ART.star(32,22,9,4,5),'#c3202f');for(const a of[22,42])ART.fi(x,ART.el(a,38,4,5),'#170a1e')});
+  def('flip',x=>{const h='#f3e6ca';ART.pc(x,'M28 12L6 32L28 52V40H29V24H28Z',h,{ow:3,cast:2,box:[0,0,64,64]});ART.pc(x,'M36 12L58 32L36 52V40H35V24H36Z','#c3202f',{ow:3,cast:2,box:[0,0,64,64]})});
+  def('dodge',x=>{P(x,'M8 44Q10 16 38 14L36 6L58 20L38 34L39 26Q22 28 20 46Q14 52 8 44Z',LI);ln(x,'M24 54Q40 56 52 44M34 60Q48 60 56 54',BONE,3.5)});
 def('hammer',x=>{ln(x,'M22 56L38 24',INK,13);ln(x,'M22 56L38 24',BD,7);P(x,'M22 12L48 6L58 24L48 30L40 24L28 28Z',BONE);ln(x,'M25 54L29 47',RED,6)});
 def('gift',x=>{P(x,'M10 26H54V56H10Z',RED);P(x,'M7 18H57V28H7Z',WINE);ln(x,'M32 18V56',BONE,6);P(x,'M32 18Q14 16 18 8Q28 2 32 18Q36 2 46 8Q50 16 32 18Z',BONE,{ow:2.4})});
 def('fire',x=>{P(x,'M32 4Q54 24 50 44Q46 60 32 60Q18 60 14 44Q14 32 22 22Q26 32 30 30Q26 18 32 4Z',COR);fi(x,'M32 28Q44 40 40 50Q37 57 32 57Q24 57 24 48Q24 40 30 36Q31 42 34 42Z',FIRE)});
@@ -153,7 +156,11 @@ function init(){const felt=tile('#2b1337',11,{blot:34,fibre:900,deep:.16}),bone=
 .bar i,#ink,#boss i,.meter{border:5px solid transparent;border-image:${url('barB',barB)} 24 fill / 5px stretch;background:none;border-radius:0;height:18px;overflow:visible}
 .bar s,#ink i,#boss s{box-shadow:inset 0 2px 0 #fff4,inset 0 -3px 0 #0006;background-image:repeating-linear-gradient(115deg,#0000 0 5px,#0003 5px 7px)!important;height:100%}
 #ink{height:18px}#boss i{height:22px}
-h2.sec{font-size:17px;margin-top:8px}
+.ware{border:8px solid transparent;border-image:${url('pur',pur)} 24 fill / 8px stretch;padding:0 2px}.ware.shut{border-image:${url('dim',dim)} 24 fill / 8px stretch}.ware:active:not(:disabled){transform:translate(1px,2px)}
+.leaf{border:9px solid transparent;border-image:${url('boneF',boneF)} 46 / 9px round;background:${url('bone',bone)}}
+#mapb{width:46px;height:46px;border-width:9px!important;border-image:${url('tagF',tagF)} 34 / 9px round!important;display:grid;place-items:center}#mapb img{width:26px;height:26px}
+.foc{outline:3px solid #ffb347!important;outline-offset:1px}
+h2.sec{font-size:17px;margin-top:8px;background:none!important;padding-bottom:2px!important}
 .note{border:9px solid transparent;border-image:${url('boneF',boneF)} 46 / 9px round;background:${url('bone',bone)};color:#2b0d20;padding:2px 6px;text-align:left;margin:4px 0}
 `;
   const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}

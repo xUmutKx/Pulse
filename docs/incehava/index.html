@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="incehava">/* Put in front of every game's page by the site's build. All the games share one address here, so each gets a storage of its own: what a game writes
+   goes under "pulse:<game>:", it sees only its own keys, and clear() empties only those. Nothing the site does ever removes a save. */
+(function(){
+var id=document.currentScript.getAttribute('data-game'),P='pulse:'+id+':',S;
+try{S=window.localStorage;S.getItem('')}catch(e){S=null}
+var mem={},base=S||{getItem:function(k){return k in mem?mem[k]:null},setItem:function(k,v){mem[k]=''+v},removeItem:function(k){delete mem[k]},key:function(i){return Object.keys(mem)[i]},get length(){return Object.keys(mem).length}};
+function keys(){var r=[];for(var i=0;i<base.length;i++){var k=base.key(i);if(k&&k.indexOf(P)===0)r.push(k.slice(P.length))}return r}
+var api={getItem:function(k){return base.getItem(P+k)},setItem:function(k,v){base.setItem(P+k,''+v)},removeItem:function(k){base.removeItem(P+k)},clear:function(){keys().forEach(function(k){base.removeItem(P+k)})},key:function(i){var k=keys()[i];return k===undefined?null:k}};
+var box=new Proxy(api,{get:function(t,k){if(k==='length')return keys().length;if(k in t)return t[k];if(typeof k!=='string')return undefined;var v=base.getItem(P+k);return v===null?undefined:v},
+ set:function(t,k,v){base.setItem(P+String(k),''+v);return true},deleteProperty:function(t,k){base.removeItem(P+String(k));return true},has:function(t,k){return k in t||base.getItem(P+String(k))!==null},
+ ownKeys:function(){return keys()},getOwnPropertyDescriptor:function(t,k){var v=base.getItem(P+String(k));return v===null?undefined:{value:v,writable:true,enumerable:true,configurable:true}}});
+try{Object.defineProperty(window,'localStorage',{value:box,configurable:true})}catch(e){}
+/* the language chosen on the site is the one the game sees as the browser's */
+try{var l=S&&S.getItem('pulse-site:lang');{l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
+/* the browser is asked not to throw the saves away when the disk is short */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}
+/* the way back to every game, for those who came by the game's own link: shown on the start screen and while the game is paused, in a corner where the game has no button of its own */
+if(window.top===window&&id!=='mega'){var tr=l==='tr-TR',B,seen=false,till=0,Q='#veil,#menu,#title,#intro,#ttl,#home,#hm,#st,#cur,[id*=pause i],[class*=pause i],[id*=menu i]',root=(document.currentScript.getAttribute('data-root')||'../');
+var big=function(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width*r.height>innerWidth*innerHeight*.45&&s.visibility!=='hidden'&&+s.opacity>.3&&s.display!=='none'&&s.pointerEvents!=='none'};
+var free=function(x,y,w,h){for(var i=0;i<15;i++){var e=[].filter.call(document.elementsFromPoint(x+w*(i%5)/4,y+h*(i/5|0)/2),function(q){return q!==B&&!B.contains(q)})[0];for(;e&&e!==document.body;e=e.parentElement)if(/^(BUTTON|A|INPUT|SELECT|LABEL)$/.test(e.tagName)||e.onclick||e.getAttribute('role')==='button')return false}return true};
+var look=function(){var on=Date.now()<till||!seen;if(!on)on=[].some.call(document.querySelectorAll(Q),big);if(!on){B.style.display='none';return}if(B.style.display==='none'||!B.at||!free(B.offsetLeft,B.offsetTop,B.offsetWidth,B.offsetHeight)){B.style.display='flex';var w=B.offsetWidth,h=B.offsetHeight,P=[[innerWidth-w-10,innerHeight-h-10],[10,innerHeight-h-10],[innerWidth-w-10,10],[10,10],[innerWidth-w-10,innerHeight*.62],[10,innerHeight*.62]],k=0;while(k<P.length-1&&!free(P[k][0],P[k][1],w,h))k++;B.at=1;B.style.left=P[k][0]+'px';B.style.top=P[k][1]+'px'}};
+var go=function(e){e.preventDefault();e.stopPropagation();var run=false;try{run=typeof Online!=='undefined'&&!!Online.on}catch(x){}if(run&&!confirm(tr?'Online oyun sürüyor. Masadan kalkılsın mı?':'The online game is still running. Leave the table?'))return;location.href=root+'games/'};
+var full=function(){return document.fullscreenElement||document.webkitFullscreenElement};
+var add=function(){var btn='all:initial;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;padding:0 13px;border-radius:20px;background:rgba(12,14,22,.72);color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.22);cursor:pointer;box-sizing:border-box',D=document.documentElement,ask=D.requestFullscreen||D.webkitRequestFullscreen,A=document.createElement('a'),F=document.createElement('button');
+B=document.createElement('div');B.setAttribute('style','all:initial;position:fixed;z-index:2147483000;display:none;gap:8px');A.href=root+'games/';A.setAttribute('style',btn);A.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'+(tr?'Tüm oyunlar':'All games');A.addEventListener('click',go);B.appendChild(A);
+/* the whole screen for the game: every game on the site has the button, where the browser knows how */
+if(ask&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){F.type='button';F.setAttribute('style',btn+';padding:0');var draw=function(){var on=!!full();F.setAttribute('aria-label',on?(tr?'Tam ekrandan çık':'Leave full screen'):(tr?'Tam ekran':'Full screen'));F.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')+'"/></svg>';if(B)B.at=0};draw();
+F.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var r=full()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):ask.call(D,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})});document.addEventListener('fullscreenchange',draw);document.addEventListener('webkitfullscreenchange',draw);B.appendChild(F)}
+['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend'].forEach(function(n){B.addEventListener(n,function(e){e.stopPropagation()})});document.body.appendChild(B);look();setInterval(look,500)};
+addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
+})();
+</script><link rel="icon" href="../_site/icon.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Thin Air</title>
+<meta name="description" content="Thin Air: a precision climb of Mount Ararat in detailed pixel art. Suna, a reed player who lost her breath, dashes, climbs and leaps through eight chapters of wind, bells, ropes, ice, steam and dreams, and on into a climb without an end.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#120a24;color:#fff4dc;font:18px/1.32 IncePix,ui-monospace,Menlo,monospace;touch-action:none;font-variant-ligatures:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;touch-action:manipulation}
+:root{--w:repeating-linear-gradient(90deg,#c8452e 0 8px,#f2c25a 8px 12px,#2f8f86 12px 20px,#f2c25a 20px 24px)}
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;text-shadow:2px 0 #120a24,-2px 0 #120a24,0 2px #120a24,0 -2px #120a24,2px 2px #120a24}
+#hud .l{display:flex;flex-direction:column;gap:2px}#hud .l span{display:flex;align-items:center;gap:7px;min-height:22px}#hud canvas{image-rendering:pixelated}
+#hud .r{display:flex;gap:8px}#hud .r button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;background:#1a1130d9;box-shadow:inset 0 0 0 2px #120a24,inset 0 0 0 4px #f2c25a;clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px)}
+#hud .better{color:#a8f08a}#hud .worse{color:#ff9a8a}
+/* pages */
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#ui.dim{background:#120a24b0}
+.pn{position:relative;width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:linear-gradient(#241842,#1a1130);filter:drop-shadow(0 6px 0 #0008);clip-path:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px))}
+.pn::before,.pn::after{content:"";flex:none;height:14px;background:linear-gradient(#120a24 2px,#0000 2px 12px,#120a24 12px),conic-gradient(from 135deg at 50% 0,#0000 0 0),var(--k);background-size:auto,auto,24px 14px}
+:root{--k:conic-gradient(from 45deg at 50% 50%,#f2c25a 0 25%,#c8452e 0 50%,#2f8f86 0 75%,#c8452e 0)}
+.pn h2{font:inherit;font-size:27px;line-height:1.1;text-align:center;padding:12px 16px 8px;color:#ffd87a;text-shadow:0 3px #7a2430}
+.bd{overflow:auto;padding:6px 18px 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#7a4a5a #0000}
+.bd.x{touch-action:pan-x pan-y}
+.ft{display:flex;gap:8px;padding:4px 18px 12px;flex:none}.ft>*{flex:1}
+.b{min-height:46px;padding:9px 16px;text-align:center;background:linear-gradient(#a8683e,#7a4636);box-shadow:inset 0 3px #d89a58,inset 0 -4px #4a2430;color:#fff4dc;text-shadow:0 2px #3a1828;clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px);display:flex;align-items:center;justify-content:center;gap:10px}
+.b.g{background:linear-gradient(#e0633c,#b03a30);box-shadow:inset 0 3px #ffa868,inset 0 -4px #6a1c30}
+.b.t{background:linear-gradient(#3a9a90,#256a70);box-shadow:inset 0 3px #80e0c8,inset 0 -4px #16404c}
+.b:active{transform:translateY(2px)}.b[disabled],.rw[disabled]{opacity:.42;pointer-events:none}
+.b.f,.rw.f,.cd.f,.sq.f{outline:3px solid #fff4a0;outline-offset:-5px}
+.b small{display:block;opacity:.8;font-size:15px}
+.rw{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;background:#120a2480;box-shadow:inset 0 -2px #4a3468}.rw b{font-weight:400;flex:1;min-width:0}.rw small{display:block;opacity:.72;font-size:15px;line-height:1.2}.rw em{font-style:normal;color:#ffd87a;text-align:right}
+.sw{width:50px;height:26px;background:#3a2850;box-shadow:inset 0 0 0 3px #120a24;position:relative;flex:none}.sw::after{content:"";position:absolute;left:5px;top:5px;width:16px;height:16px;background:#a890b8}.on .sw{background:#2f8f86}.on .sw::after{left:29px;background:#fff4dc}
+.sl{display:flex;align-items:center;gap:6px;flex:none}.sl button{width:42px;height:38px;display:grid;place-items:center;background:#4a3468;box-shadow:inset 0 3px #7a5a98,inset 0 -3px #2a1a48;font-size:22px}.sl i{font-style:normal;width:62px;text-align:center;color:#ffd87a}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cd{min-height:104px;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;position:relative;box-shadow:inset 0 0 0 3px #120a24,inset 0 0 0 5px #ffffff22;text-shadow:0 2px #120a24,2px 0 #120a24,-2px 0 #120a24;overflow:hidden}.cd>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}.cd{isolation:isolate}.cd small{font-size:15px;line-height:1.2;opacity:.92}.cd.lk{filter:grayscale(.9) brightness(.45)}
+.st{display:grid;grid-template-columns:1fr auto;gap:3px 16px}.st i{font-style:normal;opacity:.78}.st b{font-weight:400;color:#ffd87a;text-align:right}
+.mp{overflow:auto;touch-action:pan-x pan-y;background:#0c0620;box-shadow:inset 0 0 0 3px #120a24;max-height:46vh;min-height:120px;flex:1 1 auto}.mp canvas{display:block;image-rendering:pixelated}
+#title{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+#title h1{font-weight:400;line-height:.95;text-align:center;color:#fff8e8;letter-spacing:2px;text-shadow:0 .035em #f2c25a,0 .07em #e8653c,0 .105em #c8452e,0 .14em #7a2430,0 .175em #2a1030,.02em .22em 0 #120a2466}
+.tm{position:fixed;display:flex;flex-direction:column;gap:7px;width:min(300px,84vw)}.tm .b{min-height:46px}.two{display:flex;gap:7px}.two>*{flex:1;padding:9px 6px}
+/* talk */
+#talk{position:fixed;left:50%;transform:translateX(-50%);width:min(760px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;align-items:flex-end;pointer-events:none}
+#talk .pn{width:100%;min-height:104px;pointer-events:none}#talk .tx{padding:8px 16px 12px;min-height:82px}#talk .nm{color:#ffd87a;margin-bottom:2px}#talk canvas{flex:none;width:clamp(120px,34vmin,210px);height:clamp(120px,34vmin,210px);margin-right:-18px;z-index:1;filter:drop-shadow(0 4px 0 #0007)}#talk.rt{flex-direction:row-reverse}#talk.rt canvas{margin:0 0 0 -18px;transform:scaleX(-1)}
+#tskip{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));min-height:44px}
+#slide{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0c0620;text-align:center;padding:8vw;font-size:22px;line-height:1.5;transition:opacity .5s}#slide p{text-shadow:0 3px #120a24;max-width:26em}
+#toast{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:88vw;padding:8px 16px;background:#1a1130ee;box-shadow:inset 0 -3px #f2c25a;text-align:center;pointer-events:none;transition:opacity .4s}
+#bar{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:2px 0 #120a24,-2px 0 #120a24,0 2px #120a24,0 -2px #120a24,0 5px #120a2488;font-size:30px;line-height:1.1;transition:opacity .6s;width:94vw}#bar small{display:block;font-size:18px;color:#ffd87a}
+#ed{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(520px,96vw)}#ed .b{padding:6px 12px}
+.cl{display:contents}
+@media(max-height:480px) and (orientation:landscape){.bd.pr{flex-direction:row;gap:16px;overflow:hidden}.bd.pr .cl{display:flex;flex-direction:column;gap:7px;flex:1 1 0;min-width:0;overflow:auto;touch-action:pan-y;scrollbar-width:none}.bd.pr .mp{max-height:none}.pn:has(.pr){width:min(860px,100%)}}
+@media(max-height:480px) and (orientation:landscape){.gr{grid-template-columns:repeat(4,1fr)}.cd{min-height:88px}}
+@media(max-height:430px){.pn h2{font-size:23px;padding:6px 12px 2px}.bd{padding:4px 16px 8px;gap:6px}.rw{min-height:44px}.pn{width:min(680px,100%)}#talk .tx{min-height:64px}#talk .pn{min-height:84px}}
+@media(min-width:700px) and (min-height:600px){.gr{grid-template-columns:repeat(4,1fr)}html,body{font-size:20px}.pn{width:min(680px,100%)}.rw small,.b small,.cd small{font-size:17px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="safe"></div>
+<div id="hud" hidden><div class="l"><span id="hn"></span><span id="ht"></span><span id="hs"></span></div><div class="r"><button id="br" aria-label="retry"></button><button id="bp" aria-label="pause"></button></div></div>
+<div id="title" hidden></div><div id="bar"></div><div id="toast" style="opacity:0"></div>
+<div id="talk" hidden></div><button id="tskip" class="b t" hidden></button><div id="ed" hidden></div><div id="ui" hidden></div><div id="slide" hidden></div>
+<script src="font.js"></script>
+<script src="phys.js"></script>
+<script src="gen.js"></script>
+<script src="data.js"></script>
+<script src="rooms.js"></script>
+<script src="pix.js"></script>
+<script src="art.js"></script>
+<script src="sky.js"></script>
+<script src="cast.js"></script>
+<script src="story.js"></script>
+<script src="face.js"></script>
+<script src="audio.js"></script>
+<script src="save.js"></script>
+<script src="game.js"></script>
+<script src="input.js"></script>
+<script src="tale.js"></script>
+<script src="ui.js"></script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
+</body>
+</html>

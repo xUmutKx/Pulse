@@ -76,19 +76,21 @@ ART.camp=(()=>{
     return take()}
   const p=d=>new Path2D(d);
   /** The camp's ground: sheets of paper lying on one another. 60 px to a unit, x -17..17, z -12.8..12.8. */
-  function ground(){const c=document.createElement('canvas');c.width=2048;c.height=1536;const x=c.getContext('2d'),r=rng(21),U=2048/34;x.fillStyle=C.ink2;x.fillRect(0,0,2048,1536);x.translate(1024,768);x.scale(U,U);
+  function ground(){const c=document.createElement('canvas');c.width=2048;c.height=1536;const x=c.getContext('2d'),r=rng(21),U=2048/34;x.fillStyle='#12181f';x.fillRect(0,0,2048,1536);x.translate(1024,768);x.scale(U,U);
     const blob=(rx,rz,w,s,n)=>{const p=new Path2D(),q=rng(s);n=n||46;const P=[];for(let i=0;i<n;i++){const t=i/n*6.2832,k=1+(q()-.5)*w,e=Math.pow(Math.abs(Math.cos(t)),.55)*Math.sign(Math.cos(t)),f=Math.pow(Math.abs(Math.sin(t)),.6)*Math.sign(Math.sin(t));P.push([e*rx*k,f*rz*k])}for(let i=0;i<=n;i++){const a=P[i%n],b=P[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];i?p.quadraticCurveTo(a[0],a[1],m[0],m[1]):p.moveTo(m[0],m[1])}return p};
     const sheet=(d,f,o,l)=>{x.save();x.shadowColor='rgba(12,2,20,'+(o||.6)+')';x.shadowBlur=.35*U;x.shadowOffsetX=.12*U;x.shadowOffsetY=.22*U;x.fillStyle=f;x.fill(d);x.restore();x.save();x.clip(d);x.lineWidth=l===undefined?.16:l;x.strokeStyle='rgba(255,240,216,.22)';x.stroke(d);x.restore();x.lineWidth=.05;x.strokeStyle=C.ink;if(l!==0)x.stroke(d)};
-    sheet(blob(16.4,12.2,.05,3),'#31153f');sheet(blob(15.2,11.2,.06,4),'#4a2160');sheet(blob(14.1,10.2,.06,5),'#7a4a86');sheet(blob(13.2,9.3,.05,6),'#a47aa6');
+    sheet(blob(16.4,12.2,.05,3),'#15262b');sheet(blob(15.2,11.2,.06,4),'#1f4243');sheet(blob(14.1,10.2,.06,5),'#2f6656');sheet(blob(13.2,9.3,.05,6),'#4c8a66');
     // patches
-    x.save();x.clip(blob(13.1,9.2,.05,6));for(let i=0;i<34;i++){const a=(r()-.5)*26,b=(r()-.5)*18,s=.6+r()*1.7;x.save();x.translate(a,b);x.globalAlpha=.55;sheet(wool(0,0,s,s*.55,9+i%5,.16,i),i%3?'#b48bb2':'#956a9b',.18,0);x.restore()}
+    x.save();x.clip(blob(13.1,9.2,.05,6));for(let i=0;i<34;i++){const a=(r()-.5)*26,b=(r()-.5)*18,s=.6+r()*1.7;x.save();x.translate(a,b);x.globalAlpha=.55;sheet(wool(0,0,s,s*.55,9+i%5,.16,i),['#5b9a6d','#417c60','#6da873'][i%3],.18,0);x.restore()}
+    // drawn grass, clump by clump, lying in the paper itself
+    x.save();x.clip(blob(13.1,9.2,.05,6));x.lineCap='round';for(let i=0;i<560;i++){const a=(r()-.5)*27,b=(r()-.5)*19,n=5+r()*6|0,q=r();x.strokeStyle=q<.42?'rgba(20,58,52,.55)':q<.8?'rgba(140,200,120,.42)':'rgba(214,226,140,.3)';x.lineWidth=.035+r()*.03;for(let j=0;j<n;j++){const u=a+(r()-.5)*.8,v=b+(r()-.5)*.34,h=.14+r()*.22,l=(r()-.5)*.16;x.beginPath();x.moveTo(u,v);x.quadraticCurveTo(u+l*.3,v-h*.6,u+l,v-h);x.stroke()}}x.restore();
     // paths of bone paper
     const path=(d,w)=>{const q=new Path2D(d);x.lineCap=x.lineJoin='round';x.save();x.shadowColor='rgba(20,4,30,.5)';x.shadowBlur=.12*U;x.shadowOffsetY=.07*U;x.strokeStyle=C.ink;x.lineWidth=w+.12;x.stroke(q);x.restore();x.strokeStyle='#d9bfb0';x.lineWidth=w;x.stroke(q);x.strokeStyle='rgba(255,244,222,.35)';x.lineWidth=w*.7;x.stroke(q)};
     path('M0 -8.2Q.4 -5 0 0Q-.5 3 -1 5M0 0Q-4 .8 -8 -1.2M0 0Q4 1 8 -.6',1.25);path('M0 -8.2Q.4 -5 0 0Q-.5 3 -1 5M0 0Q-4 .8 -8 -1.2M0 0Q4 1 8 -.6',1.2);
     sheet(p('M3.6 0A3.6 2.9 0 1 1 -3.6 0A3.6 2.9 0 1 1 3.6 0Z'),'#dcc4b2',.5,.12);
     x.save();x.scale(1,.82);x.lineWidth=.07;x.strokeStyle=C.red;x.beginPath();x.arc(0,0,3.1,0,7);x.stroke();for(let i=0;i<16;i++){x.save();x.rotate(i/16*6.2832);x.translate(0,-2.62);ART.motif(x,0,0,.72,i&1?C.pu:C.red,5);x.restore()}x.beginPath();x.arc(0,0,2.15,0,7);x.stroke();x.restore();
     // stitches, leaves, pebbles
-    for(let i=0;i<520;i++){const a=(r()-.5)*26,b=(r()-.5)*18;if(a*a/13+b*b/9<1)continue;x.save();x.translate(a,b);x.rotate(r()*6.3);const k=r();x.globalAlpha=.5;x.fillStyle=k<.4?'#7d5288':k<.75?'#c9a4c4':C.red;if(k<.75)x.fillRect(0,0,.05+r()*.22,.035);else x.fill(p('M0 0Q.08 -.06 .16 0Q.08 .06 0 0Z'));x.restore()}
+    for(let i=0;i<520;i++){const a=(r()-.5)*26,b=(r()-.5)*18;if(a*a/13+b*b/9<1)continue;x.save();x.translate(a,b);x.rotate(r()*6.3);const k=r();x.globalAlpha=.5;x.fillStyle=k<.4?'#2f6656':k<.75?'#93c183':k<.9?C.red:C.gold;if(k<.75)x.fillRect(0,0,.05+r()*.22,.035);else x.fill(p('M0 0Q.08 -.06 .16 0Q.08 .06 0 0Z'));x.restore()}
     x.restore();return[{c,x0:-17,x1:17,z0:-12.75,z1:12.75}]}
   return{list,ground}
 })();
