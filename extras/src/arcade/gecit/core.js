@@ -3,7 +3,7 @@ const KEY='pulse.gecit';
 const OPT={snd:1,mus:1,shake:1,lite:0,lang:'',clock:1,d3:1};
 try{Object.assign(OPT,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}
 const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(OPT))}catch(e){}};
-const TR=()=>(OPT.lang||navigator.language||'').toLowerCase().startsWith('tr');
+const TR=()=>((typeof Lang!=='undefined'&&Lang.chosen?'':OPT.lang)||navigator.language||'').toLowerCase().startsWith('tr');
 const t=(en,tr)=>TR()?tr:en;
 /** a pair [English, Turkish] in the language of the phone */
 const L=a=>a==null?'':typeof a==='string'?a:TR()?a[1]:a[0];

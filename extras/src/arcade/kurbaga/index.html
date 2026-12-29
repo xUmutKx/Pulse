@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="../_lang.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Willow Frogs</title>
 <meta name="description" content="Willow Frogs: a tree that rocks on a pond, and frogs that leap onto its leaves in turn. Whoever shakes them off takes them back; the first with none left wins.">
@@ -110,7 +111,7 @@ T.kit({id:'kurbaga',name:t('Willow Frogs','Söğüt Kurbağaları'),about:t('Lea
     eye:(tall,as,k)=>tall?{y:14.6*k,z:17.6*k,pitch:-.60,fov:.92}:{y:10.8*k,z:15*k,pitch:-.5,fov:.86},
     models(M){for(let j=0;j<4;j++)for(const w of[1,2,4])M['f'+w+j]=frog(j,w);M.tree=tree();M.pond=pond();M.pouch=new Mesh().ink(0xfdf2c0,GLOSS).ball(.2,.17,.16,12,8).done();const r=new Mesh().ink(0xffffff,GLOW),U=[0,1,0];for(let i=0;i<36;i++){const p=i/36*TAU,q=(i+1)/36*TAU,A=(t,k)=>[Math.cos(t)*k,0,Math.sin(t)*k];r.quad(A(q,.9),A(p,.9),A(p,1),A(q,1),[U,U,U,U])}M.ring=r.done({shade:false})}}),
   show(){S=null;people();F=[];orb=orbT=0;[[4,0,18],[2,1,1],[1,2,3],[2,3,5],[1,0,6],[4,2,9],[2,0,11],[1,3,12],[2,2,15],[1,1,16],[4,1,7]].forEach(([w,by,at],i)=>F.push({id:i,w,by,at,st:'leaf',yaw:0,p:[0,0,0]}))},
-  options:()=>[['M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.500 2.600 3.500 5.500',(Kit.keep.hum||1)>1?Kit.keep.hum+' '+t('on this phone','kişi bu telefonda'):t('Alone','Tek kişi'),()=>{Kit.keep.hum=(Kit.keep.hum||1)%4+1;Kit.save();Kit.title()}]],
+  options:()=>[['M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.500 2.600 3.500 5.500',(Kit.keep.hum||1)>1?Kit.keep.hum+' '+t('on this phone','kişi bu telefonda'):t('Alone','Tek kişi'),()=>{Kit.keep.hum=(Kit.keep.hum||1)%4+1;Kit.save();Kit.title()},1]],
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=MODES.map(([p,n],i)=>[p+' '+t('players','kişi'),n+' '+t(n>1?'rounds':'round','el')+(s[i]?'  ·  '+s[i][0]+' / '+s[i][1]:''),!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.wins.join(' · '),2]);return l},
   start(i){T.begin();orbT=0;if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;S=null;F=[];T.over()},touch:(k,e)=>touch(k,e)});
 T.more=(st,dt)=>{const M=T.M,z=PZ(),tm=T.time;G3.put(M.pond,0,0,z,-orb);const A=(S?S.a:0)+Math.sin(tm*.9)*.004+sway,B=(S?S.b:0)+Math.cos(tm*.7)*.004;st.push().move(0,PY,z).ry(-orb).rx(B).rz(-A);G3.draw(M.tree);if(ask)for(let i=0;i<19;i++){if(!Rules.free(S,i))continue;const l=Rules.LEAF[i],n=S.on.some(f=>f.at===i);if(n)continue;st.push().move(l.x,l.h+.14,l.z).size(.3+Math.sin(tm*3+i)*.03);G3.draw(M.ring,0xe8f0a0,0);st.pop()}

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="../_lang.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Loaded Dice</title>
 <meta name="description" content="Loaded Dice: a roguelike of tavla. Hits, gates and doubles turn into pips and heat; matchboxes, crooked dice and coffee cups make them burn. Eight nights, a new tea-house keeper in each.">
@@ -20,5 +21,6 @@ html,body{height:100%;overflow:hidden;background:#120810;color:#fdf5de;font:15px
 <canvas id="c"></canvas><div id="safe"></div><div id="boot"><i></i></div>
 <div id="sv" hidden><div><b id="svh"></b><textarea id="svt" spellcheck="false" autocomplete="off"></textarea><div id="svm"></div><div class="r"><button id="svc"></button><button id="svi"></button><button id="svf" class="d"></button><button id="svx" class="d"></button></div><input type="file" id="svp" accept=".txt,.json,text/plain,application/json" hidden></div></div>
 <script src="data.js"></script><script src="rules.js"></script><script src="goals.js"></script><script src="font.js"></script><script src="gfx.js"></script><script src="icons.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="ui.js"></script><script src="table.js"></script><script src="pages.js"></script><script src="teach.js"></script><script>start()</script>
+<script>Lang.when(()=>scene==='menu'&&!PG.length)</script>
 </body>
 </html>
