@@ -4,47 +4,47 @@
 "f": {
 "cover.jpg": "2e83bb880c1e61554a772f8f4818e58d069039b218579acecd73fb4a2206ba35",
 "guide.js": "73776cec2c0deaf1b118ba3e75d3e373fe2cda9cf8962d762a5eafe9761244e0",
-"index.html": "81c71d77632cbe46d9dd8b136f3169f897a1974604f3a23ef52f250f36bb6eed",
+"index.html": "227ed5ea5c7f4acae19713cb7545d0f49a9c38d44b607322f7dc02a47ef51bab",
 "logo.svg": "c8dedadced1fc8511db20311a0f56fc93e5d0f467dea1dacaefbb58d7d01c3b5"
 },
 "k": "table",
 "n": "Batak",
-"sha": "47bb4f8b00abec0b819c08a7958b57e87d2e2ddd895f1d26835b01279b00060c",
-"size": 189792
+"sha": "c919deda1ce3f842c62f3dff2bdab1557967542d3a9456ee2ddd66e7458a3f26",
+"size": 189794
 },
 "bughunt": {
 "f": {
 "cover.jpg": "0c0b20b8699725a117ef20fedc38808ec984ab2c11b7cfe10d7e17def2dc0d72",
 "guide.js": "d778fbc3b78ba4eaaf76436754571004de996f87a441ee3f0b64c97bfc444001",
-"index.html": "8e1d7b004f5cb7ee6f7f88027e644c8b6fb57ef6840aff4f2b5bb5ac5a29f1fd"
+"index.html": "1835a5e8c7bfee2068ee09d49d4ce512d58cf7ef0226f04e629ac43ca6b06d43"
 },
 "k": "arcade",
 "n": "Bug Hunt: Night Shift",
-"sha": "1499bd8200f31480ed21b73fca3aaf9cf3d3755fffe9715e2e8215d68b2c670a",
-"size": 84582
+"sha": "ba84db6b623c4d657dcdfd106db52863a915ad36142f78d06a36af03dfedb6de",
+"size": 84584
 },
 "dama": {
 "f": {
 "cover.jpg": "eff36cb3a1433df24a724ab8840a0a2780d79b9c4f12056857992099346cee23",
 "guide.js": "7f50ee1d015080902b0f705534a8540d8188faa5df1f0d84b5cbda06078add26",
-"index.html": "d757475853d4a76a8100b47a9da352fad2409fdb8d17a9c8366d94b43f8fed19",
+"index.html": "a6124cb7b6f4c303266da7e1b8345e9aa70866ef5b13ab1d39c74eb188f2c54a",
 "logo.svg": "0e4020294b8809208f19fefd85101c199e762e333a178915c5f7478ce3fa90e1"
 },
 "k": "table",
 "n": "Dama",
-"sha": "1c13cee841f125aac07bf225379bfcec1ba876aaeb1fb1ef3c346de029c4e7d8",
-"size": 185444
+"sha": "3fafcb602301f4af00acc60f4004fc524199155e8eeaf02f149f9933cc90dfdc",
+"size": 185446
 },
 "deeplantern": {
 "f": {
 "cover.jpg": "ca90276ec05fa600c405de286c1e8352605357eb41b805c79f440da4141dd58b",
 "guide.js": "81076f80912ab50bd21aa93be4dd03cff4594a42ade97f5e6148ac9565bfb3c2",
-"index.html": "7d850d70587905470ee4faedcac6f674ce3691bd0d1fdfa1db960812b1361ea2"
+"index.html": "c30136497870250e87c20764ef94e3eea52ecde3a700fe400af713767cfb88fd"
 },
 "k": "arcade",
 "n": "Deep Lantern",
-"sha": "efaeb117b42548ba0cbd4fcdba8795ccc2647ea77e4b44e0e1cbbfe61272d953",
-"size": 96316
+"sha": "5ae98b4511e22e858aa4e56adcb20d045b7830196ceac4db76a2e2e45a415e91",
+"size": 96317
 },
 "dosyalar": {
 "f": {
@@ -115,23 +115,23 @@
 "f": {
 "cover.jpg": "648c47741fa93df8bedb3069b7ad5cff8dd2483807920b8b53a3b72019ececbb",
 "guide.js": "82c9b16026f7bcf72d4159b9f252dd8b52f4d5ef788c65810efa62b20f76ce2b",
-"index.html": "a398599332e7a15ae9b3e50763b3583b4fd2a86c3418d8bed0a072ef7b48520e"
+"index.html": "587e31e1384507a7b8f539ebae40fb53240853a808b0886e98f23a24da94d968"
 },
 "k": "arcade",
 "n": "Dust Rally",
-"sha": "6112757ffaeb3b94e103647172ad8b114dae571eb651c5bc30b134e80ddb0e6f",
-"size": 85394
+"sha": "bb715e9aa140deff48c3a81fd5619121704f0eb99a7ad90b931835463bd9d580",
+"size": 85395
 },
 "emberpass": {
 "f": {
 "cover.jpg": "6688b1d4106e7b1a64c064b0783d39fcc50ea8b59f69f4bb6696c59e04ea44d8",
 "guide.js": "a0b51cc4c891c83001c8dd567b9865f0bc23624a06f78d223004ecf7f132daed",
-"index.html": "cd42ea3bcbb95d4430a279d9732d6c9679882232522038bfbfbfd97561e09260"
+"index.html": "d07c986b6aa623ae98d8c03448cf0ff301fe7d4bf0fca92f8dbc58eefaf0ff33"
 },
 "k": "arcade",
 "n": "Ember Pass",
-"sha": "dd44a53157fb7006baada07ae6f39595608c7f288394863a856070ac803d5e16",
-"size": 94306
+"sha": "04c4dd81904dc5758651650bbe93d3c2b5a6eb82ef9b0a901367493f6e0fa7ad",
+"size": 94307
 },
 "erlik": {
 "f": {
@@ -180,14 +180,14 @@
 "f": {
 "cover.jpg": "15b5414a3cf2ae7290e1c876ca479f0bb6b87194fc7ae6fd9e9d97b11f368d37",
 "guide.js": "75f9bced24d2ee36ee7c626c4d1779b67995c04c20582a9b109633f6cb6588ab",
-"index.html": "2326f3160672f5b4cf8c3d75a188e6e10b2317fdb024d760835d6ae0ecf0d48c",
+"index.html": "77f6a05cbfbacb8fda8ce01082a1359cbd67137b614f41371f15f5f8fe40a83a",
 "logo.svg": "607dc82017845fc487f53f2ce7ad47c668c6d8ca1173ba41f07cf9465e7cd5b3",
 "logo.tr.svg": "34aa8a2c6fd3eb8420ab5f0ba174b9e7a0a93e67c52aa797cce8d66ee93f855f"
 },
 "k": "table",
 "n": "Son Fişek",
-"sha": "2f1a8c881583b8972111b72702a5308e5098351ff99ebd90db54895fbf6dba83",
-"size": 193923
+"sha": "dcda53557a5e7892e3043c9ab0de71c334fb62faa840fad0ebae3cefd54eb478",
+"size": 193925
 },
 "gecit": {
 "f": {
@@ -250,24 +250,24 @@
 "f": {
 "cover.jpg": "7d56bfac38d8446c625a3ac66f8842950c2f89e3b2fb33e7b5e41ba837a5dd28",
 "guide.js": "2c204dbb0ce07f7702a324bd5b2ad7311f447ed4d19bf7542d344a468ca0c69c",
-"index.html": "762cfdfcb2e18c1aa8a4ff3b9caaf80fe211afb7bd5df63d9ee5df09356ba4a2",
+"index.html": "93fe06feb398a90b26457fec6b077a591be2937ec1f66d5705600801a7eacecc",
 "logo.svg": "6745f24593de16ed9138b677915b2231535716500b616e7aa45a0ecbada9e2db",
 "logo.tr.svg": "a34b58539618a692f9eaa90b7b583e8ccf3abdb2e2c2a2810bfdfeb8a2241f44"
 },
 "k": "table",
 "n": "Air Hockey",
-"sha": "9620cabfc690338ac8908b69cd5eda1d397c8ca2158d505d9d7f70087b0da813",
-"size": 192635
+"sha": "a25b97980aa867e92b02183c81ae4636c9d4eaaa833fa6a75607117d5127eabf",
+"size": 192636
 },
 "hollowkeep": {
 "f": {
 "cover.jpg": "d56ef3af485f2c330602d40c486e54a167d4ffa07bf99ef5ec7018a25d115bce",
 "guide.js": "027e55859fd39b1d19e3c5deee514927fea5ab9e12a608507ae2e7690f21bd00",
-"index.html": "0fb03ffb21ebcb59922bec1e455263f6afcb433ff41e1ef5d7d0b46a825d2935"
+"index.html": "91b49a0ebb66f27c532fee8b1c6869b522cdfccca55828f280adae76bf473ef8"
 },
 "k": "arcade",
 "n": "Hollow Keep",
-"sha": "320114f21a0f381bceb8be959de0c6c377468131a125e88c7098ba956aad57ca",
+"sha": "f604375201e91ea85b139310181defae8f61a1051d99557d1e9cb420f5c3aa89",
 "size": 97933
 },
 "hookline": {
@@ -293,7 +293,7 @@
 "lines.js": "e6331539913d64ae978159d7320bcf525a22d31427297a11b3893f72b15d48d1",
 "nature.js": "f94098b28f61a1a9d2e6b83ad1003ebae96e2ffa79f85274fddc8436669430e9",
 "people.js": "f970c0c9873daaa75f360d4cca5ccdc9c2cec487125a00feb8706a49d0200266",
-"pot3.html": "194832c0cec2875291e15acd6cf600d7311dbfb4d2745fd7dcce27a578b34b4c",
+"pot3.html": "a53ddd10ea306412915860db0dbd313b00c24a6f5b1d52ac8943f8751b4cc86c",
 "rooms.js": "bea52a98d6d5a49a95abb96700943cee70a509fc70a310a85924f35ef05ad1fe",
 "rooms2.js": "1735eb8d9e232d486d60352485091669ac1288ed49d6dfa870cdcfddd21d58bb",
 "scenes.js": "6cf240202a622ed4a819db8e7fce7ec9756acb946ff8a0c9038c4efb4d4fb490",
@@ -301,8 +301,8 @@
 },
 "k": "table",
 "n": "Potion House",
-"sha": "c6b11c8a18b5d1296076a4e6f0fc3dd2c4bc5a5d894866586a98e76063f52f67",
-"size": 249401
+"sha": "0db25973b24368ce5944e161a8945e4feed77fa221a566223bf7ad0617324e0a",
+"size": 249402
 },
 "incehava": {
 "f": {
@@ -336,13 +336,13 @@
 "f": {
 "cover.jpg": "8565e55e504c9ccaf565ea6504c4ee08f1577671c9b335000f74c3087d41a083",
 "guide.js": "43052f92cf64ee7617a7311331b4bc2574a429e37a7084983b1c810ce79e95c7",
-"index.html": "209a57d3eae1c22284c242c645873a87853ea79cafe88ecdd5c8cc943ea58ab9",
+"index.html": "53713fce9fdad914636d202aafe46b6a7f36735583776948df9814c061ba0250",
 "logo.svg": "032b9348fcee5d5c1c627afb230f87ae6d7c33207ab5f2cabde3530807684cfd"
 },
 "k": "table",
 "n": "Kandil",
-"sha": "7d117cf633634aef965b3b5538ff671c9f816b8666e8101c326d48c1088a146d",
-"size": 199875
+"sha": "87101fb07e39ffaec2a72193360f5d52b0092a0b21c2f507cefa1f0078dfcb79",
+"size": 199877
 },
 "karakoc": {
 "f": {
@@ -521,39 +521,39 @@
 "f": {
 "cover.jpg": "7a1551497cc32261704ec8b90f3e3436c0effa62f6e6dae012e26b89ca883b24",
 "guide.js": "a964171ed8507170c4599a28b13c2213c8460ba94f4c2e3050e69bd81302263f",
-"index.html": "0675de20de6bc8500d281c112039382cb49581e51f9cd49fde7a2859f22a84b5",
+"index.html": "576bc4620d89ed6b24e4f502d67dcdbbbe4542cc60f7f30b196bff9df580a0ca",
 "logo.svg": "015d0e79515d5489388d92fe10f74cae3de42fbc6e03ba7bb96111146bb365e5",
 "logo.tr.svg": "104a08ac68636eec1808230d942a48d959d6745f9c9eb4666b4a8ae2cfb9eaf2"
 },
 "k": "table",
 "n": "Willow Frogs",
-"sha": "d9b4711abc0ed439b0faa7eccf5e99128955bba9f01956e61376131c45d0a635",
-"size": 212955
+"sha": "7c7be4be0a8f1b3748777778f29531f0b31c50ea427c477ae3c45e078ed28b3b",
+"size": 212956
 },
 "langirt": {
 "f": {
 "cover.jpg": "dd9fe2ed7ea6ca625a5bd235f9c3b22ab6ccb0e17f8241ca5f08a410ad0a81da",
 "guide.js": "f62d3fa4bbb10c19c6bb120e8d2b49758af0ed9023ccb41aa18770496abed5eb",
-"index.html": "b88935878a0571d2b984914b3aad2758ae3902a0aed157c6f160be9323c88250",
+"index.html": "cadf828cdd57ebb5a39a844e44e7a1432ceb5110407e1ca632f07461d02c6a07",
 "logo.svg": "66fd279600ec54fc18cd09bcd7de56c90d7593d32916367ee481b16320ee6c2b",
 "logo.tr.svg": "d60f3218319c762d82244ff58c6c6ccd0eacf2a5fc3d6055dd3e54715d8aa6c0"
 },
 "k": "table",
 "n": "Table Football",
-"sha": "ed8ce2a8db2c22f4a97bc3e3c99656995c098f291321114d1357a47ef477ecd8",
-"size": 193576
+"sha": "2ca7efa8a897277baf0d4b7ef82c6fe9f14802ea35e59eeedecd2dc28b879282",
+"size": 193577
 },
 "lastspoon": {
 "f": {
 "cover.jpg": "b7dc52ceed088c1e842f468ee4c59cd56b856a861f11751288d7791d686779f7",
 "guide.js": "53327416cf093e4f8c51fef90c407d3792ded87b5262e1705ab8273a9f472703",
-"index.html": "061704e616cf983b40947ab7dbc37c1a332ada22857073252fe374873e81894b",
+"index.html": "579824e3d4c5a33b378305bef5811b20df1442646ea3b408b8496baf11cb68c4",
 "logo.svg": "a2b8a04252bba9d8b4ca2cdaa95b108e2efc6798e047ee5986d13718628723be",
 "logo.tr.svg": "d831422a9b937adee812e99f901829650dfad260fbe87d6f23ab509bbcf14c89"
 },
 "k": "table",
 "n": "Last Spoon",
-"sha": "796495535f2a1b670dd62a7c4337078c21a48ed2c8c0dfed52384d4a594948d0",
+"sha": "3b3c450b1a89f615cc2ef65d9537da10d18ff4d3e933bd23ce254368c0074144",
 "size": 224017
 },
 "lufer": {
@@ -654,14 +654,14 @@
 "f": {
 "cover.jpg": "0231c3e934169b9322b5d6761790fc797c078507dca2ac7803d3fdb7fd0f585a",
 "guide.js": "9dad115eb5febfcaeced87586478866687fec96e6739d2549dc48af49ab9041f",
-"index.html": "b899b4ef69eca5efd7b243d98c1d5d35adf0b3ba0a117c806bdc211b51e5e922",
+"index.html": "19e2d52b8e8d2a80614494407547a0b9f73ef056825ad0fd06a7bf41c97d6b34",
 "logo.svg": "49681771a27f91d8e7d197487417df02a6a25b25a1d8cff33b825973665ef9df",
 "logo.tr.svg": "25180387023abc0374776321a6e324245facf91a4f5ea52e635b2b93171a2e1f"
 },
 "k": "table",
 "n": "Oba: From Tent to Throne",
-"sha": "0d7cd39721ef08a0a98551e7b4bf58cc2f0cf6a86b6b21246ee982103c06bb26",
-"size": 145156
+"sha": "8fe5402c80a059aaa826aeb5dae66120bc42960dc5d7a006d1b96953885a2fbb",
+"size": 145157
 },
 "ocak": {
 "f": {
@@ -702,68 +702,68 @@
 "okey101": {
 "f": {
 "cover.jpg": "31154f27efe079dcd1cc2abed329160d1968e0f24936ffdf7211db579c9c8a9d",
-"index.html": "81c0732ca9fc6d909f51bba7a6c27c45a0d42384e5646d58ab1395c6c06b99b9",
+"index.html": "312e2e44268c2ed7824b0989ba0fc91bdb64abd1ea51c2cf5f7e2f68b8d9c36b",
 "logo.svg": "4bc956b1020dcab5096df6e91d9b77c36cefb34470bcce5edb4f10cd98cc6595"
 },
 "k": "table",
 "n": "101 Okey",
-"sha": "0bf5406b68a1bf18cbb2cb3020e8b35ed984b0ba91775fd2b871c895e2f7b6cb",
-"size": 231881
+"sha": "c2f637b94bd04a986ff578cac22896b1fa2aaae7606595b82c26bbe58bf03da1",
+"size": 231883
 },
 "pisti": {
 "f": {
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
 "guide.js": "ff8e30484ada0b665f0caef67153f79d0bff6ac42cd51afcc383e6673c3a4c6a",
-"index.html": "8795c7b470d0ab374945ba48d354526d4cdb1973a74f079aa5979c23b7a2f27f",
+"index.html": "e2e958317daa5e5463c0c1678c32de08e1100e970769b869255fa80d2ee8cf1b",
 "logo.svg": "d8b2dc4bd85fcfc556f9374f9306900bed326a038e49702ac6ebf81fca807ccd"
 },
 "k": "table",
 "n": "Pişti",
-"sha": "10ec3ba05ea47d5a1af1e63c2a185cc969168442704768a191a5e755336b0f11",
-"size": 188415
+"sha": "48c5288bd55f291e3453f0e98f450855f10b530f6eba7b4eb966cfaadec60f34",
+"size": 188417
 },
 "reddome": {
 "f": {
 "cover.jpg": "b162a2e97362e46f22d17c553e58c7084440d09955dd9c07172de0319007e622",
 "guide.js": "9a5312e1873c087023a56d82e59cef4b9a316db135bbc49b6c1f775051199150",
-"index.html": "ba2177ded0503ae28ac914591ec243bdae458206e30e261036c61b7dafc1de4e"
+"index.html": "a8fde754271f4a6796a30503b0987b1146de9e59724362c7ea1e002fd898d2d0"
 },
 "k": "arcade",
 "n": "Red Dome",
-"sha": "9b3ee8a0f53c492e06b3ced4f5f5a7e5e629c44ad716813cd1d46bfa2623ee06",
-"size": 105384
+"sha": "d9ac20f88b9ae8258487066417636b3d29b8daad9fac8aa8f1d389b4aa3cc077",
+"size": 105386
 },
 "salon": {
 "f": {
 "boxes.jpg": "c04c5b1f5fde6625e4eb5d6205df7c955d6c184d7acb922f5551abe815c06d96",
 "cases.js": "d2aa8b2f843c20963bb64a76474e724855e9fab43677167199cfe6a61e5c7612",
 "cover.jpg": "c99ec45b944673d3995b96bf1b34bed99713897cb58a09e5a028935e03e9f044",
-"index.html": "e43a7f2725e7e2f9727ab86e37b5e22631bf5f8e69e95531e0e946a17ac11aa2",
+"index.html": "0ce1850f98a7cd5eaeb3a762136845c42c183b0a8a3460a580c7544d5eb3a3a6",
 "inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
 "library.js": "1a6090d4769ad050f8e91f1b5bcd1f954300dca3607901149fed55869b00acea",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
 "people.bin": "5f6322cbced603dfb380e98c75e20a4c04c11eb1427e94dcda8951a0bdc6dbde",
 "scenes.jpg": "3cbaf75e114da620c666a5464be21bd9f4e9de58476cb6062fcf009598a79517",
-"shelf.js": "1993a3721655a7ae93039d20356ee4bb6e188548037bda1d363314ee4dae0428",
+"shelf.js": "315975f496dc9ee904798f1406f7793b4be95ff8ee8892280e80d32f6ecd5954",
 "story.jpg": "cd602479a058f95466aba392b3a7b81806d737a4335c7cf9ccc39f4770803fcb",
 "town.js": "25849ba69d895b9be1c98918f4856b570057a6eed862e29c2096bbddd938c33e"
 },
 "k": "table",
 "n": "Games Room",
-"sha": "05132f572278d0b445b34bbea0d5be33909ceef2770e72db81978e9b788dc642",
-"size": 3705341
+"sha": "081301de5e961755331780b4618985787c619dc3cc55629f84a3f68334025f36",
+"size": 3708873
 },
 "satranc": {
 "f": {
 "cover.jpg": "cb0843f2d75749051eb5a96b27f0eb994a41924b5084a37a4fee807718b98109",
-"index.html": "b336ff9cc521b18c6817bc351594409aed097083959ddf657d2d6a5d54e9435e",
+"index.html": "a2a6c91496c2cf51ea5e357464a1415fe3a71fe18b25d82c5416887f9f7dbd2e",
 "logo.svg": "9c0600197a2aa3f7d7d839c37f74be6026cbd0cd92be162e17412c1ef354cd46",
 "logo.tr.svg": "374d410972f3f6239cc4eb29094b697d76565f8299ff8626713b3a082a38ccb1"
 },
 "k": "table",
 "n": "Chess",
-"sha": "e3a2d6305c91c5a15a1802ff05be669cab2e54da47b8784c0396e66065926e47",
-"size": 230897
+"sha": "8773542a9cfcb3ff7153d40c6fa0b898e08fe26cb4327d2fd687971665ed5214",
+"size": 230899
 },
 "sisalti": {
 "f": {
@@ -806,12 +806,12 @@
 "f": {
 "cover.jpg": "d841505d519ed9e900fff9c48e44b5f2813f95e3b1491f2dee60c6b82b78e3ca",
 "guide.js": "713bfd2c96fcff34e1b70d10c001317fe8dec96e101491f18d04685a879ca569",
-"index.html": "f427f65e9a4243efa1992922ff17eb7eccabd4401c40307834efff9b1bdf3b6c"
+"index.html": "acbf8b5d3f629a3511d754ab07a2721886b069fff27d200916f4757c34f8807b"
 },
 "k": "arcade",
 "n": "Sky Marble",
-"sha": "546a3781d5dc88dc8cd5cd22a05b88aa6d7022e11a2452e138705fef4c35517a",
-"size": 80553
+"sha": "c200845213fa82a43eb3bf58357845c5fe1c01b08a9285f3a8ed006da24beead",
+"size": 80555
 },
 "sogutlu": {
 "f": {
@@ -1060,39 +1060,39 @@
 "f": {
 "cover.jpg": "964a7eff28eea978050002a8b5a4fba10c1b49a0396f937467ddf9ee355f3cc7",
 "guide.js": "f4d5b70eae263195fee927c16820b099bf48b984de30366702e890337b7d313f",
-"index.html": "02e214fcc9441aacce336cb875340640b5694cff17bed6296d6c7e21aeca58da",
+"index.html": "34cc8739ce9d1b4ce5cefecdec2b0bf4cc1b4f69e930c7bda58b7811a15796c6",
 "logo.svg": "0c88562381c912c7b702bff353c9c9206f202210acd582552e4e24ca06fa1532",
 "logo.tr.svg": "e45011525972d0dff688378a90400517caa10d7db9d2f0a7f2e67e4ff09035f1"
 },
 "k": "table",
 "n": "Tapu",
-"sha": "2c462a55ba19df5aaf0db083d92ebce17d4af7dacf56fd0a43c56d02466add28",
-"size": 217682
+"sha": "1ed11b4037846d6088bede2d2e7f8df2204c123d07b45d46677254078fab3a7e",
+"size": 217683
 },
 "tavla": {
 "f": {
 "cover.jpg": "d2bdc0deb3f6eb549f67dd88af7c14e9a4c8a7030b0b7a2d7e2dd1dd0be7012d",
 "guide.js": "244d8ddd407d09ae74f76fe8574255bccd3f6bf083d950dcf59ee1f125ace677",
-"index.html": "390213952779b140753b28c0a4a044bc608794cff9da4dad48753b7acbb0fcf7",
+"index.html": "8ea8952a0269139b05d8a8e121bb2bc6991e6aee56e3a7b3861a73faa9cfed1d",
 "logo.svg": "4b0e1be82813b8a9489840ae50d410f0a6d2ad45ebf1e55c90c0ca408ce3df3b"
 },
 "k": "table",
 "n": "Tavla",
-"sha": "cf268cdf98b0dbbdffb4ee829bc6e15bf214a8885a8a06001cc5a56da9770e01",
-"size": 226003
+"sha": "21f965a9730f4b12d3422ce22f03cf02a6665cd962a3786d6eb2523d05f15752",
+"size": 226005
 },
 "tepsi": {
 "f": {
 "cover.jpg": "ff8bb7fe7b4c8e5bff69d3b589cb60a675811cd569a24d2759ac170fc278b3b8",
 "guide.js": "35ce8e5d322b6c357e741f061b1201a82d038cb3a333fca38e483b5883791aa6",
-"index.html": "1efa503010bf94a946593322b72d6d9d22cb85868df8b5606d305ac43cd6acb9",
+"index.html": "e368f56154fb369a384563320b7c4207b2762b61f9ea01c9881b4c30e58ff636",
 "logo.svg": "56a8fa6f2c5cc841e275961bd07373b68ecc508e433009fc1bd47cfcd9569fa4",
 "logo.tr.svg": "b861867172246397c356c7ecc7eb7fc8a0d0297cecae0c25426aab34f5e98852"
 },
 "k": "table",
 "n": "Steady Tray",
-"sha": "064a3502a81b550808f7468a7a3dee3146bcf40b9eb7ee3141d9e72421d602b5",
-"size": 211965
+"sha": "ee2b3688a7fb5b4f18395ac5bcf51b2e408f22edae0178393f38d73e96f60ab5",
+"size": 211966
 },
 "tidelands": {
 "f": {
@@ -1109,13 +1109,13 @@
 "f": {
 "cover.jpg": "e23163ce07ad65ecc0fa9bac838edc0714c55919af5ad06ea590f562a0bb62b2",
 "guide.js": "0f69edf504c37f8f0d1f1be7ee708cb4d7e029b5d2bc32b61e0a5fc5f6eb9fb3",
-"index.html": "ce96a17d616473e4875b4e0534281103af2185a9ba8156f102acd7d5d34978ba",
+"index.html": "6ecdee513724937605a739162a2b7587131dc701d4af9abe8a6b7f0edba5a566",
 "logo.svg": "89310691d3047bdc6ac9901b41ee6b108cb813c5f79fb9a2824c5e12eb9b3048"
 },
 "k": "table",
 "n": "Tombala",
-"sha": "0d6158cdb98ff7a11410460651f06e66a23d4a3e57cc339b48256f4cd51242d2",
-"size": 188980
+"sha": "8431c9e9de04e584df385e3ad02357d068cea6554bbe01c1626d094a911af7ba",
+"size": 188981
 },
 "understone": {
 "f": {
@@ -1188,27 +1188,27 @@
 "f": {
 "cover.jpg": "98f2821c2e6ad982e6830eee4863808d889eb1c00e04c15e1d0b58109c5eee34",
 "guide.js": "1bd5a266750deb53f14e4e8fff822cc171100cf05a66041c68dc319a764f20ea",
-"index.html": "f2c0f654cf252bbb56cb7eacd62fe8219990fa0d8b76eeb8de0ff329323e23d3",
+"index.html": "0dd2a140cad3f3864bfb021a5bab3e4f5603cc69eda3b06361e5f55bdb388d36",
 "logo.svg": "64a74c5605419e5077a41fcfaf387380e4be291dac211c71ceef16dfc37d8052",
 "logo.tr.svg": "6c8f523c4eb4deded5f5cb718e6790a2467d5a16e60ad1b06b993965f7747520"
 },
 "k": "table",
 "n": "Twenty-One",
-"sha": "3a294dd6f963e8cc952e8cb5050d658a9d398174c00a41a31938e3c1c434fd73",
-"size": 204557
+"sha": "af10b0124326c8d7a645fc409f202bbf766af733e8a351e08b4d0b45d4f07540",
+"size": 204559
 },
 "yumurcak": {
 "f": {
 "cover.jpg": "7465dc1c3e8537a492c1747460ae6bf3af719a396a7096a37cb81cec7ff312ab",
 "guide.js": "014c4fe949ebf72a2d84edf82b32d832cdf76c0c414b9f9af0c55d72a7ab8ae5",
-"index.html": "24c473decc4ed6e9dea79c58e7b34cfd78803a15c90c35c8cde8f0df46f3bf67",
+"index.html": "cb254bcfcd65333d993299550e7ed3545d06e789853dca62813a56341962846a",
 "logo.svg": "1bff0b553dea06052cc4ead180e8062c0eb9f4db865038095d47cd317a4892c0",
 "logo.tr.svg": "f25104d8a094de6be92f5357d3021be5dc25296fbf9a7ba8764ea6a03fd75650"
 },
 "k": "table",
 "n": "Imp Hunt",
-"sha": "d02c796eb386fb66b469bf4d4731454745bf085558169a31559cea9f73bfcfb3",
-"size": 157033
+"sha": "47ca8c0e2fca2081e7c8392ef6f647de510295dc2d37563554969b1a7a33700d",
+"size": 157035
 }
 }
 }
