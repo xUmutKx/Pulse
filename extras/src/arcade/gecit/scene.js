@@ -9,7 +9,7 @@ function stripBg(W,H,ph,day){return kept('strip'+W+'x'+H+ph+(day>6?day>20?2:1:0)
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)p.tone(x,y,sky,clamp(y/g*.85+(fbm(x*.03,y*.09,ph)-.5)*.5,0,.99),.9);if(nt)for(let i=0;i<W/6;i++)p.set(h2(i,1)*W,h2(i,2)*g*.55,num('#8fa3aa'));
   if(!nt&&ph!==1)p.ell(W*.8,g*.5,5,5,num(ph?'#e0a866':'#d8c090'));
   const far=[['#46555d','#586970','#6c7c80'],['#3a3a44','#51474b','#6e5a55'],['#141c24','#1b2630','#26333d']][dk],mid=[['#27333a','#38474d','#4d5d61'],['#241f27','#392d30','#54403c'],['#0c1218','#131b22','#1c2830']][dk];
-  mountains(p,W,H,g-2,3,H*.86,.022,far,{snow:snowR});mountains(p,W,H,g+2,8,H*.44,.04,mid,{snow:snowR.slice(0,3),off:90});
+  const A=Math.min(H,W*1.25),q=H>120?A>240?.3:.5:1;if(q<1)mountains(p,W,H,g-2,14,A*1.02,.022*q*1.25,far,{snow:snowR,off:40});mountains(p,W,H,g-2,3,A*(q<1?.7:.86),.022*q,q<1?mid:far,{snow:snowR});mountains(p,W,H,g+2,8,A*(q<1?.3:.44),.04*q,mid,{snow:snowR.slice(0,3),off:90});
   for(let i=0;i<W/9;i++){const x=h2(i,7)*W|0;if(Math.abs(x-gx)>34)TREE(p,x,g+1,5+h2(i,8)*7|0,num(mid[0]),nt?0:snowR[2])}
   for(let y=g;y<H;y++)for(let x=0;x<W;x++)p.tone(x,y,snowR,clamp(.62-(y-g)*.045+(vn(x*.1,y*.5,4)-.5)*.6,0,.99),.7);
   // the trodden road
