@@ -2,33 +2,33 @@
 /* gear: kind, shape, price, what it does, what it costs to learn (cogs), name, note */
 const GEAR={
  eng1:{k:'eng',s:SHP.b,p:60,v:7,n:['Kettle engine','Çaydanlık motor'],d:['It came with the boat. So did the noise.','Tekneyle geldi. Gürültüsü de.']},
- eng2:{k:'eng',s:SHP.f,p:320,v:10.5,n:['Twin-pot engine','İki silindirli motor'],d:['Pulls evenly and drinks little.','Düzgün çeker, az içer.']},
- eng3:{k:'eng',s:SHP.h,p:900,v:14,c:3,n:['Harbour diesel','Liman dizeli'],d:['Out of a tug that has no more use for it.','Artık ona ihtiyacı olmayan bir römorkörden.']},
- eng4:{k:'eng',s:SHP.f,p:1700,v:15.5,c:6,n:['Compact turbine','Küçük türbin'],d:['Small, bad-tempered, quick.','Küçük, huysuz, hızlı.']},
- eng5:{k:'eng',s:SHP.n,p:3000,v:21,c:9,n:['Bellows engine','Körük motoru'],d:['Agop’s work. It breathes in when you let go.','Agop’un işi. Elini çekince içine nefes çeker.']},
+ eng2:{k:'eng',s:SHP.f,p:400,v:10.5,n:['Twin-pot engine','İki silindirli motor'],d:['Pulls evenly and drinks little.','Düzgün çeker, az içer.']},
+ eng3:{k:'eng',s:SHP.h,p:1120,v:14,c:5,n:['Harbour diesel','Liman dizeli'],d:['Out of a tug that has no more use for it.','Artık ona ihtiyacı olmayan bir römorkörden.']},
+ eng4:{k:'eng',s:SHP.f,p:2120,v:15.5,c:9,n:['Compact turbine','Küçük türbin'],d:['Small, bad-tempered, quick.','Küçük, huysuz, hızlı.']},
+ eng5:{k:'eng',s:SHP.n,p:3750,v:21,c:14,n:['Bellows engine','Körük motoru'],d:['Agop’s work. It breathes in when you let go.','Agop’un işi. Elini çekince içine nefes çeker.']},
  rod1:{k:'rod',s:SHP.b,p:40,h:{shore:1,open:.65},n:['Willow rod','Söğüt olta'],d:['Bends before it breaks.','Kırılmadan önce eğilir.']},
  rod2:{k:'rod',s:SHP.c,p:190,h:{open:1.15,shore:1.1},n:['Long line','Uzun olta'],d:['For what swims past and does not stop.','Durmadan geçip gidenler için.']},
- rod3:{k:'rod',s:SHP.d,p:340,h:{deep:1,open:.9},n:['Deep reel','Derin makara'],d:['Two hundred fathoms of patience.','İki yüz kulaç sabır.']},
+ rod3:{k:'rod',s:SHP.d,p:420,h:{deep:1,open:.9},n:['Deep reel','Derin makara'],d:['Two hundred fathoms of patience.','İki yüz kulaç sabır.']},
  rod4:{k:'rod',s:SHP.c,p:240,h:{fen:1.1,shore:1.2},n:['Reed pole','Saz kamışı'],d:['Slips between stems.','Sapların arasından süzülür.']},
- rod5:{k:'rod',s:SHP.c,p:520,c:2,h:{vent:1.1,shore:1.2},n:['Ash line','Kül oltası'],d:['Wire and glass. It does not burn.','Tel ve cam. Yanmaz.']},
- rod6:{k:'rod',s:SHP.b,p:560,c:2,h:{ice:1.1},n:['Ice line','Buz oltası'],d:['Short, stiff, kept dry.','Kısa, sert, kuru tutulur.']},
- rod7:{k:'rod',s:SHP.h,p:1500,c:5,h:{abyss:1,deep:1.4},n:['Abyss winder','Uçurum çıkrığı'],d:['When it stops, there is still line.','Durduğunda hâlâ misina vardır.']},
- rod8:{k:'rod',s:SHP.f,p:1300,c:4,h:{shore:1.6,open:1.6,deep:1.3,fen:1.2},n:['Twin rig','Çift takım'],d:['Two hooks, one hope.','İki iğne, bir umut.']},
+ rod5:{k:'rod',s:SHP.c,p:650,c:3,h:{vent:1.1,shore:1.2},n:['Ash line','Kül oltası'],d:['Wire and glass. It does not burn.','Tel ve cam. Yanmaz.']},
+ rod6:{k:'rod',s:SHP.b,p:700,c:3,h:{ice:1.1},n:['Ice line','Buz oltası'],d:['Short, stiff, kept dry.','Kısa, sert, kuru tutulur.']},
+ rod7:{k:'rod',s:SHP.h,p:1880,c:8,h:{abyss:1,deep:1.4},n:['Abyss winder','Uçurum çıkrığı'],d:['When it stops, there is still line.','Durduğunda hâlâ misina vardır.']},
+ rod8:{k:'rod',s:SHP.f,p:1620,c:7,h:{shore:1.6,open:1.6,deep:1.3,fen:1.2},n:['Twin rig','Çift takım'],d:['Two hooks, one hope.','İki iğne, bir umut.']},
  lamp1:{k:'lamp',s:SHP.a,p:30,r:46,g:1,n:['Bow lamp','Baş lambası'],d:['Shows you the water. Shows the water you.','Sana suyu gösterir. Suya da seni.']},
  lamp2:{k:'lamp',s:SHP.b,p:260,r:64,g:1.7,n:['Mirror lamp','Aynalı lamba'],d:['Twice the reach, twice the company.','İki kat uzağa, iki kat ziyaretçi.']},
- lamp3:{k:'lamp',s:SHP.f,p:1000,c:4,r:90,g:2.6,n:['Lighthouse lens','Fener merceği'],d:['Nevzat’s spare. Heavy, and holy.','Nevzat’ın yedeği. Ağır ve kutsal.']},
- lamp4:{k:'lamp',s:SHP.b,p:1200,c:5,r:72,g:2,cold:1,n:['Cold lamp','Soğuk lamba'],d:['A blue light that the hunters do not care for.','Avcıların umursamadığı mavi bir ışık.']},
+ lamp3:{k:'lamp',s:SHP.f,p:1250,c:7,r:90,g:2.6,n:['Lighthouse lens','Fener merceği'],d:['Nevzat’s spare. Heavy, and holy.','Nevzat’ın yedeği. Ağır ve kutsal.']},
+ lamp4:{k:'lamp',s:SHP.b,p:1500,c:8,r:72,g:2,cold:1,n:['Cold lamp','Soğuk lamba'],d:['A blue light that the hunters do not care for.','Avcıların umursamadığı mavi bir ışık.']},
  net1:{k:'net',s:SHP.c,p:210,v:.55,h:['shore','open'],n:['Hand trawl','El trolü'],d:['Works while you steer.','Sen dümendeyken çalışır.']},
- net2:{k:'net',s:SHP.h,p:880,c:3,v:1,h:['shore','open','deep','fen'],n:['Otter trawl','Kapılı trol'],d:['Takes everything, asks nothing.','Her şeyi alır, hiçbir şey sormaz.']},
- net3:{k:'net',s:SHP.f,p:1600,c:6,v:1,h:['shore','open','deep','fen','vent','ice'],n:['Salt-silk trawl','Tuz ipeği trol'],d:['Woven in Reedham by people who were asleep.','Sazköy’de uyuyan insanlarca dokundu.']},
+ net2:{k:'net',s:SHP.h,p:1100,c:5,v:1,h:['shore','open','deep','fen'],n:['Otter trawl','Kapılı trol'],d:['Takes everything, asks nothing.','Her şeyi alır, hiçbir şey sormaz.']},
+ net3:{k:'net',s:SHP.f,p:2000,c:9,v:1,h:['shore','open','deep','fen','vent','ice'],n:['Salt-silk trawl','Tuz ipeği trol'],d:['Woven in Reedham by people who were asleep.','Sazköy’de uyuyan insanlarca dokundu.']},
  winch1:{k:'winch',s:SHP.a,p:50,v:1,n:['Hand winch','El vinci'],d:['Brings up what others have finished with.','Başkalarının işi bitenleri yukarı çeker.']},
- winch2:{k:'winch',s:SHP.b,p:640,c:3,v:1.6,n:['Geared winch','Dişli vinç'],d:['One more piece out of every wreck.','Her batıktan bir parça fazla.']},
- ice1:{k:'ice',s:SHP.b,p:300,c:1,n:['Ice chest','Buz sandığı'],d:['The catch keeps three times as long.','Av üç kat uzun dayanır.']},
- plate1:{k:'plate',s:SHP.b,p:420,c:2,v:.35,n:['Bow plate','Baş zırhı'],d:['One blow in three is only a sound.','Üç darbeden biri yalnız bir ses olur.']},
- heat1:{k:'heat',s:SHP.a,p:260,c:1,n:['Deck stove','Güverte sobası'],d:['Keeps ice off the ropes.','Halatları buzdan korur.']},
- cut1:{k:'cut',s:SHP.a,p:180,c:1,n:['Weed knife','Ot bıçağı'],d:['Sits before the screw and is never clean.','Pervanenin önünde durur, hiç temiz olmaz.']},
- ear1:{k:'ear',s:SHP.a,p:380,c:2,n:['Echo ear','Yankı kulağı'],d:['Hears shoals. Now and then it hears more.','Sürüleri duyar. Arada başka şeyler de.']},
- horn1:{k:'horn',s:SHP.a,p:460,c:3,n:['Fog horn','Sis düdüğü'],d:['One long note. Some things dislike it.','Uzun tek bir ses. Bazı şeyler hoşlanmaz.']}};
+ winch2:{k:'winch',s:SHP.b,p:800,c:5,v:1.6,n:['Geared winch','Dişli vinç'],d:['One more piece out of every wreck.','Her batıktan bir parça fazla.']},
+ ice1:{k:'ice',s:SHP.b,p:380,c:2,n:['Ice chest','Buz sandığı'],d:['The catch keeps three times as long.','Av üç kat uzun dayanır.']},
+ plate1:{k:'plate',s:SHP.b,p:520,c:3,v:.35,n:['Bow plate','Baş zırhı'],d:['One blow in three is only a sound.','Üç darbeden biri yalnız bir ses olur.']},
+ heat1:{k:'heat',s:SHP.a,p:260,c:2,n:['Deck stove','Güverte sobası'],d:['Keeps ice off the ropes.','Halatları buzdan korur.']},
+ cut1:{k:'cut',s:SHP.a,p:180,c:2,n:['Weed knife','Ot bıçağı'],d:['Sits before the screw and is never clean.','Pervanenin önünde durur, hiç temiz olmaz.']},
+ ear1:{k:'ear',s:SHP.a,p:480,c:3,n:['Echo ear','Yankı kulağı'],d:['Hears shoals. Now and then it hears more.','Sürüleri duyar. Arada başka şeyler de.']},
+ horn1:{k:'horn',s:SHP.a,p:580,c:5,n:['Fog horn','Sis düdüğü'],d:['One long note. Some things dislike it.','Uzun tek bir ses. Bazı şeyler hoşlanmaz.']}};
 const SOLD={kandil:['eng2','eng3','rod2','rod3','rod8','lamp2','lamp3','net1','net2','winch2','ice1','plate1','horn1'],saz:['rod4','eng2','cut1','net1','net3','ear1','ice1','lamp2'],tas:['rod3','rod2','eng3','plate1','winch2','lamp2','ear1'],koruk:['rod5','eng4','eng5','plate1','winch2','lamp4','horn1'],akdip:['rod6','rod7','heat1','lamp4','eng4','ice1','net3']};
 const LEARN=Object.keys(GEAR).filter(k=>GEAR[k].c);
 /* everything else that takes room */
@@ -71,9 +71,9 @@ const DEF=id=>FI[id]?{k:'f',s:FI[id].s,p:FI[id].p,n:FI[id].n,d:FI[id].d}:GEAR[id
 /* the hold, seen from above: the bow is up */
 const HULLS=[
  {n:['Swallow','Kırlangıç'],g:['..xx..','.xxxx.','xxxxxx','xxxxxx','xxxxxx','xxxxxx','.xxxx.'],hp:3},
- {n:['Swallow, lengthened','Uzatılmış Kırlangıç'],g:['..xxx..','.xxxxx.','xxxxxxx','xxxxxxx','xxxxxxx','xxxxxxx','xxxxxxx','.xxxxx.'],hp:4,p:380,m:{plank:4,iron:2}},
- {n:['Swallow, broad','Geniş Kırlangıç'],g:['...xx...','..xxxx..','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','.xxxxxx.'],hp:5,p:1200,m:{plank:6,iron:4,cloth:2}},
- {n:['Swallow of the deep','Derinin Kırlangıç’ı'],g:['...xxx...','..xxxxx..','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','.xxxxxxx.'],hp:6,p:3000,m:{iron:7,cloth:3,brass:3}}];
+ {n:['Swallow, lengthened','Uzatılmış Kırlangıç'],g:['..xxx..','.xxxxx.','xxxxxxx','xxxxxxx','xxxxxxx','xxxxxxx','xxxxxxx','.xxxxx.'],hp:4,p:450,m:{plank:4,iron:2}},
+ {n:['Swallow, broad','Geniş Kırlangıç'],g:['...xx...','..xxxx..','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','xxxxxxxx','.xxxxxx.'],hp:5,p:1600,m:{plank:6,iron:4,cloth:2}},
+ {n:['Swallow of the deep','Derinin Kırlangıç’ı'],g:['...xxx...','..xxxxx..','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','xxxxxxxxx','.xxxxxxx.'],hp:6,p:3900,m:{iron:7,cloth:3,brass:3}}];
 const COLORS=[['Rust red','Pas kırmızısı'],['Teal','Çamurcun'],['Moss','Yosun'],['Ink','Mürekkep'],['Ochre','Aşı sarısı'],['Plum','Erik']];
 const POWERS=[
  {id:'gust',n:['Breath','Nefes'],d:['The boat runs three times as fast for eight seconds.','Tekne sekiz saniye üç kat hızlı koşar.'],c:['A fish in the hold rots.','Ambardaki bir balık çürür.'],cd:30},
