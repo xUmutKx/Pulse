@@ -36,6 +36,7 @@ import com.umutk.pulse.T
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,16 +48,17 @@ import java.net.URL
 
 /**
  * When the trains leave a station: İstanbul's metros, trams, funiculars and cable cars from Metro İstanbul's own timetable (İBB Açık Veri, no key),
- * Marmaray from [MarmarayTimes], and a line neither of them knows (M11) from the agencies' timetables behind the stop cards.
+ * Marmaray from [MarmarayTimes]. Where that service does not answer: the departures of the ends of each line as seferleri.net lists them (working days,
+ * Saturday, Sunday), carried on to the station by the way there; M11 from its first and last trains and its interval.
  */
 internal object MetroTimes {
     private const val BASE = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2"
     /** A station of one line as the timetable knows it. */
     class St(val id: Int, val lineId: Int, val line: String, val name: String, val lat: Double, val lon: Double)
-    /** One way from a station: where to, and its trains (minutes of the service day, past midnight over 1440). */
-    class Way(val id: Int, val toward: String, val trains: List<MarmarayTimes.Train>)
-    /** A line at the chosen place. [st] null: Marmaray, its station is [mar]; [soon]: from the stop cards. */
-    class Here(val ref: String, val kind: String, val colour: Color, val st: St?, val mar: Int = -1, val soon: MLine? = null)
+    /** One way from a station: where to, and its trains (minutes of the service day, past midnight over 1440). [about]: worked out from the end of the line. */
+    class Way(val id: Int, val toward: String, val trains: List<MarmarayTimes.Train>, val about: Boolean = false)
+    /** A line at the chosen place, on the map at [name]; Marmaray's station is [mar]. */
+    class Here(val ref: String, val kind: String, val colour: Color, val name: String, val lat: Double, val lon: Double, val mar: Int = -1)
 
     // ---------------------------------------------------------------- the service
     private val gate = Mutex()
@@ -108,27 +110,56 @@ internal object MetroTimes {
             f.writeText(got.joinToString("\n") { w -> w.id.toString() + "|" + w.toward.replace('|', ' ') + "|" + w.trains.joinToString(",") { it.at.toString() } }) } } }
         return got }
 
+    // ---------------------------------------------------------------- the second source: what leaves the ends of the lines
+    /** Departures from one end of a line: [days] working days, Saturday, Sunday. */
+    class End(val from: String, val to: String, val days: List<List<Int>>)
+    private val TABLE = Regex("<h3 class=\"saat-bas\">(.*?)<small>(.*?)</small>.*?<table[^>]*>(.*?)</table>", RegexOption.DOT_MATCHES_ALL); private val DAY = Regex("data-gun=\"(\\w)\""); private val ROW = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL); private val CELL = Regex("<td[^>]*>(.*?)</td>", RegexOption.DOT_MATCHES_ALL); private val HM = Regex("\\d\\d:\\d\\d")
+    /** The tables of a line's page. */
+    fun ends(page: String): List<End> = TABLE.findAll(page).mapNotNull { m -> val at = DAY.findAll(m.groupValues[3]).map { it.groupValues[1] }.toList(); val got = List(3) { ArrayList<String>() }
+        for (w in ROW.findAll(m.groupValues[3])) CELL.findAll(w.groupValues[1]).forEachIndexed { i, q -> val k = "ICP".indexOf(at.getOrNull(i) ?: "-"); if (k >= 0) HM.findAll(q.groupValues[1]).forEach { got[k] += it.value } }
+        val from = m.groupValues[1].replace("KALKIŞ", "").trim(); val to = m.groupValues[2].replace("→", "").replace("&rarr;", "").trim()
+        if (from.isEmpty() || to.isEmpty() || got.all { it.isEmpty() }) null else End(from, to, got.map { times(it) }) }.toList()
+    private val pages = java.util.concurrent.ConcurrentHashMap<String, List<End>>()
+    private suspend fun table(c: Context, ref: String): List<End> { val r = ref.uppercase(java.util.Locale.ROOT).let { if (it == "M1") "M1A" else it }; if (!Regex("M\\d+[AB]?|T\\d+").matches(r)) return emptyList(); pages[r]?.let { return it }
+        return withContext(Dispatchers.IO) { val f = File(c.filesDir, "rail/ends-$r.txt")
+            val old = runCatching { f.readLines().map { val p = it.split('|'); End(p[0], p[1], p.subList(2, 5).map { d -> d.split(',').filter { t -> t.isNotEmpty() }.map { t -> t.toInt() } }) } }.getOrDefault(emptyList())
+            if (old.isNotEmpty() && System.currentTimeMillis() - f.lastModified() < 7 * 86_400_000L) { pages[r] = old; return@withContext old }
+            val now = runCatching { val con = URL(if (r[0] == 'T') "https://tramvay.seferleri.net/istanbul/${r.lowercase(java.util.Locale.ROOT)}" else "https://metro.seferleri.net/${r.lowercase(java.util.Locale.ROOT)}").openConnection() as HttpURLConnection
+                try { con.connectTimeout = 10_000; con.readTimeout = 20_000; con.setRequestProperty("User-Agent", "Pulse-Maps/1.0 (Android)"); if (con.responseCode == 200) ends(con.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }) else emptyList() } finally { con.disconnect() } }.getOrDefault(emptyList())
+            if (now.isNotEmpty()) { runCatching { f.parentFile?.mkdirs(); f.writeText(now.joinToString("\n") { e -> e.from.replace('|', ' ') + "|" + e.to.replace('|', ' ') + "|" + e.days.joinToString("|") { it.joinToString(",") } }) }; pages[r] = now; now } else old } }
+    /** Working day 0, Saturday 1, Sunday 2: of the service day, and of the one after it. */
+    private fun dayOf(next: Int): Int { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Istanbul")); c.add(java.util.Calendar.HOUR_OF_DAY, -4 + 24 * next); return when (c.get(java.util.Calendar.DAY_OF_WEEK)) { java.util.Calendar.SATURDAY -> 1; java.util.Calendar.SUNDAY -> 2; else -> 0 } }
+    /** The trains at a station by when they leave the end of the line, today's and tomorrow's. */
+    private suspend fun plan(c: Context, h: Here): List<Way> {
+        fun way(i: Int, d: Tekulas.TDir, start: Int, today: List<Int>, tomorrow: List<Int>): Way? { val k = at(d, h.lat, h.lon); if (k == d.stops.lastIndex || Tekulas.m(h.lat, h.lon, d.stops[k].lat, d.stops[k].lon) > 500) return null
+            val off = if (k >= start) ride(h, d, start, k) else -ride(h, d, k, start); return Way(i, d.stops.last().name, (today.map { it + off } + tomorrow.map { it + off + 1440 }).map { MarmarayTimes.Train(it, null) }, true) }
+        if (h.ref.equals("M11", true)) { val l = lineOf("M11") ?: return emptyList()
+            // its first and last trains at the airport, a quarter of an hour apart (marmaray.istanbul)
+            return l.dirs.distinctBy { key(it.stops.last().name) }.mapIndexedNotNull { i, d -> val s = d.stops.indices.firstOrNull { key(d.stops[it].name).startsWith("istanbulhavaliman") } ?: return@mapIndexedNotNull null
+                val t = if (key(d.stops.last().name).startsWith("gayrettepe")) (370..1461 step 15).toList() else (374..1469 step 15).toList(); way(i, d, s, t, t) } }
+        // the funicular of Taksim runs every five minutes from six to midnight, by its operator's page
+        if (h.ref.equals("F1", true)) { val l = lineOf("F1") ?: return emptyList(); val t = (360..1440 step 5).toList(); return l.dirs.distinctBy { key(it.stops.last().name) }.mapIndexedNotNull { i, d -> way(i, d, 0, t, t) } }
+        return table(c, h.ref).mapIndexedNotNull { i, e -> val d = track(h, e.to) ?: return@mapIndexedNotNull null; val f = key(e.from)
+            val s = d.stops.indices.firstOrNull { val q = key(d.stops[it].name); q.isNotEmpty() && f.isNotEmpty() && (q.startsWith(f) || f.startsWith(q)) } ?: 0
+            way(i, d, s, e.days[dayOf(0)], e.days[dayOf(1)]) } }
+
     // ---------------------------------------------------------------- which lines stop here
-    private val RAIL = setOf("subway", "tram", "funicular", "light_rail", "marmaray", "train", "monorail")
+    private val RAIL = setOf("subway", "tram", "funicular", "light_rail", "marmaray")
     private fun colour(s: String, kind: String) = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrNull() ?: transitColor(kind)
     private fun key(s: String) = TrAddress.fold(s).replace(Regex("\\b(metro|tramvay|marmaray|istasyonu|istasyon|duragi|durak|station)\\b"), "").replace(" ", "")
     /** The map's own line of that name; the timetable's M1A may be the map's M1. */
     private fun lineOf(ref: String): IstRail.RLine? { val l = IstRail.lines().filter { it.kind in RAIL }; return l.firstOrNull { it.ref.equals(ref, true) } ?: l.firstOrNull { ref.trimEnd('A', 'B').equals(it.ref, true) } }
+    private fun same(a: String, b: String): Boolean { val x = key(a); val y = key(b); return x.isNotEmpty() && y.isNotEmpty() && (x.startsWith(y) || y.startsWith(x)) }
     /** The lines at a place, or none when it is no station: the station itself was tapped, or a place bearing its name. */
-    private suspend fun here(c: Context, p: Place): List<Here> {
+    private fun here(p: Place): List<Here> {
         if (!IstRail.inArea(p.lat, p.lon)) return emptyList(); val out = ArrayList<Here>()
-        val on = IstRail.stationNear(p.lat, p.lon, 260.0)?.takeIf { s -> val a = key(s.name); val b = key(p.name); Tekulas.m(p.lat, p.lon, s.lat, s.lon) < 25 || a.isNotEmpty() && b.isNotEmpty() && (a.startsWith(b) || b.startsWith(a)) }
-        val mar = MarmarayTimes.of(p); val rails = on?.lines.orEmpty().filter { it.kind in RAIL }
-        if (on == null && mar < 0) return emptyList()
-        if (on != null) { val all = stations(c); val a = key(on.name)
-            val near = all.map { it to Tekulas.m(on.lat, on.lon, it.lat, it.lon) }.filter { (s, d) -> val b = key(s.name); d < 160 || d < 450 && b.isNotEmpty() && a.isNotEmpty() && (a.startsWith(b) || b.startsWith(a)) }
-                .sortedBy { it.second }.map { it.first }.distinctBy { it.lineId }
-            for (s in near) { val l = lineOf(s.line); val kind = l?.kind ?: when (s.line.firstOrNull()) { 'T' -> if (s.line.startsWith("TF")) "funicular" else "tram"; 'F' -> "funicular"; else -> "subway" }; out += Here(s.line, kind, colour(l?.color.orEmpty(), kind), s) } }
-        if (mar >= 0) out += Here("Marmaray", "marmaray", colour(IstRail.MARMARAY_COLOR, "marmaray"), null, mar)
-        // a line of the map that no timetable above knows: the agencies' own, as the stop cards read them
-        for (l in rails) if (l.kind != "marmaray" && out.none { it.ref.equals(l.ref, true) || it.ref.trimEnd('A', 'B').equals(l.ref, true) || l.ref.trimEnd('A', 'B').equals(it.ref, true) })
-            out += Here(l.ref.ifBlank { l.label }, l.kind, colour(l.color, l.kind), null, -1, MLine("", l.id, l.ref, l.name, l.kind, l.color))
-        return out.sortedBy { if (it.soon != null) 1 else 0 } }
+        val on = IstRail.stationNear(p.lat, p.lon, 260.0)?.takeIf { s -> Tekulas.m(p.lat, p.lon, s.lat, s.lon) < 25 || same(s.name, p.name) }; val mar = MarmarayTimes.of(p)
+        for (l in on?.lines.orEmpty()) if (on != null && l.kind in RAIL && l.kind != "marmaray" && l.ref.isNotBlank() && !l.ref.equals("B1", true) && out.none { it.ref.equals(l.ref, true) }) out += Here(l.ref, l.kind, colour(l.color, l.kind), on.name, on.lat, on.lon)
+        if (mar >= 0) out += Here("Marmaray", "marmaray", colour(IstRail.MARMARAY_COLOR, "marmaray"), p.name, p.lat, p.lon, mar)
+        return out }
+    /** The timetable's own station for a line here. */
+    private suspend fun station(c: Context, h: Here): St? = stations(c).filter { it.line.equals(h.ref, true) || it.line.trimEnd('A', 'B').equals(h.ref, true) }.map { it to Tekulas.m(h.lat, h.lon, it.lat, it.lon) }
+        .filter { (s, d) -> d < 160 || d < 450 && same(s.name, h.name) }.minByOrNull { it.second }?.first
 
     /** The stops of a line in the order a train to [toward] meets them. */
     private fun track(h: Here, toward: String): Tekulas.TDir? { val l = (if (h.kind == "marmaray") IstRail.lines().firstOrNull { it.kind == "marmaray" } else lineOf(h.ref)) ?: return null; val t = key(toward)
@@ -156,7 +187,7 @@ internal object MetroTimes {
     /** A station's trains: its lines above, the one before and the next ones, and the way they go at the foot. Nothing for any other place. */
     @Composable
     fun Card(p: Place, ink: Color, me: Pair<Double, Double>?) { val c = LocalContext.current; var lines by remember(p) { mutableStateOf<List<Here>>(emptyList()) }; var pick by remember(p) { mutableIntStateOf(0) }
-        LaunchedEffect(p) { MarmarayTimes.refresh(c); lines = here(c, p) }
+        LaunchedEffect(p) { MarmarayTimes.refresh(c); lines = withContext(Dispatchers.Default) { here(p) } }
         LaunchedEffect(me) { if (me != null) moved(me) }
         val h = lines.getOrNull(pick) ?: lines.firstOrNull() ?: return
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -172,12 +203,12 @@ internal object MetroTimes {
         LaunchedEffect(p, h, again, now.minute / 1440, now.night) { gone = false
             if (h.mar >= 0) { fun two(east: Boolean) = Way(if (east) 1 else 0, if (east) "Gebze" else "Halkalı", (MarmarayTimes.day(h.mar, east, now.night) + MarmarayTimes.day(h.mar, east, now.nightNext).map { MarmarayTimes.Train(it.at + 1440, it.end) }))
                 ways = listOf(two(true), two(false)).filter { it.trains.isNotEmpty() }
-            } else if (h.st != null) { val w = ways(c, h.st); if (w == null) gone = true; else ways = w.map { x -> Way(x.id, x.toward, x.trains + x.trains.map { MarmarayTimes.Train(it.at + 1440, null) }) }
-            } else { val stop = MapStops.near(p.name, p.lat, p.lon, h.kind)
-                StopNet.follow(c, stop) { soon, _, done -> val base = System.currentTimeMillis() / 60_000L; val m = MarmarayTimes.now().minute
-                    val mine = soon.filter { it.line.short.equals(h.ref, true) }
-                    if (mine.isNotEmpty()) ways = mine.groupBy { it.toward }.entries.mapIndexed { i, e -> Way(i, e.key, e.value.map { MarmarayTimes.Train(m + (it.at / 60_000L - base).toInt(), null) }.distinctBy { it.at }.sortedBy { it.at }) }
-                    else if (done) gone = true } } }
+            } else { var exact = false
+                // both are asked at once: the ends of the line are mostly there first, the station's own times take their place
+                val quick = launch { val w = withContext(Dispatchers.Default) { plan(c, h) }; if (!exact && w.isNotEmpty()) ways = w }
+                val own = station(c, h)?.let { ways(c, it) }.orEmpty()
+                if (own.isNotEmpty()) { exact = true; val was = ways?.getOrNull(side)?.toward; ways = own.map { x -> Way(x.id, x.toward, x.trains + x.trains.map { MarmarayTimes.Train(it.at + 1440, null) }) }; if (was != null) side = own.indexOfFirst { same(it.toward, was) } }
+                quick.join(); if (ways.isNullOrEmpty()) gone = true } }
         val w = ways
         if (w.isNullOrEmpty()) { if (gone || w != null) Row(Modifier.fillMaxWidth().clickable { again++ }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("refresh", ink, 18.dp); Text(tr("No times now", "Saatler alınamadı"), color = soft, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp)) }
             else Text("…", color = soft, fontSize = 14.sp); return }
@@ -188,11 +219,11 @@ internal object MetroTimes {
         fun far(m: Int) = if (m < 60) tr("$m min", "$m dk") else tr("${m / 60} h ${m % 60} min", "${m / 60} sa ${m % 60} dk")
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (last != null) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(MarmarayTimes.hm(last.at), color = ink.copy(alpha = .45f), fontSize = 14.sp, modifier = Modifier.width(54.dp)); Text(last.end?.let { "→ $it" }.orEmpty(), color = ink.copy(alpha = .45f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text((if (way.about) "≈" else "") + MarmarayTimes.hm(last.at), color = ink.copy(alpha = .45f), fontSize = 14.sp, modifier = Modifier.width(64.dp)); Text(last.end?.let { "→ $it" }.orEmpty(), color = ink.copy(alpha = .45f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
                 Text(far(now.minute - last.at) + tr(" ago", " önce geçti"), color = ink.copy(alpha = .45f), fontSize = 13.sp) }
             next.forEachIndexed { i, x -> val m = x.at - now.minute; val lead = i == 0
                 Row(Modifier.fillMaxWidth().clickable { open = if (open == x.at) null else x.at }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(MarmarayTimes.hm(x.at), color = ink, fontSize = if (lead) 16.sp else 14.sp, fontWeight = if (lead) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.width(54.dp))
+                    Text((if (way.about) "≈" else "") + MarmarayTimes.hm(x.at), color = ink, fontSize = if (lead) 16.sp else 14.sp, fontWeight = if (lead) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.width(64.dp))
                     Text(x.end?.let { "→ $it" }.orEmpty(), color = soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(if (m <= 0) tr("now", "şimdi") else far(m), color = if (lead) h.colour else ink.copy(alpha = .8f), fontSize = if (lead) 15.sp else 13.sp, fontWeight = if (lead) FontWeight.Bold else FontWeight.Normal)
                     PIcon(if (open == x.at) "up" else "down", ink.copy(alpha = .4f), 12.dp, Modifier.padding(start = 8.dp)) }

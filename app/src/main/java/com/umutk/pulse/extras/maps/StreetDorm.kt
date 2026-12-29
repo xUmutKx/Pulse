@@ -14,6 +14,19 @@ internal object StreetDorm {
     val place by lazy { StreetPack.Place("", w("Students' hall", "Öğrenci yurdu"), w("", ""), 0.0, 0.0, 0f, emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), "", emptyList()) }
     private fun w(en: String, tr: String) = SWord(en, tr)
     fun fits(b: SBuilding): Boolean { if (b.pack != null || b.area < 260f) return false; if (b.tags["building"] == "dormitory" || b.tags["amenity"] == "student_accommodation") return true; val n = b.name.lowercase(java.util.Locale("tr")); return "kyk " in n || "öğrenci yurdu" in n || "kız yurdu" in n || "erkek yurdu" in n }
+    /** The sloping roof of light grey sheet over a plan of any shape: up from the eaves to a flat ridge, as far in as the narrowest wing lets it. False when the plan is too crooked for one. */
+    fun roof(b: SBuilding, m: SMesh): Boolean { val p = b.p; val n = p.size / 2; if (n !in 4..60) return false; var turn = 0f; for (i in 0 until n) { val j = (i + 1) % n; turn += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1] }; val inward = if (turn > 0f) 1f else -1f
+        /** The plan moved in by [d] (out, when it is below nothing); null when a side would vanish. */
+        fun moved(d: Float): FloatArray? { val o = FloatArray(n * 2)
+            for (i in 0 until n) { val a = (i + n - 1) % n; val c = (i + 1) % n; var ux = p[i * 2] - p[a * 2]; var uy = p[i * 2 + 1] - p[a * 2 + 1]; var vx = p[c * 2] - p[i * 2]; var vy = p[c * 2 + 1] - p[i * 2 + 1]; val lu = kotlin.math.hypot(ux, uy).coerceAtLeast(.01f); val lv = kotlin.math.hypot(vx, vy).coerceAtLeast(.01f); ux /= lu; uy /= lu; vx /= lv; vy /= lv
+                val nx = -(uy + vy) * inward; val ny = (ux + vx) * inward; val q = 1f + ux * vx + uy * vy; if (q < .25f) return null; o[i * 2] = p[i * 2] + nx / q * d; o[i * 2 + 1] = p[i * 2 + 1] + ny / q * d }
+            for (i in 0 until n) { val j = (i + 1) % n; if ((o[j * 2] - o[i * 2]) * (p[j * 2] - p[i * 2]) + (o[j * 2 + 1] - o[i * 2 + 1]) * (p[j * 2 + 1] - p[i * 2 + 1]) <= 0f) return null }; return o }
+        val eaves = moved(-.7f) ?: return false; var d = 6f; var top: FloatArray? = null; while (d > 1.4f && top == null) { top = moved(d); d -= .8f }; val t = top ?: return false; val z = b.height + .5f; val up = z + (d + 1.5f) * .3f; val c = 0xAEB9BF
+        for (i in 0 until n) { val a = if (inward > 0f) i else (i + 1) % n; val e = if (inward > 0f) (i + 1) % n else i; val l = kotlin.math.hypot(eaves[e * 2] - eaves[a * 2], eaves[e * 2 + 1] - eaves[a * 2 + 1])
+            m.quad(eaves[a * 2], eaves[a * 2 + 1], z, eaves[e * 2], eaves[e * 2 + 1], z, t[e * 2], t[e * 2 + 1], up, t[a * 2], t[a * 2 + 1], up, c, K.PANEL, 0f, 0f, l, d + 1.5f)
+            m.quad(eaves[a * 2], eaves[a * 2 + 1], z - .3f, eaves[e * 2], eaves[e * 2 + 1], z - .3f, eaves[e * 2], eaves[e * 2 + 1], z, eaves[a * 2], eaves[a * 2 + 1], z, 0xF2F2EE, K.PLASTER)
+            m.quad(eaves[e * 2], eaves[e * 2 + 1], z - .3f, eaves[a * 2], eaves[a * 2 + 1], z - .3f, p[a * 2], p[a * 2 + 1], z - .3f, p[e * 2], p[e * 2 + 1], z - .3f, 0xE9E8E3, K.PLASTER) }
+        m.fill(t, up, c, K.PANEL); return true }
     fun fits(d: SDoor) = d.kind == d.b.kind && fits(d.b)
     fun sort(b: SBuilding): Int { if ("Sadık Ahmet" in b.name) return 5; val v = mix(b.seed, 611) % 100; return when { v < 2 -> 1; v < 5 -> 2; v < 20 -> 3; v < 36 -> 4; v < 86 -> 5; else -> 6 } }
     fun of(b: SBuilding): StreetPack.House = kept.getOrPut(b.seed.toLong() shl 20 xor b.area.toLong() * 64 xor b.levels.toLong()) { if (kept.size > 16) kept.clear(); plan(b) }

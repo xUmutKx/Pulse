@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 internal object StreetModern {
     /**
      * [balcony]: 0 none, 1 running along the whole floor, 2 stacks in a frame, 3 at both ends, 4 deep ones with side walls and awnings, 5 to one side and the other by turns, 6 round ones.
-     * [pattern]: 0 none, 1 upright bands of colour, 2 a band at every floor, 3 a grid, 4 thin fins, 5 one great frame, 6 half of the front in another colour, 7 louvres beside the windows.
+     * [pattern]: 0 none, 1 upright bands of colour, 2 a band at every floor, 3 a grid, 4 thin fins, 5 one great frame, 6 half of the front in another colour, 7 louvres beside the windows, 8 panels of yellow and orange between the windows here and there (the state's halls).
      * [top]: 0 a parapet, 1 a set-back floor under a slab, 2 a crown of frames, 3 a tiled roof, 4 a pergola, 5 a lift house with the name's bar of light.
      */
     class Design(val name: String, val walls: IntArray, val accent: Int, val window: Int, val skin: Int, val panel: Int, val rail: Float, val balcony: Int, val pattern: Int, val top: Int, val cell: Float)
@@ -49,11 +49,9 @@ public|Faculty sand|DCCBA8,E4D6B8|7E5A40|1|0|3|n|0|3|0|3.1
 public|Hospital white|F0F2F0,E4EAEA|4A8A92|1|0|0|n|0|6|5|3.0
 public|Ministry stone|D6CCB8,CCC2AE|8A7A60|1|0|0|n|0|4|0|3.0
 public|Dormitory|E8DCC6,DCE2E4,E6CDB8|6A7A8A|1|0|0|b|3|2|0|3.0
-hall|Hall of the two shades|F4EAD2,F1E6CB|E9B94E|1|0|0|n|0|6|5|3.2
-hall|Hall of cream|F6F1E2,F2ECDA|EFC566|1|0|0|n|0|6|0|3.2
-hall|Hall with uprights|F5F3EC,EFEDE4|E7B24A|1|0|0|n|0|1|5|3.2
-hall|Hall of white and sand|F7F5EF,F3F0E6|EDBB4A|1|0|0|n|0|6|3|3.2
-hall|Hall of pale yellow|F5E7BE,F2E2B2|FBF8EE|1|0|0|n|0|1|0|3.2
+hall|Hall of the state|F6F5F1,F3F1EB|F0BC2E|0|0|0|n|0|8|0|3.0
+hall|Hall of the state, white|F8F8F5,F4F4F0|F2C235|0|0|0|n|0|8|0|3.0
+hall|Hall of the state, cream|F6F2E6,F3EEE0|EDB52A|0|0|0|n|0|8|0|2.9
 mid|Ten-storey cream|EDE2C8,E4D8BE,EFE9DA|A85E42|0|0|0|w|2|2|0|2.9
 mid|Ten-storey grey|D9DBDA,E4E2DC|5C6A72|1|0|0|w|4|1|0|2.9
 mid|Cooperative block|E6D3B4,D8E0DC,E9D4C8|8A6A52|0|0|0|b|1|2|0|3.0
@@ -200,6 +198,7 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
         if (d.window < 3 || fine > 0) for (q in 1 until n) { val half = max(.04, (cw - ww) / 2); box(a + q * cw - half, a + q * cw + half, 0.0, .1, gf, h, if (d.pattern == 1 && q % 2 == 0) t else c) }
         if (d.pattern == 6) box(a, a + min(cw * (n / 2), w * .5) * .12 + .2, 0.0, .12, gf, h, t); if (d.pattern == 2 || d.pattern == 3) for (f in 0..fl) box(a, w / 2, 0.0, .12, gf + f * fh - .12, gf + f * fh + .1, t)
         if (d.pattern == 3 || d.pattern == 4) for (q in 0..n) { val x = a + q * cw; box(max(a, x - .09), min(w / 2, x + .09), 0.0, if (d.pattern == 4) .3 else .13, gf, h, t) }
+        if (d.pattern == 8) for (q in 1 until n) for (f in 0 until fl) { val k = StreetShapes.mix(s + q * 13, f * 7 + 1) and 0xffff; if (k % 100 < 36) box(a + q * cw - cw * .22, a + q * cw + cw * .22, 0.0, .13, gf + f * fh, gf + (f + 1) * fh, if (k / 300 % 5 < 2) 0xE58A32 else t) }
         if (d.pattern == 5) { box(a, a + .35, 0.0, .5, gf, h, t); box(w / 2 - .35, w / 2, 0.0, .5, gf, h, t); box(a, w / 2, 0.0, .5, h - .3, h + .1, t) }
         if (d.balcony > 0 && fine >= 0) { val rail = when (d.rail) { K.GLASS -> 0xA9C2CC; K.RAIL -> 0x3A3E42; else -> c }
             for (f in 0 until fl) { val z = gf + f * fh; fun one(x0: Double, x1: Double) { if (x1 - x0 < .9) return; box(x0, x1, 0.0, 1.05, z - .14, z + .04, t); if (fine > 0) { box(x0, x1, .99, 1.05, z + .04, z + .98, rail); if (fine > 1) { box(x0, x0 + .06, 0.0, 1.0, z + .04, z + .98, rail); box(x1 - .06, x1, 0.0, 1.0, z + .04, z + .98, rail) } } else box(x0, x1, .8, 1.05, z + .04, z + .9, rail) }
@@ -224,6 +223,10 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
             4 -> for (q in 0..cells * 2) slab(m, max(0f, q * cw / 2 - .05f), min(l, q * cw / 2 + .05f), 0f, .34f, gf, h + .8f, acc, K.PANEL)
             5 -> if (l > 6f) { val a = l * (if (s % 2 == 0) .06f else .3f); val e = l * (if (s % 2 == 0) .7f else .94f); val z1 = min(h - .3f, gf + fh * max(2, fl - 1)); for (g in floatArrayOf(a, e)) slab(m, g - .2f, g + .2f, 0f, .55f, gf, z1, acc); slab(m, a - .2f, e + .2f, 0f, .55f, z1, z1 + .4f, acc); slab(m, a - .2f, e + .2f, 0f, .55f, gf - .1f, gf + .22f, acc) }
             6 -> slab(m, if (s % 2 == 0) 0f else l * .58f, if (s % 2 == 0) l * .42f else l, 0f, .035f, gf, gf + .01f, acc)
+            8 -> { val low = fl < 4; fun panel(a: Float, e: Float, z0: Float, z1: Float, c: Int) { m.wall(px(a, .06f), py(a, .06f), px(e, .06f), py(e, .06f), z0, z1, c, K.PLASTER, 0f, e - a, z0, z1) }; val r = StreetShapes.mix(s, (l * 10).toInt())
+                // the low house of the dining hall has narrow upright bands, the tall ones a patch here and there, more of them at the narrow ends
+                if (low) { for (q in 1 until cells) if ((q + r) % 3 == 0) panel(q * cw - .38f, q * cw + .38f, .5f, h - .1f, acc) }
+                else for (q in 1 until cells) { var f = 0; while (f < fl) { val k = StreetShapes.mix(r + q * 13, f * 7 + 1) and 0xffff; val tall = if (k / 100 % 3 == 0) 2 else 1; if (k % 100 < (if (l < 19f) 46 else 34)) { panel(q * cw - cw * .225f, q * cw + cw * .225f, gf + f * fh + .02f, min(h - .05f, gf + min(fl, f + tall) * fh - .02f), if (k / 300 % 5 < 2) 0xE58A32 else acc); f += tall } else f++ } } }
             7 -> if (fine) for (f in 0 until fl) for (q in 0 until cells) { val a = (q + (if ((q + f + s) % 3 == 0) .02f else .72f)) * cw; val z = gf + f * fh; for (i in 0 until 7) slab(x, a, a + cw * .26f, .02f, .09f, z + .5f + i * .28f, z + .68f + i * .28f, acc) } }
         if (!face || room < 1.1f || d.balcony == 0 || l < 4.5f) return
         val dp = min(room - .2f, if (d.balcony == 4) 1.7f else if (d.balcony == 1) 1.25f else 1.35f)
