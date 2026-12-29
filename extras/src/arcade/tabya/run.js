@@ -4,10 +4,10 @@ const D=typeof DATA!=='undefined'?DATA:require('./data.js'),R_=typeof R!=='undef
 const{T,X,Y,C,step,at,open,dist}=R_;
 const ri=(o,n)=>R_.rnd(o)*n|0,pick=(o,l)=>l[ri(o,l.length)],shuf=(o,l)=>{l=l.slice();for(let i=l.length-1;i>0;i--){const j=ri(o,i+1);[l[i],l[j]]=[l[j],l[i]]}return l};
 /* calm, steady, hard, merciless */
-const DIFF=[{n:['Calm','Sakin'],start:[2,2,3,3],rate:[1,1,1,2],cap:[4,4,5,5],el:[0,0,.1,.2],grid:7,mul:.5},
- {n:['Steady','Dengeli'],start:[2,3,3,3],rate:[1,1,2,2],cap:[4,5,5,6],el:[0,.06,.18,.3],grid:7,mul:1},
- {n:['Hard','Zor'],start:[3,3,3,4],rate:[1,2,2,2],cap:[5,5,6,6],el:[0,.15,.3,.5],grid:6,mul:1.5},
- {n:['Merciless','Amansız'],start:[3,3,4,4],rate:[2,2,2,3],cap:[5,6,7,7],el:[.1,.25,.5,.75],grid:5,mul:2}];
+const DIFF=[{n:['Calm','Sakin'],start:[2,2,2,3],rate:[1,1,1,1],cap:[3,4,4,5],el:[0,0,0,.1],grid:7,core:2,mul:.5},
+ {n:['Steady','Dengeli'],start:[2,3,3,3],rate:[1,1,2,2],cap:[4,5,5,6],el:[0,.06,.18,.3],grid:7,core:1,mul:1},
+ {n:['Hard','Zor'],start:[3,3,3,4],rate:[1,2,2,2],cap:[5,5,6,6],el:[0,.15,.3,.5],grid:6,core:1,mul:1.5},
+ {n:['Merciless','Amansız'],start:[3,3,3,4],rate:[2,2,2,3],cap:[5,6,6,7],el:[0,.2,.4,.6],grid:6,core:0,mul:2}];
 
 /* ---- a board ---- */
 /** sp: {seed, isl, lvl, diff, k: errand, bonus, env, boss, pool, fin} */
@@ -80,8 +80,7 @@ function island(run,id,lvl){const o={r:(run.seed^(id+1)*2654435761)>>>0},I=D.ISL
 /** o: {seed, diff, squad (index or list of three machines), pilots:[ids], carry} */
 function start(o){const run={v:1,seed:o.seed>>>0,r:(o.seed^0x5bd1e995)>>>0,diff:o.diff,sq:o.squad,mode:o.mode||'run',isl:[],done:[],cur:-1,grid:DIFF[o.diff].grid,gmax:7,stars:0,cores:0,team:[],bag:[],bench:[],ppl:0,kills:0,lost:0,wins:0,perfect:0,led:[],fallen:[],stat:{},phase:'world',fin:0,hist:[]};
  const ms=typeof o.squad==='number'?D.SQ[o.squad].m:o.squad;run.team=ms.map(seat);const first=o.carry?Object.assign({},o.carry):pilot(run,o.pilot||'mira');run.team[0].p=first;run.team[1].p=pilot(run);run.team[2].p=pilot(run);
- run.cores=coreGift(run);for(let i=0;i<4;i++)run.isl.push(null);return run}
-const coreGift=run=>run.cores;
+ run.cores=DIFF[o.diff].core;for(let i=0;i<4;i++)run.isl.push(null);return run}
 /** What a machine has wound up, and what is still free. Cores lie in one chest and may be moved between battles. */
 const need=(t,w)=>{const q=D.W[w.id],off=q.cls!=='P'&&q.cls!==D.M[t.m].cls&&!D.M[t.m].w.includes(w.id)?1:0;return q.cost+off};
 const used=run=>run.team.reduce((a,t)=>a+t.hpUp+t.mvUp+t.w.reduce((b,w)=>b+(w.on?need(t,w):0)+(w.a?D.W[w.id].a.c:0)+(w.b?D.W[w.id].b.c:0),0),0);

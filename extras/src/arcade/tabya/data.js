@@ -23,7 +23,7 @@ const W={
  /* 5 Frostwrights */
  icelance:{n:['Ice Kiln','Buz Kazanı'],cls:'S',k:'lob',cost:0,p:{d:0,ice:1,selfice:1,fx:'ice'},d:['Freezes the target and the one who throws.','Hedefi de atanı da dondurur.'],a:{c:2,n:['Thrower stays warm','Atan donmaz'],p:{selfice:0}},b:{c:2,n:['Pushes around the target','Hedefin çevresini iter'],p:{around:1}}},
  icepick:{n:['Ice Pick','Buz Kazması'],cls:'B',k:'melee',cost:0,p:{d:1,vice:4,push:1,fx:'fist'},d:['1 damage and a push. 5 damage to something frozen.','1 hasar ve itme. Donmuşa 5 hasar.'],a:{c:2,n:['+1 damage','+1 hasar'],p:{d:2}},b:{c:3,n:['Run-up','Koşarak'],p:{dash:1}}},
- plough:{n:['Snow Plough','Kar Küreği'],cls:'G',k:'charge',cost:0,p:{d:1,push:1},d:['Drives until it hits something, damages and pushes it.','Bir şeye çarpana dek sürer, hasar verir ve iter.'],a:{c:1,n:['+1 damage','+1 hasar'],p:{d:2}},b:{c:3,n:['+2 damage','+2 hasar'],p:{d:4}}},
+ plough:{n:['Snow Plough','Kar Küreği'],cls:'G',k:'charge',cost:0,p:{d:2,push:1},d:['Drives until it hits something, damages and pushes it.','Bir şeye çarpana dek sürer, hasar verir ve iter.'],a:{c:2,n:['+1 damage','+1 hasar'],p:{d:3}},b:{c:3,n:['+2 damage','+2 hasar'],p:{d:5}}},
  /* 6 Spark Guild */
  arcwhip:{n:['Arc Whip','Kıvılcım Kamçısı'],cls:'B',k:'arc',cost:0,p:{d:2},d:['Jumps from the target to everything that stands next to it, on and on.','Hedeften yanındakine, ondan ötekine atlar.'],a:{c:2,n:['Runs through houses, spares us','Evlerden geçer, bizi esirger'],p:{wire:1}},b:{c:3,n:['+1 damage','+1 hasar'],p:{d:3}}},
  kite:{n:['Storm Kite','Fırtına Uçurtması'],cls:'S',k:'any',cost:0,p:{d:1,uses:2,fx:'bolt'},d:['Lightning on any square. Twice a battle.','İstediğin kareye yıldırım. Savaşta iki kez.'],a:{c:1,n:['Once more','Bir kez daha'],p:{uses:3}},b:{c:3,n:['+2 damage','+2 hasar'],p:{d:3}}},
@@ -150,15 +150,15 @@ const O={
 };
 /* machines: three to a squad. col: iron, trim */
 const M={
- gate1:{n:['Lintel','Söve'],cls:'B',hp:3,mv:3,w:['ramfist']},gate2:{n:['Bolt','Sürgü'],cls:'G',hp:3,mv:3,w:['knocker']},gate3:{n:['Belfry','Çanlık'],cls:'S',hp:2,mv:3,w:['bellmortar']},
+ gate1:{n:['Lintel','Söve'],cls:'B',hp:4,mv:3,w:['ramfist']},gate2:{n:['Bolt','Sürgü'],cls:'G',hp:3,mv:3,w:['knocker']},gate3:{n:['Belfry','Çanlık'],cls:'S',hp:3,mv:3,w:['bellmortar']},
  smoke1:{n:['Censer','Buhurdan'],cls:'B',hp:2,mv:4,fl:1,w:['censer','sting']},smoke2:{n:['Bellows','Körük'],cls:'S',hp:2,mv:3,w:['bellows']},smoke3:{n:['Chimney','Baca'],cls:'G',hp:3,mv:3,w:['flue']},
  ferry1:{n:['Oarsman','Kürekçi'],cls:'B',hp:3,mv:3,w:['oar']},ferry2:{n:['Windlass','Bocurgat'],cls:'R',hp:2,mv:4,w:['winch']},ferry3:{n:['Eddy','Girdap'],cls:'S',hp:2,mv:3,w:['undertow']},
  fire1:{n:['Torchman','Meşaleci'],cls:'B',hp:3,mv:4,w:['torch','furnace']},fire2:{n:['Coal Cart','Kömür Arabası'],cls:'S',hp:3,mv:3,w:['coals']},fire3:{n:['Tongs','Maşa'],cls:'R',hp:2,mv:4,w:['poker']},
- ice1:{n:['Pickman','Kazmacı'],cls:'B',hp:3,mv:3,w:['icepick']},ice2:{n:['Kiln','Kazan'],cls:'S',hp:2,mv:3,w:['icelance']},ice3:{n:['Plough','Pulluk'],cls:'G',hp:4,mv:3,w:['plough']},
- arc1:{n:['Whipper','Kamçıcı'],cls:'B',hp:3,mv:3,w:['arcwhip']},arc2:{n:['Coil','Bobin'],cls:'G',hp:2,mv:3,w:['coil']},arc3:{n:['Weathercock','Rüzgârgülü'],cls:'R',hp:2,mv:4,fl:1,w:['vane','kite']},
+ ice1:{n:['Pickman','Kazmacı'],cls:'B',hp:3,mv:3,w:['icepick']},ice2:{n:['Kiln','Kazan'],cls:'S',hp:3,mv:3,w:['icelance']},ice3:{n:['Plough','Pulluk'],cls:'G',hp:4,mv:3,w:['plough']},
+ arc1:{n:['Whipper','Kamçıcı'],cls:'B',hp:3,mv:3,w:['arcwhip']},arc2:{n:['Coil','Bobin'],cls:'G',hp:3,mv:3,w:['coil']},arc3:{n:['Weathercock','Rüzgârgülü'],cls:'R',hp:2,mv:4,fl:1,w:['vane','kite']},
  wres1:{n:['Shoulder','Omuz'],cls:'B',hp:3,mv:4,ar:1,w:['overarm']},wres2:{n:['Spinner','Topaç'],cls:'R',hp:3,mv:4,w:['whirl']},wres3:{n:['Thresher','Harmancı'],cls:'S',hp:2,mv:3,w:['stonethrow']},
  glas1:{n:['Lens','Mercek'],cls:'G',hp:2,mv:3,w:['lens']},glas2:{n:['Mirrorman','Aynacı'],cls:'B',hp:3,mv:3,w:['mirror']},glas3:{n:['Cupola','Kubbe'],cls:'S',hp:2,mv:3,w:['dome']},
- tan1:{n:['Scraper','Kazıyıcı'],cls:'B',hp:3,mv:3,w:['flenser','hides']},tan2:{n:['Vitriol','Kezzap'],cls:'G',hp:2,mv:3,w:['vitriol']},tan3:{n:['Vat','Tekne'],cls:'S',hp:2,mv:3,w:['vat']},
+ tan1:{n:['Scraper','Kazıyıcı'],cls:'B',hp:3,mv:3,w:['flenser','hides']},tan2:{n:['Vitriol','Kezzap'],cls:'G',hp:3,mv:3,w:['vitriol']},tan3:{n:['Vat','Tekne'],cls:'S',hp:2,mv:3,w:['vat']},
  nom1:{n:['Porter','Hamal'],cls:'B',hp:3,mv:3,w:['porter']},nom2:{n:['Trader','Tüccar'],cls:'R',hp:2,mv:4,w:['trader']},nom3:{n:['Signpost','Tabela'],cls:'S',hp:2,mv:3,w:['signpost']}
 };
 const SQ=[
