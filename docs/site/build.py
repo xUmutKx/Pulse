@@ -155,6 +155,43 @@ write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.
 byid = {c['id']: c for c in cards}
 if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c[k] for k in ('id', 'u', 'v', 't', 'd', 'c', 'g')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
+# ---- every game as an app of its own: a manifest, an icon and a service worker with the list of the game's files (docs/site/app.js, sw.js)
+shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons')); shutil.copy(os.path.join(here, 'app.js'), os.path.join(site, 'app.js'))
+SW = read(here, 'sw.js'); sums = {}
+def mark(rel):
+    if rel not in sums: b = open(os.path.join(out, rel), 'rb').read(); sums[rel] = (hashlib.sha1(b).hexdigest()[:10], len(b))
+    return sums[rel]
+def refs(rel, folder):
+    """the files of the site a page or script names, as the page in <folder> sees them"""
+    t = read(out, rel); r = set()
+    for u in re.findall(r"""["'`(=]((?:\.\./)*[\w./-]+\.(?:js|css|bin|json|webp|png|jpg|jpeg|mp3|ogg|wav|woff2|glb|wasm|html))\b""", t):
+        for d in {folder, os.path.dirname(rel)}:
+            p = os.path.normpath(os.path.join(d, u))
+            if not p.startswith('..') and os.path.isfile(os.path.join(out, p)): r.add(p)
+    return r
+def app(folder, names, n, base=''):
+    d = os.path.join(out, folder); lang = lambda i: names[i] if len(names) > i else names[0]; todo = [os.path.join(os.path.relpath(q, out), f) for q, _, fs in os.walk(d) for f in fs]; seen_ = set()
+    up = '../' * (folder.strip('/').count('/') + 1); pic = f'_site/icons/{n}.png' if has('icons', n + '.png') else '_site/icon.png'; todo += [pic, '_site/app.js', '_site/icon.png']
+    while todo:
+        p = todo.pop()
+        if p in seen_ or p.endswith(('cover.jpg', 'icon-full.png')): continue
+        seen_.add(p)
+        if p.endswith(('.html', '.js', '.css')) and 'three.min' not in p: todo += refs(p, base or folder.strip('/'))
+    if n == 'voxel': seen_ |= {os.path.relpath(os.path.join(q, f), out) for q, _, fs in os.walk(M) for f in fs if 'voxel' in q or f.endswith('.png')}
+    idx = os.path.join(folder, 'index.html'); mb = sum(mark(p)[1] for p in seen_) / 1048576; mb = f'{mb:.1f}' if mb >= .1 else '0.1'
+    t = read(out, idx); to = '../../' if base else up; at = '../../' + folder if base else './'
+    tag = f'<script src="{to}_site/app.js" data-id="{n}" data-at="{at}" data-mb="{mb}" data-icon="{to}{pic}" data-name="{html.escape(json.dumps([lang(0), lang(1)], ensure_ascii=False))}"></script>'
+    # after shim.js, which draws the button and says the language
+    k = t.index('</script>', t.index('<script data-game=')) + 9; write(os.path.join(out, idx), t[:k] + tag + t[k:]); sums.pop(idx, None)
+    for i, f in ((0, 'app'), (1, 'app-tr')):
+        write(os.path.join(d, f + '.webmanifest'), json.dumps({'name': lang(i), 'short_name': lang(i)[:24], 'lang': ('en', 'tr')[i], 'start_url': './?app', 'scope': './', 'display': 'fullscreen', 'display_override': ['fullscreen', 'standalone'], 'orientation': 'any', 'background_color': '#0b0d14', 'theme_color': '#0b0d14', 'categories': ['games'],
+            'icons': [{'src': up + pic, 'sizes': '512x512' if 'icons/' in pic else '192x192', 'type': 'image/png', 'purpose': p} for p in ('any', 'maskable')]}, ensure_ascii=False)); seen_.add(os.path.join(folder, f + '.webmanifest'))
+    files = {os.path.relpath(p, folder): mark(os.path.normpath(p))[0] for p in sorted(seen_)}
+    write(os.path.join(d, 'sw.js'), SW.replace('/*ID*/', n).replace('/*VER*/', hashlib.sha1(json.dumps(files).encode()).hexdigest()[:10]).replace('/*LIST*/{}', json.dumps(files, separators=(',', ':'))))
+    return mb
+sizes = {}
+for c in cards: sizes[c['id']] = app(c['u'], c['t'], c['id'], '_site/engine' if c['u'].strip('/') not in found else '')
+for s, t, *_ in shelf: app(f'mini/{s}/', [t], s, '_site/engine')
 for d, _, fs in os.walk(out):
     if 'index.html' not in fs or d.startswith(os.path.join(out, 'mini')): continue
     t = read(d, 'index.html'); base = re.search(r'<base href="([^"]+)"', t); t = re.sub(r'(<script\b[^>]*>).*?</script>', r'\1', t, flags=re.S)

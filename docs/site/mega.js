@@ -1,7 +1,7 @@
 /* A built-in game on a page of its own (window.GAME): it starts by itself, and leaving it goes to the games' page. The list these games once lay in is not on the site. */
 (function(){
 var g=window.GAME,ROOT=new URL('../../',document.baseURI).href,U=/*URLS*/{},BIG=/*BIG*/[],on=false,t0=Date.now(),L=document.getElementById('pload');
-function away(){if(parent!==window){try{parent.postMessage({pulse:'close'},location.origin);return}catch(e){}}location.href=ROOT+'games/'}
+function away(){if(parent!==window){try{parent.postMessage({pulse:'close'},location.origin);return}catch(e){}}if(window.PulseApp&&PulseApp.alone)location.reload();else location.href=ROOT+'games/'}
 function gl(){try{var c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}}
 /* a game that cannot start says why, and does not simply jump back */
 function stop(a,b){on=false;if(!L.parentNode)document.body.appendChild(L);L.className='no';L.innerHTML='<p></p><button></button>';L.firstChild.textContent=tr(a,b);L.lastChild.textContent=tr('Back to the games','Oyunlara dön');L.lastChild.onclick=away}
