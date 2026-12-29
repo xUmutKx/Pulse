@@ -5,14 +5,15 @@ const T={},TL=[];
 const GRP={B:'shelf desk night night2 table2 tvin ctop',C:'kup kcab ksh',K:'kc',P:'kcab stove ksh kutop',F:'kup kcab ksh kc',R:'fridge',D:'desk ddrawer shelf',T:'shelf floor bed ctop trunk table2 cot desk sofa',V:'shelf table table2 tv dtop night ctop mantel win htop tvin desk',W:'ward drawer',S:'shoe door',H:'bcab bup bsink tub',L:'wall',X:'floor',E:'kdr kdr2',J:'bench tdrawer peg bench2',O:'table'};
 function A(id,en,tr,ok,snd,f,o={}){if(T[id])throw Error('twice '+id);const t={id,en,tr,ok:[...new Set(ok.split(' ').flatMap(q=>GRP[q]?GRP[q].split(' '):[q]))],snd,f,...o};T[id]=t;TL.push(id);return t}
 /* a thing as solids, drawn at its size; form: '' as it stands, 'hook' hung with its face forward, 'rod' hung sideways, 'wall' on a wall, 'lay' lying down where it is too low */
-function solids(t,form){const g=new R3.Pen(),f=(form==='lay'?t.lay:form&&(t.hook||t.wallf))||t.f;f(g);const k=t.k||1;if(k!==1)for(const p of g.p){p.o=p.o.map(v=>v*k);p.h=p.h.map(v=>v*k);for(const n of['r1','r2','wa','px'])if(p[n])p[n]*=k}return g.p}
+function solids(t,form){const g=new R3.Pen(),f=(form==='lay'?t.lay:form&&(t.hook||t.wallf))||t.f;f(g);const k=t.k||1;if(k!==1)for(const p of g.p){p.o=p.o.map(v=>v*k);p.h=p.h.map(v=>v*k);for(const n of['r1','r2','wa','px'])if(p[n])p[n]*=k}
+  const B=R3.bounds(g.p,0),cx=(B[0]+B[3])/2,cy=form&&form!=='lay'?0:(B[1]+B[4])/2;for(const p of g.p){p.o[0]-=cx;p.o[1]-=cy}return g.p}
 /* its size on the ground: [w,d,h] for a quarter turn, and how far it reaches below its foot */
 const SZ=new Map();function size(id,form,r=0){const k=id+(form||'')+(r&1);let v=SZ.get(k);if(!v){const t=T[id],B=R3.bounds(solids(t,form),0),w=2*Math.max(-B[0],B[3]),d=2*Math.max(-B[1],B[4]);v=(r&1)?[d,w,B[5],-B[1]]:[w,d,B[5],-B[1]];SZ.set(k,v)}return v}
 /* ---- shapes used often ---- */
 const book=(w,d,h,c,b,pt)=>g=>{g.b(-w/2,-d/2,0,w,d,h,c).b(-w/2+.4,-d/2+.6,.4,w-.8,d-.3,h-.2,'efe4c8/rv//1').b(-w/2,-d/2,0,.4,d,h+.1,c).b(w/2-.4,-d/2,0,.4,d,h+.1,c);if(b){g.b(-w/2-.1,-d/2-.1,h*.72,w+.2,d*.2,1.2,b);g.b(-w/2-.1,-d/2-.1,h*.2,w+.2,d*.2,.9,b)}g.b(w/2-.2,-d*.28,h*.45,.4,d*.56,h*.28,pt||b||'efe4c8')};
 /* books stand with the back to the front of the shelf: +y */
 const bk=(w,d,h,c,b,pt)=>g=>{g.b(-w/2,-d/2,0,w,d,h,c).b(-w/2+.5,-d/2-.2,.5,w-1,d*.5,h-.3,'efe4c8/rv//1');g.b(-w/2+.4,-d/2+.3,h-.2,w-.8,d-1,.35,'efe4c8/rv//1');if(b)g.b(-w/2,d/2-.2,h*.7,w,.4,1.4,b).b(-w/2,d/2-.2,h*.2,w,.4,1,b);g.b(w/2-.2,-d*.3,h*.42,.35,d*.6,h*.34,pt||b||'efe4c8')};
-const frame=(w,h,c,pic,pal,o={})=>g=>g.at(0,0,0,o.lean??-8,0,0,g=>{g.b(-w/2,-.7,0,w,1.4,h,c||'8a5a34').b(-w/2+1.2,.5,1.2,w-2.4,.5,h-2.4,'f4ecd8');if(pic)g.m(0,1.1,(h-pic.split('/').length)/2,pic,pal,{th:.5});if(!o.wall)g.at(0,-.6,0,18,0,0,g=>g.b(-1,-.6,0,2,.6,h*.7,c||'8a5a34'))});
+const frame=(w,h,c,pic,pal,o={})=>g=>g.at(0,0,0,o.lean??8,0,0,g=>{g.b(-w/2,-.7,0,w,1.4,h,c||'8a5a34').b(-w/2+1.2,.5,1.2,w-2.4,.5,h-2.4,'f4ecd8');if(pic)g.m(0,1.1,(h-pic.split('/').length)/2,pic,pal,{th:.5});if(!o.wall)g.at(0,-.6,0,16,0,0,g=>g.b(-1,-.6,0,2,.6,h*.6,c||'8a5a34'))});
 const wallpic=(w,h,c,pic,pal,px)=>g=>{g.b(-w/2,-.8,0,w,1.6,h,c).b(-w/2+1.4,.6,1.4,w-2.8,.4,h-2.8,'f4ecd8');if(pic){const r=pic.split('/');g.m(0,1,(h-r.length*(px||1))/2,pic,pal,{th:.4,px:px||1})}};
 const FOLD=(c,c2,h=2.6,w=11,d=9)=>g=>{g.B(0,0,0,w,d,h,c).b(-w/2,d/2-.5,h*.45,w,.7,.6,c2||c).B(0,-1,h,w-2,d-3,.4,c);if(c2)g.B(0,1.6,h,4,2.6,.6,c2)};
 const HNG=g=>g; const hanger=(g,h,w)=>{g.w([[-w/2+1,0,h-3.4],[0,0,h-1.6],[w/2-1,0,h-3.4]],.4,'b08a5a').w([[0,0,h-1.6],[0,0,h-.6],[.9,0,h]],.35,'b9b3a6~')};

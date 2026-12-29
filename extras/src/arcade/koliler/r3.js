@@ -14,7 +14,7 @@ const ramps=new Map();
 function ramp(c,l){const k=c*32+(Math.max(0,Math.min(31,Math.round(l*16)|0)));let v=ramps.get(k);if(v!==undefined)return v;const L=(k%32)/16;let[r,g,b]=rgb(c);
   if(L<1){const d=(1-L);r=r*(1-d*.92)+34*d*.5;g=g*(1-d*.98)+20*d*.5;b=b*(1-d*.97)+34*d*.5}else{const d=Math.min(1,(L-1)*1.05);r+=(255-r)*d;g+=(250-g)*d;b+=(226-b)*d}
   v=(255<<24|(Math.max(0,Math.min(255,b))|0)<<16|(Math.max(0,Math.min(255,g))|0)<<8|(Math.max(0,Math.min(255,r))|0))>>>0;ramps.set(k,v);return v}
-const hash=(a,b)=>{let h=(a|0)*374761393+(b|0)*668265263;h=(h^h>>>13)*1274126177;return((h^h>>>16)>>>0)/4294967296};
+const hash=(a,b)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)|0;h=Math.imul(h^h>>>13,1274126177);h=Math.imul(h^h>>>15,-2048144777);return((h^h>>>14)>>>0)/4294967296};
 const fl=Math.floor,md=(a,n)=>((a%n)+n)%n;
 /* patterns: give 1 for the second colour, or a change of tone in out[0] */
 const out=[0];
@@ -34,9 +34,9 @@ const PAT={
   sp:(u,v,s)=>hash(fl(u),fl(v))<(s||12)/100?1:0, tx:(u,v,s)=>{s=s||2;return md(v,s)<1&&hash(fl(u/2),fl(v/s))>.22?1:0}, ln:(u,v,s)=>md(v,s||3)<.9?1:0,
   br:(u,v,s)=>{s=s||6;const r=fl(v/s),q=u+(r&1)*s;if(md(v,s)<1||md(q,2*s)<1)return 1;out[0]=hash(fl(q/(2*s)),r)*.24-.12;return 0},
   hb:(u,v,s)=>{s=s||4;const a=md(u,2*s)<s?u+v:u-v;out[0]=md(a,s)<1?-.2:(hash(fl(a/s),fl(u/s))*.12-.05);return 0},
-  lc:(u,v,s)=>{s=s||4;const x=md(u,s)-s/2,y=md(v,s)-s/2;out[0]=x*x+y*y<1.1?-.42:(Math.abs(x)<.6||Math.abs(y)<.6?.08:-.06);return 0},
+  lc:(u,v,s)=>{s=s||4;const x=md(u,s)-s/2,y=md(v,s)-s/2;out[0]=x*x+y*y<1.1?-.2:(Math.abs(x)<.6||Math.abs(y)<.6?.08:-.06);return 0},
   bk:(u,v,s)=>{s=s||2;const i=fl(u/s);out[0]=md(u,s)<.7?-.3:hash(i,2)*.3-.1;return hash(i,5)>.5?1:0}, mr:(u,v)=>{const a=Math.sin(u*.21+Math.sin(v*.17)*2.2)+Math.sin(v*.31+u*.1);out[0]=a>1.45?-.13:a<-1.3?.05:0;return 0},
-  gr:(u,v,s)=>{out[0]=hash(fl(u),fl(v*1.3))*.2-.1;return 0}, ru:(u,v,s)=>{out[0]=md(v,s||2)<1?-.16:0;return 0}, rv:(u,v,s)=>{out[0]=md(u,s||2)<1?-.18:0;return 0},
+  gr:(u,v,s)=>{out[0]=hash(fl(u),fl(v))*.1-.05+(hash(fl(u/9),fl(v/6))-.5)*.05;return 0}, ru:(u,v,s)=>{out[0]=md(v,s||2)<1?-.16:0;return 0}, rv:(u,v,s)=>{out[0]=md(u,s||2)<1?-.18:0;return 0},
   // what stands outside a window: 1 hills and roofs, 2 sea, 3 town, 4 trees, 5 night town, 6 snow, 7 yard with the lemon tree
   sk:(u,v,s)=>{const k=s|0,n=hash(fl(u/9),k+11),h2=Math.sin(u*.16+k)*3;out[0]=v*.004;
     if(k===2){if(v<13+(md(fl(u*.5),7)<1?1:0)){out[0]=-.52+(hash(fl(u/3),fl(v))>.8?.3:0);return 0}if(Math.abs(u-15)<4-Math.abs(v-15)&&v<17){out[0]=.2;return 0}}
