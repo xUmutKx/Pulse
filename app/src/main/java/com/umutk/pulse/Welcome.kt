@@ -366,9 +366,11 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Faculty of medicine: an empty entrance hall, lecture theatres on every storey on the right, fewer plants.", "Tıp Fakültesi: boş giriş, sağda kat kat amfiler, daha az bitki."),
         tr("People stand and sit with their arms at rest; skin keeps its colour in flight.", "İnsanlar kolları rahat duruyor ve oturuyor; uçarken ten rengi değişmiyor."),
         tr("Shopping centres have a real entrance and shops along the street; Değirmenaltı has its bazaar; big halls have windows and doors.", "AVM'lerin gerçek girişi ve sokağa bakan dükkanları var; Değirmenaltı'nda çarşı; büyük binalarda pencere ve kapı."),
+        tr("Sadık Ahmet student halls at their stop; each hall has its own front, shoe racks at the doors.", "Sadık Ahmet Yurdu kendi durağında; her yurdun kendi cephesi, kapılarda ayakkabılıklar."),
     )),
     Triple("games", "Game Hub", listOf(
         tr("Console: a black page of games with big scenes and racks, chosen in Settings > Shelf.", "Konsol: büyük sahneli, raflı siyah oyun sayfası, Ayarlar > Raf'tan seçilir."),
+        tr("Games Room: every box opens on the pieces of its own game.", "Oyun Odası: her kutudan kendi oyununun parçaları çıkıyor."),
     )),
     Triple("lock", tr("App Lock", "Uygulama Kilidi"), listOf(
         tr("An app that is unlocked and stays so is no longer black in recent apps.", "Kilidi açılmış uygulama son uygulamalarda artık kararmıyor."),
