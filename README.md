@@ -80,40 +80,75 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 | <a href="https://xumutkx.github.io/Pulse/lufer/"><img src="docs/media/games/lufer.jpg" width="280" alt="Lüfer"></a><br>**[Lüfer](https://xumutkx.github.io/Pulse/lufer/)**<br>Dive by day, run a fish house on the Bosphorus by night. | <a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="docs/media/games/sonperde.jpg" width="280" alt="Son Perde"></a><br>**[Son Perde](https://xumutkx.github.io/Pulse/sonperde/)**<br>A shadow puppet cuts his strings and fights his way across the screen. | <a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/media/games/kovanalti.jpg" width="280" alt="Under the Hive"></a><br>**[Under the Hive](https://xumutkx.github.io/Pulse/kovanalti/)**<br>A small bee with a needle goes down where the honey is black. |
 | <a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="docs/media/games/mumpayi.jpg" width="280" alt="A Share of the Candle"></a><br>**[A Share of the Candle](https://xumutkx.github.io/Pulse/mumpayi/)**<br>Cards on a kilim in a snowed-in village. The candle is the clock. | <a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="docs/media/games/sogutlu.jpg" width="280" alt="Söğütlü"></a><br>**[Söğütlü](https://xumutkx.github.io/Pulse/sogutlu/)**<br>A field, a barn, a village of neighbours and a mill that went silent. | <a href="https://xumutkx.github.io/Pulse/dosyalar/"><img src="docs/media/games/dosyalar.jpg" width="280" alt="Cold Files"></a><br>**[Cold Files](https://xumutkx.github.io/Pulse/dosyalar/)**<br>Old cases, real evidence, and suspects who do not like your questions. |
 
-| | | | | |
-|:---:|:---:|:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/yumurcak/"><img src="docs/media/games/i/yumurcak.webp" width="112" alt="Imp Hunt"></a><br><a href="https://xumutkx.github.io/Pulse/yumurcak/">Imp Hunt</a> | <a href="https://xumutkx.github.io/Pulse/oba/"><img src="docs/media/games/i/oba.webp" width="112" alt="Oba: From Tent to Throne"></a><br><a href="https://xumutkx.github.io/Pulse/oba/">Oba: From Tent to Throne</a> | <a href="https://xumutkx.github.io/Pulse/iksir/"><img src="docs/media/games/i/iksir.webp" width="112" alt="Potion House"></a><br><a href="https://xumutkx.github.io/Pulse/iksir/">Potion House</a> | <a href="https://xumutkx.github.io/Pulse/kandil/"><img src="docs/media/games/i/kandil.webp" width="112" alt="Kandil"></a><br><a href="https://xumutkx.github.io/Pulse/kandil/">Kandil</a> | <a href="https://xumutkx.github.io/Pulse/katmer/"><img src="docs/media/games/i/katmer.webp" width="112" alt="Katmer"></a><br><a href="https://xumutkx.github.io/Pulse/katmer/">Katmer</a> |
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/yumurcak/"><img src="docs/media/games/c/yumurcak.webp" width="32%" alt="Imp Hunt"></a>
+<a href="https://xumutkx.github.io/Pulse/oba/"><img src="docs/media/games/c/oba.webp" width="32%" alt="Oba: From Tent to Throne"></a>
+<a href="https://xumutkx.github.io/Pulse/iksir/"><img src="docs/media/games/c/iksir.webp" width="32%" alt="Potion House"></a>
+<a href="https://xumutkx.github.io/Pulse/kandil/"><img src="docs/media/games/c/kandil.webp" width="32%" alt="Kandil"></a>
+<a href="https://xumutkx.github.io/Pulse/katmer/"><img src="docs/media/games/c/katmer.webp" width="32%" alt="Katmer"></a>
+</p>
 
 </details>
 
 <details><summary><b>At the table, against the computer or with friends online</b> (17)</summary>
 
-| | | | | |
-|:---:|:---:|:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/i/salon.webp" width="112" alt="Games Room"></a><br><a href="https://xumutkx.github.io/Pulse/salon/">Games Room</a> | <a href="https://xumutkx.github.io/Pulse/okey101/"><img src="docs/media/games/i/okey101.webp" width="112" alt="101 Okey"></a><br><a href="https://xumutkx.github.io/Pulse/okey101/">101 Okey</a> | <a href="https://xumutkx.github.io/Pulse/tavla/"><img src="docs/media/games/i/tavla.webp" width="112" alt="Tavla"></a><br><a href="https://xumutkx.github.io/Pulse/tavla/">Tavla</a> | <a href="https://xumutkx.github.io/Pulse/batak/"><img src="docs/media/games/i/batak.webp" width="112" alt="Batak"></a><br><a href="https://xumutkx.github.io/Pulse/batak/">Batak</a> | <a href="https://xumutkx.github.io/Pulse/pisti/"><img src="docs/media/games/i/pisti.webp" width="112" alt="Pişti"></a><br><a href="https://xumutkx.github.io/Pulse/pisti/">Pişti</a> |
-| <a href="https://xumutkx.github.io/Pulse/satranc/"><img src="docs/media/games/i/satranc.webp" width="112" alt="Chess"></a><br><a href="https://xumutkx.github.io/Pulse/satranc/">Chess</a> | <a href="https://xumutkx.github.io/Pulse/dama/"><img src="docs/media/games/i/dama.webp" width="112" alt="Dama"></a><br><a href="https://xumutkx.github.io/Pulse/dama/">Dama</a> | <a href="https://xumutkx.github.io/Pulse/tapu/"><img src="docs/media/games/i/tapu.webp" width="112" alt="Tapu"></a><br><a href="https://xumutkx.github.io/Pulse/tapu/">Tapu</a> | <a href="https://xumutkx.github.io/Pulse/lastspoon/"><img src="docs/media/games/i/lastspoon.webp" width="112" alt="Last Spoon"></a><br><a href="https://xumutkx.github.io/Pulse/lastspoon/">Last Spoon</a> | <a href="https://xumutkx.github.io/Pulse/fisek/"><img src="docs/media/games/i/fisek.webp" width="112" alt="Last Shell"></a><br><a href="https://xumutkx.github.io/Pulse/fisek/">Last Shell</a> |
-| <a href="https://xumutkx.github.io/Pulse/tombala/"><img src="docs/media/games/i/tombala.webp" width="112" alt="Tombala"></a><br><a href="https://xumutkx.github.io/Pulse/tombala/">Tombala</a> | <a href="https://xumutkx.github.io/Pulse/yirmibir/"><img src="docs/media/games/i/yirmibir.webp" width="112" alt="Twenty-One"></a><br><a href="https://xumutkx.github.io/Pulse/yirmibir/">Twenty-One</a> | <a href="https://xumutkx.github.io/Pulse/kurbaga/"><img src="docs/media/games/i/kurbaga.webp" width="112" alt="Willow Frogs"></a><br><a href="https://xumutkx.github.io/Pulse/kurbaga/">Willow Frogs</a> | <a href="https://xumutkx.github.io/Pulse/tepsi/"><img src="docs/media/games/i/tepsi.webp" width="112" alt="Steady Tray"></a><br><a href="https://xumutkx.github.io/Pulse/tepsi/">Steady Tray</a> | <a href="https://xumutkx.github.io/Pulse/yasak/"><img src="docs/media/games/i/yasak.webp" width="112" alt="Hush Word"></a><br><a href="https://xumutkx.github.io/Pulse/yasak/">Hush Word</a> |
-| <a href="https://xumutkx.github.io/Pulse/langirt/"><img src="docs/media/games/i/langirt.webp" width="112" alt="Table Football"></a><br><a href="https://xumutkx.github.io/Pulse/langirt/">Table Football</a> | <a href="https://xumutkx.github.io/Pulse/hokey/"><img src="docs/media/games/i/hokey.webp" width="112" alt="Air Hockey"></a><br><a href="https://xumutkx.github.io/Pulse/hokey/">Air Hockey</a> |  |  |  |
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/c/salon.webp" width="32%" alt="Games Room"></a>
+<a href="https://xumutkx.github.io/Pulse/okey101/"><img src="docs/media/games/c/okey101.webp" width="32%" alt="101 Okey"></a>
+<a href="https://xumutkx.github.io/Pulse/tavla/"><img src="docs/media/games/c/tavla.webp" width="32%" alt="Tavla"></a>
+<a href="https://xumutkx.github.io/Pulse/batak/"><img src="docs/media/games/c/batak.webp" width="32%" alt="Batak"></a>
+<a href="https://xumutkx.github.io/Pulse/pisti/"><img src="docs/media/games/c/pisti.webp" width="32%" alt="Pişti"></a>
+<a href="https://xumutkx.github.io/Pulse/satranc/"><img src="docs/media/games/c/satranc.webp" width="32%" alt="Chess"></a>
+<a href="https://xumutkx.github.io/Pulse/dama/"><img src="docs/media/games/c/dama.webp" width="32%" alt="Dama"></a>
+<a href="https://xumutkx.github.io/Pulse/tapu/"><img src="docs/media/games/c/tapu.webp" width="32%" alt="Tapu"></a>
+<a href="https://xumutkx.github.io/Pulse/lastspoon/"><img src="docs/media/games/c/lastspoon.webp" width="32%" alt="Last Spoon"></a>
+<a href="https://xumutkx.github.io/Pulse/fisek/"><img src="docs/media/games/c/fisek.webp" width="32%" alt="Last Shell"></a>
+<a href="https://xumutkx.github.io/Pulse/tombala/"><img src="docs/media/games/c/tombala.webp" width="32%" alt="Tombala"></a>
+<a href="https://xumutkx.github.io/Pulse/yirmibir/"><img src="docs/media/games/c/yirmibir.webp" width="32%" alt="Twenty-One"></a>
+<a href="https://xumutkx.github.io/Pulse/kurbaga/"><img src="docs/media/games/c/kurbaga.webp" width="32%" alt="Willow Frogs"></a>
+<a href="https://xumutkx.github.io/Pulse/tepsi/"><img src="docs/media/games/c/tepsi.webp" width="32%" alt="Steady Tray"></a>
+<a href="https://xumutkx.github.io/Pulse/yasak/"><img src="docs/media/games/c/yasak.webp" width="32%" alt="Hush Word"></a>
+<a href="https://xumutkx.github.io/Pulse/langirt/"><img src="docs/media/games/c/langirt.webp" width="32%" alt="Table Football"></a>
+<a href="https://xumutkx.github.io/Pulse/hokey/"><img src="docs/media/games/c/hokey.webp" width="32%" alt="Air Hockey"></a>
+</p>
 
 </details>
 
 <details><summary><b>Short ones</b> (12)</summary>
 
-| | | | | |
-|:---:|:---:|:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/hookline/"><img src="docs/media/games/i/hookline.webp" width="112" alt="Hookline"></a><br><a href="https://xumutkx.github.io/Pulse/hookline/">Hookline</a> | <a href="https://xumutkx.github.io/Pulse/dusk/"><img src="docs/media/games/i/dusk.webp" width="112" alt="Ten Thousand Wings"></a><br><a href="https://xumutkx.github.io/Pulse/dusk/">Ten Thousand Wings</a> | <a href="https://xumutkx.github.io/Pulse/dustrally/"><img src="docs/media/games/i/dustrally.webp" width="112" alt="Dust Rally"></a><br><a href="https://xumutkx.github.io/Pulse/dustrally/">Dust Rally</a> | <a href="https://xumutkx.github.io/Pulse/deeplantern/"><img src="docs/media/games/i/deeplantern.webp" width="112" alt="Deep Lantern"></a><br><a href="https://xumutkx.github.io/Pulse/deeplantern/">Deep Lantern</a> | <a href="https://xumutkx.github.io/Pulse/bughunt/"><img src="docs/media/games/i/bughunt.webp" width="112" alt="Bug Hunt: Night Shift"></a><br><a href="https://xumutkx.github.io/Pulse/bughunt/">Bug Hunt: Night Shift</a> |
-| <a href="https://xumutkx.github.io/Pulse/hollowkeep/"><img src="docs/media/games/i/hollowkeep.webp" width="112" alt="Hollow Keep"></a><br><a href="https://xumutkx.github.io/Pulse/hollowkeep/">Hollow Keep</a> | <a href="https://xumutkx.github.io/Pulse/emberpass/"><img src="docs/media/games/i/emberpass.webp" width="112" alt="Ember Pass"></a><br><a href="https://xumutkx.github.io/Pulse/emberpass/">Ember Pass</a> | <a href="https://xumutkx.github.io/Pulse/reddome/"><img src="docs/media/games/i/reddome.webp" width="112" alt="Red Dome"></a><br><a href="https://xumutkx.github.io/Pulse/reddome/">Red Dome</a> | <a href="https://xumutkx.github.io/Pulse/skymarble/"><img src="docs/media/games/i/skymarble.webp" width="112" alt="Sky Marble"></a><br><a href="https://xumutkx.github.io/Pulse/skymarble/">Sky Marble</a> | <a href="https://xumutkx.github.io/Pulse/gridkeeper/"><img src="docs/media/games/i/gridkeeper.webp" width="112" alt="Gridkeeper"></a><br><a href="https://xumutkx.github.io/Pulse/gridkeeper/">Gridkeeper</a> |
-| <a href="https://xumutkx.github.io/Pulse/tidelands/"><img src="docs/media/games/i/tidelands.webp" width="112" alt="Tidelands"></a><br><a href="https://xumutkx.github.io/Pulse/tidelands/">Tidelands</a> | <a href="https://xumutkx.github.io/Pulse/understone/"><img src="docs/media/games/i/understone.webp" width="112" alt="Under the Stone"></a><br><a href="https://xumutkx.github.io/Pulse/understone/">Under the Stone</a> |  |  |  |
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/hookline/"><img src="docs/media/games/c/hookline.webp" width="32%" alt="Hookline"></a>
+<a href="https://xumutkx.github.io/Pulse/dusk/"><img src="docs/media/games/c/dusk.webp" width="32%" alt="Ten Thousand Wings"></a>
+<a href="https://xumutkx.github.io/Pulse/dustrally/"><img src="docs/media/games/c/dustrally.webp" width="32%" alt="Dust Rally"></a>
+<a href="https://xumutkx.github.io/Pulse/deeplantern/"><img src="docs/media/games/c/deeplantern.webp" width="32%" alt="Deep Lantern"></a>
+<a href="https://xumutkx.github.io/Pulse/bughunt/"><img src="docs/media/games/c/bughunt.webp" width="32%" alt="Bug Hunt: Night Shift"></a>
+<a href="https://xumutkx.github.io/Pulse/hollowkeep/"><img src="docs/media/games/c/hollowkeep.webp" width="32%" alt="Hollow Keep"></a>
+<a href="https://xumutkx.github.io/Pulse/emberpass/"><img src="docs/media/games/c/emberpass.webp" width="32%" alt="Ember Pass"></a>
+<a href="https://xumutkx.github.io/Pulse/reddome/"><img src="docs/media/games/c/reddome.webp" width="32%" alt="Red Dome"></a>
+<a href="https://xumutkx.github.io/Pulse/skymarble/"><img src="docs/media/games/c/skymarble.webp" width="32%" alt="Sky Marble"></a>
+<a href="https://xumutkx.github.io/Pulse/gridkeeper/"><img src="docs/media/games/c/gridkeeper.webp" width="32%" alt="Gridkeeper"></a>
+<a href="https://xumutkx.github.io/Pulse/tidelands/"><img src="docs/media/games/c/tidelands.webp" width="32%" alt="Tidelands"></a>
+<a href="https://xumutkx.github.io/Pulse/understone/"><img src="docs/media/games/c/understone.webp" width="32%" alt="Under the Stone"></a>
+</p>
 
 </details>
 
 <details><summary><b>Arcade</b> (12)</summary>
 
-| | | | | |
-|:---:|:---:|:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/blade-arena/"><img src="docs/media/games/i/blade.webp" width="112" alt="Blade Arena"></a><br><a href="https://xumutkx.github.io/Pulse/blade-arena/">Blade Arena</a> | <a href="https://xumutkx.github.io/Pulse/steppe-warband/"><img src="docs/media/games/i/calradia.webp" width="112" alt="Steppe Warband"></a><br><a href="https://xumutkx.github.io/Pulse/steppe-warband/">Steppe Warband</a> | <a href="https://xumutkx.github.io/Pulse/nebula-voyager/"><img src="docs/media/games/i/nebula.webp" width="112" alt="Nebula Voyager"></a><br><a href="https://xumutkx.github.io/Pulse/nebula-voyager/">Nebula Voyager</a> | <a href="https://xumutkx.github.io/Pulse/cyberdrift-highway/"><img src="docs/media/games/i/drift3d.webp" width="112" alt="CyberDrift Highway"></a><br><a href="https://xumutkx.github.io/Pulse/cyberdrift-highway/">CyberDrift Highway</a> | <a href="https://xumutkx.github.io/Pulse/lostpath/"><img src="docs/media/games/i/lostpath.webp" width="112" alt="The Lost Path"></a><br><a href="https://xumutkx.github.io/Pulse/lostpath/">The Lost Path</a> |
-| <a href="https://xumutkx.github.io/Pulse/spellmerge-dungeon/"><img src="docs/media/games/i/spellmerge.webp" width="112" alt="SpellMerge Dungeon"></a><br><a href="https://xumutkx.github.io/Pulse/spellmerge-dungeon/">SpellMerge Dungeon</a> | <a href="https://xumutkx.github.io/Pulse/horde-survivors/"><img src="docs/media/games/i/horde.webp" width="112" alt="Horde Survivors"></a><br><a href="https://xumutkx.github.io/Pulse/horde-survivors/">Horde Survivors</a> | <a href="https://xumutkx.github.io/Pulse/bastion-defense/"><img src="docs/media/games/i/bastion.webp" width="112" alt="Bastion Defense"></a><br><a href="https://xumutkx.github.io/Pulse/bastion-defense/">Bastion Defense</a> | <a href="https://xumutkx.github.io/Pulse/dungeon-delvers/"><img src="docs/media/games/i/dungeon.webp" width="112" alt="Dungeon Delvers"></a><br><a href="https://xumutkx.github.io/Pulse/dungeon-delvers/">Dungeon Delvers</a> | <a href="https://xumutkx.github.io/Pulse/neon-fighter/"><img src="docs/media/games/i/fighter.webp" width="112" alt="Neon Fighter"></a><br><a href="https://xumutkx.github.io/Pulse/neon-fighter/">Neon Fighter</a> |
-| <a href="https://xumutkx.github.io/Pulse/stress-toys/"><img src="docs/media/games/i/stress.webp" width="112" alt="Stress Toys"></a><br><a href="https://xumutkx.github.io/Pulse/stress-toys/">Stress Toys</a> | <a href="https://xumutkx.github.io/Pulse/falling-blocks/"><img src="docs/media/games/i/tetris.webp" width="112" alt="Falling Blocks"></a><br><a href="https://xumutkx.github.io/Pulse/falling-blocks/">Falling Blocks</a> |  |  |  |
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/blade-arena/"><img src="docs/media/games/c/blade.webp" width="24%" alt="Blade Arena"></a>
+<a href="https://xumutkx.github.io/Pulse/steppe-warband/"><img src="docs/media/games/c/calradia.webp" width="24%" alt="Steppe Warband"></a>
+<a href="https://xumutkx.github.io/Pulse/nebula-voyager/"><img src="docs/media/games/c/nebula.webp" width="24%" alt="Nebula Voyager"></a>
+<a href="https://xumutkx.github.io/Pulse/cyberdrift-highway/"><img src="docs/media/games/c/drift3d.webp" width="24%" alt="CyberDrift Highway"></a>
+<a href="https://xumutkx.github.io/Pulse/lostpath/"><img src="docs/media/games/c/lostpath.webp" width="24%" alt="The Lost Path"></a>
+<a href="https://xumutkx.github.io/Pulse/spellmerge-dungeon/"><img src="docs/media/games/c/spellmerge.webp" width="24%" alt="SpellMerge Dungeon"></a>
+<a href="https://xumutkx.github.io/Pulse/horde-survivors/"><img src="docs/media/games/c/horde.webp" width="24%" alt="Horde Survivors"></a>
+<a href="https://xumutkx.github.io/Pulse/bastion-defense/"><img src="docs/media/games/c/bastion.webp" width="24%" alt="Bastion Defense"></a>
+<a href="https://xumutkx.github.io/Pulse/dungeon-delvers/"><img src="docs/media/games/c/dungeon.webp" width="24%" alt="Dungeon Delvers"></a>
+<a href="https://xumutkx.github.io/Pulse/neon-fighter/"><img src="docs/media/games/c/fighter.webp" width="24%" alt="Neon Fighter"></a>
+<a href="https://xumutkx.github.io/Pulse/stress-toys/"><img src="docs/media/games/c/stress.webp" width="24%" alt="Stress Toys"></a>
+<a href="https://xumutkx.github.io/Pulse/falling-blocks/"><img src="docs/media/games/c/tetris.webp" width="24%" alt="Falling Blocks"></a>
+</p>
 
 </details>
 

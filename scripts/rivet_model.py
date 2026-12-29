@@ -47,8 +47,10 @@ def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24
     rust = mix(ramp(fine, .4, .62), (.115, .042, .016), (.235, .095, .034)); bare = mix(ramp(ma('ADD', mid, ma('MULTIPLY', fine, .25)), .60, .74), rust if wear else under, under)
     col = mix(worn, tone, bare)
     # grime: in the corners, running down
-    run = ma('MULTIPLY', ramp(noise(.8, 4., (1.6, 1.6, .10), 9.), .50, .74), .55); deep = ramp(occ, .92, .35); grime = ma('MULTIPLY', ma('MINIMUM', ma('ADD', ma('MULTIPLY', deep, .95), ma('MULTIPLY', run, ramp(mid, .3, .7))), 1.), dirt)
-    col = mix(grime, col, (.030, .023, .017)); col = mix(ma('SUBTRACT', 1., ramp(occ, 0., .75)), col, (.004, .004, .004))
+    run = ma('MULTIPLY', ramp(noise(.8, 4., (1.6, 1.6, .10), 9.), .50, .74), .55); deep = ramp(occ, .92, .35)
+    sep = N.new('ShaderNodeSeparateXYZ'); L.new(co, sep.inputs[0]); low = ma('MULTIPLY', ramp(ma('ADD', sep.outputs[2], ma('MULTIPLY', ma('SUBTRACT', mid, .5), 26.)), -14., -34.), .72)
+    grime = ma('MULTIPLY', ma('MINIMUM', ma('ADD', ma('MULTIPLY', deep, .95), ma('MAXIMUM', ma('MULTIPLY', run, ramp(mid, .3, .7)), low)), 1.), dirt)
+    col = mix(grime, col, (.060, .043, .028)); col = mix(ma('SUBTRACT', 1., ramp(occ, 0., .75)), col, (.004, .004, .004))
     ro = ma('ADD', ma('MULTIPLY', ma('SUBTRACT', fine, .5), .34), rough); ro = ma('ADD', ro, ma('MULTIPLY', grime, .30)); ro = ma('ADD', ro, ma('MULTIPLY', worn, .10)); ro = ma('MINIMUM', ma('MAXIMUM', ro, .05), 1.)
     me = ma('MULTIPLY', ma('ADD', metal, ma('MULTIPLY', worn, (1. - metal) * .55)), ma('SUBTRACT', 1., ma('MULTIPLY', grime, .85)))
     hgt = ma('SUBTRACT', ma('ADD', ma('MULTIPLY', mid, .35), ma('MULTIPLY', fine, .16)), ma('MULTIPLY', worn, .55)); bp = nd('ShaderNodeBump', Strength=bumps, Distance=.35); L.new(hgt, bp.inputs['Height']); L.new(bv.outputs[0], bp.inputs['Normal'])
@@ -57,10 +59,10 @@ def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24
     em = N.new('ShaderNodeEmission'); cb = N.new('ShaderNodeCombineColor'); L.new(ro, cb.inputs[0]); L.new(me, cb.inputs[1]); cb.inputs[2].default_value = min(1., glow); o = N.new('ShaderNodeOutputMaterial'); im = N.new('ShaderNodeTexImage'); N.active = im
     PASS[name] = dict(real=lambda: L.new(pr.outputs[0], o.inputs[0]), c=lambda: (L.new(col, em.inputs[0]), L.new(em.outputs[0], o.inputs[0])), m=lambda: (L.new(cb.outputs[0], em.inputs[0]), L.new(em.outputs[0], o.inputs[0])), im=im); PASS[name]['real'](); M[name] = m
 PASS, M = {}, {}
-material('yellow', (.80, .36, .018), .40, wear=.62, dirt=.85); material('amber', (.62, .17, .012), .42, wear=.8, dirt=.9); material('cream', (.62, .56, .43), .45, wear=.7, dirt=.9)
-material('dark', (.055, .058, .062), .46, .55, wear=.35, dirt=.6, under=(.36, .35, .33)); material('grey', (.20, .205, .205), .42, .75, wear=.3, dirt=.7, under=(.45, .43, .40)); material('steel', (.56, .55, .53), .27, 1., dirt=.55, bumps=.08, spot=.35)
+material('yellow', (.66, .30, .030), .50, wear=.75, dirt=.95); material('amber', (.62, .17, .012), .42, wear=.8, dirt=.9); material('cream', (.62, .56, .43), .45, wear=.7, dirt=.9)
+material('dark', (.075, .074, .072), .52, .4, wear=.45, dirt=.6, under=(.36, .35, .33)); material('grey', (.215, .21, .20), .48, .45, wear=.4, dirt=.8, under=(.45, .43, .40)); material('steel', (.56, .55, .53), .27, 1., dirt=.55, bumps=.08, spot=.35)
 material('rubber', (.026, .025, .024), .80, dirt=.35, bumps=.30, spot=.2); material('black', (.010, .010, .011), .35, dirt=0., bumps=.02); material('glass', (.006, .010, .016), .05, dirt=0., bumps=0.); material('coat', (.035, .030, .075), .10, dirt=0., bumps=0.)
-material('cells', (.014, .030, .085), .16, .3, dirt=.3, bumps=.02); material('blue', (.10, .55, 1.), .3, dirt=0., glow=.75, bumps=0.); material('red', (.9, .06, .02), .3, dirt=0., glow=.7, bumps=0.); material('green', (.08, .8, .25), .3, dirt=0., glow=.7, bumps=0.); material('orange', (1., .28, .03), .3, dirt=0., glow=.8, bumps=0.)
+material('cells', (.014, .030, .085), .16, .3, dirt=.3, bumps=.02); material('blue', (.05, .16, .26), .3, dirt=0., glow=.10, bumps=0.); material('red', (.9, .06, .02), .3, dirt=0., glow=.7, bumps=0.); material('green', (.08, .8, .25), .3, dirt=0., glow=.7, bumps=0.); material('orange', (1., .28, .03), .3, dirt=0., glow=.8, bumps=0.)
 # ---------------------------------------------------------------- shapes
 PARTS = {}; CUR = None
 def put(me, mat, mx=None):
@@ -95,91 +97,89 @@ def bolt(x, y, z, d, r=.75, mat='steel'):
     """a hexagonal head that looks along d"""
     v = Vector(d).normalized(); e = (x + v[0] * r * .8, y + v[1] * r * .8, z + v[2] * r * .8); lathe((x, y, z), e, [(0, 0), (0, r * 1.35), (.35, r * 1.35), (.36, r), (.85, r), (1, r * .8), (1, 0)], mat, 6 if r > .6 else 5)
 def part(n): global CUR; CUR = n; PARTS[n] = []
-# ---------------------------------------------------------------- 0 the case
-part(0); W, D = 18.2, 14.6
-# a square case: a lower and an upper shell with a cream band between, plates on every side, corner irons, a heavy frame round the front
-box(0, 4.6, 0, W, 8.4, D, 'yellow', 1.7, 5); box(0, 21.4, 0, W, 7.6, D, 'yellow', 1.7, 5); box(0, 13.2, 0, W + .25, 1.9, D + .25, 'cream', .5, 3); box(0, 13.2, 0, W - .8, 4, D - .8, 'black', .5, 2)
+# ---------------------------------------------------------------- 0 the case: a plain steel box, a lid, one door, one small panel
+def sheet(pts, y0, y1, mat, b=.5):
+    """a plate of any outline (x, z), from y0 down to y1"""
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(B(x, y1, z)) for x, z in pts]); r = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=(0, 0, y1 - y0), verts=[v for v in r['geom'] if isinstance(v, bmesh.types.BMVert)]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if b: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=b, segments=3, profile=.5, affect='EDGES')
+    me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free(); smooth(me); return put(me, mat)
+part(0); W, D = 18.0, 15.0
+box(0, 14.2, 0, W, 13.8, D, 'yellow', 1.1, 4); box(0, 28.6, 0, W - 1.4, 1.6, D - 1.4, 'dark', .5, 3)
+box(0, -1.4, 0, W + 1.3, 1.9, D + 1.3, 'grey', .8, 4); box(0, -3.6, 0, W - 1.8, .8, D - 1.8, 'yellow', .6, 3); lathe((0, -4, -1), (0, -7.4, -1), [(0, 7.4), (.35, 7.0), (.6, 5.2), (1, 4.8), (1, 0)], 'dark', 40)
+# the door that takes the junk in: pressed sheet with a seam round it, a bar to lift it by
+box(0, 19.6, D - .05, 15.4, 7.4, .5, 'black', .3, 2); box(0, 19.6, D + .25, 14.9, 6.9, .7, 'yellow', .55, 4)
+for x in (-8.6, 8.6): box(x, 19.6, D + .85, 1.1, 4.6, .45, 'yellow', .4, 4)
+box(0, 13.9, D + 1.5, 4.6, .55, .9, 'steel', .4, 3); [box(sx * 4.2, 13.9, D + .9, .5, .5, .9, 'steel', .2, 2) for sx in (-1, 1)]
+# the panel
+box(0, 5.9, D - .1, 15.4, 4.3, .8, 'dark', .5, 3); box(6.6, 5.9, D + .55, 6.6, 3.0, .4, 'black', .3, 2)
+for i in range(5): box(6.6, 3.9 + i * 1.0, D + .95, 5.8, .22, .25, 'grey', .12, 1)
+lathe((-9.6, 5.9, D + .4), (-9.6, 5.9, D + 1.7), [(0, 0), (0, 2.9), (.6, 2.9), (1, 2.5), (1, 2.2), (.5, 2.1), (.5, 0)], 'grey', 32); ball(-9.6, 5.9, D + 1.05, 2.1, 'cream', 18, (1, 1, .08)); tube([(-9.6, 6.6, D + 1.32), (-8.6, 4.6, D + 1.32)], .14, 'red')
+for i, m in enumerate(('red', 'orange')): lathe((-4.4 + i * 2.6, 5.9, D + .4), (-4.4 + i * 2.6, 5.9, D + 1.2), [(0, 1.0), (.8, 1.0), (.8, .7)], 'grey', 16); ball(-4.4 + i * 2.6, 5.9, D + .85, .68, m, 12)
 for sx in (-1, 1):
-    for sz in (-1, 1):
-        for y in (-1.6, 26.8): box(sx * (W - 2.0), y, sz * (D - 2.0), 2.6, 2.6, 2.6, 'dark', .9, 4); bolt(sx * (W - 2.2), y, sz * (D + .55), (0, 0, sz), .7); bolt(sx * (W + .55), y, sz * (D - 2.2), (sx, 0, 0), .7)
-    for y in (18.6, 24.6): box(sx * W, y, 0, .5, 1.6, 8.6, 'amber', .35, 3); [bolt(sx * (W + .4), y, z, (sx, 0, 0), .45) for z in (-7, 7)]
-    box(sx * W, 21.6, 0, .35, .5, 9.6, 'black', .2, 2)
-box(0, -4.6, 0, W - 2.4, 1.1, D - 2.0, 'dark', .8, 4); lathe((0, -5.2, -1), (0, -9.4, -1), [(0, 9.2), (.2, 9.2), (.25, 8.2), (.6, 6.6), (1, 5.4), (1, 0)], 'grey', 40)
-for i in range(8): a = i * math.tau / 8 + .2; bolt(math.sin(a) * 8.6, -5.6, math.cos(a) * 8.6 - 1, (0, -1, 0), .5)
-for sx in (-1, 1): box(sx * 12.8, -5.9, 5.4, 2.2, .5, 4.4, 'steel', .4, 3); tube([(sx * 12.8, -5.6, -9), (sx * 12.8, -8.6, -9), (sx * 12.8, -8.6, -2), (sx * 12.8, -5.6, -2)], .6, 'steel', 8, 6)
-# the front: a tool drawer below, the instruments above
-box(0, 21.6, D + .2, 14.6, 5.0, .9, 'yellow', .7, 4); box(0, 21.6, D - .1, 15.3, 5.7, .7, 'black', .5, 2); drum((-7.4, 21.4, D + 2.6), (7.4, 21.4, D + 2.6), .85, 'steel', 16, .04)
-for sx in (-1, 1): box(sx * 7.4, 21.4, D + 1.5, .8, 1.2, 1.4, 'dark', .4, 3); [bolt(sx * 13.2, 21.6 + q * 3.7, D + 1.05, (0, 0, 1), .5) for q in (-1, 1)]
-for i in range(5): box(-9.6 + i * 4.8, 25.6, D + 1.1, .9, 1.0, .2, 'black', .15, 1, Matrix.Rotation(.5, 4, 'Y'))
-box(0, 5.0, D + .2, 14.8, 6.0, 1.3, 'dark', .9, 4); box(0, 5.0, D + 1.4, 13.6, 4.9, .5, 'grey', .4, 3)
-F = D + 1.8
-for sx in (-1, 1):
-    for sy in (-1, 1): bolt(sx * 12.5, 5.0 + sy * 3.9, F, (0, 0, 1), .5)
-lathe((-7.4, 4.8, F), (-7.4, 4.8, F + 2.4), [(0, 0), (0, 4.4), (.55, 4.4), (.75, 4.1), (1, 3.8), (1, 3.2), (.62, 3.1), (.62, 0)], 'steel', 36); ball(-7.4, 4.8, F + 1.35, 3.1, 'cream', 20, (1, 1, .08)); tube([(-7.4, 4.8, F + 1.8), (-5.6, 3.0, F + 1.8)], .18, 'red'); ball(-7.4, 4.8, F + 1.75, .45, 'black', 10)
-for i in range(9): a = -2.2 + i * .55; tube([(-7.4 + math.sin(a) * 2.2, 4.8 - math.cos(a) * 2.2, F + 1.65), (-7.4 + math.sin(a) * 2.7, 4.8 - math.cos(a) * 2.7, F + 1.65)], .12, 'black', 4)
-for i in range(4): box(4.6, 1.8 + i * 1.7, F, 6.4, .5, .4, 'black', .3, 2); box(4.6, 1.45 + i * 1.7, F + .5, 6.5, .3, .4, 'grey', .15, 2, Matrix.Rotation(.5, 4, 'X'))
-for i, m in enumerate(('green', 'orange', 'red')): lathe((1.4 + i * 3.2, 8.7, F), (1.4 + i * 3.2, 8.7, F + 1.2), [(0, 1.05), (.7, 1.0), (.7, .75)], 'steel', 14); ball(1.4 + i * 3.2, 8.7, F + .7, .75, m, 12)
-for sx in (-1, 1):
-    lathe((sx * 17.4, 5, 0), (sx * 20.9, 5, 0), [(0, 6.2), (.3, 6.2), (.36, 5.0), (.86, 4.8), (1, 4.0), (1, 0)], 'dark', 32)
-    for i in range(6): a = i * math.tau / 6; bolt(sx * 18.4, 5 + math.sin(a) * 5.6, math.cos(a) * 5.6, (sx, 0, 0), .5)
-    tube([(sx * 7, -4.4, -8), (sx * 9.5, -9, -9), (sx * 5.6, -13, -6), (sx * 2.6, -15, -3)], .72, 'rubber', 8, 6); drum((sx * 7, -6.6, -8), (sx * 7, -4.4, -8), 1.25, 'steel', 12); tube([(sx * 18, -1, 9), (sx * 19.6, 1, 10.4), (sx * 19.8, 8, 10.6), (sx * 18, 11, 9.4)], .5, 'rubber', 8, 6)
-# the pack on its back with the folded panel and a pipe
-box(0, 11, -17.0, 11, 9.8, 3.6, 'grey', 1.3, 4); box(0, 10, -22.6, 12.6, 10.6, .5, 'steel', .3, 2, Matrix.Rotation(.12, 4, 'X'))
+    lathe((sx * 17.2, 6, 3), (sx * 21, 6, 3), [(0, 5.2), (.3, 5.2), (.34, 4.2), (.95, 4.0), (1, 3.4), (1, 0)], 'dark', 32); box(sx * W, 19.6, -.6, .35, 5.6, 10.2, 'yellow', .3, 3)
+    box(sx * 17.4, 35.6, 0, 2.6, 2.4, 6.0, 'dark', .8, 3)
+box(0, 13, -16.6, 11.4, 9.4, 2.4, 'grey', .9, 4); box(0, 12.4, -20.0, 13, 10, .45, 'steel', .25, 2)
 for i in range(4):
-    for j in range(3): box(-9.2 + i * 6.13, 3.2 + j * 6.8, -23.6 + (j - 1) * -.8 - .0, 2.85, 3.2, .3, 'cells', .15, 1, Matrix.Rotation(.12, 4, 'X'))
-tube([(14.6, 22, -14), (14.8, 14, -17), (14.8, 2, -17), (14.8, -8, -17), (16, -10, -17.6)], 1.25, 'steel', 12, 6)
-box(0, 30.4, 0, 14.4, 1.8, 11, 'dark', .9, 4); box(0, 32.4, 0, 11, 1.6, 9.6, 'black', .5, 2); box(0, 34.6, 0, 9.4, 3.4, 9.4, 'grey', 1.5, 4); drum((-19.4, 37, 0), (19.4, 37, 0), 3.7, 'steel', 28, .06)
-for sx in (-1, 1): lathe((sx * 10, 37, 0), (sx * 18.6, 37, 0), [(0, 4.4), (.0, 5.4), (.3, 5.4), (.36, 4.7), (.8, 4.7), (.86, 5.6), (1, 5.6), (1, 0)], 'dark', 28); [bolt(sx * 8.2, 34.6, z, (sx * .2, 0, 1 if z > 0 else -1), .7) for z in (-9.4, 9.4)]
-lathe((0, -8.6, -1), (0, -19, -1), [(0, 3.2)] + [v for i in range(7) for v in ((.03 + i * .138, 2.7), (.055 + i * .138, 3.9), (.10 + i * .138, 3.9), (.125 + i * .138, 2.7))] + [(1, 3.)], 'rubber', 24)
-# ---------------------------------------------------------------- 1 the head, about the top of the neck
-part(1); lathe((0, 2.2, 0), (0, -3.4, 0), [(0, 0), (0, 4.2), (.5, 4.4), (.6, 3.4), (1, 3.4), (1, 0)], 'steel', 24); box(0, -6.4, -1, 5.2, 3.6, 6, 'dark', 1.4, 4); box(0, -11.2, -2, 3.2, 4.4, 7.4, 'yellow', 1.4, 4); drum((-8, -6.2, -3), (8, -6.2, -3), 1.7, 'steel', 18)
-for sx in (-1, 1): tube([(sx * 2.6, .5, -4), (sx * 6.4, -5.4, -7)], .62, 'steel'); tube([(sx * 3.4, -.8, -4.6), (sx * 5.2, -3.6, -6)], 1.1, 'dark')
-bolt(0, -10.8, 5.4, (0, 0, 1), .8)
+    for j in range(3): box(-9.5 + i * 6.33, 6.0 + j * 6.5, -20.5, 3.0, 3.1, .22, 'cells', .12, 1)
+box(0, 33.6, 0, 11, 4.4, 9.4, 'grey', 1.2, 4); drum((-20, 36.4, 0), (20, 36.4, 0), 2.9, 'steel', 24, .05); lathe((0, -7, -1), (0, -19, -1), [(0, 2.3), (.34, 2.3), (.36, 3.1), (.62, 3.1), (.64, 2.0), (1, 2.0)], 'grey', 24)
+# ---------------------------------------------------------------- 1 the head: two camera barrels on one hinge
+part(1); lathe((0, 2.4, 0), (0, -3, 0), [(0, 0), (0, 3.4), (.7, 3.6), (1, 2.8), (1, 0)], 'grey', 28); box(0, -5.4, -1.4, 3.4, 3.2, 5.0, 'dark', 1.0, 4); drum((-7, -7.4, -2), (7, -7.4, -2), 2.3, 'steel', 22, .05)
 def eye(x, r):
-    y = -10.2; q = lambda z: (x, y, z); L = lambda z0, z1, prof, mat, n=44: lathe(q(z0), q(z1), [((z - z0) / (z1 - z0), rr * r) for z, rr in prof], mat, n)
-    L(-12, 13, [(-12, 0), (-12, .52), (-11.4, .62), (-9, .66), (-8.8, .80), (-3.4, .86), (-3.2, .99), (-2.6, 1.02), (2.8, 1.02), (3.2, 1.0)], 'grey'); L(3.2, 6.2, [(3.2, 1.0), (3.2, 1.07), (3.6, 1.10), (5.8, 1.10), (6.2, 1.07), (6.2, 1.0)], 'yellow'); L(6.2, 14, [(6.2, 1.01), (12.6, 1.05), (13.4, 1.04), (13.8, .99), (13.4, .92), (12.2, .895)], 'dark')
-    # inside: threads, the ring of the lens, its coated glass, the blades behind
-    L(4, 12.4, [(12.2, .90)] + [(12.2 - i * .55 - k * .27, .88 - .012 * i - .035 * k) for i in range(6) for k in (0, 1)] + [(8.6, .76)], 'black'); L(7, 9.6, [(8.8, .80), (9.4, .76), (9.3, .70), (8.4, .67)], 'steel'); L(3, 9.4, [(8.5, .68), (8.75, .60), (9.0, .46), (9.18, .28), (9.25, .10), (9.26, 0)], 'glass', 40)
-    L(3, 11, [(9.20, .375), (9.32, .375), (9.30, .345), (9.22, .345)], 'blue', 40)
-    for i in range(10): a = i * math.tau / 10 + .3; bolt(x + math.sin(a) * r * .925, y - math.cos(a) * r * .925, 13.2, (0, 0, 1), .38)
-    for i in range(4): a = i * math.tau / 4 + .78; bolt(x + math.sin(a) * r * 1.0, y - math.cos(a) * r * 1.0, .2, (math.sin(a), -math.cos(a), 0), .6)
-    for i in range(12): a = i * math.tau / 12; box(x + math.sin(a) * r * .845, y - math.cos(a) * r * .845, -6.1, .5, .5, 2.2, 'black', .2, 1)
-    # a brow over it
-    n = 9; vs, fs = [], []
-    for i in range(n + 1):
-        a = -1.05 + 2.1 * i / n
-        for rr, z in ((1.08, 2), (1.10, 16.4), (1.16, 16.4), (1.15, 2)): vs.append(B(x + math.sin(a) * r * rr, y - math.cos(a) * r * rr, z - (abs(a) ** 2) * 1.8 * (z > 5)))
-    for i in range(n):
-        for k in range(4): fs.append((i * 4 + k, i * 4 + (k + 1) % 4, i * 4 + 4 + (k + 1) % 4, i * 4 + 4 + k))
-    fs += [(0, 1, 2, 3), (n * 4 + 3, n * 4 + 2, n * 4 + 1, n * 4)]; me = bpy.data.meshes.new('w'); me.from_pydata([tuple(v) for v in vs], [], fs); put(me, 'yellow')
-eye(-10.8, 9.4); eye(10.2, 8.0); tube([(13.6, -17.6, -5), (15.4, -23, -6), (16.6, -29, -6.4)], .34, 'steel', 6); drum((13.4, -16.6, -5), (14, -19.4, -5.2), 1.1, 'dark', 12); tube([(-9, -4, -11), (-4, -1, -13), (2, -4, -11), (9, -4.6, -11)], .6, 'rubber', 8, 6)
-# ---------------------------------------------------------------- 2, 3, 4 an arm
-part(2); ball(0, 0, 0, 4.1, 'dark', 24); drum((-4.9, 0, 0), (4.9, 0, 0), 2.1, 'steel', 18); drum((0, 1, 0), (0, 14, 0), 1.9, 'steel', 18); box(0, 6.8, 0, 3.1, 4.4, 3.1, 'yellow', 1.0, 4); box(0, 6.8, 3.0, 1.9, 2.9, .5, 'dark', .3, 2); bolt(0, 4.8, 3.4, (0, 0, 1), .5); bolt(0, 8.8, 3.4, (0, 0, 1), .5)
-drum((-3.7, 14.4, 0), (3.7, 14.4, 0), 2.7, 'dark', 22); bolt(3.7, 14.4, 0, (1, 0, 0), 1.0); bolt(-3.7, 14.4, 0, (-1, 0, 0), 1.0); tube([(-2.2, 2, -2.8), (-2.6, 7, -4.6), (-1.6, 13, -3.2)], .5, 'rubber', 8, 6)
-part(3)
-for s in (-1, 1): drum((s * 1.5, 0, 0), (s * 1.5, 11, 0), .85, 'steel', 14, .05); box(s * 2.0, 0, 0, .6, 2.0, 2.0, 'grey', .5, 3)
-box(0, 7, 0, 3.2, 3.2, 2.9, 'amber', .9, 4); [box(0, 5.2 + i * 1.8, 2.8, 2.2, .35, .35, 'black', .15, 1) for i in range(3)]; drum((0, 10.4, 0), (0, 13.2, 0), 3.4, 'dark', 26); lathe((0, 11.2, 0), (0, 12.4, 0), [(0, 3.4), (0, 3.7), (1, 3.7), (1, 3.4)], 'steel', 26); box(0, 14.6, 0, 4.2, 1.5, 2.8, 'grey', .7, 3)
-tube([(1.2, 1, -2.2), (2.6, 6, -4.2), (1.4, 12, -3)], .42, 'rubber', 8, 6)
-part(4); drum((0, 0, -1.4), (0, 0, 1.4), 1.25, 'steel', 14); box(.95, 2.1, 0, .72, 2.1, 1.1, 'grey', .4, 3, Matrix.Rotation(.42, 4, 'Y')); drum((1.75, 4.1, -1.15), (1.75, 4.1, 1.15), .95, 'steel', 12); box(1.15, 6.3, 0, .62, 2.4, 1.0, 'grey', .35, 3, Matrix.Rotation(-.30, 4, 'Y')); box(.25, 7.2, 0, .42, 1.6, .9, 'rubber', .25, 2, Matrix.Rotation(-.36, 4, 'Y'))
-# ---------------------------------------------------------------- 5 a track's frame, 6 a wheel, 7 the lids, 8 the lamp, 9 one link of the track
-part(5); box(0, 39, 0, 4.4, 4.2, 15.6, 'dark', 1.2, 4); box(4.7, 38.6, 0, .7, 2.9, 9.4, 'yellow', .5, 3); [bolt(5.4, 38.6 + sy * 1.7, z, (1, 0, 0), .5) for sy in (-1, 1) for z in (-8, 0, 8)]; box(5.6, 38.6, 0, .3, .6, 5, 'black', .2, 1)
-for z in (-9, 0, 9): drum((-5.6, 45.9, z), (5.6, 45.9, z), 2.5, 'steel', 20); box(4.9, 43.2, z, .5, 2.4, .9, 'grey', .3, 2)
-for z in (-6, 6): drum((-4.8, 32.0, z), (4.8, 32.0, z), 1.7, 'steel', 16)
-part(6); lathe((-5.3, 0, 0), (5.3, 0, 0), [(0, 0), (.02, 2.8), (.06, 2.8), (.07, 6.4), (.0, 7.0), (.01, 8.1), (.12, 8.3), (.88, 8.3), (.99, 8.1), (1, 7.0), (.93, 6.4), (.94, 2.8), (.98, 2.8), (1, 0)], 'grey', 40)
-for s in (-1, 1):
-    lathe((s * 4.4, 0, 0), (s * 6.7, 0, 0), [(0, 2.8), (.5, 2.7), (.8, 2.1), (1, 1.6), (1, 0)], 'steel', 20)
-    for i in range(6): a = i * math.tau / 6; drum((s * 4.35, math.cos(a) * 4.7, math.sin(a) * 4.7), (s * 4.75, math.cos(a) * 4.7, math.sin(a) * 4.7), 1.15, 'black', 14); bolt(s * 4.5, math.cos(a + .52) * 5.4, math.sin(a + .52) * 5.4, (s, 0, 0), .45)
+    y = -10.2; q = lambda z: (x, y, z); L = lambda z0, z1, prof, mat, n=56: lathe(q(z0), q(z1), [((z - z0) / (z1 - z0), rr * r) for z, rr in prof], mat, n)
+    L(-15, 13, [(-15, 0), (-15, .60), (-14.3, .70), (-9, .80), (-7.5, .96), (-6.6, 1.0), (9.6, 1.0), (9.9, 1.02), (12.6, 1.02), (13.0, .99), (12.9, .90), (10.6, .86)], 'grey'); L(-4, -1, [(-4, 1.0), (-4, 1.015), (-1, 1.015), (-1, 1.0)], 'yellow')
+    L(5, 10.7, [(10.7, .87), (9.4, .84), (9.3, .72), (8.7, .70), (8.6, .60), (8.0, .57)], 'dark'); L(3, 9, [(8.15, .60), (8.55, .50), (8.85, .36), (9.0, .20), (9.05, 0)], 'glass', 44); L(3, 9.2, [(8.90, .335), (8.97, .325), (9.0, .30), (8.95, .295)], 'blue', 44)
+eye(-9.8, 9.0); eye(9.6, 8.2); tube([(12.6, -17.6, -8), (13.0, -21, -8.4), (13.4, -24.6, -8.6)], .26, 'steel', 6)
+# ---------------------------------------------------------------- 2, 3, 4 an arm: a tube, a sleeve, a flat hand with two fingers and a thumb
+part(2); ball(0, 0, 0, 3.3, 'dark', 24); box(0, 7.0, 0, 2.7, 6.2, 2.7, 'yellow', .8, 4); lathe((-3.1, 14.4, 0), (3.1, 14.4, 0), [(0, 0), (0, 2.1), (.08, 2.5), (.92, 2.5), (1, 2.1), (1, 0)], 'dark', 28)
+part(3); drum((0, .6, 0), (0, 13, 0), 1.45, 'steel', 20, .04); box(0, 5.4, 0, 2.2, 3.4, 2.2, 'grey', .6, 3); box(0, 13.6, 0, 3.7, 1.7, 1.7, 'grey', .5, 3)
+part(4); drum((0, 0, -1.2), (0, 0, 1.2), 1.0, 'steel', 16); sheet([(-.4, -1.3), (.75, -1.3), (.75, 1.3), (-.4, 1.3)], .4, 4.6, 'grey', .3); box(.05, 6.4, 0, .5, 2.6, 1.25, 'grey', .3, 3, Matrix.Rotation(-.34, 4, 'Y'))
+# ---------------------------------------------------------------- 5 a track's frame, 6 the driven wheel, 7 the lids, 8 the lamp, 9 one link of the track, 10 a ground wheel
+part(5)
+for sx in (-1, 1):
+    n = [(44, 17), (44, -17), (24, -3)]; vs = []
+    for i in range(3):
+        a, c, d = Vector(n[i]), Vector(n[(i + 1) % 3]), Vector(n[(i + 2) % 3]); m = (a + c + d) / 3
+        for k in range(5): t = k / 4; e = a.lerp(c, .08 + t * .84); vs.append(m.lerp(e, .80 - .16 * math.sin(t * math.pi)))
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(B(sx * 3.0, v[0], v[1])) for v in vs]); r = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=(sx * 1.3, 0, 0), verts=[v for v in r['geom'] if isinstance(v, bmesh.types.BMVert)]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle(0) > .6], offset=.35, segments=2, affect='EDGES'); me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free(); smooth(me); put(me, 'dark')
+box(0, 36.4, 0, 3.4, 2.6, 4.6, 'dark', .6, 3); drum((-5.2, 36.4, 0), (5.2, 36.4, 0), 1.9, 'steel', 20)
+for z in (-6, 6): drum((-4.6, 45.8, z), (4.6, 45.8, z), 3.1, 'grey', 24, .05)
+def wheel(r, holes):
+    lathe((-4.9, 0, 0), (4.9, 0, 0), [(0, 0), (.0, r * .30), (.05, r * .32), (.08, r * .78), (.0, r * .86), (.01, r * .97), (.05, r), (.95, r), (.99, r * .97), (1, r * .86), (.92, r * .78), (.95, r * .32), (1, r * .30), (1, 0)], 'grey', 44)
+    for s in (-1, 1):
+        drum((s * 4.4, 0, 0), (s * 5.7, 0, 0), r * .2, 'steel', 18)
+        for i in range(holes): a = i * math.tau / holes; drum((s * 4.0, math.cos(a) * r * .55, math.sin(a) * r * .55), (s * 4.25, math.cos(a) * r * .55, math.sin(a) * r * .55), r * .15, 'black', 16)
+part(6); wheel(7.4, 6)
 part(7)
-for x, r in ((-10.8, 9.4), (10.2, 8.0)):
-    for s in (-1, 1): box(x, -10.2 + s * r * .43, 11.4, r * .80, r * .42, .35, 'dark', .25, 2); box(x, -10.2 + s * r * .06, 11.8, r * .74, .3, .3, 'steel', .15, 1)
-part(8); ball(16.7, -30, -6.5, 1.5, 'orange', 16); lathe((16.6, -28, -6.4), (16.6, -29.4, -6.4), [(0, .6), (.4, 1.3), (1, 1.4)], 'steel', 12)
-part(9); box(0, 0, 0, 6.3, 1.0, 2.05, 'rubber', .4, 3); box(-3.2, 1.35, 0, 2.7, .75, .75, 'rubber', .35, 3); box(3.2, 1.35, 0, 2.7, .75, .75, 'rubber', .35, 3); box(0, -1.2, 0, 1.2, .6, 1.0, 'dark', .3, 2); drum((-6.5, 0, 2.2), (6.5, 0, 2.2), .55, 'steel', 8)
+for x, r in ((-9.8, 9.0), (9.6, 8.2)):
+    for q in (-1, 1): box(x, -10.2 + q * r * .42, 10.9, r * .78, r * .41, .3, 'dark', .2, 2)
+part(8); ball(13.45, -25.2, -8.65, .95, 'orange', 14)
+part(9); box(0, 0, 0, 6.2, .75, 1.75, 'rubber', .3, 3); box(0, 1.1, 0, 6.2, .75, .62, 'rubber', .3, 3); box(-6.0, .1, 0, .5, 1.2, 1.5, 'rubber', .3, 2); box(6.0, .1, 0, .5, 1.2, 1.5, 'rubber', .3, 2)
+part(10); wheel(5.0, 5)
 # ---------------------------------------------------------------- one object of it all: the parts stand apart, each knows its own
 APART = 70.; objs = []
 for n, l in PARTS.items():
     bpy.ops.object.select_all(action='DESELECT')
     for o in l: o.select_set(True)
     bpy.context.view_layer.objects.active = l[0]; bpy.ops.object.join(); o = bpy.context.object; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); a = o.data.attributes.new('part', 'INT', 'FACE'); a.data.foreach_set('value', [n] * len(o.data.polygons)); o.name = f'p{n}'; objs.append(o)
+LINKS = 34; WHEELS = ((44, 17, 6.0), (44, -17, 6.0), (24, -3, 8.4))
+def belt():
+    """the belt as a rubber band round the wheels (forth, down), backwards along the ground"""
+    p = sorted({(z + math.cos(k * math.tau / 120) * r, y + math.sin(k * math.tau / 120) * r) for y, z, r in WHEELS for k in range(120)}); cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    def half(q):
+        h = []
+        for c in q:
+            while len(h) > 1 and cr(h[-2], h[-1], c) <= 0: h.pop()
+            h.append(c)
+        return h[:-1]
+    return (half(p) + half(p[::-1]))
+BELT = belt(); LEN = [math.dist(BELT[i], BELT[(i + 1) % len(BELT)]) for i in range(len(BELT))]
+def way(f):
+    """down, forth, tip"""
+    q = f % 1 * sum(LEN)
+    for i, l in enumerate(LEN):
+        if q <= l: a, c = BELT[i], BELT[(i + 1) % len(BELT)]; dz, dy = (c[0] - a[0]) / l, (c[1] - a[1]) / l; return a[1] + dy * q, a[0] + dz * q, math.atan2(dy, -dz)
+        q -= l
+    return way(0)
 if WHAT in ('look', 'still'):
     F = lambda n, m: (lambda o: (setattr(o, 'matrix_world', m), S.collection.objects.link(o)))(bpy.data.objects.new('i', bpy.data.objects[f'p{n}'].data))
     C = Matrix(((1, 0, 0), (0, 0, -1), (0, -1, 0))).to_4x4()
@@ -188,18 +188,10 @@ if WHAT in ('look', 'still'):
     P = lambda n, m: F(n, C @ m @ C)
     root = T(0, 0, 0, -.42); P(0, root); h = root @ T(0, -18, -1, .2, 0, .05); P(1, h); P(8, h)
     for s in (-1, 1):
-        j = root @ T(s * 25.5, 0, 0, math.pi if s < 0 else 0); P(5, j)
-        for z in (-17, 17): P(6, j @ T(0, 39, z))
-        r = 9.6; al = 68 + 2 * math.pi * r; n = 26
-        for i in range(n):
-            q = i / n * al
-            if q < 34: y, z, a = 39 + r, 17 - q, 0
-            elif q < 34 + math.pi * r: b = (q - 34) / r; y, z, a = 39 + math.cos(b) * r, -17 - math.sin(b) * r, -b
-            elif q < 68 + math.pi * r: y, z, a = 39 - r, -17 + q - 34 - math.pi * r, math.pi
-            else: b = (q - 68 - math.pi * r) / r; y, z, a = 39 - math.cos(b) * r, 17 + math.sin(b) * r, math.pi - b
-            P(9, j @ T(0, y, z, 0, a))
-        up = root @ T(s * 23.6, 5, 0, 0, .1, -s * (2.4 if s > 0 else .16)); P(2, up); lo = up @ T(0, 14.4, 0, 0, .5, -s * (.6 if s > 0 else 0)); P(3, lo)
-        for f in range(3): q = -1 if f == 2 else 1; P(4, lo @ T(q * 2.6, 15.6, 0 if f == 2 else (f - .5) * 3.2, math.pi if f == 2 else 0, 0, -q * .35))
+        j = root @ T(s * 25.5, 0, 0, math.pi if s < 0 else 0); P(5, j); P(6, j @ T(0, 24, -3)); [P(10, j @ T(0, 44, z)) for z in (17, -17)]
+        for i in range(LINKS): y, z, a = way(i / LINKS); P(9, j @ T(0, y, z, 0, a))
+        up = root @ T(s * 23.2, 6, 3, 0, .35 if s < 0 else .1, -s * (2.4 if s > 0 else .16)); P(2, up); lo = up @ T(0, 14.4, 0, 0, 1.0 if s < 0 else .3, -s * (.6 if s > 0 else 0)); P(3, lo)
+        for f in range(3): q = -1 if f == 2 else 1; P(4, lo @ T(q * 2.6, 15.6, 0 if f == 2 else (f - .5) * 2.9, math.pi if f == 2 else 0, 0, -q * .35))
     for o in objs: o.hide_render = True
     if WHAT == 'look': bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -50.8)); fl = bpy.data.materials.new('f'); fl.use_nodes = True; fl.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.25, .28, .33, 1); fl.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .5; bpy.context.object.data.materials.append(fl)
     def area(loc, size, power, col): l = bpy.data.lights.new('l', 'AREA'); l.energy = power; l.size = size; l.color = col; o = bpy.data.objects.new('l', l); o.location = loc; o.rotation_euler = (-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(o)
