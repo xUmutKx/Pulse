@@ -1,0 +1,51 @@
+/* Keeping. Heroes lie in localStorage (small, written at once); worlds lie in IndexedDB in strips of 64 columns, and the last one played also as one short text in localStorage, because that is what the app copies away.
+   Nothing old is ever dropped: a world is written under new names first and the former one stays until the new one is complete; what cannot be read is put aside. */
+'use strict';
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const DBN='yedikat';let DBP=null,DBBAD=false;
+function db(){if(DBP)return DBP;return DBP=new Promise((ok,no)=>{let r;try{r=indexedDB.open(DBN,1)}catch(e){return no(e)}const tm=setTimeout(()=>no(Error('slow')),6000);r.onupgradeneeded=()=>{r.result.createObjectStore('w')};r.onsuccess=()=>{clearTimeout(tm);ok(r.result)};r.onerror=()=>{clearTimeout(tm);no(r.error)}}).catch(e=>{DBBAD=true;DBP=null;throw e})}
+const dbDo=async(m,f)=>{const d=await db();return new Promise((ok,no)=>{const x=d.transaction('w',m),s=x.objectStore('w');let v;const q=f(s);if(q)q.onsuccess=()=>v=q.result;x.oncomplete=()=>ok(v);x.onerror=()=>no(x.error);x.onabort=()=>no(x.error||Error('abort'))})};
+/* ---- bytes ---- */
+/** Shortens rows of the same value: count, value. Values of 16 bits go as two halves. */
+function rle(a){const o=[];let i=0;while(i<a.length){const v=a[i];let n=1;while(n<255&&i+n<a.length&&a[i+n]===v)n++;o.push(n,v);i+=n}return Uint8Array.from(o)}
+function unrle(b,at,len,out){let i=0;while(i<len){const n=b[at++],v=b[at++];if(!n)throw Error('broken');out.fill(v,i,i+n);i+=n}return at}
+const squeeze=async(b,un)=>{const C_=un?window.DecompressionStream:window.CompressionStream;if(!C_)return null;const r=new Response(new Blob([b]).stream().pipeThrough(new C_('deflate-raw')));return new Uint8Array(await r.arrayBuffer())};
+async function zipB(b){let z=null;try{z=await squeeze(b)}catch(e){}const o=new Uint8Array((z||b).length+1);o[0]=z?1:0;o.set(z||b,1);return o}
+async function unzipB(b){if(b[0]===0)return b.subarray(1);const z=await squeeze(b.subarray(1),true);if(!z)throw Error('no stream');return z}
+const LAYERS_=['tile','wall','liq','meta','wire','fog'];
+/** Columns a..b of a world as bytes. */
+function cutWorld(w,a,b){const P=[];let n=0;for(const k of LAYERS_){const r=rle(w[k].subarray(a*w.h,b*w.h));P.push(r);n+=r.length}const o=new Uint8Array(n);n=0;for(const r of P){o.set(r,n);n+=r.length}return o}
+function laySlice(w,a,b,d){let at=0;for(const k of LAYERS_)at=unrle(d,at,(b-a)*w.h,w[k].subarray(a*w.h,b*w.h))}
+const HEADX=new Set([...LAYERS_,'surf','bio','chests','strip','seats','timers','stars','freeRooms','chestDirty','older','nospawn','rate','demo','demoH']);
+function headOf(w){const o={v:1,tk:TL.map(q=>q.k),wk:WL.map(q=>q.k),surf:Array.from(w.surf),bio:Array.from(w.bio),bk:BIO.map(b=>b.k),chests:[...w.chests].filter(c=>c[1]&&c[1].length||c[1]===undefined).map(([i,c])=>[i,c])};for(const k in w)if(!HEADX.has(k)&&w[k]!==undefined&&typeof w[k]!=='function')o[k]=w[k];o.v=1;return JSON.parse(JSON.stringify(o))}
+function bodyOf(o){const n=o.w*o.h,w=Object.assign({},o);for(const k of LAYERS_)w[k]=new Uint8Array(n);w.surf=Array.isArray(o.surf)?(o.w>0?Int16Array.from(o.surf):o.surf):o.surf;const bm=(o.bk||[]).map(k=>BI[k]===undefined?0:BI[k]);w.bio=Uint8Array.from(o.bio.map(b=>bm.length?bm[b]:b));w.chests=new Map(o.chests);w.npc=(o.npc||[]).filter(q=>NPC[q.k]);for(const c of w.chests.values())if(c)for(let i=0;i<c.length;i++)if(c[i]&&!IT[c[i][0]])c[i]=null;delete w.tk;delete w.wk;delete w.bk;return w}
+/** Numbers of blocks of another version become today's by their names. */
+function remap(w,o){const f=(A,L,I,un)=>{if(!L)return;const m=L.map(k=>I[k]===undefined?un:I[k]);if(m.every((v,i)=>v===i))return;for(let i=0;i<A.length;i++)A[i]=m[A[i]]===undefined?un:m[A[i]]};f(w.tile,o.tk,T,0);f(w.wall,o.wk,W,0)}
+/* ---- worlds ---- */
+let saving=null,saveAgain=false;
+const metaOf=w=>({id:w.id,name:w.name,size:w.size,day:w.day,diff:w.diff,t:Date.now(),dead:Object.keys(w.flags).filter(k=>k.startsWith('dead:')).length});
+function worldList(){try{return JSON.parse(LS.get('yedikat.worlds')||'[]')}catch(e){LS.set('yedikat.worlds.old',LS.get('yedikat.worlds'));return[]}}
+function listPut(m){const L=worldList().filter(q=>q.id!==m.id);L.unshift(m);LS.set('yedikat.worlds',JSON.stringify(L))}
+async function writeWorld(w,all){const id=w.id,old=await dbDo('readonly',s=>s.get('m:'+id)),n=(w.w>>6)+(w.w&63?1:0),g=((old&&old.g)||0)+1,keys=[],put=[];const dirty=Array.from(w.strip);for(let i=0;i<n;i++)if(all||!old||dirty[i]||!old.keys[i]){const k='s:'+id+':'+i+':'+g;w.strip[i]=0;put.push([k,await zipB(cutWorld(w,i*64,Math.min(w.w,i*64+64)))]);keys.push(k)}else keys.push(old.keys[i]);const head=headOf(w),m={g,keys,head,prev:old?{g:old.g,keys:old.keys,head:old.head}:null};try{await dbDo('readwrite',s=>{for(const[k,v]of put)s.put(v,k);s.put(m,'m:'+id);if(old&&old.prev){const keep=new Set([...keys,...old.keys]);for(const k of old.prev.keys)if(!keep.has(k))s.delete(k)}})}catch(e){for(let i=0;i<n;i++)if(dirty[i])w.strip[i]=1;throw e}}
+/** The whole world in one text: name of the game, a line of bytes. */
+async function worldText(w,hero){const n=(w.w>>6)+(w.w&63?1:0),head=new TextEncoder().encode(JSON.stringify({head:headOf(w),hero:hero||undefined})),P=[];let len=4+head.length;for(let i=0;i<n;i++){const b=cutWorld(w,i*64,Math.min(w.w,i*64+64));P.push(b);len+=b.length+4}const o=new Uint8Array(len),dv=new DataView(o.buffer);dv.setUint32(0,head.length);o.set(head,4);let at=4+head.length;for(const b of P){dv.setUint32(at,b.length);o.set(b,at+4);at+=4+b.length;if(at%5===0)await 0}return'YK1:'+b64(await zipB(o))}
+function b64(u){let s='';for(let i=0;i<u.length;i+=32766)s+=btoa(String.fromCharCode.apply(null,u.subarray(i,i+32766)));return s}
+function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function textWorld(s){s=s.trim();if(!s.startsWith('YK1:'))throw Error('not ours');const o=await unzipB(unb64(s.slice(4).replace(/\s+/g,''))),dv=new DataView(o.buffer,o.byteOffset,o.byteLength),hl=dv.getUint32(0),J=JSON.parse(new TextDecoder().decode(o.subarray(4,4+hl))),q=J.head;if(!(q.w>100&&q.w<9000&&q.h>100&&q.h<3000))throw Error('size');const w=bodyOf(q);let at=4+hl;for(let i=0;i*64<q.w;i++){const n=dv.getUint32(at);laySlice(w,i*64,Math.min(q.w,i*64+64),o.subarray(at+4,at+4+n));at+=4+n}remap(w,q);return{w,hero:J.hero}}
+const freshStrip=w=>{w.strip=new Uint8Array((w.w>>6)+1);return w};
+async function readDB(id){const m=await dbDo('readonly',s=>s.get('m:'+id));if(!m)return null;const go=async q=>{const w=freshStrip(bodyOf(q.head)),V=await Promise.all(q.keys.map(k=>dbDo('readonly',s=>s.get(k))));for(let i=0;i<V.length;i++){if(!V[i])throw Error('hole '+i);laySlice(w,i*64,Math.min(w.w,i*64+64),await unzipB(new Uint8Array(V[i])))}remap(w,q.head);return w};try{return await go(m)}catch(e){try{await dbDo('readwrite',s=>s.put(m,'bad:'+id+':'+Date.now()))}catch(x){}if(m.prev){const w=await go(m.prev);w.older=true;return w}throw e}}
+async function readWorld(id){let w=null,err=null,mir=null;try{w=await readDB(id)}catch(e){err=e}const mi=LS.get('yedikat.last');if(mi){const p=mi.indexOf('|'),q=mi.indexOf('|',p+1);if(mi.slice(0,p)===id&&(!w||+mi.slice(p+1,q)>((w.day||0)*1e6+(w.time||0))+30)){try{mir=(await textWorld(mi.slice(q+1))).w;freshStrip(mir).strip.fill(1)}catch(e){LS.set('yedikat.last.bad',mi)}}}if(mir)return mir;if(!w)throw err||Error('gone');return w}
+let mirBusy=false,mirT=0;
+/** The copy the app can carry away. Too big a world is left out rather than cut. */
+async function mirror(w){if(mirBusy)return;mirBusy=true;try{const s=await worldText(w);mirT=Date.now();if(s.length<1700000){if(!LS.set('yedikat.last',w.id+'|'+((w.day||0)*1e6+Math.round(w.time||0))+'|'+s)){}}else if((LS.get('yedikat.last')||'').startsWith(w.id+'|'))LS.set('yedikat.last.note','too big')}catch(e){}mirBusy=false}
+/* ---- heroes ---- */
+const HKEEP=['v','id','name','look','mode','basehp','basemp','hp','mp','inv','armor','vanity','acc','coin','sel','buffs','goals','seen','spawn','stat','known','last','gone','trunk','fav'];
+function heroList(){const s=LS.get('yedikat.heroes');if(!s)return[];try{const L=JSON.parse(s);if(!Array.isArray(L))throw 0;return L}catch(e){LS.set('yedikat.heroes.bad.'+Date.now(),s);LS.del('yedikat.heroes');return[]}}
+function heroData(h){const o={};for(const k of HKEEP)if(h[k]!==undefined)o[k]=h[k];return JSON.parse(JSON.stringify(o))}
+function putHero(h){if(G&&h===H&&!h.dead){h.last=h.last||{};h.last[G.id]=[Math.round(h.x),Math.round(h.y)]}const L=heroList(),i=L.findIndex(q=>q.id===h.id),d=heroData(h);d.t=Date.now();if(h.dead){d.hp=100}if(i>=0)L.splice(i,1);L.unshift(d);return LS.set('yedikat.heroes',JSON.stringify(L))}
+/** Saves everything. quick: only what fits in the blink before the page goes. */
+async function saveAll(quick){if(!G||!H||G.demo)return;const w=G;while(saving)await saving.catch(()=>0);if(G===w)putHero(H);w.played=(w.played||0);listPut(metaOf(w));saving=(async()=>{try{await writeWorld(w)}catch(e){DBBAD=true}if(quick||DBBAD||Date.now()-mirT>90000)await mirror(w)})();try{await saving}finally{saving=null}}
+async function dropWorld(id){listPutOut(id);try{const m=await dbDo('readonly',s=>s.get('m:'+id));if(m)await dbDo('readwrite',s=>{for(const k of new Set([...m.keys,...(m.prev?m.prev.keys:[])]))s.delete(k);s.delete('m:'+id)})}catch(e){}if((LS.get('yedikat.last')||'').startsWith(id+'|'))LS.del('yedikat.last')}
+const listPutOut=id=>LS.set('yedikat.worlds',JSON.stringify(worldList().filter(q=>q.id!==id)));
+/** Brings a text in as a new world and, if there is one inside, a new hero. Nothing already there is touched. */
+async function bringIn(s){const{w,hero}=await textWorld(s);w.id='w'+Date.now().toString(36);freshStrip(w).strip.fill(1);const g=G;let ok=false;try{await writeWorld(w,true);ok=true}catch(e){}if(!ok){const t_=await worldText(w);if(!LS.set('yedikat.last',w.id+'|'+((w.day||0)*1e6+Math.round(w.time||0))+'|'+t_))throw Error('full')}listPut(metaOf(w));if(hero){const h=Object.assign({},hero,{id:hero.id+'x'+ri(10,99)});h.spawn={};h.last={};const L=heroList();L.unshift(h);LS.set('yedikat.heroes',JSON.stringify(L))}return w}

@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#4a5a78"><canvas id=c></canvas>
+<script src=../core.js></script><script src=../data.js></script><script src=../pix.js></script><script src=../mats.js></script><script src=../objs.js></script><script src=../foes.js></script><script src=../beings.js></script><script>
+const t0=performance.now();makeMats();const t1=performance.now();makeObjs();const t2=performance.now();if(window.makeBeings)makeBeings();IL.forEach(iconAt);const t3=performance.now();document.title=[t1-t0,t2-t1,t3-t2,SHEET.y].map(v=>v|0).join(' ');
+const q=new URLSearchParams(location.search),y0=+q.get('y')||0,hh=+q.get('h')||700,ww=+q.get('w')||1024,x0=+q.get('x')||0,z=+q.get('z')||1;const c=document.getElementById('c');c.width=ww;c.height=hh;c.style.width=ww*z+'px';c.style.imageRendering='pixelated';
+const g=c.getContext('2d');const show=()=>{for(const s of SHEET.all)if(s.y+s.h>y0&&s.y<y0+hh)g.drawImage(canvasOf(s.p),s.x-x0,s.y-y0)};show();
+if(q.get('icons')){c.width=26*32;c.height=520;IL.forEach((it,i)=>{g.drawImage(canvasOf(iconPic(it)),i%32*26,(i/32|0)*30)})}
+</script>
+<script>if(q.get('b')){Object.keys(FOE).forEach(being);NL.forEach(n=>npcPics(n.k));Object.keys(BOSS).forEach(bossPics);document.title+=' '+SHEET.y+' beings '+(performance.now()-t3|0);g.clearRect(0,0,ww,hh);show()}</script>

@@ -1,0 +1,12 @@
+// makes worlds of many seeds and counts what the way to the last lord needs: node _test/gen.js [size] [seeds] [png-raw path]
+const L=require('./load.js'),fs=require('fs');const G=L(['core','data','gen'],'genWorld,wakeWorld,TL,T,W,WL,BI,BIO,LAY,hex,SOLID,layerOf,IT');
+const size=+process.argv[2]||0,n=+process.argv[3]||1,out=process.argv[4];let bad=0;
+for(let s=1;s<=n;s++){const t0=Date.now();const g=G.genWorld({size,seed:'s'+s});let q;do q=g.next();while(!q.done);const w=q.value,ms=Date.now()-t0;const c={};let lq=[0,0,0,0];for(let i=0;i<w.tile.length;i++){c[w.tile[i]]=(c[w.tile[i]]||0)+1;if(w.liq[i])lq[w.liq[i]>>6]++}
+  const loot=new Set();for(const a of w.chests.values())a.forEach(q=>{loot.add(q[0]);if(!G.IT[q[0]])throw Error('loot '+q[0])});const need={copperore:120,ironore:160,silverore:100,goldore:120,moonore:110,duskore:110,emberore:140,basalt:200,turquoisegem:8,ambergem:8,garnetgem:8,jadegem:8,seal:12,altar:12,heart:60,egg:8,skywood:300,skyleaf:100,crystal:60,bonerock:100,obsidian:0,mud:200,gglow:50,trunk:300,cactus:10,capstem:10,herb:10,urn:100,web:20,shard:20};
+  const miss=[];for(const k in need)if((c[G.T[k]]||0)<need[k])miss.push(k+':'+(c[G.T[k]]||0));const bio=new Set(w.bio);for(let b=0;b<12;b++)if(!bio.has(b))miss.push('biome '+b);for(const k of['icecleats','sandjug','windjug','boots','horseshoe','shield','gills','hook','manaband'])if(!loot.has(k))miss.push('loot '+k);if(lq[1]<3000||lq[2]<1500)miss.push('liquid '+lq);
+  // the land at the start is dry, open and flat
+  const[x,y]=w.spawn;for(let j=1;j<4;j++)if(w.tile[x*w.h+y-j]||w.liq[x*w.h+y-j])miss.push('spawn');
+  G.wakeWorld(w);let sk=0,fr=0;for(const k of w.tile){if(k===G.T.skyore)sk++;if(k===G.T.fruit)fr++}if(sk<300)miss.push('sky '+sk);if(fr<40)miss.push('fruit '+fr);if(miss.length)bad++;
+  if(n<4||miss.length)console.log('seed',s,ms+'ms',miss.join(' ')||'ok','chests',w.chests.size,'hearts',w.hearts,'eggs',w.eggs,'altars',w.altars.length,'liq',lq.join(),'lay',w.lay.join(),'sky',sk,'fruit',fr);if(n<4)console.log(Object.entries(c).map(([k,v])=>G.TL[k].k+':'+v).join(' '));
+  if(out&&s===1){const b=Buffer.alloc(w.w*w.h*3);for(let x=0;x<w.w;x++)for(let y=0;y<w.h;y++){const i=x*w.h+y,k=w.tile[i];let q=k?G.hex(G.TL[k].v||G.TL[k].c):w.wall[i]?G.hex(G.WL[w.wall[i]].c).map(v=>v*.45):y<w.surf[x]?[140,190,235]:[30,26,34];if(w.liq[i])q=[[0,0,0],[50,110,220],[255,110,30],[240,180,40]][w.liq[i]>>6];b.set(q,(y*w.w+x)*3)}fs.writeFileSync(out,b);fs.writeFileSync(out+'.txt',w.w+' '+w.h)}}
+console.log('size',size,'seeds',n,'with something missing',bad);process.exit(bad?1:0);
