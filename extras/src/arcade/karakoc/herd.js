@@ -17,7 +17,7 @@ const thoughts=f=>(f.th||[]).filter(q=>TH[q[0]]).map(q=>`<span class="th ${TH[q[
 const speed=f=>(on('w1','a')?1.2:on('w1','b')?.9:1)*(on('h3','b')&&f.faith<30?1.5:1)*(X().zeal===S.day?1.25:1);
 const tire=f=>(on('w1','a')?1.25:on('w1','b')?.67:1)*(f.ill==='uyur'?2:1);
 const hunger=f=>(on('t1','a')?.67:on('t1','b')?1.2:1)*(f.kid?.6:1);
-const fade=f=>Math.max(.15,1-moodOf(f)*.035)*(on('h2','b')?.67:1);
+const fade=f=>Math.max(.25,1-moodOf(f)*.035)*(1+Math.max(0,S.fol.length-6)*.06)*(on('h2','b')?.67:1);
 const grown=f=>on('w3','a')?2:on('w3','b')?.5:1;
 const crops=()=>(on('t4','b')?1.5:1)*(on('d1','b')&&X().fert>0?1.5:1)*(1+Math.min(3,S.bld.filter(b=>b.type==='scare').length)*.1);
 const stones=()=>Math.min(X().buried.length,S.bld.filter(b=>b.type==='mezar'&&b.built>=1).length*3);

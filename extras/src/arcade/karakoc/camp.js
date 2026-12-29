@@ -1,7 +1,7 @@
 'use strict';
 /* The camp: the herd that stayed, what they need, and what the bell remembers. */
 const Camp=(()=>{
-const DAY=170,RX=12.8,RZ=9.2;
+const DAY=170,PILE=300,RX=12.8,RZ=9.2;
 const SPOT={bell:{x:0,z:-1.9,r:1.4},pot:{x:-3.8,z:1.4,r:1},gate:{x:0,z:-8.7,r:1.9},keep:{x:2.7,z:-7.4,r:.8},tent:{x:4.8,z:-3.6,r:1.6},mag:{x:9,z:-.9,r:1.1}};
 const NODES=[];
 [[-10,-4],[-11.4,-1],[-10.3,3.4],[-8,6.4],[10.4,-5],[11.3,2],[9.4,5.6],[-7.2,-6.8],[7.6,-7]].forEach((p,i)=>NODES.push({id:'t'+i,k:'tree',x:p[0],z:p[1],v:'tree'+(1+i%3),r:.6}));
@@ -28,8 +28,8 @@ function makeFollower(x,z){const used=new Set(S.fol.map(f=>f.n));let n=irand(DB.
 function join(f){if(S.fol.length>=maxFolk){gain('kemik',5);return false}f.x=SPOT.gate.x+rand(-1.2,1.2);f.z=SPOT.gate.z+rand(1.6,2.6);S.fol.push(f);hudDirty=true;return true}
 function leave(f,why){S.fol.splice(S.fol.indexOf(f),1);S.gone.push(f.n);if(why){say(why.replace('{a}',nameOf(f)),3);SND.play('bad')}hudDirty=true}
 const faithAll=v=>{for(const f of S.fol)addFaith(f,v)};
-function addFaith(f,v){if(v>0&&trait(f,'kusku'))v*=.6;if(v>0&&trait(f,'yufka'))v*=1.5;f.faith=clamp(f.faith+v,0,100)}
-const lean=v=>{S.lean=clamp(S.lean+v,-100,100)};
+function addFaith(f,v){if(v>0&&trait(f,'kusku'))v*=.6;if(v>0&&trait(f,'yufka'))v*=1.5;if(v>0)v*=f.faith>85?.3:f.faith>65?.6:1;f.faith=clamp(f.faith+v,0,100)}
+const lean=v=>{if(v*S.lean>0)v*=1-Math.abs(S.lean)/115;S.lean=clamp(S.lean+v,-100,100)};
 function devote(v){S.dev+=v;const need=devNeed();if(S.dev>=need){S.dev-=need;S.pts++;say(t('The bell remembers something.','Çan bir şey hatırladı.'),3);SND.play('bell',.2)}hudDirty=true}
 const devNeed=()=>18+(S.tree.length+S.pts)*12;
 
@@ -61,8 +61,8 @@ function decide(f){f._job=0;const bed=bedOf(f),sickWorks=law('hasta','f');
   const elder=f.old&&law('yasli','k');
   if(!elder&&f.hun>12&&!(Doc.on('w4','b')&&S.day%5===0)){const sp=speed(f),j=f.job;
     if(j==='dua'){const i=f.id%7;goTo(f,SPOT.bell.x+(i-3)*.6,SPOT.bell.z+1.6+(i%2)*.5,'pray',5/sp,()=>devote((f.faith/55+.45)*(law('ad','f')?1.3:1)*(1+f.rank*.25)*2));return}
-    if(j==='odun'){const b=choice(bld('odunluk')),n=b?null:choice(NODES.filter(n=>n.k==='tree'&&free(n)));if(b||n){const p=around(b||n);goTo(f,p[0],p[1],'work',(b?7:12)/sp,()=>gain('odun',b?2:1),'tAxe');return}}
-    if(j==='tas'){const b=choice(bld('ocak')),n=b?null:choice(NODES.filter(n=>n.k==='rock'));if(b||n){const p=around(b||n);goTo(f,p[0],p[1],'work',(b?9:14)/sp,()=>gain('tas',1),'tHoe');return}}
+    if(j==='odun'&&S.res.odun<PILE){const b=choice(bld('odunluk')),n=b?null:choice(NODES.filter(n=>n.k==='tree'&&free(n)));if(b||n){const p=around(b||n);goTo(f,p[0],p[1],'work',(b?7:12)/sp,()=>gain('odun',b?2:1),'tAxe');return}}
+    if(j==='tas'&&S.res.tas<PILE){const b=choice(bld('ocak')),n=b?null:choice(NODES.filter(n=>n.k==='rock'));if(b||n){const p=around(b||n);goTo(f,p[0],p[1],'work',(b?9:14)/sp,()=>gain('tas',1),'tHoe');return}}
     if(j==='bez'&&has('tezgah')){const p=around(bld('tezgah')[0]);goTo(f,p[0],p[1],'work',14/sp,()=>gain('bez',1),'tSpoon');return}
     if(j==='tarla'){const b=plotWork(f);if(b){b.claim=f.id;goTo(f,b.x,b.z+.5,'work',3/sp,()=>{if(!b.crop){b.crop=nextCrop();b.grow=0;b.wet=0}else if(b.grow>=1)harvest(b);else b.wet=1;b.claim=0},'tHoe');return}}
     if(j==='temiz'&&S.mess.length||trait(f,'titiz')&&S.mess.length>2){const m=S.mess.slice().sort((a,b)=>dist(a,f)-dist(b,f))[0];goTo(f,m.x,m.z+.2,'work',2.4/sp,()=>{const i=S.mess.indexOf(m);if(i>=0)S.mess.splice(i,1)},'tBroom');return}
@@ -78,7 +78,7 @@ function follow(f,dt){
   const sleeping=f._st==='do'&&f._pose==='sleep';
   if(S.empty<S.day)f.hun=clamp(f.hun-dt*.23*Herd.hunger(f)*(trait(f,'obur')?1.5:trait(f,'kanaat')?.6:1)*(More.perk(f,'tok')?.65:1)*(law('kase','k')?.75:1),0,100);
   f.rest=clamp(f.rest+dt*(sleeping?(bedOf(f)?1.6:.6):-.3*Herd.tire(f)*(trait(f,'uyku')?1.5:1)),0,100);Herd.follow(f,dt);
-  let d=.04*(trait(f,'inan')?.5:1)*(1-bld('bayrak').length*.06)*(S.mess.length>4?1.8:1)*(f.hun<20?3:1)*Herd.fade(f);if(quiet>0)d=0;addFaith(f,-d*dt);
+  let d=(.045+Math.min(10,S.day)*.003)*(trait(f,'inan')?.5:1)*(1-bld('bayrak').length*.06)*(S.mess.length>4?1.8:1)*(f.hun<20?3:1)*Herd.fade(f);if(quiet>0)d=0;addFaith(f,-d*dt);
   if(trait(f,'nese')&&Math.random()<dt*.05)for(const o of S.fol)if(o!==f&&dist(o,f)<3)addFaith(o,1);
   if(f.sick){f.sickT=(f.sickT||0)+dt*(has('sifa')?2:1)*(law('hasta','k')?2:1);if(f.sickT>110){f.sick=0;f.sickT=0}}else if(S.mess.length>5&&Math.random()<dt*.001*S.mess.length*(trait(f,'hasta')?2:1)*(Doc.on('t3','a')?1.5:1))Herd.sicken(f);
   if(f.hun<=0){f.starve=(f.starve||0)+dt;if(f.starve>100){f.starve=0;if(f.faith<30&&!f.oath&&!law('can','k')){leave(f,t('{a} left to look for supper.','{a} akşam yemeği aramaya gitti.'));return}Herd.sicken(f)}}
@@ -168,9 +168,11 @@ function treeSheet(){const open=(k,n)=>!node(k)&&(!n.p||node(n.p));const l=Objec
    {n:v=>{const n=DB.tree[v];if(S.pts&&open(v,n)){S.pts--;S.tree.push(v);SND.play('win');treeSheet()}else SND.play('bad')},b:bellSheet},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
 async function lawAsk(q){shut();const k=await ask(T(q.q),'',['k','f'].map(k=>({k,n:T(q[k].n),d:T(q[k].d)})));S.laws[q.id]=k;S.lawQ=null;lean(k==='k'?10:-10);SND.play('bell',.2);save();hudDirty=true}
 const RPIC={toy:'b_hun',ates:'flame',ad:'aCap',yas:'grave',bos:'pot',uykusuz:'candles',geri:'mark',korku:'pBell',dugun:'hangbells',yagmur:'well',gures:'crate',dolunay:'i_kart',acma:'deadfold'};
-function riteSheet(){const l=Object.entries(DB.rites);sheet(t('Rites','Törenler'),l.map(([k,r])=>{if(k==='acma'&&!Doc.on('d3','a')||k==='toy'&&Doc.on('t4','b'))return'';const free=k==='toy'&&Doc.on('t4','a'),wait=(S.cd[k]||0)-S.day,off=wait>0||!free&&!can(r.c)||r.ok&&!r.ok()||k==='yas'&&!S.mourn||k==='geri'&&S.fol.length<2;return`<div class="it">${img(RPIC[k]||'flame')}<div><b>${T(r.n)}</b><small>${T(r.d)}</small><small>${free?'':costHTML(r.c)}${wait>0?t(`in ${wait} days`,`${wait} gün sonra`):''}</small></div><button class="btn go" data-k="r" data-v="${k}" ${off?'disabled':''}>${t('Hold','Yap')}</button></div>`}).join(''),
+/** A big herd wants a big rite. */
+const riteC=r=>Object.fromEntries(Object.entries(r.c).map(([k,n])=>[k,Math.round(n*(1+Math.max(0,S.fol.length-6)*.09))]));
+function riteSheet(){const l=Object.entries(DB.rites);sheet(t('Rites','Törenler'),l.map(([k,r])=>{if(k==='acma'&&!Doc.on('d3','a')||k==='toy'&&Doc.on('t4','b'))return'';const free=k==='toy'&&Doc.on('t4','a'),wait=(S.cd[k]||0)-S.day,off=wait>0||!free&&!can(riteC(r))||r.ok&&!r.ok()||k==='yas'&&!S.mourn||k==='geri'&&S.fol.length<2;return`<div class="it">${img(RPIC[k]||'flame')}<div><b>${T(r.n)}</b><small>${T(r.d)}</small><small>${free?'':costHTML(riteC(r))}${wait>0?t(`in ${wait} days`,`${wait} gün sonra`):''}</small></div><button class="btn go" data-k="r" data-v="${k}" ${off?'disabled':''}>${t('Hold','Yap')}</button></div>`}).join(''),
   {r:v=>{const r=DB.rites[v];if(r.who)sheet(T(r.n),S.fol.filter(f=>v!=='ad'||f.rank<4).map(f=>`<div class="it"><div><b>${nameOf(f)}</b> <small>${t('rank','rütbe')} ${f.rank} · ${t('faith','inanç')} ${f.faith|0}</small></div><button class="btn go" data-k="w" data-v="${f.id}">${t('This one','Bu')}</button></div>`).join(''),{w:id=>rite(v,S.fol.find(f=>f.id==id))});else rite(v)},b:bellSheet},`<button class="btn" data-k="b">${t('Back','Geri')}</button>`)}
-function rite(k,who){const r=DB.rites[k];shut();More.mark('rite');Tale.X().rites++;Herd.ceremony(k);if(!(k==='toy'&&Doc.on('t4','a')))pay(r.c);Herd.rite(k);if(k==='dugun'||k==='acma')dance=8;S.cd[k]=S.day+r.cd;S.riteN=(S.riteN||0)+1;lean(r.l*4);SND.play('bigbell');
+function rite(k,who){const r=DB.rites[k];shut();More.mark('rite');Tale.X().rites++;Herd.ceremony(k);if(!(k==='toy'&&Doc.on('t4','a')))pay(riteC(r));Herd.rite(k);if(k==='dugun'||k==='acma')dance=8;S.cd[k]=S.day+r.cd;S.riteN=(S.riteN||0)+1;lean(r.l*4);SND.play('bigbell');
   if(k==='toy'){for(const f of S.fol)f.hun=100;faithAll(20);dance=10}
   if(k==='ates'){faithAll(16);dance=12}
   if(k==='ad'&&who){who.rank=Math.min(4,who.rank+1);addFaith(who,30);devote(6);dance=4;say(nameOf(who)+' · '+t('rank ','rütbe ')+who.rank,2.5)}

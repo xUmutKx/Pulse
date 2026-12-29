@@ -120,13 +120,13 @@ function onKill(e,R,api){const x=X();if(e.boss){grow(C_&&C_.f,18);if(e.boss==='s
     if(e.elite==='bolunen'&&!e.child)for(let i=0;i<2;i++){const c=api.addEnemy(e.i,e.x+(i?.6:-.6),e.z);c.child=1;c.hp*=.5;c.max=c.hp;c.elite=null;c.big=.8;c.tint=[1.05,.85,1.6];c.r*=.8;c.tm=.3}
     if(e.elite==='yanici')api.zone({x:e.x,z:e.z,r:1.4,d:.7,dmg:1,boom:1})}}
 const slow=()=>worn('hashas')?.87:1+heat()*.08;
-const dodgeMul=()=>worn('goz')?.7:1;
+const dodgeMul=()=>(worn('goz')?.7:1)*(1-Doc.boon('tez')*.08);
 function hurtBy(src,api){if(worn('yuzuk')&&src&&src.hp!==undefined)api.hurtFoe(src,14,0,0)}
 const keepAll=()=>worn('cep');
 function compUpdate(dt,R,api){if(!C_)return;const c=C_,me=api.ME,s=SK[c.f.sp],tx=me.x-me.face*1.15,tz=me.z+.45,dx=tx-c.x,dz=tz-c.z,d=Math.hypot(dx,dz);c.t+=dt;
   if(d>.15){const v=Math.min(d*4,6);c.x+=dx/d*v*dt;c.z+=dz/d*v*dt;if(Math.abs(dx)>.2)c.face=dx<0?-1:1;c.mv=1}else c.mv=0;
   c.cd-=dt;c.act=Math.max(0,c.act-dt);if(c.cd>0||me.dead)return;const lv=c.f.lv||1,sp=c.f.sp;
-  const dmg=(s.dmg||0)*(1+(lv-1)*.11)*(perk(c.f,'guc')?1.33:1)*(worn('islik')?1.5:1),n=api.nearest(s.range+Math.hypot(c.x-me.x,c.z-me.z));
+  const dmg=(s.dmg||0)*(1+(lv-1)*.11)*(perk(c.f,'guc')?1.33:1)*(worn('islik')?1.5:1)*(1+Doc.boon('yol')*.15),n=api.nearest(s.range+Math.hypot(c.x-me.x,c.z-me.z));
   const reset=()=>{c.cd=s.cd*(api.has('cingirak')?.6:1)*(perk(c.f,'cevik')?.75:1)*(1-(lv-1)*.025);c.act=.5};
   if(sp==='sheep'){if(R.hp<R.max){api.heal(1);reset()}return}
   if(sp==='deer'||sp==='turtle'){if(!R.wool&&api.foes().length){R.wool=1;SND.play('pop');reset();hudDirty=true}return}
@@ -173,6 +173,6 @@ async function visit(room,R,api){room.used=1;const ty=room.type,x=X();
 // ---------------------------------------------------------------- the hard winter
 function winterRow(){const x=X();return S.ended?`<div class="it">${img('b_grr')}<div><b>${t('Hard winter','Kara kış')} ${x.heat}/3</b><small>${t('Tougher nights, richer spoils, more keepsakes','Sert akınlar, bol ganimet, çok yadigâr')}</small></div><button class="btn go" data-k="h">${x.heat<3?'+':'0'}</button></div>`:''}
 const winter=()=>{const x=X();x.heat=(x.heat+1)%4;save()};
-const lootMul=()=>1+heat()*.25;
+const lootMul=()=>1+heat()*.25+Doc.boon('heybe')*.1;
 return{POND,X,grow,speed,perk,mark,grant,ready,campUpdate,talkPart,findSpot,cast,drawPond,bubble,book,relicSheet,find,worn,pickComp,runStart,power,costMul,cursed,roomEnter,roomClear,makeElite,onKill,slow,dodgeMul,hurtBy,keepAll,compUpdate,compDraw,runEnd,ROOMS,setup,draw,visit,winterRow,winter,lootMul,FISH,RELIC,SK,PERKS,newWish,get comp(){return C_}}
 })();

@@ -21,9 +21,9 @@ const near=(x,z)=>{Camp.me.x=x;Camp.me.z=z};
 async function act(x,z,n){near(x,z);for(let i=0;i<(n||1);i++){In.hit[0]=1;await frame(9);if(busy)return}}
 const can_=(k,n)=>(S.res[k]||0)>=n;
 async function build(tab,type){const d=DB.bld[type];if(!can(d.c)||d.t&&!Camp.node(d.t)||d.max&&S.bld.filter(b=>b.type===type).length>=d.max)return false;await open(()=>Camp.buildSheet(tab));if(!use(`[data-v=${type}]`)){await panel();return false}const n=S.bld.length;
-  for(let i=0;i<40&&S.bld.length===n&&Camp.placing();i++){G.pick=()=>[Math.random()*20-10,Math.random()*13-5];Camp.drag(1,1);await frame(1);In.hit[0]=1;await frame(1)}Camp.drag(0,0,1);while(Camp.placing()){In.hit[1]=1;await frame(1)}if(S.bld.length>n)B.stat.built+=S.bld.length-n;return S.bld.length>n}
+  for(let i=0;i<40&&S.bld.length===n&&Camp.placing();i++){await panel();G.pick=()=>[Math.random()*20-10,Math.random()*13-5];Camp.drag(1,1);await frame(1);In.hit[0]=1;await frame(1)}Camp.drag(0,0,1);while(Camp.placing()){await panel();In.hit[1]=1;await frame(1)}if(S.bld.length>n)B.stat.built+=S.bld.length-n;return S.bld.length>n}
 const cnt=t=>S.bld.filter(b=>b.type===t).length;
-async function campDay(){
+async function campDay(){B.at='camp';if(B.lazy&&Math.random()<B.lazy)return;
   // laws, words, pages
   if(S.lawQ){await open(Camp.bellSheet);use('[data-k=l]');await frame(1);await panel()}
   if(S.sermon!==S.day&&S.fol.length){await open(Camp.bellSheet);use('[data-k=s]');await frame(1);await panel()}
@@ -55,13 +55,13 @@ async function campDay(){
   for(const f of S.fol)if(f.wish&&f.wish.k==='hat'&&(S.res.kumas||0)>=2){await open(()=>Herd.look(f,()=>shut()));const l=Q('.sw');click(l[rnd(l.length)]);await frame(1);use('[data-k=x]');await panel()}
   if(Math.random()<.5){const ks=Object.keys(Places.D).filter(k=>Places.D[k].ok());if(ks.length)await place(ks[rnd(ks.length)])}
   if(S.res.kiymik>3){await open(()=>Herd.hornSheet(()=>shut()));use('[data-k=c]');await panel()}}
-async function place(k){B.stat.visits++;save();Places.go(k);await frame(2);await panel();for(const s of shuffle(Places.D[k].s.slice()).slice(0,2)){Places.me.x=s.x;Places.me.z=s.z+.3;await frame(3);In.hit[0]=1;await frame(2);if(k==='masa'){B.pick=a=>a[1]||a[0];B.stat.dice++}if(k==='pazar'){const b=Q('[data-k=b],[data-k=r]');if(b.length&&Math.random()<.5)click(b[rnd(b.length)])}await panel()}
+async function place(k){B.at='place '+k;B.stat.visits++;save();Places.go(k);await frame(2);await panel();for(const s of shuffle(Places.D[k].s.slice()).slice(0,2)){Places.me.x=s.x;Places.me.z=s.z+.3;await frame(3);In.hit[0]=1;await frame(2);if(k==='masa'){B.pick=a=>a[1]||a[0];B.stat.dice++}if(k==='pazar'){const b=Q('[data-k=b],[data-k=r]');if(b.length&&Math.random()<.5)click(b[rnd(b.length)])}await panel()}
   In.hit[1]=1;await frame(3);await panel();if(Main.mode!=='camp')B.end='STUCK place '+k}
 /** What to do beyond the gate next: the tale's own order. */
 function want(){const x=Tale.X();for(let k=0;k<4;k++){if(k&&!S.spirit.includes(k-1))break;const need=S.guard.includes(k)?DB.land[k].boss:DB.land[k].need;
     if(!S.guard.includes(k)){return S.fol.length>=need||k===0?[k]:[Math.max(0,k-1),'guard']}
     if(!S.spirit.includes(k)){if(x.marks[k]<3||!Tale.spiritOpen(k)||S.fol.length<need)return[k,'guard'];return[k]}}return null}
-async function night(){B.stat.runs++;const w=want();B.d0=S.day;B.pick=a=>a[rnd(a.length-1)];Run.start(...(w||(Math.random()<.4?[rnd(4),'dark']:[rnd(4),'endless'])));B.kind=(w||['?','extra']).join();
+async function night(){B.at='night';B.stat.runs++;const w=want();B.d0=S.day;B.pick=a=>a[rnd(a.length-1)];Run.start(...(w||(Math.random()<.4?[rnd(4),'dark']:[rnd(4),'endless'])));B.kind=(w||['?','extra']).join();
   for(let i=0;i<3&&!Run.R;i++){await frame(1);if($('veil').innerHTML.includes('data-k="c"')&&Q('[data-k=c]').length){click(Q('[data-k=c]')[0]);await frame(1)}else await panel()}
   await fight()}
 let lastRoom=null,roomT=0;
@@ -85,13 +85,13 @@ async function fight(){B.h0=0;let g=0;while(Main.mode==='run'&&!B.end){if(busy){
 B.runPick=(a,txt)=>null;
 B.go=async()=>{try{if(loadSave()&&loadSave().flags.intro){use('[data-k=c]')}else{use('[data-k=n]');await frame(2);await panel();await fight()}await frame(3);const n0=Run.takeCount;
   let day=0;const g0=S.runs;while(!B.end&&S.day<=B.days){await panel();if(S.day!==day){day=S.day;await campDay();B.line()}
-    if(Main.mode==='camp'&&S.spirit.length>=4&&!S.ended){B.kind='final';B.stat.fin=(B.stat.fin||0)+1;if(B.side==='k'&&S.lean<=-15||B.side==='f'&&S.lean>=15){B.stat.badLean=S.lean;S.lean=0}Main.ending();await frame(1);B.pick=a=>a[B.side==='k'?0:1];await panel1();const w=Q('[data-k^=a]');B.pick=a=>a[rnd(a.length)];await frame(1);await toRun();await fight();for(let i=0;i<60&&Main.mode==='end';i++){await panel();await frame(2)}if(S.ended){B.stat.ends.push([S.ended,S.day,S.runs]);B.days=Math.min(B.days,S.day+8)}}
+    if(Main.mode==='camp'&&S.spirit.length>=4&&!S.ended){B.kind='final';B.stat.fin=(B.stat.fin||0)+1;if(B.side==='k'&&S.lean<=-15||B.side==='f'&&S.lean>=15){B.stat.badLean=S.lean;S.lean=0}Main.ending();await frame(1);B.pick=a=>a[B.side==='k'?0:a.length-2];await panel1();const w=Q('[data-k^=a]');B.pick=a=>a[rnd(a.length)];await frame(1);await toRun();await fight();for(let i=0;i<60&&Main.mode==='end';i++){await panel();await frame(2)}if(S.ended){B.stat.ends.push([S.ended,S.day,S.runs]);B.days=Math.min(B.days,S.day+8)}}
     else if(S.tod<.5&&Main.mode==='camp'&&S.ranD!==S.day){S.ranD=S.day;const f0=S.falls||0;await night();B.line()}
     await frame(40);for(const f of S.fol)if(!(Math.abs(f.x)<30&&Math.abs(f.z)<30)){B.end='BAD POSITION '+JSON.stringify(f).slice(0,300)}}
   B.end=B.end||'done'}catch(e){B.end='ERR '+e.stack}};
 async function panel1(){await panel()}
 async function toRun(){for(let i=0;i<8&&Main.mode!=='run';i++){await panel();await frame(1)}}
 B.line=()=>{const x=S.x||{};B.last=`d${S.day} runs${S.runs} fol${S.fol.length} faith${S.fol.length?(S.fol.reduce((a,f)=>a+f.faith,0)/S.fol.length|0):0} hun${S.fol.length?(S.fol.reduce((a,f)=>a+f.hun,0)/S.fol.length|0):0} sick${S.fol.filter(f=>f.sick).length} gone${S.gone.length} bur${(x.buried||[]).length} ch${x.ch} g${S.guard} s${S.spirit} lean${S.lean|0} pages${Object.keys(x.doc||{}).length} bone${S.res.kemik|0} wood${S.res.odun|0} soz${S.res.soz|0} dec${Herd.beauty()} last:${B.kind}`};
-B.report=()=>({line:B.last||'',end:B.end,stat:B.stat,res:S.res,save:localStorage.karakoc,now:B.end?undefined:{mode:Main.mode,busy,txt:busy?veil.innerText.slice(0,120):''}});
+B.report=()=>({line:B.last||'',end:B.end,stat:B.stat,res:S.res,save:localStorage.karakoc,fr:B.fr,now:B.end?undefined:{paused:Main.paused,gd:Guide.busy,tod:S&&S.tod,day:S&&S.day,hid:document.hidden,placing:Camp.placing(),at:B.at,room:Main.mode==='run'&&Run.R&&Run.R.room?[Run.R.room.type,roomT,Run.R.room.cleared,Run.R.room.en.length,Run.ME.x|0,Run.ME.z|0]:0,mode:Main.mode,busy,txt:busy?veil.innerText.slice(0,120):''}});
 const of=Trail.fell;Trail.fell=R=>{B.stat.falls++;B.stat.fellAt=(B.stat.fellAt||[]).concat(R.kind+R.k+':'+R.n);of(R)};
 return B})();

@@ -201,7 +201,7 @@ function clearRoom(){const room=R.room;if(room.cleared)return;room.cleared=1;Mor
   Trail.cleared(room,R,api);
   if(ty==='tut'||ty==='boss')return;
   room.doors=room.next.slice();SND.play('page')}
-async function cardPick(){const all=Object.keys(DB.cards).filter(c=>!R.cards.includes(c)&&!(c==='yarim'&&R.hp>=R.max)),n=S.tree.includes('ikikart')?3:2,l=shuffle(all).slice(0,n);SND.play('card');
+async function cardPick(){const all=Object.keys(DB.cards).filter(c=>!R.cards.includes(c)&&!(c==='yarim'&&R.hp>=R.max)),n=S.tree.includes('ikikart')?3:2,l=shuffle(all).slice(0,n);if(!l.length){for(let i=0;i<4;i++)drop(ME.x+rand(-.8,.8),ME.z+rand(-.8,.4),'kemik',3);return}SND.play('card');
   const c=await new Promise(res=>panel(`<div class="card"><h2>${t('Pick a card','Bir kart seç')}</h2><div class="pick">${l.map(k=>`<button class="tarot" data-k="c" data-v="${k}">${img('@c_'+k)}<b>${T(DB.cards[k].n)}</b><small>${T(DB.cards[k].d)}</small></button>`).join('')}</div></div>`,{c:v=>{shut();res(v)}},{close:null}));
   R.cards.push(c);if(c==='kalp'){R.max++;R.hp++}if(c==='yarim'){R.cards.pop();heal(2)}if(c==='borc'){R.max=Math.max(1,R.max-1);R.hp=Math.min(R.hp,R.max)}hudDirty=true}
 function shopSheet(){const price={heal:6,card:14,heart:22,bez:8,ink:5,curse:10},name={heal:[T(['Heal two hearts','İki kalp iyileş']),'i_kalp'],card:[t('A card','Bir kart'),'i_kart'],heart:[t('One more heart','Bir kalp fazla'),'i_kalp'],bez:[t('3 cloth','3 bez'),'i_bez'],ink:[t('Fill the ink','Mürekkebi doldur'),'@c_dolu'],curse:[t('Another curse','Başka lanet'),'@u_karga']},have=(S.res.kemik||0)+(R.loot.kemik||0),room=R.room;
