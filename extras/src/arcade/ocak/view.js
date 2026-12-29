@@ -69,8 +69,10 @@ const VIEW=(()=>{const V={x:0,y:0,w:0,h:0,z:3,parts:[],nums:[],dead:[],shk:0,t:0
     for(let i=V.parts.length-1;i>=0;i--){const p=V.parts[i];p.l-=dt;if(p.l<=0){V.parts[i]=V.parts[V.parts.length-1];V.parts.pop();continue}p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.mid(g.get('x:dot')[0],p.x,p.y,0,p.s/4,p.l<p.m*.4?(p.c&0xffffff|((p.l/p.m*2.5*255)&255)<<24)>>>0:p.c,p.add)}
     /* weather of the place */if(!V.lite)weather(G,T,X,Y);
     /* life under the feet, numbers over the heads */
+    // in a crowd the one who carries the ember stands before everybody, with a light edge
+    if(!o.nohero){let n=0;for(const f of G.foes)if(Math.abs(f.x-G.x)<34&&Math.abs(f.y-G.y-4)<30&&++n>3)break;V.near=n>3;if(n>3){const r=g.get('h:'+G.o.hero),fr=G.mv>.05?r[(T*8*Math.max(.7,S.mv)|0)&3]:r[0],c=HEX(0xfff0c0,.9);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])g.foot(fr,G.x+a,G.y+b,G.dir<0,1,c,255);g.foot(fr,G.x,G.y,G.dir<0,1,W_,G.inv>.12&&G.hurtN&&G.inv<.3?150:0)}}
     if(!o.nohero){const w=22,h=G.hp/S.max;g.line(G.x-w/2-1,G.y+5,G.x+w/2+1,G.y+5,4,HEX(0x140a18));if(h>0)g.line(G.x-w/2,G.y+5,G.x-w/2+w*h,G.y+5,2,HEX(h<.3?0xff4030:0xf05040));}
-    for(let i=V.nums.length-1;i>=0;i--){const q=V.nums[i];q.l-=dt;if(q.l<=0){V.nums[i]=V.nums[V.nums.length-1];V.nums.pop();continue}const t=1-q.l/q.m,s=(q.c?1.5:q.h?1.15:1)*(t<.15?.6+t*3.4:1.1),a=t>.7?(1-t)/.3:1;g.text(V.short(q.v),q.x,q.y-t*13,s,HEX(q.h?0x80ff80:q.c?0xffd030:0xffffff,a))}
+    for(let i=V.nums.length-1;i>=0;i--){const q=V.nums[i];q.l-=dt;if(q.l<=0){V.nums[i]=V.nums[V.nums.length-1];V.nums.pop();continue}const t=1-q.l/q.m,s=(q.c?1.5:q.h?1.15:1)*(t<.15?.6+t*3.4:1.1),a=(t>.7?(1-t)/.3:1)*(!q.h&&V.near&&Math.abs(q.x-G.x)<24&&q.y-t*13>G.y-44&&q.y-t*13<G.y+8?0:1);if(a>0)g.text(V.short(q.v),q.x,q.y-t*13,s,HEX(q.h?0x80ff80:q.c?0xffd030:0xffffff,a))}
     for(const q of V.dead)q.l-=dt;V.dead=V.dead.filter(q=>q.l>0);
     arrows(G,T);if(G.froz>0)g.mid(g.get('x:dot')[0],X+V.w/2,Y+V.h/2,0,V.w,HEX(0x80c0ff,.12),0,0,0,V.h);if(V.flash>0){V.flash-=dt;g.mid(g.get('x:dot')[0],X+V.w/2,Y+V.h/2,0,V.w,HEX(0xfff4d8,Math.min(.8,V.flash*1.4)),0,0,0,V.h)}
     g.flush()};
