@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Builds extras/packs/<name>.zip from extras/src/<name> (the same bytes every run) and prints its size and SHA-256: megagames, streetart, linuxart.
+"""Builds extras/packs/<name>.zip from extras/src/<name> (the same bytes every run) and prints its size and SHA-256: megagames, streetart, linuxart, consoleart.
 Put the numbers in HdWalls.fallback (extras/store/InlinePack.kt) after every change, and raise that entry's version."""
 import hashlib, os, sys, zipfile
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-for name in sys.argv[1:] or ('megagames', 'streetart', 'linuxart'):
+for name in sys.argv[1:] or ('megagames', 'streetart', 'linuxart', 'consoleart'):
     src = os.path.join(root, 'extras', 'src', name); out = os.path.join(root, 'extras', 'packs', name + '.zip')
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

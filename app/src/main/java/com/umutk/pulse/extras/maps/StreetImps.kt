@@ -8,13 +8,13 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** One creature of Imp Hunt that has come out into the street. */
-internal class SImp(val id: Int, val size: Float, var x: Float, var y: Float) { var head = 0f; var phase = 0f; var wait = 2f; var gx = x; var gy = y; var age = 0f; var hop = 0f
+internal class SImp(val id: Int, val size: Float, var x: Float, var y: Float) { var head = 0f; var phase = 0f; var wait = 2f; var gx = x; var gy = y; var age = 0f; var hop = 0f; /** It has run away. */ @Volatile var gone = false
     /** How its feet and wings stand, how far it is pressed together or drawn out, and how much of it there is to see (none while it is in the bead). */
     var swing = 0f; var press = 0f; var show = 1f
     /** Going about: 0 on feet, 1 swimming through the air, 2 winding along the ground, 3 floating. */
     val gait = StreetImps.gait(id); /** How often a bead has hit it, and what it is up to by itself: 0 nothing, 1 jumps for joy, 2 turns on the spot. */ var tries = 0; var mood = 0; var moodFor = 0f }
 /** A bead on its way to a creature: it flies, takes the creature in, rocks on the ground and then holds or bursts open. */
-internal class SToss(val m: SImp, val x0: Float, val y0: Float) { var t = 0f; var x = x0; var y = y0; var z = 1.3f; var rocks = 0; var holds = false; var stage = 0; var tilt = 0f; var spin = 0f }
+internal class SToss(val m: SImp, val x0: Float, val y0: Float) { var t = 0f; var x = x0; var y = y0; var z = 1.3f; var rocks = 0; var holds = false; var stage = 0; var tilt = 0f; var spin = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var sweet = false; var ring: () -> Float = { 1f } }
 
 /** The creatures of Imp Hunt (extras/src/arcade/yumurcak) as they stand about in the streets: a few near the player, the same ones by number as in that game, drawn plainer. Walking up to one and touching the button goes on in the game itself. */
 internal object StreetImps {
@@ -26,14 +26,21 @@ internal object StreetImps {
     fun gait(id: Int) = when (FAM[(id / 3).coerceIn(0, FAM.size - 1)][0]) { '4' -> 1; '5' -> 2; '8' -> 3; else -> 0 }
 
     @Volatile var toss: SToss? = null; private set
-    /** Throws a bead at the creature the player stands by. */
-    fun hurl(x: Float, y: Float) { if (toss != null) return; val m = near(x, y) ?: return; m.gx = m.x; m.gy = m.y; toss = SToss(m, x, y); StreetSound.hit(4, .5f) }
+    /** Throws a bead at [m] from [x], [y], [z] with the speed [v]; it falls as a stone would. */
+    fun hurl(m: SImp, x: Float, y: Float, z: Float, v: FloatArray, sweet: Boolean, ring: () -> Float) { if (toss != null) return; m.gx = m.x; m.gy = m.y; toss = SToss(m, x, y).also { it.x = x; it.y = y; it.z = z; it.vx = v[0]; it.vy = v[1]; it.vz = v[2]; it.sweet = sweet; it.ring = ring }; StreetSound.hit(4, .5f) }
+    fun calm() { toss?.m?.let { it.show = 1f; it.press = 0f }; toss = null }
+    /** What the last throw was worth, 0 to 3; -1 while it flies, -2 when it went past. */ @Volatile var rated = -1
     /** One step of the throw. [done] hears how it ended: caught or not. */
     private fun fly(q: SToss, dt: Float, done: (SImp, Boolean) -> Unit) { q.t += dt; val m = q.m; when (q.stage) {
-        0 -> { val u = min(1f, q.t / .5f); q.x = q.x0 + (m.x - q.x0) * u; q.y = q.y0 + (m.y - q.y0) * u; q.z = 1.3f + (.7f * m.size - 1.3f) * u + sin(u * PI.toFloat()) * .75f; q.spin += dt * 900f; if (u >= 1f) { q.stage = 1; q.t = 0f; StreetSound.hit(4, .8f) } }
-        1 -> { val u = min(1f, q.t / .38f); m.show = (1f - u) * (1f - u); m.press = u * .5f; q.z = .13f + (.7f * m.size - .13f) * (1f - u * u); if (u >= 1f) { m.show = 0f; q.z = .13f; q.stage = 2; q.t = 0f; q.holds = kotlin.random.Random.nextFloat() < floatArrayOf(.74f, .52f, .36f)[m.id % 3] + m.tries * .12f; q.rocks = if (q.holds) 3 else 1 + kotlin.random.Random.nextInt(2) } }
+        0 -> { var n = 3; while (n-- > 0 && q.stage == 0) { val h = dt / 3; val ox = q.x; val oy = q.y; q.x += q.vx * h; q.y += q.vy * h; q.vz -= 9.8f * h; q.z += q.vz * h; q.spin += h * 900f; val mz = m.hop + .62f * m.size; val r = .56f * m.size + .13f
+                // how near it goes past the middle: the way of this step against the creature
+                val l2 = (q.x - ox) * (q.x - ox) + (q.y - oy) * (q.y - oy); val u = if (l2 < 1e-9f) 0f else (((m.x - ox) * (q.x - ox) + (m.y - oy) * (q.y - oy)) / l2).coerceIn(0f, 1f); val side = hypot(m.x - ox - (q.x - ox) * u, m.y - oy - (q.y - oy) * u); val off = hypot(side, q.z - mz)
+                if (off < r) { rated = StreetCatch.rate(q.ring(), off / r); q.holds = kotlin.random.Random.nextFloat() < StreetCatch.chance(m, rated, q.sweet); q.stage = 1; q.t = 0f; StreetSound.hit(4, .8f) }
+                else if (q.z < .13f) { q.z = .13f; if (q.vz < -1.2f && q.rocks < 2) { q.vz *= -.42f; q.vx *= .6f; q.vy *= .6f; q.rocks++; StreetSound.hit(4, .35f) } else { q.stage = 4; q.t = 0f; q.rocks = 0; rated = -2 } } }; if (q.t > 4f && q.stage == 0) { q.stage = 4; rated = -2 } }
+        1 -> { val u = min(1f, q.t / .38f); m.show = (1f - u) * (1f - u); m.press = u * .5f; q.z = .13f + (.7f * m.size - .13f) * (1f - u * u); if (u >= 1f) { m.show = 0f; q.z = .13f; q.stage = 2; q.t = 0f; q.rocks = if (q.holds) 3 else 1 + kotlin.random.Random.nextInt(2) } }
         2 -> { val u = q.t / .72f; val f = u - kotlin.math.floor(u); q.tilt = if (f < .55f) sin(f / .55f * T) * .09f else 0f; if (u >= q.rocks) { q.tilt = 0f; q.stage = 3; q.t = 0f; m.tries++; done(m, q.holds); if (q.holds) { out.remove(m); StreetSound.hit(4, 1f) } } }
-        else -> if (q.holds) { q.z = .13f + kotlin.math.abs(sin(min(1f, q.t / .8f) * T)) * .22f; q.spin += dt * 500f; if (q.t > .9f) toss = null } else { val u = min(1f, q.t / .35f); m.show = u; m.press = (1f - u) * -.4f; if (u >= 1f) { m.press = 0f; m.mood = 0; toss = null; if (kotlin.random.Random.nextInt(4) == 0) out.remove(m) } } } }
+        4 -> { q.vx *= .9f; q.vy *= .9f; q.x += q.vx * dt; q.y += q.vy * dt; if (q.t > .5f) toss = null }
+        else -> if (q.holds) { q.z = .13f + kotlin.math.abs(sin(min(1f, q.t / .8f) * T)) * .22f; q.spin += dt * 500f; if (q.t > .9f) toss = null } else { val u = min(1f, q.t / .35f); m.show = u; m.press = (1f - u) * -.4f; if (u >= 1f) { m.press = 0f; m.mood = 0; toss = null; if (kotlin.random.Random.nextInt(6) == 0) { m.gone = true; out.remove(m) } } } } }
     /** The bead itself: blue glass with an eye, as they hang over doors. */
     fun bead(): SMesh { val m = SMesh(1 shl 12); m.ball(0f, 0f, 0f, .13f, .13f, .13f, 0x1F55C8, K.FLAT, 14, 10); for (a in floatArrayOf(-1f, 1f)) { m.ball(0f, a * .085f, 0f, .085f, .05f, .085f, 0xF4F7FA, K.FLAT, 12, 8); m.ball(0f, a * .112f, 0f, .052f, .032f, .052f, 0x58B4EE, K.FLAT, 10, 7); m.ball(0f, a * .13f, 0f, .024f, .018f, .024f, 0x101218, K.FLAT, 8, 5) }; return m }
 

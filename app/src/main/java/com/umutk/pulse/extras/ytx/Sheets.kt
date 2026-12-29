@@ -99,6 +99,10 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             context.startActivity(Intent.createChooser(send, null))
             onDismiss()
         })
+        add(SheetAction("copy", com.umutk.pulse.tr("Copy link", "Linki kopyala")) {
+            runCatching { (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("link", "https://youtu.be/${video.id}")) }
+            player.actionMessage = com.umutk.pulse.tr("Link copied", "Link kopyalandı"); onDismiss()
+        })
         add(SheetAction("eyeOff", com.umutk.pulse.tr("Not interested", "İlgilenmiyorum")) { Taste.notInterested(video); player.actionMessage = "You won't see this video again"; onDismiss() })
         add(SheetAction("person", com.umutk.pulse.tr("Hide channel", "Kanalı gizle")) { Taste.hideChannel(video); player.actionMessage = "${video.displayChannel()} is hidden"; onDismiss() })
     }

@@ -21,6 +21,8 @@ object PackAssets {
     const val STREET = "streetart"
     const val LINUX = "linuxart"
     const val GAMES = "megagames"
+    /** The scenes and short films of the console shelf in Game Hub. */
+    const val CONSOLE = "consoleart"
     /** Goes up when a pack has come in: whoever drew without it draws again. */
     val came = mutableIntStateOf(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

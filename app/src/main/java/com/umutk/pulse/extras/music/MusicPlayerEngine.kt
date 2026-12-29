@@ -350,37 +350,54 @@ class MusicPlayerEngine private constructor(context: Context) {
 
     // ---- one long file or video shown as its songs ----
     private val worker by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "music-engine").apply { isDaemon = true } } }
-    private val looked = HashSet<String>()
 
-    /** Splits [track] (in the queue, or not yet) into the songs its chapters, CUE sheet or time list name; [done] gets their number (0: none). */
-    fun splitIntoSongs(track: Track, done: (Int) -> Unit = {}) {
-        val path = track.path
-        worker.execute {
-            val found = Chapters.find(app, path)
-            main2.post {
-                val idx = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == path }
-                val current = idx != null && idx == player.currentMediaItemIndex
-                val known = if (current && player.duration > 0) player.duration else AlbumIndex.full(track).durationSec * 1000L
-                val songs = if (found.isEmpty()) emptyList() else Chapters.tracks(track, found, if (known > 0) known else found.last().startMs + 600_000L)
-                if (songs.size < 2) { done(0); return@post }
-                if (idx == null) playQueue(songs)
-                else {
-                    val at = player.currentPosition
-                    player.replaceMediaItems(idx, idx + 1, songs.map { it.toMediaItem() })
-                    if (current) {
-                        val part = songs.indexOfLast { (Chapters.range(it.path)?.first ?: 0L) <= at }.coerceAtLeast(0)
-                        player.seekTo(idx + part, (at - (Chapters.range(songs[part].path)?.first ?: 0L)).coerceAtLeast(0L))
-                    }
-                }
-                done(songs.size)
-            }
+    /** Splits [track] (in the queue, or not yet) into the songs its chapters, CUE sheet or time list name; [done] gets their number (0: none).
+     *  [deep]: with no such list anywhere the sound itself is listened to and cut ([SongCutter]; that takes a while). */
+    fun splitIntoSongs(track: Track, deep: Boolean = false, done: (Int) -> Unit = {}) {
+        val path = track.path; val key = SongCutter.key(path)
+        val work = Runnable {
+            var found = SongCutter.kept(app, key).ifEmpty { Chapters.find(app, path, deep) }
+            if (found.size < 2 && deep) found = runCatching { SongCutter.cut(app, path) }.getOrDefault(emptyList())
+            if (found.size >= 2) SongCutter.keep(app, key, found)
+            main2.post { done(putSongs(track, found, !deep)) }
         }
+        if (deep) Thread(work, "song-cutter").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start() else worker.execute(work)
     }
 
+    /** The songs [found] in [track] take its place in the queue, the one that plays goes on at the same second. [start]: not in the queue, it is played. */
+    private fun putSongs(track: Track, found: List<Chapters.Chapter>, start: Boolean): Int {
+        val path = track.path
+        val idx = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == path }
+        val current = idx != null && idx == player.currentMediaItemIndex
+        val known = if (current && player.duration > 0) player.duration else AlbumIndex.full(track).durationSec * 1000L
+        val songs = if (found.isEmpty()) emptyList() else Chapters.tracks(track, found, if (known > 0) known else found.last().startMs + 600_000L)
+        if (songs.size < 2) return 0
+        if (idx == null) { if (start) playQueue(songs) }
+        else {
+            val at = player.currentPosition
+            // the songs go in behind the whole one, the player moves over, then the whole one leaves: taking out what plays would jump to its neighbour first
+            player.addMediaItems(idx + 1, songs.map { it.toMediaItem() })
+            if (current) {
+                val part = songs.indexOfLast { (Chapters.range(it.path)?.first ?: 0L) <= at }.coerceAtLeast(0)
+                player.seekTo(idx + 1 + part, (at - (Chapters.range(songs[part].path)?.first ?: 0L)).coerceAtLeast(0L))
+            }
+            player.removeMediaItem(idx)
+            publish()
+        }
+        return songs.size
+    }
+
+    /** The long item that was looked at last: the same one opened again later is looked at again. */
+    private var lookedAt = ""
     private fun autoSplit() {
         val item = player.currentMediaItem ?: return
-        if (!MusicSettings.splitLong(app) || Chapters.isChapter(item.mediaId) || player.duration < 8 * 60_000L || !looked.add(item.mediaId)) return
-        splitIntoSongs(item.toTrack())
+        if (Chapters.isChapter(item.mediaId) || item.mediaId == lookedAt) return
+        if (!MusicSettings.splitLong(app) || player.duration < 8 * 60_000L) { if (player.duration > 0) lookedAt = item.mediaId; return }
+        lookedAt = item.mediaId
+        val t = item.toTrack(); val key = SongCutter.key(t.path); val long = player.duration > 15 * 60_000L
+        fun ask() { if (!SongCutter.refused(app, key)) SongMenus.open(t, "split") }
+        // what was cut once is cut again at once; an online one is asked about, a file of the phone only when it names no songs itself
+        when { SongCutter.kept(app, key).size >= 2 || OnlineMusic.ofUrl(t.path) == null -> splitIntoSongs(t) { n -> if (n == 0 && long) ask() }; else -> ask() }
     }
 
     private fun startTicker() { if (!tickOn) { tickOn = true; main2.post(ticker) } }

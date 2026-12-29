@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -103,7 +104,19 @@ fun SongMenuHost() {
         "ab" -> if (t != null) AbDialog(t)
         "marks" -> if (t != null) MarksDialog(t)
         "ring" -> if (t != null) RingDialog(t)
+        "split" -> if (t != null) SplitDialog(t)
     }
+}
+
+/** A long sound with many songs in it: cut it into them, or leave it whole. While it is cut the window may be closed, it goes on. */
+@Composable
+private fun SplitDialog(t: Track) {
+    val c = LocalContext.current; val engine = remember { MusicPlayerEngine.get(c) }; val at by SongCutter.progress.collectAsState(); var busy by remember(t.path) { mutableStateOf(at >= 0) }
+    WinAlert(onDismissRequest = { SongMenus.close() }, title = { MenuTitle(tr("Split into songs", "Şarkılara ayır")) },
+        text = { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(t.songName(), color = T.text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (busy) com.umutk.pulse.PProgress(if (at < 0) null else at / 100f) } },
+        confirmButton = { if (!busy) PButton(tr("Split", "Ayır")) { busy = true; engine.splitIntoSongs(t, true) { n -> toast(c, if (n == 0) tr("It is one song", "Tek şarkı") else tr("$n songs", "$n şarkı")); if (SongMenus.page == "split") SongMenus.close() } } },
+        dismissButton = { if (busy) PButton(tr("Stop", "Durdur")) { SongCutter.stop = true; SongMenus.close() } else PButton(tr("As one", "Tek parça")) { SongCutter.refuse(c, SongCutter.key(t.path)); SongMenus.close() } })
 }
 
 /** Plays [t] if it is not the song playing: the queue's copy when it is there, after the current song otherwise. */
@@ -141,8 +154,7 @@ private fun SongMenu(t: Track) {
                     add(SongAct("ab", "rotate", tr("Repeat a part", "Bir bölümü tekrarla")) { playThis(engine, t); SongMenus.show("ab") })
                     add(SongAct("marks", "bookmark", tr("Bookmarks", "Yer imleri")) { SongMenus.show("marks") })
                     if (!Chapters.isChapter(t.path)) add(SongAct("split", "cut", tr("Split into songs", "Şarkılara ayır")) {
-                        SongMenus.close()
-                        engine.splitIntoSongs(t) { n -> toast(c, if (n == 0) tr("No song list found", "Şarkı listesi bulunamadı") else tr("$n songs", "$n şarkı")) }
+                        SongMenus.open(t, "split")
                     })
                     if (local) add(SongAct("ring", "bell", tr("Set as ringtone", "Zil sesi yap")) { SongMenus.show("ring") })
                     add(SongAct("cast", "wifi", if (Caster.active) Caster.device?.name.orEmpty() else tr("Play on TV or speaker", "TV veya hoparlörde çal")) { if (!current) playThis(engine, t); SongMenus.show("cast") })

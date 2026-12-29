@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.gamehub
 
+import com.umutk.pulse.extras.store.PackAssets
 import android.content.Context
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
@@ -130,13 +131,16 @@ private class About(val rack: String, val name: Pair<String, String>, val line: 
 
 private object ConsoleData {
     @Volatile private var about: Map<String, About>? = null
-    @Volatile private var files: Set<String> = emptySet()
+    private var files by androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
     private fun color(s: String) = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(BLUE)
+
+    /** The scenes and films that are on the phone: they come in a pack of their own on the first look at this shelf (PackAssets), until then the colours stand alone. */
+    fun look(c: Context) { files = java.io.File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, PackAssets.CONSOLE), ".").list()?.toSet() ?: emptySet() }
 
     /** Read once, off the main thread. */
     fun load(c: Context): Map<String, About> = about ?: synchronized(this) {
         about ?: runCatching {
-            files = c.assets.list("console")?.toSet() ?: emptySet()
+            look(c); PackAssets.fetch(c, PackAssets.CONSOLE)
             val o = JSONObject(c.assets.open("console/games.json").bufferedReader().use { it.readText() }); val m = HashMap<String, About>()
             val all = o.getJSONArray("games"); for (i in 0 until all.length()) { val g = all.getJSONObject(i); val k = g.getString("id"); val t = g.getJSONArray("t"); val d = g.getJSONArray("d")
                 val p = g.optString("p", "50% 50%").replace("%", "").split(' ').mapNotNull { it.toFloatOrNull() }
@@ -168,7 +172,7 @@ private object ConsoleData {
     private val covers = object : android.util.LruCache<String, ImageBitmap>(24 * 1024) { override fun sizeOf(key: String, value: ImageBitmap) = (value.width * value.height * 4 / 1024).coerceAtLeast(1) }
     /** The scene that fills the screen: the web page's own, or the wide art of an app of the phone. */
     fun scene(c: Context, pkg: String): ImageBitmap? = scenes.get(pkg) ?: runCatching {
-        if (hasScene(pkg)) c.assets.open("console/${id(pkg)}.webp").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        if (hasScene(pkg)) PackAssets.open(c, PackAssets.CONSOLE, "${id(pkg)}.webp").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
         else if (isWebGame(pkg)) null
         else steamHeroFile(c, pkg).takeIf { it.isFile }?.let { decode(it.path, 1280) } ?: GameArt.banner(c, pkg, 1280)?.takeIf { it.width > it.height * 1.2f }
     }.getOrNull()?.also { scenes.put(pkg, it) }
@@ -198,6 +202,7 @@ internal fun ConsoleShelf(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDet
 @Composable
 private fun Page(games: List<GameRow>, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
+    LaunchedEffect(PackAssets.came.intValue) { withContext(Dispatchers.IO) { ConsoleData.look(ctx) } }
     val ready by produceState(false) { withContext(Dispatchers.IO) { ConsoleData.load(ctx) }; value = true }
     if (!ready || games.isEmpty()) { Box(Modifier.fillMaxSize().background(T.bg)); return }
     val racks = remember(games) { val by = games.associateBy { it.pkg }; val late = recentGames(ctx).mapNotNull { by[it] }
@@ -242,8 +247,8 @@ private fun Scene(g: GameRow, wide: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current; val a = ConsoleData.of(g.pkg); val deep by animateColorAsState(a?.deep ?: T.plate, tween(500), label = "deep")
     Box(modifier.background(deep)) {
         Crossfade(g.pkg, animationSpec = tween(500), label = "scene") { p ->
-            val scene by produceState<ImageBitmap?>(null, p) { value = withContext(Dispatchers.IO) { ConsoleData.scene(ctx, p) } }
-            val box by produceState<ImageBitmap?>(null, p) { value = withContext(Dispatchers.IO) { if (ConsoleData.hasScene(p)) null else ConsoleData.cover(ctx, p) ?: if (isWebGame(p)) null else GameArt.icon(ctx, p, 256) } }
+            val scene by produceState<ImageBitmap?>(null, p, PackAssets.came.intValue) { value = withContext(Dispatchers.IO) { ConsoleData.scene(ctx, p) } }
+            val box by produceState<ImageBitmap?>(null, p, PackAssets.came.intValue) { value = withContext(Dispatchers.IO) { if (ConsoleData.hasScene(p)) null else ConsoleData.cover(ctx, p) ?: if (isWebGame(p)) null else GameArt.icon(ctx, p, 256) } }
             val s = scene; val b = box
             Box(Modifier.fillMaxSize()) {
                 if (s != null) Image(s, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = ConsoleData.of(p)?.at ?: Alignment.Center)
@@ -290,7 +295,7 @@ private fun Film(id: String, modifier: Modifier) {
                     close()
                     runCatching {
                         val p = MediaPlayer(); player[0] = p
-                        c.assets.openFd("console/$id.mp4").use { f -> p.setDataSource(f.fileDescriptor, f.startOffset, f.length) }
+                        java.io.FileInputStream(PackAssets.file(c, PackAssets.CONSOLE, "$id.mp4")!!).use { f -> p.setDataSource(f.fd) }
                         val s = Surface(st); p.setSurface(s); s.release()
                         p.setVolume(0f, 0f); p.isLooping = true
                         p.setOnVideoSizeChangedListener { _, a, b -> vw = a; vh = b; fit() }
@@ -312,7 +317,7 @@ private fun Film(id: String, modifier: Modifier) {
 private fun Cover(g: GameRow, modifier: Modifier, name: TextUnit, corner: Dp = 14.dp) {
     val ctx = LocalContext.current; val ver = GameArt.version.intValue
     val own = isWebGame(g.pkg) && MegaGames.isMega(g.pkg) && ConsoleData.hasScene(g.pkg)
-    val art by produceState<ImageBitmap?>(null, g.pkg, ver) { value = withContext(Dispatchers.IO) { if (own) ConsoleData.scene(ctx, g.pkg) else ConsoleData.cover(ctx, g.pkg) ?: if (isWebGame(g.pkg)) null else GameArt.icon(ctx, g.pkg, 192) } }
+    val art by produceState<ImageBitmap?>(null, g.pkg, ver, PackAssets.came.intValue) { value = withContext(Dispatchers.IO) { if (own) ConsoleData.scene(ctx, g.pkg) else ConsoleData.cover(ctx, g.pkg) ?: if (isWebGame(g.pkg)) null else GameArt.icon(ctx, g.pkg, 192) } }
     Box(modifier.aspectRatio(10f / 7f).clip(RoundedCornerShape(corner)).background(ConsoleData.of(g.pkg)?.hue ?: T.plate)) {
         val a = art
         if (a != null) {
@@ -361,7 +366,7 @@ private fun Tag(g: GameRow) = Box(Modifier.clip(RoundedCornerShape(7.dp)).backgr
 private fun Racks(racks: List<Pair<String, List<GameRow>>>, rack: String, cur: GameRow, walked: Int, w: Dp, h: Dp, onPick: (GameRow, String) -> Unit, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit, onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val list = rememberLazyListState(); val owner = LocalLifecycleOwner.current; val px = ctx.resources.displayMetrics.density
     val tall = w < 600.dp && h > w; val low = !tall && h < 500.dp; val x = if (tall || low || w < 840.dp) 18.dp else 48.dp
-    val front = remember(racks) { racks.flatMap { it.second }.distinct().filter { ConsoleData.hasScene(it.pkg) && ConsoleData.rack(it.pkg) == "big" }.sortedBy { ConsoleData.place(it.pkg) }.take(10).ifEmpty { racks.first().second.take(10) } }
+    val front = remember(racks, PackAssets.came.intValue) { racks.flatMap { it.second }.distinct().filter { ConsoleData.hasScene(it.pkg) && ConsoleData.rack(it.pkg) == "big" }.sortedBy { ConsoleData.place(it.pkg) }.take(10).ifEmpty { racks.first().second.take(10) } }
     val now by rememberUpdatedState(cur); val choose by rememberUpdatedState(onPick)
     var auto by rememberSaveable { mutableStateOf(true) }
     fun turn(n: Int) { val i = front.indexOfFirst { it.pkg == now.pkg }; choose(front[((if (i < 0) (if (n > 0) -1 else 0) else i) + n + front.size) % front.size], "") }

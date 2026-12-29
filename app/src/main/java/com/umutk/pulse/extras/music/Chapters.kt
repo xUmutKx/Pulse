@@ -133,17 +133,30 @@ object Chapters {
     }.getOrDefault("")
 
     /** The songs inside [path] (blocking: call off the main thread). Empty when there are none. */
-    fun find(c: Context, path: String): List<Chapter> = runCatching {
+    fun find(c: Context, path: String, /** Asks the comments and the picture of an online video too. */ wide: Boolean = false): List<Chapter> = runCatching {
         if (isChapter(path)) return@runCatching emptyList<Chapter>()
         val online = OnlineMusic.ofUrl(path)
         if (online != null) {
             val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(online.second)
             val own = info.streamSegments.orEmpty().map { chapter(it.startTimeSeconds * 1000L, it.title.orEmpty()) }.filter { it.title.isNotBlank() }
-            if (own.size >= 3) own
+            if (own.size >= 3) return@runCatching own
             // the description is HTML: its line breaks become real ones before the tags go
-            else fromText(androidx.core.text.HtmlCompat.fromHtml(info.description?.content.orEmpty().replace("\n", "<br>"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString())
+            val told = fromText(androidx.core.text.HtmlCompat.fromHtml(info.description?.content.orEmpty().replace("\n", "<br>"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString())
+            if (told.isNotEmpty() || !wide) told else shown(c, online.second, info.duration * 1000L)
         } else if (path.startsWith("/")) fromFile(path) else emptyList()
     }.getOrDefault(emptyList())
+
+    /** The list somebody wrote under the video, or the one that stands in its picture. */
+    private fun shown(c: Context, id: String, durMs: Long): List<Chapter> {
+        fun fits(l: List<Chapter>) = l.size >= 3 && (durMs <= 0L || l.last().startMs < durMs && l.last().startMs > durMs / 2)
+        runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(15_000L) { com.umutk.pulse.extras.ytx.CommentFeed.first(id).comments.map { fromText(it.text) }.filter(::fits).maxByOrNull { it.size } } } }.getOrNull()?.let { return it }
+        for (n in listOf("maxresdefault", "hqdefault")) {
+            val pic = runCatching { java.net.URL("https://i.ytimg.com/vi/$id/$n.jpg").openStream().use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() ?: continue
+            val text = runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(25_000L) { com.umutk.pulse.ai.Ocr.read(c, pic) } } }.getOrNull() ?: continue
+            return fromText(text).takeIf(::fits) ?: emptyList()
+        }
+        return emptyList()
+    }
 
     /** The songs of [chapters] as queue entries of [whole] (its length [durationMs]). */
     fun tracks(whole: Track, chapters: List<Chapter>, durationMs: Long): List<Track> {

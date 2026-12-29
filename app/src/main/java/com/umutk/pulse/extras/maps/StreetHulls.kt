@@ -64,6 +64,8 @@ internal object StreetHulls {
                 // a bench along the wall with its back
                 if (b - a > 1.3f) { val m = (a + b) / 2; val n = b - a - .3f; box(e * (hw - .33f), m, .46f, n, f + .28f, f + .43f, 0xFFFFFF, K.TINT2); box(e * (hw - .1f), m, .07f, n, f + .43f, f + .9f, 0xFFFFFF, K.TINT2); box(e * (hw - .3f), m, .3f, n - .2f, f, f + .28f, 0x50555B, K.PLASTER); for (g in floatArrayOf(a + .13f, b - .13f)) { limb(e * (hw - .58f), g, f, e * (hw - .58f), g, h - .3f, .018f, .018f, .018f, .018f, 5, 0xE6B422, 0f, false) } } }
             // over the doors
+            // the underground's sign on the car's flank, between the first two doors and the last two
+            if (kind == SWay.METRO || kind == SWay.CABLE) for (i in 0 until q.doors - 1) if (i == 0 || i == q.doors - 2) StreetSub.badge(this, e * hw, (doorAt(q, i) + doorAt(q, i + 1)) / 2, f + .52f, e, 0f, .30f)
             for (i in 0 until q.doors) { val d = doorAt(q, i); side(e, hw, d - DOOR / 2, d + DOOR / 2, lintel + .1f, h - .2f, skin, K.PAINT0, false); style = 120; side(e, hw - .07f, d - DOOR / 2, d + DOOR / 2, lintel + .1f, h - .22f, 0xF0F0EC, K.CABIN, true); style = 255; box(e * (hw - .04f), d, .1f, DOOR, f - .1f, f + .005f, 0x8A8F94, K.PANEL); side(e, hw, d - DOOR / 2, d + DOOR / 2, .28f, f - .1f, 0x3A3E44, K.PANEL, false) }
             limb(e * .62f, -l + .4f, f + 1.92f, e * .62f, l - .4f, f + 1.92f, .014f, .014f, .014f, .014f, 4, 0xD0D3D6, 0f, false); box(e * .62f, 0f, .03f, l * 2 - .8f, f + 1.905f, f + 1.935f, 0xD8DBDE)
             var g = -l + 1f; while (g < l - .8f) { box(e * .62f, g, .02f, .08f, f + 1.68f, f + 1.9f, 0xE6B422); g += .75f } }

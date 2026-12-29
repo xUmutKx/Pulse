@@ -168,7 +168,7 @@ internal fun TrackSheet(
                     add(Tile(Icons.Rounded.Bookmark, tr("Bookmarks", "Yer imleri"), "marks") { page("marks") })
                     if (!com.umutk.pulse.extras.music.Chapters.isChapter(track.path)) add(Tile(Icons.Rounded.ContentCut, tr("Split into songs", "Şarkılara ayır"), "split") {
                         val app = ctx.applicationContext
-                        close(); engine.splitIntoSongs(track) { n -> Toast.makeText(app, if (n == 0) tr("No song list found", "Şarkı listesi bulunamadı") else tr("$n songs", "$n şarkı"), Toast.LENGTH_SHORT).show() }
+                        com.umutk.pulse.extras.music.SongMenus.open(track, "split")
                     })
                     if (local) add(Tile(Icons.Rounded.Notifications, tr("Set as ringtone", "Zil sesi yap"), "ring") { page("ring") })
                     add(Tile(Icons.Rounded.Cast, tr("Play on TV or speaker", "TV veya hoparlörde çal"), "cast") { if (!current) com.umutk.pulse.extras.music.playThis(engine, track); page("cast") })
