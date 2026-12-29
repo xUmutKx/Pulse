@@ -1,9 +1,9 @@
 'use strict';
 /* The Last Hearth: the ground of a map, 512 by 512 dots that repeat. It asks maps.js what lies where. */
 const DITH=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-function paintGround(m){const N=512,out=new Uint8Array(N*N*4),[k,a,b,c]=m.gr,T=m.ter?TER[m.ter]:null,s=MAPL.indexOf(m.id)*7+40;
+function paintGround(m,W=512,H=512,ox=0,oy=0){const N=512,out=new Uint8Array(W*H*4),[k,a,b,c]=m.gr,T=m.ter?TER[m.ter]:null,s=MAPL.indexOf(m.id)*7+40;
   const flat=k==='pave'||k==='marble'||k==='mosaic'||k==='carpet';
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const d=(DITH[(y&3)*4+(x&3)]+.5)/16-.5,n1=vnoise(x,y,6,s),n2=vnoise(x,y,22,s+1),n3=vnoise(x,y,72,s+2),h=hsh(x,y,s);let col;const t=T?T(x,y):0;
+  for(let Y=0;Y<H;Y++)for(let Q=0;Q<W;Q++){const y=(Y+oy)%N,x=(Q+ox)%N;const d=(DITH[(y&3)*4+(x&3)]+.5)/16-.5,n1=vnoise(x,y,6,s),n2=vnoise(x,y,22,s+1),n3=vnoise(x,y,72,s+2),h=hsh(x,y,s);let col;const t=T?T(x,y):0;
     if(flat){let w,hh,off;if(k==='pave'){w=24;hh=16;off=((y/hh|0)&1)*12}else if(k==='marble'){w=32;hh=32;off=0}else if(k==='mosaic'){w=16;hh=16;off=0}else{w=32;hh=16;off=((y/hh|0)&1)*16}const X=(x+off)%N,tx=X/w|0,ty=y/hh|0,u=X%w,v=y%hh,q=hsh(tx,ty,s+3);let l=0;if(u===0||v===0)l=-2;else if(u===1||v===1)l=1;else if(u===w-1||v===hh-1)l=-1;col=tone(q<.5?a:q<.86?mixc(a,b,.5):b,0);if(k==='marble'&&(tx+ty)%2)col=mixc(a,b,.55);if(n2+n3*.5+d*.2>1.02&&l!==-2)l--;if(k==='marble'&&Math.abs(Math.sin(x*.05+n2*7+y*.03))<.05)l--;if(k==='pave'&&n1+n2*.4+d*.2>.95){col=c;l=h<.1?-1:0}
       if(k==='mosaic'){const e=Math.max(Math.abs(u-8),Math.abs(v-8));if(q<.3&&e<5)col=[0x3a88a8,0xb8604a,0xd8b060][q*10|0];if(n1+n2*.4+d*.15>.98){col=mixc(0x4a7a58,col,.3);l=0}}
       if(k==='carpet'){const px=mod(x-256,512)-256,py=mod(y-256,512)-256,ax=Math.abs(px),ay=Math.abs(py);if(ax<30||ay<30){const e=Math.min(ax,ay);if(e>27)col=0xd8a040;else if(e>24)col=0x5a1a2a;else{const z=Math.min((x+y)%16,16-(x+y)%16)+Math.abs(((x-y)%16+16)%16-8);col=z<4?0xd8a040:c;}l=(x+y*3)%5===0?-1:0}}
@@ -17,5 +17,5 @@ function paintGround(m){const N=512,out=new Uint8Array(N*N*4),[k,a,b,c]=m.gr,T=m
     if(t){const dn=T(x,y-3)===t,up=T(x,y+2)===t,sd=T(x-2,y)===t&&T(x+2,y)===t;const w=Math.sin(x*.12+n2*9+y*.3);if(t===1){const wc=k==='marble'?0x4ab0c8:k==='mosaic'?0x2f88a4:0x3a7078;col=!dn?tone(wc,-3):!sd||!up?tone(wc,1):tone(wc,w>.9?1:n2+d*.3>.62?0:-1)}
       else if(t===2)col=!dn||!sd||!up?0xffffff:tone(0x90c4e8,(x+y*2+(n1*40|0))%37<2?2:w>.93?1:n2+d*.3>.55?0:-1);
       else col=!dn?0x2a1420:!sd||!up?0x7a2a20:n2+w*.18+d*.2>.62?0xffc040:n2+w*.18+d*.2>.42?0xf07a20:0xc8401c}
-    const i=(y*N+x)*4;out[i]=col>>16;out[i+1]=col>>8&255;out[i+2]=col&255;out[i+3]=255}
+    const i=(Y*W+Q)*4;out[i]=col>>16;out[i+1]=col>>8&255;out[i+2]=col&255;out[i+3]=255}
   return out}
