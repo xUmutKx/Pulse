@@ -274,6 +274,7 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     if (LauncherPrefs.lxOn("sky.sat", false)) {
         (0 until SkyFleet.DUTIES).forEach { r -> Toggle(SkyFleet.dutyName(r), "sky.s$r", SatSys.flies(r), r) }
         Toggle(tr("Space station (ISS)", "Uzay istasyonu (ISS)"), "sky.shuttle", true, -2)
+        if (SkyFleet.station()) Choice(tr("Station look", "İstasyon görünümü"), "sky.ship", "photo", listOf("photo" to tr("Real photo", "Gerçek fotoğraf"), "model" to tr("3D model", "3D model")))
         Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
         Choice(tr("Colour", "Renk"), "sky.color", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "blue" to tr("Blue", "Mavi"), "green" to tr("Green", "Yeşil"), "orange" to tr("Orange", "Turuncu"), "purple" to tr("Purple", "Mor"), "red" to tr("Red", "Kırmızı"), "white" to tr("White", "Beyaz")))
         Toggle(tr("Neon window frames", "Neon pencere çerçevesi"), "sky.neon", true)

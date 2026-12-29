@@ -77,6 +77,8 @@ internal abstract class GlStage {
     open fun moved(): Boolean = true
     /** Told how long a picture took against what it had: a stage that can be drawn coarser becomes so. */
     open fun late() {}
+    /** It follows how the phone is held ([SkyTilt]). */
+    open val leans: Boolean get() = false
 
     private var quad = 0
     /** A new surface: whatever the old one held on the chip is gone. */
@@ -123,18 +125,45 @@ internal class GlBodies(private val fine: Boolean) {
     class Piece(val mesh: String, val m: FloatArray, val x: Float, val y: Float, val z: Float, val o: FloatArray = ZERO, val shade: Float = 1f, val lamp: Boolean = true, val tint: Color = Color.White, val gloss: Float = 1f, /** In front of all before it. */ val over: Boolean = true)
     fun draw(l: List<Piece>, w: Int, h: Int, sun: FloatArray) {
         if (l.isEmpty()) return
+        val pics = l.filter { it.mesh == PHOTO }; if (pics.isNotEmpty()) { photos(pics, w, h); if (pics.size == l.size) return }
         prog.use(); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glUniform3f(prog["sun"], sun[0], sun[1], sun[2]); GLES20.glUniform1f(prog["fine"], if (fine) 1f else 0f)
-        for (q in l) { val (b, n) = mesh(q.mesh); if (q.over) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        for (q in l) { if (q.mesh == PHOTO) continue; val (b, n) = mesh(q.mesh); if (q.over) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, b); var at = 0; for (i in 0..3) { val k = SIZES[i]; GLES20.glEnableVertexAttribArray(i); GLES20.glVertexAttribPointer(i, k, GLES20.GL_FLOAT, false, SkyBody.FLOATS * 4, at); at += k * 4 }
             val m = q.m; GLES20.glUniformMatrix3fv(prog["m"], 1, false, floatArrayOf(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]), 0); GLES20.glUniform3f(prog["o"], q.o[0], q.o[1], q.o[2])
             GLES20.glUniform2f(prog["at"], q.x / w * 2f - 1f, 1f - q.y / h * 2f); GLES20.glUniform2f(prog["z"], q.z * 2f / w, q.z * 2f / h); GLES20.glUniform1f(prog["shade"], q.shade); GLES20.glUniform1f(prog["lamp"], if (q.lamp) 1f else .15f)
             GLES20.glUniform1f(prog["gloss"], q.gloss); GLES20.glUniform3f(prog["tint"], q.tint.red, q.tint.green, q.tint.blue); GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, n) }
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
-    companion object { val ZERO = floatArrayOf(0f, 0f, 0f); private val SIZES = intArrayOf(3, 3, 2, 4)
+    private val photoP by lazy { GlProg(SkyShaders.PHOTO_V, SkyShaders.PHOTO_F) }; private var photo = 0; private var quad = 0
+    /** The real station: a photograph (assets/space/station.webp), [Piece.z] pixels to one of its two hundred units, turned by the first row of [Piece.m]. */
+    private fun photos(l: List<Piece>, w: Int, h: Int) {
+        if (photo == 0) { val c = app ?: return; val b = c.assets.open("space/station.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (!fine) inSampleSize = 2 }) } ?: return; photo = GlStage.texture(b); b.recycle(); quad = GlStage.buffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)) }
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); photoP.use(); GlStage.bind(0, photo); GLES20.glUniform1i(photoP["tex"], 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad); for (i in 1..3) GLES20.glDisableVertexAttribArray(i); GLES20.glEnableVertexAttribArray(0); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, 0)
+        for (q in l) { val r = q.z * 100f; GLES20.glUniform4f(photoP["box"], q.x / w * 2f - 1f, 1f - q.y / h * 2f, r * 2f / w, r * 2f / h); GLES20.glUniform2f(photoP["r"], q.m[0], q.m[1]); GLES20.glUniform1f(photoP["shade"], q.shade); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4) }
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
+    companion object { @Volatile var app: Context? = null; private const val PHOTO = "photo"
+        /** The station as a photograph, leaning by [lean] (radians). */
+        fun photo(x: Float, y: Float, z: Float, lean: Float, shade: Float) = Piece(PHOTO, floatArrayOf(kotlin.math.cos(lean), sin(lean), 0f, 0f, 0f, 0f, 0f, 0f, 0f), x, y, z, ZERO, shade)
+        /** A photograph, or the body in three dimensions (Desktop settings, Space station). */
+        fun real() = app != null && LauncherPrefs.lxStr("sky.ship", "photo") != "model"
+        val ZERO = floatArrayOf(0f, 0f, 0f); private val SIZES = intArrayOf(3, 3, 2, 4)
         /** The station and its wings turned by [track] about the truss. */
         fun station(m: FloatArray, x: Float, y: Float, z: Float, track: Float, shade: Float, lamp: Boolean, gloss: Float, tint: Color = Color.White): List<Piece> { val own = SkyBody.times(m, SkyBody.turn(0f, track, 0f))
             return listOf(Piece("station", m, x, y, z, ZERO, shade, lamp, tint, gloss), Piece("wings", own, x, y, z, SkyBody.move(m, floatArrayOf(0f, 0f, SkyBody.TRUSS)), shade, lamp, tint, gloss, over = false)) } }
+}
+
+/** How the phone is held, against how it is held most of the time: what is near in the sky moves a little more than what is far. */
+internal object SkyTilt : android.hardware.SensorEventListener {
+    @Volatile var x = 0f; private set
+    @Volatile var y = 0f; private set
+    private var users = 0; private var mx = 0f; private var my = 0f; private var first = true
+    @Synchronized fun on(c: Context) { if (users++ > 0) return; first = true; runCatching { val m = c.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager; (m.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) ?: m.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER))?.let { m.registerListener(this, it, 66_000) } } }
+    @Synchronized fun off(c: Context) { if (--users > 0) return; users = 0; runCatching { (c.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(this) } }
+    override fun onSensorChanged(e: android.hardware.SensorEvent) { val a = e.values[0] / 9.81f; val b = e.values[1] / 9.81f; if (first) { mx = a; my = b; first = false }
+        mx += (a - mx) * .01f; my += (b - my) * .01f; x += ((mx - a).coerceIn(-1f, 1f) - x) * .15f; y += ((b - my).coerceIn(-1f, 1f) - y) * .15f }
+    override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
 }
 
 /** The thread and the surface of a stage. [target]: a SurfaceTexture or a SurfaceHolder. */
@@ -178,7 +207,8 @@ internal class GlLoop(private val target: Any, private val stage: GlStage, w0: I
 @Composable
 internal fun GlView(stage: GlStage, modifier: Modifier, opaque: Boolean, rest: Boolean = false, broken: () -> Unit = {}) {
     val hold = remember(stage) { arrayOfNulls<GlLoop>(1) }; val want = remember(stage) { booleanArrayOf(false) }
-    LaunchedVisible(stage, rest) { want[0] = !rest; hold[0]?.wake(!rest); try { kotlinx.coroutines.awaitCancellation() } finally { want[0] = false; hold[0]?.wake(false) } }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedVisible(stage, rest) { want[0] = !rest; hold[0]?.wake(!rest); val lean = !rest && stage.leans && GlBodies.real() && !SatSys.saving(app); if (lean) SkyTilt.on(app); try { kotlinx.coroutines.awaitCancellation() } finally { if (lean) SkyTilt.off(app); want[0] = false; hold[0]?.wake(false) } }
     androidx.compose.runtime.key(stage) { AndroidView({ c -> TextureView(c).apply { isOpaque = opaque; isClickable = false; isFocusable = false
         val main = Handler(android.os.Looper.getMainLooper())
         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -229,7 +259,7 @@ internal class SkyStage(private val ctx: Context, private val space: Boolean, pr
     }
 
     override fun make() {
-        bodies = GlBodies(level > 0); frame = 0; small = 0; fw = 0; still = 0; read = -9f; noise = texture(noise())
+        GlBodies.app = ctx.applicationContext; bodies = GlBodies(level > 0); frame = 0; small = 0; fw = 0; still = 0; read = -9f; noise = texture(noise())
         copyP = GlProg(SkyShaders.QUAD_V, SkyShaders.COPY_F); wxP = GlProg(SkyShaders.QUAD_V, SkyShaders.WEATHER_F)
         if (space) { stillP = GlProg(SkyShaders.QUAD_V, SkyShaders.STILL_F); earthP = GlProg(SkyShaders.QUAD_V, SkyShaders.EARTH_F)
             fun pic(n: String): Int { val b = ctx.assets.open("space/$n.webp").use { BitmapFactory.decodeStream(it) }; return texture(b).also { b.recycle() } }; day = pic("earth_day"); aux = pic("earth_aux") }
@@ -241,6 +271,7 @@ internal class SkyStage(private val ctx: Context, private val space: Boolean, pr
         if (still != 0) GLES20.glDeleteTextures(1, intArrayOf(still), 0); still = texture(b); b.recycle()
     }
     override fun gap(): Long = pace
+    override val leans get() = space && station
     override fun late() { part = (part * .75f).coerceAtLeast(.2f); fw = 0 }
 
     private fun earth(): Triple<Float, Float, Float> { val land = w > h; val s = minOf(w, h).toFloat()
@@ -255,11 +286,12 @@ internal class SkyStage(private val ctx: Context, private val space: Boolean, pr
             GLES20.glClearColor(.008f, .016f, .04f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glDisable(GLES20.GL_BLEND)
             stillP.use(); bind(0, still); bind(1, noise); GLES20.glUniform1i(stillP["tex"], 0); GLES20.glUniform1i(stillP["noise"], 1); GLES20.glUniform1f(stillP["t"], t); full(stillP)
             val run = if (set.spin) dt * set.speed else 0f; orbit += run; spin += run
-            val (cx, cy, r) = earth(); val ro = if (r > 0f) (if (set.earth == "near") minOf(w, h) * .62f else r / set.zoom) else minOf(w, h) * .4f; val mid = if (set.earth == "near") androidx.compose.ui.geometry.Offset(w * .5f, h * .42f) else androidx.compose.ui.geometry.Offset(cx, cy)
+            val (cx0, cy0, r) = earth(); val cx = cx0 + SkyTilt.x * w * .012f; val cy = cy0 + SkyTilt.y * h * .006f; val ro = if (r > 0f) (if (set.earth == "near") minOf(w, h) * .62f else r / set.zoom) else minOf(w, h) * .4f; val mid = if (set.earth == "near") androidx.compose.ui.geometry.Offset(w * .5f, h * .42f) else androidx.compose.ui.geometry.Offset(cx, cy)
             val cam = set.angle * PI.toFloat() / 180f
             fun things(front: Boolean): List<GlBodies.Piece> = buildList {
                 if (station) { val (o, near) = SpaceArt.orbit(orbit, mid, ro); if ((near >= .5f) == front) { val z = minOf(w, h) / 560f * (.42f + near * .75f) * set.size * set.zoom / set.far; val dark = if (r > 0f && near < .35f) ((o.x - cx) + (o.y - cy)) / r else 0f
-                    val m = SkyBody.turn(.42f + sin(t * .03f) * .52f, .98f + sin(t * .041f) * .14f + cam, -.28f + sin(t * .022f) * .10f); addAll(GlBodies.station(m, o.x, o.y, z, if (set.panels) sin(t * .02f) * .9f else 0f, if (dark > .4f) .4f else 1f, (t * 1.2f).toInt() % 2 == 0, set.gloss)) } }
+                    if (GlBodies.real()) add(GlBodies.photo(o.x + SkyTilt.x * w * .03f, o.y + SkyTilt.y * h * .015f + sin(t * .25f) * h * .006f, z * .95f, sin(t * .23f) * .045f + set.angle * .003f, if (dark > .4f) .4f else 1f)) else {
+                    val m = SkyBody.turn(.42f + sin(t * .03f) * .52f, .98f + sin(t * .041f) * .14f + cam, -.28f + sin(t * .022f) * .10f); addAll(GlBodies.station(m, o.x, o.y, z, if (set.panels) sin(t * .02f) * .9f else 0f, if (dark > .4f) .4f else 1f, (t * 1.2f).toInt() % 2 == 0, set.gloss)) } } }
                 if (crew) for (i in 0 until set.count.coerceIn(0, 5)) { val (o, near) = SpaceArt.orbit(orbit, mid, ro, 46f + i * 13f, 1.18f + i * .13f, -.9f + i * .5f, i * 1.7f); if ((near >= .5f) != front) continue
                     val z = minOf(w, h) / 900f * (.34f + near * .5f) * set.size * set.zoom / set.far; add(GlBodies.Piece("sat$i", SkyBody.turn(.5f + sin(t * .07f + i) * .8f, .35f + sin(t * .05f + i * 2) * .3f + cam, .15f * sin(t * .09f + i)), o.x, o.y, z, lamp = (t * 1.5f + i * .4f).toInt() % 3 == 0, tint = tint ?: SkyFleet.COLOURS[i], gloss = set.gloss)) }
             }

@@ -158,7 +158,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
     // the station: where it is and how near
     val shipAt = remember { floatArrayOf(w * .5f, h * .2f, 1f) }
     var clock by remember { mutableStateOf(0f) }
-    val stage = remember(lite) { BodyStage(!lite, if (lite) .6f else 1f) }
+    val stage = remember(lite) { GlBodies.app = ctx.applicationContext; BodyStage(!lite, if (lite) .6f else 1f) }
     var liftT by remember { mutableStateOf(-1f) }
     var holo by remember { mutableStateOf<Pair<Offset, Float>?>(null) }   // where it comes from, how far open (0..1)
     var holoTerm by remember { mutableStateOf(false) }
@@ -177,6 +177,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
         }
     }
 
+    if (ship && !saving) LaunchedVisible(ship) { SkyTilt.on(ctx.applicationContext); try { kotlinx.coroutines.awaitCancellation() } finally { SkyTilt.off(ctx.applicationContext) } }
     LaunchedVisible(listOf(crew, ids, ship, w, h, orbit, dir, speed, lite, saving)) {
         sats.forEach { val p = orbitPoint(it); it.x = p.x; it.y = p.y }
         var last = withFrameNanos { it }; var t = 0f; var launch: SatSys.Launch? = null; var phase = 0; var phaseT = 0f
@@ -187,7 +188,8 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
             if (now - last < gap || (SpaceKit.idle() && SatSys.pending == null && SkyFleet.going == null && now - last < 30_000_000L)) continue
             val dt = ((now - last) / 1e9f).coerceAtMost(.1f); last = now; t += dt; clock = t
             // the station goes round over the desktop, nearer in front and farther behind
-            if (ship) { val ph = t * .085f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .31f; shipAt[1] = h * .2f + sin(ph) * h * .075f; shipAt[2] = .86f + .26f * (sin(ph) + 1) / 2 }
+            if (ship && GlBodies.real()) { val ph = t * .03f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .2f + SkyTilt.x * w * .04f; shipAt[1] = h * .27f + sin(ph * 1.7f) * h * .03f + sin(t * .25f) * h * .006f + SkyTilt.y * h * .02f; shipAt[2] = .92f + .1f * (sin(ph) + 1) / 2 }
+            else if (ship) { val ph = t * .085f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .31f; shipAt[1] = h * .2f + sin(ph) * h * .075f; shipAt[2] = .86f + .26f * (sin(ph) + 1) / 2 }
             // a launch: the rocket, then the new satellite joins the others
             SkyFleet.going?.let { g ->
                 if (liftT < 0f) { liftT = 0f; SatSys.sound(0) } else liftT += dt
@@ -242,7 +244,8 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
             // the bodies, for the chip to draw
             val dim = SatSys.bright() * night(); val gloss = if (LauncherPrefs.lxOn("sp.gloss", true)) 1f else 0f; val cam = SkyStage.Dials.f("sp.angle", 0f) * PI.toFloat() / 180f
             stage.list = buildList {
-                if (ship) addAll(GlBodies.station(SkyBody.turn(.42f + sin(t * .05f) * .6f, .98f + sin(t * .037f) * .16f + cam, -.17f + sin(t * .031f) * .12f), shipAt[0], shipAt[1], u * 1.3f * shipAt[2] * SkyStage.Dials.f("sp.size", 1f), if (LauncherPrefs.lxOn("sp.panels", true)) sin(t * .03f) * .9f else 0f, dim, (t * 1.4f).toInt() % 2 == 0, gloss))
+                if (ship && GlBodies.real()) add(GlBodies.photo(shipAt[0], shipAt[1], u * 1.25f * shipAt[2] * SkyStage.Dials.f("sp.size", 1f), sin(t * .23f) * .045f, dim))
+                else if (ship) addAll(GlBodies.station(SkyBody.turn(.42f + sin(t * .05f) * .6f, .98f + sin(t * .037f) * .16f + cam, -.17f + sin(t * .031f) * .12f), shipAt[0], shipAt[1], u * 1.3f * shipAt[2] * SkyStage.Dials.f("sp.size", 1f), if (LauncherPrefs.lxOn("sp.panels", true)) sin(t * .03f) * .9f else 0f, dim, (t * 1.4f).toInt() % 2 == 0, gloss))
                 for (s in sats) add(GlBodies.Piece("sat${s.role % 5}", SkyBody.turn(.45f + sin(t * .11f + s.role) * .7f, .35f + sin(t * .08f + s.role * 2) * .22f + cam, s.roll * .0175f), s.x, s.y, u, lamp = s.role == 4 || (t * 1.5f + s.role).toInt() % 3 == 0, shade = dim, gloss = gloss,
                     tint = if (kali) Color(0xFF5AA8FF) else if (s.extra >= 0) own.firstOrNull { it.id == s.extra }?.let { SkyFleet.COLOURS[it.colour % SkyFleet.COLOURS.size] } ?: accent else SatSys.colour() ?: SkyFleet.COLOURS[s.role % SkyFleet.COLOURS.size]))
             }

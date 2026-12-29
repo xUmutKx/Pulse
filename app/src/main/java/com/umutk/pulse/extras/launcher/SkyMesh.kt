@@ -218,6 +218,9 @@ precision mediump float;
 """
     const val QUAD_V = "attribute vec2 p; uniform vec4 box; varying vec2 q; void main(){ q = p; gl_Position = vec4(box.xy + p * box.zw, 0., 1.); }"
     const val COPY_F = HEAD + "varying vec2 q; uniform sampler2D tex; void main(){ gl_FragColor = texture2D(tex, q * .5 + .5); }"
+    /** A picture laid on the sky: turned by [r] (cosine, sine), its colours times [shade], a little grain so that it sits in the same picture as the sky. */
+    const val PHOTO_V = "attribute vec2 p; uniform vec4 box; uniform vec2 r; varying vec2 q; void main(){ q = p; gl_Position = vec4(box.xy + vec2(p.x * r.x - p.y * r.y, p.x * r.y + p.y * r.x) * box.zw, 0., 1.); }"
+    const val PHOTO_F = HEAD + "varying vec2 q; uniform sampler2D tex; uniform float shade; void main(){ vec4 c = texture2D(tex, vec2(q.x * .5 + .5, .5 - q.y * .5)); float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5; gl_FragColor = vec4((c.rgb + g * .035 * c.a) * shade, c.a); }"
     /** The still sky, its stars breathing a little. */
     const val STILL_F = HEAD + """
 varying vec2 q; uniform sampler2D tex; uniform sampler2D noise; uniform float t;
