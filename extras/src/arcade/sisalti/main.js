@@ -31,7 +31,7 @@ function frame(now){requestAnimationFrame(frame);if(!ready||document.hidden)retu
  if(feedChunks(V.free?V.free.x:Z.x,V.free?V.free.z:Z.z,G.low?260:400))dirty=Math.max(dirty,1);
  if(paused&&!title&&!dirty){return}
  if(title&&(idle=!idle))return;if(Z.on&&!paused&&!PH.on){stepSea(dt);if(Z.busy)Mini.step(dt);saveT+=dt;if(saveT>20&&Z.on){saveT=0;save()}}
- if(!OPT.shake)V.shake=0;if(!paused||title)stepScene(dt*(title?2:1));if(title){V.free.yaw=3.6+Math.sin(V.t*.05)*.22;V.lights=[];V.items=[];V.extra=null}else seaItems();drawScene(dt);dirty=Math.max(0,dirty-1);
+ if(!OPT.shake)V.shake=0;if(!paused||title)stepScene(dt*(title?2:1));if(title){V.free.x=TOWNS.kandil.dx-(innerHeight>innerWidth?22:14);V.free.d=innerHeight>innerWidth?74:52;V.free.yaw=3.6+Math.sin(V.t*.05)*.22;V.lights=[];V.items=[];V.extra=null}else seaItems();drawScene(dt);dirty=Math.max(0,dirty-1);
  const c=mctx();c.clearRect(0,0,innerWidth,innerHeight);if(Mini.on)Mini.draw(c,innerWidth,innerHeight);else if(stick.id!=null&&Z.on&&!paused)wheel(c);if(Z.on&&!paused)UI.hud();
  // too slow for a while: fewer dots, never fewer things
  STAT.n++;STAT.t+=dt;STAT.cpu+=performance.now()-t0;if(!paused&&!window.NOADAPT){slow=lerp(slow,dt,.02);if(slow>.028&&q_>.55&&STAT.n%90===0){q_-=.12;resize()}}}
