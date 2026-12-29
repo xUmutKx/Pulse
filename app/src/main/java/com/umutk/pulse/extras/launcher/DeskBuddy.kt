@@ -98,9 +98,9 @@ import kotlin.math.sin
  *  - a long press: hide it, its settings.
  */
 object DeskBuddy {
-    val KINDS = listOf("boss", "aria", "kai", "sheru", "dog", "dragon", "cat", "robot", "owl", "rover")
-    fun kindName(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "boss" -> tr("White Sheru Bhai", "Beyaz Sheru Bhai"); "sheru" -> "Sheru Bhai"; "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
-    private fun short(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "sheru", "boss" -> "Sheru"; "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
+    val KINDS = listOf("boss", "aria", "kai", "sheru", "dog", "dragon", "cat", "robot", "rivet", "owl", "rover")
+    fun kindName(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "boss" -> tr("White Sheru Bhai", "Beyaz Sheru Bhai"); "sheru" -> "Sheru Bhai"; "rivet" -> tr("Rivet the tracked robot", "Paletli robot Rivet"); "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
+    private fun short(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "sheru", "boss" -> "Sheru"; "rivet" -> "Rivet"; "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
 
     fun on() = LauncherPrefs.lxOn("buddy.on", false)
     // Kali's own character is the dragon; the other desktops start with the dog
@@ -112,7 +112,7 @@ object DeskBuddy {
     fun name() = short(kind())
     fun human(k: String = kind()) = k == "aria" || k == "kai"
     /** How big it is on the desktop. */
-    fun sizeDp() = when (LauncherPrefs.lxStr("buddy.size", "m")) { "s" -> 60; "l" -> 104; "xl" -> 140; else -> 76 } + if (human()) 14 else if (kind() == SheruBoss.KIND) 40 else 0
+    fun sizeDp() = when (LauncherPrefs.lxStr("buddy.size", "m")) { "s" -> 60; "l" -> 104; "xl" -> 140; else -> 76 } + if (human()) 14 else if (kind() == SheruBoss.KIND) 40 else if (kind() == Rivet.KIND) 34 else 0
     /** Voice activation: it listens while the desktop is in sight and answers when its name is said first. */
     fun wakes() = LauncherPrefs.lxOn("buddy.wake", false)
     /** When the last win was: paper falls for a moment. */
@@ -349,6 +349,7 @@ object DeskBuddy {
     internal fun DrawScope.drawBuddy(kind: String, look: String, pose: String, ph: Float, blink: Boolean, right: Boolean, talking: Boolean) {
         if (human(kind)) { with(BuddyMind) { person(kind, if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2F7FE0), pose, ph, blink, right, talking && !thinking, thinking && kind == kind(), listening && kind == kind()) }; return }
         if (kind == SheruBoss.KIND) { with(SheruBoss) { boss(pose, blink, right, talking, listening && kind == kind(), kind == kind()) }; return }
+        if (kind == Rivet.KIND) { with(Rivet) { rivet(right) }; return }
         if (kind == "sheru") { with(BuddyDuo) { sheru(if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2F7FE0), pose, ph, blink, right, talking, if (thinking && kind == kind()) "surprised" else mood) }; return }
         val p = pal(kind, look)
         val u = size.minDimension / 100f
@@ -621,7 +622,8 @@ fun DeskBuddyLayer(look: String) {
                         "Merhaba, ben ${DeskBuddy.name()}! Bir şey sorun ya da bir düğmeye dokunun. Neler yapabildiğim için \"yardım\" deyin.") },
                     onLongPress = { DeskBuddy.poke(); menu = true }, onDoubleTap = { DeskBuddy.poke(); if (DeskBuddy.kind() == SheruBoss.KIND) scope.launch { SheruBoss.speakUp(ctx) } else DeskBuddy.pose = if (DeskBuddy.pose == "sit") "idle" else "sit" })
             }) {
-            Canvas(Modifier.fillMaxSize()) { if (BuddyDuo.act1 == "jet" || (kind == "sheru" && DeskBuddy.pose == "fly")) with(BuddyDuo) { jets(ph) }; with(DeskBuddy) { drawBuddy(kind, look, DeskBuddy.pose, ph, blink, right, talking || BuddyDuo.first.isNotEmpty() || DeskBuddy.voicing || DeskBuddy.thinking) } }
+            Canvas(Modifier.fillMaxSize()) { if (BuddyDuo.act1 == "jet" || (kind == "sheru" && DeskBuddy.pose == "fly")) with(BuddyDuo) { jets(ph) }; if (kind != Rivet.KIND) with(DeskBuddy) { drawBuddy(kind, look, DeskBuddy.pose, ph, blink, right, talking || BuddyDuo.first.isNotEmpty() || DeskBuddy.voicing || DeskBuddy.thinking) } }
+            if (kind == Rivet.KIND) RivetView(DeskBuddy.pose, right, blink, talking || DeskBuddy.voicing || BuddyDuo.first.isNotEmpty(), DeskBuddy.thinking, DeskBuddy.listening, { Offset(x.value + szPx / 2, y.value + szPx * .3f) }, Modifier.fillMaxSize())
             if (party.value < 1f) Canvas(Modifier.fillMaxSize()) { with(BuddyMind) { confetti(party.value) } }
         }
         BuddyDuoLayer(look)
@@ -814,6 +816,7 @@ fun DeskBuddySettingsPage() {
             }
         }
         Pick(tr("Size", "Boyut"), "buddy.size", "m", listOf("s" to tr("Small", "Küçük"), "m" to tr("Medium", "Orta"), "l" to tr("Large", "Büyük"), "xl" to tr("Extra large", "Çok büyük")))
+        if (DeskBuddy.kind() == Rivet.KIND || (LauncherPrefs.lxOn("duo.on", false) && LauncherPrefs.lxStr("duo.kind", "sheru") == Rivet.KIND)) Pick(tr("Graphics", "Grafik"), "rivet.q", if (SatSys.small(ctx)) "low" else "mid", listOf("low" to tr("Low", "Düşük"), "mid" to tr("Medium", "Orta"), "ultra" to "Ultra"))
         Pick(tr("Personality", "Kişilik"), "buddy.mood", "friendly", listOf("friendly" to tr("Friendly", "Arkadaş canlısı"), "funny" to tr("Funny", "Şakacı"), "calm" to tr("Calm", "Sakin"), "cheer" to tr("Cheerful", "Neşeli")))
         Pick(tr("Language", "Dil"), "buddy.lang", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "en" to "English", "hi" to "हिन्दी", "tr" to "Türkçe"))
         Pick(tr("Voice", "Ses"), "buddy.voice", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "f" to tr("Woman", "Kadın"), "m" to tr("Man", "Erkek")))

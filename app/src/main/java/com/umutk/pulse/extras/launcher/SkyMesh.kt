@@ -263,6 +263,11 @@ void main(){
   if (k < .5) { vec2 g = abs(fract(vu) - .5); float line = smoothstep(.5, .47, max(g.x, g.y)); c = vc.rgb * mix(1., .72 + .28 * line, fine) * (back + lit * 1.05) + vec3(1.) * pow(max(dot(n, hv), 0.), 30.) * .35 * gloss; }
   else if (k < 1.5) { vec2 g = abs(fract(vu) - .5); float line = mix(1., smoothstep(.5, .43, max(g.x, g.y)), fine); vec2 id = floor(vu); float r = fract(sin(dot(id, vec2(12.9, 78.2))) * 437.); vec3 cell = vc.rgb * (.55 + .25 * r);
     float gl = pow(max(dot(n, hv), 0.), 14.); c = mix(vec3(.62, .60, .56), cell, line) * (.16 + lit * .85) + mix(vc.rgb * 2.2, vec3(1., .92, .78), .5) * gl * .5 * line * gloss; }
+  else if (k > 7.5) { // worn paint: a satin coat, scratches, bare metal and rust where it was knocked
+    vec3 g = vp * .45; float q1 = sin(g.x * 1.9 + sin(g.y * 2.7 + g.z * 1.3)) * sin(g.y * 2.3 + sin(g.z * 2.1 + g.x)); float q2 = sin(vp.x * 3.1 + sin(vp.y * 1.7) * 2.) * sin(vp.y * 4.3 + sin(vp.z * 2.9) * 1.6) * sin(vp.z * 3.7 + vp.x);
+    float bare = smoothstep(.55, .80, q1 * .55 + q2 * .62) * fine; float line = smoothstep(.985, 1., sin(vp.x * 2.3 + vp.y * 5.1 + sin(vp.y * .7) * 3.)) * smoothstep(.1, .5, q1) * fine; float dirt = smoothstep(.15, .9, -q1) * .10 * fine;
+    vec3 b = mix(vc.rgb * (1. - dirt), mix(vec3(.36, .22, .13), vec3(.62, .60, .57), smoothstep(.72, .9, q1 * .55 + q2 * .62)), bare); b = mix(b, vec3(.74, .72, .68), line * .7);
+    c = b * (back * 1.3 + lit * 1.0) + vec3(1.) * (pow(max(dot(n, hv), 0.), 40.) * .42 + pow(max(dot(n, hv), 0.), 8.) * .06) * gloss * (1. - bare * .6); }
   else if (k > 6.5) { // cloth: soft all over, lighter where it turns away
     float soft = max(dot(n, sun) * .62 + .38, 0.); float weave = .94 + .06 * sin((vp.x + vp.y) * 5.) * fine; float edge = pow(1. - max(n.z, 0.), 3.); c = vc.rgb * weave * (.20 + soft * 1.05) + vec3(.30, .34, .42) * edge * .55 * (.4 + soft) + vec3(1.) * pow(max(dot(n, hv), 0.), 12.) * .05; }
   else if (k > 5.5) { // hide: spots and creases of the skin

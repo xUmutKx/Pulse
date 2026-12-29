@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,7 +55,7 @@ fun LinuxSettingsManager(start: String = "") {
     // Kali on Xfce: its own Settings Manager (KaliSettings.kt), in the picked theme
     val kaliX = look == "kali" && lxXfce(d)
     if (kaliX) KALI_OLD[page]?.let { page = it }
-    val bg = if (mint) Color(0xFF2B2B2B) else if (kaliX) xfBody() else Color(0xFF1B1E24); val ink = if (kaliX) xfInk() else Color(0xFFEDEDED); val dim = if (kaliX) xfDim() else Color(0xFF9A9A9A); val tile = if (mint) Color(0xFF353535) else Color(0xFF262A32)
+    val bg = if (mint) Color(0xFF2B2B2B) else if (kaliX) xfBody() else if (Plasma.on(look)) Plasma.bg else Color(0xFF1B1E24); val ink = if (kaliX) xfInk() else Color(0xFFEDEDED); val dim = if (kaliX) xfDim() else Color(0xFF9A9A9A); val tile = if (mint) Color(0xFF353535) else Color(0xFF262A32)
 
     @Composable fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +198,7 @@ fun LinuxSettingsManager(start: String = "") {
                     Toggle(tr("Sign-in screen", "Oturum açma ekranı"), LauncherPrefs.loginScreen) { LauncherPrefs.loginScreen = it; LauncherPrefs.save(ctx) }
                     Row(Modifier.padding(top = 8.dp)) { Btn(tr("Lock now", "Şimdi kilitle")) { LauncherSession.lockOpen = true } }
                 }
-                "about" -> {
+                "about" -> if (Plasma.on(look)) PlasmaAbout() else {
                     val rt = Runtime.getRuntime()
                     val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                     val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -226,6 +227,20 @@ fun LinuxSettingsManager(start: String = "") {
                     }
                 }
             }
+        }
+        if (Plasma.on(look)) {
+            // Plasma's System Settings: the list stays at the left; in a narrow window it is the first page
+            val heads = mapOf("look" to 0, "desk" to 0, "panel" to 0, "ws" to 0, "bird" to 1, "sky" to 1, "mix" to 1, "mouse" to 2, "term" to 3, "apps" to 3, "session" to 3, "about" to 3); val names = listOf(tr("Appearance & Style", "Görünüm ve biçem"), tr("Desktop life", "Masaüstü yaşamı"), tr("Input", "Giriş"), tr("System", "Sistem"))
+            val lines = tiles.map { t -> KdeLine(t.id, tr(t.en, t.trName), names[heads[t.id] ?: 3]) { TilePicture(t, 20.dp) } }.sortedBy { names.indexOf(it.head) }
+            fun go(id: String) { when (id) { "mouse" -> open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")); "mix" -> open("linux:mix", "Linux Mix"); "apps" -> open("linux:apps", tr("Linux Programs", "Linux Programları")); else -> page = id } }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { val wide = maxWidth >= 520.dp
+                Row(Modifier.fillMaxSize()) {
+                    if (wide || page.isEmpty()) PlasmaSettingsList(lines, page.ifEmpty { "about" }, if (wide) Modifier.width(206.dp) else Modifier.weight(1f)) { go(it) }
+                    if (wide) Box(Modifier.width(1.dp).fillMaxHeight().background(Plasma.line))
+                    if (wide || page.isNotEmpty()) { val now = page.ifEmpty { "about" }; val scroll = remember(now) { androidx.compose.foundation.ScrollState(0) }; Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(14.dp)) { Page(now) } }
+                }
+            }
+            return@Column
         }
         val listScroll = rememberScrollState(); val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
         Column(Modifier.fillMaxSize().verticalScroll(if (page.isEmpty()) listScroll else pageScroll).padding(14.dp)) {

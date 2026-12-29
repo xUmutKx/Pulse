@@ -169,7 +169,7 @@ internal fun BuddyDuoLayer(look: String) {
         Box(Modifier.offset { IntOffset(x.value.toInt(), y.value.toInt()) }.size(sz).graphicsLayer { translationX = l.first * size.width; translationY = l.second * size.height; rotationZ = l.third }
             .pointerInput(wPx, hPx) { detectDragGestures(onDragStart = { pose = "idle"; scope.launch { x.stop(); y.stop() } }, onDragEnd = { keep() }) { c, p -> c.consume(); if (p.x != 0f) right = p.x > 0; scope.launch { x.snapTo((x.value + p.x).coerceIn(0f, (wPx - s).coerceAtLeast(0f))); y.snapTo((y.value + p.y).coerceIn(0f, (hPx - s).coerceAtLeast(0f))) } } }
             .pointerInput(Unit) { detectTapGestures(onLongPress = { DesktopWindows.open("page:buddy", tr("Desktop assistant", "Masaüstü asistanı")) }, onTap = { if (BuddyDuo.second.isEmpty() && BuddyDuo.first.isEmpty()) scope.launch { BuddyDuo.play(ctx, BuddyDuo.SCENES.random()) } }) }) {
-            Canvas(Modifier.fillMaxSize()) { if (act == "jet") with(BuddyDuo) { jets(ph) }; with(DeskBuddy) { drawBuddy(kind, look, pose, ph, blink, right, BuddyDuo.second.isNotEmpty()) } } }
+            Canvas(Modifier.fillMaxSize()) { if (act == "jet") with(BuddyDuo) { jets(ph) }; if (kind != Rivet.KIND) with(DeskBuddy) { drawBuddy(kind, look, pose, ph, blink, right, BuddyDuo.second.isNotEmpty()) } }; if (kind == Rivet.KIND) RivetView(pose, right, blink, BuddyDuo.second.isNotEmpty(), false, false, { Offset(-1f, -1f) }, Modifier.fillMaxSize()) }
         BuddyBubble(BuddyDuo.second, look, x.value + s / 2, y.value + l.second * s, wPx)
         BuddyBubble(BuddyDuo.first, look, BuddyDuo.at.x + s / 2, BuddyDuo.at.y, wPx)
     }

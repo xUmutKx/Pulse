@@ -466,7 +466,7 @@ internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, mo
                             }
                             LazyColumn(Modifier.weight(1f)) { items(shown, key = { it.pkg }) { AppRow(it) } }
                         }
-                        cat == "fav" -> LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxSize()) {
+                        cat == "fav" -> LazyVerticalGrid(GridCells.Adaptive(if (narrow) 72.dp else 84.dp), Modifier.fillMaxSize()) {
                             items(shown, key = { it.pkg }) { a ->
                                 Column(Modifier.clip(RoundedCornerShape(4.dp)).appTap(state, a, !a.pkg.startsWith("pulse:x:")) { run(a) }.padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     LaunchAppPicture(a, 40.dp, Plasma.hi, Color.White)
@@ -491,13 +491,13 @@ internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, mo
                 Tab("gridView", tr("Applications", "Uygulamalar"), !places) { places = false }
                 Tab("compass", tr("Places", "Yerler"), places) { places = true; q = "" }
                 Spacer(Modifier.weight(1f))
-                @Composable fun Out(icon: String, label: String, click: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(4.dp)).clickable { onClose(); click() }.padding(horizontal = if (narrow) 9.dp else 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon(icon, d.text, 16.dp); if (!narrow && label.isNotEmpty()) Text(label, color = d.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                @Composable fun Out(icon: String, label: String, tint: Color, click: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(4.dp)).clickable { onClose(); click() }.padding(horizontal = if (narrow) 9.dp else 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(18.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) { PIcon(icon, Color.White, 11.dp) }; if (!narrow && label.isNotEmpty()) Text(label, color = d.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                 }
-                Out("sleep", tr("Sleep", "Uyku")) { powerAction(ctx, "sleep") }
-                Out("refresh", tr("Restart", "Yeniden başlat")) { LinuxLogout.pick = "restart"; LinuxLogout.open = true }
-                Out("power", tr("Shut Down", "Kapat")) { LinuxLogout.pick = "off"; LinuxLogout.open = true }
-                Out("signout", "") { LinuxLogout.pick = ""; LinuxLogout.open = true }
+                Out("sleep", tr("Sleep", "Uyku"), Color(0xFF1FA6A0)) { powerAction(ctx, "sleep") }
+                Out("refresh", tr("Restart", "Yeniden başlat"), Color(0xFFD9A21B)) { LinuxLogout.pick = "restart"; LinuxLogout.open = true }
+                Out("power", tr("Shut Down", "Kapat"), Color(0xFFD23B2E)) { LinuxLogout.pick = "off"; LinuxLogout.open = true }
+                Out("signout", "", Color(0xFF2777FF)) { LinuxLogout.pick = ""; LinuxLogout.open = true }
                 Spacer(Modifier.width(4.dp))
             }
         }

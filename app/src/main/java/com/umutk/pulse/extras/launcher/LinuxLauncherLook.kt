@@ -121,9 +121,9 @@ object LinuxWalls {
     private val HAS = setOf("kali", "linuxmint", "debian", "ubuntu")
     var rev by mutableIntStateOf(0)
     /** Each look has this many pictures: its own (0) and the distribution's official ones (1..4), each tall and wide. */
-    const val COUNT = 9
-    /** Kali has nine (its dragons first), the others five. */
-    fun count(id: String) = if (id == "kali") 9 else 5
+    const val COUNT = 10
+    /** Kali has ten (its dragons first, the blue blocks last), the others five. */
+    fun count(id: String) = if (id == "kali") 10 else 5
     private fun name(id: String) = if (id == "linuxmint") "mint" else id
     fun file(c: Context, id: String, land: Boolean, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1)) =
         // linuxwalls3: the upright pictures were redone (no blur, the logo and text whole), so they are fetched again
