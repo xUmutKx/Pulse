@@ -1,5 +1,5 @@
 name: Live
-# A small update of Pulse's code (some kilobytes) for APKs that are out already, without a new APK (app/.../Live.kt, scripts/livepatch.py).
+# A small update of Pulse's code (a few megabytes) for APKs that are out already, without a new APK (app/.../Live.kt, scripts/livepatch.py).
 # Pushing .github/live.json starts it: "runs" are the runs of "Build APK" whose APKs get it, "en" and "tr" the notes. Only code and assets can change this way:
 # with new pictures, texts of res/, permissions or native code it stops and says that a whole APK is needed.
 on:

@@ -2795,3 +2795,5 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Network page: the per-network usage graphs and top apps are gone from the first page (they are under Network usage) (derlendi, telefonda denenmedi)
 - Browser: full screen with the bar coming up from the lower edge (tap, swipe or mouse), desktop site switch, bar icons Fluent (derlendi, telefonda denenmedi)
 - Games: a guide for working on the HTML games elsewhere (extras/src/arcade/_GELISTIRME.md) and dev/<id>.zip on the games branch
+- 2.8.53: game packs arcade 1.6.0, tables 1.7.0; every game with its own icon and title page; Maps get-off alarm, offline way, faster route; small updates (first patch built: 12.5 MB) (derlenmedi)
+- Linux desktops: the real space station photograph; Rivet (baked model, scripts/rivet_model.py); System Settings and About of Plasma; blue blocks wallpaper; disc icons with a large picture (derlenmedi, telefonda denenmedi)

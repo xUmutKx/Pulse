@@ -360,29 +360,29 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("laptop", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Kali Linux: a real photograph of the space station drifts over the desktop.", "Kali Linux: masaüstünde uzay istasyonunun gerçek fotoğrafı süzülüyor."),
+        tr("Rivet: a square, worn yellow robot on tracks as your desktop assistant, in four sizes.", "Rivet: paletli, kare gövdeli, eskimiş sarı bir robot; masaüstü asistanı, dört boyda."),
+        tr("Kali on Plasma: System Settings with its list, About this System, a new wallpaper.", "Plasma'lı Kali: listeli Sistem Ayarları, Bu Sistem Hakkında, yeni duvar kâğıdı."),
+        tr("Disc icons carry the program's picture large in the middle.", "Disk simgelerinde programın resmi ortada ve büyük."),
+    )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Street game: the hospital, the faculty and the shopping centre are drawn much more lightly inside, and power saving is heeded.", "Sokak oyunu: hastanenin, fakültenin ve AVM'nin içi çok daha hafif çiziliyor, güç tasarrufuna uyuyor."),
-        tr("Stairs one walks up and down from storey to storey.", "Kattan kata yürüyerek inip çıkılan merdivenler."),
-        tr("Faculty of medicine: an empty entrance hall, lecture theatres on every storey on the right, fewer plants.", "Tıp Fakültesi: boş giriş, sağda kat kat amfiler, daha az bitki."),
-        tr("People stand and sit with their arms at rest; skin keeps its colour in flight.", "İnsanlar kolları rahat duruyor ve oturuyor; uçarken ten rengi değişmiyor."),
-        tr("Shopping centres have a real entrance and shops along the street; Değirmenaltı has its bazaar; big halls have windows and doors.", "AVM'lerin gerçek girişi ve sokağa bakan dükkanları var; Değirmenaltı'nda çarşı; büyük binalarda pencere ve kapı."),
-        tr("Sadık Ahmet student halls at their stop; each hall has its own front, shoe racks at the doors.", "Sadık Ahmet Yurdu kendi durağında; her yurdun kendi cephesi, kapılarda ayakkabılıklar."),
+        tr("An alarm before your stop, over a map that stays in sight.", "Durağından önce alarm, harita görünür kalıyor."),
+        tr("A new way when the stop was missed, and the way kept for no connection.", "Durak kaçınca yeni yol, internetsiz de açılan yol."),
+        tr("Street game: road works, street signs, new houses and creatures to catch.", "Sokak oyunu: yol çalışmaları, tabelalar, yeni evler ve yakalanacak yaratıklar."),
     )),
     Triple("games", "Game Hub", listOf(
-        tr("Thin Air: a mountain climbed room by room.", "İnce Hava: oda oda tırmanılan bir dağ."),
-        tr("The Pass: a booth at a border post, papers and many endings.", "Geçit: sınırda bir kulübe, evraklar ve çok sayıda son."),
-        tr("The Last Hearth: 32 heroes hold a fire until dawn.", "Son Ocak: 32 kahraman ateşi sabaha kadar korur."),
-        tr("Redoubt: three clockwork machines, every blow seen beforehand.", "Tabya: üç kurmalı makine, her darbe önceden görünür."),
-        tr("Every Box: ten homes, unpacked thing by thing.", "Koliler: eşya eşya açılan on ev."),
-        tr("Seven Deep: dig, build and fight down seven layers.", "Yedi Kat: kaz, kur, savaş, yedi kat in."),
-        tr("Loaded Dice: backgammon with crooked dice.", "Hileli Zar: hileli zarlarla tavla."),
-        tr("Under the Fog: fish by day, be home before dark.", "Sis Altı: gündüz balık tut, karanlıktan önce dön."),
-        tr("Black Ram: a richer camp, a map of the night, two endings.", "Kara Koç: daha dolu bir oba, gecenin haritası, iki son."),
-        tr("Console: a black page of games with big scenes and racks, chosen in Settings > Shelf.", "Konsol: büyük sahneli, raflı siyah oyun sayfası, Ayarlar > Raf'tan seçilir."),
-        tr("Games Room: every box opens on the pieces of its own game.", "Oyun Odası: her kutudan kendi oyununun parçaları çıkıyor."),
+        tr("Every game has its own icon and title page and speaks one language at a time.", "Her oyunun kendi simgesi ve açılış ekranı var, tek dilde konuşuyor."),
+        tr("101 Okey: sets lie before their owner; looks, tiles and racks chosen apart.", "101 Okey: açılan perler sahibinin önünde; görünüm, taş ve ıstaka ayrı seçilir."),
+        tr("Card games: twelve kinds of cards. Last Spoon: five decks.", "Kart oyunları: on iki kart türü. Son Kaşık: beş deste."),
+        tr("Tapu: the living city. Potion House: the shop in 3D.", "Tapu: yaşayan şehir. İksirhane: 3B dükkân."),
+        tr("Games are updated one by one, without a new version of Pulse.", "Oyunlar yeni Pulse sürümü beklemeden tek tek güncellenir."),
     )),
-    Triple("lock", tr("App Lock", "Uygulama Kilidi"), listOf(
-        tr("An app that is unlocked and stays so is no longer black in recent apps.", "Kilidi açılmış uygulama son uygulamalarda artık kararmıyor."),
+    Triple("globe", tr("Browser", "Tarayıcı"), listOf(
+        tr("Full screen with a bar from the lower edge, and desktop sites.", "Alt kenardan çubuklu tam ekran ve masaüstü siteler."),
+    )),
+    Triple("refresh", "Pulse", listOf(
+        tr("Small updates: only the changed code is fetched.", "Küçük güncellemeler: yalnız değişen kod iner."),
     )),
 )
 

@@ -1,7 +1,6 @@
 package com.umutk.pulse.extras.launcher
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,8 +35,8 @@ internal object Rivet {
     var still by mutableStateOf<ImageBitmap?>(null)
         private set
     private var making = false
-    private fun make() { if (making) return; making = true; Thread { runCatching { val n = 220; val b = Bitmap.createBitmap(SoftBody.robot(n), n, n, Bitmap.Config.ARGB_8888).asImageBitmap(); android.os.Handler(android.os.Looper.getMainLooper()).post { still = b } } }.start() }
-    fun DrawScope.rivet(right: Boolean) { val b = still ?: return make(); val side = size.minDimension.toInt()
+    private fun make(c: Context) { if (making) return; making = true; Thread { runCatching { val b = c.assets.open("rivet/still.webp").use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap(); android.os.Handler(android.os.Looper.getMainLooper()).post { still = b } } }.start() }
+    fun DrawScope.rivet(right: Boolean) { val b = still ?: return GlBodies.app?.let { make(it) } ?: Unit; val side = size.minDimension.toInt()
         // it is made looking a little to the left
         if (right) scale(-1f, 1f) { drawImage(b, dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium) } else drawImage(b, dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium) }
 }
@@ -61,7 +60,7 @@ internal fun RivetView(pose: String, right: Boolean, blink: Boolean, talking: Bo
             val c = at(); val seen = SatSys.lastX >= 0 && android.os.SystemClock.uptimeMillis() - SatSys.lastAt < 2500 && p != "sleep"; val far = side[0] * 2.4f
             val lx = if (seen) ((SatSys.lastX - c.x) / far).coerceIn(-1f, 1f) * .9f - s.yaw * .8f else -s.yaw * .75f + (if (sin(t * .31f) > .55f) sin(t * .9f) * .5f else 0f); val ly = if (seen) ((SatSys.lastY - c.y) / far).coerceIn(-1f, 1f) * -.5f else sin(t * .43f) * .05f
             s.look = ease(s.look, lx.coerceIn(-1.1f, 1.1f), 5f); s.nod = ease(s.nod, ly, 5f)
-            val w = side[0]; stage.list = RobotPose.parts(s).mapIndexed { i, e -> GlBodies.Piece(e.mesh, e.m, w / 2, w * .505f, w / 116f, e.o, lamp = (t * 1.4f).toInt() % 2 == 0, over = i == 0) }
+            val w = side[0]; stage.list = RobotPose.parts(s).mapIndexed { i, e -> GlBodies.Piece(e.mesh, e.m, w / 2, w * .505f, w / 116f, e.o, lamp = (t * 1.4f).toInt() % 2 == 0, over = i == 0, gloss = 1f + s.talk * .7f * sin(t * 9f).let { v -> v * v }) }
         }
     }
     Box(modifier) {

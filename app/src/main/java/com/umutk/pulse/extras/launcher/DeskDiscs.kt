@@ -96,9 +96,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.disc(c: Offset, r: 
     drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .92f), androidx.compose.ui.graphics.lerp(tint, Color.Black, .55f).copy(alpha = .92f)), c - Offset(r * .3f, r * .4f), r * 1.2f), r * .84f, c)
     drawCircle(Color.White.copy(alpha = .35f), r * .84f, c, style = Stroke(r * .015f)); drawCircle(Color(0x66000000), r, c, style = Stroke(r * .02f))
 }
-/** What lies over the print: the hub with its hole and a streak of light. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.hub(c: Offset, r: Float) {
-    drawCircle(Color(0xCCDDE2EA), r * .15f, c); drawCircle(Color(0x88707884), r * .15f, c, style = Stroke(r * .02f)); drawCircle(Color(0xFF0A0C10), r * .07f, c)
+/** What lies over the print: a streak of light. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.shine(c: Offset, r: Float) {
     val p = Path().apply { moveTo(c.x - r * .82f, c.y - r * .5f); lineTo(c.x - r * .42f, c.y - r * .88f); lineTo(c.x + r * .9f, c.y + r * .28f); lineTo(c.x + r * .74f, c.y + r * .6f); close() }
     clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }) { drawPath(p, Brush.linearGradient(listOf(Color(0x38FFFFFF), Color(0x08FFFFFF)), c - Offset(r, r), c + Offset(r, r))) }
 }
@@ -119,8 +118,9 @@ private fun DiscPicture(app: LaunchApp, s: androidx.compose.ui.unit.Dp, accent: 
     val tint = remember(app.pkg, app.icon != null, accent) { tintOf(app, accent) }
     Box(modifier.size(s)) {
         Canvas(Modifier.fillMaxSize()) { disc(center, size.width * .48f, tint) }
-        LaunchAppPicture(app, s * .36f, accent.copy(alpha = .85f), Color.White, Modifier.align(Alignment.TopCenter).padding(top = s * .1f))
-        Canvas(Modifier.fillMaxSize()) { hub(center, size.width * .48f) }
+        // the program's own picture is the print, over the middle: a hole there left it too small to be told
+        LaunchAppPicture(app, s * .56f, accent.copy(alpha = .85f), Color.White, Modifier.align(Alignment.Center))
+        Canvas(Modifier.fillMaxSize()) { shine(center, size.width * .48f) }
     }
 }
 

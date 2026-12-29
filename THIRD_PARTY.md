@@ -245,3 +245,6 @@ All under the SIL Open Font License 1.1; the licence text lies beside the files 
 
 Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https://github.com/makehumancommunity/mpfb2), given to everyone under CC0 1.0 (`extras/src/arcade/mumpayi/CREDITS.txt`).
 - **Outfit** (`app/src/main/res/font/outfit_medium.ttf`, `outfit_heavy.ttf`): by the Outfit Project Authors (SIL Open Font License 1.1), two weights cut from the variable font; used on Game Hub's console page.
+
+- **Space station photograph** (`app/src/main/assets/space/station.webp`): cut out of NASA photo S130E012188 (public domain; NASA does not endorse Pulse).
+- **Rivet** (`app/src/main/assets/rivet`): Pulse's own model, made with Blender by `scripts/rivet_model.py`.

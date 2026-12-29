@@ -34,7 +34,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
- * Small updates: only what changed in Pulse's code (some kilobytes), without a new APK and without the install screen.
+ * Small updates: only what changed in Pulse's code (a few megabytes), without a new APK and without the install screen.
  *
  * The branch "live" of the project holds live.json and, for each APK that is out, one patch made against exactly that APK (scripts/livepatch.py). It is signed with Pulse's own key:
  * the phone checks it against the certificate Pulse was installed with, so nobody else can make one. The new code is worked out on the phone from the installed one and kept in Pulse's
