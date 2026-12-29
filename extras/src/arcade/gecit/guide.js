@@ -1,0 +1,19 @@
+/* The Pass: the first days are taught at the window itself. Everything is painted, so the steps point at places. */
+{const px=b=>b?{x:b.x*Z,y:b.y*Z,w:b.w*Z,h:b.h*Z}:null,ht=id=>()=>px(HOT.find(b=>b.id===id)),pap=k=>()=>{const p=G&&G.papers.find(p=>p.d.t===k),D=BAG.desk;return p?px({x:D.x+p.x,y:D.y+p.y,w:pw(p),h:ph(p)}):null},quiet=()=>G&&G.phase==='serve'&&!G.bub.length&&!G.ask,at=k=>()=>px(G&&G.inst&&G.inst[k]);
+const wait=async(f,s)=>{await Guide.til(f);return s};const tap=(id,h,p,until,o={})=>({h,p,at:ht(id),block:0,until,...o});
+const LESSON={
+ 1:()=>[tap('next',t('The window','Pencere'),t('They come one at a time. Ring for the first.','Tek tek gelirler. İlkini çağır.'),()=>G.phase!=='empty'),
+  ()=>wait(quiet,{h:t('The passport','Pasaport'),p:t('The country stands at the top. Today only citizens of Zemhar may enter.','Ülke en üstte yazar. Bugün yalnız Zemhar vatandaşları girebilir.'),at:pap('passport')}),
+  ()=>tap('tstamps',t('The stamps','Damgalar'),t('Take them out.','Çıkar bakalım.'),()=>G.tray||G.stamped),
+  ()=>({h:t('Decide','Karar ver'),p:t('Green lets in, red turns away.','Yeşil içeri alır, kırmızı geri çevirir.'),at:()=>[px({...trayPos(true),w:74,h:48}),px({...trayPos(false),w:74,h:48})],block:0,until:()=>!!G.stamped}),
+  ()=>tap('tgive',t('Give it back','Geri ver'),t('With the stamp on it, the papers go back over the counter.','Damga basıldı. Belgeler tezgâhtan geri gider.'),()=>G.phase!=='serve')],
+ 2:()=>[()=>wait(quiet,tap('tlens',t('The lens','Mercek'),t('Two things that do not fit are laid side by side. Take the lens.','Birbirini tutmayan iki şey yan yana konur. Merceği al.'),()=>G.lens)),
+  ()=>({h:t('One fact','Bir bilgi'),p:t('Touch the date in the passport until which it is good.','Pasaportun geçerli olduğu tarihe dokun.'),at:()=>{const s=spots().find(s=>s.f.key==='passport.exp');return s?px(s):null},block:0,until:()=>G.sel||G.flash||G.phase!=='serve'}),
+  ()=>({h:t('And another','Bir tane daha'),p:t('Now the date of today. The lens says whether they agree.','Şimdi bugünün tarihine. Mercek tutup tutmadığını söyler.'),at:at('booth.today'),block:0,until:()=>G.flash||G.phase!=='serve'}),
+  ()=>({h:t('Everything counts','Her şey önemli'),p:t('The face against the photograph, the town against the rule book. When something is wrong, ask with the lens, then stamp red.','Yüzü fotoğrafla, şehri kural kitabıyla kıyasla. Yanlış bir şey varsa mercekle sor, sonra kırmızıyı bas.'),at:ht('tbook')})],
+ 5:()=>[()=>wait(quiet,{h:t('The pad','Defter'),p:t('What they say is written down here. Hold it against the permit.','Söyledikleri buraya yazılır. İzin belgesiyle kıyasla.'),at:ht('tpad')})],
+ 7:()=>[()=>wait(quiet,{h:t('The scale','Terazi'),p:t('If the scale and the papers do not agree, use the lens on both. Then you may search, and whoever hides something may be held.','Teraziyle belge tutmuyorsa merceği ikisine tut. O zaman arayabilir, bir şey saklayanı alıkoyabilirsin.'),at:at('booth.weight')})],
+ 8:()=>[()=>({h:t('Three faces','Üç yüz'),p:t('Look at this sheet every morning. If one of them stands here, lens on the sheet, then on the face.','Bu kâğıda her sabah bak. Biri karşına çıkarsa merceği önce kâğıda, sonra yüze tut.'),at:ht('twant')})],
+ 12:()=>[()=>({h:t('Ten fingers','On parmak'),p:t('A name or a face that does not fit is no proof any more. Ask with the lens, then take the prints: some are cleared, some are not who they say.','Tutmayan isim ya da yüz artık kanıt değil. Mercekle sor, sonra parmak izi al: kimi aklanır, kimi söylediği kişi çıkmaz.')})]};
+Guide.page({id:'gecit',tr:()=>TR(),look:{bg:'#cbbd94',ink:'#1b1713',edge:'#241914',accent:'#7a2a22',on:'#f0e6c8',head:'#7a2a22',radius:2,line:3,size:15,font:'ui-monospace,"DejaVu Sans Mono",monospace',z:5},tap(){A.play('tap')},hold(v){if(G)G.hold=v?1:0},
+ when:()=>PAGE===PLAY&&G&&!G.run&&!!LESSON[G.day],leave:()=>PAGE!==PLAY,first:()=>LESSON[G.day](),key:()=>'d'+(G?G.day:0)})}
