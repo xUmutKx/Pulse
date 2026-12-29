@@ -5,13 +5,13 @@
 "cover.jpg": "2e83bb880c1e61554a772f8f4818e58d069039b218579acecd73fb4a2206ba35",
 "guide.js": "73776cec2c0deaf1b118ba3e75d3e373fe2cda9cf8962d762a5eafe9761244e0",
 "icons.webp": "50e6a67b996138a691e82d32393ca569c3edaac7ab9e8857433a582990c7d1d8",
-"index.html": "5dbd7be697a0da5c2732d449d32fc6a74147bb64dd2be57b2b57bbfb4f81709b",
+"index.html": "1d3dc6bf42fc1c5e5183106b480c7d53756affb6af6dd0a3f5a16577fd5c8b17",
 "logo.svg": "c8dedadced1fc8511db20311a0f56fc93e5d0f467dea1dacaefbb58d7d01c3b5"
 },
 "k": "table",
 "n": "Batak",
-"sha": "27d00cc09b009b853b7cb6b5aa5dafc5498a186c6bd571711a12453cffcb3b0d",
-"size": 222614
+"sha": "4161cad7b5f26b52438b16688552631b709260698101483ede25d733376977b2",
+"size": 225596
 },
 "bughunt": {
 "f": {
@@ -29,13 +29,13 @@
 "cover.jpg": "eff36cb3a1433df24a724ab8840a0a2780d79b9c4f12056857992099346cee23",
 "guide.js": "7f50ee1d015080902b0f705534a8540d8188faa5df1f0d84b5cbda06078add26",
 "icons.webp": "d390e466319a335945321950dc1f9653a2fd0d73565271c9964a2a5e9dbc3ad1",
-"index.html": "8afe9ddc6602dd3bb9f155ff48d44eb57c588ebd13ec7ff4c52187e30a1fdf3c",
+"index.html": "1b6f10fc9a32b9a9e5827f373ab4946ef9e2eec4e5d008818057101409ebcfc0",
 "logo.svg": "0e4020294b8809208f19fefd85101c199e762e333a178915c5f7478ce3fa90e1"
 },
 "k": "table",
 "n": "Dama",
-"sha": "979097260252e0396155b095108453886c4bb0b1ddb4a4aa7ab411e2d0e8aaba",
-"size": 218105
+"sha": "a24d1493075bd5ff74d9b7760aa8637d2e88c85c8373896676456c90ad5e60c8",
+"size": 221086
 },
 "deeplantern": {
 "f": {
@@ -183,14 +183,14 @@
 "cover.jpg": "15b5414a3cf2ae7290e1c876ca479f0bb6b87194fc7ae6fd9e9d97b11f368d37",
 "guide.js": "75f9bced24d2ee36ee7c626c4d1779b67995c04c20582a9b109633f6cb6588ab",
 "icons.webp": "bd1a422d983962b51ef5c7bb6bf87d81e976aac54bc60e78f587f0e124eddd24",
-"index.html": "5a4a530a371de12064ba49522df577b5ef0dbe950cd7890cd3fdb128c371a346",
+"index.html": "2be3dbc4bfa216b0ff5365626e3e67417c1b73b632c472f3bce83ea6796a9b61",
 "logo.svg": "607dc82017845fc487f53f2ce7ad47c668c6d8ca1173ba41f07cf9465e7cd5b3",
 "logo.tr.svg": "34aa8a2c6fd3eb8420ab5f0ba174b9e7a0a93e67c52aa797cce8d66ee93f855f"
 },
 "k": "table",
 "n": "Son Fişek",
-"sha": "2643e87d08fb5cdd36febe107e10f64c2459ea0b1c5cf82ec79cbf7cbd08f680",
-"size": 222619
+"sha": "72ce561de0638b2e6338697cd2c0f0f4a799549adf5588b631d13a467820a401",
+"size": 225637
 },
 "gecit": {
 "f": {
@@ -254,14 +254,14 @@
 "cover.jpg": "7d56bfac38d8446c625a3ac66f8842950c2f89e3b2fb33e7b5e41ba837a5dd28",
 "guide.js": "2c204dbb0ce07f7702a324bd5b2ad7311f447ed4d19bf7542d344a468ca0c69c",
 "icons.webp": "0c6e7df5992943f219da3f9e0c8fcd23cf3e1af289034254e2bc22ee3c06b3bb",
-"index.html": "e02ba14a1ea2ad666c6658ceeca9c02324edf9fa50561f634a9d81da993936b3",
+"index.html": "08c5613da1c96188e409012da59dfe90426c50ec4642c69b031554a49e997589",
 "logo.svg": "6745f24593de16ed9138b677915b2231535716500b616e7aa45a0ecbada9e2db",
 "logo.tr.svg": "a34b58539618a692f9eaa90b7b583e8ccf3abdb2e2c2a2810bfdfeb8a2241f44"
 },
 "k": "table",
 "n": "Air Hockey",
-"sha": "66739be637c5e4acbe814385cdf0cc0fb70c4788c09f7f5731e570ced805515c",
-"size": 217538
+"sha": "872313317ad871c83cc063494f093bf188555f8c69db51ecfa89e836c6f28e62",
+"size": 220511
 },
 "hollowkeep": {
 "f": {
@@ -343,13 +343,13 @@
 "cover.jpg": "8565e55e504c9ccaf565ea6504c4ee08f1577671c9b335000f74c3087d41a083",
 "guide.js": "43052f92cf64ee7617a7311331b4bc2574a429e37a7084983b1c810ce79e95c7",
 "icons.webp": "fd72eb654d1c84ba25023a00f90318af64548cef2751c5453d36c0d50bf3078b",
-"index.html": "c48faa15f3e278188b3bbe9a713d19eba36e3079ac23b356c85c9fcb13f7071c",
+"index.html": "d32d32707b8b222c2f394de72d7e7dcf65391b809eec10659c680822fe50e14e",
 "logo.svg": "032b9348fcee5d5c1c627afb230f87ae6d7c33207ab5f2cabde3530807684cfd"
 },
 "k": "table",
 "n": "Kandil",
-"sha": "88200483726a51e8c2e0b5a898e586e4703a0d0038d21af1c17966a91fcb49e8",
-"size": 225412
+"sha": "699518f278329ea924b2ca4d0d5c00d98a78bf2167fab9c774e6c7820335ca6e",
+"size": 228372
 },
 "karakoc": {
 "f": {
@@ -529,42 +529,42 @@
 "cover.jpg": "7a1551497cc32261704ec8b90f3e3436c0effa62f6e6dae012e26b89ca883b24",
 "guide.js": "a964171ed8507170c4599a28b13c2213c8460ba94f4c2e3050e69bd81302263f",
 "icons.webp": "197d37c2ef9c7d64eccc8cc6c5b6cf88228e372e2dce9ebd0d4422787932760f",
-"index.html": "2ac6a649b1677b9e553c68140218bde872ca2bf46180c429f6f7455c3cc3c368",
+"index.html": "d4c3171c10da5b3965468ea1a1fb8a59415c83a93ca1dfa8220daa89e7f260cd",
 "logo.svg": "015d0e79515d5489388d92fe10f74cae3de42fbc6e03ba7bb96111146bb365e5",
 "logo.tr.svg": "104a08ac68636eec1808230d942a48d959d6745f9c9eb4666b4a8ae2cfb9eaf2"
 },
 "k": "table",
 "n": "Willow Frogs",
-"sha": "c3bf80da071aaeb52788e2a4833ded197280b1120520bc0d71eeb6134baf9947",
-"size": 239712
+"sha": "331652a7c50b7e3b81c45ecd9923556df4518faf043f64e7872f2699d1039dd3",
+"size": 242655
 },
 "langirt": {
 "f": {
 "cover.jpg": "dd9fe2ed7ea6ca625a5bd235f9c3b22ab6ccb0e17f8241ca5f08a410ad0a81da",
 "guide.js": "f62d3fa4bbb10c19c6bb120e8d2b49758af0ed9023ccb41aa18770496abed5eb",
 "icons.webp": "fe5446f7e92c4d1720ffc8016afea6949dd47af3c12ebcb5e2fa0dde9359c352",
-"index.html": "8b99fac3246d393911bc2ca5908053cc5bd62ecd2655c026662ffe65c9143477",
+"index.html": "50f2f980dc8713e82069e2eae0887eb91fc5e4188bcb23a1cbdd844a5262ba42",
 "logo.svg": "66fd279600ec54fc18cd09bcd7de56c90d7593d32916367ee481b16320ee6c2b",
 "logo.tr.svg": "d60f3218319c762d82244ff58c6c6ccd0eacf2a5fc3d6055dd3e54715d8aa6c0"
 },
 "k": "table",
 "n": "Table Football",
-"sha": "e57ccc1dce244b356025be3ad2995f1a3b8a0b5ae9124dca86a1f73cfbc9433b",
-"size": 228207
+"sha": "49af18fbe552a096976e30374a096b28acab157d6072a6a931be209835372a2b",
+"size": 231187
 },
 "lastspoon": {
 "f": {
 "cover.jpg": "b7dc52ceed088c1e842f468ee4c59cd56b856a861f11751288d7791d686779f7",
 "guide.js": "f8d67f5dc529dad797ab25aaa6efdf4e3dee975c073e123940567d83a91dbe63",
 "icons.webp": "ac9e5f4062ce2e8ec6928c3ad93258346dabf8efdd7c41401d8aef9cf2e599eb",
-"index.html": "2304f0df6a3fe1c07126dce97524163a69a3ccbaa3af5e163c8daa5426b01029",
+"index.html": "1c0504b540f9ee6ed94c19c05b51c68a03e3b71db960a49b485bbb99c37f1528",
 "logo.svg": "a2b8a04252bba9d8b4ca2cdaa95b108e2efc6798e047ee5986d13718628723be",
 "logo.tr.svg": "d831422a9b937adee812e99f901829650dfad260fbe87d6f23ab509bbcf14c89"
 },
 "k": "table",
 "n": "Last Spoon",
-"sha": "afdae08b0cd53ad9dfbf64e9c801fd27cfa2392363c7374b9d0af288a4681c8e",
-"size": 258659
+"sha": "6a5fb814a85ac39aa73aa8381b3677e4b32ff662f1dfb540a1b6222e5ea7d122",
+"size": 261815
 },
 "lufer": {
 "f": {
@@ -714,26 +714,26 @@
 "f": {
 "cover.jpg": "31154f27efe079dcd1cc2abed329160d1968e0f24936ffdf7211db579c9c8a9d",
 "icons.webp": "c488b854826cccf182d8d4343eba1d2b14cfa197a6a331f8d5d395fd7d154eb1",
-"index.html": "bacce50752889b907f9afff72b0c810e416f5bb9e3ca96713de966c5fe213a3c",
+"index.html": "b4e88905ab45e06f4adffb9192d17f825d202d2a49387d5c0595da3172464e61",
 "logo.svg": "4bc956b1020dcab5096df6e91d9b77c36cefb34470bcce5edb4f10cd98cc6595"
 },
 "k": "table",
 "n": "101 Okey",
-"sha": "d092b6b7b9571222be6283e4d9daa90d3171606a8eda744dedba10443a9d1fb3",
-"size": 270010
+"sha": "45334f3c53c78b3a1b2dc120cf1f6198a616a40604442f13c4ae648c62d12cbd",
+"size": 272998
 },
 "pisti": {
 "f": {
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
 "guide.js": "ff8e30484ada0b665f0caef67153f79d0bff6ac42cd51afcc383e6673c3a4c6a",
 "icons.webp": "e043ff55b235bc11619d6fbab767df262c789037b9b87a20a09e6b5411ceb302",
-"index.html": "3b29993bd504153b2a59c8be2ed169461427f087eea07198c4b62a6a5385816e",
+"index.html": "4805efc6ee1ce23b04e14e345c81401f7d7950f6801650d98dcf33cfc059ba59",
 "logo.svg": "d8b2dc4bd85fcfc556f9374f9306900bed326a038e49702ac6ebf81fca807ccd"
 },
 "k": "table",
 "n": "Pişti",
-"sha": "532dfdbee3be474c25efab37cb166e35070f5ac7196aef9508442dca51b11518",
-"size": 223219
+"sha": "0e07483b5195be89efec2445e3dcc97f248317a99d1bfbda9acc936c7cb6ef44",
+"size": 226201
 },
 "reddome": {
 "f": {
@@ -757,7 +757,7 @@
 "deck3.tr.jpg": "b7c38ca6ec4eb55e3a972696eba930cf79468babf942cb431f474a728eff140b",
 "deck4.jpg": "485e86f84d20526f69c2f13d7eb353f9eab357abccde22a58578e97ed2eef273",
 "deck4.tr.jpg": "f62015eeb2773e417344a690057668968df418dd7573b80126797e91ac4bb6fd",
-"index.html": "11aeb5bc5292faa07a533b6d2065774412345799c01bf3e91b4ad5b956f8953f",
+"index.html": "6dbabde910c6f66ea55cb9eda6fdf5379a4ed7ae9a23b20ae739266952ac754b",
 "inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
 "library.js": "6de06ae193a1aa29e99ac25f4bea22a8a70d2255dc186988a3e91d125f7071fb",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
@@ -769,21 +769,21 @@
 },
 "k": "table",
 "n": "Games Room",
-"sha": "3426524b21f8775d487fb58d3fa9119d669dd49fc5db3251c207a3c206845138",
-"size": 4071865
+"sha": "0eb46480cb0b820dddad53e0c120fa613c53bea49615948c34fe0499c635861f",
+"size": 4074865
 },
 "satranc": {
 "f": {
 "cover.jpg": "cb0843f2d75749051eb5a96b27f0eb994a41924b5084a37a4fee807718b98109",
 "icons.webp": "46165056c6771ee108a97a9ae4d7fa119d0923690e292408ed426bce760d5dbd",
-"index.html": "1f7f65ff2d37d892f370eb6290525b250f19b52f9641dff25f6f8578faa11824",
+"index.html": "660bd3f475c8c6a1a20489cbda5475bc6220635aac408bacefc95bde7c2bae71",
 "logo.svg": "9c0600197a2aa3f7d7d839c37f74be6026cbd0cd92be162e17412c1ef354cd46",
 "logo.tr.svg": "374d410972f3f6239cc4eb29094b697d76565f8299ff8626713b3a082a38ccb1"
 },
 "k": "table",
 "n": "Chess",
-"sha": "5e2d7c8f939fdb3301aa3c82d64610ae8e1b78efe3861c02234033f71a9a8da1",
-"size": 264124
+"sha": "15b3730a211f20e52425699ee97b63170316160806db00147f0e27197d5c05fc",
+"size": 267134
 },
 "sisalti": {
 "f": {
@@ -1081,41 +1081,41 @@
 "cover.jpg": "964a7eff28eea978050002a8b5a4fba10c1b49a0396f937467ddf9ee355f3cc7",
 "guide.js": "6a4f96b8171b422df76a8ece74c94d8ba45e17d6cc9eadfb858b3f6739585d56",
 "icons.webp": "850d7a894ce928b1952f8062a0c03787ec0469a9280bb29a820bdfca41b2297c",
-"index.html": "9eb37ae48cf5ddabfc4222e496c8244c6061028d610c31dd5f676ce68c7c8728",
+"index.html": "2dca5cca83bae8cb4603955cfca68ba34f61fc93e3d39a67829dc2baad6aeb0c",
 "logo.svg": "0c88562381c912c7b702bff353c9c9206f202210acd582552e4e24ca06fa1532",
 "logo.tr.svg": "e45011525972d0dff688378a90400517caa10d7db9d2f0a7f2e67e4ff09035f1"
 },
 "k": "table",
 "n": "Tapu",
-"sha": "9d9a16467d6752e7d7b42d0d0f1f0ecd35f16b13bc2d63a3e4305f759a55091e",
-"size": 256610
+"sha": "dd2e55cca40c726a993ba3fb0a3b027a517d0a7c3b3b31c060ecb77e0e3f475c",
+"size": 259624
 },
 "tavla": {
 "f": {
 "cover.jpg": "d2bdc0deb3f6eb549f67dd88af7c14e9a4c8a7030b0b7a2d7e2dd1dd0be7012d",
 "guide.js": "244d8ddd407d09ae74f76fe8574255bccd3f6bf083d950dcf59ee1f125ace677",
 "icons.webp": "560b4cfadce5b50fc1432135acaeabded904f209e26be627768d61ca334b441a",
-"index.html": "24dc1dfb1c0ef2e08e610ee4bc93e0d929d3af459c35acb64b9055112b4e78d3",
+"index.html": "b563fac25abfad01a1f5df790b38136dfd18bc1728857270967146314dc9a07f",
 "logo.svg": "4b0e1be82813b8a9489840ae50d410f0a6d2ad45ebf1e55c90c0ca408ce3df3b"
 },
 "k": "table",
 "n": "Tavla",
-"sha": "a628597efe74c7f7155ddfaa36e425a70cae0d1a7eeebe2ec69e4b5713c7eb43",
-"size": 259485
+"sha": "899802066117344fd75e2df6141c14a36b451843ac17d0955fc8bdeae192b96a",
+"size": 262460
 },
 "tepsi": {
 "f": {
 "cover.jpg": "ff8bb7fe7b4c8e5bff69d3b589cb60a675811cd569a24d2759ac170fc278b3b8",
 "guide.js": "35ce8e5d322b6c357e741f061b1201a82d038cb3a333fca38e483b5883791aa6",
 "icons.webp": "8c3355af73f398f581da642c45dda6d5e379e83f6f25994ceaa83df63dd738b2",
-"index.html": "be34ef4f55841bbe446a851a7dd2b0fd95f996d22a398288914e9deb97f54bf7",
+"index.html": "985831fcf2fcb4cb7e5577413395a550ed2c1965177068b23af7cd5387289dcd",
 "logo.svg": "56a8fa6f2c5cc841e275961bd07373b68ecc508e433009fc1bd47cfcd9569fa4",
 "logo.tr.svg": "b861867172246397c356c7ecc7eb7fc8a0d0297cecae0c25426aab34f5e98852"
 },
 "k": "table",
 "n": "Steady Tray",
-"sha": "d0b9549bae3ab2c139398268461af5d91c460499950f6c8b1d1ce7dea2d2f052",
-"size": 240742
+"sha": "d99601b7fbc40c4775554304b74ecd8dde2b67df389e32ce00d342d7ca5cb4bb",
+"size": 243701
 },
 "tidelands": {
 "f": {
@@ -1133,13 +1133,13 @@
 "cover.jpg": "e23163ce07ad65ecc0fa9bac838edc0714c55919af5ad06ea590f562a0bb62b2",
 "guide.js": "0f69edf504c37f8f0d1f1be7ee708cb4d7e029b5d2bc32b61e0a5fc5f6eb9fb3",
 "icons.webp": "16ab715661c4e0fe1d4c3c3053dc402190b222f608d09b6beaa54d72acf643b0",
-"index.html": "dd156376e6b2a97faebc5f991ad07eaaa8fd75fe1b4739b8d9f38a1273ef5518",
+"index.html": "ae8ba81eefc1db773778d53b39b9480b86065a41cee9f8294a5312bc9b924031",
 "logo.svg": "89310691d3047bdc6ac9901b41ee6b108cb813c5f79fb9a2824c5e12eb9b3048"
 },
 "k": "table",
 "n": "Tombala",
-"sha": "e5ed37c2a35ed7c11a3176a588f2bc05304bef38fc0dababea28bfed6f6efe7d",
-"size": 214616
+"sha": "9e1f2ac2497c81cca541ee780b23f9598b6ba4fe6bf359dd6a4a236754c7e10d",
+"size": 217573
 },
 "understone": {
 "f": {
@@ -1213,14 +1213,14 @@
 "cover.jpg": "98f2821c2e6ad982e6830eee4863808d889eb1c00e04c15e1d0b58109c5eee34",
 "guide.js": "1bd5a266750deb53f14e4e8fff822cc171100cf05a66041c68dc319a764f20ea",
 "icons.webp": "efbb8a6472026e4ec660fb2b09ab2e40a753b401a9b937a3c2c7b079e2e33748",
-"index.html": "7912e340c327da4b6cf0458ea009d421c447f489358b2154e461323d3ee1910a",
+"index.html": "67b4d31cd62ec89c55e592c6b28901a9dd79acb4b197ab38469624efb982766a",
 "logo.svg": "64a74c5605419e5077a41fcfaf387380e4be291dac211c71ceef16dfc37d8052",
 "logo.tr.svg": "6c8f523c4eb4deded5f5cb718e6790a2467d5a16e60ad1b06b993965f7747520"
 },
 "k": "table",
 "n": "Twenty-One",
-"sha": "cc7b44728584a1ef517e046b83c6647452f45affc48ddf4ab61cf7b7ae5f0e73",
-"size": 235420
+"sha": "b218b4af2609ae0be8042f428a52725c9a1514a3438886650b68589f6a5b0a8c",
+"size": 238392
 },
 "yumurcak": {
 "f": {
