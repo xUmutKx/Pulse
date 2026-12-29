@@ -21,6 +21,7 @@ h1{font-weight:800;font-size:clamp(60px,7.4vw,118px);line-height:.94;letter-spac
 .play{display:inline-flex;align-items:center;gap:16px;height:76px;padding:0 44px 0 34px;border-radius:99px;background:var(--red);color:#fff;font-weight:700;font-size:28px;transition:transform .15s}.play:hover{transform:scale(1.04)}.play svg{width:28px;flex:none}
 .copy{height:76px;padding:0 30px;border-radius:99px;background:rgba(38,38,42,.78);font-size:21px;font-weight:600;display:inline-flex;align-items:center}.copy:hover{background:rgba(78,78,84,.85)}
 footer{padding:36px var(--x) 44px;color:#a8a8ae;font-size:17px;display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:space-between}footer a{margin-right:26px;text-decoration:underline;text-underline-offset:4px}footer a:hover{color:#fff}
+@media(max-width:1120px) and (min-width:761px){header{font-size:16px}nav{font-size:15.500px;left:calc(var(--x) + 138px)}nav a{padding:10px 11px}.r a,.r button{padding:9px 12px}.r .find{display:none}}
 @media(max-width:760px){:root{--x:18px}header{padding:14px var(--x);gap:12px}.logo{font-size:23px;gap:9px}.logo img{width:32px;height:32px}.r{gap:7px}.r a,.r button{font-size:16px;padding:8px 13px}
 .bg:after{background:linear-gradient(0deg,#000 0,rgba(0,0,0,.72) 26%,transparent 60%),linear-gradient(180deg,rgba(0,0,0,.62),transparent 20%)}
 .info{justify-content:flex-end;padding:0 var(--x)}.tag{font-size:15px;margin-bottom:10px;padding:4px 10px}h1{font-size:clamp(42px,12.6vw,62px)}.info p{font-size:18px;margin:10px 0 16px;line-height:1.35}

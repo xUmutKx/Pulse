@@ -148,12 +148,18 @@ write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-
 def fill(page, parts):
     for k, v in parts.items(): page = page.replace(f'/*{k}*/null', v).replace(f'/*{k}*/', v)
     return page
-data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+# three decks of Last Spoon stand on the shelf as games of their own (they open the same page with ?deck=)
+DECKS = ((2, 'Two Piles', 'Çift Yığın', 'Make the sum, drop two.', 'Toplamı tuttur, ikisini at.', '#1f78d8'), (3, 'Two Sides', 'Ters Yüz', 'Everything turns over.', 'Her şey tersine döner.', '#6a2ad0'), (4, 'Bend', 'Esnek', 'One number, two colours.', 'Bir sayı, iki renk.', '#12986a'))
+shown = []
+for c in cards:
+    shown.append(c)
+    if c['id'] == 'lastspoon': shown += [{**c, 'id': f'lastspoon{k}', 'u': f'{c["u"]}?deck={k}', 't': [e, t], 'd': [x, y], 'c': col, 'v': [f'salon/deck{k}.jpg', f'salon/deck{k}.tr.jpg'], 's': 0, 'f': 0} for k, e, t, x, y, col in DECKS]
+data = json.dumps({'games': shown, 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 # the same list as a file, for the library in the Games Room
-write(os.path.join(out, 'games', 'list.json'), json.dumps({'games': cards, 'minis': shelf}, ensure_ascii=False, separators=(',', ':')))
+write(os.path.join(out, 'games', 'list.json'), json.dumps({'games': shown, 'minis': shelf}, ensure_ascii=False, separators=(',', ':')))
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
+if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in shown], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 # ---- every game as an app of its own: a manifest, an icon and a service worker with the list of the game's files (docs/site/app.js, sw.js)
 shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons')); shutil.copy(os.path.join(here, 'app.js'), os.path.join(site, 'app.js'))

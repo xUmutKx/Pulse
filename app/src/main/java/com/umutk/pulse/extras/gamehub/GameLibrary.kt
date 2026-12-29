@@ -66,7 +66,7 @@ internal object GameLibrary {
         if (!HtmlGames.isHtml(pkg) || HtmlGames.get(a, pkg) == null) return
         val id = HtmlGames.idOf(pkg)
         if (!ArcadePack.owns(id)) { HtmlGames.open(a, pkg); return }
-        a.startActivity(Intent(a, HtmlGameActivity::class.java).putExtra("id", id).putExtra("say", "").putExtra("room", true).putExtra("lib", url.getQueryParameter("r") != "desk"))
+        a.startActivity(Intent(a, HtmlGameActivity::class.java).putExtra("id", id).putExtra("say", url.getQueryParameter("q")?.takeIf { q -> Regex("deck=[0-4]").matches(q) }.orEmpty()).putExtra("room", true).putExtra("lib", url.getQueryParameter("r") != "desk"))
         a.finish(); runCatching { @Suppress("DEPRECATION") a.overridePendingTransition(0, 0) }
     }
 }

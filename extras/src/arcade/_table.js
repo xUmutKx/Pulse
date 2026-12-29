@@ -198,6 +198,7 @@ if(Z.z<0.)li*=1.+Z.z*.55;else li=max(li,vec3(Z.z>1.?Z.z-1.:Z.z*.75));vec3 r=c.rg
       // what belongs to the game itself (its rules, how many play, how hard) stands over the button to play
       const main=all.filter(x=>x[3]),pl=c.querySelector('.play');if(o.levels){const lv=Kit.keep.lv??2;pl.insertAdjacentHTML('beforebegin','<div class="mds m3 lv">'+o.levels.map((n,i)=>'<button data-l="'+i+'"'+(i===lv?' class="on"':'')+'><b>'+n+'</b></button>').join('')+'</div>');c.querySelectorAll('.lv button').forEach(b=>b.onclick=()=>{Kit.keep.lv=+b.dataset.l;Kit.save();c.querySelectorAll('.lv button').forEach(q=>q.classList.toggle('on',q===b))});Kit.fold(c.querySelector('.lv'),'b',Kit.bars)}
       if(main.length){pl.insertAdjacentHTML('beforebegin','<div class="own">'+main.map((x,i)=>'<button data-o="'+i+'">'+ico(x[0],21)+'<b>'+x[1]+'</b></button>').join('')+'</div>');c.querySelectorAll('.own button').forEach(e=>e.onclick=()=>{Kit.wake();main[+e.dataset.o][2]()})}
+      if(o.front)o.front(c);
       if(o.link&&Link.can())dk.prepend(put('two',TWO2,t('Two phones','İki telefon'),()=>Link.open()));
       if(o.bird&&!o.plain)put('view',Kit.keep.view?V3:V2,Kit.keep.view?'3D':'2D',()=>{Kit.keep.view=Kit.keep.view?0:1;Kit.save();Kit.title()});
       if(!o.plain||all.some(x=>!x[3]))put('looks',BRUSH,t('Customise','Özelleştir'),()=>looks());{const b=document.createElement('button');b.id='shl';b.setAttribute('aria-label',t('The shelf','Oyun rafı'));b.innerHTML=ico(SHELF,24);b.onclick=()=>{Kit.wake();self.shelf()};c.querySelector('.kcor').prepend(b)}};

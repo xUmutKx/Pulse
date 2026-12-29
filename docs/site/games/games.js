@@ -1,6 +1,6 @@
 /* The games' page: one game is chosen, its scene (and a short film of it) fills the screen, its cover is the big one in the row. Arrow keys, Enter and a game pad work as on a console. */
 (function(){
-var D=window.PULSE,G=D.games,$=function(s){return document.querySelector(s)},K='pulse-site:lang',st=null;try{st=localStorage.getItem(K)}catch(e){}
+var D=window.PULSE,G=D.games,$=function(s){return document.querySelector(s)},K='pulse-site:lang',st=null;try{st=localStorage.getItem(K)}catch(e){}if(!st)try{st=/^(Europe|Asia)\/Istanbul$|^Turkey$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'tr':'en'}catch(e){}
 var tr=st==='tr',A='../_site/';
 var T={find:['Search','Ara'],app:['The app','Uygulama'],app2:['The Pulse app','Pulse uygulaması'],play:['Play','Oyna'],get:['Install','İndir'],copy:['Copy link','Linki kopyala'],copied:['Copied','Kopyalandı'],all:['All the games','Bütün oyunlar'],none:['No game by that name.','Bu adda bir oyun yok.'],save:['No ads, no account. What you play is saved in this browser.','Reklam yok, hesap yok. Oyunların bu tarayıcıda kayıtlı kalır.'],priv:['Privacy','Gizlilik'],wip:['In the making','Yapım aşamasında'],fix:['Being repaired','Onarılıyor'],every:['All','Hepsi'],more:['Show all','Hepsini göster'],q:['Search '+(G.length+D.minis.length)+' games',(G.length+D.minis.length)+' oyunda ara'],mini:['Mini games','Mini oyunlar']};
 var R={big:['Big games','Büyük oyunlar'],table:['Table games','Masa oyunları'],short:['Short games','Kısa oyunlar'],arcade:['Arcade','Atari salonu']};

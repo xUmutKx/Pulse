@@ -11,7 +11,7 @@ var box=new Proxy(api,{get:function(t,k){if(k==='length')return keys().length;if
  ownKeys:function(){return keys()},getOwnPropertyDescriptor:function(t,k){var v=base.getItem(P+String(k));return v===null?undefined:{value:v,writable:true,enumerable:true,configurable:true}}});
 try{Object.defineProperty(window,'localStorage',{value:box,configurable:true})}catch(e){}
 /* the language chosen on the site is the one the game sees as the browser's */
-try{var l=S&&S.getItem('pulse-site:lang');{l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
+try{/* none chosen: Turkish where the clock is Turkey's, English elsewhere */var l=S&&S.getItem('pulse-site:lang')||(function(){try{return/^(Europe|Asia)\/Istanbul$|^Turkey$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'tr':'en'}catch(e){return'en'}})();{l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
 /* the browser is asked not to throw the saves away when the disk is short */
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}
 /* the way back to every game, for those who came by the game's own link: shown on the start screen and while the game is paused, in a corner where the game has no button of its own */
