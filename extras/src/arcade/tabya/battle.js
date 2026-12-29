@@ -9,7 +9,7 @@ function start(o){B=Object.assign({acts:[],undo:[],resets:1,phase:'deploy',cells
   fit();STAGE.adopt(B.s);refresh();if(B.mode==='see')see();else if(B.s.over)finish();else if(o.fresh&&B.sp&&B.sp.boss)banner(L(DATA.F[B.sp.boss].n))}
 const stop=()=>{B=null;game.hidden=true;A.tight(0)};
 /** Finds the free place for the board. */
-function fit(){if(!B)return;const b=$('#field').getBoundingClientRect(),m=innerWidth>innerHeight&&innerHeight>=600?40:0;/* the corners of the board fit between the side plates */STAGE.resize({x:b.x-m,y:b.y,w:b.width+2*m,h:b.height})}
+function fit(){if(!B)return;const b=$('#field').getBoundingClientRect(),m=innerWidth>innerHeight&&innerHeight>=600?40:0;/* the corners of the board fit between the side plates */const g=innerHeight>innerWidth?12:0;STAGE.resize(g?{x:0,y:b.y-g,w:innerWidth,h:b.height+3*g}:{x:b.x-m,y:b.y,w:b.width+2*m,h:b.height})}
 const keep=()=>{if(B&&B.mode==='run'&&RUNN){RUNN.bt={sp:B.sp,i:B.i,s0:B.s0,s:B.s,t0:B.t0||null,undo:B.undo.slice(-6),acts:B.acts,ta:B.ta||0,resets:B.resets,phase:B.phase};saveRun()}};
 /* ---- what is shown ---- */
 function intents(s){const l=[];for(const u of s.u){if(u.s!==1||u.dead||!u.q||u.minor&&!u.pop)continue;const q=R.intent(s,u);let to=null,arc=0;for(const e of q.ev)if(e.k==='shot'||e.k==='lob'||e.k==='beam'||e.k==='dash'||e.k==='swing'){to=e.k==='dash'?(e.to):e.to;arc=e.k==='lob';if(e.k!=='dash')break}const cells=q.cells.filter(c=>c!==u.c);l.push({i:u.i,from:u.c,to:to,arc,cells,hot:look===u.c})}return l}

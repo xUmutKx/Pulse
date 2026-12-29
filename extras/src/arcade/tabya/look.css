@@ -49,6 +49,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 @media (orientation:landscape) and (max-height:430px){.unit{height:50px}.spring u{width:6px}.spring,.turns{height:40px}#top .btn{min-height:40px;height:40px}#tip{min-height:60px;padding:6px 8px}#arms .arm{height:46px}#arms .arm.small{height:42px;min-height:42px}#cmd .btn{height:46px}}
 @media (min-width:900px) and (min-height:600px){.unit{height:74px}#arms .arm{height:66px}}
 #page.mid .col{margin:auto 0}
+@media (orientation:portrait){#game{grid-template-rows:auto minmax(0,1fr) 114px auto auto auto}#tip{align-self:end;z-index:1}#game .aims{position:absolute;top:calc(58px + var(--st));left:calc(6px + var(--sl))}}
+@media (orientation:portrait) and (max-height:740px){#game{grid-template-rows:auto minmax(0,1fr) 76px auto auto auto}#tip{min-height:76px;padding:6px 9px}.unit{height:54px}#arms{min-height:50px}.arm,.arm.small{height:50px}#cmd .btn{height:46px}}
 /* ---- pages ---- */
 #page{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(16px + var(--sb)) calc(12px + var(--sl));display:flex;flex-direction:column;align-items:center;scrollbar-width:none}
 #page::-webkit-scrollbar{display:none}
