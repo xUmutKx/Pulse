@@ -15,7 +15,7 @@ const h2=(x,y,s)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul
 function Noise(seed){const r=RNG(seed),n=new Float32Array(65536);for(let i=0;i<65536;i++)n[i]=r()*2-1;
   const at=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const a=(j&255)<<8,b=(j+1&255)<<8,c=i&255,d=i+1&255,p=n[a|c],q=n[b|c];return(p+(n[a|d]-p)*u)*(1-v)+(q+(n[b|d]-q)*u)*v};
   at.f=(x,y,o)=>{let s=0,a=1,m=0;for(let i=0;i<o;i++){s+=at(x,y)*a;m+=a;a*=.5;x=x*2+17.3;y=y*2+5.7}return s/m};return at}
-const hex=c=>{const n=parseInt(c.slice(1),16);return[n>>16,n>>8&255,n&255]};
+const hex=c=>{if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];const n=parseInt(c.slice(1),16);return[n>>16,n>>8&255,n&255]};
 const hx=(r,g,b)=>'#'+(1<<24|clamp(r|0,0,255)<<16|clamp(g|0,0,255)<<8|clamp(b|0,0,255)).toString(16).slice(1);
 const mix=(a,b,k)=>{const p=hex(a),q=hex(b);return hx(lerp(p[0],q[0],k),lerp(p[1],q[1],k),lerp(p[2],q[2],k))};
 /** Five tones of one colour, from shade (towards blue) to light (towards yellow). */

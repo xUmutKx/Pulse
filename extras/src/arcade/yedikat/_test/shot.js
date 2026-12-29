@@ -1,0 +1,5 @@
+// node _test/shot.js <url path under arcade/> <out.png> [w] [h] [dpr] [script] : one picture of a page
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');const http=require('http'),fs=require('fs'),path=require('path');
+(async()=>{const root=path.join(__dirname,'..','..');const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'content-type':{'.html':'text/html','.js':'text/javascript','.jpg':'image/jpeg','.woff2':'font/woff2'}[path.extname(f)]||'text/plain'});r.end(b)})}).listen(0);
+const[,,u,out,w,h,d,js]=process.argv;const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:+w||1100,height:+h||720},deviceScaleFactor:+d||1});p.on('console',m=>console.log('['+m.type()+']',m.text()));p.on('pageerror',e=>console.log('ERR',e.stack));
+await p.goto('http://localhost:'+srv.address().port+'/'+u);await p.waitForTimeout(1500);if(js)console.log(await p.evaluate(js));await p.screenshot({path:out});console.log(await p.title());await b.close();srv.close()})();
