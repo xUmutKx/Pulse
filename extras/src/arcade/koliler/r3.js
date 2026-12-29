@@ -112,7 +112,7 @@ function draw(P,r=0,o={}){const q=RQ[r],B=bounds(P,r);if(!P.length)return{w:1,h:
       Z[i]=t;base[i]=col;lev[i]=L;id[i]=pi*2+(isTop===3?1:0);fc[i]=Zn>.86?1:Zn<-.5?0:face?(Y>Math.abs(X)?2:X>.5?3:0):0;flg[i]=(mm.em?1:0)|(mm.ne?2:0)|(isTop===2?4:0)}};
   P.forEach((p,i)=>draw1(p,i,false));P.forEach((p,i)=>{if(p.k==='m'?Object.values(p.P).some(s=>mat(s).gs):mat(p.m).gs)draw1(p,i,true)});
   const rim=o.rim??.3,ao=o.ao??1,L2=new Float32Array(lev);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(base[i]<0||flg[i]&1)continue;let L=lev[i];const z=Z[i];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(base[i]<0||flg[i]&1)continue;let L=lev[i];const z=Z[i];if(o.lift&&fc[i]===3)L+=o.lift;
     const gone=j=>base[j]<0&&!(G&&G.c[j]>=0);
     const dn=y+1<H?i+W:i,up=y?i-W:i,lt=x?i-1:i,rt=x+1<W?i+1:i;
     if(!(flg[i]&2)){

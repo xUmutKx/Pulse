@@ -1,0 +1,7 @@
+/* guide with a real drag, replay to its end, save taken in, a broken save set aside */
+require('./b.js').go(async open=>{const p=await open({d:1});const W=n=>p.waitForTimeout(n);await W(1500);await p.click('.b.big');await W(4500);console.log('guide on',await p.evaluate(()=>Guide.running));
+ const b=await p.locator('#dock .box').boundingBox();for(let k=0;k<5;k++){await p.mouse.move(b.x+50,b.y+50);await p.mouse.down();await p.mouse.move(b.x-20,b.y-80,{steps:3});await p.mouse.move(110+k*45,470+k*12,{steps:5});await W(150);await p.mouse.up();await W(350)}
+ console.log('placed',await p.evaluate(()=>[P.lists[0].filter(Boolean).length,P.queue[0].length,P.tray.length].join()),'guide step',await p.evaluate(()=>(document.querySelector('#gd .gd-h')||{}).textContent));
+ await p.evaluate(()=>{Guide.stop();Replay.start()});await W(6500);console.log('replay ended',await p.evaluate(()=>!Replay.on&&P.kind==='home'&&P.lists[0].filter(Boolean).length));
+ console.log('take save',await p.evaluate(()=>{save(1);const s=JSON.stringify(S);return[takeSave(s),takeSave('{bad'),!!localStorage['koliler.kept1']].join()}));
+ await p.evaluate(()=>{P=null;S={v:9};save(1);window.save=()=>0});await p.evaluate(()=>{save=()=>0},0).catch(()=>0);await p.evaluate(()=>localStorage.setItem('koliler','{broken'));await p.reload();await W(1500);console.log('broken one kept',await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('koliler.kept')&&localStorage[k].includes('"v":9')||localStorage[k]==='{broken')))})

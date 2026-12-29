@@ -51,7 +51,7 @@ class Play{
 
 /* ---- the camera: whole numbers of dots, so that the drawing stays sharp ---- */
 const Cam={x:0,y:0,s:1,tx:0,ty:0,ts:1,
-  area(){const W=innerWidth,H=innerHeight,i=SAFE();if(document.body.classList.contains('bare'))return{x:i.l+4,y:i.t+4,w:W-i.l-i.r-8,h:H-i.t-i.b-8};if(W>H)return{x:i.l+8+(OPT.left?HUD.side:64),y:i.t+8,w:W-i.l-i.r-16-HUD.side-64,h:H-i.t-i.b-16};return{x:i.l+4,y:i.t+58,w:W-i.l-i.r-8,h:H-i.t-i.b-58-HUD.low}},
+  area(){const W=innerWidth,H=innerHeight,i=SAFE();if(P&&P.ttl&&!Photo.on){const m=$('.ttl .menu'),g=$('.ttl .logo');if(m){const a=m.getBoundingClientRect(),b=g.getBoundingClientRect();return W>H?{x:b.right-20,y:i.t+6,w:a.left-b.right+26,h:H-i.t-i.b-12}:{x:6,y:b.bottom,w:W-12,h:a.top-b.bottom-4}}}if(document.body.classList.contains('bare'))return{x:i.l+4,y:i.t+4,w:W-i.l-i.r-8,h:H-i.t-i.b-8};if(W>H)return{x:i.l+8+(OPT.left?HUD.side:64),y:i.t+8,w:W-i.l-i.r-16-HUD.side-64,h:H-i.t-i.b-16};return{x:i.l+4,y:i.t+58,w:W-i.l-i.r-8,h:H-i.t-i.b-58-HUD.low}},
   snap(s){const d=devicePixelRatio||1,k=s*d;return(k<4?Math.max(1,Math.round(k*2)/2):Math.round(k))/d},down(s){const d=devicePixelRatio||1,k=s*d;return(k<4?Math.max(.5,Math.floor(k*2)/2):Math.floor(k))/d},
   size(){const R=P.R,a=this.area(),f=this.down(Math.min(a.w/R.w,a.h/(R.h-8)));return{f,n:Math.max(f,this.snap(Math.min(Math.max(1.72,f),Math.max(f,a.h/R.h*1.45)))),m:this.snap(Math.max(4.5,f*2)),a}},
   fit(how){if(!P||!P.R)return;const z=this.size(),R=P.R,a=z.a,s=how==='all'?z.f:how==='near'?z.n:how?clamp(this.ts,z.f,z.m):z.n;this.ts=s;this.tx=a.x+a.w/2-R.w*s/2;this.ty=a.y+a.h/2-(R.h+6)*s/2;this.bound();this.x=this.tx;this.y=this.ty;this.s=this.ts;draw()},
@@ -114,7 +114,7 @@ function after(){P.sel=null;P.mark(1);HUD.say('');HUD.sync();save();draw()}
 /** a press on a thing: it does what it does, or turns round */
 function press(i,at){const D=T[i.id],l=P.lists[P.cur];P.sel=i;const p=P.R.px(i.x,i.y,i.z+i.h*.8);HUD.say(tt([D.en,D.tr]),P.marks.includes(i)?i:null);
   if(D.act){Acts.press(P,i,p)}else if(!D.r1&&!i.f)turnIt(i);else{A_.land(i.id,D.snd,300,'wood')}
-  hop(i);P.outline();draw()}
+  hop(i);P.outline();HUD.sync();draw()}
 function hop(i){if(OPT.soft||!i||!P.lists[P.cur].includes(i))return;const z=i.z;i.z=z+1.6;const a=P.R.area({x:i.x,y:i.y,z:i.z,s:thingSprite(i.id,i.f,i.r)},12);P.part(a);const me=P,ri=P.cur;setTimeout(()=>{i.z=z;if(P===me&&P.cur===ri){P.part(a);P.outline()}},95);i.zz=z}
 /** turns a thing where it stands, if there is room for it */
 function turnIt(i){if(!i||P.replay)return;const l=P.lists[P.cur],D=T[i.id];if(D.r1&&!i.f||i.f==='wall'||i.f==='hook'||P.kidsOf(i).length){A_.fx('no');return}const from=P.R.area({x:i.x,y:i.y,z:i.z,s:thingSprite(i.id,i.f,i.r)}),[px,py]=P.R.px(i.x,i.y,i.z),q={...i};
