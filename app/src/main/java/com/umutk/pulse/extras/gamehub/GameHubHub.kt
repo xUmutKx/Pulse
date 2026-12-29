@@ -392,8 +392,18 @@ internal fun pinGame(c: Context, pkg: String): Boolean {
     val live = MegaGames.isMega(pkg) || HtmlGames.isHtml(pkg)
     val name = (if (MegaGames.isMega(pkg)) MegaGames.LIST.firstOrNull { MegaGames.PREFIX + it.id == pkg }?.name else if (HtmlGames.isHtml(pkg)) HtmlGames.get(c, pkg)?.name else null)
         ?: prefs(c).getString("name_$pkg", null) ?: runCatching { c.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
+    // a game of our own has an icon of its own (assets/gameicons, drawn by docs/site/icons.js); it fills the shape the launcher cuts
+    val own = if (!live) null else runCatching { c.assets.open("gameicons/${pkg.substringAfter(':')}.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { i ->
+        android.graphics.Bitmap.createBitmap(216, 216, android.graphics.Bitmap.Config.ARGB_8888).also { o ->
+            // the middle two thirds of an adaptive icon are always seen: the drawing goes on 172 of 216, its own edge colours go on under it
+            val cv = android.graphics.Canvas(o); val pt = android.graphics.Paint(3)
+            cv.drawBitmap(i, android.graphics.Rect(0, 0, 6, i.height), android.graphics.Rect(0, 22, 24, 194), pt); cv.drawBitmap(i, android.graphics.Rect(i.width - 6, 0, i.width, i.height), android.graphics.Rect(192, 22, 216, 194), pt)
+            cv.drawBitmap(i, null, android.graphics.Rect(22, 22, 194, 194), pt)
+            cv.drawBitmap(o, android.graphics.Rect(0, 23, 216, 25), android.graphics.Rect(0, 0, 216, 23), pt); cv.drawBitmap(o, android.graphics.Rect(0, 191, 216, 193), android.graphics.Rect(0, 193, 216, 216), pt)
+        }
+    }
     // a built-in or web game: its cover, cut to a rounded square, is the icon
-    val cover = if (!live) null else runCatching {
+    val cover = if (!live || own != null) null else runCatching {
         val art = if (MegaGames.isMega(pkg)) MegaGames.cover(c, pkg.removePrefix(MegaGames.PREFIX))
             else HtmlGames.coverFile(c, HtmlGames.idOf(pkg)).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
         art?.let { a ->
@@ -405,7 +415,7 @@ internal fun pinGame(c: Context, pkg: String): Boolean {
         ?: runCatching { c.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
     val info = androidx.core.content.pm.ShortcutInfoCompat.Builder(c, "game_$pkg").setShortLabel(name)
         .setIntent(android.content.Intent(c, GameLaunch::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra("pkg", pkg))
-        .also { b -> bmp?.let { b.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) } }.build()
+        .also { b -> if (own != null) b.setIcon(androidx.core.graphics.drawable.IconCompat.createWithAdaptiveBitmap(own)) else bmp?.let { b.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) } }.build()
     val ok = androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(c) && androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(c, info, null)
     if (!ok) toast(c, tr("This launcher cannot pin shortcuts", "Bu başlatıcı kısayol sabitleyemiyor"))
     return ok

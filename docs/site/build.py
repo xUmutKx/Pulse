@@ -19,9 +19,13 @@ shutil.copytree(os.path.join(root, 'docs'), out, ignore=lambda d, fs: [f for f i
 write(os.path.join(out, '.nojekyll'), '')
 G = out
 SHIM = read(here, 'shim.js')
+SMALL = os.path.join(root, 'app/src/main/assets/gameicons')
+def icon(n):
+    """the picture of a game for the tab and the home screen (docs/site/icons.js)"""
+    return f'_site/icons/{n}.png' if os.path.isfile(os.path.join(here, 'icons', n + '.png')) else f'_site/icons/{n}.webp' if os.path.isfile(os.path.join(SMALL, n + '.webp')) else '_site/icon.png'
 def page(text, game):
     """our script before anything of the game's own, still inside <head> so that the page stays in standards mode"""
-    tag = f'<meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="{game}">{SHIM}</script><link rel="icon" href="../_site/icon.png">'
+    tag = f'<meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="{game}">{SHIM}</script><link rel="icon" href="../{icon(game)}">'
     m = re.search(r'<head[^>]*>', text, re.I) or re.search(r'<!doctype[^>]*>', text, re.I); at = m.end() if m else 0
     return text[:at] + tag + text[at:]
 
@@ -92,7 +96,7 @@ VER = vers(mega + read(here, 'mega.js') + read(V, 'voxel.js') + read(vox, 'patch
 def single(gid, title, desc, url, pic=''):
     up = '../' * url.count('/'); e = html.escape
     tags = ''.join(f'<script src="{f}?{VER}"></script>' for f in ['three.min.js', 'save.js', 'body.js'] + [f'g{n}.js' for n in range(len(rest))] + ['start.js'])
-    write(os.path.join(out, url, 'index.html'), f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><base href="{up}_site/engine/"><script data-game="mega">{SHIM}</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">' + (f'<meta property="og:image" content="https://xumutkx.github.io/Pulse/{pic}">' if pic else '') + f'<link rel="canonical" href="https://xumutkx.github.io/Pulse/{url}"><link rel="icon" href="../icon.png"><link rel="stylesheet" href="games.css?{VER}"><script>window.GAME={json.dumps(gid)}</script></head><body><div id="pload"><i></i><p>{e(title)}</p></div>{tags}{'<link rel="stylesheet" href="voxel/menu.css?' + VER + '">' if gid == 'voxel' else ''}</body></html>')
+    write(os.path.join(out, url, 'index.html'), f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><base href="{up}_site/engine/"><script data-game="mega">{SHIM}</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">' + (f'<meta property="og:image" content="https://xumutkx.github.io/Pulse/{pic}">' if pic else '') + f'<link rel="canonical" href="https://xumutkx.github.io/Pulse/{url}"><link rel="icon" href="../{icon(gid)[6:]}"><link rel="stylesheet" href="games.css?{VER}"><script>window.GAME={json.dumps(gid)}</script></head><body><div id="pload"><i></i><p>{e(title)}</p></div>{tags}{'<link rel="stylesheet" href="voxel/menu.css?' + VER + '">' if gid == 'voxel' else ''}</body></html>')
     URLS[gid] = url
 # only our own pictures go out; one the game has and we do not is told, never copied
 for d, _, fs in os.walk(V):
@@ -137,11 +141,11 @@ for m in minis: same[m[1]] = same.get(m[1], 0) + 1; m[1] += f' {same[m[1]]}' if 
 for i, n, b in items:
     if not b and i not in [m[0] for m in minis] and i not in found and 'mega/' + i not in seen: warn(f'the mini game {i} has no entry in docs/site/minis.json')
 kinds = {i: k for i, _, k, *_ in json.loads(read(here, 'minis.json'))}; shelf = []
-taken = set()
+taken = set(); SLUG = {}
 for m in minis:
     slug = re.sub(r'[^a-z0-9]+', '-', m[1].lower()).strip('-') or m[0]
     while slug in taken: slug += '-2'
-    taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); shelf.append([slug, m[1], kinds.get(m[0], '')]); m[0] = slug
+    taken.add(slug); single(m[0], m[1], f'{m[1]}, a small game to play in the browser.', f'mini/{slug}/'); shelf.append([slug, m[1], kinds.get(m[0], '')]); SLUG[slug] = m[0]; m[0] = slug
 write(os.path.join(M, 'start.js'), read(here, 'mega.js').replace('/*URLS*/{}', json.dumps(URLS)).replace('/*BIG*/[]', json.dumps(big)))
 # the old addresses (mega/?g=voxel) lead to the new ones
 write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#000}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
@@ -162,7 +166,12 @@ byid = {c['id']: c for c in cards}
 if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in shown], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 # ---- every game as an app of its own: a manifest, an icon and a service worker with the list of the game's files (docs/site/app.js, sw.js)
-shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons')); shutil.copy(os.path.join(here, 'app.js'), os.path.join(site, 'app.js'))
+shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons'))
+for f in os.listdir(SMALL):
+    if not has('icons', f[:-5] + '.png'): shutil.copy(os.path.join(SMALL, f), os.path.join(site, 'icons', f))
+KEYS = {c['id'] for c in cards}
+write(os.path.join(out, 'games', 'app.webmanifest'), json.dumps({'name': 'Pulse Game Hub', 'short_name': 'Game Hub', 'start_url': './', 'scope': '../', 'display': 'standalone', 'background_color': '#0b0d14', 'theme_color': '#0b0d14', 'categories': ['games'], 'icons': [{'src': '../_site/icons/hub.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': p} for p in ('any', 'maskable')]}))
+shutil.copy(os.path.join(here, 'app.js'), os.path.join(site, 'app.js'))
 SW = read(here, 'sw.js'); sums = {}
 def mark(rel):
     if rel not in sums: b = open(os.path.join(out, rel), 'rb').read(); sums[rel] = (hashlib.sha1(b).hexdigest()[:10], len(b))
@@ -177,7 +186,7 @@ def refs(rel, folder):
     return r
 def app(folder, names, n, base=''):
     d = os.path.join(out, folder); lang = lambda i: names[i] if len(names) > i else names[0]; todo = [os.path.join(os.path.relpath(q, out), f) for q, _, fs in os.walk(d) for f in fs]; seen_ = set()
-    up = '../' * (folder.strip('/').count('/') + 1); pic = f'_site/icons/{n}.png' if has('icons', n + '.png') else '_site/icon.png'; todo += [pic, '_site/app.js', '_site/icon.png']
+    up = '../' * (folder.strip('/').count('/') + 1); pic = icon(n if n in KEYS or has('icons', n + '.png') else SLUG.get(n, n)); todo += [pic, '_site/app.js', '_site/icon.png']
     while todo:
         p = todo.pop()
         if p in seen_ or p.endswith(('cover.jpg', 'icon-full.png')): continue
@@ -191,7 +200,7 @@ def app(folder, names, n, base=''):
     k = t.index('</script>', t.index('<script data-game=')) + 9; write(os.path.join(out, idx), t[:k] + tag + t[k:]); sums.pop(idx, None)
     for i, f in ((0, 'app'), (1, 'app-tr')):
         write(os.path.join(d, f + '.webmanifest'), json.dumps({'name': lang(i), 'short_name': lang(i)[:24], 'lang': ('en', 'tr')[i], 'start_url': './?app', 'scope': './', 'display': 'fullscreen', 'display_override': ['fullscreen', 'standalone'], 'orientation': 'any', 'background_color': '#0b0d14', 'theme_color': '#0b0d14', 'categories': ['games'],
-            'icons': [{'src': up + pic, 'sizes': '512x512' if 'icons/' in pic else '192x192', 'type': 'image/png', 'purpose': p} for p in ('any', 'maskable')]}, ensure_ascii=False)); seen_.add(os.path.join(folder, f + '.webmanifest'))
+            'icons': [{'src': up + pic, 'sizes': '512x512' if 'icons/' in pic and pic.endswith('png') else '192x192', 'type': 'image/webp' if pic.endswith('webp') else 'image/png', 'purpose': p} for p in ('any', 'maskable')]}, ensure_ascii=False)); seen_.add(os.path.join(folder, f + '.webmanifest'))
     files = {os.path.relpath(p, folder): mark(os.path.normpath(p))[0] for p in sorted(seen_)}
     write(os.path.join(d, 'sw.js'), SW.replace('/*ID*/', n).replace('/*VER*/', hashlib.sha1(json.dumps(files).encode()).hexdigest()[:10]).replace('/*LIST*/{}', json.dumps(files, separators=(',', ':'))))
     return mb
