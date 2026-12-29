@@ -5,14 +5,14 @@ const FONT=(()=>{const g={},put=(s,l)=>{const c=[...s];l.split(' ').forEach((q,i
   put('0123456789','3E,41,41,3E 0,42,7F,40 62,51,49,46 22,41,49,36 18,16,7F,10 27,45,45,39 3E,49,49,32 1,71,9,7 36,49,49,36 26,49,49,3E');
   put('.,!?\'":;-–+=/()%*…·&°×<>[]_#№','60 100,C0 5F 2,51,9,6 3 3,0,3 28 80,68 10,10,10 10,10,10,10,10 10,10,7C,10,10 28,28,28,28 60,18,6,1 3E,41 41,3E 63,13,8,64,63 A,4,A 40,0,40,0,40 10 36,49,56,20,50 2,5,2 28,10,28 10,28,44 44,28,10 7F,41 41,7F 40,40,40,40 14,7F,14,7F,14 7F,6,18,7F,0,24,2A,24');
   g.ı=[0x7C];const A={'’':"'",'‘':"'",'“':'"','”':'"','—':'–'};for(const k in A)g[k]=g[A[k]];return g})();
-const MARKSUP={ç:['c','ced'],Ç:['C','ced'],ş:['s','ced'],Ş:['S','ced'],ğ:['g','bre'],Ğ:['G','BRE'],ö:['o','dot'],Ö:['O','DOT'],ü:['u','dot'],Ü:['U','DOT'],İ:['I','ONE'],â:['a','cir'],î:['ı','cir'],û:['u','cir'],é:['e','acu']};
+const MARKSUP={ç:['c','ced'],Ç:['C','ced'],ş:['s','ced'],Ş:['S','ced'],ğ:['g','bre'],Ğ:['G','BRE'],ö:['o','dot'],Ö:['O','DOT'],ü:['u','dot'],Ü:['U','DOT'],İ:['I','ONE'],â:['a','cir'],Â:['A','CIR'],Î:['I','CIR'],Û:['U','CIR'],î:['ı','cir'],û:['u','cir'],é:['e','acu']};
 const glyph=c=>MARKSUP[c]?FONT[MARKSUP[c][0]]:FONT[c]||FONT['?'];
 const chW=c=>c===' '?3:glyph(c).length+1;
 const textW=(s,b)=>{let w=0;for(const c of s)w+=chW(c)+(b?1:0);return Math.max(0,w-1)};
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);const x=c.getContext('2d');x.imageSmoothingEnabled=false;c.x=x;return c};
 const SHEETS={},SHEETC=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzı0123456789.,!?\'":;-–+=/()%*…·&°×<>[]_#№’‘“”—',...Object.keys(MARKSUP)],SHEETI=Object.fromEntries(SHEETC.map((c,i)=>[c,i]));
 function sheet(col){if(SHEETS[col])return SHEETS[col];const k=Object.keys(SHEETS);if(k.length>60)delete SHEETS[k[0]];const c=mk(SHEETC.length*9,13),x=c.x;x.fillStyle=col;SHEETC.forEach((ch,i)=>{const g=glyph(ch),X=i*9;g.forEach((b,q)=>{for(let y=0;y<9;y++)if(b>>y&1)x.fillRect(X+q,y+3,1,1)});const m=MARKSUP[ch]&&MARKSUP[ch][1],P=(a,y)=>x.fillRect(X+a,y+3,1,1),w=g.length;
-    if(m==='ced'){P(2,7);P(1,8)}if(m==='dot'){P(0,0);P(w-1,0)}if(m==='DOT'){P(0,-2);P(w-1,-2)}if(m==='ONE')P(1,-2);if(m==='bre'){P(0,-1);P(3,-1);P(1,0);P(2,0)}if(m==='BRE'){P(0,-3);P(3,-3);P(1,-2);P(2,-2)}if(m==='cir'){if(w<3)P(0,0);else{P(1,0);P(2,0);P(0,1-1)}}if(m==='acu'){P(2,0);P(1,0)}});return SHEETS[col]=c}
+    if(m==='ced'){P(2,7);P(1,8)}if(m==='dot'){P(0,0);P(w-1,0)}if(m==='DOT'){P(0,-2);P(w-1,-2)}if(m==='ONE')P(1,-2);if(m==='bre'){P(0,-1);P(3,-1);P(1,0);P(2,0)}if(m==='BRE'){P(0,-3);P(3,-3);P(1,-2);P(2,-2)}if(m==='cir'){if(w<3)P(0,0);else{P(1,0);P(2,0);P(0,1-1)}}if(m==='CIR'){P(1,-3);P(2,-3);P(0,-2);P(3,-2)}if(m==='acu'){P(2,0);P(1,0)}});return SHEETS[col]=c}
 /** Writes one line; y is the top of the capitals. o={b bold, s scale, a align 0/.5/1, sh shadow colour} */
 function txt(x,s,X,Y,col='#1b1713',o={}){s=String(s);const k=o.s||1,w=textW(s,o.b)*k;X=Math.round(X-(o.a||0)*w);Y=Math.round(Y);if(o.sh)txt(x,s,X+k,Y+k,o.sh,{...o,a:0,sh:0});const S=sheet(col);for(const c of s){if(c!==' '){const i=SHEETI[c]??SHEETI['?'];for(let b=0;b<=(o.b?1:0);b++)x.drawImage(S,i*9,0,9,13,X+b*k,Y-3*k,9*k,13*k)}X+=(chW(c)+(o.b?1:0))*k}return w}
 /** Breaks words into lines of at most w. */
