@@ -74,14 +74,14 @@ crit('hare','Hare','Tavşan',['hare','#c8a888'],18,14,'c:meadow c:birch c:steppe
 const BOSS={},BL=[];
 const boss=(k,en,tr,hp,dmg,def,w,h,o)=>{BOSS[k]=Object.assign({k,en,tr,hp,dmg,def,w,h,boss:1,kb:1,n:BL.length,ai:'boss',drops:[],coin:0},o);BL.push(BOSS[k])};
 boss('tepegoz','Tepegoz, the One-Eyed','Tepegöz',2100,30,10,64,104,{coin:6000,by:t=>1,when:['at night, on the surface','gece, yeryüzünde'],place:'night',drops:[['giantcore',1,18,24],['heal1',1,5,10],['giantclub',.35,1,1],['ongwolf',.15,1,1]]});
-boss('karakurt','The Black Worm','Kara Kurt',3600,34,12,44,44,{coin:9000,when:['in the Blight','Çürük Yurt’ta'],place:'blight',len:34,drops:[['wormscale',1,22,30],['duskore',1,30,50],['rot',1,5,10],['heal2',1,3,6]]});
+boss('karakurt','The Black Worm','Kara Kurt',3600,32,12,44,44,{coin:9000,when:['in the Blight','Çürük Yurt’ta'],place:'blight',len:34,drops:[['wormscale',1,22,30],['duskore',1,30,50],['rot',1,5,10],['heal2',1,3,6]]});
 boss('karakoncolos','Karakoncolos','Karakoncolos',5200,42,16,72,84,{coin:12000,when:['at night, in the White Waste','gece, Ak Yazı’da'],place:'snow',drops:[['frostheart',1,4,5],['icecore',1,10,20],['frostbow',.4,1,1],['frostblade',.4,1,1],['ongfrost',.4,1,1]]});
-boss('suiyesi','The Mere Mother','Su İyesi',7600,48,18,52,52,{coin:16000,when:['in the Sunken Meres','Göl Katı’nda'],place:'L4',len:22,drops:[['waterpearl',1,2,3],['pearl',1,4,8],['waterorb',.45,1,1],['gills',.4,1,1]]});
+boss('suiyesi','The Mere Mother','Su İyesi',7600,44,18,52,52,{coin:16000,when:['in the Sunken Meres','Göl Katı’nda'],place:'L4',len:22,drops:[['waterpearl',1,2,3],['pearl',1,4,8],['waterorb',.45,1,1],['gills',.4,1,1]]});
 boss('kemikhan','The Khan of Bones','Kemik Han',11000,56,24,72,76,{coin:30000,when:['in the Bonefields','Kemik Katı’nda'],place:'L5',drops:[['khanseal',1,4,5],['khanblade',.4,1,1],['ongbone',.4,1,1],['goldkey',1,1,2],['heal2',1,5,10]]});
-boss('alkarisi','The Red Hag','Alkarısı',17000,66,28,44,76,{coin:50000,when:['at night, on the surface','gece, yeryüzünde'],place:'night',drops:[['redthread',1,38,50],['soulbit',1,8,14],['heal2',1,5,10]]});
-boss('evren','Evren, the Wheel Dragon','Evren',26000,78,32,56,56,{coin:70000,when:['in the Emberways','Köz Katı’nda'],place:'L6',len:26,drops:[['dragonscale',1,60,75],['emberheart',1,8,14],['evrenbreath',.4,1,1],['ongdragon',.4,1,1],['dragonwings',.2,1,1]]});
-boss('oksoko','Oksoko, Two-Headed Eagle','Öksökö',30000,84,34,96,70,{coin:80000,when:['in the sky','gökyüzünde'],place:'sky',drops:[['eagleplume',1,40,52],['skyfeather',1,8,14],['stormbow',.45,1,1],['stormplume',.45,1,1]]});
-boss('yelbegen','Yelbegen of Seven Heads','Yedi Başlı Yelbegen',42000,96,40,120,110,{coin:200000,when:['at the seal of the Black Floor','Kara Kat’taki mührün başında'],place:'L7',drops:[['sevenshard',1,60,75],['soulbit',1,20,30],['trophy',1,1,1],['heal3',1,10,15]]});
+boss('alkarisi','The Red Hag','Alkarısı',17000,80,28,44,76,{coin:50000,when:['at night, on the surface','gece, yeryüzünde'],place:'night',drops:[['redthread',1,38,50],['soulbit',1,8,14],['heal2',1,5,10]]});
+boss('evren','Evren, the Wheel Dragon','Evren',24000,64,32,56,56,{coin:70000,when:['in the Emberways','Köz Katı’nda'],place:'L6',len:26,drops:[['dragonscale',1,60,75],['emberheart',1,8,14],['evrenbreath',.4,1,1],['ongdragon',.4,1,1],['dragonwings',.2,1,1]]});
+boss('oksoko','Oksoko, Two-Headed Eagle','Öksökö',30000,66,34,96,70,{coin:80000,when:['in the sky','gökyüzünde'],place:'sky',drops:[['eagleplume',1,40,52],['skyfeather',1,8,14],['stormbow',.45,1,1],['stormplume',.45,1,1]]});
+boss('yelbegen','Yelbegen of Seven Heads','Yedi Başlı Yelbegen',42000,70,40,120,110,{coin:200000,when:['at the seal of the Black Floor','Kara Kat’taki mührün başında'],place:'L7',drops:[['sevenshard',1,60,75],['soulbit',1,20,30],['trophy',1,1,1],['heal3',1,10,15]]});
 /* ---- townsfolk: when they come, what they sell, what they wish for ---- */
 const NPC={},NL=[];const npc=(k,en,tr,names,look,need,shop,wish)=>{NPC[k]={k,en,tr,names,look,need,shop,wish,n:NL.length};NL.push(NPC[k])};
 const has=(...k)=>w=>k.some(q=>w.flags['got:'+q]),downed=k=>w=>w.flags['dead:'+k];
