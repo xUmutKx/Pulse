@@ -1,7 +1,7 @@
 /* The game in a real browser.  NODE_PATH=/opt/node22/lib/node_modules node shoot.js <dir> <portrait|land|tab> <en|tr> <what,what,..>
    what: title heroes maps hearth book:goals book:foes book:weapons settings save daily play:<map>:<sec>[:hero] level chest pause end win */
 const{chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
-const root=path.join(__dirname,'../..'),[,,out,shape='portrait',lang='en',list='title']=process.argv;const SZ={portrait:[390,844,2],land:[844,390,2],tab:[1024,768,2]}[shape];
+const root=path.join(__dirname,'../..'),[,,out,shape='portrait',lang='en',list='title']=process.argv;const SZ={portrait:[390,844,2],land:[844,390,2],tab:[1024,768,2],desk:[1440,900,1]}[shape];
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.png':'image/png','.woff2':'font/woff2'}[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});try{const c=await b.newContext({viewport:{width:SZ[0],height:SZ[1]},deviceScaleFactor:SZ[2],locale:lang==='tr'?'tr-TR':'en-US',hasTouch:true});const p=await c.newPage();const bad=[];p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')bad.push(m.text())});p.on('pageerror',e=>bad.push('ERR '+e.message+' '+(e.stack||'').split('\n').slice(0,3).join(' ')));
   await p.goto('http://127.0.0.1:'+srv.address().port+'/ocak/index.html');await p.waitForTimeout(1500);

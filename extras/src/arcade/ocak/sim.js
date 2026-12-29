@@ -94,7 +94,7 @@ function Sim(o){
     if(G.c.length<6)for(const id of CHML)if(o.have.c.has(id)&&!G.c.some(w=>w.id===id)&&!G.ban[id])c.push({k:'c',id,lv:1,wt:G.w.some(w=>WPN[w.id].ch===id)?1.25:.62});
     const out=[],n=3+(R()<(lk-1)*.55+.06?1:0);while(out.length<n&&c.length){let s=0;for(const q of c)s+=q.wt;let r=R()*s,i=0;while(i<c.length-1&&(r-=c[i].wt)>0)i++;out.push(c.splice(i,1)[0])}
     if(!out.length)out.push({k:'g',id:'gold',lv:0},{k:'g',id:'bread',lv:0});return out}
-  function askLevel(){G.ask={k:'level',opts:options()}}
+  function askLevel(){const l=options();if(l[0].k==='g'){/* nothing left to learn: no question, a little gold and life */G.pend--;gold(15);heal(12);return}G.ask={k:'level',opts:l}}
   function gain(q){if(q.k==='w'){const w=G.w.find(w=>w.id===q.id);if(w)w.lv++;else addW(q.id)}else if(q.k==='c'){const c=G.c.find(c=>c.id===q.id);if(c)c.lv++;else G.c.push({id:q.id,lv:1})}else if(q.id==='gold')gold(25);else heal(30);recalc()}
   const ripe=()=>G.w.find(w=>w.lv>=8&&!w.evo&&G.c.some(c=>c.id===WPN[w.id].ch));
   function openChest(v){const n=(v>=3?5:v===2?3:R()<.03*S.lu?5:R()<.13*S.lu?3:1)+(has('key')?2:0)+(has('chest')?1:0),got=[];for(let i=0;i<n;i++){const e=ripe();if(e){e.evo=1;e.t=.2;e.pets=[];e.dv=0;G.evos.push(e.id);got.push({k:'e',id:e.id});recalc();continue}const c=[...G.w.filter(w=>!w.evo&&w.lv<8).map(w=>({k:'w',id:w.id,lv:w.lv+1})),...G.c.filter(q=>q.lv<5).map(q=>({k:'c',id:q.id,lv:q.lv+1}))];if(!c.length){got.push({k:'g',id:'gold',lv:0});gold(25);continue}const q=pick(c);gain(q);got.push(q)}
