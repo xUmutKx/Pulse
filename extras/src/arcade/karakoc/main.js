@@ -85,7 +85,7 @@ function titleDraw(dt){titleT+=dt;const c=G.cam,e=G.env,T0=titleT,wide=innerWidt
   G.lay('blob',0,-.9,{sx:1.5,sz:.7,t:[.05,0,.08],a:.5,gl:1});RIG.ram({x:0,z:-.9,t:T0,mv:0,yaw:-.25,s:1.5,cloak:S.cloak,lean:S.lean/100,blink:T0%3.3<.12});
   if(!G.lite)for(let i=0;i<26;i++){const a=i*1.7,y=(i*.61+T0*.5*(1+i%3*.3))%5;G.plate(c.x+((a*3.1+T0*.2)%15)-7.5,y,-5+(i*2.3)%8,0,-.1,{ns:1,nf:1,full:1});G.part('blob',mat(0,0,0,.18),{add:1,t:[1,.42,.2],a:.7*(1-y/5),ns:1})}
   G.end()}
-function loop(now){requestAnimationFrame(loop);const real=(now-last)/1000,dt=Math.min(.05,Math.max(0,real));last=now;if(document.hidden)return;Options.pad();
+function loop(now){requestAnimationFrame(loop);topEl.classList.toggle('q',!!busy&&veil.className.includes('side'));const real=(now-last)/1000,dt=Math.min(.05,Math.max(0,real));last=now;if(document.hidden)return;Options.pad();
   if(sayT>0){sayT-=dt;$('say').style.opacity=clamp(sayT*2.5,0,1);if(sayT<=0)$('say').textContent=''}
   const still=M.paused||busy;
   if(!still){if(M.mode==='camp')Camp.update(dt);else if(M.mode==='run'&&Run.R&&Run.R.room)Run.update(dt);else if(M.mode==='place')Places.update(dt)}
