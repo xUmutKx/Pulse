@@ -20,7 +20,7 @@ const P={lights:{...LAN,night:'gate'},dark:{act:{oster:'yes'},pick:{marn:1,book:
  oath:{act:{goss:'yes',sami:'yes',nessa:'no'},pick:{book0:0,marnask:1},night:'oath'},press:{act:{nessa:'yes',nessa3:'yes'},pick:{book0:0,nessa2:0}},capital:{act:{nessa:'no'},pick:{book0:0,marnask:0,marn4:0}},war:{act:{talia:'no',talia0:'no'}},stay:{},
  gold:{pick:{marn:1,courier2:0}},bribe:{pick:{dorn:0,pavle:0}}};
 const ends={},people=new Set();for(const k in P){const{S,seen}=play(11,P[k],1,24);seen.forEach(s=>people.add(s));ends[k]=S.end;if(S.end!==k)say('wanted',k,'got',S.end,'day',S.day,JSON.stringify(S.f))}
-for(const[k,...a]of[['mines',{},.2,24],['debt',{},.95,150],['alone',{},1,24,'none']]){const{S}=play(5,...a);ends[k]=S.end;if(S.end!==k)say('wanted',k,'got',S.end,'day',S.day)}
+for(const[k,...a]of[['mines',{},.86,9],['debt',{},.95,150],['alone',{},1,24,'none']]){const{S}=play(5,...a);ends[k]=S.end;if(S.end!==k)say('wanted',k,'got',S.end,'day',S.day)}
 const others={goss:'yes',nilo:'yes',ottar:'yes',vesna:'yes',osmer:'yes',tilda2:'yes',edda:'yes'};const all=play(3,{act:{...others,oster:'yes'},pick:{hatun:0,kerem:0,marn:1,book:0,marnask:1}},1,20);all.seen.forEach(s=>people.add(s));
 const missed=TALE.map(s=>s.id).filter(i=>!people.has(i));
 const tab=[];for(const[n,sk,pace]of[['good',.97,24],['middling',.88,32],['slow',.8,42],['poor',.6,40]]){let d=0,m=0,g=0,e={};const N=24;for(let i=0;i<N;i++){const{S}=play(100+i,{},sk,pace);d+=S.day;m+=S.money;g+=4-alive(S).length;e[S.end]=(e[S.end]||0)+1}tab.push([n,'day',(d/N).toFixed(1),'money',(m/N).toFixed(0),'lost',(g/N).toFixed(1),JSON.stringify(e)].join(' '))}

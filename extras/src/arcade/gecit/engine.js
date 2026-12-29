@@ -20,7 +20,7 @@ function beginShift(S){S.phase='shift';S.shift={i:0,t:0,told:[],over:0};S.today=
 function wantedFor(S,day){if(day<8)return[];const w=wantedOf(S.seed,day),s=TALE.find(s=>s.day===day&&s.wanted);if(s)w[1]=storyFace(s);return w}
 const nm=n=>Array.isArray(n)?n[0]:n;
 const storyFace=s=>{const m=s.make;return makeFace(RNG(hash('face'+nm(m.name))),{id:'n'+hash(nm(m.name)),sex:m.sex,age:m.age,set:m.look})};
-function storyT(S,s){const R=RNG(hash(S.seed+s.id)),m=s.make,T=person(R,S.day,{...m,name:nm(m.name),face:storyFace(s)});T.sid=s.id;T.label=m.name;T.exp=(s.must||[]).slice();if(s.wanted)T.wanted=1;if(s.id==='nessa3'&&S.f.ledger==='press')T.nessaBook=1;if(s.talk)T.docs=[],T.talk=1;else if(s.mut)s.mut(T,R,S.day);
+function storyT(S,s){const R=RNG(hash(S.seed+s.id)),m=s.make,T=person(R,S.day,{...m,name:nm(m.name),face:storyFace(s)});T.sid=s.id;T.label=m.name;T.exp=(s.must||[]).slice();if(s.wanted)T.wanted=1;if(s.id==='nessa3'&&S.f.ledger==='press'){T.nessaBook=1;T.exp=['weight']}if(s.talk)T.docs=[],T.talk=1;else if(s.mut)s.mut(T,R,S.day);
   if(s.soft){T.exp=SOFT.oldphoto.do(T,R)}return T}
 const storyOf=T=>T.sid?TALE.find(s=>s.id===T.sid):null;
 /** Who stands at the window next; null when the queue is done. After the bell only people with a story still come in. */
@@ -48,7 +48,7 @@ function night(S,w){const ev=[],buy=c=>{if(c>S.money&&c>0)return false;S.money-=
   if(!alive(S).length)S.end='alone';if(!S.end&&S.day===24&&S.f.trap===1&&(S.f.bribe||0)>=2)S.end='bribe';return ev}
 /** The last night's choice becomes an ending; to sleep leads to the 31st. */
 function lastNight(S,id){const f=S.f;if(id==='gate')S.end=(f.lan||0)>=5&&f.ledger==='lan'?'lights':'dark';else if(id==='path')S.end=(f.cart?2:0)+(f.pp||0)>=alive(S).length+1?'path':'fewer';else if(['car','ward','oath'].includes(id))S.end=id;return S.end}
-function lastDay(S){const f=S.f;S.end=S.slips>=24?'mines':f.ledger==='press'&&f.nessaout?'press':f.ledger==='marn'&&f.named?'capital':(f.war||0)>=1?'war':'stay';return S.end}
+function lastDay(S){const f=S.f;S.end=S.slips>=24?'mines':f.ledger==='press'&&f.nessaout?'press':f.ledger==='marn'&&f.named?'capital':(f.war||0)>=2?'war':'stay';return S.end}
 function nextDay(S){S.day++;S.phase='news';S.shift=null;S.today=null;S.home=null;return S}
 const newsOf=S=>NEWS[S.day].filter(n=>!n[5]||n[5](S.f));
 /* ---------- the queue that does not end ---------- */

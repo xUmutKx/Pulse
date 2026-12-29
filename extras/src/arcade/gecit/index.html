@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>The Pass</title>
+<meta name="claude:search" content="A border clerk's papers game in Turkish and English: check passports, permits, seals, faces and weights at a mountain pass in winter. 31 days, 16 endings, a family, a secret society. Pixel art.">
+<meta name="description" content="Geçit: 31 winter days in a border booth. Compare papers, faces and seals, stamp or refuse, keep a family of four warm, and find out what fell on a village called Obrun. 16 endings and an endless queue.">
+<style>
+*{margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#0f0c0a;touch-action:none}
+#cv{position:fixed;left:0;top:0;display:block;touch-action:none;image-rendering:pixelated}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tx{position:fixed;box-sizing:border-box;border:0;background:#cfc6a8;color:#1b1713;font:13px/1.4 ui-monospace,monospace;padding:10px;resize:none;outline:none;word-break:break-all;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="safe"></div>
+<script src="core.js"></script>
+<script src="rules.js"></script>
+<script src="tale.js"></script>
+<script src="say.js"></script>
+<script src="engine.js"></script>
+<script src="pix.js"></script>
+<script src="face.js"></script>
+<script src="papers.js"></script>
+<script src="scene.js"></script>
+<script src="audio.js"></script>
+<script src="ui.js"></script>
+<script src="play.js"></script>
+<script src="pages.js"></script>
+<script src="../_guide.js"></script>
+<script>document.title=t('The Pass','Geçit');document.documentElement.lang=TR()?'tr':'en';BOOK=readBook();resize();title();requestAnimationFrame(loop)</script>
+<script src="guide.js"></script>
+</body>
+</html>
