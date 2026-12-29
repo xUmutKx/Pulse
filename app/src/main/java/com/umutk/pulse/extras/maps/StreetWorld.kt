@@ -70,7 +70,7 @@ internal class SCanal(val p: FloatArray, val w: Float, val wild: Boolean)
 internal class SWorld(val ground: SMesh, val pools: SMesh, val solid: SMesh, val chunks: List<SChunk>, val far: SMesh, val walls: SWalls, val buildings: List<SBuilding>, val doors: List<SDoor>, val roads: List<SRoad>, val parked: List<SParked>,
     val signs: List<SSign>, val stops: List<SStop>, val seats: List<SSpot>, val posts: List<SSpot>, val cx: Float, val cy: Float, val sea: Boolean, val rough: Boolean, val water: List<FloatArray> = emptyList(), val canals: List<SCanal> = emptyList(),
     val hills: SHills = SHills.NONE, val squares: List<SChunk> = emptyList(), val horizon: SMesh = SMesh(8), val plants: FloatArray = FloatArray(0), val soil: SLay? = null, val fields: SFields? = null, val signals: List<FloatArray> = emptyList(), val zebras: List<FloatArray> = emptyList(), val beacons: List<FloatArray> = emptyList(), val glow: ByteArray? = null, /** 1 where there is water one can fall into. */ val sea0: SLay? = null, /** The roads that go over other roads. */ val decks: SFlyovers = SFlyovers.NONE) {
-    /** Only the quick first piece: all of it is on its way. */ var part = false
+    /** Only the quick first piece: all of it is on its way. */ var part = false; /** Made for one who flies over it, without the smallest things farther off. */ var thin = false
     fun wet(x: Float, y: Float) = sea0?.at(x, y) == 1
     /** A brook one wades through. */
     fun brook(x: Float, y: Float) = sea0?.at(x, y) == 2
@@ -165,6 +165,7 @@ internal object StreetWorld {
     /** How much of the usual reach the quick first piece has. */ private const val PART = .5f
     @Volatile var tight = Runtime.getRuntime().maxMemory() < 300L shl 20
     @Volatile var late = false
+    /** The phone is hard pressed to draw all of it: the small things stand nearer by only. */ @Volatile var lean = false
     // The full map is asked in fixed pieces of about 670 m, each once: whatever way one walks, the same piece gives the same town.
     private const val CLAT = .006; private const val CLON = .008
     private val held = object : LinkedHashMap<String, List<Thing>>(16, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<Thing>>?) = size > 14 }
@@ -172,9 +173,15 @@ internal object StreetWorld {
     private val asking = HashSet<String>(); private val askers by lazy { java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "street-osm").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } } }
     private fun file(dir: File, i: Int, j: Int) = File(File(dir, "street").apply { mkdirs() }, "c${i}_$j.gz")
     private const val KEEP = 30 * 86_400_000L
+    /** Where one is, for what is still worth asking for. */ @Volatile private var atLat = 0.0; @Volatile private var atLon = 0.0
+    /** What lies on the way of one who moves fast is asked for before it is needed: the simple map far ahead, the full one for the next pieces. */
+    fun ahead(dir: File, lat0: Double, lon0: Double, x: Float, y: Float, vx: Float, vy: Float, far: Int) { val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; val v = hypot(vx, vy); if (v < 3f) return; atLat = lat0 + y / ky; atLon = lon0 + x / kx
+        for (d in intArrayOf(350, 800)) CityTiles.warm(File(dir, "city14"), lat0 + (y + vy / v * d) / ky, lon0 + (x + vx / v * d) / kx, SView.town[far.coerceIn(0, if (tight) 1 else 5)].toDouble().coerceAtLeast(700.0))
+        if (synchronized(asking) { asking.size } > 5) return; for (d in intArrayOf(300, 650, 1000)) { val la = lat0 + (y + vy / v * d) / ky; val lo = lon0 + (x + vx / v * d) / kx; val i = floor(la / CLAT).toInt(); val j = floor(lo / CLON).toInt(); if (!file(dir, i, j).exists()) fetch(dir, i, j) } }
     /** Asks for a piece that is not on the phone. */
     private fun fetch(dir: File, i: Int, j: Int): java.util.concurrent.Future<*>? { val f = file(dir, i, j); synchronized(asking) { if (!asking.add(f.path)) return null }
-        return askers.submit { try { val box = "%.4f,%.4f,%.4f,%.4f".format(java.util.Locale.US, i * CLAT, j * CLON, (i + 1) * CLAT, (j + 1) * CLON)
+        // (one who flies has long left behind what was asked for a while ago: that is not asked any more)
+        return askers.submit { try { if (abs(i + .5 - atLat / CLAT) > 4 || abs(j + .5 - atLon / CLON) > 4) return@submit; val box = "%.4f,%.4f,%.4f,%.4f".format(java.util.Locale.US, i * CLAT, j * CLON, (i + 1) * CLAT, (j + 1) * CLON)
             val r = Overpass.query("[out:json][timeout:25][bbox:$box];(way[building];way[\"building:part\"];way[highway];way[leisure];way[natural];way[landuse];way[man_made];way[power];way[waterway~\"river|stream|canal|drain|ditch\"];way[railway~\"^(rail|light_rail|tram|narrow_gauge)$\"];way[barrier~\"wall|fence|hedge\"];way[amenity];way[shop];" +
                 "node[amenity];node[shop];node[tourism];node[office];node[historic];node[man_made];node[power~\"tower|pole\"];node[natural~\"tree|rock\"];node[leisure];node[highway~\"bus_stop|crossing|traffic_signals|street_lamp\"];rel[type=multipolygon][~\"^(landuse|natural|leisure)$\"~\".\"];);out body geom;", 25000)
             val t = File(f.path + ".new"); java.util.zip.GZIPOutputStream(t.outputStream()).use { it.write(r.toByteArray()) }; t.renameTo(f); if (f.path in missing) late = true } catch (_: Exception) {} finally { synchronized(asking) { asking.remove(f.path) } } } }
@@ -222,13 +229,13 @@ internal object StreetWorld {
     // ------------------------------------------------------------ building the street
 
     /** The street round [cx0],[cy0] (metres from the start point), seen as far as [far] says; throws when neither map answers. Blocking. */
-    fun load(dir: File?, lat0: Double, lon0: Double, cx0: Float, cy0: Float, first: Boolean = false, far: Int = 1, /** Only what is right round the point, for the quickest start; the caller asks for all of it next. */ part: Boolean = false): SWorld {
-        val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; val cx = Math.round(cx0 / 40f) * 40f; val cy = Math.round(cy0 / 40f) * 40f; val lat = lat0 + cy / ky; val lon = lon0 + cx / kx
+    fun load(dir: File?, lat0: Double, lon0: Double, cx0: Float, cy0: Float, first: Boolean = false, far: Int = 1, /** Only what is right round the point, for the quickest start; the caller asks for all of it next. */ part: Boolean = false, /** For one who flies: nothing is waited for that can come later. */ quick: Boolean = false): SWorld {
+        val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0; val cx = Math.round(cx0 / 40f) * 40f; val cy = Math.round(cy0 / 40f) * 40f; val lat = lat0 + cy / ky; val lon = lon0 + cx / kx; atLat = lat; atLon = lon
         // everything is asked at once; the first town waits a little for the slow map, later ones are asked for long before they are needed
-        val need = around(lat, lon, kx, ky, if (part) SView.REACH * PART.toDouble() else SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (part) 4000L else if (first) 6500L else 10_000L)
+        val need = around(lat, lon, kx, ky, if (part) SView.REACH * PART.toDouble() else SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (quick) 250L else if (part) 4000L else if (first) 6500L else 10_000L)
         val lie = java.util.concurrent.FutureTask { SRelief.of(dir, lat0, lon0).also { it.net(cx, cy) } }; Thread(lie, "street-lie").start()
         val waits = if (dir == null) emptyList() else need.mapNotNull { (i, j) -> val f = file(dir, i, j); if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP) null else fetch(dir, i, j) to f.exists() }
-        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, if (part) 420.0 else SView.town[far.coerceIn(0, if (tight) 1 else 5)].toDouble().coerceAtLeast(700.0), if (part) 7_000L else if (first) 10_000L else 20_000L) }.getOrNull() }
+        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, if (part) 420.0 else SView.town[far.coerceIn(0, if (tight) 1 else 5)].toDouble().coerceAtLeast(700.0), if (quick) 4_000L else if (part) 7_000L else if (first) 10_000L else 20_000L) }.getOrNull() }
         for ((w, old) in waits) if (w != null && !old) runCatching { w.get(max(1L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) }
         late = false; missing = if (dir == null) emptySet() else need.map { file(dir, it.first, it.second) }.filter { !it.exists() }.map { it.path }.toSet(); val got = need.map { (i, j) -> dir?.let { piece(it, i, j, kx, ky, lat0, lon0) } }; val rough = got.any { it == null }
         var wide = city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(); if (got.all { it == null } && wide.isEmpty()) throw java.io.IOException("no map")
@@ -238,7 +245,7 @@ internal object StreetWorld {
         if (rough) { val gone = need.indices.filter { got[it] == null }.map { need[it] }.toSet(); for (t in wide) { val i = floor((lat0 + t.p[1] / ky) / CLAT).toInt(); val j = floor((lon0 + t.p[0] / kx) / CLON).toInt(); if (i to j in gone) things += t } }
         // what lies round about is fetched quietly, so the next piece is there before one arrives
         if (dir != null) { trim(dir); for ((i, j) in around(lat, lon, kx, ky, SView.REACH + 420.0)) if (!file(dir, i, j).exists()) fetch(dir, i, j) }
-        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(if (part) 4 else 9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), if (part) SView.town[0] else SView.town[far.coerceIn(0, if (tight) 1 else 5)], city?.whole == true, part).also { it.part = part }
+        return build(things, wide, rough, cx, cy, lat0, lon0, runCatching { lie.get(if (part || quick) 4 else 9, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: SRelief(null, lat0, lon0), if (part) SView.town[0] else SView.town[far.coerceIn(0, if (tight) 1 else 5)], city?.whole == true, part, quick).also { it.part = part; it.thin = quick }
     }
     /** Puts what a pack knows over the map: its own houses in place of the map's, words for others, things the map leaves out. Answers the simple map without the houses that are the pack's. */
     private fun packed(p: StreetPack.Place, things: ArrayList<Thing>, wide: List<Thing>, kx: Double, ky: Double, lat0: Double, lon0: Double): List<Thing> {
@@ -257,7 +264,7 @@ internal object StreetWorld {
     /** What a place is used for, square by square. */
     private object Z { const val OPEN = 0; const val TOWN = 1; const val WOOD = 2; const val PARK = 3; const val GRASS = 4; const val ROWS = 5; const val GRAVES = 6; const val SPORT = 7; const val WORK = 8; const val WATER = 9; const val BEACH = 10; const val SCRUB = 11; const val CARS = 12; const val FARM = 14; const val SITE = 15; const val YARD = 16 }
 
-    private fun build(things: List<Thing>, wide: List<Thing>, rough: Boolean, cx: Float, cy: Float, lat0: Double, lon0: Double, relief: SRelief, seen: Float, /** Whether every tile of the town came. */ whole: Boolean = true, part: Boolean = false): SWorld {
+    private fun build(things: List<Thing>, wide: List<Thing>, rough: Boolean, cx: Float, cy: Float, lat0: Double, lon0: Double, relief: SRelief, seen: Float, /** Whether every tile of the town came. */ whole: Boolean = true, part: Boolean = false, thin: Boolean = false): SWorld {
         fumes = ArrayList(); peoples = ArrayList(); zone = mix((lat0 * 50).toInt(), (lon0 * 50).toInt()) % 1000; val ground = SMesh(1 shl 15); val pools = SMesh(); val aprons = SMesh(); val far = SMesh(1 shl 15); val walls = SWalls(); val parked = ArrayList<SParked>(); val signs = ArrayList<SSign>(); val stops = ArrayList<SStop>(); val seats = ArrayList<SSpot>(); val signals = ArrayList<FloatArray>(); val zebras = ArrayList<FloatArray>(); val beacons = ArrayList<FloatArray>()
         val fields = SFields(lat0, lon0); val hills = relief.net(cx, cy); val near = SView.REACH; val fine = SView.FINE + 105f
         val tiers = Array(5) { LinkedHashMap<Long, SMesh>() }; fun cell(t: Int, x: Float, y: Float) = tiers[t].getOrPut((floor(x / 40).toLong() shl 32) xor (floor(y / 40).toLong() and 0xffffffffL)) { SMesh(1 shl 9) }
@@ -265,7 +272,7 @@ internal object StreetWorld {
         fun solid(x: Float, y: Float) = cell(1, x, y)
         fun tall(x: Float, y: Float) = cell(0, x, y)
         fun small(x: Float, y: Float) = cell(2, x, y)
-        val near9 = if (part) PART else if (tight) .72f else 1f; fun close(x: Float, y: Float, r: Float) = hypot(x - cx, y - cy) < r * near9
+        val near9 = if (part) PART else if (tight || thin || lean) .72f else 1f; fun close(x: Float, y: Float, r: Float) = hypot(x - cx, y - cy) < r * near9
         val soil = SLay(cx, cy, 2f, 256); val full = SLay(cx, cy, 2f, 256); val use = SLay(cx, cy, 2f, 256); val lay = SLay(cx, cy, 10f, 136)
         fun area(r: FloatArray) = SBuilding(r, "", "", 0f, 1, 0, emptyMap())
         // what stands where a famous building is made by hand is left out: it comes from StreetMarks, once, at its real place

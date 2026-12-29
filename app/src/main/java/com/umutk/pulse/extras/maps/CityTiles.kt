@@ -133,6 +133,10 @@ internal object CityTiles {
         trim(dir)
         return City(got.filterNotNull(), got.none { it == null })
     }
+    /** The tiles round a place one is on the way to are read or fetched meanwhile; nobody waits for them. */
+    fun warm(dir: File, lat: Double, lon: Double, reach: Double) { val gx = (lon + 180) / 360 * N; val r = Math.toRadians(lat); val gy = (1 - ln(tan(r) + 1 / cos(r)) / PI) / 2 * N; val d = reach / (40075016.7 * cos(r) / N)
+        for (x in floor(gx - d).toInt()..floor(gx + d).toInt()) for (y in floor(gy - d).toInt()..floor(gy + d).toInt()) { val k = key(x, y); if (synchronized(memory) { k in memory } || !synchronized(warming) { warming.add(k) }) continue; pool.submit { try { runCatching { tile(dir, x, y) } } finally { synchronized(warming) { warming.remove(k) } } } } }
+    private val warming = HashSet<Long>()
     private var trimmed = 0L
     /** At most about 60 MB stay on the phone, the ones used least recently go. */
     private fun trim(dir: File) { val now = System.currentTimeMillis(); if (now - trimmed < 600_000L) return; trimmed = now
