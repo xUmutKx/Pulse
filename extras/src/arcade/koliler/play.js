@@ -26,7 +26,7 @@ class Play{
   get left(){return this.queue.reduce((a,q)=>a+q.length,0)+this.tray.length}
   boxOf(){const q=this.queue[this.cur],all=this.boxes[this.cur],per=14;const nb=Math.max(1,Math.ceil(all/per)),done=all-q.length,each=Math.ceil(all/nb),k=Math.min(nb-1,Math.floor(done/each));return{n:q.length,boxes:q.length?nb-k:0,first:done%each===0,inBox:Math.min(q.length,each*(k+1)-done)}}
   async enter(ri,fast){const me=this,first=!this.R;this.cur=ri;this.loading=1;this.sel=null;HOLD.clear();Veil.dim(1);await new Promise(r=>setTimeout(r,fast?0:first?30:140));if(P!==me||this.cur!==ri)return;
-    const tag=this.kind+(this.key||'')+':'+ri+(this.st.wall||'');this.R=fullRoom(this.defs[ri],tag,this.open[ri]);const R=this.R;R.open=this.open[ri];if(R.night!==this.night||R.lite!==!!OPT.lite){R.night=this.night;R.lite=!!OPT.lite}R.ceil=0;R.stat();show(R,R.compose([]));Cam.fit(first?0:1);Back.paint();this.loading=2;Veil.dim(0);HUD.sync();draw();
+    const tag=this.kind+(this.key||'')+':'+ri+(this.st.wall||'');this.R=fullRoom(this.defs[ri],tag,this.open[ri]);const R=this.R;R.open=this.open[ri];if(R.night!==this.night||R.lite!==!!OPT.lite){R.night=this.night;R.lite=!!OPT.lite}R.ceil=0;R.stat();show(R,R.compose([]));Cam.fit(this.ttl?'all':first?0:1);Back.paint();this.loading=2;Veil.dim(0);HUD.sync();draw();
     await warm(this.lists[ri],()=>P===me&&me.cur===ri);if(P!==me||this.cur!==ri)return;this.full();this.loading=0;this.mark();HUD.sync();draw();save()}
   full(){show(this.R,this.R.compose(listOf(this.R,this.lists[this.cur])));draw()}
   /** only the part of the picture round these things */
@@ -70,10 +70,10 @@ const Bits={l:[],MAP:{dust:['a',{a:'#efe2c6'}],note:['..aa/..aa/..a./aaa./aaa.',
 
 /* ---- drawing ---- */
 const cv=$('#c'),cx=cv.getContext('2d');let need=0,raf=0,ticks=0,pulse=0;
-function draw(){need=1;if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)}
-function sizeUp(){const d=devicePixelRatio||1;safeV=null;cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);const r=document.documentElement.style;r.setProperty('--p',Math.max(1,Math.round(2*d))/d+'px');r.setProperty('--fs',12*Math.max(1,Math.round(1.55*d))/d+'px');r.setProperty('--fb',12*Math.max(1,Math.round(2*d))/d+'px');r.setProperty('--fh',12*Math.max(1,Math.round((innerWidth<420?2.6:3.2)*d))/d+'px');HUD.place();if(P&&P.R)Cam.fit(1);Back.paint();draw()}
+function draw(){need=1;if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)}
+function sizeUp(){const d=devicePixelRatio||1;safeV=null;cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);const r=document.documentElement.style;r.setProperty('--p',Math.max(1,Math.round(2*d))/d+'px');r.setProperty('--fs',12*Math.max(1,Math.round(1.55*d))/d+'px');r.setProperty('--fb',12*Math.max(1,Math.round(2*d))/d+'px');r.setProperty('--fh',12*Math.max(1,Math.round((innerWidth<420?2.6:3.2)*d))/d+'px');HUD.place();if(P&&P.R)Cam.fit(P.ttl?'all':1);Back.paint();draw()}
 const FT=[];
-function frame(ts){raf=0;need=0;ticks++;const a=now();let go=Cam.step();if(HELD)go=HOLD.step()||go;if(Bits.l.length)go=Bits.step()>0||go;render(cx);if(P&&P.R&&(P.marks.length||P.sel)&&!paused()){clearTimeout(pulse);pulse=setTimeout(draw,120)}FT.push(now()-a);if(FT.length>600)FT.shift();if(go||need)draw()}
+function tick(ts){raf=0;need=0;ticks++;const a=now();let go=Cam.step();if(HELD)go=HOLD.step()||go;if(Bits.l.length)go=Bits.step()>0||go;render(cx);if(P&&P.R&&(P.marks.length||P.sel)&&!paused()){clearTimeout(pulse);pulse=setTimeout(draw,120)}FT.push(now()-a);if(FT.length>600)FT.shift();if(go||need)draw()}
 function render(c){const d=devicePixelRatio||1;c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,innerWidth,innerHeight);if(!P||!P.R)return;c.imageSmoothingEnabled=false;const R=P.R,s=Cam.s,x=Math.round(Cam.x*d)/d,y=Math.round(Cam.y*d)/d;
   c.fillStyle=P.night?'#0a0c1a66':'#3a24182e';const b=R.D,W=R.W,ox=x+R.OX*s,oy=y+(R.OY+9)*s;c.beginPath();c.moveTo(ox-(b+6)*s,oy+(b/2+2)*s);c.lineTo(ox+(W-b)*s,oy+((W+b)/2+10)*s);c.lineTo(ox+(W+6)*s,oy+(W/2+2)*s);c.lineTo(ox+(W+22)*s,oy+(W/2+12)*s);c.lineTo(ox+(W-b+12)*s,oy+((W+b)/2+22)*s);c.lineTo(ox-(b-2)*s,oy+(b/2+12)*s);c.fill();
   c.drawImage(R.cv,x,y,R.w*s,R.h*s);if(P.ol&&!HELD){c.globalAlpha=P.marks.length?.6+.4*Math.sin(now()/260):.95;c.drawImage(P.ol,x,y,R.w*s,R.h*s);c.globalAlpha=1}
