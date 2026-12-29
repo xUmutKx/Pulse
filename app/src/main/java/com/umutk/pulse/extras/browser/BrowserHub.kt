@@ -11,17 +11,15 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -36,7 +34,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,10 @@ object BrowserPrefs {
         val l = bookmarks(c)
         p(c).edit().putString("bookmarks", (if (url in l) l - url else l + url).joinToString("\n")).apply()
     }
+    fun full(c: Context): Boolean = p(c).getBoolean("full", false)
+    fun setFull(c: Context, v: Boolean) = p(c).edit().putBoolean("full", v).apply()
+    fun desktop(c: Context): Boolean = p(c).getBoolean("desktop", false)
+    fun setDesktop(c: Context, v: Boolean) = p(c).edit().putBoolean("desktop", v).apply()
     // a small Tampermonkey-style extra: one script, run on every page. Not a userscript manager (no @match rules, no
     // per-site scripts, no script store) — just a single block of JavaScript the page runs after it loads.
     fun userScriptOn(c: Context): Boolean = p(c).getBoolean("userscript_on", false)
@@ -160,6 +165,15 @@ s.textContent = css;
 document.documentElement.appendChild(s);
 })();"""
 
+/** Pages come as a computer gets them: a computer's name for the browser, and room for the wide layout. */
+private fun asComputer(w: WebView, on: Boolean) {
+    val own = android.webkit.WebSettings.getDefaultUserAgent(w.context); val v = Regex("Chrome/[\\d.]+").find(own)?.value ?: "Chrome/140.0.0.0"
+    w.settings.userAgentString = if (on) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $v Safari/537.36" else null
+    w.settings.useWideViewPort = on; w.settings.loadWithOverviewMode = on
+}
+/** A page made to fit a phone says so itself: on a computer's view that is taken back. */
+private const val WIDE_JS = "(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m)}m.setAttribute('content','width=1280')})();"
+
 /** A private (incognito) tab: nothing it does is kept after it is closed or switched off. Only the open page lives on. */
 private fun wipePrivate() {
     runCatching {
@@ -206,6 +220,13 @@ fun BrowserHub(onBack: () -> Unit) {
     var fullscreenView by remember { mutableStateOf<android.view.View?>(null) }
     var fullscreenCb by remember { mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null) }
     val activity = ctx as? android.app.Activity
+    // full screen: the page has all of it, the bar comes up from the lower edge and goes again by itself
+    var full by remember { mutableStateOf(BrowserPrefs.full(ctx)) }
+    var barUp by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    var touched by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var desktop by remember { mutableStateOf(BrowserPrefs.desktop(ctx)) }
+    val desktopState = rememberUpdatedState(desktop)
     // a page's upload button: Pulse Files is the picker (the asked kinds and "several files" passed on), the answer goes back to the page
     var fileCb by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
     val pickFiles = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -225,7 +246,7 @@ fun BrowserHub(onBack: () -> Unit) {
     fun exitFullscreenVideo() {
         fullscreenCb?.onCustomViewHidden()
         fullscreenView = null; fullscreenCb = null
-        setImmersive(false)
+        setImmersive(full)
     }
 
     @Suppress("DEPRECATION") // FORCE_DARK is the only option pre-Android 13's WebView; ALGORITHMIC_DARKENING above covers the newer ones
@@ -254,19 +275,28 @@ fun BrowserHub(onBack: () -> Unit) {
         if (webRef.value != null) { BrowserNav.pendingUrl = null; go(u) }
     }
 
-    BackHandler { if (canBack) webRef.value?.goBack() else onBack() }
+    fun fill(on: Boolean) { full = on; BrowserPrefs.setFull(ctx, on); barUp = on; touched++; setImmersive(on) }
+    fun computer(on: Boolean) { desktop = on; BrowserPrefs.setDesktop(ctx, on); webRef.value?.let { asComputer(it, on); it.reload() } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (full) { setImmersive(true); barUp = true } }
+    androidx.compose.runtime.LaunchedEffect(barUp, typing, touched, sheet) { if (full && barUp && !typing && !sheet) { kotlinx.coroutines.delay(4000); barUp = false } }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    BackHandler { if (typing) focus.clearFocus() else if (canBack) webRef.value?.goBack() else if (full) fill(false) else onBack() }
+
+    val bar: @Composable (Modifier) -> Unit = { m ->
+        Row(m.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PIcon("back", T.text, 22.dp, Modifier.clickable { touched++; if (canBack) webRef.value?.goBack() else if (full) fill(false) else onBack() })
+            if (canForward) PIcon("forward", T.text, 20.dp, Modifier.clickable { touched++; webRef.value?.goForward() })
+            Box(Modifier.weight(1f).onFocusChanged { typing = it.hasFocus }) { PField(addr, { addr = it }, tr("Search or type a web address", "Ara veya web adresi yaz"), Modifier.fillMaxWidth(), onDone = { focus.clearFocus(); go(addr) }) }
+            PIcon(if (loading) "close" else "refresh", T.text, 22.dp, Modifier.clickable { touched++; if (loading) webRef.value?.stopLoading() else webRef.value?.reload() })
+            PIcon("bookmark", if (pageUrl in bookmarks) com.umutk.pulse.Look.accent else T.text, 22.dp, Modifier.clickable { touched++; BrowserPrefs.toggleBookmark(ctx, pageUrl); bookmarks = BrowserPrefs.bookmarks(ctx) })
+            PIcon("fullscreen", if (full) com.umutk.pulse.Look.accent else T.text, 22.dp, Modifier.clickable { fill(!full) })
+            PIcon("more", T.text, 22.dp, Modifier.clickable { sheet = true })
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(pageBg)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PIcon("back", T.text, 22.dp, Modifier.clickable { if (canBack) webRef.value?.goBack() else onBack() })
-            if (canForward) Icon(Icons.Outlined.ArrowForward, null, Modifier.size(20.dp).clickable { webRef.value?.goForward() }, tint = T.text)
-            PField(addr, { addr = it }, tr("Search or type a web address", "Ara veya web adresi yaz"), Modifier.weight(1f), onDone = { go(addr) })
-            Icon(if (loading) Icons.Outlined.Close else Icons.Outlined.Refresh, null, Modifier.size(22.dp).clickable { if (loading) webRef.value?.stopLoading() else webRef.value?.reload() }, tint = T.text)
-            Icon(if (pageUrl in bookmarks) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, null,
-                Modifier.size(22.dp).clickable { BrowserPrefs.toggleBookmark(ctx, pageUrl); bookmarks = BrowserPrefs.bookmarks(ctx) }, tint = if (pageUrl in bookmarks) com.umutk.pulse.Look.accent else T.text)
-            Icon(Icons.Outlined.MoreVert, null, Modifier.size(22.dp).clickable { sheet = true }, tint = T.text)
-        }
+        if (!full) bar(Modifier.padding(horizontal = pageGutter, vertical = 8.dp))
         if (loading) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp))
         Box(Modifier.weight(1f)) {
             AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
@@ -279,6 +309,7 @@ fun BrowserHub(onBack: () -> Unit) {
                     // passkeys on web pages, through the phone's own sheet (Pulse, Samsung Pass, Google ...)
                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) runCatching { WebSettingsCompat.setWebAuthenticationSupport(settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER) }
                     applyDark(this)
+                    if (desktopState.value) asComputer(this, true)
                     webViewClient = object : WebViewClient() {
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                             if (adBlockState.value && adHost(request.url.host)) return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
@@ -295,6 +326,7 @@ fun BrowserHub(onBack: () -> Unit) {
                             // backgrounds, but a header/top-bar painted through an image, a gradient or JS often survives
                             // it as-is and stays a plain white strip; force it black too, the same instinct as BlackOut's
                             // forced dark, just done in CSS since there is no app view tree to walk inside a WebView
+                            if (desktopState.value) view.evaluateJavascript(WIDE_JS, null)
                             if (darkState.value) view.evaluateJavascript(FORCE_DARK_CSS_JS, null)
                             val (on, script) = userScriptState.value
                             if (on && script.isNotBlank()) view.evaluateJavascript(script, null)
@@ -323,6 +355,18 @@ fun BrowserHub(onBack: () -> Unit) {
                     loadUrl(pageUrl)
                 }
             }, update = { web -> applyDark(web) })
+            if (full) {
+                // the lower edge: a tap or a swipe up on it, or a mouse that comes to it, brings the bar
+                if (!barUp) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp)
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) if (awaitPointerEvent().type == PointerEventType.Enter) barUp = true } }
+                    .pointerInput("tap") { detectTapGestures { barUp = true } }
+                    .pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d < -2f) barUp = true } }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(56.dp, 4.dp).background(T.sub.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                }
+                androidx.compose.animation.AnimatedVisibility(barUp, Modifier.align(Alignment.BottomCenter).imePadding(), enter = androidx.compose.animation.slideInVertically { it }, exit = androidx.compose.animation.slideOutVertically { it }) {
+                    Column(Modifier.fillMaxWidth().background(pageBg)) { Box(Modifier.fillMaxWidth().height(1.dp).background(T.line)); bar(Modifier.padding(horizontal = pageGutter, vertical = 8.dp)) }
+                }
+            }
         }
     }
     val fv = fullscreenView
@@ -352,6 +396,16 @@ fun BrowserHub(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clickable { showBookmarks = true; sheet = false }, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Bookmark, null, Modifier.size(20.dp), T.sub); Spacer(Modifier.width(10.dp))
                     Text(tr("Bookmarks", "Yer imleri") + " (${bookmarks.size})", color = T.text, fontSize = 15.sp)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("fullscreen", T.sub, 20.dp); Spacer(Modifier.width(10.dp))
+                    Text(tr("Full screen", "Tam ekran"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    PSwitch(full, { fill(it) })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("laptop", T.sub, 20.dp); Spacer(Modifier.width(10.dp))
+                    Text(tr("Desktop site", "Masaüstü sitesi"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    PSwitch(desktop, { computer(it) })
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Dark mode", "Koyu mod"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))

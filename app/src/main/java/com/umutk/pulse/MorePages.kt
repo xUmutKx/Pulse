@@ -1,7 +1,6 @@
 package com.umutk.pulse
 
 import com.umutk.pulse.features.AppManagerScreen
-import com.umutk.pulse.features.NetworksSection
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -274,7 +273,6 @@ fun NetworkPage() {
         }
         com.umutk.pulse.features.PortalLoginCard()
         com.umutk.pulse.features.HotspotPortalCard()
-        NetworksSection()
     }) { Hw.network(it) }
 }
 

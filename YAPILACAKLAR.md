@@ -2792,3 +2792,5 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - (2.8.52 sonrası, derlenmedi) Sokak oyunu: köşelerde sokak adları, dur/yol ver ve 15 çeşit yol levhası, yol çalışması, daha çeşitli siteler; TT Lite: Sil Süpür listesi (ttlite 1.14'teki düzeltme Pulse'a geçti).
 - (2.8.52 sonrası, derlenmedi) Yumurcak Avı: 7 hamle (3 yaygın, 2 nadir, 1 destansı, 1 efsanevi), 5 vücut tipi, 8 yan yetenek, 12 boss (yarı canda öfkelenir), kuyruk/kanat/kulak oynar, hamle boynuz/kuyruk/kanat/ağızdan çıkar; besleme ve yıldızla evrim; sokaktaki duraklar yemiş + yıldız yollar (tables 1.6.3)
 - Street game: flying asks for map ahead of the way, never waits long, next piece laid where one will be; lighter pieces when the phone is hard pressed (render rig flight measured; derlenmedi)
+- Network page: the per-network usage graphs and top apps are gone from the first page (they are under Network usage) (derlenmedi)
+- Browser: full screen with the bar coming up from the lower edge (tap, swipe or mouse), desktop site switch, bar icons Fluent (derlenmedi)
