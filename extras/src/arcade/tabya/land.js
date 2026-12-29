@@ -28,7 +28,7 @@ function tile(isl,t,x,y,o={}){const T=TH[isl],p=new P(44,32),f=o.f||0,k=isl*100+
    if(o.dec===3){const w=noise(gx*5,gy*5,14);c=mix(c,0x2a2024,w>.5?.72:.5)}
    if(o.dec===9){const e=Math.abs(u-.5+Math.sin(gy*3)*.07);if(e<.3)c=mix(T.s[0],0xd8b888,e<.2?.45:.15);if(e<.3&&hash2(px,py,k)>.93)c=T.r}
    if(o.dec===8){/* rails run along y */const a=u-.5;if(Math.abs(a)<.34&&((v*6)%1)<.42)c=0x5a4030;if(Math.abs(Math.abs(a)-.2)<.035)c=0xb8bccb;if(Math.abs(Math.abs(a)-.245)<.02)c=0x4a4656}
-   if(o.belt){const d=o.belt-1,m=u>.08&&u<.92&&v>.08&&v<.92;c=m?0x4a4a58:0x8a8472;if(m){const along=[-(v),u,v,-u][d],acr=[u,v,u,v][d]-.5,s=(((along-Math.abs(acr)*.55)*3-f*.25)%1+1)%1;c=s<.34?0xd9a441:s<.42?0x7a5a2a:0x3f3f4c;if(Math.abs(acr)>.36)c=0x5c5c6c}}
+   if(o.belt){const d=o.belt-1,m=u>.08&&u<.92&&v>.08&&v<.92;c=m?0x4a4a58:0x8a8472;if(m){const along=[-(v),u,v,-u][d],acr=[u,v,u,v][d]-.5,s=(((along+Math.abs(acr)*.55)*3-f*.25)%1+1)%1;c=s<.34?0xd9a441:s<.42?0x7a5a2a:0x3f3f4c;if(Math.abs(acr)>.36)c=0x5c5c6c}}
    /* the seam of the board: light on the far edges, dark on the near ones */
    if(!o.belt){if(u<.035||v<.035)c=mix(c,0xffffff,.13);else if(u>.965||v>.965)c=mix(c,0x1c1428,.24)}}
   if(o.pool&&t!==1&&t!==5){const r=Math.hypot(u-.5,v-.5)+noise(gx*6,gy*6,15)*.16;if(r<.44){const w=noise(gx*6+f*.3,gy*6,16);c=r>.4?0x5c7a24:w>.62?0xdcf07a:w>.4?0xb2d440:0x8fb634;if(hash2(px,py,f)>.97)c=0xf6ffd0}}
