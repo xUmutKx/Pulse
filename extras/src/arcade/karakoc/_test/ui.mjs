@@ -15,5 +15,5 @@ await sh('dice',()=>{Places.dice(3)});await sh('mapx',()=>{shut();Run.begin(1,'g
 for(let i=0;i<4;i++)await sh('run'+i,`shut();Run.begin(${i},'guard',{w:['zincir','kirmen','makas','tokmak'][${i}],e:'yok'});More.runStart(Run.R,S.fol[${i}]);Trail.runStart(Run.R);Run.go('fight');Run.R.n=2;Run.R.ink=60;Run.go('fight',0)`,2600);
 await sh('pause',()=>document.getElementById('gear').click());await sh('elite',()=>{shut();Main.paused=false;Run.go('elite',0)},2600);await sh('final',()=>{shut();Run.begin(3,'final',{w:'tokmak',e:'yok'});Run.R.fin=4;More.runStart(Run.R,S.fol[1]);Trail.runStart(Run.R);Run.go('boss')},3000);
 await sh('nine',()=>{shut();Run.begin(2,'final',{w:'tokmak',e:'yok'});Run.R.fin=5;More.runStart(Run.R,null);Trail.runStart(Run.R);Run.go('boss')},3000);
-await sh('end1',()=>{shut();Main.finale('k')},1200);await sh('end2',()=>{shut();},400);
+await sh('end1',()=>{shut();Main.finale('k')},1200);await sh('end2',()=>{shut();Main.finale('f')},1200);await sh('fell',()=>{shut();Run.begin(1,'guard',{w:'zincir',e:'yok'});More.runStart(Run.R,S.fol[0]);Trail.runStart(Run.R);Run.go('fight');Run.R.hp=0;Run.R.loot={kemik:12,bez:2};Run.ME.dead=.001},3500);
 console.log(o.errs.slice(0,8));await o.close();

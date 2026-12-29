@@ -55,7 +55,7 @@ const inBlock=(x,z,p)=>R.room.blocks.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+p);
 function wave(){const room=R.room,list=room.waves.shift();if(!list)return;for(const i of list){let x,z,n=0;do{x=rand(-room.hw+1,room.hw-1);z=rand(-room.hh+.8,room.hh*.4)}while((Math.hypot(x-ME.x,z-ME.z)<3.2||inBlock(x,z,.8))&&++n<30);addEnemy(i,x,z)}}
 function addEnemy(i,x,z){const k=R.k,v=Tale.variant(k,i),s=v?v.i:i,hp=EHP[s]*(1+.34*k)*(k===0&&R.n<2&&!R.dark?.8:1)*(1+(R.heat||0)),e={i,spr:s,hue:v&&v.tint,b:v?v.b:BEH[k][s],x,z,y:0,hp,max:hp,r:ERAD[s],t:rand(0,9),st:'born',tm:.7,k:0,mv:0,face:x<ME.x?1:-1,vx:0,vz:0,fl:0,cd:rand(.6,1.8),slow:0,frz:0,dot:0};More.makeElite(e,R);R.room.en.push(e);return e}
 function spawnBoss(kd){const fin=R.kind==='final',k=fin?R.fin:R.k,b=kd||(R.bk||(R.kind==='guard'||fin?'g':'s')),g=b!=='s',
-  hp=(b==='e'?190+100*k:fin?1500:g?320+170*k:760+340*k)*(1+More.X().heat*.35)*(1+(R.heat||0));R.room.boss={boss:b,i:k,spr:1,x:0,z:-2.4,y:0,hp,max:hp,r:b==='e'?.85:k===4?1.5:g?.9:1.5,t:0,st:'born',tm:1.6,k:0,sw:0,slam:0,spin:0,open:0,mouth:0,mv:0,face:1,vx:0,vz:0,fl:0,slow:0,frz:0,dot:0,atk:'',last:'',big:R.dark?1.12:1};SND.play('boss');return R.room.boss}
+  hp=(b==='e'?190+100*k:fin?1500:g?320+170*k:760+340*k)*(1+More.X().heat*.35)*(1+(R.heat||0))*(b==='e'?1:Trail.worn(R));R.room.boss={boss:b,i:k,spr:1,x:0,z:-2.4,y:0,hp,max:hp,r:b==='e'?.85:k===4?1.5:g?.9:1.5,t:0,st:'born',tm:1.6,k:0,sw:0,slam:0,spin:0,open:0,mouth:0,mv:0,face:1,vx:0,vz:0,fl:0,slow:0,frz:0,dot:0,atk:'',last:'',big:R.dark?1.12:1};SND.play('boss');return R.room.boss}
 const bossName=b=>b.boss==='g'&&b.i>3?T([['The Voice','Ses'],['Nine','Dokuz']][b.i-4]):T(DB.land[b.i][b.boss]);
 
 // ---------------------------------------------------------------- hurting
@@ -74,7 +74,7 @@ function hurtMe(src){if(ME.roll>0&&ME.roll<.75&&!ME.dead&&!ME.near){ME.near=1;R.
   More.hurtBy(src,api);
   if(has('kabuk')&&room.first){room.first=0;ME.inv=.8;SND.play('pop');return}
   if(R.wool>0){R.wool--;ME.inv=.9;SND.play('pop');burst(ME.x,.9,ME.z,8,'bit3');return}
-  R.hp--;R.hurt=(R.hurt||0)+1;ME.inv=1.15;ME.fl=1;ME.sq=.3;R.stop=Math.max(R.stop,.09);shake(.22);SND.play('hurt');hudDirty=true;
+  R.hp=Math.max(0,R.hp-(R.kind==='endless'?1+(R.sec>>2):1));R.hurt=(R.hurt||0)+1;ME.inv=1.15;ME.fl=1;ME.sq=.3;R.stop=Math.max(R.stop,.09);shake(.22);SND.play('hurt');hudDirty=true;
   if(R.hp<=0){if(has('donus')&&!R.used){R.used=1;R.hp=Math.ceil(R.max/2);ME.inv=2.5;say(t('You fold back up.','Yeniden katlanıp kalktın.'));SND.play('card')}else{ME.dead=.001;SND.play('lose')}}}
 function heal(n){R.hp=Math.min(R.max,R.hp+n);hudDirty=true;SND.play('heart')}
 function power(){let p=1;if(has('bileyi'))p*=1.2;if(has('ay')&&isNight())p*=1.3;if(has('gunes')&&!isNight())p*=1.25;if(has('son')&&R.hp<=1)p*=2;if(has('borc'))p*=1.33;if(S.cloak==='kirmizi')p*=1.25;if(S.spare[1]==='f')p*=1.12;if(S.spare[0]==='f')p*=1.1;p*=1+(S.gift||0)*.06;return p*More.power(R)*Trail.power(R)}
@@ -288,9 +288,9 @@ async function freeTied(){const q=R.room.tied;q.free=1;burst(q.x,.7,q.z,14,'bit1
 function parts(dt){const P=R.room.parts;for(let i=P.length-1;i>=0;i--){const p=P[i];p.life-=dt;if(!p.flat){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=11*dt;p.r+=dt*8;if(p.y<0){p.y=0;p.vy=0;p.vx*=.8;p.vz*=.8}}if(p.life<=0)P.splice(i,1)}}
 
 // ---------------------------------------------------------------- the stage
-function draw(){const room=R.room,T0=R.dark?DARK:TONE[R.k],c=G.cam,e=G.env,T_=room.t;frame(c,lerp(.86,.7,clamp(R.slowT*1.6,0,1))*(room.boss?1.04:1));R.kx=(R.kx||0)*.8;R.kz=(R.kz||0)*.8;
+function draw(){const room=R.room,T0=R.dark?DARK:TONE[R.k],c=G.cam,e=G.env,T_=room.t;frame(c,lerp(.86,.7,clamp(R.slowT*1.6,0,1))*(room.boss?innerHeight<520?1.16:1.04:1));R.kx=(R.kx||0)*.8;R.kz=(R.kz||0)*.8;
   const halfW=Math.tan(c.fov/2)*c.d*G.aspect,mx=Math.max(0,room.hw+1.6-halfW),mz=Math.max(.3,room.hh-(innerWidth>innerHeight?2.8:3.4));
-  c.x=lerp(c.x,clamp(ME.x,-mx,mx),.14);c.z=lerp(c.z,clamp((room.boss&&!room.boss.dead?lerp(ME.z,room.boss.z,.42)-1.1:ME.z-.8),-mz-(room.doors.length||room.boss?1.3:0),mz),.08);c.y=.5;c.yaw=0;c.sh*=.86;if(c.sh<.01)c.sh=0;if(opt.shake!==0){c.x+=R.kx;c.z+=R.kz}
+  c.x=lerp(c.x,clamp(ME.x,-mx,mx),.14);c.z=lerp(c.z,clamp((room.boss&&!room.boss.dead?lerp(ME.z,room.boss.z,.42)-(innerHeight<520?.45:1.1):ME.z-.8),-mz-(room.doors.length||room.boss?1.3:0),mz),.08);c.y=.5;c.yaw=0;c.sh*=.86;if(c.sh<.01)c.sh=0;if(opt.shake!==0){c.x+=R.kx;c.z+=R.kz}
   e.amb=T0.amb.map(v=>v*1.06);e.rim=RIM[R.k];e.rk=.6;e.bounce=T0.fog.map(v=>v*2.1);e.sky0=T0.s0;e.sky1=T0.s1;e.fog=T0.fog;e.night=R.dark?.9:R.k===1||R.k===3?.7:.45;e.shade=.4;e.sx=.45;e.sz=.3;
   G.begin();const L=e.lights;L.push({x:ME.x,z:ME.z,r:4,c:[1,.85,.75],i:R.dark?.7:.4});
   for(const l of room.lamps){const f=1+Math.sin(T_*8+l.x)*.05;L.push({x:l.x,z:l.z,r:3.6*f,c:LAMP[R.k],i:R.dark?1:.7});G.glow(l.x,.95,l.z+.1,1.35*f,LAMP[R.k],.42)}

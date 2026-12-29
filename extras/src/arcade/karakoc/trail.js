@@ -56,14 +56,17 @@ const PIC={trap:['dicebox',1],dress:['wardrobe',.9],camp:['candles',1.2],pact:['
 // ---------------------------------------------------------------- set out, fall, go on
 function runStart(R){const x=X();R.max+=Doc.boon('kalp')+(Doc.on('d2','a')?Math.min(2,Herd.stones()/4|0):0)+Herd.horn('kalp');R.hp=R.max;R.ink=Math.min(100,R.ink+Doc.boon('hokka')*15);R.gifts=(x.moon?2:0)+Herd.horn('kart');x.moon=0;if(R.kind==='endless')R.heat=0;Herd.runStart(R)}
 const power=R=>Herd.charmMul();
-function fell(R){if(R.kind==='endless')record(R)}
+/** Whoever has beaten you keeps a scratch from it: each lost fight takes a fifteenth off a keeper not yet beaten, six times at most. */
+const tkey=R=>R.kind+(R.kind==='final'?R.fin:R.k),fresh_=R=>!R.dark&&(R.kind==='guard'?!S.guard.includes(R.k):R.kind==='spirit'?!S.spirit.includes(R.k):R.kind==='final'&&!S.ended);
+const worn=R=>fresh_(R)?1-Math.min(6,(X().tries||{})[tkey(R)]||0)/15:1;
+function fell(R){if(R.kind==='endless')record(R);const b=R.room&&R.room.boss;if(b&&b.boss!=='e'&&fresh_(R)){const x=X();x.tries=x.tries||{};x.tries[tkey(R)]=(x.tries[tkey(R)]||0)+1}}
 function record(R){const x=X();x.best=Math.max(x.best,R.depth);x.endruns=(x.endruns||0)+1}
 async function afterBoss(R,api,H){const x=X();
   if(R.kind==='dark'){const first=!x.dark[R.k];x.dark[R.k]++;R.loot.kiymik=(R.loot.kiymik||0)+(first?5:3);R.loot.kumas=(R.loot.kumas||0)+3;R.loot.kemik=(R.loot.kemik||0)+30;R.loot.soz=(R.loot.soz||0)+1;if(first)More.find();await ask(T(DB.land[R.k].s),`<p>${t('The other side of the land goes quiet.','Yerin öte yüzü sustu.')}</p><p>${H.lootLine(1)}</p>`,[{k:1,n:t('Home','Obaya'),go:1}]);H.takeHome(1);H.home();return}
   record(R);R.loot.kiymik=(R.loot.kiymik||0)+1+(R.sec>>1);R.loot.kemik=(R.loot.kemik||0)+15;R.loot.soz=(R.loot.soz||0)+1;
   const go=await ask(t('The slope goes on','Yokuş sürüyor'),`<p>${t('Rooms climbed: ','Çıkılan oda: ')}<b>${R.depth}</b> · ${t('best ','en iyi ')}${x.best}</p><p>${H.lootLine(1)}</p>`,[{k:1,n:t('Climb on','Çıkmaya devam'),go:1},{k:0,n:t('Turn home','Eve dön')}]);
   if(!go){H.takeHome(1);H.home();return}
-  R.sec++;R.heat=(R.heat||0)+.28;R.k=(R.k+1+irand(2))%4;R.way=[];R.n=-1;R.at=0;R.over=0;R.map=plan(R);R.total=R.map.length;R.used=0;Run.stage(R.k);R.hp=Math.min(R.max,R.hp+1);Run.go('fight')}
+  R.sec++;R.heat=(1+(R.heat||0))*(1.24+R.sec*.03)-1;R.k=(R.k+1+irand(2))%4;R.way=[];R.n=-1;R.at=0;R.over=0;R.map=plan(R);R.total=R.map.length;R.used=0;Run.stage(R.k);R.hp=Math.min(R.max,R.hp+1);Run.go('fight')}
 
 // ---------------------------------------------------------------- the heavy blow: every weapon has one
 const heavyCost=R=>18*(R.cards.includes('ofke')?.7:1);
@@ -112,5 +115,5 @@ function over(room,T_,R){
   for(const q of room.rays||[]){const k=q.t/.35;if(q.sp==='snip'||q.sp==='lance')G.lay('lane',q.x,q.z,{r:q.a,sx:q.sp==='lance'?4.2:1.8,sz:(1-k)*(q.sp==='lance'?1.5:2.6),t:[1,.9,.7],a:(1-k)*.9,gl:1.3,y:.5});else for(let i=0;i<2;i++)G.lay('slash2',q.x,q.z,{r:q.a+k*7+i*3.14,sx:1.5+k,sz:1.4+k,t:[1,.6,.35],a:(1-k)*.8,gl:1.3,y:.55})}
   for(const n of room.nums){const k=n.t/.75,sc=(n.c?.62:.42)*(k<.15?.6+k*3.6:1.14-k*.2);G.plate(n.x+n.vx*n.t,n.y+k*1-(k*k)*.4,n.z,0,-.1,{ns:1,full:1,nf:1,k:3});const w=.27*sc*1.1;for(let i=0;i<n.s.length;i++)G.part('n'+n.s[i],mat((i-(n.s.length-1)/2)*w,0,0,sc),{a:k>.7?1-(k-.7)*3.3:1,t:n.c?[1,.62,.2]:[1,1,1],ns:1})}
   if(!G.lite)for(let i=0;i<4;i++){const x=-6.6+i*4.4+(i%2)*.7;G.plate(x,-.4,room.hh+2.9,0,-.16,{ns:1,k:4});G.part('fgdark',mat(0,-.5,Math.sin(T_*.6+i)*.01,1.15,.8),{t:[[1.6,.8,1],[.8,1.3,1.6],[1.5,1.3,1.5],[1.5,.7,.7]][R.k],a:.95,ns:1})}}
-return{X,plan,exits,mapSheet,furnish,setup,QUIET,step,cutThings,cleared,visit,afterBoss,fell,runStart,power,heavy,heavyCost,num,star,fall,fx,bar,back,under,over,IC,IS,NM,HEX}
+return{X,plan,exits,mapSheet,furnish,setup,QUIET,step,cutThings,cleared,visit,afterBoss,fell,runStart,power,worn,heavy,heavyCost,num,star,fall,fx,bar,back,under,over,IC,IS,NM,HEX}
 })();
