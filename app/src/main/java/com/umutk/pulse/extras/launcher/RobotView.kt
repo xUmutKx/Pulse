@@ -53,7 +53,7 @@ private const val SMOKE = 11
 internal fun RivetView(pose: String, right: Boolean, blink: Boolean, talking: Boolean, thinking: Boolean, listening: Boolean, at: () -> Offset, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current; val q = Rivet.quality(ctx); val low = q == "low"; var bad by remember { mutableStateOf(false) }
     val stage = remember(q) { BodyStage(!low, if (low) .6f else 1f, if (low) 33 else 16) }
-    val now by rememberUpdatedState(arrayOf(pose, right, blink, talking, thinking, listening)); val side = remember { floatArrayOf(1f) }; val born = remember { floatArrayOf(1.8f) }
+    val now by rememberUpdatedState(arrayOf<Any>(pose, right, blink, talking, thinking, listening)); val side = remember { floatArrayOf(1f) }; val born = remember { floatArrayOf(1.8f) }
     // the dust its tracks raise: place, age and size of each puff, in parts of the picture's side
     val dust = remember { FloatArray((PUFFS + SMOKE) * 4) { if (it % 4 == 2) 9f else 0f } }; var haze by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedVisible(q) {
