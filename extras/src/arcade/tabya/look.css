@@ -35,6 +35,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .unit{position:relative;flex:1 1 0;min-width:0;height:64px;padding:3px 4px;display:flex;gap:4px;align-items:center;justify-content:flex-start;overflow:hidden}
 .unit .hp{display:flex;gap:2px;margin-top:3px;flex-wrap:wrap}.unit .hp u{width:7px;height:9px;background:#7fe05a;border-bottom:2px solid #3f8a34}.unit .hp u.no{background:#3a3242;border-color:#2a2432}.unit .hp u.risk{animation:risk .7s steps(2) infinite}
 .unit .nm{display:block;overflow:hidden;text-overflow:clip;white-space:nowrap;font-size:var(--fs);line-height:1.1}.unit .in{min-width:0;text-align:left;flex:1}.unit .fl:empty{display:none}.unit .fl{display:flex;gap:3px;margin-top:3px;height:13px}
+@media (orientation:portrait) and (max-width:560px){.many .nm{display:none}}
 .unit.used{filter:brightness(.62) saturate(.6)}
 #arms{display:flex;gap:6px;min-height:66px}
 .arm{flex:1 1 0;min-width:0;height:66px;padding:3px 5px;gap:5px;justify-content:flex-start;text-align:left;line-height:1.12}.arm span{min-width:0;overflow:hidden}.arm.small{flex:0 0 66px;justify-content:center;flex-direction:column;gap:2px}
