@@ -42,11 +42,11 @@ B('kurt',5,0,'Lone Wolf','Yalnız Kurt','+3 heat for each lone checker of yours'
 B('kiraz',5,0,'Cherries','Kiraz','Doubles: +12 heat','Çift: +12 ateş',onf(['twice'],E=>E.H(12)));
 B('pabuc',5,0,'Old Slipper','Eski Pabuç','Each 1 or 2 played: +5 heat','Oynanan her 1 ve 2: +5 ateş',{move:(E,b,m)=>{if(m.v<3)E.H(5)}});
 B('deve',5,0,'Camel','Deve','Each 5 or 6 played: +30 pips','Oynanan her 5 ve 6: +30 sayı',{move:(E,b,m)=>{if(m.v>4)E.P(30)}});
-B('tavsan',5,0,'Hare','Tavşan','Runner: +12 heat','Koşu: +12 ateş',onf(['run'],E=>E.H(12)));
-B('semsiye',5,0,'Umbrella','Şemsiye','No lone checker left: +9 heat','Açık pul kalmazsa +9 ateş',{end:E=>{if(!E.bl)E.H(9)}});
+B('tavsan',5,0,'Hare','Tavşan','Runner: +20 heat','Koşu: +20 ateş',onf(['run'],E=>E.H(20)));
+B('semsiye',5,0,'Umbrella','Şemsiye','No lone checker left: +14 heat','Açık pul kalmazsa +14 ateş',{end:E=>{if(!E.bl)E.H(14)}});
 B('cay',5,0,'First Glass','İlk Çay','First roll of a table: +16 heat','Masanın ilk atışı: +16 ateş',{end:E=>{if(E.T.turn===1)E.H(16)}});
 B('sandik',4,0,'Chest','Sandık','Each Tower: +70 pips','Her Kule: +70 sayı',onf(['tower'],E=>E.P(70)));
-B('sepet',5,0,'Basket','Sepet','Each Bear-off: +7 heat and +10 pips','Her Toplama: +7 ateş, +10 sayı',onf(['off'],E=>{E.H(7);E.P(10)}));
+B('sepet',5,0,'Basket','Sepet','Each Bear-off: +11 heat and +30 pips','Her Toplama: +11 ateş, +30 sayı',onf(['off'],E=>{E.H(11);E.P(30)}));
 B('balik',5,0,'Leaping Fish','Sıçrayan Balık','Each Comeback: +18 heat. The keeper hits more often','Her Giriş: +18 ateş. Ocakçı daha çok kırar',{fig:(E,b,k)=>{if(k==='back')E.H(18)},flag:'bait'});
 B('merdiven',5,0,'Ladder','Merdiven','+2 heat for each gate you hold','Elindeki her kapı için +2 ateş',{end:E=>E.g&&E.H(2*E.g)});
 B('terazi',5,0,'Scales','Terazi','Each odd number played: +4 heat','Oynanan her tek sayı: +4 ateş',{move:(E,b,m)=>{if(m.v&1)E.H(4)}});
@@ -55,16 +55,16 @@ B('bakkal',5,0,'Grocer’s Scoop','Bakkal Küreği','+4 coins after each table',
 B('kese',5,0,'Purse','Kese','+3 pips for each coin you have','Her kuruşun için +3 sayı',{end:E=>{const n=Math.max(0,E.S.coins+E.c);if(n)E.P(3*n)}});
 B('kedi',4,0,'Sleeping Cat','Uyuyan Kedi','Sells for 3 more after each table. +3 heat','Her masada satışı 3 artar. +3 ateş',{end:E=>E.H(3),won:(S,b)=>{b.sell=(b.sell||0)+3;return 0}});
 B('davul',5,0,'Drum','Davul','+6 heat for each roll already played at this table','Bu masada oynanan her atış için +6 ateş',{end:E=>{if(E.T.turn>1)E.H(6*(E.T.turn-1))}});
-B('saat',5,0,'Pocket Watch','Köstekli Saat','Last roll: +24 heat','Son atış: +24 ateş',{end:E=>{if(!E.T.rolls)E.H(24)}});
+B('saat',5,0,'Pocket Watch','Köstekli Saat','Last roll: +45 heat','Son atış: +45 ateş',{end:E=>{if(!E.T.rolls)E.H(45)}});
 B('yelpaze',5,0,'Fan','Yelpaze','+4 heat for each re-roll left','Kalan her tekrar için +4 ateş',{end:E=>{if(E.T.rer)E.H(4*E.T.rer)}});
-B('sapka',5,0,'Empty Hat','Boş Şapka','No re-roll left: +16 heat','Tekrar kalmadıysa +16 ateş',{end:E=>{if(!E.T.rer)E.H(16)}});
+B('sapka',5,0,'Empty Hat','Boş Şapka','No re-roll left: +24 heat','Tekrar kalmadıysa +24 ateş',{end:E=>{if(!E.T.rer)E.H(24)}});
 B('ip',5,0,'Clothes Line','Çamaşır İpi','Bridge, Wall, Great Wall: +12 heat','Köprü, Duvar, Sur: +12 ateş',onf(['bridge','wall','prime'],E=>E.H(12)));
 B('soba',4,0,'Stove','Soba','+10 pips for each checker in your home','Evindeki her pul için +10 sayı',{end:E=>{const n=E.T.pos.filter(p=>p>0&&p<7).length;if(n)E.P(10*n)}});
 B('serce',4,0,'Sparrow','Serçe','Each move that ends in your home: +28 pips','Evinde biten her hamle: +28 sayı',{move:(E,b,m)=>{if(m.to>0&&m.to<7)E.P(28)}});
 B('bisiklet',4,0,'Bicycle','Bisiklet','Each move: +18 pips','Her hamle: +18 sayı',{move:E=>E.P(18)});
-B('mum',5,0,'Candle','Mum','+24 heat, 2 less after each turn','+24 ateş, her elden sonra 2 azalır',{init:24,end:(E,b)=>E.H(b.n),after:(S,b)=>(b.n-=2)<=0,now:b=>'+'+b.n+t(' heat',' ateş')});
-B('lokum',5,0,'Turkish Delight','Lokum','+160 pips, 10 less after each turn','+160 sayı, her elden sonra 10 azalır',{init:160,end:(E,b)=>E.P(b.n),after:(S,b)=>(b.n-=10)<=0,now:b=>'+'+b.n+t(' pips',' sayı')});
-B('fare',5,0,'Mouse','Fare','Each Hit: +2 coins','Her Kırma: +2 kuruş',onf(['hit'],E=>E.C(2)));
+B('mum',5,0,'Candle','Mum','+20 heat, 2 less after each turn','+20 ateş, her elden sonra 2 azalır',{init:20,end:(E,b)=>E.H(b.n),after:(S,b)=>(b.n-=2)<=0,now:b=>'+'+b.n+t(' heat',' ateş')});
+B('lokum',5,0,'Turkish Delight','Lokum','+130 pips, 10 less after each turn','+130 sayı, her elden sonra 10 azalır',{init:130,end:(E,b)=>E.P(b.n),after:(S,b)=>(b.n-=10)<=0,now:b=>'+'+b.n+t(' pips',' sayı')});
+B('fare',5,0,'Mouse','Fare','Each Hit: +3 coins','Her Kırma: +3 kuruş',onf(['hit'],E=>E.C(3)));
 B('kuyu',5,0,'Well','Kuyu','+8 heat for each keeper checker on the bar','Kırıkta bekleyen her ocakçı pulu: +8 ateş',{end:E=>{if(E.T.kbar)E.H(8*E.T.kbar)}});
 B('radyo',5,0,'Radio','Radyo','+3 heat for each matchbox you own','Her kibrit kutusu için +3 ateş',{end:E=>E.H(3*E.boxes.length)});
 B('corap',5,0,'Odd Sock','Tek Çorap','+8 heat for each empty box space','Her boş kutu yeri için +8 ateş',{end:E=>{const n=Math.max(0,slots(E.S)-E.boxes.length);if(n)E.H(8*n)}});
@@ -76,7 +76,7 @@ B('yama',5,0,'Patch','Yama','Each plain checker that moves: +4 heat','Yürüyen 
 B('tilki',4,0,'Fox','Tilki','+1 re-roll at every table. +2 heat','Her masada +1 tekrar. +2 ateş',{mod:{rer:1},end:E=>E.H(2)});
 B('zarf',4,0,'Envelope','Zarf','1 in 2 after a table: a coffee cup','Masadan sonra 2’de 1: bir kahve fincanı',{won:(S,b)=>{if(chance(S,.5))gain(S,{t:'cup',k:rndCup(S)});return 0}});
 B('kaplumbaga',5,0,'Tortoise','Kaplumbağa','Two moves or fewer: +50 pips, +6 heat','İki ya da daha az hamle: +50 sayı, +6 ateş',{end:E=>{if(E.n<3){E.P(50);E.H(6)}}});
-B('incir',5,0,'Fig Tree','İncir Ağacı','+6 heat for each stack of four or more','Dört ve üstü her yığın için +6 ateş',{end:E=>{const n=E.T.own.filter((c,i)=>i>0&&i<25&&c>3).length;if(n)E.H(6*n)}});
+B('incir',5,0,'Fig Tree','İncir Ağacı','+9 heat for each stack of four or more','Dört ve üstü her yığın için +9 ateş',{end:E=>{const n=E.T.own.filter((c,i)=>i>0&&i<25&&c>3).length;if(n)E.H(9*n)}});
 B('gazete',5,0,'Newspaper','Gazete','+2 heat for each table won in this run','Bu oyunda alınan her masa için +2 ateş',{end:E=>{if(E.S.st.won)E.H(2*E.S.st.won)},now:(b,S)=>'+'+2*(S.st.won||0)+t(' heat',' ateş')});
 B('dugme',5,0,'Button Box','Düğme Kutusu','+3 heat for each different figure in the turn','Eldeki her farklı şekil için +3 ateş',{end:E=>{const n=Object.keys(E.figs).length;if(n)E.H(3*n)}});
 B('supurge',4,0,'Broom','Süpürge','Tidy: +90 pips','Derli Toplu: +90 sayı',onf(['tidy'],E=>E.P(90)));
@@ -86,7 +86,7 @@ B('minder',4,0,'Cushion','Minder','Unplayed dice: +25 pips each','Oynanmayan her
 B('kizil',7,1,'Red Flame','Kızıl Alev','If you hit in the turn: ×2 heat','Elde kırma varsa: ×2 ateş',{end:E=>{if(E.hits)E.X(2)}});
 B('kemer',7,1,'Stone Arch','Taş Kemer','If you made a gate: ×1.6 heat','Elde kapı aldıysan: ×1.6 ateş',{end:E=>{if(E.gates)E.X(1.6)}});
 B('ikizler',7,1,'Twins','İkizler','Doubles: ×2 heat','Çift: ×2 ateş',{end:E=>{if(E.figs.twice)E.X(2)}});
-B('mendil',7,1,'Handkerchief','Mendil','No lone checker left: ×1.75 heat','Açık pul kalmazsa: ×1.75 ateş',{end:E=>{if(!E.bl)E.X(1.75)}});
+B('mendil',7,1,'Handkerchief','Mendil','No lone checker left: ×2 heat','Açık pul kalmazsa: ×2 ateş',{end:E=>{if(!E.bl)E.X(2)}});
 B('ayna',7,1,'Hand Mirror','El Aynası','The first move counts twice more','İlk hamle iki kez daha sayılır',{again:(E,b,m,j)=>j===0?2:0});
 B('yanki',7,1,'Echo','Yankı','The last move counts twice more','Son hamle iki kez daha sayılır',{again:(E,b,m,j)=>j===E.n-1?2:0});
 B('karinca',7,1,'Ant','Karınca','1, 2 and 3 count once more','1, 2 ve 3 bir kez daha sayılır',{again:(E,b,m)=>m.v<4?1:0});
@@ -102,10 +102,10 @@ B('kafes',7,1,'Bird Cage','Kuş Kafesi','×1.4 heat for each keeper checker on t
 B('ekmek',7,1,'Bread','Ekmek','+1 roll at every table','Her masada +1 atış',{mod:{roll:1}});
 B('kalkan',6,1,'Shield','Kalkan','The keeper cannot hit you in your home. +6 heat','Ocakçı evindeki pulunu kıramaz. +6 ateş',{flag:'homesafe',end:E=>E.H(6)});
 B('sunger',6,1,'Sponge','Sünger','Each time you are hit: +3 coins and +4 heat for good','Her kırılışında +3 kuruş ve kalıcı +4 ateş',{init:4,hurt:(S,b)=>{S.coins+=3;b.n+=4},end:(E,b)=>E.H(b.n),now:b=>'+'+b.n+t(' heat',' ateş')});
-B('hazine',7,1,'Coin Jar','Para Kavanozu','+3 heat for every 5 coins','Her 5 kuruş için +3 ateş',{end:E=>{const n=Math.floor(Math.max(0,E.S.coins+E.c)/5);if(n)E.H(3*n)},now:(b,S)=>'+'+3*Math.floor(Math.max(0,S.coins)/5)+t(' heat',' ateş')});
-B('raf',6,1,'Shelf','Duvar Rafı','+1 pocket. +8 heat for each cup or trick you hold','+1 cep. Taşıdığın her fincan ve hile: +8 ateş',{mod:{tray:1},end:E=>{if(E.S.items.length)E.H(8*E.S.items.length)}});
+B('hazine',7,1,'Coin Jar','Para Kavanozu','+4 heat for every 5 coins','Her 5 kuruş için +4 ateş',{end:E=>{const n=Math.floor(Math.max(0,E.S.coins+E.c)/5);if(n)E.H(4*n)},now:(b,S)=>'+'+4*Math.floor(Math.max(0,S.coins)/5)+t(' heat',' ateş')});
+B('raf',6,1,'Shelf','Duvar Rafı','+1 pocket. +12 heat for each cup or trick you hold','+1 cep. Taşıdığın her fincan ve hile: +12 ateş',{mod:{tray:1},end:E=>{if(E.S.items.length)E.H(12*E.S.items.length)}});
 B('eskici',7,1,'Junk Cart','Eskici Arabası','Gains ×0.2 heat with each thing sold','Satılan her şeyde ×0.2 ateş kazanır',{init:1.2,sold:(S,b)=>{b.n=r2(b.n+.2)},end:(E,b)=>E.X(b.n),now:b=>'×'+num(b.n)});
-B('kumsaati',7,1,'Hourglass','Kum Saati','Last roll: ×3 heat','Son atış: ×3 ateş',{end:E=>{if(!E.T.rolls)E.X(3)}});
+B('kumsaati',7,1,'Hourglass','Kum Saati','Last roll: ×4 heat','Son atış: ×4 ateş',{end:E=>{if(!E.T.rolls)E.X(4)}});
 B('gunes',7,1,'Sunrise','Gündoğumu','First roll of a table: ×2.5 heat','Masanın ilk atışı: ×2.5 ateş',{end:E=>{if(E.T.turn===1)E.X(2.5)}});
 B('camci',6,1,'Glazier','Camcı','Glass never breaks. Each glass thing you own: +5 heat','Cam hiç kırılmaz. Her cam eşyan: +5 ateş',{flag:'noglass',end:E=>{const n=E.S.men.filter(m=>m.m==='glass').length+E.S.dice.filter(d=>d.k==='glass').length;E.H(4+5*n)}});
 B('yonca',6,1,'Clover','Yonca','All chances are doubled. +5 heat','Bütün şanslar iki katı. +5 ateş',{flag:'luck',end:E=>E.H(5)});
@@ -115,7 +115,7 @@ B('kilic',7,1,'Wooden Sword','Tahta Kılıç','At the keeper’s own table: ×2.
 B('kapici',5,1,'Doorman','Kapıcı','Sell it to silence the keeper’s rule. +4 heat','Sat, ocakçının kuralı sussun. +4 ateş',{end:E=>E.H(4),gone:S=>{if(S.T&&S.T.boss)S.T.mute=1}});
 B('isporta',6,1,'Tray Seller','İşporta','The first two refreshes of every shop are free. +4 heat','Her tezgâhta ilk iki yenileme bedava. +4 ateş',{mod:{free:2},end:E=>E.H(4)});
 B('veresiye',6,1,'Tab Book','Veresiye Defteri','You may owe up to 20 coins. +7 heat','20 kuruşa kadar borçlanabilirsin. +7 ateş',{mod:{debt:20},end:E=>E.H(7)});
-B('hasatci',7,1,'Sickle','Orak','+6 heat for each checker already borne off','Toplanmış her pul için +6 ateş',{end:E=>{const n=E.T.own[0];if(n)E.H(6*n)}});
+B('hasatci',7,1,'Sickle','Orak','+10 heat for each checker already borne off','Toplanmış her pul için +10 ateş',{end:E=>{const n=E.T.own[0];if(n)E.H(10*n)}});
 B('basamak',7,1,'Staircase','Basamak','Three dice in a row, like 3 4 5: ×2.5 heat','Sıralı üç zar, 3 4 5 gibi: ×2.5 ateş',{end:E=>{const f=new Set(E.T.dice.map(d=>d.f));for(const v of f)if(f.has(v+1)&&f.has(v+2)){E.X(2.5);return}}});
 B('mahalle',7,1,'The Quarter','Mahalle','×1.2 heat for each common matchbox','Her sıradan kutu için ×1.2 ateş',{end:E=>{const n=E.boxes.filter(q=>!BOX[q.k].r).length;if(n)E.X(r2(1.2**n))}});
 B('zincir',7,1,'Chain','Zincir','Each turn in a row with a gate: ×0.25 heat more','Arka arkaya kapı alınan her el: ateşe ×0.25',{init:1,end:(E,b)=>{if(E.gates)E.add(b,.25);else E.set(b,1);if(b.n>1)E.X(b.n)},now:b=>'×'+num(b.n)});
@@ -138,22 +138,22 @@ B('ucayak',10,2,'Trivet','Sacayağı','You may play three dice','Üç zar oynaya
 B('tekkale',8,2,'Stilts','Tahta Bacak','A lone checker counts as a gate in rows. +5 heat','Sıralarda açık pul da kapı sayılır. +5 ateş',{flag:'solo',end:E=>E.H(5)});
 B('hoca',9,2,'Tall Hat','Uzun Külah','Every cup raises two levels','Her fincan iki kademe yükseltir',{flag:'cup2',end:E=>E.H(3)});
 B('sahin',9,2,'Falcon','Şahin','×0.4 heat more for each hit at this table','Bu masadaki her kırma için ateşe ×0.4',{end:E=>{const n=E.T.hits+E.hits;if(n)E.X(r2(1+.4*n))}});
-B('perde',9,2,'Curtain','Perde','Last roll: every move counts twice more','Son atış: her hamle iki kez daha sayılır',{again:E=>E.T.rolls?0:2});
+B('perde',9,2,'Curtain','Perde','Last roll: every move counts three times more','Son atış: her hamle üç kez daha sayılır',{again:E=>E.T.rolls?0:3});
 B('dokuzcan',8,2,'Nine Lives','Dokuz Can','Saves you once if you have a quarter of the target, then burns','Hedefin dörtte biri varsa bir kez kurtarır, sonra yanar',{flag:'save',end:E=>E.H(4)});
-B('tektas',9,2,'Solitaire','Tektaş','One move only: ×4 heat','Yalnız bir hamle: ×4 ateş',{end:E=>{if(E.n===1)E.X(4)}});
+B('tektas',9,2,'Solitaire','Tektaş','One move only: ×6 heat','Yalnız bir hamle: ×6 ateş',{end:E=>{if(E.n===1)E.X(6)}});
 B('demet',9,2,'Bouquet','Demet','×0.2 heat more for each different figure in the turn','Eldeki her farklı şekil için ateşe ×0.2',{end:E=>{const n=Object.keys(E.figs).length;if(n)E.X(r2(1+.2*n))}});
 B('demlik',9,2,'Teapot','Demlik','A tenth of the pips is added to the heat','Sayının onda biri ateşe eklenir',{end:E=>{const n=Math.floor(E.p/10);if(n)E.H(n)}});
 B('kuyumcu',9,2,'Goldsmith','Kuyumcu','×1.2 heat for each worked checker standing in a gate','Kapıda duran her işlemeli pul: ×1.2 ateş',{end:E=>{let n=0;E.T.pos.forEach((p,i)=>{if(p>0&&p<25&&E.S.men[i].m&&E.T.own[p]>1)n++});if(n)E.X(r2(1.2**n))}});
 B('hisar',9,2,'Fortress','Hisar','Bridge: ×2, Wall: ×3, Great Wall: ×5 heat','Köprü: ×2, Duvar: ×3, Sur: ×5 ateş',{end:E=>{const f=E.figs;if(f.prime)E.X(5);else if(f.wall)E.X(3);else if(f.bridge)E.X(2)}});
 B('tac',10,2,'Tin Crown','Teneke Taç','Gains ×0.5 heat for each keeper beaten','Yenilen her ocakçı için ×0.5 ateş kazanır',{init:1.5,won:(S,b)=>{if(S.table===2)b.n=r2(b.n+.5);return 0},end:(E,b)=>E.X(b.n),now:b=>'×'+num(b.n)});
 B('firtina',9,2,'Storm','Fırtına','Doubles give six moves instead of four','Çift, dört yerine altı hamle verir',{mod:{dbl:2}});
-B('sis',8,2,'Fog','Sis','After a hit the keeper waits. +8 heat','Kırdıktan sonra ocakçı bekler. +8 ateş',{flag:'fog',end:E=>E.H(8)});
+B('sis',8,2,'Fog','Sis','After a hit the keeper waits. +12 heat','Kırdıktan sonra ocakçı bekler. +12 ateş',{flag:'fog',end:E=>E.H(12)});
 B('cark',9,2,'Wheel','Çark','Every 4th turn: ×5 heat','Her 4. el: ×5 ateş',{end:E=>{if(E.S.st.turn%4===3)E.X(5)},now:(b,S)=>{const n=3-(S.st.turn||0)%4;return n?n+t(' to go',' el var'):t('Now','Şimdi')}});
 B('yangin',8,2,'House Fire','Yangın','Each table burns the box on its right and takes three times its price as heat','Her masada sağındaki kutuyu yakar, fiyatının üç katı ateş alır',{init:5,start:(S,b)=>{const i=S.boxes.indexOf(b),q=S.boxes[i+1];if(q&&!q.stick){b.n+=3*sellOf(S,q)*2;S.boxes.splice(i+1,1);note(S,'burnt',1)}},end:(E,b)=>E.H(b.n),now:b=>'+'+b.n+t(' heat',' ateş')});
 B('kasa',8,2,'Crate','Tahta Kasa','Each table begins with a new common box, if there is room','Yer varsa her masa yeni bir sıradan kutuyla başlar',{start:(S,b)=>{if(S.boxes.length<slots(S)){const k=rndBox(S,0);if(k)addBox(S,k)}},end:E=>E.H(6)});
 B('uyku',9,2,'Pillow','Yastık','Each die left unplayed: ×1.5 heat','Oynanmayan her zar: ×1.5 ateş',{end:E=>{E.T.dice.forEach(d=>{if(!d.u)E.X(1.5)})}});
 B('pervane',9,2,'Moth','Pervane','If heat passes 40: ×2','Ateş 40’ı geçerse: ×2',{end:E=>{if(E.h>40)E.X(2)}});
-B('sesbes',9,2,'High Collar','Kolalı Yaka','Each 6 played: ×1.4 heat','Oynanan her 6: ×1.4 ateş',{move:(E,b,m)=>{if(m.v===6)E.X(1.4)}});
+B('sesbes',9,2,'High Collar','Kolalı Yaka','Each 6 played: ×1.75 heat','Oynanan her 6: ×1.75 ateş',{move:(E,b,m)=>{if(m.v===6)E.X(1.75)}});
 B('pire',9,2,'Flea','Pire','Each 1 played: ×1.75 heat','Oynanan her 1: ×1.75 ateş',{move:(E,b,m)=>{if(m.v===1)E.X(1.75)}});
 B('koc',9,2,'Ram','Koç','You may hit the keeper’s gates of two. Hit: +4 heat','Ocakçının iki pullu kapıları kırılabilir. Kırma: +4 ateş',{flag:'ram',fig:(E,b,k)=>{if(k==='hit')E.H(4)}});
 // legends
@@ -309,7 +309,7 @@ const BOARD={},BOARDS=[];const A_=(k,n,tr,d,dt,o={})=>{BOARD[k]={k,n:t(n,tr),d:t
 A_('ceviz','Walnut','Ceviz','+1 re-roll at every table','Her masada +1 tekrar',{base:{rer:1},c:['7a4a26','c98a4a','4a2410','e8c48a']});
 A_('zeytin','Olive Wood','Zeytin','+1 roll at every table','Her masada +1 atış',{base:{roll:1},c:['7c6a34','c8b060','3e4a22','eadc9c']});
 A_('gul','Rosewood','Gülağacı','Begins with 12 more coins','12 kuruş fazlasıyla başlar',{coins:12,c:['7a2e34','c86a5a','3e1220','f0b89a']});
-A_('sedef','Mother-of-pearl','Sedef Kakma','No interest. Each roll left: 2 coins, each re-roll left: 1','Faiz yok. Kalan her atış 2, her tekrar 1 kuruş',{flag:'pearl',c:['2e5a62','8ac8c0','16303c','f0f4e8']});
+A_('sedef','Mother-of-pearl','Sedef Kakma','No interest. Every two re-rolls left: 1 coin','Faiz yok. Kalan her iki tekrar 1 kuruş',{flag:'pearl',c:['2e5a62','8ac8c0','16303c','f0f4e8']});
 A_('abanoz','Ebony','Abanoz','+1 space for matchboxes, one roll fewer','Kutular için +1 yer, bir atış eksik',{base:{slot:1,roll:-1},c:['34303e','6a6478','15121c','c8b8a8']});
 A_('sandikli','Traveller’s','Yolcu Tavlası','Four dice in every throw, one matchbox space fewer','Her atışta dört zar, kutular için bir yer eksik',{dice:['plain','plain','plain','plain'],base:{slot:-1},c:['8a5a2a','e0a850','2e4a6a','f4dca0']});
 A_('carsi','Bazaar','Çarşı İşi','Begins with Second Tray and Quick Hands','İkinci Tepsi ve Eli Çabuk ile başlar',{rights:['shelf','fresh'],c:['8a3a5a','e88aa0','3a2050','f8d0a0']});
@@ -319,7 +319,7 @@ A_('kavga','Quarrel Board','Kavga Tavlası','Lone checkers everywhere. Hit begin
 A_('cocuk','Little Board','Çocuk Tavlası','Ten checkers a side. +1 matchbox space','On pulla oynanır. Kutular için +1 yer',{men:10,base:{slot:1},c:['3a6a9a','8ac0e8','1a2e5a','f8e8a8']});
 A_('nakis','Painted Board','Nakışlı','Five checkers begin worked','Beş pul işlemeli başlar',{works:5,c:['4a4a8a','9a90d8','201a4a','f0d8f0']});
 A_('catlak','Cracked Board','Çatlak Tavla','Begins with three random special dice','Üç rastgele özel zarla başlar',{rdice:3,c:['6a5a4a','a89880','34281e','dccbb0']});
-A_('terazili','Balance Board','Dengeli','Pips and heat are evened out. Targets are higher','Sayı ile ateş eşitlenir. Hedefler yüksek',{flag:'even',tx:1.7,c:['5a6a2a','c8d060','8a3a5a','f8f0c0']});
+A_('terazili','Balance Board','Dengeli','Pips and heat are evened out. Targets are higher','Sayı ile ateş eşitlenir. Hedefler yüksek',{flag:'even',tx:1.35,c:['5a6a2a','c8d060','8a3a5a','f8f0c0']});
 A_('gece','Night Board','Gece Tavlası','Begins with a dark trick. Dark tricks come to the shop','Bir kara hileyle başlar. Tezgâha kara hileler gelir',{flag:'darkshop',darks:1,c:['1e1a3e','5a4a9a','0c0a1e','c0b0f0']});
 // ---------- teas: how hard the run is. Each one keeps what the one before it brought
 const TEAS=[['Pasha’s Tea','Paşa Çayı','As it is','Olduğu gibi'],['Weak','Açık','The first table of a night pays nothing','Gecenin ilk masası para vermez'],['Brewed','Demli','Targets climb faster','Hedefler daha hızlı büyür'],['Bitter','Acı','Some boxes are glued: they cannot be sold','Bazı kutular yapışık: satılamaz'],
@@ -340,10 +340,10 @@ F_('rer','Warm Hands','Isınmış Eller','+3 re-rolls at the next table','Sonrak
 const DARE={},DARES=[];const C_=(k,n,tr,d,dt,o)=>{DARE[k]={k,n:t(n,tr),d:t(d,dt),...o};DARES.push(k)};
 C_('omelette','Broken Panes','Kırık Camlar','Every checker is glass','Bütün pullar cam',{mats:'glass',board:'ceviz'});
 C_('alone','One Match','Tek Kibrit','Only one matchbox space, begins with a rare box','Tek kutu yeri, nadir bir kutuyla başlar',{base:{slot:-4,rer:1,roll:1},rare:1});
-C_('low','Short Legs','Kısa Bacak','Only light dice','Yalnız hafif zarlar',{dice:['low','low','low'],boxes:['karinca']});
+C_('low','Short Legs','Kısa Bacak','Only light dice','Yalnız hafif zarlar',{dice:['low','low','low'],tx:1.4});
 C_('blind','Under the Cup','Fincanın Altında','The keeper never shows his die','Ocakçı zarını hiç göstermez',{flag:'alldark',base:{rer:1}});
 C_('poor','Empty Purse','Delik Kese','No interest, no coins for rolls left','Faiz yok, kalan atış para etmez',{flag:'nopay',boxes:['fare']});
-C_('burning','Fire Sale','Yangından Mal','Boxes burn out after three tables','Kutular üç masada söner',{flag:'alldamp',coins:10});
+C_('burning','Fire Sale','Yangından Mal','Boxes burn out after five tables','Kutular beş masada söner',{flag:'alldamp',coins:20});
 C_('back','The Wrong Way','Ters Yol','One die always walks backwards','Bir zar hep geri yürütür',{dice:['plain','plain','back'],boxes:['tekkale']});
 C_('norer','First Throw','İlk Atış','No re-rolls, ever','Hiç tekrar yok',{base:{rer:-9,roll:1}});
 C_('bar','Out in the Rain','Yağmurda Kalan','Three of your checkers begin every table on the bar','Her masaya üç kırık pulla başlanır',{flag:'barstart',boxes:['balik']});

@@ -27,7 +27,7 @@ const right=(S,k)=>S.rights.includes(k);
 const bossIs=(S,k)=>!!(S.T&&S.T.boss===k&&!S.T.mute&&!hasFlag(S,'norule'));
 const bestFig=S=>{let b='gate',n=-1;for(const f of FIGS)if(f.k!=='step'&&(S.fc[f.k]||0)>n){n=S.fc[f.k]||0;b=f.k}return b};
 // ---------- the target of a table
-const BASE=[[300,900,2400,6500,16000,36000,75000,150000],[300,1100,3200,9500,25000,62000,140000,300000],[300,1300,4300,14000,42000,120000,300000,700000]];
+const BASE=[[1000,4000,10000,20000,37000,66000,120000,220000],[1000,4200,11200,23500,45000,82000,152000,285000],[1000,4400,12200,26500,53000,100000,190000,360000]];
 function baseOf(S,night){const l=BASE[S.tea>=5?2:S.tea>=2?1:0];if(night<9)return l[Math.max(0,night-1)];let v=l[7],g=2.2;for(let i=9;i<=night;i++){v*=g;g*=1.18}return v}
 const nice=v=>{if(v<1000)return Math.round(v/10)*10;const p=10**(Math.floor(Math.log10(v))-2);return Math.round(v/p)*p};
 function target(S,table,boss){const x=table===0?1:table===1?1.5:KEEP[boss].x*(right(S,'word2')?.9:1);return nice(baseOf(S,S.night)*x*(bd(S).tx||1)*(dare(S)&&dare(S).tx||1))}
@@ -35,7 +35,7 @@ function target(S,table,boss){const x=table===0?1:table===1?1.5:KEEP[boss].x*(ri
 function newRun(o={}){
   const b=BOARD[o.board||'ceviz'],d=o.dare?DARE[o.dare]:null;
   const S={v:1,seed:o.seed||newSeed(),board:d&&d.board||o.board||'ceviz',tea:o.tea||0,dare:o.dare||null,daily:o.daily||null,rc:{},nid:1,night:1,table:0,phase:'pick',coins:4+(b.coins||0)+(d&&d.coins||0),
-    base:{roll:5,rer:3,slot:5,tray:2},dice:[],men:[],boxes:[],items:[],rights:[],lv:{},fc:{},st:{},next:{},keep:null,past:[],T:null,shop:null,pack:null,won:0,free:0,best:0,log:[]};
+    base:{roll:4,rer:3,slot:5,tray:2},dice:[],men:[],boxes:[],items:[],rights:[],lv:{},fc:{},st:{},next:{},keep:null,past:[],T:null,shop:null,pack:null,won:0,free:0,best:0,log:[]};
   for(const q of[b.base,d&&d.base])if(q)for(const k in q)S.base[k]+=q[k];S.base.slot=Math.max(0,S.base.slot);S.base.rer=Math.max(0,S.base.rer);if(S.tea>=4)S.base.rer=Math.max(0,S.base.rer-1);
   for(const f of FIGS)S.lv[f.k]=1+(d&&d.lvall||0);if(b.lv)Object.assign(S.lv,b.lv);
   for(const k of(d&&d.dice)||b.dice||['plain','plain','plain'])S.dice.push({k,id:S.nid++});
@@ -60,7 +60,7 @@ const rndDark=S=>rnd(S,'dark')<.06?'soul':pickOf(S,'dark',DARK.filter(k=>k!=='so
 const rndDie=S=>{const x=rnd(S,'die'),r=x<.5?0:x<.88?1:2;return pickOf(S,'die',DICE.filter(k=>k!=='plain'&&DIE[k].r===r&&open_('die',k)))};
 const rndMan=S=>{const m={m:rnd(S,'man')<.85?pickOf(S,'man',MANS):null,e:null,s:null};const x=rnd(S,'man');if(x<.05)m.e='opal';else if(x<.12)m.e='hot';else if(x<.2)m.e='gilt';else if(x<.25)m.e='night';if(!m.m||rnd(S,'man')<.25)m.s=pickOf(S,'man',SEALS);return m};
 function addBox(S,k,force){const b={k,id:S.nid++,ed:null};const d=BOX[k];if(d.init!==undefined)b.n=d.init;
-  if(!force){b.ed=rndEd(S);const x=rnd(S,'stick');if(S.tea>=3&&x<.2)b.stick=1;else if(S.tea>=6&&x<.4&&!d.init)b.damp=5;else if(S.tea>=7&&x<.6)b.rent=1}if(flagD(S,'alldamp'))b.damp=3;
+  if(!force){b.ed=rndEd(S);const x=rnd(S,'stick');if(S.tea>=3&&x<.2)b.stick=1;else if(S.tea>=6&&x<.4&&!d.init)b.damp=5;else if(S.tea>=7&&x<.6)b.rent=1}if(flagD(S,'alldamp'))b.damp=5;
   S.boxes.push(b);note(S,'boxgot',1);seen(S,'box',k);return b}
 let onSeen=null;const seen=(S,t_,k)=>{if(onSeen)onSeen(t_,k)};
 /** Puts a cup or trick in a pocket, if there is one free. */
@@ -185,7 +185,7 @@ function commit(S){const T=S.T;if(mustPlay(S))return null;const E=evaluate(S,fal
 function hurt(S,i){const T=S.T;T.hurt++;note(S,'hurt',1);if(bossIs(S,'fine'))S.coins=Math.max(debt(S),S.coins-4);if(S.men[i].s==='violet'&&!bossIs(S,'plain'))gain(S,{t:'trick',k:rndTrick(S)});for(const b of S.boxes)hook(S,b,'hurt',i)}
 function endTable(S,R){const T=S.T,pay=[],pearl=flagD(S,'pearl'),nopay=flagD(S,'nopay'),dry=bossIs(S,'coin');
   if(S.tea>=1&&S.table===0)pay.push(['table',0]);else pay.push(['table',[3,4,5][S.table]]);
-  if(!nopay&&T.rolls)pay.push(['rolls',T.rolls*(pearl?2:1),T.rolls]);if(pearl&&T.rer)pay.push(['rer',T.rer,T.rer]);
+  if(!nopay&&T.rolls)pay.push(['rolls',T.rolls,T.rolls]);if(pearl&&T.rer>1)pay.push(['rer',T.rer>>1,T.rer]);
   const cap=5+mods(S,'int');if(!nopay&&!pearl){const n=Math.min(cap,Math.floor(Math.max(0,S.coins)/5));if(n)pay.push(['int',n])}
   for(const b of S.boxes.slice()){const n=hook(S,b,'won');if(n)pay.push(['box',n,b.k])}
   let g=0;if(!bossIs(S,'plain'))T.pos.forEach((p,i)=>{const q=S.men[i],gt=p>0&&p<25&&T.own[p]>1;if(q.m==='gold'&&gt)g+=2;if(q.s==='blue'&&p>0&&p<7)gain(S,{t:'cup',k:bestFig(S)})});if(g)pay.push(['gold',g]);
