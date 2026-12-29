@@ -49,7 +49,7 @@ const dot=(x,y,c,s=1)=>{g.fillStyle=c;g.fillRect(OX+Math.round(x)*K,OY+Math.roun
 const css=c=>'#'+(c&0xffffff).toString(16).padStart(6,'0');
 function init(c){cv=c;g=cv.getContext('2d');resize()}
 /** [b] the free part of the page (css pixels) where the board goes. */
-function resize(b){if(b)box=b;dpr=Math.min(4,window.devicePixelRatio||1);const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}W=w;H=h;const q=box||{x:0,y:0,w:innerWidth,h:innerHeight};const fw=q.w*dpr/356,fh=q.h*dpr/(HH*16+62);K=Math.max(1,Math.floor(Math.min(fw,fh)+.04));if(K<2&&dpr>1&&Math.min(fw,fh)>1.5)K=1.5;OX=Math.round((q.x+q.w/2)*dpr);OY=Math.round((q.y+q.h/2)*dpr-(HH*8-4)*K);g.imageSmoothingEnabled=false;fogK='';dirty=true}
+function resize(b){if(b)box=b;dpr=Math.min(4,window.devicePixelRatio||1);const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}W=w;H=h;const q=box||{x:0,y:0,w:innerWidth,h:innerHeight};const fw=q.w*dpr/356,fh=q.h*dpr/(HH*16+62);K=Math.max(1,Math.floor(Math.min(fw,fh)+.04));if(K<2&&Math.min(fw,fh)>1.5)K=1.5;OX=Math.round((q.x+q.w/2)*dpr);OY=Math.round((q.y+q.h/2)*dpr-(HH*8-4)*K);g.imageSmoothingEnabled=false;fogK='';dirty=true}
 /** Which square is under a finger; [list]: only these, the nearest one within reach. */
 function pick(px,py,list){const x=(px*dpr-OX)/K,y=(py*dpr-OY)/K;const a=x/HW,b=y/HH,u=Math.floor((a+b)/2),v=Math.floor((b-a)/2),c=C(u,v);if(!list)return c;if(list.includes(c))return c;let best=-1,bd=30;for(const q of list){const[p,w]=pos(q),d=Math.hypot(p-x,(w-y)*1.25);if(d<bd){bd=d;best=q}}return best}
 const where=c=>{const[x,y]=pos(c);return{x:(OX+(x-HW)*K)/dpr,y:(OY+(y-HH)*K)/dpr,w:2*HW*K/dpr,h:2*HH*K/dpr}};
