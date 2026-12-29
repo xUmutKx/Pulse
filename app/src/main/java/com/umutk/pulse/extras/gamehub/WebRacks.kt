@@ -39,15 +39,15 @@ internal object WebRacks {
     private fun ids(s: String) = s.trim().split(' ').toSet()
     /** The arcade pack's games by kind (their folders); one that is not named here is an arcade game. */
     private val WEB: Map<Int, Set<String>> = mapOf(
-        TABLE to ids("gamenight dicebag"),
-        ACTION to ids("alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
-        PUZZLE to ids("dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
+        TABLE to ids("mumpayi gamenight dicebag"),
+        ACTION to ids("erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
+        PUZZLE to ids("dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
         SPORT to ids("backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
-        STRATEGY to ids("castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
-        ADVENTURE to ids("blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
+        STRATEGY to ids("karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
+        ADVENTURE to ids("koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
         WORDS to ids("tricktype mathtricks stitchandscript"),
         KIDS to ids("barncount critterpuzzles glowtrace minipainters paintgarage pizzashop popquiz unicornmeadow"),
-        CALM to ids("aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
+        CALM to ids("lufer sogutlu aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
     private val WEB_OF: Map<String, Int> = WEB.flatMap { (k, l) -> l.map { it to k } }.toMap()
     /** The built-in games that carry no kind of their own. */
     private val BUILT: Map<String, Int> = mapOf(
