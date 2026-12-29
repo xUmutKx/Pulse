@@ -17,6 +17,15 @@ internal object StreetCorners {
                     val lo = if (ra.rank < rb.rank) 0 else if (rb.rank < ra.rank) 1 else -1; if (lo >= 0 && t.r[lo].cars) { val d = t.l[lo]; val o = t.r[lo].w / 2 + .8f; val far = t.r[1 - lo].w / 2 + 3.2f; val vx = -d[0]; val vy = -d[1]; val qx = t.x + d[0] * far + vy * o; val qy = t.y + d[1] * far - vx * o; if (free(qx, qy) && !onRoad(qx, qy, t.r[lo], .2f) && place(qx, qy, .3f)) StreetSigns(solid(qx, qy), walls, qx, qy, vx, vy).post(if (t.r[1 - lo].rank >= 3) 0 else 1) } } }
     }
 
+    /** One road in seven is dug up somewhere: on the pavement beside the kerb, where there is room for it. */
+    fun digs(roads: List<SRoad>, signs: MutableList<SSign>, walls: SWalls, most: Int, close: (Float, Float, Float) -> Boolean, free: (Float, Float) -> Boolean, onRoad: (Float, Float, SRoad?, Float) -> Boolean, place: (Float, Float, Float, Float, Float, Float) -> Boolean, solid: (Float, Float) -> SMesh) {
+        var n = 0; for (r in roads) { if (n > 5) return; if (!r.cars || !r.walk || r.rank < 2 || r.p.size < 4 || StreetShapes.mix(r.id, 77) % 7 != 0) continue; var left = 14f + StreetShapes.mix(r.id, 78) % 30; var tries = 0; var done = false
+            for (i in 0 until r.p.size / 2 - 1) { if (done) break; val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < .3f) continue; val ux = dx / l; val uy = dy / l
+                while (left < l - 4f && !done && tries < 40) { val at = left; left += 5f; tries++; for (e in floatArrayOf(1f, -1f)) { if (done) continue; val o = e * (r.w / 2 + 1.25f); val x = x0 + ux * at - uy * o; val y = y0 + uy * at + ux * o; if (!close(x, y, 215f)) continue
+                    var open = true; for (a in floatArrayOf(-4.4f, -1.9f, 0f, 1.9f)) for (b in floatArrayOf(-.9f, 1.1f)) { val qx = x + ux * a - uy * b * e; val qy = y + uy * a + ux * b * e; if (!free(qx, qy) || onRoad(qx, qy, r, .1f)) open = false }
+                    if (open && place(x, y, ux, uy, 3.2f, .9f)) { done = true; n++; dug(solid(x, y), walls, signs, most, x, y, -ux * e, -uy * e, r.id and 0xffff) } } }
+                left -= l; if (left < 0f) left = 0f } } }
+
     fun dug(m: SMesh, walls: SWalls, signs: MutableList<SSign>, most: Int, x: Float, y: Float, ux: Float, uy: Float, s: Int) {
         val key = tr("ROAD WORKS", "YOL ÇALIŞMASI"); var id = signs.indexOfFirst { it.text == key }; if (id < 0 && signs.size < most) { id = signs.size; signs += SSign(key, 0xF2C21E, 0x15181C) }
         val at = id; val word: ((Float, Float, Float, Float, Float) -> Unit)? = if (at < 0) null else { a, b, nx, ny, z -> StreetWorld.sign(m, a, b, nx, ny, .70f, z, .35f, at) }
