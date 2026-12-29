@@ -25,7 +25,7 @@ object MapNavNotif {
             // the Maps window itself (one task): a tap brings it back and does not start a second Maps next to it
             val it = android.content.Intent().setClassName(c.packageName, "com.umutk.pulse.MapsActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             val open = android.app.PendingIntent.getActivity(c, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-            active = true
+            active = true; RideAlarm.follow(r)
             b.setSmallIcon(android.R.drawable.ic_menu_directions).setContentTitle(if (ride != null) RideNow.out(ride) else st.text)
                 .setContentText(nx?.let { tr("Then: ", "Sonra: ") + it.text } ?: place).setSubText(place).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             // where on the route the person is, as 0..1000 (the nearest point of the line; the start of the step when there is no fix)
@@ -80,7 +80,7 @@ object MapNavNotif {
     /** Ends the navigation on the open Maps page; set by that page. */
     @Volatile internal var onEnd: (() -> Unit)? = null
     @Volatile internal var last: Notification? = null
-    fun cancel(c: Context) { active = false; NavKeepService.stop(c); runCatching { c.getSystemService(NotificationManager::class.java).cancel(ID) } }
+    fun cancel(c: Context) { if (active) RouteKeep.over(c); active = false; RideAlarm.deaf(c); NavKeepService.stop(c); runCatching { c.getSystemService(NotificationManager::class.java).cancel(ID) } }
 }
 
 /** Keeps Maps alive with its GPS while a way is being navigated: without it the phone closed Maps soon after it went to the back. */
@@ -88,16 +88,17 @@ class NavKeepService : android.app.Service() {
     override fun onBind(i: android.content.Intent?) = null
     override fun onStartCommand(i: android.content.Intent?, flags: Int, id: Int): Int {
         if (i?.action == MapNavNotif.END) { MapNavNotif.onEnd?.invoke(); MapNavNotif.cancel(this); stopSelf(); return START_NOT_STICKY }
+        if (i?.action == RideAlarm.AWAKE) { RideAlarm.answer(this); return START_NOT_STICKY }
         val n = MapNavNotif.last
         val ok = n != null && runCatching {
             if (Build.VERSION.SDK_INT >= 29) startForeground(MapNavNotif.NOTE, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(MapNavNotif.NOTE, n)
         }.isSuccess
-        if (!ok) { running = false; stopSelf() }
+        if (!ok) { running = false; stopSelf() } else RideAlarm.listen(this)
         return START_NOT_STICKY
     }
     // Maps swiped away from the recent apps: the navigation is over
     override fun onTaskRemoved(rootIntent: android.content.Intent?) { MapNavNotif.cancel(this) }
-    override fun onDestroy() { running = false; super.onDestroy() }
+    override fun onDestroy() { running = false; RideAlarm.deaf(this); super.onDestroy() }
 
     companion object {
         @Volatile private var running = false

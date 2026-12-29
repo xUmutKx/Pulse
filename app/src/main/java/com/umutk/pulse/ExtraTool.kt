@@ -566,10 +566,14 @@ class MapsActivity : ExtraToolActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(com.umutk.pulse.extras.maps.MapNavNotif.SMALL, false)) { shrink = true; return }
+        if (intent.getBooleanExtra(com.umutk.pulse.extras.maps.RideAlarm.WAKE, false)) { wake(); return }
         if (intent.data == null && intent.action != Intent.ACTION_SEND) return
         if (intent.getBooleanExtra("autostart", false)) com.umutk.pulse.features.watch.MapWatch.autoStart = true
         setIntent(intent); recreate()
     }
+    /** The get-off alarm: the map with its card is seen on the locked phone as well, until it is answered. */
+    @Suppress("DEPRECATION")
+    private fun wake() { if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) } else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON) }
     // asked for on the navigation's notification: the small window can only be made once Maps is in front
     private var shrink = false
     override fun onResume() {

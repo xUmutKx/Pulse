@@ -63,10 +63,13 @@ object RouteWays {
     }
 
     private suspend fun plan(t: Trip, way: String, heading: Float?, key: String): Route? {
+        // no connection: the way kept from an earlier ask, with its lines, stops and times
+        if (!RouteKeep.online()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RouteKeep.find(t, way) }?.let { return it }
         val r = if (t.via.isEmpty()) MapNav.route(t.from.first, t.from.second, t.to.lat, t.to.lon, way, heading, t.leave, t.noTolls)
             else MapNav.chain(listOf(t.from) + t.via.map { it.lat to it.lon } + (t.to.lat to t.to.lon), way, heading, t.leave, t.noTolls)
         if (r != null) found = found.filterValues { System.currentTimeMillis() - it.at < 180_000L } + (key to Found(r, System.currentTimeMillis()))
-        return r
+        if (r != null && RouteKeep.online()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RouteKeep.put(t, way, r) }
+        return r ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RouteKeep.find(t, way) }
     }
 
     /** The ways not known yet, one after another (the free routing services want one ask at a time). */

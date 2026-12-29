@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.maps
 import android.content.Context
 import android.location.Location
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,16 @@ internal fun NavSoundRows(c: Context, ink: Color, muted: Boolean, mute: (Boolean
         PIcon(icon, ink, 22.dp); Text(name, color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp)); PSwitch(on, set) }
     row("voice", tr("Voice", "Ses"), !muted) { mute(!it) }
     row("vibrate", tr("Vibration", "Titreşim"), buzz) { buzz = it; NavBuzz.set(c, it); if (it) NavBuzz.go(c, 1) }
+    // the alarm before the stop to get off at: on or off, with a sound too, and how many stops before
+    var wake by remember { mutableStateOf(RideAlarm.on(c)) }; var loud by remember { mutableStateOf(RideAlarm.loud(c)) }; var early by remember { mutableStateOf(RideAlarm.ahead(c)) }
+    row("bell", tr("Get-off alarm", "İniş alarmı"), wake) { wake = it; RideAlarm.set(c, it) }
+    if (wake) {
+        row("volume", tr("Alarm sound", "Alarm sesi"), loud) { loud = it; RideAlarm.setLoud(c, it) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapGlyph("bus", ink, 22.dp); Text(tr("Stops before", "Kaç durak önce"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            for (n in 1..3) Row(Modifier.clickable { early = n; RideAlarm.setAhead(c, n) }.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) { com.umutk.pulse.PRadio(early == n) { early = n; RideAlarm.setAhead(c, n) }; Text("$n", color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp)) }
+        }
+    }
 }
 
 /** The next turn as the small window shows it: what to do as a sign, how far, and the street or the stop. Its letters keep their size whatever the phone's text size. */

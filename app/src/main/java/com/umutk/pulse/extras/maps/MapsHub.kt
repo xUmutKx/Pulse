@@ -313,7 +313,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var saveMsg by remember { mutableStateOf("") }
     fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
 
-    remember { MapOffline.roadsDir(ctx); 0 }
+    remember { MapOffline.roadsDir(ctx); RouteKeep.open(ctx); 0 }
     remember { NavVoice.load(ctx); 0 }
     var voiceLang by remember { mutableStateOf(NavVoice.picked) }; var langOpen by remember { mutableStateOf(false) }
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
@@ -861,28 +861,32 @@ private fun MapsHubBody(back: () -> Unit) {
     }
     // a way planned from about here is planned again from right here
     var wasVague by remember { mutableStateOf(false) }
-    LaunchedEffect(vague) { if (vague) wasVague = true else if (wasVague && me != null) { wasVague = false; if (route != null && startPlace == null) hold.place?.let { again -> replan = again } } }
+    // where one was when the way was asked for: it is planned from there. The dot moves on every second, and a way planned anew for each hundred metres never came
+    val from0 = remember { AskedFrom() }
+    LaunchedEffect(vague) { if (vague) wasVague = true else if (wasVague && me != null) { wasVague = false; val a = from0.at; if (askFor != null && !navigating && startPlace == null && a != null && MapNav.meters(a.first, a.second, me!!.latitude, me!!.longitude) > 250) hold.place?.let { again -> replan = again } } }
 
     fun routeTo(p: Place) {
         val sp0 = startPlace
         // the town the connection is in is no place to start from: it can be a wrong one altogether
-        val from = me?.takeUnless { it.provider == "town" }
+        val from = me?.takeUnless { it.provider == "town" } ?: lastFix(ctx)?.takeIf { android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 900_000_000_000L }
         // not known yet where the phone is: the sheet waits with its busy sign, and the route comes with the first fix
         if (sp0 == null && from == null) { askFor = p; busy = true; if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
-        busy = true
+        val waiting = busy && from0.place === p; busy = true
         // a chosen time that has gone by is now
         if (leaveAt?.let { it.timeInMillis < System.currentTimeMillis() - 60_000L } == true) leaveAt = null
         val mine = ++routeAsk[0]
         val via = stops.toList()
         scope.launch {
             val heading = if (sp0 == null && from != null && from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
-            val a = if (sp0 != null) sp0.lat to sp0.lon else from!!.latitude to from.longitude
+            val a = if (sp0 != null) sp0.lat to sp0.lon else from0.of(p, from!!.latitude to from.longitude, if (navigating) 0.0 else if (waiting) 1500.0 else 120.0)
             // a way whose time the sheet already shows is drawn at once; while driving it is always planned anew
             val r = RouteWays.route(Trip(a, via, p, leaveAt.takeIf { !navigating }, avoidTolls), profile, heading, fresh = navigating)
             // another way was chosen meanwhile, or the sheet was shut or shows another place
             if (mine != routeAsk[0]) return@launch
             busy = false
             if (!navigating && place !== p) return@launch
+            // no way found underway, or without a connection only one on foot: the way one is on stays
+            if (navigating && route != null && (r == null || profile == "transit" && r.legs.none { it.mode != "walk" } && !RouteKeep.online(ctx))) return@launch
             route = r; stepIdx = 0; spoken = 0; progress = 0
             if (r != null && profile == "car" && via.isEmpty()) RouteAlts.load(scope, a.first, a.second, p.lat, p.lon, heading, r) else RouteAlts.clear()
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
@@ -901,7 +905,7 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(replan) { replan?.let { replan = null; routeTo(it) } }
     // turned on its side with a way on the map: the way is taken in anew beside the column
     LaunchedEffect(wide) { if (wide && !navigating) { delay(350); val r = route; val m = map; if (r != null && m != null && !navigating) MapDock.fit(m, r.coords.map { LatLng(it[1], it[0]) }, 500) } }
-    fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); leaveAt = null; RouteAlts.clear() }
+    fun endRoute() { from0.place = null; routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); leaveAt = null; RouteAlts.clear() }
 
     // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
     LaunchedEffect(route) {
@@ -1096,6 +1100,17 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MapNavNotif.cancel(ctx) } }
+    // the way being followed is kept on the phone with the map along it: it goes on without a connection, and after Maps was closed under it
+    Apart {
+        LaunchedEffect(navigating, route) { val r = route; val p = place; if (navigating && r != null && p != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RouteKeep.going(ctx, r, p) } }
+        val lined = remember(navigating) { booleanArrayOf(false) }
+        LaunchedEffect(navigating, route != null) { val r = route; val src = MapSources.byId(ctx, sourceId); if (navigating && r != null && !lined[0]) { delay(4000); lined[0] = true; runCatching { MapOffline.keepWay(ctx, MapSources.styleUri(ctx, src, amoled), r, ctx.resources.displayMetrics.density) } } }
+        LaunchedEffect(Unit) { if (linkUri == null && route == null && !navigating) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RouteKeep.left(ctx) }?.let { g -> if (route == null && place == null) { profile = g.r.profile; place = g.to; delay(60); route = g.r; stepIdx = 0; spoken = 2; progress = 0; navigating = true; follow = true } } }
+        // slept past the stop: a new way from here
+        val slept = remember { intArrayOf(RideAlarm.missed) }
+        LaunchedEffect(RideAlarm.missed) { if (RideAlarm.missed != slept[0]) { slept[0] = RideAlarm.missed; lastReroute = System.currentTimeMillis(); if (navigating) place?.let { routeTo(it) } } }
+        LaunchedEffect(RideAlarm.ring == null) { if (RideAlarm.ring == null) { if (android.os.Build.VERSION.SDK_INT >= 27) pipAct?.setShowWhenLocked(false) } else navFree = false }
+    }
     // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
     Apart {
     WatchNavBridge(navigating, stepIdx, me, route, place) { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; r.steps.firstOrNull()?.let { say(it.text) } }
@@ -1626,7 +1641,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
                                 PIcon("stopwatch", if (set > 0) T.accent else ink, 20.dp) }
                             Box(Modifier.size(40.dp).clickable { endRoute() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                         }
-                        RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
+                        RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: from0.at?.takeIf { from0.place === p } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
                             avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; if (id != profile) route = null; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
                     }
                     val choices: @Composable () -> Unit = {
@@ -2110,6 +2125,7 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
         // the street opens in a window and a process of its own; where that is refused it stands over the map as before
         street?.let { at -> val away = remember(at) { com.umutk.pulse.StreetActivity.open(ctx, at) }; if (away) LaunchedEffect(at) { street = null } else MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
+        RideAlarm.Card(ctx, amoled, inPip, Modifier.align(Alignment.BottomCenter).zIndex(9f).then(if (inPip) Modifier.padding(4.dp) else Modifier.navigationBarsPadding().padding(12.dp)))
         if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false; langOpen = false }) {
             Column(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp)) {
             NavSoundRows(ctx, ink, muted) { muted = it; NavExtras.setMuted(ctx, it); if (it) tts[0]?.stop() }
@@ -2133,6 +2149,11 @@ fun go(b: android.graphics.Bitmap?) { MapShareUi.ask = MapShareUi.Ask(b, if (tal
         }
     }
 }
+
+/** Where one was when the way to [place] was asked for. */
+private class AskedFrom { var place: Place? by mutableStateOf(null); var at: Pair<Double, Double>? by mutableStateOf(null)
+    /** The start kept for the same place while one is within [near] metres of it, else [now]. */
+    fun of(p: Place, now: Pair<Double, Double>, near: Double): Pair<Double, Double> { val a = at; if (place !== p || a == null || MapNav.meters(a.first, a.second, now.first, now.second) > near) { place = p; at = now }; return at!! } }
 
 /** A part that is worked out again on its own: what it reads (where the person is, above all, new every second) does not make the whole page do so. */
 @Composable

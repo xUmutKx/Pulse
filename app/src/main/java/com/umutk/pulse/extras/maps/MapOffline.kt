@@ -47,7 +47,7 @@ object MapOffline {
         roadsDir(c)
         OfflineManager.getInstance(c).listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
-                val out = ArrayList<SavedArea>(); val all = regions?.toList() ?: emptyList()
+                val out = ArrayList<SavedArea>(); val all = regions?.filterNot { way(it) } ?: emptyList()
                 if (all.isEmpty()) { done(out); return }
                 var left = all.size
                 all.forEach { r ->
@@ -91,6 +91,27 @@ object MapOffline {
                 onRegion(r)
             }
             override fun onError(error: String) = finished(false, error)
+        })
+    }
+
+    private fun way(r: OfflineRegion) = runCatching { JSONObject(String(r.metadata)).optBoolean("way") }.getOrDefault(false)
+
+    /** The map along the way [r], kept while it is followed so that it is there without a connection; the two newest ways stay. */
+    fun keepWay(c: Context, styleUri: String, r: Route, ratio: Float) {
+        if (r.coords.size < 2 || !RouteKeep.online(c)) return
+        val top = when { r.meters < 40_000 -> 15.0; r.meters < 150_000 -> 13.0; r.meters < 600_000 -> 11.0; else -> 9.0 }
+        val every = maxOf(1, r.coords.size / 400)
+        val line = org.maplibre.geojson.LineString.fromLngLats(r.coords.filterIndexed { i, _ -> i % every == 0 || i == r.coords.lastIndex }.map { org.maplibre.geojson.Point.fromLngLat(it[0], it[1]) })
+        val m = unlimited(c)
+        m.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
+            override fun onList(regions: Array<OfflineRegion>?) {
+                regions?.filter { way(it) }?.sortedByDescending { it.id }?.drop(1)?.forEach { old -> old.setDownloadState(OfflineRegion.STATE_INACTIVE); old.delete(object : OfflineRegion.OfflineRegionDeleteCallback { override fun onDelete() {}; override fun onError(error: String) {} }) }
+                runCatching { m.createOfflineRegion(org.maplibre.android.offline.OfflineGeometryRegionDefinition(styleUri, line, 0.0, top, ratio), JSONObject().put("way", true).toString().toByteArray(), object : OfflineManager.CreateOfflineRegionCallback {
+                    override fun onCreate(offlineRegion: OfflineRegion) { offlineRegion.setDownloadState(OfflineRegion.STATE_ACTIVE) }
+                    override fun onError(error: String) {}
+                }) }
+            }
+            override fun onError(error: String) {}
         })
     }
 
