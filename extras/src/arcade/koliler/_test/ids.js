@@ -1,0 +1,3 @@
+/* some things large, by name: ids.js out.png scale id id ... (id:hook, id:wall, id:1 for a turn) */
+const m=require('./all.js')(['r3.js','things1.js','things2.js','things3.js'],'R3,T,solids');const{Sheet}=require('./png.js');const[,,out,k,...l]=process.argv;const K=+k,C=Math.min(8,l.length),cw=150,ch=170,s=new Sheet(C*cw,Math.ceil(l.length/C)*ch,0xffc4d6de);
+l.forEach((q,i)=>{const[id,f]=q.split(':'),r=+f||0,p=m.R3.draw(m.solids(m.T[id],isNaN(+f)?f||'':''),r);let kk=K;while(kk>1&&(p.h*kk>ch-6||p.w*kk>cw))kk--;s.spr(p,(i%C)*cw+cw/2-((p.w/2-p.ox)*kk|0),(i/C|0)*ch+ch-6-(p.h-p.oy)*kk,kk)});s.save(out);
