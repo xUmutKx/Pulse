@@ -7,12 +7,12 @@ DB.names=[['Nutmeg','Fındık'],['Button','Düğme'],['Thimble','Yüksük'],['Pe
 DB.traits={calis:{n:['Hard worker','Çalışkan'],d:['Works a quarter faster','Dörtte bir hızlı çalışır']},uyku:{n:['Sleepyhead','Uykucu'],d:['Tires sooner','Çabuk yorulur']},obur:{n:['Greedy','Obur'],d:['Gets hungry fast','Çabuk acıkır']},kanaat:{n:['Easily fed','Kanaatkâr'],d:['Gets hungry slowly','Geç acıkır']},inan:{n:['Devout','İnançlı'],d:['Loses faith slowly','İnancı geç azalır']},kusku:{n:['Doubter','Kuşkucu'],d:['Gains less faith','İnancı zor artar']},titiz:{n:['Tidy','Titiz'],d:['Cleans unasked, hates dirt','Kendiliğinden temizler, pislikten bıkar']},pasak:{n:['Messy','Pasaklı'],d:['Leaves twice the mess','İki kat kirletir']},korkak:{n:['Timid','Korkak'],d:['Obeys, and trembles','Söz dinler, titrer']},yufka:{n:['Soft heart','Yufka yürek'],d:['Kindness moves them twice','Şefkat iki kat işler']},kulak:{n:['Good ear','Kulağı açık'],d:['Sermons reach them twice','Vaazdan iki kat etkilenir']},hasta:{n:['Sickly','Hastalıklı'],d:['Falls ill easily','Kolay hastalanır']},demir:{n:['Iron stomach','Demir mide'],d:['Eats anything at all','Ne verilse yer']},gece:{n:['Night owl','Gececi'],d:['Works on after dark','Karanlıkta da çalışır']},dedi:{n:['Gossip','Dedikoducu'],d:['Grumbles are catching','Homurtusu bulaşır']},nese:{n:['Cheerful','Neşeli'],d:['Lifts those nearby','Yanındakini neşelendirir']}};
 /** Buildings: cost, radius, what node opens it, limit. */
 DB.bld={dosek:{n:['Felt bed','Keçe döşek'],d:['One sleeps here','Bir kişi yatar'],c:{odun:4},r:.6,g:'uyku',cap:1},
- yurt:{n:['Round tent','Topak ev'],d:['Three sleep, nobody shivers','Üç kişi yatar, kimse üşümez'],c:{odun:14,tas:6,bez:2},r:1.3,t:'yurt',g:'uyku',cap:3},
+ yurt:{n:['Round tent','Topak ev'],d:['Three sleep, nobody shivers','Üç kişi yatar, kimse üşümez'],c:{odun:14,tas:6,bez:2},li:[.5,2.4],r:1.3,t:'yurt',g:'uyku',cap:3},
  tarla:{n:['Field plot','Tarla'],d:['Food, with patience','Sabırla yiyecek'],c:{odun:3},r:.7,g:'is',max:12},
  odunluk:{n:['Wood yard','Odunluk'],d:['Someone cuts, you count','Biri keser, sen sayarsın'],c:{odun:8,tas:4},r:1,t:'odunluk',g:'is',max:2,job:'odun',w:2},
  ocak:{n:['Stone pit','Taş ocağı'],d:['Stone comes slowly','Taş ağır gelir'],c:{odun:12},r:1,t:'ocak',g:'is',max:2,job:'tas',w:2},
  hela:{n:['Outhouse','Hela'],d:['The camp smells less','Oba daha az kokar'],c:{odun:7,tas:3},r:.7,t:'hela',g:'is',max:2},
- sifa:{n:['Healing tent','Şifa çadırı'],d:['The sick recover sooner','Hastalar çabuk kalkar'],c:{odun:12,bez:2},r:1.1,t:'sifa',g:'uyku',max:1},
+ sifa:{n:['Healing tent','Şifa çadırı'],d:['The sick recover sooner','Hastalar çabuk kalkar'],c:{odun:12,bez:2},li:[.5,2.2],r:1.1,t:'sifa',g:'uyku',max:1},
  ambar:{n:['Granary','Ambar'],d:['Meals keep, thieves sulk','Yemek bozulmaz, hırsız küser'],c:{odun:18,tas:10},r:1.1,t:'ambar',g:'is',max:1},
  tezgah:{n:['Loom','Dokuma tezgâhı'],d:['Cloth, and cloaks for you','Bez ve sana pelerin'],c:{odun:14,tas:4},r:.9,t:'tezgah',g:'is',max:1,job:'bez',w:1},
  kule:{n:['Watch tower','Gözcü kulesi'],d:['Nobody robs a camp that looks back','Bakan obayı kimse soymaz'],c:{odun:20,tas:12},r:.8,t:'kule',g:'is',max:1},
@@ -20,7 +20,7 @@ DB.bld={dosek:{n:['Felt bed','Keçe döşek'],d:['One sleeps here','Bir kişi ya
  dinle:{n:['Listening stone','Dinleme taşı'],d:['Grumblers talk it out here','Homurdanan içini burada döker'],c:{tas:12},r:.8,t:'dinle',g:'soz',max:1},
  tahta:{n:['Shame board','Utanç tahtası'],d:['One hour, and nobody grumbles','Bir saat, kimse homurdanmaz'],c:{odun:10},r:.8,t:'dinle',g:'soz',max:1},
  mezar:{n:['Ram stone','Koç taşı'],d:['The gone keep their name','Gidenin adı kalır'],c:{tas:6},r:.7,t:'mezar',g:'soz',max:6},
- fener:{n:['Lamp post','Fener'],d:['Less dark, less fear','Az karanlık, az korku'],c:{odun:3,tas:1},r:.3,g:'sus',max:10},
+ fener:{n:['Lamp post','Fener'],d:['Less dark, less fear','Az karanlık, az korku'],c:{odun:3,tas:1},li:[.85,3.2,.18],r:.3,g:'sus',max:10},
  bayrak:{n:['Bunting','Bayrak dizisi'],d:['Faith falls slower','İnanç daha yavaş düşer'],c:{odun:4,bez:1},r:.5,g:'sus',max:6},
  kilim:{n:['Kilim','Kilim'],d:['A better place to sit','Oturacak yer güzelleşir'],c:{bez:2},r:.1,g:'sus',max:6,flat:1},
  heykel:{n:['Your statue','Heykelin'],d:['It watches when you are away','Sen yokken o bakar'],c:{tas:24,kemik:10},r:.8,t:'heykel',g:'sus',max:1}};

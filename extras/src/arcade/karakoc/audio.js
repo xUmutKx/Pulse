@@ -1,6 +1,6 @@
 /* Sound: everything is made here. A plucked string, a skin drum, a reed, and a bell without a tongue. */
 const SND=(()=>{
-  let A=null,out,mus,fxg,rev,on=true,mode='',step=0,next=0,noise,tm=null,inten=0;const pl={};
+  let mv=1,A=null,out,mus,fxg,rev,on=true,mode='',step=0,next=0,noise,tm=null,inten=0;const pl={};
   const HZ=n=>146.83*Math.pow(2,n/12);
   // scales in half steps over D: hicaz, huzzam-like, kurdi, nikriz
   const SC={camp:[0,2,3,5,7,9,10],night:[0,2,3,5,7,8,10],l0:[0,1,4,5,7,8,10],l1:[0,1,3,5,6,8,10],l2:[0,2,3,6,7,9,10],l3:[0,1,3,5,7,8,11],title:[0,1,4,5,7,8,10],boss:[0,1,4,5,6,8,11]};
@@ -15,7 +15,7 @@ const SND=(()=>{
    l3:[0,1,0,_,4,_,3,_,0,1,0,_,5,_,4,3,7,_,6,_,4,_,3,1,0,_,_,_,0,_,1,_],
    boss:[0,_,1,0,3,_,1,_,0,_,1,3,4,_,3,1,5,_,4,3,4,_,3,1,0,1,3,1,0,_,_,_]};
   const DR={camp:'D..t..t.D.t.t.t.',night:'D.......t.......',title:'D.......D...t...',l0:'D.t.D.tt',l1:'D..t....D.t..t..',l2:'D.tD.tD.t.',l3:'D.tDt.D.tt',boss:'D.tDD.tt'};
-  function init(){if(A)return;try{A=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}out=A.createGain();out.gain.value=on?.8:0;const c=A.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=5;out.connect(c);c.connect(A.destination);mus=A.createGain();mus.gain.value=.5;mus.connect(out);fxg=A.createGain();fxg.gain.value=.9;fxg.connect(out);
+  function init(){if(A)return;try{A=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}out=A.createGain();out.gain.value=on?.8:0;const c=A.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=5;out.connect(c);c.connect(A.destination);mus=A.createGain();mus.gain.value=mv?.5:0;mus.connect(out);fxg=A.createGain();fxg.gain.value=.9;fxg.connect(out);
     noise=A.createBuffer(1,A.sampleRate,A.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     rev=A.createConvolver();const L=A.sampleRate*1.6|0,b=A.createBuffer(2,L,A.sampleRate);for(let q=0;q<2;q++){const e=b.getChannelData(q);for(let i=0;i<L;i++)e[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2)}rev.buffer=b;const g=A.createGain();g.gain.value=.28;rev.connect(g);g.connect(out);mus.connect(rev);next=A.currentTime+.1;if(!tm)tm=setInterval(tick,60)}
   /** A plucked string, kept once made. */
@@ -44,5 +44,5 @@ const SND=(()=>{
     win(){const n=A.currentTime;[0,4,7,12].forEach((k,i)=>osc('triangle',HZ(k+12),HZ(k+12),n+i*.11,.5,.14));bell(n+.4,294,.12)},lose(){const n=A.currentTime;[7,5,1,0].forEach((k,i)=>osc('triangle',HZ(k),HZ(k),n+i*.2,.5,.16))},
     say(id){const n=A.currentTime,b=170+((id*53)%11)*24,c=3+(id%3);for(let i=0;i<c;i++){const f=b*r(.9,1.25);osc('sawtooth',f,f*r(.8,1.2),n+i*.085,.07,.05);osc('sine',f*r(3,5),f*3,n+i*.085,.06,.05)}},boss(){const n=A.currentTime;osc('sawtooth',70,48,n,.9,.2);osc('sawtooth',73,46,n,.9,.18);nz(n,.8,.18,300,.8)}};
   const last={};
-  return{init,play(n,v){if(!J())return;const w=A.currentTime;if(last[n]&&w-last[n]<.035)return;last[n]=w;try{fx[n](v)}catch(e){}},music(m,i){if(m!==mode){mode=m;step=0;if(A)next=A.currentTime+.15}inten=i||0},set(v){on=v;if(A)out.gain.setTargetAtTime(v?.8:0,A.currentTime,.03)},get on(){return on},hush(h){if(!A)return;h?A.suspend():A.resume()},get mode(){return mode}}
+  return{init,play(n,v){if(!J())return;const w=A.currentTime;if(last[n]&&w-last[n]<.035)return;last[n]=w;try{fx[n](v)}catch(e){}},music(m,i){if(m!==mode){mode=m;step=0;if(A)next=A.currentTime+.15}inten=i||0},setMusic(v){mv=v;if(A)mus.gain.setTargetAtTime(v?.5:0,A.currentTime,.05)},set(v){on=v;if(A)out.gain.setTargetAtTime(v?.8:0,A.currentTime,.03)},get on(){return on},hush(h){if(!A)return;h?A.suspend():A.resume()},get mode(){return mode}}
 })();
