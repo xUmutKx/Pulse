@@ -1,0 +1,7 @@
+/* the ground of maps in one picture: node ground.js out.png id,id,.. */
+const fs=require('fs'),path=require('path'),vm=require('vm'),zlib=require('zlib'),dir=path.join(__dirname,'..');
+const src=['px.js','maps.js','ground.js'].map(f=>fs.readFileSync(dir+'/'+f,'utf8')).join('\n').replace(/'use strict';/g,'')+'\nconst clamp=(v,a,b)=>v<a?a:v>b?b:v,hyp=Math.hypot;';
+const X=vm.runInThisContext('(function(){'+src+'\nreturn{MAP,MAPL,paintGround}})()');
+const ids=process.argv[3]?process.argv[3].split(','):X.MAPL,c=5,W=c*300,H=Math.ceil(ids.length/c)*300,raw=Buffer.alloc((W*3+1)*H);
+ids.forEach((id,n)=>{const t=Date.now(),g=X.paintGround(X.MAP[id]);if(!n)console.log('ms',Date.now()-t);for(let y=0;y<296;y++)for(let x=0;x<296;x++){const i=((y+100)*512+x+100)*4,q=((n/c|0)*300+y)*(W*3+1)+1+((n%c)*300+x)*3;raw[q]=g[i];raw[q+1]=g[i+1];raw[q+2]=g[i+2]}});
+const crcT=[...Array(256)].map((_,i)=>{let q=i;for(let k=0;k<8;k++)q=q&1?0xedb88320^q>>>1:q>>>1;return q>>>0}),crc=b=>{let q=~0;for(const x of b)q=crcT[(q^x)&255]^q>>>8;return~q>>>0},ch=(n,d)=>{const b=Buffer.concat([Buffer.from(n),d]),o=Buffer.alloc(d.length+12);o.writeUInt32BE(d.length);b.copy(o,4);o.writeUInt32BE(crc(b),d.length+8);return o};const h=Buffer.alloc(13);h.writeUInt32BE(W);h.writeUInt32BE(H,4);h[8]=8;h[9]=2;fs.writeFileSync(process.argv[2],Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),ch('IHDR',h),ch('IDAT',zlib.deflateSync(raw)),ch('IEND',Buffer.alloc(0))]));
