@@ -37,7 +37,7 @@ function openText(val,ro){closeText();const a=document.createElement('textarea')
 const placeText=(x,y,w,h)=>{if(TBOX)TBOX.style.cssText=`left:${x*Z}px;top:${y*Z}px;width:${w*Z}px;height:${h*Z}px`};
 /* ---------- small words that come and go ---------- */
 let NOTE=null;const toast=(s,ic)=>{NOTE={s:L(s),t:NOW,ic};dirty=true};
-function drawToast(){if(!NOTE)return;const k=NOW-NOTE.t;if(k>2.8){NOTE=null;return}const w=Math.min(W-16,190),ls=wrap(NOTE.s,w-(NOTE.ic?34:14)),h=Math.max(NOTE.ic?24:0,ls.length*10+9),y=Math.round(SAFE.t+6-(k<.15?(1-k/.15)*30:k>2.6?(k-2.6)*150:0)),x=(W-w)/2|0;plate(X,x,y,w,h,'#4a3121');if(NOTE.ic)X.drawImage(icon(NOTE.ic),x+6,y+(h-18)/2|0);ls.forEach((q,i)=>txt(X,q,x+(NOTE.ic?30:w/2),y+5+i*10+(NOTE.ic&&ls.length<2?3:0),'#eadfbd',{a:NOTE.ic?0:.5}));dirty=true}
+function drawToast(){if(!NOTE)return;const k=NOW-NOTE.t;if(k>2.8){NOTE=null;return}const w=Math.min(W-16,190),ls=wrap(NOTE.s,w-(NOTE.ic?34:14)),h=Math.max(NOTE.ic?24:0,ls.length*10+9),up_=PAGE.low?H-h-44-SAFE.t:0,y=Math.round(up_+SAFE.t+6-(k<.15?(1-k/.15)*30:k>2.6?(k-2.6)*150:0)),x=(W-w)/2|0;plate(X,x,y,w,h,'#4a3121');if(NOTE.ic)X.drawImage(icon(NOTE.ic),x+6,y+(h-18)/2|0);ls.forEach((q,i)=>txt(X,q,x+(NOTE.ic?30:w/2),y+5+i*10+(NOTE.ic&&ls.length<2?3:0),'#eadfbd',{a:NOTE.ic?0:.5}));dirty=true}
 /* ---------- the loop: nothing is painted when nothing moves ---------- */
 let last=0,acc=0,frameMs=0;const TICK=.0833;
 function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.1,(ms-last)/1000||0);last=ms;if(document.hidden||!PAGE)return;NOW+=dt;padTick(dt);if(PAGE.tick)PAGE.tick(dt);acc+=dt;if(acc>TICK){acc%=TICK;if(PAGE.live&&!(PAGE.still&&PAGE.still()))dirty=true}

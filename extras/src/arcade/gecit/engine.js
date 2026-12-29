@@ -36,7 +36,7 @@ function decide(S,T,act,st={}){const q=S.shift,s=storyOf(T),d=S.today,r={why:nul
 /** An answer to a question; false when there is not enough money. */
 function choose(S,opt){const c=opt.cost?opt.cost(S):0;if(c>S.money)return false;S.money-=c;applyFx(S,opt.fx);return true}
 /* ---------- the evening ---------- */
-const rentOf=S=>15+(S.f.room?4:0)+(S.day>=20?3:0),foodOf=S=>S.f.loaf?0:3*alive(S).length,heatOf=S=>(S.day<11?8:S.day<21?10:12)+(S.f.plough==='no'&&S.day>=14?3:0),medOf=S=>S.f.ilse?3:6;
+const rentOf=S=>15+2*(S.day/8|0)+(S.f.room?4:0)+(S.day>=20?3:0),foodOf=S=>S.f.loaf?0:3*alive(S).length,heatOf=S=>(S.day<11?8:S.day<21?10:12)+(S.f.plough==='no'&&S.day>=14?3:0),medOf=S=>S.f.ilse?3:6;
 const homeOf=S=>HOME.filter(h=>h.day===S.day&&(!h.if||h.if(S.f))&&(!h.who||!S.fam[h.who].gone));
 function beginHome(S){S.phase='home';S.home={asked:0,rent:rentOf(S)};S.money-=S.home.rent;S.cleanRun=S.today.wrong?0:S.cleanRun+1;return S}
 /** w={food,heat,med:{who:1}}; what cannot be paid is not bought. Returns what happened. */
