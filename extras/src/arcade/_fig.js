@@ -4,6 +4,9 @@ class Fig extends Mesh{
   P(c,x,y,z,a,b,h,k=PLAIN,n=12,rx=0,rz=0){return this.ink(c,k).push().move(x,y,z).rz(rz).rx(rx).post(a,b,h,n).pop()}
   X(c,x,y,z,a,b,d,k=PLAIN,t=1,ry=0,rz=0,rx=0){return this.ink(c,k).push().move(x,y,z).ry(ry).rz(rz).rx(rx).box(a,b,d,t).pop()}
   V(c,l,r,k=PLAIN,n=8){this.ink(c,k);for(let i=0;i<l.length-1;i++){const f=j=>Array.isArray(r)?mix(r[0],r[1],j/(l.length-1)):r;this.limb(l[i],l[i+1],f(i),f(i+1),n);if(i)this.push().move(...l[i]).ball(f(i),f(i),f(i),n,6).pop()}return this}
+  /** A turned shape: [l] its outline as [radius, height] from the foot up, [sz] how deep against its width, [wob] folds round it; [c] a colour or f(u, height, row). */
+  L(c,l,{k=PLAIN,n=24,sz=1,wob=0,wn=9,a0=0,a1=TAU,x=0,y=0,z=0}={}){this.push().move(x,y,z);const P=(i,j)=>{const a=a0+(a1-a0)*i/n,[r,h]=l[j],q=Math.max(r,.002)*(1+wob*Math.sin(a*wn)*Math.max(0,1-(h-l[0][1])/(l[l.length-1][1]-l[0][1])*1.6));return[Math.sin(a)*q,h,Math.cos(a)*q*sz]},N=(i,j)=>{const d=(a,b)=>a.map((v,q)=>v-b[q]),u=d(P(i+.4,j),P(i-.4,j)),v=j===0?d(P(i,1),P(i,0)):j===l.length-1?d(P(i,j),P(i,j-1)):d(P(i,j+1),P(i,j-1));const o=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],q=Math.hypot(...o)||1;return o.map(w=>w/q)};
+    for(let j=0;j<l.length-1;j++)for(let i=0;i<n;i++){this.ink(typeof c==='function'?c(i/n,(l[j][1]+l[j+1][1])/2,j):c,k);this.quad(P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),[N(i,j),N(i+1,j),N(i+1,j+1),N(i,j+1)])}return this.pop()}
   E(c,x,y,z,r=.12,dark=0){for(const s of[-1,1]){this.B(c,s*x,y,z,r,r*1.1,r*.6,GLOW,8,6);if(dark)this.B(dark,s*x*.96,y-.01,z+r*.5,r*.45,r*.6,r*.3,GLOSS,6,5)}return this}
   /** A person: [o] skin, top, legs, hair, tall. */
   man(o){const s=o.skin||0xe0b088,T=o.top,l=o.legs||0x3a3430;for(const a of[-1,1]){this.V(l,[[a*.34,1.5,0],[a*.38,.2,0]],[.3,.24]);this.B(o.shoe||0x2a1c14,a*.4,.14,.14,.25,.16,.4)}

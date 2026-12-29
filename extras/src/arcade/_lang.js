@@ -6,7 +6,7 @@
   const put=x=>{try{localStorage.setItem(K,x)}catch(e){}try{if(B&&B.setLang)B.setLang(x)}catch(e){}};
   if(v){put(v);const a=v==='tr'?'tr-TR':'en-GB';try{Object.defineProperty(navigator,'language',{get:()=>a,configurable:true});Object.defineProperty(navigator,'languages',{get:()=>[a],configurable:true})}catch(e){}}
   const now=v||own,tr=now==='tr';
-  const ICON='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.500h10M8 3.500v2M11 5.500c-.8 4-3.600 7-7.500 8.500M5.500 8.500c1.300 2.500 3.500 4.400 6 5.500M12.500 20.500l4.250-10 4.250 10M14 17h5.500"/></svg>';
+  const ICON='<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m9.56 7.5.06.12 5.3 13a1 1 0 0 1-1.8.87l-.05-.1-1.38-3.4H5.41l-1.5 3.42a1 1 0 0 1-1.2.55l-.11-.04a1 1 0 0 1-.56-1.2l.04-.12 5.7-13a1 1 0 0 1 1.78-.1M19 2a1 1 0 0 1 1 .88V7h1a1 1 0 0 1 1 .88V8a1 1 0 0 1-.88 1H20v7a1 1 0 0 1-.88 1H19a1 1 0 0 1-1-.88V3a1 1 0 0 1 1-1M8.66 10.57 6.28 16h4.6zM11 2h5a1 1 0 0 1 1 .88v3.09a4 4 0 0 1-4 4 1 1 0 1 1 0-2 2 2 0 0 0 2-1.85V4h-4a1 1 0 0 1-.12-2zh5z"/></svg>';
   const L=window.Lang={now,keep(x){put(x);L.now=x;L.chosen=true;document.documentElement.lang=x},chosen:!!v,icon:ICON,code:tr?'TR':'EN',
     /** The other language, at once: the page is read again with it (what was played is saved as when one leaves it). */
     set(x){if(!ok(x)||x===now&&v)return;put(x);const u=new URL(location.href);u.searchParams.delete('lang');L.busy=1;if(u.href!==location.href){history.replaceState(null,'',u.href)}location.reload()},
