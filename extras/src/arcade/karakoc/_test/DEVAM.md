@@ -1,7 +1,10 @@
 # Black Ram / Kara Koç: where the work stands
 
-Done: art2.js (third sheet), light and hits (gl, rig, run), trail.js (map, rooms, heavy blow, dark side, endless), doc.js (book, sermons), herd.js (thoughts, bonds, illness, burial, missions, looks, decorations, rites), places.js (pier, market, table, hill), options.js (settings, save out/in, gamepad), endings with a last fight.
+Done: art, light and hits, map of the night, rooms, heavy blow, other side, endless slope, Book, sermons, thoughts, bonds, illness, burial, errands, looks, decorations, rites, four near places, two last fights and endings, settings, save out and in, gamepad, guide, cover, scene. Every screen looked at in 390x844, 844x390, 1024x768.
 
-Left: look at every screen in three sizes and both languages; bot (`_test/bot.mjs`) through to both endings; balance; old save; guide steps for the new things; cover 600x420, `_art/scene.jpg` 1440x720; frame time.
+Not tried: a real phone, a real gamepad, the sound by ear.
 
-Run: `SHOTS=/tmp/kk node _test/ui.mjs 390 844 name en-US [screens]`.
+Tests (pictures go to SHOTS):
+- `SIDE=k|f SKILL=.6 LAZY=.3 DAYS=60 node _test/bot.mjs` plays the whole tale by itself
+- `node _test/test.mjs` old save, reopen, export, import, broken save, keys, touch, frame cost
+- `node _test/ui.mjs 390 844 name tr-TR` every screen; `node _test/guide.mjs tr-TR` the guide; `node _test/art.mjs` cover and scene
