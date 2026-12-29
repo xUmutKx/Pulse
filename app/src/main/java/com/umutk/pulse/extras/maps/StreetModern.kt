@@ -49,6 +49,12 @@ public|Faculty sand|DCCBA8,E4D6B8|7E5A40|1|0|3|n|0|3|0|3.1
 public|Hospital white|F0F2F0,E4EAEA|4A8A92|1|0|0|n|0|6|5|3.0
 public|Ministry stone|D6CCB8,CCC2AE|8A7A60|1|0|0|n|0|4|0|3.0
 public|Dormitory|E8DCC6,DCE2E4,E6CDB8|6A7A8A|1|0|0|b|3|2|0|3.0
+hall|Hall of the two shades|EFE6D6,EBE0CC|8A5A44|1|0|0|n|0|6|5|3.2
+hall|Hall with bands|E6CDB8,DDBFA6|7A4A3A|1|0|0|n|0|2|3|3.0
+hall|Hall with uprights|F1EFEA,E6E8E6|3F7A8C|1|0|0|n|0|1|5|3.0
+hall|Hall behind a grid|D9DAD6,E4DFD2|C08A3C|1|0|3|n|0|3|0|3.1
+hall|Hall with balconies|F0E3C8,E8D8B8|6E8A5A|1|0|0|b|2|2|0|3.0
+hall|Hall of brick|C48A68,B87C5C|F0E6D6|1|1|0|n|0|5|0|3.0
 mid|Ten-storey cream|EDE2C8,E4D8BE,EFE9DA|A85E42|0|0|0|w|2|2|0|2.9
 mid|Ten-storey grey|D9DBDA,E4E2DC|5C6A72|1|0|0|w|4|1|0|2.9
 mid|Cooperative block|E6D3B4,D8E0DC,E9D4C8|8A6A52|0|0|0|b|1|2|0|3.0
@@ -182,7 +188,9 @@ eahigh|Harbour glass|8AA6B4,7C98A8|EDEFEF|3|0|0|n|0|4|5|3.0"""
     /** What a builder of flats puts up by the row: nothing an architect signed (null where the houses of another land stand). */
     fun plain(b: SBuilding): Design? { if (StreetCulture.land != StreetCulture.Land.TURKEY) return b.modern; val d = b.modern; val l = SETS.getValue(if (b.height > 45f) "high" else if (b.height > 21f) "mid" else "low"); return if (d != null && d in l) d else l[StreetShapes.mix(b.skin, 43) % l.size] }
     /** The design of [b] standing there: the same on the map as in the street. */
-    fun at(b: SBuilding, la: Double, lo: Double) = pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
+    /** The halls of the state are no flats: each in a way of its own, the two of Sadık Ahmet alike. */
+    private fun hall(b: SBuilding): Design { val l = SETS.getValue("hall"); return if ("Sadık Ahmet" in b.name) l[0] else l[1 + StreetShapes.mix(b.skin, 97) % (l.size - 1)] }
+    fun at(b: SBuilding, la: Double, lo: Double) = if (StreetDorm.fits(b)) hall(b) else pick(b, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4)
     /** A wall of such a house for the 3D map, [w] wide, in few pieces, the front at the low y (see StreetFronts.blocks): [fine] 2 with rails and frames, 0 only its windows and bands. */
     fun blocks(d: Design, w: Double, deep: Double, h: Double, s: Int, fine: Int): List<StreetFronts.Block> { val out = ArrayList<StreetFronts.Block>(); val y = -deep / 2; val c = color(d, s); val t = d.accent; val pane = 0x34445E
         fun box(x0: Double, x1: Double, o0: Double, o1: Double, z0: Double, z1: Double, col: Int) { if (x1 - x0 > .02 && z1 - z0 > .02) out += StreetFronts.Block(listOf(x0 to y - o1, x1 to y - o1, x1 to y - o0, x0 to y - o0), z0, z1, col) }

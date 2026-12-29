@@ -18,7 +18,7 @@ internal object StreetDorm {
     fun sort(b: SBuilding): Int { if ("Sadık Ahmet" in b.name) return 5; val v = mix(b.seed, 611) % 100; return when { v < 2 -> 1; v < 5 -> 2; v < 20 -> 3; v < 36 -> 4; v < 86 -> 5; else -> 6 } }
     fun of(b: SBuilding): StreetPack.House = kept.getOrPut(b.seed.toLong() shl 20 xor b.area.toLong() * 64 xor b.levels.toLong()) { if (kept.size > 16) kept.clear(); plan(b) }
 
-    private fun plan(b: SBuilding): StreetPack.House { val s = b.seed and 0xffff; val t = sort(b); val arms = if ("Sadık Ahmet" in b.name) (if (b.name.contains("B Blok")) 2 else 1) else mix(s, 5) % 4; val levels = max(2, b.levels)
+    private fun plan(b: SBuilding): StreetPack.House { val s = b.seed and 0xffff; val t = sort(b); val arms = if ("Sadık Ahmet" in b.name) (if (b.name.contains("B Blok")) 1 else 0) else mix(s, 5) % 4; val levels = max(2, b.levels)
         val n = 8.2f; val f = n + 2.4f; val d = f + n; val l = if (t == 5) 22.8f else d; val r = l + 14f; val wide = r + l; val end = d + (if (t == 5) 15.2f else 12.8f); val mid = l + 7f; val c = n + 1.2f; val g0 = f + 2f; val kind = "dorm$t"; val line = intArrayOf(0x3A6A8A, 0x4A7A5A, 0x8A5A3A, 0x6A5A8A)[mix(s, 9) % 4]
         val floors = List(levels) { i -> val rooms = ArrayList<StreetPack.Room>(); val props = ArrayList<StreetPack.Prop>(); val ways = ArrayList<FloatArray>(); val zones = ArrayList<Pair<FloatArray, SWord>>(); val glass = ArrayList<FloatArray>(); val area = arrayListOf(floatArrayOf(0f, 0f, wide, d))
             rooms += StreetPack.Room("", l + 3f, g0, l + 11f, d, 's', null); rooms += StreetPack.Room("wc", l, g0, l + 3f, d, 's', w("WC", "WC")); rooms += StreetPack.Room("store", l + 11f, g0, r, d, 's', w("Linen", "Çamaşır Deposu"))
@@ -122,6 +122,20 @@ internal object StreetDorm {
         return true }
     private fun min2(a: Float, b: Float) = if (a < b) a else b
     private fun things2(k: SKit, a: Float, i: Int) { when (i % 3) { 0 -> { k.rod(a, -.36f, .92f, .12f, 1.2f, .13f, 0xC6CED2, K.PANEL, 14); k.rod(a, -.36f, 1.2f, .13f, 1.26f, .05f, DARK, K.PANEL, 12) }; 1 -> { k.box(a, -.36f, .5f, .4f, .92f, 1.22f, 0x2E3338, K.PANEL); k.face(a - .22f, a + .1f, -.57f, .95f, 1.18f, 0x4A5A60, K.GLASS) }; else -> for (j in 0..3) k.rod(a - .15f + j * .1f, -.4f, .92f, .036f, 1.01f, .04f, COVERS[j * 2], K.PANEL, 9) } }
+
+    /** Beside the door of every room, on the corridor's side: a shoe rack with the shoes of those within, and slippers before it. [k] stands at the room's wall, [la] long. */
+    fun shoes(k: SKit, r: StreetPack.Room, la: Float, seed: Int) { if (!r.kind.startsWith("dorm")) return; val d = door(r, la); val right = !mirror(r); var a = if (right) d + 1.16f else d - 1.16f; if (a !in .5f..la - .5f) a = if (right) d - 1.16f else d + 1.16f; if (a !in .45f..la - .45f) return; val e = -.21f; fun v(n: Int, of: Int): Int { return mix(seed, n) % of }; val body = intArrayOf(0xF2F0EA, 0xB9905C, 0x8E979C, 0xD9C8A6)[v(1, 4)]; val kd = if (body == 0x8E979C) K.PANEL else K.WOOD
+        k.stop(a, e, .84f, .32f, true); 
+        // a closed one with doors that tilt, or open shelves
+        if (v(2, 3) == 0) {
+            k.box(a, e, .82f, .28f, .06f, 1.12f, body, kd); for (i in 0..2) { k.box(a, e - .145f, .77f, .012f, .1f + i * .34f, .41f + i * .34f, StreetWorld.shade(body, .93f), kd); k.box(a, e - .155f, .16f, .012f, .36f + i * .34f, .38f + i * .34f, STEEL, K.PANEL) }; k.box(a, e, .86f, .31f, 1.12f, 1.15f, body, kd) }
+        else { for (g in floatArrayOf(-.405f, .405f)) k.box(a + g, e, .025f, .28f, 0f, 1.02f, body, kd); for (i in 0..3) { val z = .1f + i * .3f; k.box(a, e, .8f, .28f, z - .02f, z, body, kd); for (j in 0..2) if (v(10 + i * 3 + j, 5) > 0) pair(k, a - .26f + j * .26f, e - .01f, z, v(30 + i * 3 + j, 6), v(50 + i * 3 + j, 8)) } }
+        val z = 1.15f; if (v(3, 3) == 0) k.rod(a - .22f, e, z - .13f + .13f * (if (v(2, 3) == 0) 1 else 0), .07f, z + .06f, .09f, 0xB4684A, K.PANEL, 10)
+        for (j in 0..v(4, 3)) { val x = a + (if (right) .62f else -.62f) + j * .24f * (if (right) 1 else -1); if (x > .1f && x < la - .1f) pair(k, x, -.2f - v(60 + j, 3) * .05f, 0f, if (v(70 + j, 2) == 0) 5 else v(80 + j, 5), v(90 + j, 8)) } }
+    /** A pair of shoes, toes to the hall: trainers, boots or slippers. */
+    private fun pair(k: SKit, a: Float, e: Float, z: Float, sort: Int, dye: Int) { val c = intArrayOf(0x24262A, 0xF1F0EC, 0x6A4630, 0x2F5D8A, 0xA83C3A, 0x5E6A5A, 0xC8A878, 0x8A6A98)[dye]; for (g in floatArrayOf(-.055f, .055f)) { val x = a + g
+        if (sort == 5) { k.box(x, e, .085f, .25f, z, z + .022f, c, K.CLOTH); k.box(x, e - .05f, .09f, .09f, z + .02f, z + .055f, StreetWorld.shade(c, 1.2f), K.CLOTH) }
+        else { k.box(x, e, .086f, .255f, z, z + .024f, if (c == 0xF1F0EC) 0xB8BCC0 else 0xECEAE4, K.PANEL); k.box(x, e - .035f, .078f, .17f, z + .024f, z + .066f, c, K.CLOTH); k.box(x, e + .06f, .078f, .12f, z + .024f, z + (if (sort == 4) .21f else .1f), c, K.CLOTH); k.box(x, e - .01f, .045f, .07f, z + .066f, z + .078f, 0xF4F2EC, K.CLOTH) } } }
 
     /** What hangs and stands in the corridors: the green signs that show the way out, steel boxes on the walls, a low dark cupboard. */
     fun halls(m: SMesh, q: SWalls, h: StreetPack.House, f: StreetPack.Floor, sign: (SKit, Float, Float, Float, Float, String, Int, Int) -> Unit) { val y = h.lifts[0][1]; val l = h.lifts[0][0] - 4.6f; for ((i, x) in floatArrayOf(l * .67f, l * 1.33f + 14f).withIndex()) { val k = SKit(m, q, x, y - 3.15f, 0f, if (i == 0) -1f else 1f); k.box(0f, 0f, .72f, .06f, f.high - .52f, f.high - .24f, 0x1E8A4A, K.GLOW); for (g in floatArrayOf(-.25f, .25f)) k.rod(g, 0f, f.high - .24f, .008f, f.high, .008f, DARK, K.PANEL, 4); for (g in 0..1) sign(k.at(0f, 0f, g * 2), 0f, -.04f, f.high - .5f, .34f, tr("Exit", "Çıkış"), 0x1E8A4A, 0xFFFFFF) }
