@@ -22,7 +22,7 @@ const trim=p=>{let a=p.w,b=p.h,c=0,d=0;for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x
 const ic=(k,s)=>'<i data-i="'+k+'"'+(s?' data-k="'+s+'"':'')+'></i>',wic=(k,s)=>'<i data-w="'+k+'"'+(s?' data-k="'+s+'"':'')+'></i>',fig=(k,s,o={})=>'<i data-m="'+k+'" data-k="'+(s||1)+'"'+(o.r?' data-r="'+o.r+'"':'')+(o.e?' data-e="1"':'')+'></i>';
 const faceI=(p,s)=>{const l=p.chief!=null?ICON.CHIEF[p.chief]:ICON.lookOf(p),k=l.join('-').replace(/#/g,'');FACES[k]=l;return'<i data-f="'+k+'" data-k="'+(s||1)+'"></i>'};
 const html=(e,h)=>{e.innerHTML=h;paint(e)};
-function toast(h,ms=2600){const d=document.createElement('div');d.className='plate';d.innerHTML=h;$('#toast').append(d);paint(d);while($('#toast').children.length>3)$('#toast').firstChild.remove();setTimeout(()=>d.remove(),ms)}
+function toast(h,ms=2600){const d=document.createElement('div');d.className='plate';d.innerHTML=h;$('#toast').className=$('#game').hidden?'':'up';$('#toast').append(d);paint(d);while($('#toast').children.length>3)$('#toast').firstChild.remove();setTimeout(()=>d.remove(),ms)}
 /** Asks something in a plate; l: [[text,class,value],…]. */
 function ask(h,l){return new Promise(ok=>{const a=$('#ask');a.hidden=false;html(a,'<div class="box plate">'+h+'<div class="row">'+l.map((b,i)=>'<button class="btn '+(b[1]||'')+'" data-n="'+i+'">'+b[0]+'</button>').join('')+'</div></div>');a.onclick=e=>{const b=e.target.closest('[data-n]');if(!b&&e.target!==a)return;if(!b&&!l.some(q=>q[2]===null))return;A.play('tap');a.hidden=true;a.onclick=null;a.innerHTML='';ok(b?l[+b.dataset.n][2]:null)}})}
 const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,TR?'.':',');

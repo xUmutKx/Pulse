@@ -112,14 +112,14 @@ function draw(){const s=V.s;if(!s)return;const af=(time*5|0)%8,ff=(time*3.2|0)%4
    if(V.ghost&&V.ghost.c===c){const u=V.ghost.u;put(figure(u,0,rotOf(u),''),x-29,y-46-(u.fl?4:0),.62)}
    if(s.smoke[c])put(frame('sm'+((af+c)%8),()=>LAND.smoke((af+c)%8)),x-24,y-34,by[c]?.72:.9)}
   /* what hangs over the board */
-  if(!an){const ph=(time*1.6)%1;for(const it of V.intents){if(it.from!=null&&it.to!=null&&it.from!==it.to)lineDots(it.from,it.to,it.arc,it.hot?'#ffd0b8':'#ff6a50',ph)}
+  if(!an){const ph=(time*1.6)%1;for(const it of V.intents){if(it.from!=null&&it.to!=null&&it.from!==it.to){lineDots(it.from,it.to,it.arc,it.hot?'#ffd0b8':'#ff6a50',ph);if(!it.arc&&(R.X(it.from)===R.X(it.to)||R.Y(it.from)===R.Y(it.to))){const d=R.dirTo(it.from,it.to),a=pos(it.from),q=.62+(ph>.5?.06:0);put(arrow(d,'r'),a[0]-22+(R.DX[d]-R.DY[d])*HW*q,a[1]-18+(R.DX[d]+R.DY[d])*HH*q)}}}
    if(V.env&&s.env){for(const c of s.env.c){const[x,y]=pos(c);const q=sgn(ENVI[s.env.k]||'skull');put(q,x-(q.width>>1),y-(q.height>>1)-1,.55+.45*Math.sin(time*4+c))}if(s.env.k==='wind')for(const c of[18,21,42,45]){const[x,y]=pos(c),k=(time*.8+c*.13)%1;put(arrow(s.env.d,'w'),x-22+(R.DX[s.env.d]-R.DY[s.env.d])*k*16,y-18+(R.DX[s.env.d]+R.DY[s.env.d])*k*12,Math.sin(k*Math.PI)*.75)}}
    for(const c of s.sp){if((time*1.5+c.c*.3)%2<1.2)continue;const[x,y]=pos(c.c);dot(x-6+(time*31+c.c*7)%12,y-4-(time*13%9),'#ff9a4a',1);dot(x-4+(time*17+c.c*3)%9,y-2-(time*19%11),'#8a4a3a',1)}
    for(const a of V.arrows){const[x,y]=pos(a.c);const k=Math.round(Math.sin(time*6));const q=arrow(a.d,a.bump?'r':'y');put(q,x-22+(R.DX[a.d]-R.DY[a.d])*(11+k),y-18+(R.DX[a.d]+R.DY[a.d])*(8+k)-6)}}
-  let no=0;for(const u of s.u){if(u.c<0||u.dead)continue;const[x,y,z]=unitAt(u);if(z<0||an&&an.e.k==='die'&&an.e.i===u.i)continue;const top=y-(u.ld?56:u.kind==='bomb'?50:u.minor||u.s===2&&u.kind!=='wagon'?30:42)-z;if(!u.wr){const d=an?0:(V.pips[u.i]||0);bar(x,top,u.hp,u.mx,d,u.s===0?0:u.s===2?2:1,u.ar||u.s===1&&!u.au&&R.aura(s,'shell')?1:0)}
+  let no=0;if(!V.bare)for(const u of s.u){if(u.c<0||u.dead)continue;const[x,y,z]=unitAt(u);if(z<0||an&&an.e.k==='die'&&an.e.i===u.i)continue;const top=y-(u.ld?56:u.kind==='bomb'?50:u.minor||u.s===2&&u.kind!=='wagon'?30:42)-z;if(!u.wr){const d=an?0:(V.pips[u.i]||0);bar(x,top,u.hp,u.mx,d,u.s===0?0:u.s===2?2:1,u.ar||u.s===1&&!u.au&&R.aura(s,'shell')?1:0)}
     if(!an&&u.s===1&&u.q&&!u.minor&&V.order){no++;const n=num(no,0xffb0a0);put(n,x+12,y-6)}
     let ix=x-14;if(!an){for(const[k,i]of[['fi','fire'],['ac','acid'],['ic','ice']])if(u[k]&&V.hot===u.c){const q=sgn(i);put(q,ix,top-13);ix+=q.width}if(V.skull[u.i]){const q=sgn('skull');put(q,x-(q.width>>1),top-13+Math.round(Math.sin(time*7)))}}}
-  if(!an)for(let c=0;c<64;c++)if(s.ter[c]===T.HOUSE){const[x,y]=pos(c),d=V.threat[c]||0;bar(x,y-(s.dec[c]===13?56:s.dec[c]===0?34:42),s.thp[c],s.thp[c],d,2,0)}
+  if(!an&&!V.bare)for(let c=0;c<64;c++)if(s.ter[c]===T.HOUSE){const[x,y]=pos(c),d=V.threat[c]||0;bar(x,y-(s.dec[c]===13?56:s.dec[c]===0?34:42),s.thp[c],s.thp[c],d,2,0)}
   fx();OX=ox;OY=oy}
 /* ---- flying bits and things that happen ---- */
 const spark=(c,n,cols,o={})=>{if(lite)n>>=1;const[x,y]=pos(c);for(let i=0;i<n&&parts.length<220;i++){const a=Math.random()*6.283,v=(o.v||26)*(.4+Math.random());parts.push({x:x+(Math.random()-.5)*(o.w||8),y:y-(o.h??10)+(Math.random()-.5)*6,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-(o.up||18),g:o.g??70,t:0,l:(o.l||.5)*(.6+Math.random()*.7),c:css(cols[i%cols.length]),s:Math.random()<(o.big||.35)?2:1})}};
