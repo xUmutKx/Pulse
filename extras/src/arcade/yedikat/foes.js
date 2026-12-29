@@ -81,7 +81,7 @@ boss('kemikhan','The Khan of Bones','Kemik Han',11000,56,24,72,76,{coin:30000,wh
 boss('alkarisi','The Red Hag','Alkarısı',17000,80,28,44,76,{coin:50000,when:['at night, on the surface','gece, yeryüzünde'],place:'night',drops:[['redthread',1,38,50],['soulbit',1,8,14],['heal2',1,5,10]]});
 boss('evren','Evren, the Wheel Dragon','Evren',22000,52,32,56,56,{coin:70000,when:['in the Emberways','Köz Katı’nda'],place:'L6',len:26,drops:[['dragonscale',1,60,75],['emberheart',1,8,14],['evrenbreath',.4,1,1],['ongdragon',.4,1,1],['dragonwings',.2,1,1]]});
 boss('oksoko','Oksoko, Two-Headed Eagle','Öksökö',30000,66,34,96,70,{coin:80000,when:['in the sky','gökyüzünde'],place:'sky',drops:[['eagleplume',1,40,52],['skyfeather',1,8,14],['stormbow',.45,1,1],['stormplume',.45,1,1]]});
-boss('yelbegen','Yelbegen of Seven Heads','Yedi Başlı Yelbegen',42000,70,40,120,110,{coin:200000,when:['at the seal of the Black Floor','Kara Kat’taki mührün başında'],place:'L7',drops:[['sevenshard',1,60,75],['soulbit',1,20,30],['trophy',1,1,1],['heal3',1,10,15]]});
+boss('yelbegen','Yelbegen of Seven Heads','Yedi Başlı Yelbegen',33000,60,40,120,110,{coin:200000,when:['at the seal of the Black Floor','Kara Kat’taki mührün başında'],place:'L7',drops:[['sevenshard',1,60,75],['soulbit',1,20,30],['trophy',1,1,1],['heal3',1,10,15]]});
 /* ---- townsfolk: when they come, what they sell, what they wish for ---- */
 const NPC={},NL=[];const npc=(k,en,tr,names,look,need,shop,wish)=>{NPC[k]={k,en,tr,names,look,need,shop,wish,n:NL.length};NL.push(NPC[k])};
 const has=(...k)=>w=>k.some(q=>w.flags['got:'+q]),downed=k=>w=>w.flags['dead:'+k];
