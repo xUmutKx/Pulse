@@ -28,18 +28,20 @@ let hudDirty=true;
 const veil=$('veil');
 let busy=0,closer=null;
 /** h: the sheet. on: what each data-k does. o.close: what the back button does (null: it cannot be left). */
-function panel(h,on,o){o=o||{};veil.className=o.cls||'';veil.innerHTML=h;veil.hidden=false;busy=1;closer=o.close===undefined?shut:o.close;stopStick();
+/** A sheet that is waited for ([keep]) and gets covered by another comes back when that one is closed: nothing in the tale may hang on it. */
+let owner=null;const held=[];
+function panel(h,on,o){o=o||{};if(owner&&owner!==o.keep)held.push(owner);owner=o.keep||null;if(owner&&!owner.redo)owner.redo=()=>panel(h,on,o);veil.onclick=null;veil.className=o.cls||'';veil.innerHTML=h;veil.hidden=false;busy=1;closer=o.close===undefined?shut:o.close;stopStick();
   for(const e of veil.querySelectorAll('[data-k]'))e.onclick=ev=>{ev.stopPropagation();SND.init();SND.play('tap');const f=on&&on[e.dataset.k];if(f)f(e.dataset.v,e)}}
-function shut(){veil.hidden=true;veil.innerHTML='';veil.onclick=null;busy=0;closer=null;hudDirty=true}
+function shut(){veil.hidden=true;veil.innerHTML='';veil.onclick=null;busy=0;closer=null;hudDirty=true;owner=null;const q=held.pop();if(q)q.redo()}
 const card=(title,body,foot)=>`<div class="card p">${title?`<h2>${title}</h2>`:''}${body}<div class="row">${foot===undefined?`<button class="btn" data-k="x">${t('Close','Kapat')}</button>`:foot}</div></div>`;
 const sheet=(title,body,on,foot)=>panel(card(title,body,foot),{x:shut,...on});
 /** Lines one after another: [who, [en,tr]] or ready strings. */
-function talk(lines,who){return new Promise(res=>{let i=0;const next=()=>{if(i>=lines.length){shut();res();return}const l=lines[i++],w=l[0]?T(l[0]):'';
+function talk(lines,who){return new Promise(res=>{let i=0;const keep={redo(){i--;next()}},next=()=>{if(i>=lines.length){shut();res();return}const l=lines[i++],w=l[0]?T(l[0]):'';
   const face=w&&typeof Tale!=='undefined'?Tale.portrait(l[0][0],l[2]):null;
-  panel(`<div id="talk" class="p${w?'':' tale'}">${face?img(face,'class="face"'):''}${w?`<b>${w}</b>`:''}<p>${T(l[1])}</p><div class="row"><button class="btn go" data-k="n">${img('@next')}</button></div></div>`,{n:next},{cls:'low',close:null});veil.onclick=()=>{SND.play('page');next()};SND.play(w?'say':'page',w?w.length:0)};next()})}
+  panel(`<div id="talk" class="p${w?'':' tale'}">${face?img(face,'class="face"'):''}${w?`<b>${w}</b>`:''}<p>${T(l[1])}</p><div class="row"><button class="btn go" data-k="n">${img('@next')}</button></div></div>`,{n:next},{cls:'low',close:null,keep});veil.onclick=()=>{SND.play('page');next()};SND.play(w?'say':'page',w?w.length:0)};next()})}
 /** A question with answers; gives back the key picked. */
 function ask(title,body,answers,o){return new Promise(res=>{const on={};answers.forEach((a,i)=>on['a'+i]=()=>{shut();res(a.k)});
-  panel(card(title,body,(answers.some(a=>a.ic)?answers.map((a,i)=>a.ic?`<button class="btn pickrow ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${img(a.ic)}<span>${a.n}${a.d?`<small>${a.d}</small>`:''}</span></button>`:`<button class="btn" data-k="a${i}">${a.n}</button>`):answers.map((a,i)=>`<button class="btn ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${a.n}${a.d?`<small>${a.d}</small>`:''}</button>`)).join('')),on,{close:null,...o})})}
+  panel(card(title,body,(answers.some(a=>a.ic)?answers.map((a,i)=>a.ic?`<button class="btn pickrow ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${img(a.ic)}<span>${a.n}${a.d?`<small>${a.d}</small>`:''}</span></button>`:`<button class="btn" data-k="a${i}">${a.n}</button>`):answers.map((a,i)=>`<button class="btn ${a.go?'go':''}" data-k="a${i}" ${a.off?'disabled':''}>${a.n}${a.d?`<small>${a.d}</small>`:''}</button>`)).join('')),on,{close:null,keep:{},...o})})}
 let sayT=0;function say(s,n){$('say').textContent=s;sayT=n||2.2}
 
 // ---------------------------------------------------------------- fingers and keys

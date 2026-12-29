@@ -30,7 +30,7 @@ function resume(){M.paused=false;shut()}
 function leaveRun(){if(Run.R&&Run.R.kind==='tut'){title();return}Run.abort();M.mode='camp';Camp.enter();save();SND.music('camp')}
 
 // ---------------------------------------------------------------- the first page
-function title(){M.mode='title';M.paused=false;const sv=loadSave();S=sv||fresh();topEl.hidden=pad.hidden=bossEl.hidden=true;$('say').textContent='';
+function title(){held.length=0;owner=null;M.mode='title';M.paused=false;const sv=loadSave();S=sv||fresh();topEl.hidden=pad.hidden=bossEl.hidden=true;$('say').textContent='';
   G.page(1,ART.camp.list());for(const k in ICONS)delete ICONS[k];G.ground(ART.camp.ground());SND.music('title');
   const menu=()=>panel(`<div class="card" style="margin-top:auto"><h1>${t('BLACK RAM','KARA KOÇ')}</h1><p>${t('A paper flock, and one bell without a tongue.','Kâğıttan bir sürü, dilsiz bir çan.')}</p><div class="row">${sv&&sv.flags.intro?`<button class="btn go" data-k="c">${t('Continue','Devam')}<small>${t('day','gün')} ${sv.day} · ${sv.fol.length} ${t('souls','can')}</small></button><button class="btn" data-k="n">${t('New game','Yeni oyun')}</button>`:`<button class="btn go" data-k="n">${t('Begin','Başla')}</button>`}<button class="btn" data-k="s">${t('Settings','Ayarlar')}</button></div></div>`,
     {c:()=>{shut();SND.set(!!opt.sound);M.mode='camp';Camp.enter();SND.music('camp')},

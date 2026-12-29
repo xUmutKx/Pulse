@@ -66,7 +66,7 @@ async function night(){B.at='night';B.stat.runs++;const w=want();B.d0=S.day;B.pi
   await fight()}
 let lastRoom=null,roomT=0;
 async function fight(){B.h0=0;let g=0;while(Main.mode==='run'&&!B.end){if(busy){B.pick=B.runPick;await panel();continue}const R=Run.R;if(!R||!R.room){await frame(1);continue}const r=R.room,ME=Run.ME;
-    if(r!==lastRoom){lastRoom=r;roomT=0;B.stat.rooms[r.type]=(B.stat.rooms[r.type]||0)+1;B.door=null}if(++roomT>9000){B.end=`STUCK room ${r.type} kind ${R.kind} land ${R.k} cleared ${r.cleared} en ${r.en.length} waves ${r.waves.length} me ${ME.x.toFixed(1)},${ME.z.toFixed(1)}`;return}
+    if(r!==lastRoom){lastRoom=r;roomT=0;B.stat.rooms[r.type]=(B.stat.rooms[r.type]||0)+1;B.door=null}if(++roomT>9000){B.end=`STUCK room ${r.type} kind ${R.kind} land ${R.k} cleared ${r.cleared} en ${r.en.length} waves ${r.waves.length} me ${ME.x.toFixed(1)},${ME.z.toFixed(1)} `+JSON.stringify({blocks:r.blocks.map(b=>[b.x,b.z,b.r]),haz:r.haz.map(b=>[b.x,b.z,b.r]),card:r.cardAt,doors:r.doors.map(d=>[d.x,d.type]),hh:r.hh});return}
     let gx=0,gz=0,tx=null,tz=null;const foes=[...r.en,...(r.boss&&!r.boss.dead?[r.boss]:[])].sort((a,b)=>Math.hypot(a.x-ME.x,a.z-ME.z)-Math.hypot(b.x-ME.x,b.z-ME.z));In.b[0]=0;
     if(foes.length){const e=foes[0],d=Math.hypot(e.x-ME.x,e.z-ME.z)-e.r,w=DB.weap[R.weapon];if(d>w.r*.7){tx=e.x;tz=e.z}else{In.b[0]=1;if(d<w.r*.25){gx=ME.x-e.x;gz=ME.z-e.z}}if(d<w.r+.3)In.b[0]=1;
       if(R.ink>=DB.curse[R.curse].c&&Math.random()<.03)In.hit[1]=1;if(R.ink>=30&&d<2&&Math.random()<.02)In.hit[3]=1;
@@ -80,7 +80,7 @@ async function fight(){B.h0=0;let g=0;while(Main.mode==='run'&&!B.end){if(busy){
       else if(t){tx=t.x;tz=t.z;if(t===r.mag&&Math.hypot(t.x-ME.x,t.z-ME.z)<1.8){r.shopped=1;In.hit[0]=1}}else if(r.doors.length){B.door=B.door||r.doors.find(d=>d.type==='rescue'&&S.fol.length<18)||r.doors[rnd(r.doors.length)];tx=B.door.x;tz=-r.hh}}
     for(const h of r.haz)if(tx!==null){const d=Math.hypot(ME.x-h.x,(ME.z-h.z)*1.4);if(d<h.r+.45){gx=(ME.x-h.x);gz=(ME.z-h.z)*1.4;const a=Math.atan2(tz-ME.z,tx-ME.x);gx+=Math.cos(a+1.2);gz+=Math.sin(a+1.2);tx=null}}
     if(tx!==null){gx=tx-ME.x;gz=tz-ME.z;for(const b of r.blocks){const d=Math.hypot(b.x-ME.x,b.z-ME.z);if(d<b.r+.6&&(b.x-ME.x)*gx+(b.z-ME.z)*gz>0){const s=b.id||(b.id=1);const q=gx;gx=-gz*s;gz=q*s}}}
-    const l=Math.hypot(gx,gz);if(l>.1){In.x=gx/l;In.y=gz/l}else In.x=In.y=0;await frame(1)}
+    if(roomT>1200&&roomT%200<60){const a=(roomT/200|0)*2.4;gx=Math.cos(a);gz=Math.sin(a)}const l=Math.hypot(gx,gz);if(l>.1){In.x=gx/l;In.y=gz/l}else In.x=In.y=0;await frame(1)}
   In.x=In.y=0;In.b[0]=0;await frame(2);await panel()}
 B.runPick=(a,txt)=>null;
 B.go=async()=>{try{if(loadSave()&&loadSave().flags.intro){use('[data-k=c]')}else{use('[data-k=n]');await frame(2);await panel();await fight()}await frame(3);const n0=Run.takeCount;
