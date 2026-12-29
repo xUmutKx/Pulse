@@ -1,0 +1,20 @@
+// Draws the cover and the wide scene out of the game's own pictures: node scene.js ; writes cover.jpg and _art/scene.jpg
+const B=require('./browser.js'),path=require('path');const D=path.join(__dirname,'..');
+const draw=o=>{cancelAnimationFrame(raf);document.getElementById('boot')?.remove();const{W,H,U}=o;G.crt=true;G.lite=false;resize(cv,W,H,U,1);VW=W/U;VH=H/U;G.time=o.t;sky.t=o.sky;const q=[0x17474e,0x226a66,0xb0563a];sky.a=v3(q[0]);sky.b=v3(q[1]);sky.c=v3(q[2]);sky.k=.25;L.board=[0,0,236];const old=[LAND];setBoard(boardPix(BOARD.ceviz.c,236));boardKey='x';
+ begin(sky);OX=OY=0;GA=1;const R=o.br,K=o.bk,cx=o.bx,cy=o.by,c=Math.cos(R),s=Math.sin(R),at=(x,y)=>{const a=(x-125)*K,b=(y-118)*K;return[cx+a*c-b*s,cy+a*s+b*c]};
+ spr('shad',cx+6,cy+12,{sx:18*K,sy:17*K,r:R,a:.3});spr('board',cx+3,cy+7,{s:K,r:R,c:0,a:.45});spr('board',cx,cy,{s:K,r:R});
+ const put=(p,n,m,foe)=>{for(let i=0;i<n;i++){const[x,y]=at(...manXY(p,i,n,foe?1:0));spr('shad',x+2,y+3,{s:K,a:.4});spr(foe?'m_foe':'m_'+(m&&m[i]||'own'),x,y,{s:K,r:R})}};
+ for(const[p,n,m]of o.own)put(p,n,m);for(const[p,n]of o.foe)put(p,n,null,1);
+ for(const[k,x,y,r,z,fx]of o.boxes){spr('x_'+k,x+4,y+7,{s:z,r,c:0,a:.4});spr('x_'+k,x,y,{s:z,r,fx:fx?edFx[fx]:0});for(let i=0;i<7;i++){const u=(i/6-.5)*30*z,h=(29+((i*37)%11))*z;spr('fl'+(i%4),x+u*Math.cos(r)+h*Math.sin(r),y+u*Math.sin(r)-h*Math.cos(r),{s:z*(.7+(i*7%5)*.12)})}}
+ for(const[k,x,y,r,z]of o.cards||[]){spr(k,x+3,y+5,{s:z,r,c:0,a:.4});spr(k,x,y,{s:z,r})}
+ for(const[k,f,x,y,r,z]of o.dice){spr('d_'+k,x+5*z,y+14*z,{s:z,r,c:0,a:.35});spr('d_'+k,x,y,{s:z,r});const u=-.5*z,v=-3*z;spr('p'+DCOL[k][1]+f,x+u*Math.cos(r)-v*Math.sin(r),y+u*Math.sin(r)+v*Math.cos(r),{s:z,r})}
+ for(const[x,y,z]of o.coin||[])spr('i_coin',x,y,{s:z});if(o.tea){const[x,y,z]=o.tea;spr('tea',x+4,y+6,{s:z,c:0,a:.35});spr('tea',x,y,{s:z});for(let i=0;i<6;i++)spr('puff',x+Math.sin(i*1.7)*6*z,y-(24+i*9)*z,{s:z*(.6+i*.22),a:.34*(1-i/7)})}
+ {const[x,y,z]=o.bird;spr('bird1',x+4,y+6,{s:z,c:0,a:.35});spr('bird1',x,y,{s:z})}
+ for(let i=0;i<o.sp;i++){const a=i*2.39996,r=20+((i*53)%o.spr);spr('star',o.sx+Math.cos(a)*r,o.sy+Math.sin(a)*r*.7,{s:.5+(i%4)*.3,c:[0xffd24a,0xff8a3c,0xfff0c0][i%3],a:.9})}
+ if(o.logo){const S_=o.logo[2];['LOADED','DICE'].forEach((w,j)=>{let X=o.logo[0]-tw(w,'B')*S_/2,Y=o.logo[1]+j*22*S_;[...w].forEach((ch,i)=>{const w_=SPR['B'+ch].w*S_,e={s:S_,r:Math.sin(i*1.3+j)*.05};const y=Y+Math.sin(i*.9+j*2)*2;for(const[a,b]of[[-2,0],[2,0],[0,-2],[0,2],[2,4],[-1,4]])spr('B'+ch,X+w_/2+a,y+b,{...e,c:0x120810,a:1});spr('B'+ch,X+w_/2,y,{...e,c:j?0xffc840:0xfdf5de});X+=w_-S_})})}
+ finish(.15)};
+const own=[[6,4,['own','gold','own','ember']],[8,3,['own','own','steel']],[5,2,['ember','own']],[4,2],[13,3,['glass','own','own']],[24,1,['gold']]],foe=[[1,2],[12,4],[17,3],[19,4],[21,2]];
+(async()=>{const x=await B();try{let p=await x.mk(1440,720,'en-US',1);await p.evaluate(()=>1);const go=async(o,f,w,h)=>{await p.setViewportSize({width:w,height:h});await p.waitForTimeout(300);await p.evaluate('('+draw+')('+JSON.stringify(o)+');void 0');await p.screenshot({path:f,type:'jpeg',quality:o.q||90})};
+ await go({W:1440,H:720,U:2.5,t:3.2,sky:21,q:88,br:-.16,bk:1.5,bx:300,by:158,own,foe,boxes:[['ejder',62,82,-.28,1.7],['horoz',118,58,-.1,1.7],['anka',520,80,.2,1.75,'opal']],cards:[['c_gate',505,212,.2,1.7],['t_m_ember',72,226,-.3,1.7]],dice:[['plain',6,238,86,.5,1.9],['glass',5,322,62,-.35,1.7],['copper',3,398,118,.25,2]],coin:[[455,150,1],[470,172,.9],[178,240,1],[160,30,.8]],tea:[545,176,1.9],bird:[128,170,2.1],sp:46,spr:120,sx:318,sy:90},D+'/_art/scene.jpg',1440,720);
+ await go({W:600,H:420,U:1.6,t:3.2,sky:21,q:92,br:-.14,bk:1.12,bx:226,by:196,own,foe,boxes:[['ejder',42,196,-.22,1.25],['anka',338,60,.2,1.25,'opal']],cards:[],dice:[['plain',6,196,152,.45,1.5],['glass',5,250,138,-.3,1.3],['copper',3,298,176,.25,1.5]],coin:[[330,140,.8],[108,236,.8]],tea:[346,206,1.35],bird:[92,214,1.5],sp:26,spr:80,sx:244,sy:146,logo:[166,24,2.1]},D+'/cover.jpg',600,420);
+ console.log(x.errs.join('\n'))}finally{await x.close()}})();
