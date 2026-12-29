@@ -376,6 +376,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Every Box: ten homes, unpacked thing by thing.", "Koliler: eşya eşya açılan on ev."),
         tr("Seven Deep: dig, build and fight down seven layers.", "Yedi Kat: kaz, kur, savaş, yedi kat in."),
         tr("Loaded Dice: backgammon with crooked dice.", "Hileli Zar: hileli zarlarla tavla."),
+        tr("Under the Fog: fish by day, be home before dark.", "Sis Altı: gündüz balık tut, karanlıktan önce dön."),
         tr("Black Ram: a richer camp, a map of the night, two endings.", "Kara Koç: daha dolu bir oba, gecenin haritası, iki son."),
         tr("Console: a black page of games with big scenes and racks, chosen in Settings > Shelf.", "Konsol: büyük sahneli, raflı siyah oyun sayfası, Ayarlar > Raf'tan seçilir."),
         tr("Games Room: every box opens on the pieces of its own game.", "Oyun Odası: her kutudan kendi oyununun parçaları çıkıyor."),

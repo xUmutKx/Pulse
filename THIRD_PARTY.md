@@ -238,6 +238,7 @@ All under the SIL Open Font License 1.1; the licence text lies beside the files 
 
 - Köz Tacı: Almendra and Alegreya.
 - Kara Koç: Grenze and Alegreya.
+- Sis Altı: Grenze and Grenze Gotisch.
 - Kapanmamış Dosyalar (Cold Files): Courier Prime, Caveat and Alegreya.
 
 ## A Share of the Candle (Mum Payı): the 3D heads and hands
