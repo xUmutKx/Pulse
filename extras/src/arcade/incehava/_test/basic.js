@@ -1,0 +1,11 @@
+const P=require('../phys.js'),{I,key:K}=P;
+const W=60,H=23,g=[];for(let y=0;y<H;y++)g.push(('#'+'.'.repeat(W-2)+'#').split(''));g[20].fill('#');
+for(let y=8;y<20;y++)g[y][40]='#';
+const r=P.compile({w:W,h:H,g,e:[],x:[]});let s=P.fresh(r,40,20*8-11,1);
+const run=(k,n)=>{for(let i=0;i<n;i++)P.step(r,s,k)};
+let top=1e9;run(K.R,30);const xj=s[0];let n=0;do{P.step(r,s,K.R|K.J);top=Math.min(top,s[1]);n++}while(!s[I.GR]);
+console.log('jump dist',s[0]-xj,'height',149-top,'frames',n);
+s=P.fresh(r,40,149,1);run(0,2);run(K.R|K.K,12);run(K.R,30);console.log('dash dist',s[0]-40);
+s=P.fresh(r,200,149,1);run(K.J|K.U,14);run(K.U|K.K,3);let m=1e9;for(let i=0;i<60;i++){P.step(r,s,K.U);m=Math.min(m,s[1])}console.log('jump+updash height',149-m);
+s=P.fresh(r,300,149,1);run(K.R,12);run(K.R|K.J,8);let f=0;while(s[1]>8*8-11&&f++<400)P.step(r,s,K.U|K.G|K.R);console.log('climb 12 tiles',f,'stam',s[I.STAM],s[0],s[1]);
+let c=Date.now();s=P.fresh(r,40,149,1);for(let i=0;i<1e6;i++)P.step(r,s,(i>>4)%3|((i>>3)&1)*16);console.log('1M steps ms',Date.now()-c);
