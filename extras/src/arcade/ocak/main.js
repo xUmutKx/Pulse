@@ -3,9 +3,9 @@
 let G=null,LED=null,paused=true,dead=0,scene=null,raf=0,lastF=0,slowN=0,tHud=0,tTally=0,tSave=0;
 const cvs=$('c'),IN={x:0,y:0,id:null,ox:0,oy:0,k:{}};
 const DPR=()=>Math.min(3,devicePixelRatio||1);
-function fit(){VIEW.lite=!!OPT.lite;VIEW.size(cvs,DPR());if(G){G.vw=VIEW.w;G.vh=VIEW.h}if(scene){scene.vw=VIEW.w;scene.vh=VIEW.h}wake()}
+function fit(){VIEW.lite=!!OPT.lite||UI.slow;VIEW.size(cvs,DPR());if(G){G.vw=VIEW.w;G.vh=VIEW.h}if(scene){scene.vw=VIEW.w;scene.vh=VIEW.h}wake()}
 /* ---- a night ---- */
-const setOpt=()=>{VIEW.lite=!!OPT.lite;VIEW.shake=!!OPT.shake;VIEW.numbers=!!OPT.nums;AU.vol()};
+const setOpt=()=>{VIEW.lite=!!OPT.lite||UI.slow;VIEW.shake=!!OPT.shake;VIEW.numbers=!!OPT.nums;AU.vol()};
 function begin(o){sceneOn(false);G=Sim({...o,vw:VIEW.w,vh:VIEW.h});LED={by:{}};SV.run=null;enter()}
 function enter(){VIEW.reset();VIEW.map(G.map);dead=0;UI.inrun=1;UI.last=[];UI.banning=0;hudMake();hudStep();close();AU.tune(G.map.mus,MAPL.indexOf(G.o.map)+3);tTally=tSave=0;paused=false;UI.sure='';shout(nm(G.map));wake()}
 function resume(){const r=SV.run;if(!r)return;let g=null;try{g=Sim.load(r.d)}catch(e){}if(!g){store.set(KEY+'.oldrun',JSON.stringify(r));SV.run=null;save();toast(t('This night cannot be read any more.','Bu gece artık okunamıyor.'));go('title');return}sceneOn(false);G=g;G.vw=VIEW.w;G.vh=VIEW.h;LED=r.L;enter();if(!G.ask)pause()}
@@ -29,6 +29,7 @@ function frame(now){raf=0;const dt=lastF?Math.min(.1,(now-lastF)/1000):.016;last
     if(!G.over){const n=dt>.036?2:1;for(let i=0;i<n&&!G.ask&&!G.over;i++)G.step(Math.min(.034,dt/n),x,y)}else dead+=dt;
     if(G.ev.length){for(const e of G.ev)hear(e);VIEW.events(G,G.ev);G.ev.length=0}
     VIEW.draw(G,dt,{nohero:G.over&&!G.win&&dead>.25});if(G.over&&!G.win&&dead-dt<=.25&&dead>.25)VIEW.burst(G.x,G.y-10,50,HEX(0xff9030),150,1.2,2.4,160);
+    /* a phone that cannot follow for five seconds draws half as fine from then on */slowN=dt>.031?slowN+dt:Math.max(0,slowN-dt*2);if(slowN>5&&!UI.slow&&!OPT.lite){UI.slow=true;fit()}
     if((tHud-=dt)<=0){tHud=.12;hudStep();AU.heat(Math.min(1,G.foes.length/150),G.foes.some(f=>f.boss))}if((tTally-=dt)<=0){tTally=2;tally(G,LED);gave(checkGoals())}if((tSave-=dt)<=0){if(!G.over)keep();tSave=15}
     const ms=performance.now()-T0;STAT.n++;STAT.ms+=ms;STAT.max=Math.max(STAT.max,ms);STAT.q=GFX.quads;
     if(G.ask)ask();else if(G.over&&dead>(G.win?1.6:1.7)){finish();return}raf=requestAnimationFrame(frame);return}

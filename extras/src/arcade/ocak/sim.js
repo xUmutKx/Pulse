@@ -55,6 +55,7 @@ function Sim(o){
   function closest(x,y,d=1e9,skip){let b=null,m=d*d;for(const f of G.foes){if(f.hp<=0||skip&&skip.includes(f.u)||!seen(f,8))continue;const q=(f.x-x)**2+(f.y-y)**2;if(q<m){m=q;b=f}}return b}
   /** Where a cry, a rope or steam goes: at the nearest, or the way one walks. */
   const aim=()=>{const f=closest(G.x,G.y,170);return f?Math.atan2(f.y-f.r*.6-G.y+8,f.x-G.x):Math.atan2(G.fy,G.fx)};
+  const ahead=()=>{const l=hyp(G.fx,G.fy)||1,c=G.fx/l,q=G.fy/l;for(const f of G.foes){const x=f.x-G.x,y=f.y-G.y,d=x*c+y*q;if(f.hp>0&&d>0&&d<190&&Math.abs(y*c-x*q)<d*.4+14)return Math.atan2(G.fy,G.fx)}return aim()};
   const inView=()=>{const l=[];for(const f of G.foes)if(f.hp>0&&seen(f,-4))l.push(f);return l};
   /* ---- blows ---- */
   function hurt(f,dm,w,kx=0,ky=0,o2={}){if(f.hp<=0)return;let d=dm*(.88+R()*.24),cr=0;if(!o2.raw){if(R()<S.cr+(o2.cr||0)){d*=2;cr=1}if(has('low')&&G.hp<S.max/2)d*=1+G.sp.low[1];if(has('run'))d*=1+G.sp.run[1]*clamp(G.mv*(S.mv),0,1.6);if(has('still')&&G.still>.35)d*=1+G.sp.still[1];if(has('cold')&&(f.fz>0||f.sl>0))d*=1+G.sp.cold[1];if(has('air')&&f.air)d*=1+G.sp.air[1];if(has('far'))d*=1+G.sp.far[1]*Math.min(1.5,hyp(f.x-G.x,f.y-G.y)/130);if(has('pack'))d*=1+Math.min(.4,Math.floor(G.kills/100)*.01)}
@@ -113,7 +114,7 @@ function Sim(o){
     lob(w,s,i){if(w.evo){const a=i/s.n*TAU+w.a;if(i===s.n-1)w.a+=.4;shot({b:'lin',x:G.x,y:G.y-8,vx:Math.cos(a)*165*s.sp,vy:Math.sin(a)*165*s.sp,s:'bigaxe',spin:11,d:s.dm,pi:99,r:13*s.ar,l:2.6,kb:s.kb,w,z:s.ar*.8})}else shot({b:'lob',x:G.x,y:G.y-10,vx:(G.dir*30+(R()-.5)*120)*s.sp,vy:-(250+R()*50),g:430,s:'axe',spin:12,d:s.dm,pi:s.pi,r:10*s.ar,l:2.6,kb:s.kb,w,z:s.ar});ev('throw')},
     zone(w,s,i){const f=thick()||{x:G.x+(R()-.5)*G.vw*.7,y:G.y+(R()-.5)*G.vh*.5},a=R()*TAU,k=i?30+R()*46:R()*14;zone(f.x+Math.cos(a)*k,f.y+Math.sin(a)*k*.7,30*s.ar,s.dm,s.du,w,'salt',{ht:.45,gr:w.evo?9:0,fo:w.evo?26:0});ev('salt')},
     bolt(w,s,i){const l=inView();if(!l.length)return 0;const f=pick(l);fx('bolt',f.x,f.y,20*s.ar,.22,{se:ri(1e6)});blast(f.x,f.y-6,20*s.ar,s.dm,w,s.kb);if(w.evo)w.re=[...(w.re||[]),{x:f.x,y:f.y,t:.28}];ev('bolt')},
-    knife(w,s,i){const a=Math.atan2(G.fy,G.fx),o1=w.evo?(R()-.5)*22:((i%3)-1)*7,v=300*s.sp;shot({b:'lin',x:G.x-Math.sin(a)*o1,y:G.y-8+Math.cos(a)*o1,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:'knife',d:s.dm,pi:s.pi,r:5,l:1.3,kb:s.kb,w});if(!w.evo||ri(3)===0)ev('knife')},
+    knife(w,s,i){if(!i)w.ca=ahead();const a=w.ca??0,o1=w.evo?(R()-.5)*22:((i%3)-1)*7,v=300*s.sp;shot({b:'lin',x:G.x-Math.sin(a)*o1,y:G.y-8+Math.cos(a)*o1,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:'knife',d:s.dm,pi:s.pi,r:5,l:1.3,kb:s.kb,w});if(!w.evo||ri(3)===0)ev('knife')},
     boom(w,s,i){const t=closest(G.x,G.y),a=(t?Math.atan2(t.y-G.y,t.x-G.x):R()*TAU)+(i?(i%2?1:-1)*Math.ceil(i/2)*(w.evo?1.57:.5):0),v=230*s.sp;shot({b:'boom',x:G.x,y:G.y-8,vx:Math.cos(a)*v,vy:Math.sin(a)*v,ax:-Math.cos(a)*250*s.sp,ay:-Math.sin(a)*250*s.sp,s:'crescent',spin:14,d:s.dm,pi:99,r:10*s.ar,l:3.2,kb:s.kb,w,z:s.ar,cr:w.evo?.25:0,re:.5});ev('throw')},
     ring(w,s){fx('ring',G.x,G.y-4,72*s.ar,.34,{});w.rg={x:G.x,y:G.y-4,r:0,m:72*s.ar,u:[]};ev('drum')},
     cone(w,s,i){w.cn=s.du;w.ca=aim();ev('steam')},
