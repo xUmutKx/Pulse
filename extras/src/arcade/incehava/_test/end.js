@@ -1,0 +1,5 @@
+// the endless climb in the browser: played by its own keys for <n> rooms, real time shortened
+const {open}=require('./shot.js');(async()=>{const x=await open({w:844,h:390,dpr:1,touch:1});const N=+process.argv[2]||30;await x.p.evaluate(()=>{SET.aOpen=1;closePage();Guide.mark('first');startLevel(0,'E',0,{seed:4242});window.requestAnimationFrame=()=>0;let n=0,ent=null;BOT=()=>{if(R!==ent){ent=R;n=0}return R.proof[n++]||0}});
+let z;const T=Date.now();while(Date.now()-T<85000){z=await x.p.evaluate(()=>{const t=performance.now();while(performance.now()-t<40){tick();idleWork(3);if(LV.deaths)break}return{ri:RI,d:LV.deaths,rooms:LV.rooms.length,worker:!!EWK,wait:WAITG,eb:SAVE.eb}});if(z.ri>=N||z.d)break;await x.p.waitForTimeout(5)}console.log(z);
+if(process.argv[3]){await x.p.evaluate(()=>{draw();present()});await x.p.screenshot({path:process.argv[3],type:'jpeg'})}
+console.log(await x.p.evaluate(()=>{const e=SAVE.ecur;titlePage();endlessPage();document.querySelector('#ui .b.g').click();return[e,LV.base,LV.rooms.length,PLAY]}),x.err);await x.close()})();
