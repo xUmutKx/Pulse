@@ -50,7 +50,7 @@ async function finale(v){const e=DB.end[v];fin={v,t:0,i:0};M.mode='end';G.page(1
   const first=!S.ended;S.ended=v==='k'?1:2;const x=Trail.X();x.ends=x.ends||{};x.ends[v]=1;if(first)S.pts+=2;save();
   await ask(T(e.n),`<p>${t('Day','Gün')} ${S.day} · ${S.fol.length} ${t('souls','can')} · ${S.runs} ${t('nights out','akın')}</p><p class="dim">${v==='k'?t('The slope behind the mountain is open.','Dağın ardındaki yokuş açık.'):t('Something still climbs behind the mountain.','Dağın ardında hâlâ bir şey tırmanıyor.')}</p>`,[{k:1,n:t('Stay in the camp','Obada kal'),go:1}],{cls:'low'});
   fin=null;M.mode='camp';Camp.enter();SND.music('camp')}
-function finDraw(dt){const f=fin,c=G.cam,e=G.env,k=f.v==='k',i=f.i;f.t+=dt;frame(c,k?.86:.92);c.x=Math.sin(f.t*.1)*.8;c.z=k?-1.2:-2.6;c.y=.6;c.yaw=0;c.sh=0;
+function finDraw(dt){const f=fin,c=G.cam,e=G.env,k=f.v==='k',i=f.i;f.t+=dt;frame(c,k?.86:.92);c.x=Math.sin(f.t*.1)*.8;c.z=(k?-1.2:-2.6)+(innerHeight<520?1.7:0);c.y=.6;c.yaw=0;c.sh=0;
   if(k){e.amb=[1.2,1,.86];e.sky0=[1,.62,.42];e.sky1=[.5,.25,.4];e.fog=[.5,.32,.4];e.night=.25;e.rim=[1,.8,.5]}else{e.amb=[.46,.36,.6];e.sky0=[.4,.07,.14];e.sky1=[.06,.01,.06];e.fog=[.2,.05,.12];e.night=.9;e.rim=[1,.3,.25]}
   e.rk=.6;e.bounce=[.5,.45,.5];e.shade=.38;e.sx=k?-.6:.3;e.sz=.34;const T0=f.t;G.begin();
   for(const[n,x,z,s,tn]of Camp.scenery()){if(Math.abs(x)>13||Math.abs(x)<2.4&&z>-7&&z<4)continue;G.plate(x,0,z,0,-.16,{ns:n==='grass'||n==='flower'||n[0]==='h'});G.part(n,mat(0,0,0,s),tn?{t:tn}:undefined)}
