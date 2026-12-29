@@ -2783,3 +2783,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 2.8.52: sokak oyunu: hafif iç mekanlar, yürünen merdiven, amfiler sağda, rahat kollar, AVM girişi ve sokağa bakan dükkanlar, çarşı, büyük binalarda pencere; App Lock: açık uygulama son uygulamalarda siyah değil (derlenmedi)
 - 2.8.52: Game Hub'a sitedeki konsol görünümü (ConsoleShelf.kt; bilgisayarda derlenip bakıldı, uygulama derlenmedi)
 - 2.8.52: 8 yeni oyun daha (Geçit, İnce Hava, Son Ocak, Tabya, Koliler, Yedi Kat, Hileli Zar, Sis Altı) ve büyüyen Kara Koç; paketler arcade 1.5.0, tables 1.6.0 (tarayıcıda denendi, derlenmedi)
+- (2.8.52 sonrası, paketlenmedi) oyun denemesi düzeltmeleri: Kara Koç'ta anlatım sürerken can gitmez, Geçit/Hileli Zar kalın m harfi, Sis Altı'nda her avın kısa anlatımı, Yedi Kat Yelbegen hafifledi, Son Ocak küçük yazılar; arcade.zip ve site sonraki sürümde yenilenecek

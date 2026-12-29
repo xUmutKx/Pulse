@@ -69,7 +69,7 @@ function kill(e){const room=R.room;if(e.dead)return;e.dead=1;burst(e.x,.7,e.z,e.
   if(room.en.length<=1&&!room.waves.length&&!room.boss)R.slowT=.42;
   room.en.splice(room.en.indexOf(e),1);if(Math.random()<.6)drop(e.x,e.z,'kemik',has('cimri')?2:1);if(has('kasik')&&Math.random()<.12)drop(e.x,e.z,choice(['yemis','kok','mantar']),2)}
 const drop=(x,z,res,n)=>R.room.drops.push({x:x+rand(-.3,.3),z:z+rand(-.3,.3),res,n:n||1,t:0});
-function hurtMe(src){if(ME.roll>0&&ME.roll<.75&&!ME.dead&&!ME.near){ME.near=1;R.ink=Math.min(100,R.ink+10);R.slowT=Math.max(R.slowT,.22);SND.play('pick');Trail.star(R.room,ME.x,1,ME.z,1.1);hudDirty=true}if(ME.inv>0||ME.roll>0||ME.dead)return;const room=R.room;
+function hurtMe(src){if(Guide.busy&&!R.room.boss)return;if(ME.roll>0&&ME.roll<.75&&!ME.dead&&!ME.near){ME.near=1;R.ink=Math.min(100,R.ink+10);R.slowT=Math.max(R.slowT,.22);SND.play('pick');Trail.star(R.room,ME.x,1,ME.z,1.1);hudDirty=true}if(ME.inv>0||ME.roll>0||ME.dead)return;const room=R.room;
   if(src&&src.hp!==undefined&&has('diken'))hurtFoe(src,22,0,0);
   More.hurtBy(src,api);
   if(has('kabuk')&&room.first){room.first=0;ME.inv=.8;SND.play('pop');return}
