@@ -178,7 +178,8 @@ internal object HtmlGames {
         if (!File(dir(c, id), "index.html").isFile) return
         // the creatures caught in the streets of the map go along into the hunt's own book
         val got = if (id == "arcyumurcak") c.getSharedPreferences("map3d", Context.MODE_PRIVATE).let { p -> (p.getString("imps_in", "") ?: "").also { if (it.isNotEmpty()) p.edit().remove("imps_in").apply() } } else ""
-        val said = listOf(say, if (got.isEmpty()) "" else "got=$got").filter { it.isNotEmpty() }.joinToString("&")
+        val gift = if (id == "arcyumurcak") c.getSharedPreferences("map3d", Context.MODE_PRIVATE).let { p -> (p.getString("imps_gift", "") ?: "").also { if (it.isNotEmpty()) p.edit().remove("imps_gift").apply() } } else ""
+        val said = listOf(say, if (got.isEmpty()) "" else "got=$got", if (gift.isEmpty()) "" else "gift=$gift").filter { it.isNotEmpty() }.joinToString("&")
         runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("say", said).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
 }

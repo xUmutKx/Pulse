@@ -39,7 +39,7 @@ internal object StreetCatch {
         posts = l }
 
     /** What a place gives: beads, and now and then something sweet. */
-    fun take(set: StreetSet, p: SPost): IntArray? { if (!open(p)) return null; taken[p.key] = System.currentTimeMillis(); val r = kotlin.random.Random; val b = 3 + r.nextInt(4); val s = if (r.nextInt(3) == 0) 1 else 0; val m = 5 + r.nextInt(4) * 5; set.beads += b; set.sweets += s; set.errands.earn(m); set.keepBeads(); return intArrayOf(b, s, m) }
+    fun take(set: StreetSet, p: SPost): IntArray? { if (!open(p)) return null; taken[p.key] = System.currentTimeMillis(); val r = kotlin.random.Random; val b = 3 + r.nextInt(4); val s = if (r.nextInt(3) == 0) 1 else 0; val m = 5 + r.nextInt(4) * 5; set.beads += b; set.sweets += s; set.errands.earn(m); set.keepBeads(); set.giftIn(1 + s, 1); return intArrayOf(b, s, m) }
 
     /** The sign over such a place: a ring with a bead in it, blue while it has something to give. */
     fun sign(on: Boolean): SMesh = SMesh(1 shl 13).apply { val c = if (on) 0x39A8FF else 0x8A7BB8; val n = 28; val t = 2 * PI.toFloat() / n

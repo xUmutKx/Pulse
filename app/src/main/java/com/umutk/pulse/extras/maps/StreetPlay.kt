@@ -31,6 +31,8 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     /** A creature caught in the street waits here until Imp Hunt is opened. */
     /** Beads to throw, and sweets that make a creature stay. */ @Volatile var beads = sp.getInt("sg_beads", 20); @Volatile var sweets = sp.getInt("sg_sweets", 3)
     fun keepBeads() = sp.edit().putInt("sg_beads", beads).putInt("sg_sweets", sweets).apply()
+    /** Berries and stars from the street's places, waiting for Imp Hunt: they raise its creatures. */
+    fun giftIn(berries: Int, stars: Int) { val o = (sp.getString("imps_gift", "") ?: "").split('.'); sp.edit().putString("imps_gift", "${((o.getOrNull(0)?.toIntOrNull() ?: 0) + berries).coerceAtMost(200)}.${((o.getOrNull(1)?.toIntOrNull() ?: 0) + stars).coerceAtMost(200)}").apply() }
     fun impIn(id: Int) = sp.edit().putString("imps_in", ((sp.getString("imps_in", "") ?: "").split('x').filter { it.isNotEmpty() } + id.toString()).takeLast(200).joinToString("x")).apply()
     @Volatile var speed = sp.getFloat("sg_speed", 1f); @Volatile var look = sp.getFloat("sg_look", 1f); @Volatile var eye = sp.getFloat("sg_eye", 1.7f); @Volatile var fov = sp.getFloat("sg_fov", 62f)
     /** The hour, -1 for the clock's, -2 for an evening whose colours [mood] names (-1: another one each time); the sky (0 clear, 1 cloud, 2 rain, 3 snow, 4 fog, 5 storm), -1 for the weather there now, or -3 for one that keeps changing. */
