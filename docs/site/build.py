@@ -153,7 +153,7 @@ data = json.dumps({'games': cards, 'minis': minis}, ensure_ascii=False, separato
 write(os.path.join(out, 'games', 'list.json'), json.dumps({'games': cards, 'minis': shelf}, ensure_ascii=False, separators=(',', ':')))
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c[k] for k in ('id', 'u', 'v', 't', 'd', 'c', 'g')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
+if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in cards], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 # ---- every game as an app of its own: a manifest, an icon and a service worker with the list of the game's files (docs/site/app.js, sw.js)
 shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons')); shutil.copy(os.path.join(here, 'app.js'), os.path.join(site, 'app.js'))

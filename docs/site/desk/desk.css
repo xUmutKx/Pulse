@@ -47,7 +47,6 @@ html[data-look=win95] .ic{image-rendering:pixelated}
 #ghost{position:absolute;border-radius:var(--r);background:var(--sh);border:1px solid var(--shb);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);transition:all .16s cubic-bezier(.1,.9,.2,1)}
 /* mica: the wallpaper, blurred beforehand, lying still behind every window */
 html[data-look=win11] .win{background:linear-gradient(var(--tint),var(--tint)),var(--mica) calc(var(--x)*-1) calc(var(--y)*-1)/100vw 100vh no-repeat,var(--nav)}
-html[data-look=win11] .win:not(.act){background:var(--nav)}
 /* taskbar */
 #bar{position:absolute;left:0;right:0;bottom:0;height:var(--bar);z-index:50;display:flex;align-items:center;color:var(--shf);background:var(--sh);-webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7);border-top:1px solid var(--line);touch-action:none}
 #bar button{flex:none}
@@ -137,4 +136,20 @@ table.tm{border-collapse:collapse;width:100%;font-size:12px}.tm td,.tm th{paddin
 /* a phone on its side, a small tablet: no weather, the search box is a button, so the tasks do not run into the tray */
 @media(min-width:701px) and (max-width:1000px){#bar .wxb{display:none}#bar .bl{flex:0 0 auto}#bar .bm{flex:1 1 0;justify-content:center;overflow:hidden}#bar .br{flex:none}#bar .sbx{width:40px;padding:0;justify-content:center;gap:0;overflow:hidden;font-size:0}#bar .bm .tk{flex:0 1 auto;min-width:26px}}
 /* Windows 11: what lies behind a window shows through it, truly blurred (the wallpaper, other windows, a film that is running) */
-html[data-look=win11] .win{background:color-mix(in srgb,var(--nav) 46%,transparent);-webkit-backdrop-filter:blur(38px) saturate(1.7);backdrop-filter:blur(38px) saturate(1.7)}
+html[data-look=win11] .win{--bg:rgba(24,24,28,.34);--card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.11);--fld:rgba(0,0,0,.24);background:rgba(30,31,36,.52);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);contain:layout style}
+html[data-look=win11].light .win{--bg:rgba(255,255,255,.4);--card:rgba(255,255,255,.55);--card2:rgba(255,255,255,.75);--fld:rgba(255,255,255,.7);background:rgba(243,243,246,.6)}
+html[data-look=win11] .win:not(.act){background:rgba(34,35,40,.62)}html[data-look=win11].light .win:not(.act){background:rgba(240,240,243,.7)}
+html[data-look=win11] .win .tm th{background:color-mix(in srgb,var(--nav) 94%,transparent)}
+html[data-look=win11] .win .v-re,html[data-look=win11] .win .pv{background:color-mix(in srgb,var(--nav) 88%,transparent)}
+/* what lies wholly behind a window that fills the screen need not be blurred */
+#wins.cov .win:not(.act){-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-look=win11] .start,html[data-look=win11] .find,html[data-look=win11] .qs,html[data-look=win11] .nt,html[data-look=win11] .wd{-webkit-backdrop-filter:blur(34px) saturate(1.9);backdrop-filter:blur(34px) saturate(1.9)}
+/* Start is a panel over the desktop, not a page of its own */
+@media(max-width:700px){html[data-look=win11] .start{height:auto;max-height:calc(100% - var(--bar) - 110px)}.dots{display:none}}
+@media(max-height:520px) and (min-width:701px){html[data-look=win11] .start{width:520px;margin-left:-260px;height:auto;max-height:calc(100% - var(--bar) - 44px)}html[data-look=win11] .start .pg{grid-auto-rows:66px}html[data-look=win11] .start .pg .ic{--s:28px}html[data-look=win11] .start .recs{grid-template-columns:1fr 1fr}html[data-look=win11] .start .rec{padding-top:3px;padding-bottom:3px}html[data-look=win11] .start .sf{height:44px;min-height:0}.dots{display:none}}
+@keyframes lookin{from{opacity:.25}}
+/* while the look changes or a window is moved nothing behind is worked out anew; a game in a window put away stands still */
+.swap *{transition:none!important}.swap .win,.mv .win:not(.moving){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-look=win11].mv .win.moving{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6)}
+.win.moving{will-change:transform}.mv iframe{pointer-events:none}.win.min iframe{display:none}
+@media(max-height:520px) and (min-width:701px){html[data-look=win11] .start .recs,html[data-look=win11] .start .pins+.sh{display:none}html[data-look=win11] .start .pins{padding-bottom:12px}}
