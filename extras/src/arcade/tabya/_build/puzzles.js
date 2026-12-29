@@ -18,4 +18,4 @@ while(out.length<N&&seed<200000){const k=seed++,o={r:k*7919+13};const diff=[0,1,
  if(hit>30)continue;byG[g]++;byS[sq]=(byS[sq]||0)+1;out.push({g,s:PZ.pk(s),a:l,n,hit,sq});console.log(out.length,'seed',k,g,'squad',sq,'foes',foes.length,'needs',n,'blind',hit+'/1500',((Date.now()-t0)/1000|0)+'s')}
 out.sort((a,b)=>a.n-b.n||b.hit-a.hit);
 const src=fs.readFileSync(path.join(__dirname,'pack.js'),'utf8').replace(/\nif\(typeof module[\s\S]*$/,'');
-fs.writeFileSync(path.join(__dirname,'../puzzles.js'),'/* Redoubt: one-turn boards, made and proved by _build/puzzles.js. n: machines that are needed. */\n'+src.replace(/^\/\*.*\*\/\n/,'')+'\nPUZZLES.l=[\n'+out.map(p=>JSON.stringify({g:p.g,n:p.n,a:p.a,s:p.s})).join(',\n')+'];\nif(typeof module!==\'undefined\')module.exports=PUZZLES;\n');
+fs.writeFileSync(path.join(__dirname,'../puzzles.js'),'/* Redoubt: one-turn boards, made and proved by _build/puzzles.js. n: machines that are needed. */\n'+src.replace(/^\/\*.*\*\/\n/,'').replace('"../rules.js"','"./rules.js"')+'\nPUZZLES.l=[\n'+out.map(p=>JSON.stringify({g:p.g,n:p.n,a:p.a,s:p.s})).join(',\n')+'];\nif(typeof module!==\'undefined\')module.exports=PUZZLES;\n');
