@@ -19,7 +19,7 @@ let boardKey='';
 function layout(){const s=probe(),W=innerWidth,H=innerHeight,w=W-s.l-s.r,h=H-s.t-s.b;LAND=w>h*1.04;let U=LAND?Math.min(w/446,h/238):Math.min(w/254,h/436);U=Math.min(U,LAND?3.4:3.4);const dpr=P0.opt.lite?Math.min(devicePixelRatio||1,1.25):Math.min(devicePixelRatio||1,2);
   VW=w/U;VH=h/U;SAFE={t:s.t/U,r:s.r/U,b:s.b/U,l:s.l/U,x:s.l,y:s.t,u:U};G.lite=!!P0.opt.lite;G.crt=!!P0.opt.crt;resize(cv,W,H,U,dpr);
   if(LAND){const lw=clamp(VW-250-76-12,110,150),rw=clamp(VW-250-lw-12,72,104),x0=(VW-lw-250-rw-8)/2,bh=clamp(VH-62,160,236),y=Math.max(2,(VH-bh-60)/2);L={left:[x0,y,lw,VH-2*y],box:[x0+lw+4,y,250+rw-72,54],itm:[x0+lw+4+250+rw-68,y,72,54],board:[x0+lw+4,y+58,bh],dice:[x0+lw+258,y+58,rw,bh]}}
-  else{const x0=(VW-250)/2,bh=clamp(VH-46-30-56-40-34-14,164,236),ex=Math.max(0,VH-46-30-56-40-34-14-bh),g=Math.min(12,ex/6),y=Math.max(1,(ex-g*5)/2);let q=y;L={hud:[x0,q,250,46]};q+=47+g;L.score=[x0,q,250,30];q+=32+g;L.box=[x0,q,178,54];L.itm=[x0+180,q,70,54];q+=57+g;L.board=[x0,q,bh];q+=bh+3+g;L.dice=[x0,q,250,38];q+=40+g;L.act=[x0,q,250,32]}
+  else{const x0=(VW-250)/2,bh=clamp(VH-46-30-56-44-34-14,164,236),ex=Math.max(0,VH-46-30-56-44-34-14-bh),g=Math.min(12,ex/6),y=Math.max(1,(ex-g*5)/2);let q=y;L={hud:[x0,q,250,46]};q+=47+g;L.score=[x0,q,250,30];q+=32+g;L.box=[x0,q,178,54];L.itm=[x0+180,q,70,54];q+=57+g;L.board=[x0,q,bh];q+=bh+3+g;L.dice=[x0,q,250,42];q+=44+g;L.act=[x0,q,250,32]}
   L.boxY=L.box[1];L.page=[Math.max(4,(VW-(LAND?620:340))/2),3,Math.min(VW-8,LAND?620:340),VH-6];paintBoard()}
 function paintBoard(){const b=S?S.board:P0.lastBoard,k=b+L.board[2];if(k===boardKey)return;boardKey=k;setBoard(boardPix(BOARD[b].c,Math.round(L.board[2])))}
 // ---------- springs: everything that lies on the table has one
@@ -46,7 +46,7 @@ const at=(x,y)=>{for(let i=HITS.length-1;i>=0;i--){const h=HITS[i];if(x>=h.x&&x<
 const COL={red:0xd8483c,blue:0x4a78cc,green:0x54a058,gold:0xe0a030,dark:0x5a4458,teal:0x2f9a92,violet:0x8858b8,off:0x4a4048};
 /** A button of the house: thick, coloured, sinks when pressed. */
 function btn(id,x,y,w,h,s,c,fn,o={}){const off=o.off,dn=press&&press.id===id&&!off,py=dn?2:0,fo=keyed&&focus===id;nine(dn?'btp':'btn',x,y+(dn?1:0),w,h-(dn?1:0),6,off?COL.off:COL[c]||c);const k=o.k||'b',ic=o.i,sub=o.sub;let W=s?tw(s,k):0,isz=ic?(o.is||.75)*24:0;const tot=W+(ic&&s?3:0)+isz;let X=x+(w-tot)/2;const cy=y+(h-3)/2+py;if(tot>w-6&&s&&k==='b'&&!sub){o={...o,k:'f'};W=tw(s,'f');X=x+(w-(W+(ic?isz+2:0)))/2}
-  if(ic){spr(ic,X+isz/2,cy,{s:o.is||.75,a:off?.5:1});X+=isz+3}if(s){const two=sub?5:0;txt(s,X,cy-6-two,off?0x9a8c98:0xffffff,{k:o.k||'b'});if(sub)txt(sub,x+w/2,cy+4,off?0x9a8c98:0xffe9b0,{al:.5})}if(fo||o.hi&&Math.sin(G.time*5)>0)nine('rim',x-2,y-2,w+4,h+4,4,o.hi?0xffe070:0xffffff);
+  if(ic){spr(ic,X+isz/2,cy,{s:o.is||.75,sx:o.fl?-1:1,a:off?.5:1});X+=isz+3}if(s){const two=sub?5:0;txt(s,X,cy-6-two,off?0x9a8c98:0xffffff,{k:o.k||'b'});if(sub)txt(sub,x+w/2,cy+4,off?0x9a8c98:0xffe9b0,{al:.5})}if(fo||o.hi&&Math.sin(G.time*5)>0)nine('rim',x-2,y-2,w+4,h+4,4,o.hi?0xffe070:0xffffff);
   hit(id,x,y,w,h,off?()=>Snd.play('no'):fn,{btn:1})}
 const icb=(id,x,y,i,c,fn,o)=>btn(id,x,y,28,28,'',c,fn,{i,is:.7,...o});
 const panel=(x,y,w,h,k='pan')=>nine(k,x,y,w,h,5);
@@ -78,8 +78,9 @@ function doUndo(){if(busy||!S.T.undo.length)return;undo(S);if(!S.T.bonus)delete 
 let rollT=0,rollSet=new Set;async function rollAnim(l){rollSet=new Set(l);rollT=1;Snd.play('shake');for(const j of l){const a=AC.get('d'+j);if(a){a.vy-=260+Math.random()*90;a.vr+=(Math.random()-.5)*50}}const t0=G.time;await wait(210);Snd.play('throw',l.length);await wait(240);rollT=0;for(const j of l)kick('d'+j,.3,.2)}
 async function doReroll(){if(busy)return;const T=S.T;let l=[...mark];if(!l.length)l=T.dice.map((d,j)=>j).filter(j=>!T.dice[j].u);if(!T.rer||T.moves.length){Snd.play('no');return}busy++;mark.clear();sel=null;targets=null;const old=clone(T.dice);if(!reroll(S,l)){busy--;return}const now=clone(T.dice);await rollAnim(l);look();save();busy--}
 // ---------- the count, step by step
-const srcXY=(w,T)=>{if(!w)return[VW/2,VH/2];const a=w[0]==='die'?AC.get('d'+w[1]):w[0]==='box'?AC.get('x'+(view.boxes[w[1]]||{}).id):w[0]==='man'||w[0]==='fig'&&w[2]>=0?AC.get('m'+(view.men[w[0]==='man'?w[1]:w[2]]||{}).id):null;return a?[a.x,a.y]:[bx()+125,by()+bh()/2]};
-async function doCommit(){if(busy||S.phase!=='play')return;if(mustPlay(S)){toast(KEEP.must.d);Snd.play('no');return}busy++;fast=0;sel=null;targets=null;tip=null;mark.clear();pref=-1;const T=S.T;
+const srcXY=(w,T)=>{if(!w||!view)return[VW/2,VH/2];const a=w[0]==='die'?AC.get('d'+w[1]):w[0]==='box'?AC.get('x'+(view.boxes[w[1]]||{}).id):w[0]==='man'||w[0]==='fig'&&w[2]>=0?AC.get('m'+(view.men[w[0]==='man'?w[1]:w[2]]||{}).id):null;return a?[a.x,a.y]:[bx()+125,by()+bh()/2]};
+async function doCommit(){try{await commit_()}catch(e){console.error(e.stack||e);view=null;busy=0;hotV=0;shown.live=1;look();save()}}
+async function commit_(){if(busy||S.phase!=='play')return;if(mustPlay(S)){toast(KEEP.must.d);Snd.play('no');return}busy++;fast=0;sel=null;targets=null;tip=null;mark.clear();pref=-1;const T=S.T;
   view={...clone(T),boxes:S.boxes.map(b=>({...b})),men:S.men.map(m=>({...m})),coins:S.coins,threw:1};const need=T.target,R=commit(S);checkGoals();save();const E=R.E,st=E.steps;shown.live=0;shown.p=0;shown.h=st.length&&bossWas(view,'cold')?0:1;let n=0,k=0;const tot=st.length,slow=tot>60?.45:tot>30?.7:1;
   await wait(160);
   for(const q of st){k++;const[x,y]=srcXY(q.w);const id=q.w&&(q.w[0]==='box'?'x'+view.boxes[q.w[1]].id:q.w[0]==='die'?'d'+q.w[1]:q.w[0]==='man'?'m'+view.men[q.w[1]].id:null);shown.p=q.p;shown.h=q.h;let d=0;const gap=Math.max(60,300-n*9)*slow;

@@ -62,10 +62,10 @@ void main(){vec2 p=(floor(v*R)+.5-R*.5)/min(R.x,R.y);float r=length(p),g=atan(p.
  vec3 o=mix(a,b,smoothstep(-.1,.0,e+d));o=mix(o,c,smoothstep(.80,.82,e+d)*.85);o=mix(o,a*.6,smoothstep(.74,.75,q+d*.3)*.55);
  o*=1.06-.42*r;gl_FragColor=vec4(o,1.);}`;
 const PV='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
-const DF='precision mediump float;varying vec2 v;uniform sampler2D T;uniform vec2 s;uniform float k;void main(){vec3 c=vec3(0.);if(k>.5){for(int i=0;i<4;i++){vec2 o=vec2(mod(float(i),2.)-.5,floor(float(i)/2.)-.5)*s;vec3 q=texture2D(T,v+o).rgb;c+=q*smoothstep(.62,1.,max(q.r,max(q.g,q.b)))*.25;}}else{c=texture2D(T,v).rgb*.28+(texture2D(T,v+s).rgb+texture2D(T,v-s).rgb)*.22+(texture2D(T,v+2.*s).rgb+texture2D(T,v-2.*s).rgb)*.14;}gl_FragColor=vec4(c,1.);}';
-const TF=`precision mediump float;varying vec2 v;uniform sampler2D T,B;uniform highp vec2 R;uniform highp float t,l,z;void main(){highp vec2 q=v*2.-1.;q*=1.+.016*q.yx*q.yx;highp vec2 u=q*.5+.5;
+const DF='precision mediump float;varying vec2 v;uniform sampler2D T;uniform vec2 s;uniform float k;void main(){vec3 c=vec3(0.);if(k>.5){for(int i=0;i<4;i++){vec2 o=vec2(mod(float(i),2.)-.5,floor(float(i)/2.)-.5)*s;vec3 q=texture2D(T,v+o).rgb;c+=q*smoothstep(.7,1.,max(q.r,max(q.g,q.b)))*(.35+.65*smoothstep(.0,.45,max(q.r,max(q.g,q.b))-min(q.r,min(q.g,q.b))))*.25;}}else{c=texture2D(T,v).rgb*.28+(texture2D(T,v+s).rgb+texture2D(T,v-s).rgb)*.22+(texture2D(T,v+2.*s).rgb+texture2D(T,v-2.*s).rgb)*.14;}gl_FragColor=vec4(c,1.);}';
+const TF=`precision mediump float;varying vec2 v;uniform sampler2D T,B;uniform highp vec2 R;uniform highp float t,l,z;void main(){highp vec2 q=v*2.-1.;q*=1.+.009*q.yx*q.yx;highp vec2 u=q*.5+.5;
  vec2 e=smoothstep(vec2(0.),vec2(.006),u)*smoothstep(vec2(0.),vec2(.006),1.-u);float d=.0011*(1.+z*5.)*(.4+dot(q,q)*.5);
- vec3 c=vec3(texture2D(T,u+vec2(d,0.)).r,texture2D(T,u).g,texture2D(T,u-vec2(d,0.)).b);vec3 b=texture2D(B,u).rgb;c+=b*(.55+z);
+ vec3 c=vec3(texture2D(T,u+vec2(d,0.)).r,texture2D(T,u).g,texture2D(T,u-vec2(d,0.)).b);vec3 b=texture2D(B,u).rgb;c+=b*(.34+z);
  float s=.5+.5*cos(6.2832*u.y*R.y/l);c*=1.-.16*s*s;c*=1.05-.2*dot(q*q,q*q)*.9;c+=.012*sin(t*9.+u.y*40.)*.4;gl_FragColor=vec4(c*e.x*e.y,1.);}`;
 const CF='precision mediump float;varying vec2 v;uniform sampler2D T;void main(){gl_FragColor=texture2D(T,v);}';
 const MAXQ=6000,VB=new Float32Array(MAXQ*4*12);let nq=0,curTex=0,P={},BUF={},FB={},TEX={};
@@ -96,13 +96,14 @@ function quad(p,c,a=1){const s=SPR.dot;if(curTex){flush();curTex=0}if(nq>=MAXQ)f
 function nine(n,x,y,w,h,e,c=0xffffff,a=1,fx=0,m=0){const s=SPR[n];if(!s)return;if(curTex){flush();curTex=0}a*=GA;const R=(c>>16&255)/255,g=(c>>8&255)/255,B=(c&255)/255,X=[x,x+e,x+w-e,x+w],Y=[y,y+e,y+h-e,y+h],Ux=[s.x,s.x+e,s.x+s.w-e,s.x+s.w],V=[s.y,s.y+e,s.y+s.h-e,s.y+s.h];
   for(let j=0;j<3;j++)for(let i=0;i<3;i++){if(X[i+1]<=X[i]||Y[j+1]<=Y[j])continue;if(nq>=MAXQ)flush();const k=nq*48,z=G.U;corner(k,X[i],Y[j],Ux[i],V[j],R,g,B,a,fx,m,z);corner(k+12,X[i+1],Y[j],Ux[i+1],V[j],R,g,B,a,fx,m,z);corner(k+24,X[i+1],Y[j+1],Ux[i+1],V[j+1],R,g,B,a,fx,m,z);corner(k+36,X[i],Y[j+1],Ux[i],V[j+1],R,g,B,a,fx,m,z);nq++}}
 // ---------- words
-const tw=(s,k='f')=>{let n=0;const W=k==='b'?BW:FW;for(const c of s)n+=k==='B'?((SPR['B'+c]||SPR['B?']).w-1):(W[c]??4)+1;return Math.max(0,n-1)};
+const upM=new Map,UP=s=>{let r=upM.get(s);if(r===undefined){r=TR?s.toLocaleUpperCase('tr'):s.toUpperCase();if(upM.size>800)upM.clear();upM.set(s,r)}return r};
+const tw=(s,k='f')=>{let n=0;if(k==='B')s=UP(String(s));const W=k==='b'?BW:FW;for(const c of s)n+=c==='¢'&&k!=='B'?10:k==='B'?((SPR['B'+c]||SPR['B?']).w-1):(W[c]??4)+1;return Math.max(0,n-1)};
 /** One line of letters; x is the left (or the middle with al .5, the right with 1), y the top. */
-function txt(s,x,y,c=0xffffff,o){s=String(s);const k=o&&o.k||'f',sc=o&&o.s||1,al=o&&o.al||0,sh=o&&o.sh!==undefined?o.sh:PAL.k,a=o&&o.a!==undefined?o.a:1;x-=tw(s,k)*sc*al;if(k==='B'){let i=0;for(const ch of s){const q=SPR['B'+ch]||SPR['B?'],w=(q.w)*sc,wob=o&&o.w?Math.sin(G.time*4+i*.8)*o.w:0;spr(SPR['B'+ch]?'B'+ch:'B?',x+w/2,y+q.h*sc/2+wob,{s:sc,c,a,r:o&&o.w?Math.sin(G.time*3+i)*.03*o.w:0,fx:o&&o.fx,m:o&&o.m});x+=w-sc;i++}return}
-  const W=k==='b'?BW:FW;for(let p=sh===null?1:0;p<2;p++){let X=x;for(const ch of s){const q=SPR[k+ch];if(q&&ch!==' ')spr(k+ch,X+q.w*sc/2,y+q.h*sc/2+(p?0:sc),{s:sc,c:p?c:sh,a:p?a:a*.85});X+=((W[ch]??4)+1)*sc}}}
+function txt(s,x,y,c=0xffffff,o){s=String(s);const k=o&&o.k||'f',sc=o&&o.s||1,al=o&&o.al||0;if(k==='B')s=UP(s);const sh=o&&o.sh!==undefined?o.sh:PAL.k,a=o&&o.a!==undefined?o.a:1;x-=tw(s,k)*sc*al;if(k==='B'){let i=0;for(const ch of s){const q=SPR['B'+ch]||SPR['B?'],w=(q.w)*sc,wob=o&&o.w?Math.sin(G.time*4+i*.8)*o.w:0;spr(SPR['B'+ch]?'B'+ch:'B?',x+w/2,y+q.h*sc/2+wob,{s:sc,c,a,r:o&&o.w?Math.sin(G.time*3+i)*.03*o.w:0,fx:o&&o.fx,m:o&&o.m});x+=w-sc;i++}return}
+  const W=k==='b'?BW:FW;for(let p=sh===null?1:0;p<2;p++){let X=x;for(const ch of s){if(ch==='¢'){if(p)spr('i_coin',X+5*sc,y+(k==='b'?6:5.5)*sc,{s:.42*sc,a});X+=10*sc;continue}const q=SPR[k+ch];if(q&&ch!==' ')spr(k+ch,X+q.w*sc/2,y+q.h*sc/2+(p?0:sc),{s:sc,c:p?c:sh,a:p?a:a*.85});X+=((W[ch]??4)+1)*sc}}}
 const HOTW=/^(heat|ateş|ateşe|ateşi|×[\d.,]+)$/i,PIPW=/^(pips|sayı|sayının)$/i,COINW=/^(coins?|kuruş|kuruşun|kuruşa|kuruşu)$/i;
 /** Breaks text into lines and paints numbers and their words in the colour of what they give. */
-const wraps=new Map();function wrap(s,w,k='f'){const id=k+w+s;let r=wraps.get(id);if(r)return r;r=[];let l=[],n=0;const sp=(k==='b'?3:3)+1;for(const para of s.split('\n')){for(const q of para.split(' ')){const z=tw(q,k);if(n&&n+sp+z>w){r.push(l);l=[];n=0}l.push([q,z]);n+=(n?sp:0)+z}r.push(l);l=[];n=0}
+const wraps=new Map();function wrap(s,w,k='f'){const id=k+w+s;let r=wraps.get(id);if(r)return r;r=[];if(TR)s=s.replace(/(\d)\.(\d)(?!\d\d)/g,'$1,$2');let l=[],n=0;const sp=4;for(const para of s.split('\n')){for(const q of para.split(' ')){const z=tw(q,k);if(n&&n+sp+z>w){r.push(l);l=[];n=0}l.push([q,z]);n+=(n?sp:0)+z}r.push(l);l=[];n=0}
   for(const L of r)for(let i=0;i<L.length;i++){const b=L[i][0].replace(/[.,;:]+$/,'');let c=0;if(HOTW.test(b))c=1;else if(PIPW.test(b))c=2;else if(COINW.test(b))c=3;L[i][2]=c}
   const flat=r.flat();for(let i=0;i<flat.length;i++)if(/^[+-]?[\d.,]+%?$/.test(flat[i][0])&&!flat[i][2]){const n1=flat[i+1]&&flat[i+1][2],n2=flat[i+2]&&flat[i+2][2];if(n1)flat[i][2]=n1;else if(n2&&/^[+]/.test(flat[i][0]))flat[i][2]=n2}
   if(wraps.size>900)wraps.clear();wraps.set(id,r);return r}

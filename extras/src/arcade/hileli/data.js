@@ -11,7 +11,7 @@ const FIGS=[
  ['back','Comeback','Giriş','Come in from the bar','Kırık pulunu oyuna sok',20,2,12,1],
  ['off','Bear-off','Toplama','Take a checker off the board','Bir pulunu topla',15,1,10,1],
  ['flee','Escape','Kaçış','Leave the keeper’s home','Ocakçının evinden çık',15,1,10,1],
- ['twice','Doubles','Çift','Play two dice of the same number: four moves','Aynı iki zarı oyna: dört hamle',10,1,12,1],
+ ['twice','Doubles','Çift','Play two equal dice: four moves','Aynı iki zarı oyna: dört hamle',10,1,12,1],
  ['run','Runner','Koşu','One checker makes every move','Bütün hamleleri tek pul yapar',15,1,12,1],
  ['gate2','Two Gates','Çifte Kapı','Two gates in a turn','Bir elde iki kapı',25,3,16,2],
  ['hit2','Two Hits','Çifte Kırma','Two hits in a turn','Bir elde iki kırma',25,3,18,2],
