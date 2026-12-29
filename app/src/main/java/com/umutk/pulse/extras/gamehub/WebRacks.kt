@@ -47,7 +47,7 @@ internal object WebRacks {
         ADVENTURE to ids("koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
         WORDS to ids("tricktype mathtricks stitchandscript"),
         KIDS to ids("barncount critterpuzzles glowtrace minipainters paintgarage pizzashop popquiz unicornmeadow"),
-        CALM to ids("lufer sogutlu aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
+        CALM to ids("koliler lufer sogutlu aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
     private val WEB_OF: Map<String, Int> = WEB.flatMap { (k, l) -> l.map { it to k } }.toMap()
     /** The built-in games that carry no kind of their own. */
     private val BUILT: Map<String, Int> = mapOf(
