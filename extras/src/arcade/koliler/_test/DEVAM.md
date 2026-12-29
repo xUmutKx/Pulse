@@ -1,7 +1,7 @@
 # Every Box / Koliler: where it stands
-Files: r3.js (pixel renderer from solids), furn.js (46 pieces of furniture), room.js (room put together, light), things1-3.js (the things), homes.js (rooms, boxes, story), rules.js (places, solver), then audio, game, ui, guide.
-Looking: `node _test/furn.js out.png [open] [turn]`, `node _test/sheet.js out.png from to turn|h [scale]`, `node _test/room1.js out.png night open`.
+Files: r3.js (pixel renderer from solids), furn.js (furniture), room.js (room + light), things1-3.js (556 things), homes.js (rooms, boxes, story), rules.js (places, solver), scene.js (sprites), audio.js, core.js (save, words, icons), play.js (hands, camera, drawing), acts.js (presses, stickers), back.js (backdrops), ui.js (HUD, pages), modes.js (homes, daily box, own rooms, photos, replay), guide.js, main.js. _build/font.py makes koliler.woff.
+Checks in node: `node _test/solve.js` (every home fits), `node _test/sound.js`, `node _test/okall.js`, `node _test/view.js h1 0 out.png [night] [open] [scale]`.
 ## Done
-renderer, furniture, room light, things1 and things2 (375 things)
+all things, homes, solver, sounds, music, first writing of the game and its pages
 ## Left
-things3, homes, rules+solver, audio, game, ui, album, stickers, replay, free mode, daily, photo, guide, font, cover (600x420) + _art/scene.jpg (1440x720), browser tests
+browser tests and fixes, cover (600x420), _art/scene.jpg (1440x720)

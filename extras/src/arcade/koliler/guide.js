@@ -1,0 +1,15 @@
+/* Every Box: the first box. */
+{const dockBox=()=>{const b=$('#dock .box');return b&&!b.hidden?b:null},at0=()=>P&&P.kind==='home'?P.key:'';let n0=0,d0=0;
+const count=()=>P?P.lists.reduce((a,l)=>a+l.filter(Boolean).length,0):0,opens=()=>P&&P.R?Object.keys(P.R.open).length:0;
+const doorBox=()=>{if(!P||!P.R)return null;const d=P.R.doors.find(d=>!P.R.open[d.id]);if(!d)return null;const[x,y]=Cam.from(...P.R.px(d.x+d.w/2,d.y+d.d/2,d.z+d.h/2)),r=Math.max(18,8*Cam.s);return{x:x-r,y:y-r,w:2*r,h:2*r}};
+Guide.page({id:'koliler',look:{bg:'#fff3d6',ink:'#3b2618',edge:'#7a4c28',accent:'#e9b44c',on:'#3b2618',head:'#a8432e',radius:0,line:3,size:17,z:20,font:'Koliler,monospace'},tap(){A_.init()},hold(v){HOLDING=v?1:0},key:()=>'first',touch:()=>matchMedia('(pointer:coarse)').matches||'ontouchstart'in window,
+ when:()=>P&&P.kind==='home'&&P.R&&!P.loading&&!Veil.name&&!Photo.on&&(Guide.busy||P.queue[P.cur].length>0),leave:()=>!P||P.kind!=='home',shy:()=>dockBox(),
+ first:()=>[
+  {h:t('Your things are in here','Eşyaların burada'),p:t('Hold the box and drag. The next thing comes out: let it go where you like.','Koliye basılı tut, sürükle. Sıradaki eşya çıkar: istediğin yerde bırak.'),at:dockBox,block:0,hold:0,drag:{x:OPT.left?70:-70,y:-90},before(){n0=count()},until:()=>count()>n0&&!HELD},
+  {h:t('Turn it round','Döndür'),p:t('While you hold a thing, or after you touch one, this turns it. A second finger does it too.','Elinde bir eşya varken ya da birine dokunduktan sonra bu düğme onu çevirir. İkinci parmak da olur.'),at:()=>HUD.tn.hidden?null:HUD.tn},
+  {h:t('Doors and drawers','Kapak ve çekmece'),p:t('Touch one and it opens. There is room inside.','Dokun, açılsın. İçinde yer var.'),at:doorBox,block:0,hold:0,before(){d0=opens()},until:()=>opens()>d0},
+  {h:t('No hurry','Acele yok'),p:t('Most things have more than one good place. When the box is empty, whatever feels out of place will say so.','Çoğu eşyanın birden çok doğru yeri var. Koli boşalınca yerini yadırgayan eşya kendini belli eder.')}],
+ later:[{k:'rooms',when:()=>P&&P.kind==='home'&&P.defs.length>1&&P.R&&!P.loading&&!Veil.name&&!HELD,s:{h:t('More than one room','Birden çok oda'),p:t('Walk with the arrows. A thing for another room waits on the tray beside the box, or goes with you if you hold it over an arrow.','Oklarla dolaş. Başka odanın eşyası kolinin yanındaki tepside bekler; bir okun üstünde tutarsan seninle gelir.'),at:()=>[HUD.prev,HUD.next]}},
+  {k:'marks',when:()=>P&&P.kind==='home'&&P.marks.length&&!P.left&&!HELD&&!Veil.name,s:{h:t('Not quite there','Yerini yadırgadı'),p:t('The things with a red edge would rather be somewhere else. Touch one to hear where.','Kenarı kızaranlar başka bir yer istiyor. Dokun, nereyi istediğini söylesin.')}},
+  {k:'key',when:()=>P&&P.kind==='home'&&P.fin&&!P.st.done&&!HELD&&!Veil.name,s:{h:t('All unpacked','Hepsi yerleşti'),p:t('Move things about as long as you like. This closes the door on these years.','İstediğin kadar yer değiştir. Bu düğme bu yılların kapısını kapatır.'),at:()=>HUD.ky}}],
+ menu:[{in:'#pmenu',cls:'b',go:'#pmenu .big'}]})}
