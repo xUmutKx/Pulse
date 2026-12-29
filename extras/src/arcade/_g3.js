@@ -1,7 +1,7 @@
 'use strict';
 /* The small 3D engine and the page kit our own arcade games share. scripts/arcadepack.py lays it into every page that asks for it.
    Y is up, a turn of 0 looks along -Z. Meshes are built in code; everything drawn is an instance, so a frame is a handful of calls. */
-const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e,$=i=>document.getElementById(i),TAU=Math.PI*2,PI=Math.PI;
+let TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e,$=i=>document.getElementById(i),TAU=Math.PI*2,PI=Math.PI;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),turn=d=>Math.atan2(Math.sin(d),Math.cos(d));
 let _s=1;const seed=v=>{_s=v|0},rnd=()=>{_s=(_s+0x6D2B79F5)|0;let x=Math.imul(_s^_s>>>15,1|_s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296},R=(a,b)=>a+rnd()*(b-a),any=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 function noise2(s){seed(s);const g=Float32Array.from({length:4096},rnd),v=(x,y)=>g[(x&63)+(y&63)*64];return(x,y)=>{const a=Math.floor(x),b=Math.floor(y);let u=x-a,w=y-b;u=u*u*(3-2*u);w=w*w*(3-2*w);return(v(a,b)*(1-u)+v(a+1,b)*u)*(1-w)+(v(a,b+1)*(1-u)+v(a+1,b+1)*u)*w}}

@@ -7,7 +7,7 @@
   if(v){put(v);const a=v==='tr'?'tr-TR':'en-GB';try{Object.defineProperty(navigator,'language',{get:()=>a,configurable:true});Object.defineProperty(navigator,'languages',{get:()=>[a],configurable:true})}catch(e){}}
   const now=v||own,tr=now==='tr';
   const ICON='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.500h10M8 3.500v2M11 5.500c-.8 4-3.600 7-7.500 8.500M5.500 8.500c1.300 2.500 3.500 4.400 6 5.500M12.500 20.500l4.250-10 4.250 10M14 17h5.500"/></svg>';
-  const L=window.Lang={now,chosen:!!v,icon:ICON,code:tr?'TR':'EN',
+  const L=window.Lang={now,keep(x){put(x);L.now=x;L.chosen=true;document.documentElement.lang=x},chosen:!!v,icon:ICON,code:tr?'TR':'EN',
     /** The other language, at once: the page is read again with it (what was played is saved as when one leaves it). */
     set(x){if(!ok(x)||x===now&&v)return;put(x);const u=new URL(location.href);u.searchParams.delete('lang');L.busy=1;if(u.href!==location.href){history.replaceState(null,'',u.href)}location.reload()},
     turn(){L.set(tr?'en':'tr')},

@@ -210,7 +210,7 @@ Kit.setup({stick:false,pads:false,...o,still:()=>self.still(),
   begin(){this.arm=null;this.run++;this.wipe();this.clear();this.hold=null;this.playing=true;this.shape();this.stir();return this.run},
   over(){this.run++;this.wipe();this.clear();this.hold=null;this.playing=false;this.laid=null;this.low=60;this.shape();if(this.show)this.show()}};
 /** Over to another of our games. Inside the app each has an address of its own, on a page they lie side by side. */
-const toGame=(id,say='')=>{location.href=/\.hgame\.pulse\.local$/.test(location.hostname)?'https://arc'+id+'.hgame.pulse.local/index.html'+say:'../'+id+'/index.html'+say};
+const toGame=(id,say='')=>{location.href=/\.hgame\.pulse\.local$/.test(location.hostname)?'https://arc'+id+'.hgame.pulse.local/index.html'+(window.Lang&&Lang.chosen?(say?say+'&':'?')+'lang='+Lang.now:say):'../'+id+'/index.html'+say};
 const ico=(p,z=24)=>'<svg width="'+z+'" height="'+z+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
 /** Other rooms: cloth, wood, walls, rugs, the light in the window, the backs of the cards. The first is the game's own. */
 const SKINS=[null,
