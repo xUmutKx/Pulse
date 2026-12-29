@@ -1,0 +1,5 @@
+// node sim.js [runs] [tea] [board|dare:x] : how far the bot comes
+const bot=require('./bot'),R=require('./load')('Bot,newRun,FIGS,sound,clone',bot);
+const n=+process.argv[2]||100,tea=+process.argv[3]||0,b=process.argv[4]||'ceviz';let w=0;const at={},fc={};let turns=0;const t0=Date.now();
+for(let i=0;i<n;i++){const o={seed:'S'+i,tea};if(b.startsWith('dare:'))o.dare=b.slice(5);else o.board=b;let S;try{S=R.Bot.run(o)}catch(e){console.log('seed',o.seed,e.stack.split('\n').slice(0,4).join('|'));continue}if(!R.sound(S)||!isFinite(S.best))console.log('unsound',o.seed);if(S.won)w++;const k=S.won?'won':S.night+'.'+S.table+(S.table===2?' '+S.keep:'');at[k]=(at[k]||0)+1;turns+=S.st.turn;for(const f in S.fc)fc[f]=(fc[f]||0)+S.fc[f]}
+console.log(b,'tea',tea,'won',(100*w/n).toFixed(1)+'%','turns/run',(turns/n).toFixed(1),((Date.now()-t0)/n).toFixed(0)+'ms/run');if(process.argv[5]||n<=300)console.log(Object.entries(at).sort((a,b)=>a[0]<b[0]?-1:1).map(e=>e.join(':')).join('  '),'\n',Object.entries(fc).map(e=>e[0]+' '+(e[1]/turns).toFixed(2)).join('  '));
