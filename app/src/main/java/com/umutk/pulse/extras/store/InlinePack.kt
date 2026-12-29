@@ -157,8 +157,8 @@ object HdWalls {
             "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 30064870L, "1.5.1", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "250e85b9a8b1cb3d0e62ed763139d232f4eee7a462c0b40de1dffc152946bdde", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 143L, "2026-12-29T00:00:00Z")
             // our own card and tile games (101 Okey, Batak, Pişti...): a small pack of their own, so they are there at once; built by scripts/arcadepack.py --tables
-            "tables" -> return ExtraModule(id, "Table games", "Masa oyunları", "veri", "oyun", 6390275L, "1.6.1", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
-                "ca54eaccf277c7efade8e5204fc7b99b1091abfe2eeb636b7cad4c3c62584f7e", null, null, null, null, "LicenseRef-Pulse", null, null, "Table games", "Masa oyunları", 121L, "2026-12-29T00:00:00Z")
+            "tables" -> return ExtraModule(id, "Table games", "Masa oyunları", "veri", "oyun", 7107812L, "1.6.2", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
+                "9b90270d05b6fe95599002f1e131cd2f3daa870eaff14583830c28d249586fc6", null, null, null, null, "LicenseRef-Pulse", null, null, "Table games", "Masa oyunları", 121L, "2026-12-29T00:00:00Z")
             "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 592042L, "1.6.1", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "350fc211a2c49856f34b859888c832a0ba38df559312d87a88a02ca8b6e59e19", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 121L, "2026-12-27T00:00:00Z")
             // out of the APK to make it lighter, fetched on their first use (PackAssets); built by scripts/srcpack.py
