@@ -43,6 +43,7 @@ const ICON={
   lens:p=>{p.ell(8,7,6,6,num('#c39a45'));p.ell(8,7,4.4,4.4,num('#7fa0a4'));p.line(5,6,7,4,num('#dfe8df'));p.line(12,11,16,15,num('#6b4a2c'),2)},
   stamp:p=>{p.ell(9,4,4,3,num('#a2472f'));p.rect(8,6,3,4,num('#7a3222'));p.rect(3,10,13,3,num('#5a4128'));p.rect(3,10,13,1,num('#8a6a42'));p.rect(4,14,11,1,num('#4d7040'))},
   give:p=>{p.rect(6,1,8,7,num('#d9cda9'));p.rect(7,3,5,1,num('#6e5a3a'));p.rect(7,5,4,1,num('#6e5a3a'));p.poly([[1,9],[5,7],[13,8],[16,10],[11,14],[1,14]],num('#c79c74'));p.line(4,11,12,10,num('#8a5f43'));p.rect(0,8,2,7,num('#38452f'))},
+  ask:p=>{p.rect(1,1,15,9,num('#d9cda9'));p.poly([[4,10],[9,10],[4,15]],num('#d9cda9'));p.rect(5,3,7,5,num('#6e5a3a'));p.rect(6,4,5,1,num('#d9cda9'));p.rect(6,6,3,1,num('#d9cda9'));p.rect(1,1,15,1,num('#f0e6c8'))},
   want:p=>{p.rect(3,1,12,14,num('#c9bb96'));p.rect(3,1,12,2,num('#a03a2a'));p.ell(9,7,2.4,2.8,num('#5a4632'));p.rect(5,11,8,3,num('#5a4632'))},
   bell:p=>{p.ell(9,9,6,6,num('#b98a35'));p.rect(2,9,15,3,num('#b98a35'));p.rect(1,12,16,2,num('#7a5a22'));p.ell(9,2,1.5,1.5,num('#d9b45c'));p.line(5,6,7,4,num('#f0d890'));p.rect(3,15,12,1,num('#3a2a1c'))},
   tray:p=>{p.rect(2,3,14,2,num('#d9cda9'));p.rect(2,7,14,2,num('#c3b48c'));p.rect(2,11,14,2,num('#a99a72'));p.line(1,2,1,14,num('#8a9290'));p.line(16,2,16,14,num('#8a9290'));p.rect(1,14,16,1,num('#8a9290'))},

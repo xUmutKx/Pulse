@@ -15,7 +15,7 @@ function paintHead(p,f,U,cx,cy,m='calm',o={}){
     const nx=Math.abs(x),k=clamp((y+.12)/(noseL+.12),0,1);if(y>-.2&&y<noseL+.06)z+=noseH*(.35+.65*k)*Math.exp(-(x*x)/((noseW*(.5+.6*k))**2*1.2));z+=.13*bump(nx,y,noseW*.95,noseL-.03,.085,.075);
     z+=(fem||kid?.07:.15)*bump(nx,y,.36,-.24,.26,.09);z-=.24*bump(nx,y,eyX,eyY+.01,.2,.15);z+=(.1+.05*f.cheek)*bump(nx,y,.6,.36,.2,.17);z-=(.05*f.cheek+.12*old)*bump(nx,y,.58,.74,.16,.24);
     z+=.1*bump(x,y,0,moY,.27,.13);z-=.08*bump(x,y,0,moY+.18,.24,.05);z+=.13*bump(x,y,0,chin-.16,.22,.12);if(old>.2){z-=.07*old*bump(nx,y,.3+(y-.5)*.35,.66,.04,.2);z-=.07*old*bump(nx,y,eyX,.22,.17,.035)}if(joy)z+=.08*bump(nx,y,.5,.5,.16,.12);return z};
-  const e=1/U*1.1,X0=Math.floor(cx-U*1.25),X1=Math.ceil(cx+U*1.25),Y0=Math.floor(cy+top*U)-1,Y1=Math.ceil(cy+chin*U)+1;
+  p.deep={Z,half,U,cx,cy,chin};const e=1/U*1.1,X0=Math.floor(cx-U*1.25),X1=Math.ceil(cx+U*1.25),Y0=Math.floor(cy+top*U)-1,Y1=Math.ceil(cy+chin*U)+1;
   /* hair behind */
   const strand=(x,y)=>vn(x*.55,y*.1,f.hair*7+3),hairT=(x,y,k)=>p.tone(x,y,hc,clamp(.46+k*.5+(strand(x,y)-.5)*.62,0,.99),.35);
   const longH=!f.bald&&(fem?[0,1,2,3,5,6].includes(f.hair):f.hair===6);
@@ -81,7 +81,17 @@ function paintCoat(p,f,U,cx,cy){const c=COATC[f.coatc],kid=f.age<16,sw=(kid?1.35
     default:/* shawl */for(const s of[-1,1])for(let i=0;i<1;i+=.02)p.ell(cx+s*(.9-i*.85)*U,y0+(-.05+i*1.2)*U,.24*U,.16*U,(x,y,a,b)=>p.tone(x,y,SCARFC[1+f.coatc%5],clamp(.55-s*.18-b*.3+(((x*2+y)%7)<2?-.2:0),0,.99),.4))}}
 /** The traveller as the clerk sees them. */
 const PW=104,PH=112;
-function portrait(f,m='calm',o={}){return kept('P'+f.id+(f.old||'')+m+(o.open||0)+(o.blink||0)+(o.tear||0)+(o.look||0),()=>{const p=new Px(PW,PH),U=f.age<16?24:27,cy=f.age<16?56:47;paintHead(p,f,U,PW/2,cy,m,o);if(f.hat)paintHat(p,f,U,PW/2,cy);p.outline(num('#0d0c0d'));p.d=dull(p.d);return p.cv()})}
+const headPx=(f,m,o,k=1)=>{const w=Math.round(PW*k),h=Math.round(PH*k),p=new Px(w,h),U=(f.age<16?24:27)*k,cy=(f.age<16?56:47)*k;paintHead(p,f,U,w/2,cy,m,o);if(f.hat)paintHat(p,f,U,w/2,cy);p.outline(num('#0d0c0d'));p.d=dull(p.d);return p};
+const headKey=(f,m,o,k)=>f.id+(f.old||'')+m+(o.open||0)+(o.blink||0)+(o.tear||0)+(o.look||0)+'x'+k;
+function portrait(f,m='calm',o={},k=1){return kept('P'+headKey(f,m,o,k),()=>headPx(f,m,o,k).cv())}
+/** The same head in the round: every point of the picture lies as deep as the skull, nose and coat of this one person, and is turned with them by [yaw] and [nod]. */
+let TURN=null;
+function portrait3(f,m,o,k,yaw,nod=0){const h=kept('H'+headKey(f,m,o,k),()=>{const p=headPx(f,m,o,k),{Z,half,U,cx,cy,chin}=p.deep,z=new Float32Array(p.w*p.h);for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){const i=y*p.w+x;if(!p.d[i])continue;const u=(x+.5-cx)/U,v=(y+.5-cy)/U,e=1-(u/1.34)**2-((v+.08)/1.62)**2,hair=e>0?1.04*Math.sqrt(e):0,w=v<chin?half(v):0,in_=Math.abs(u)<w;let q=in_?v<-.35?Math.max(Z(u,v),hair):Z(u,v):hair*.8;if(v>chin-.2&&!in_){const c=1-(u/2.15)**2;q=Math.max(v<chin?q:0,(.25+.6*smooth((v-chin+.2)/.7))*Math.sqrt(Math.max(0,c)))}z[i]=(q-.3)*U}return{d:p.d,z,w:p.w,h:p.h,cx,cy,U}});
+  const n=h.w*h.h;if(!TURN||TURN.c.width!==h.w||TURN.c.height!==h.h){const c=mk(h.w,h.h),im=new ImageData(h.w,h.h);TURN={c,im,o:new Uint32Array(im.data.buffer),b:new Float32Array(n)}}const{c,im,o:out,b}=TURN;out.fill(0);b.fill(-1e9);const ca=Math.cos(yaw),sa=Math.sin(yaw),sn=Math.sin(nod),W=h.w;
+  for(let y=0,i=0;y<h.h;y++){const body=clamp(((y-h.cy)/h.U-1.25)/.5,0,1),a=1-body*.55,C=1+(ca-1)*a,S=sa*a;for(let x=0;x<W;x++,i++){const q=h.d[i];if(!q)continue;const X=x-h.cx,z=h.z[i],zr=z*C-X*S,X1=h.cx+X*C+z*S,Y1=Math.round(y-z*sn*a);if(Y1<0||Y1>=h.h)continue;const x0=Math.round(X1),x2=Math.round(X1+.55);for(let t=x0;t<=x2;t++){if(t<0||t>=W)continue;const j=Y1*W+t;if(zr>b[j]){b[j]=zr;out[j]=q}}}}
+  // small gaps where the turned surface has been stretched
+  for(let y=0;y<h.h;y++)for(let x=1;x<W-1;x++){const j=y*W+x;if(!out[j]){const r=out[j+1]?j+1:x<W-2&&out[j+2]?j+2:0;if(out[j-1]&&r)out[j]=out[b[j-1]<=b[r]?j-1:r];else if(y>0&&y<h.h-1&&out[j-W]&&out[j+W])out[j]=out[j-W]}}
+  c.x.putImageData(im,0,0);return c}
 /** the air of the pass: a little grey in every colour */
 function dull(d,k=.26){const m={};for(let i=0;i<d.length;i++){const c=d[i];if(!c)continue;d[i]=m[c]??(m[c]=(()=>{const r=c&255,g=c>>8&255,b=c>>16&255,l=r*.34+g*.5+b*.16;return(255<<24|lerp(b,l*1.0+4,k)<<16|lerp(g,l*1.02,k)<<8|lerp(r,l,k))>>>0})())}return d}
 /** Hats belong to people of the story. */

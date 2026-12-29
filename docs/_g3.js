@@ -17,7 +17,7 @@ class Stack{constructor(){this.m=I();this.s=[]}
   rz(a){const c=Math.cos(a),s=Math.sin(a);this.m=mul(this.m,[c,-s,0,0,s,c,0,0,0,0,1,0]);return this}
   size(x,y=x,z=x){this.m=mul(this.m,[x,0,0,0,0,y,0,0,0,0,z,0]);return this}}
 // what a surface is made of
-const PLAIN=0,GLOW=1,GLOSS=2,GROUND=3,LEAF=4,WATER=5,STONE=6,WOOD=7,SKIN=8,SAND=9,METAL=10,MARBLE=11,LAVA=12,BOLT=13,COSMOS=14,SEA=15,LAKE=16;
+const PLAIN=0,GLOW=1,GLOSS=2,GROUND=3,LEAF=4,WATER=5,STONE=6,WOOD=7,SKIN=8,SAND=9,METAL=10,MARBLE=11,LAVA=12,BOLT=13,COSMOS=14,SEA=15,LAKE=16,OAK=17,MATTE=18,HIDE=19;
 /** A mesh under construction. Colours are 0xRRGGBB; [mat] is one of the above. */
 class Mesh extends Stack{constructor(){super();this.d=[];this.c=0xffffff;this.k=PLAIN}
   ink(c,k=PLAIN){this.c=c;this.k=k;return this}
@@ -64,10 +64,13 @@ else if(K==13){float a=atan(O.z,O.x);vec2 u=vec2(a*1.3,O.y*1.7);float j=vn(vec2(
 else if(K==14){vec2 u=vec2(atan(O.z,O.x)*1.3+T*.05,O.y*1.1-T*.04);float f=fb(u*1.4+T*.03),h=fb(u*2.3-T*.02+4.);vec2 q=u*11.;vec2 i=floor(q);float z=h2(i),st=step(.86,z)*smoothstep(.42,.05,length(fract(q)-.5))*(.5+.5*sin(T*(1.5+z*4.)+z*60.));c=c*(.16+.4*f)+c.brg*smoothstep(.48,.75,h)*1.1+c*smoothstep(.5,.8,f)*1.5+st*1.7;gl=clamp(smoothstep(.55,.85,f)*.6+st,0.,1.);gs=.8;sh=90.;}
 else if(K==15){vec2 u=vec2(atan(O.z,O.x)*1.6,O.y*1.8+T*.35);float f=vn(u*1.6+vec2(vn(u*1.3+T*.3),0.)*1.2),w=pow(1.-abs(f*2.-1.),7.);c=c*(.55+.5*fb(u))+(c+.25)*w*1.1;n=normalize(n+vec3(f-.5,vn(u*2.)-.5,f-.5)*.5);gs=1.;sh=60.;gl=w*.35;}
 else if(K==16){vec2 q=W.xz;float a=vn(q*1.7+vec2(T*.35,T*.2)),b=vn(q*4.3-vec2(T*.5,-T*.3)),f=vn(q*1.1+vec2(b*.6,T*.18));n=normalize(vec3((a-.5)*.16+(b-.5)*.13,1.,(b-.5)*.16-(a-.5)*.1));float w=pow(1.-abs(f*2.-1.),16.);c=mix(c*.6,c*1.2,a*.6+b*.4)+w*.09;gs=.35;sh=60.;}
+else if(K==17){vec3 q=abs(n);vec2 u=q.y>.6?O.xz:vec2(O.x+O.z,O.y);float pl=floor(u.y/.17+.5),of=h2(vec2(pl,3.))*9.,nr=clamp(1.6-dist*.4,0.,1.);float w=fb(vec2(u.x*1.5+of,u.y*20.+of)+fb(vec2(u.x*1.1+of,u.y*5.))*1.8),r=sin(u.y*64.+of+fb(vec2(u.x*1.3+of,u.y*4.))*15.);c*=(.62+.46*w)*(1.+.13*(h2(vec2(pl,8.))-.5)*2.)*(.93+.09*r);float po=smoothstep(.56,.9,vn(vec2(u.x*11.+of,u.y*190.)));c*=1.-.30*po*nr;n=normalize(n+vec3(0.,1.,1.)*(w-.5)*.09-vec3(0.,.05,.05)*po*nr);gs=.34*(1.-.5*po*nr);sh=34.;}
+else if(K==18){float g=vn(O.xy*620.+O.z*410.)-.5,nr=clamp(1.8-dist,0.,1.);n=normalize(n+vec3(g,vn(O.yz*570.)-.5,-g)*.16*nr);c*=1.+.07*g*nr;gs=.3;sh=20.;}
+else if(K==19){vec2 u=vec2(O.x+O.y*.6,O.z+O.y);float nr=clamp(2.2-dist*.8,0.,1.),a=vn(u*170.),b=vn(u*60.+4.);n=normalize(n+vec3(a-.5,0.,b-.5)*.5*nr);c*=.86+.2*a*nr+.1*b;gs=.2;sh=12.;}
 else if(K==5){vec2 q=W.xz;vec2 g=vec2(vn(q*.7+T*.5)-vn(q*.7+vec2(.4,0.)+T*.5),vn(q*.7-T*.4)-vn(q*.7+vec2(0.,.4)-T*.4))+.5*vec2(vn(q*2.3-T)-vn(q*2.3+vec2(.3,0.)-T),vn(q*2.3+T)-vn(q*2.3+vec2(0.,.3)+T));n=normalize(vec3(g.x*.7,1.,g.y*.7));}
 float nd=dot(n,sunD),s=shadow(max(nd,0.));float df=clamp((nd+wrap)/(1.+wrap),0.,1.)*s;vec3 amb=mix(ambD,ambU,n.y*.5+.5);vec3 li=amb+sunC*df;vec3 h=normalize(v+sunD);float sp=pow(max(dot(n,h),0.),sh)*gs*s;vec3 add=sunC*sp;
 for(int i=0;i<nl;i++){vec3 d=lp[i].xyz-W;float l=length(d),k=clamp(1.-l/lp[i].w,0.,1.);k*=k;d/=l+.001;li+=lc[i]*k*(max(dot(n,d),0.)*.85+.15);add+=lc[i]*k*pow(max(dot(n,normalize(v+d)),0.),sh)*gs;}
-float fr=pow(1.-max(dot(n,v),0.),4.);vec3 r;if(K==5){vec3 rf=sky(reflect(-v,n)*vec3(1.,sign(reflect(-v,n).y),1.));r=mix(c*li,rf,.12+.75*fr)+sunC*pow(max(dot(n,h),0.),240.)*2.*s;for(int i=0;i<nl;i++){float l=distance(lp[i].xyz,W);r+=lc[i]*.12*pow(clamp(1.-l/lp[i].w,0.,1.),2.);}}else if(K==10){vec3 q=room(reflect(-v,n));r=c*(li*.16+q*(.65+.5*li))+add*c*.8+q*fr*.35;}else r=c*mix(li,vec3(1.35),gl)+add+(gs*.25+.05)*fr*ambU+(K==11||K>12?room(reflect(-v,n))*(.05+.35*fr):vec3(0.));
+float fr=pow(1.-max(dot(n,v),0.),4.);vec3 r;if(K==5){vec3 rf=sky(reflect(-v,n)*vec3(1.,sign(reflect(-v,n).y),1.));r=mix(c*li,rf,.12+.75*fr)+sunC*pow(max(dot(n,h),0.),240.)*2.*s;for(int i=0;i<nl;i++){float l=distance(lp[i].xyz,W);r+=lc[i]*.12*pow(clamp(1.-l/lp[i].w,0.,1.),2.);}}else if(K==10){vec3 q=room(reflect(-v,n));r=c*(li*.16+q*(.65+.5*li))+add*c*.8+q*fr*.35;}else r=c*mix(li,vec3(1.35),gl)+add+(gs*.25+.05)*fr*ambU+(K==11||K>12?room(reflect(-v,n))*(K>16?.02+.2*fr:.05+.35*fr):vec3(0.));
 r=mix(r,c*2.2+I.rgb*.25,clamp(I.a,0.,1.));gl=max(gl,I.a);float fg=1.-exp(-pow(dist*fog.a,1.5));vec3 fc=fog.rgb+sunC*.22*pow(max(dot(-v,sunD),0.),6.);r=mix(r,fc,clamp(fg,0.,1.));gl*=1.-fg*.6;
 r=r*(1.+r*.10)/(1.+r*.62);o=vec4(pow(max(r,0.),vec3(1./2.2)),gl);}`);
     // glass: [tint] its colour, [glow] adds light from within; drawn after all else, the far side first
