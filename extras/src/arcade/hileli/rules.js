@@ -57,10 +57,10 @@ const rndEd=(S,m=1)=>{const x=rnd(S,'ed'),q=m*(right(S,'shine')?2:1);return x<.0
 const rndCup=S=>pickOf(S,'cup',FIGS.filter(f=>(f.k!=='shut'&&f.k!=='reap'&&f.k!=='alike')||S.fc[f.k]).map(f=>f.k));
 const rndTrick=(S,no)=>pickOf(S,'trick',TRICKS.filter(k=>k!==no&&!S.items.some(i=>i.k===k)&&open_('trick',k)));
 const rndDark=S=>rnd(S,'dark')<.06?'soul':pickOf(S,'dark',DARK.filter(k=>k!=='soul'&&open_('trick',k)));
-const rndDie=S=>{const x=rnd(S,'die'),r=x<.5?0:x<.88?1:2;return pickOf(S,'die',DICE.filter(k=>k!=='plain'&&DIE[k].r===r&&open_('die',k)))};
+const rndDie=S=>{const x=rnd(S,'die');let r=x<.5?0:x<.88?1:2,l=[];for(;r>=0&&!l.length;r--)l=DICE.filter(k=>k!=='plain'&&DIE[k].r===r&&open_('die',k));if(!l.length)l=DICE.filter(k=>k!=='plain');return pickOf(S,'die',l)};
 const rndMan=S=>{const m={m:rnd(S,'man')<.85?pickOf(S,'man',MANS):null,e:null,s:null};const x=rnd(S,'man');if(x<.05)m.e='opal';else if(x<.12)m.e='hot';else if(x<.2)m.e='gilt';else if(x<.25)m.e='night';if(!m.m||rnd(S,'man')<.25)m.s=pickOf(S,'man',SEALS);return m};
 function addBox(S,k,force){const b={k,id:S.nid++,ed:null};const d=BOX[k];if(d.init!==undefined)b.n=d.init;
-  if(!force){b.ed=rndEd(S);const x=rnd(S,'stick');if(S.tea>=3&&x<.2)b.stick=1;else if(S.tea>=6&&x<.4&&!d.init)b.damp=5;else if(S.tea>=7&&x<.6)b.rent=1}if(flagD(S,'alldamp'))b.damp=5;
+  if(!force){b.ed=rndEd(S);const x=rnd(S,'stick');if(S.tea>=3&&x<.2)b.stick=1;else if(S.tea>=6&&x<.4&&!d.init)b.damp=5;else if(S.tea>=7&&x<.6)b.rent=1}if(flagD(S,'alldamp'))b.damp=6;
   S.boxes.push(b);note(S,'boxgot',1);seen(S,'box',k);return b}
 let onSeen=null;const seen=(S,t_,k)=>{if(onSeen)onSeen(t_,k)};
 /** Puts a cup or trick in a pocket, if there is one free. */

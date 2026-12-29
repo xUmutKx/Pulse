@@ -1,0 +1,5 @@
+// Runs on a new profile, where everything that a goal unlocks is still locked. node fresh.js <runs>
+const bot=require('./bot'),R=require('./load')('Bot,newRun,GOALS,LOCK,DARES,BOARDS,sound,DICE,TRICKS,DARK,BOXES,RIGHTS,BOX,DIE,rndDie,rndDark,rndTrick',bot);const h=new Set(R.GOALS.filter(g=>g.gives).map(g=>g.gives));R.LOCK.have=h;const n=+process.argv[2]||60;
+console.log('locked at first:',['box','die','trick','right','board'].map(k=>k+' '+[...h].filter(x=>x.startsWith(k+':')).length).join(', '),'; open dice by rarity',[0,1,2].map(r=>R.DICE.filter(k=>R.DIE[k].r===r&&!h.has('die:'+k)).length).join('/'),'boxes',[0,1,2].map(r=>R.BOXES.filter(k=>R.BOX[k].r===r&&!h.has('box:'+k)).length).join('/'));
+let w=0,bad=0;for(let i=0;i<n;i++)try{const S=R.Bot.run({seed:'F'+i});if(S.won)w++;if(!R.sound(S))throw new Error('unsound')}catch(e){bad++;console.log(e.stack.split('\n').slice(0,3).join(' '))}for(const d of R.DARES)for(let i=0;i<3;i++)try{R.Bot.run({seed:'G'+i,dare:d})}catch(e){bad++;console.log(d,e.stack.split('\n').slice(0,3).join(' '))}
+console.log('won',w,'/',n,'faults',bad);process.exit(bad?1:0);

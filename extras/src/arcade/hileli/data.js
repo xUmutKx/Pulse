@@ -343,14 +343,14 @@ C_('alone','One Match','Tek Kibrit','Only one matchbox space, begins with a rare
 C_('low','Short Legs','Kısa Bacak','Only light dice','Yalnız hafif zarlar',{dice:['low','low','low'],tx:1.4});
 C_('blind','Under the Cup','Fincanın Altında','The keeper never shows his die','Ocakçı zarını hiç göstermez',{flag:'alldark',base:{rer:1}});
 C_('poor','Empty Purse','Delik Kese','No interest, no coins for rolls left','Faiz yok, kalan atış para etmez',{flag:'nopay',boxes:['fare']});
-C_('burning','Fire Sale','Yangından Mal','Boxes burn out after five tables','Kutular beş masada söner',{flag:'alldamp',coins:20});
+C_('burning','Fire Sale','Yangından Mal','Boxes burn out after six tables','Kutular altı masada söner',{flag:'alldamp',coins:20});
 C_('back','The Wrong Way','Ters Yol','One die always walks backwards','Bir zar hep geri yürütür',{dice:['plain','plain','back'],boxes:['tekkale']});
 C_('norer','First Throw','İlk Atış','No re-rolls, ever','Hiç tekrar yok',{base:{rer:-9,roll:1}});
 C_('bar','Out in the Rain','Yağmurda Kalan','Three of your checkers begin every table on the bar','Her masaya üç kırık pulla başlanır',{flag:'barstart',boxes:['balik']});
 C_('quick','Two Fast Hands','Eli Çabuk İki','The keeper always plays two dice','Ocakçı hep iki zar oynar',{flag:'kfast',boxes:['kalkan']});
 C_('lead','Heavy Set','Ağır Takım','Lead checkers, targets a third higher','Kurşun pullar, hedefler üçte bir yüksek',{mats:'lead',tx:1.33});
 C_('ghost','Haunted Set','Perili Takım','Ghost checkers, but gates give nothing','Hayalet pullar, ama kapılar sayılmaz',{mats:'ghost',ban:['gate','gate2']});
-C_('monk','The Vow','Adak','Matchboxes never come to the shop, begins with three','Tezgâha kutu gelmez, üç kutuyla başlanır',{flag:'noboxes',boxes:['horoz','duvarci','kartal'],lvall:2,tx:1.3});
+C_('monk','The Vow','Adak','Matchboxes never come to the shop, begins with three','Tezgâha kutu gelmez, üç kutuyla başlanır',{flag:'noboxes',boxes:['horoz','duvarci','kartal'],lvall:2,tx:1.55});
 C_('dicey','Dice Only','Yalnız Zar','No matchbox space at all, six random special dice','Hiç kutu yeri yok, altı rastgele özel zar',{base:{slot:-9,play:1,roll:1},rdice:6,lvall:3});
 C_('race','Last Tram','Son Tramvay','Every table is a race and there are only three rolls','Her masa koşudur, yalnız üç atış vardır',{pos:['race','reap','home','last'],base:{roll:-1},boxes:['sepet']});
 C_('cheap','House of Commons','Sıradanlar','Only common boxes, two more spaces for them','Yalnız sıradan kutular, iki fazla yer',{flag:'onlycommon',base:{slot:2},boxes:['mahalle']});
