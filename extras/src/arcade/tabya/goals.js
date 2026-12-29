@@ -17,7 +17,7 @@ add('f3',2,['Other Shore','Karşı Kıyı'],['Win a run with the Ferrymen','Sand
 add('b1',3,['Wildfire','Yangın'],['Stokers: 5 things set on fire in one battle','Ateşçiler: bir savaşta 5 kez tutuştur'],e=>bt(e)&&sq(e,3)&&e.s.sc.ignite>=5);
 add('b2',3,['Scorched Field','Yanık Tarla'],['Stokers: 10 burning squares at the end','Ateşçiler: savaş sonunda 10 kare yansın'],e=>bt(e)&&sq(e,3)&&e.s.fire.filter(Boolean).length>=10);
 add('b3',3,['Banked Embers','Küllenen Kor'],['Win a run with the Stokers','Ateşçiler ile bir sefer kazan'],e=>wn(e)&&sq(e,3));
-add('i1',4,['Cold Storage','Soğuk Hava Deposu'],['Frostwrights: freeze 4 foes in one battle','Ayaz Ustaları: bir savaşta 4 düşman dondur'],e=>bt(e)&&sq(e,4)&&e.s.sc.freeze>=4);
+add('i1',4,['Cold Storage','Soğuk Hava Deposu'],['Frostwrights: freeze 3 foes in one battle','Ayaz Ustaları: bir savaşta 3 düşman dondur'],e=>bt(e)&&sq(e,4)&&e.s.sc.freeze>=3);
 add('i2',4,['Clean Break','Temiz Kırık'],['Frostwrights: kill an elder','Ayaz Ustaları: bir kocamış öldür'],e=>bt(e)&&sq(e,4)&&e.s.sc.elite>=1);
 add('i3',4,['Long Winter','Uzun Kış'],['Win a run with the Frostwrights','Ayaz Ustaları ile bir sefer kazan'],e=>wn(e)&&sq(e,4));
 add('a1',5,['Chain','Zincir'],['Spark Guild: 3 kills with one order','Kıvılcım Loncası: tek işle 3 öldür'],e=>bt(e)&&sq(e,5)&&e.s.sc.best>=3);
