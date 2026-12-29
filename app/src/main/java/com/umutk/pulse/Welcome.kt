@@ -362,7 +362,7 @@ private fun PermissionsCard() {
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("laptop", tr("Launcher", "Başlatıcı"), listOf(
         tr("Kali Linux: a real photograph of the space station drifts over the desktop.", "Kali Linux: masaüstünde uzay istasyonunun gerçek fotoğrafı süzülüyor."),
-        tr("Rivet: a square, worn yellow robot on tracks as your desktop assistant, in four sizes.", "Rivet: paletli, kare gövdeli, eskimiş sarı bir robot; masaüstü asistanı, dört boyda."),
+        tr("Rivet: a rusty robot on tracks as your desktop assistant, in three coats or your own colour.", "Rivet: paletli, paslı bir robot; masaüstü asistanı, üç hazır görünümde ya da kendi renginde."),
         tr("Kali on Plasma: System Settings with its list, About this System, a new wallpaper.", "Plasma'lı Kali: listeli Sistem Ayarları, Bu Sistem Hakkında, yeni duvar kâğıdı."),
         tr("Disc icons carry the program's picture large in the middle.", "Disk simgelerinde programın resmi ortada ve büyük."),
     )),

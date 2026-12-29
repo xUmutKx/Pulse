@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -817,6 +818,10 @@ fun DeskBuddySettingsPage() {
         }
         Pick(tr("Size", "Boyut"), "buddy.size", "m", listOf("s" to tr("Small", "Küçük"), "m" to tr("Medium", "Orta"), "l" to tr("Large", "Büyük"), "xl" to tr("Extra large", "Çok büyük")))
         if (DeskBuddy.kind() == Rivet.KIND || (LauncherPrefs.lxOn("duo.on", false) && LauncherPrefs.lxStr("duo.kind", "sheru") == Rivet.KIND)) Pick(tr("Graphics", "Grafik"), "rivet.q", if (SatSys.small(ctx)) "low" else "mid", listOf("low" to tr("Low", "Düşük"), "mid" to tr("Medium", "Orta"), "ultra" to "Ultra"))
+        if (DeskBuddy.kind() == Rivet.KIND || (LauncherPrefs.lxOn("duo.on", false) && LauncherPrefs.lxStr("duo.kind", "sheru") == Rivet.KIND)) {
+            Pick(tr("Colour", "Renk"), "rivet.coat", "sea", Rivet.COATS.map { it.id to tr(it.en, it.tr) } + ("own" to tr("My own", "Kendi rengim")))
+            if (Rivet.coat().id == "own") Box(Modifier.padding(top = 8.dp)) { com.umutk.pulse.extras.store.ColourPicker(Rivet.coat().paint.toArgb()) { v -> LauncherPrefs.setLx(ctx, "rivet.paint", "%06x".format(java.util.Locale.ROOT, v and 0xFFFFFF)) } }
+        }
         Pick(tr("Personality", "Kişilik"), "buddy.mood", "friendly", listOf("friendly" to tr("Friendly", "Arkadaş canlısı"), "funny" to tr("Funny", "Şakacı"), "calm" to tr("Calm", "Sakin"), "cheer" to tr("Cheerful", "Neşeli")))
         Pick(tr("Language", "Dil"), "buddy.lang", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "en" to "English", "hi" to "हिन्दी", "tr" to "Türkçe"))
         Pick(tr("Voice", "Ses"), "buddy.voice", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "f" to tr("Woman", "Kadın"), "m" to tr("Man", "Erkek")))

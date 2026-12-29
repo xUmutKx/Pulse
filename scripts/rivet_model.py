@@ -1,14 +1,14 @@
 """Rivet, the tracked robot of the desktop's assistants: our own model, made and baked here with Blender (pip install bpy).
-python3 scripts/rivet_model.py <out dir> look|bake [size]      look: a picture of it; bake: rivet.bin + rivet_c.png (colour), rivet_n.png (normals), rivet_m.png (roughness, metal, light)
+python3 scripts/rivet_model.py <out dir> look|bake [size]      look: a picture of it; bake: rivet.bin + rivet_c.png (colour without paint), rivet_p.png (how much paint), rivet_n.png (normals), rivet_m.png (roughness, metal, light)
 Units and joints are those of RobotPose (x right, y down, z to the one who looks); each part is built about its own joint."""
-import bpy, bmesh, math, sys, struct, random
+import bpy, bmesh, math, os, sys, struct, random
 import numpy as np
 from mathutils import Vector, Matrix
-OUT, WHAT = sys.argv[1], sys.argv[2]; SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 1024
+COAT = os.environ.get('COAT', 'sea'); OUT, WHAT = sys.argv[1], sys.argv[2]; SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 1024
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'
 rnd = random.Random(7); B = lambda x, y, z: Vector((x, -z, -y))
 # ---------------------------------------------------------------- materials
-def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24), glow=0., bumps=.12, spot=0.):
+def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24), glow=0., bumps=.12, spot=0., rusty=.75):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; N = t.nodes; L = t.links; N.clear()
     def nd(k, **i):
         n = N.new(k)
@@ -41,8 +41,9 @@ def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24
     big, mid, fine = noise(.13, 5., None, 3.), noise(.55, 8., None, 11.), noise(3.2, 6., None, 5.)
     scr = ramp(noise(1.5, 3., (.16, 1., 3.2), 21.), .665, .69); scr2 = ramp(noise(1.7, 3., (2.6, 1., .12), 33.), .675, .70)
     chip = ramp(ma('ADD', ma('MULTIPLY', mid, .75), ma('MULTIPLY', fine, .32)), .665 - wear * .06, .69 - wear * .05)
-    worn = ma('MAXIMUM', chip, ramp(ma('ADD', edge, ma('MULTIPLY', ma('SUBTRACT', mid, .5), 1.9)), .55, .72)); worn = ma('MULTIPLY', ma('MINIMUM', ma('ADD', worn, ma('MULTIPLY', ma('MAXIMUM', scr, scr2), .75)), 1.), min(1., wear * 1.6)) if wear else ma('MULTIPLY', edge, .35)
+    worn = ma('MAXIMUM', chip, ramp(ma('ADD', edge, ma('MULTIPLY', ma('SUBTRACT', mid, .5), 1.9)), .55, .72)); worn = ma('MULTIPLY', ma('MINIMUM', ma('ADD', worn, ma('MAXIMUM', scr, scr2)), 1.), min(1., wear * 1.6)) if wear else ma('MULTIPLY', edge, .35)
     tone = mix(ramp(big, .32, .70), tuple(c * .80 for c in base), tuple(min(1., c * 1.12) for c in base))
+    if name == 'paint': TONE.append(tone.node)
     if spot: tone = mix(ma('MULTIPLY', ramp(mid, .5, .72), spot), tone, tuple(c * .45 + .02 for c in base))
     rust = mix(ramp(fine, .4, .62), (.115, .042, .016), (.235, .095, .034)); bare = mix(ramp(ma('ADD', mid, ma('MULTIPLY', fine, .25)), .60, .74), rust if wear else under, under)
     col = mix(worn, tone, bare)
@@ -51,18 +52,26 @@ def material(name, base, rough, metal=0., wear=0., dirt=.5, under=(.30, .27, .24
     sep = N.new('ShaderNodeSeparateXYZ'); L.new(co, sep.inputs[0]); low = ma('MULTIPLY', ramp(ma('ADD', sep.outputs[2], ma('MULTIPLY', ma('SUBTRACT', mid, .5), 26.)), -14., -34.), .72)
     grime = ma('MULTIPLY', ma('MINIMUM', ma('ADD', ma('MULTIPLY', deep, .95), ma('MAXIMUM', ma('MULTIPLY', run, ramp(mid, .3, .7)), low)), 1.), dirt)
     col = mix(grime, col, (.060, .043, .028)); col = mix(ma('SUBTRACT', 1., ramp(occ, 0., .75)), col, (.004, .004, .004))
+    if dirt > .3:
+        runs = ma('MULTIPLY', ramp(noise(1.1, 5., (1.5, 1.5, .07), 41.), .47, .64), ramp(noise(.28, 4., None, 17.), .36, .56)); blot = ramp(ma('ADD', noise(.24, 7., None, 51.), ma('MULTIPLY', deep, .14)), .545, .64)
+        ru = ma('MULTIPLY', ma('MINIMUM', ma('ADD', ma('MULTIPLY', runs, .75), ma('MULTIPLY', blot, .8)), 1.), rusty); col = mix(ru, col, mix(ramp(fine, .35, .65), (.070, .022, .008), (.30, .105, .028)))
+        soot = ma('MULTIPLY', ramp(noise(.10, 5., None, 71.), .50, .72), .62 * dirt); col = mix(soot, col, (.028, .023, .019))
+        sn = N.new('ShaderNodeSeparateXYZ'); L.new(ge.outputs['Normal'], sn.inputs[0]); dust = ma('MULTIPLY', ma('MULTIPLY', ramp(sn.outputs[2], .25, .95), ramp(ma('ADD', mid, ma('MULTIPLY', deep, .4)), .30, .72)), .80); col = mix(dust, col, mix(ramp(fine, .3, .7), (.20, .150, .095), (.31, .245, .165)))
+        film = ma('MULTIPLY', ramp(big, .35, .75), .20); col = mix(film, col, (.24, .19, .13)); grime = ma('MINIMUM', ma('ADD', ma('ADD', grime, ma('MULTIPLY', ru, .8)), ma('ADD', ma('MULTIPLY', soot, .7), dust)), 1.)
     ro = ma('ADD', ma('MULTIPLY', ma('SUBTRACT', fine, .5), .34), rough); ro = ma('ADD', ro, ma('MULTIPLY', grime, .30)); ro = ma('ADD', ro, ma('MULTIPLY', worn, .10)); ro = ma('MINIMUM', ma('MAXIMUM', ro, .05), 1.)
     me = ma('MULTIPLY', ma('ADD', metal, ma('MULTIPLY', worn, (1. - metal) * .55)), ma('SUBTRACT', 1., ma('MULTIPLY', grime, .85)))
-    hgt = ma('SUBTRACT', ma('ADD', ma('MULTIPLY', mid, .35), ma('MULTIPLY', fine, .16)), ma('MULTIPLY', worn, .55)); bp = nd('ShaderNodeBump', Strength=bumps, Distance=.35); L.new(hgt, bp.inputs['Height']); L.new(bv.outputs[0], bp.inputs['Normal'])
+    dent = ma('MULTIPLY', noise(.17, 2., None, 61.), 5.5 if dirt > .6 else 0.); hgt = ma('SUBTRACT', ma('ADD', dent, ma('ADD', ma('MULTIPLY', mid, .35), ma('MULTIPLY', fine, .16))), ma('MULTIPLY', worn, .7)); bp = nd('ShaderNodeBump', Strength=bumps, Distance=.35); L.new(hgt, bp.inputs['Height']); L.new(bv.outputs[0], bp.inputs['Normal'])
     pr = N.new('ShaderNodeBsdfPrincipled'); L.new(col, pr.inputs['Base Color']); L.new(ro, pr.inputs['Roughness']); L.new(me, pr.inputs['Metallic']); L.new(bp.outputs[0], pr.inputs['Normal'])
     if glow: pr.inputs['Emission Color'].default_value = (*base, 1); pr.inputs['Emission Strength'].default_value = glow * 3
     em = N.new('ShaderNodeEmission'); cb = N.new('ShaderNodeCombineColor'); L.new(ro, cb.inputs[0]); L.new(me, cb.inputs[1]); cb.inputs[2].default_value = min(1., glow); o = N.new('ShaderNodeOutputMaterial'); im = N.new('ShaderNodeTexImage'); N.active = im
     PASS[name] = dict(real=lambda: L.new(pr.outputs[0], o.inputs[0]), c=lambda: (L.new(col, em.inputs[0]), L.new(em.outputs[0], o.inputs[0])), m=lambda: (L.new(cb.outputs[0], em.inputs[0]), L.new(em.outputs[0], o.inputs[0])), im=im); PASS[name]['real'](); M[name] = m
-PASS, M = {}, {}
-material('yellow', (.66, .30, .030), .50, wear=.75, dirt=.95); material('amber', (.62, .17, .012), .42, wear=.8, dirt=.9); material('cream', (.62, .56, .43), .45, wear=.7, dirt=.9)
-material('dark', (.075, .074, .072), .52, .4, wear=.45, dirt=.6, under=(.36, .35, .33)); material('grey', (.215, .21, .20), .48, .45, wear=.4, dirt=.8, under=(.45, .43, .40)); material('steel', (.56, .55, .53), .27, 1., dirt=.55, bumps=.08, spot=.35)
-material('rubber', (.026, .025, .024), .80, dirt=.35, bumps=.30, spot=.2); material('black', (.010, .010, .011), .35, dirt=0., bumps=.02); material('glass', (.006, .010, .016), .05, dirt=0., bumps=0.); material('coat', (.035, .030, .075), .10, dirt=0., bumps=0.)
-material('cells', (.014, .030, .085), .16, .3, dirt=.3, bumps=.02); material('blue', (.05, .16, .26), .3, dirt=0., glow=.10, bumps=0.); material('red', (.9, .06, .02), .3, dirt=0., glow=.7, bumps=0.); material('green', (.08, .8, .25), .3, dirt=0., glow=.7, bumps=0.); material('orange', (1., .28, .03), .3, dirt=0., glow=.8, bumps=0.)
+PASS, M, TONE = {}, {}, []
+material('paint', (.050, .215, .200), .58, wear=1.0, dirt=1., bumps=.16); material('amber', (.62, .17, .012), .42, wear=.8, dirt=.9); material('cream', (.62, .56, .43), .45, wear=.7, dirt=.9)
+material('dark', (.075, .074, .072), .52, .4, wear=.45, dirt=.6, under=(.36, .35, .33)); material('grey', (.185, .178, .165), .55, .35, wear=.65, dirt=1., under=(.45, .43, .40)); material('steel', (.42, .40, .37), .36, 1., dirt=.8, bumps=.08, spot=.35)
+material('rubber', (.030, .028, .026), .85, dirt=.7, bumps=.30, spot=.2, rusty=0.); material('black', (.010, .010, .011), .35, dirt=0., bumps=.02); material('glass', (.006, .010, .016), .05, dirt=0., bumps=0.); material('coat', (.035, .030, .075), .10, dirt=0., bumps=0.)
+material('cells', (.014, .030, .085), .22, .3, dirt=.5, bumps=.02); material('iris', (.42, .17, .035), .30, dirt=0., glow=.14, bumps=.05, spot=.5); material('red', (.9, .06, .02), .3, dirt=0., glow=.7, bumps=0.); material('green', (.35, .75, .12), .3, dirt=0., glow=.6, bumps=0.); material('orange', (.95, .42, .08), .3, dirt=0., glow=.5, bumps=0.)
+def paint(c):
+    for i, k in ((6, .8), (7, 1.12)): TONE[0].inputs[i].default_value = (*[v * k for v in c], 1)
 # ---------------------------------------------------------------- shapes
 PARTS = {}; CUR = None
 def put(me, mat, mx=None):
@@ -104,33 +113,43 @@ def sheet(pts, y0, y1, mat, b=.5):
     if b: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=b, segments=3, profile=.5, affect='EDGES')
     me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free(); smooth(me); return put(me, mat)
 part(0); W, D = 18.0, 15.0
-box(0, 14.2, 0, W, 13.8, D, 'yellow', 1.1, 4); box(0, 28.6, 0, W - 1.4, 1.6, D - 1.4, 'dark', .5, 3)
-box(0, -1.4, 0, W + 1.3, 1.9, D + 1.3, 'grey', .8, 4); box(0, -3.6, 0, W - 1.8, .8, D - 1.8, 'yellow', .6, 3); lathe((0, -4, -1), (0, -7.4, -1), [(0, 7.4), (.35, 7.0), (.6, 5.2), (1, 4.8), (1, 0)], 'dark', 40)
+c = box(0, 14.2, 0, W, 13.8, D, 'paint', 1.1, 4)
+for v in c.data.vertices: v.co.x *= 1 - .24 * max(0., min(1., (13.8 - v.co.z) / 27.6)) # narrower to the ground
+box(0, 28.6, 0, W * .76 - 1.0, 1.6, D - 1.4, 'dark', .5, 3)
+box(0, -1.4, 0, W + 1.3, 1.9, D + 1.3, 'grey', .8, 4); box(0, -3.6, 0, W - 1.8, .8, D - 1.8, 'paint', .6, 3); lathe((0, -4, -1), (0, -7.4, -1), [(0, 7.4), (.35, 7.0), (.6, 5.2), (1, 4.8), (1, 0)], 'dark', 40)
 # the door that takes the junk in: pressed sheet with a seam round it, a bar to lift it by
-box(0, 19.6, D - .05, 15.4, 7.4, .5, 'black', .3, 2); box(0, 19.6, D + .25, 14.9, 6.9, .7, 'yellow', .55, 4)
-for x in (-8.6, 8.6): box(x, 19.6, D + .85, 1.1, 4.6, .45, 'yellow', .4, 4)
-box(0, 13.9, D + 1.5, 4.6, .55, .9, 'steel', .4, 3); [box(sx * 4.2, 13.9, D + .9, .5, .5, .9, 'steel', .2, 2) for sx in (-1, 1)]
+box(0, 20.4, D - .05, 12.4, 6.2, .5, 'black', .3, 2); box(0, 20.4, D + .25, 11.9, 5.7, .7, 'paint', .55, 4)
+box(0, 15.7, D + 1.5, 4.6, .55, .9, 'steel', .4, 3); [box(sx * 4.2, 15.7, D + .9, .5, .5, .9, 'steel', .2, 2) for sx in (-1, 1)]
 # the panel
-box(0, 5.9, D - .1, 15.4, 4.3, .8, 'dark', .5, 3); box(6.6, 5.9, D + .55, 6.6, 3.0, .4, 'black', .3, 2)
-for i in range(5): box(6.6, 3.9 + i * 1.0, D + .95, 5.8, .22, .25, 'grey', .12, 1)
+box(0, 5.9, D - .1, 15.4, 4.3, .8, 'dark', .5, 3); box(7.0, 5.9, D + .55, 6.4, 2.6, .4, 'black', .3, 2)
+for i in range(7): box(2.1 + i * 1.63, 5.9, D + .95, .58, 1.9, .2, 'green' if i < 5 else 'glass', .15, 2)
 lathe((-9.6, 5.9, D + .4), (-9.6, 5.9, D + 1.7), [(0, 0), (0, 2.9), (.6, 2.9), (1, 2.5), (1, 2.2), (.5, 2.1), (.5, 0)], 'grey', 32); ball(-9.6, 5.9, D + 1.05, 2.1, 'cream', 18, (1, 1, .08)); tube([(-9.6, 6.6, D + 1.32), (-8.6, 4.6, D + 1.32)], .14, 'red')
-for i, m in enumerate(('red', 'orange')): lathe((-4.4 + i * 2.6, 5.9, D + .4), (-4.4 + i * 2.6, 5.9, D + 1.2), [(0, 1.0), (.8, 1.0), (.8, .7)], 'grey', 16); ball(-4.4 + i * 2.6, 5.9, D + .85, .68, m, 12)
+for i, m in enumerate(('red',)): lathe((-3.6 + i * 2.6, 5.9, D + .4), (-3.6 + i * 2.6, 5.9, D + 1.2), [(0, 1.9), (.8, 1.9), (.8, 1.5)], 'grey', 16); ball(-3.6 + i * 2.6, 5.9, D + .85, 1.45, m, 18, (1, 1, .6))
 for sx in (-1, 1):
-    lathe((sx * 17.2, 6, 3), (sx * 21, 6, 3), [(0, 5.2), (.3, 5.2), (.34, 4.2), (.95, 4.0), (1, 3.4), (1, 0)], 'dark', 32); box(sx * W, 19.6, -.6, .35, 5.6, 10.2, 'yellow', .3, 3)
+    lathe((sx * 17.2, 6, 3), (sx * 21, 6, 3), [(0, 5.2), (.3, 5.2), (.34, 4.2), (.95, 4.0), (1, 3.4), (1, 0)], 'dark', 32)
     box(sx * 17.4, 35.6, 0, 2.6, 2.4, 6.0, 'dark', .8, 3)
 box(0, 13, -16.6, 11.4, 9.4, 2.4, 'grey', .9, 4); box(0, 12.4, -20.0, 13, 10, .45, 'steel', .25, 2)
 for i in range(4):
     for j in range(3): box(-9.5 + i * 6.33, 6.0 + j * 6.5, -20.5, 3.0, 3.1, .22, 'cells', .12, 1)
 box(0, 33.6, 0, 11, 4.4, 9.4, 'grey', 1.2, 4); drum((-20, 36.4, 0), (20, 36.4, 0), 2.9, 'steel', 24, .05); lathe((0, -7, -1), (0, -19, -1), [(0, 2.3), (.34, 2.3), (.36, 3.1), (.62, 3.1), (.64, 2.0), (1, 2.0)], 'grey', 24)
 # ---------------------------------------------------------------- 1 the head: two camera barrels on one hinge
+# the chimney of its little engine
+drum((13.4, -1, -10.5), (13.4, -4.6, -10.5), 2.3, 'dark', 24); tube([(13.4, -4, -10.5), (13.4, -10, -10.5), (13.4, -14, -10.8), (14.2, -16.4, -12.6)], 1.35, 'steel', 12, 8)
 part(1); lathe((0, 2.4, 0), (0, -3, 0), [(0, 0), (0, 3.4), (.7, 3.6), (1, 2.8), (1, 0)], 'grey', 28); box(0, -5.4, -1.4, 3.4, 3.2, 5.0, 'dark', 1.0, 4); drum((-7, -7.4, -2), (7, -7.4, -2), 2.3, 'steel', 22, .05)
 def eye(x, r):
+    """an old security camera: a long steel case with square corners, a sun roof over it, a square frame round a deep lens"""
     y = -10.2; q = lambda z: (x, y, z); L = lambda z0, z1, prof, mat, n=56: lathe(q(z0), q(z1), [((z - z0) / (z1 - z0), rr * r) for z, rr in prof], mat, n)
-    L(-15, 13, [(-15, 0), (-15, .60), (-14.3, .70), (-9, .80), (-7.5, .96), (-6.6, 1.0), (9.6, 1.0), (9.9, 1.02), (12.6, 1.02), (13.0, .99), (12.9, .90), (10.6, .86)], 'grey'); L(-4, -1, [(-4, 1.0), (-4, 1.015), (-1, 1.015), (-1, 1.0)], 'yellow')
-    L(5, 10.7, [(10.7, .87), (9.4, .84), (9.3, .72), (8.7, .70), (8.6, .60), (8.0, .57)], 'dark'); L(3, 9, [(8.15, .60), (8.55, .50), (8.85, .36), (9.0, .20), (9.05, 0)], 'glass', 44); L(3, 9.2, [(8.90, .335), (8.97, .325), (9.0, .30), (8.95, .295)], 'blue', 44)
-eye(-9.8, 9.0); eye(9.6, 8.2); tube([(12.6, -17.6, -8), (13.0, -21, -8.4), (13.4, -24.6, -8.6)], .26, 'steel', 6)
+    box(x, y, -2.6, r * .92, r * .84, 9.4, 'paint', .7, 4); box(x, y, -12.4, r * .74, r * .66, .8, 'dark', .4, 3); drum((x, y + r * .2, -15), (x, y + r * .2, -12.6), 1.4, 'steel', 18)
+    box(x, y - r * .97, -.4, r * 1.08, .5, 12.6, 'grey', .4, 3); [box(x + sx * r * 1.03, y - r * .74, -.4, .42, r * .24, 12.2, 'grey', .3, 3) for sx in (-1, 1)]
+    # the frame, square, and what it holds
+    for sy in (-1, 1): box(x, y + sy * r * .76, 7.4, r * .96, r * .13, 1.5, 'dark', .4, 3)
+    for sx in (-1, 1): box(x + sx * r * .84, y, 7.4, r * .13, r * .84, 1.5, 'dark', .4, 3)
+    box(x, y, 6.6, r * .80, r * .74, .4, 'black', .2, 2)
+    L(6, 9, [(6.6, .70), (8.4, .70), (8.8, .67), (8.8, .60), (8.2, .57), (8.1, .50), (7.7, .48)], 'steel'); L(6, 9, [(7.3, .50), (7.7, .44), (8.05, .32), (8.25, .17), (8.3, 0)], 'glass', 48); L(6, 9, [(8.02, .36), (8.14, .34), (8.24, .25), (8.18, .24)], 'iris', 48)
+    box(x + r * .56, y + r * .52, 7.15, .55, .55, .3, 'red', .2, 2)
+eye(-10.6, 8.6); eye(9.8, 7.4); tube([(12.6, -17.6, -8), (13.0, -21, -8.4), (13.4, -24.6, -8.6)], .26, 'steel', 6)
 # ---------------------------------------------------------------- 2, 3, 4 an arm: a tube, a sleeve, a flat hand with two fingers and a thumb
-part(2); ball(0, 0, 0, 3.3, 'dark', 24); box(0, 7.0, 0, 2.7, 6.2, 2.7, 'yellow', .8, 4); lathe((-3.1, 14.4, 0), (3.1, 14.4, 0), [(0, 0), (0, 2.1), (.08, 2.5), (.92, 2.5), (1, 2.1), (1, 0)], 'dark', 28)
+part(2); ball(0, 0, 0, 3.3, 'dark', 24); box(0, 7.0, 0, 2.7, 6.2, 2.7, 'paint', .8, 4); lathe((-3.1, 14.4, 0), (3.1, 14.4, 0), [(0, 0), (0, 2.1), (.08, 2.5), (.92, 2.5), (1, 2.1), (1, 0)], 'dark', 28)
 part(3); drum((0, .6, 0), (0, 13, 0), 1.45, 'steel', 20, .04); box(0, 5.4, 0, 2.2, 3.4, 2.2, 'grey', .6, 3); box(0, 13.6, 0, 3.7, 1.7, 1.7, 'grey', .5, 3)
 part(4); drum((0, 0, -1.2), (0, 0, 1.2), 1.0, 'steel', 16); sheet([(-.4, -1.3), (.75, -1.3), (.75, 1.3), (-.4, 1.3)], .4, 4.6, 'grey', .3); box(.05, 6.4, 0, .5, 2.6, 1.25, 'grey', .3, 3, Matrix.Rotation(-.34, 4, 'Y'))
 # ---------------------------------------------------------------- 5 a track's frame, 6 the driven wheel, 7 the lids, 8 the lamp, 9 one link of the track, 10 a ground wheel
@@ -150,8 +169,8 @@ def wheel(r, holes):
         for i in range(holes): a = i * math.tau / holes; drum((s * 4.0, math.cos(a) * r * .55, math.sin(a) * r * .55), (s * 4.25, math.cos(a) * r * .55, math.sin(a) * r * .55), r * .15, 'black', 16)
 part(6); wheel(7.4, 6)
 part(7)
-for x, r in ((-9.8, 9.0), (9.6, 8.2)):
-    for q in (-1, 1): box(x, -10.2 + q * r * .42, 10.9, r * .78, r * .41, .3, 'dark', .2, 2)
+for x, r in ((-10.6, 8.6), (9.8, 7.4)):
+    for q in (-1, 1): box(x, -10.2 + q * r * .38, 9.3, r * .78, r * .36, .3, 'grey', .2, 2)
 part(8); ball(13.45, -25.2, -8.65, .95, 'orange', 14)
 part(9); box(0, 0, 0, 6.2, .75, 1.75, 'rubber', .3, 3); box(0, 1.1, 0, 6.2, .75, .62, 'rubber', .3, 3); box(-6.0, .1, 0, .5, 1.2, 1.5, 'rubber', .3, 2); box(6.0, .1, 0, .5, 1.2, 1.5, 'rubber', .3, 2)
 part(10); wheel(5.0, 5)
@@ -181,6 +200,12 @@ def way(f):
         q -= l
     return way(0)
 if WHAT in ('look', 'still'):
+    paint({'sea': (.050, .215, .200), 'dark': (.012, .012, .014), 'cream': (.52, .46, .34)}[COAT])
+    if COAT == 'dark':
+        for n in M:
+            q = M[n].node_tree; b = next(x for x in q.nodes if x.type == 'BSDF_PRINCIPLED'); l = b.inputs['Base Color'].links[0]; h = q.nodes.new('ShaderNodeMix'); h.data_type = 'RGBA'; h.blend_type = 'MULTIPLY'; h.inputs[0].default_value = 1; led = n in ('iris', 'green', 'red', 'orange'); h.inputs[7].default_value = (.36, .36, .38, 1)
+            if led: b.inputs['Emission Color'].default_value = (1, .02, .03, 1); q.links.remove(l); b.inputs['Base Color'].default_value = (.5, .01, .015, 1)
+            elif n != 'paint': q.links.new(l.from_socket, h.inputs[6]); q.links.new(h.outputs[2], b.inputs['Base Color'])
     F = lambda n, m: (lambda o: (setattr(o, 'matrix_world', m), S.collection.objects.link(o)))(bpy.data.objects.new('i', bpy.data.objects[f'p{n}'].data))
     C = Matrix(((1, 0, 0), (0, 0, -1), (0, -1, 0))).to_4x4()
     def T(x, y, z, yaw=0, pitch=0, roll=0):
@@ -198,18 +223,24 @@ if WHAT in ('look', 'still'):
     area((-130, -150, 150), 90, 620000, (1., .95, .88)); area((170, -60, 60), 70, 200000, (.75, .85, 1.)); area((40, 160, 120), 80, 330000, (.8, .9, 1.))
     w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.35, .42, .52, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .35
     c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); o.location = (0, -420, 45); o.rotation_euler = (Vector((0, 0, 0)) - o.location).to_track_quat('-Z', 'Y').to_euler(); c.lens = 110; S.collection.objects.link(o); S.camera = o; c.clip_end = 5000
-    S.render.resolution_x = S.render.resolution_y = SIZE; S.cycles.samples = 40; S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.film_transparent = WHAT == 'still'; S.render.image_settings.color_mode = 'RGBA'; S.render.filepath = f'{OUT}/{WHAT}.png'; bpy.ops.render.render(write_still=True); sys.exit()
+    S.render.resolution_x = S.render.resolution_y = SIZE; S.cycles.samples = 40; S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.film_transparent = WHAT == 'still'; S.render.image_settings.color_mode = 'RGBA'; S.render.filepath = f'{OUT}/{WHAT}_{COAT}.png'; bpy.ops.render.render(write_still=True); sys.exit()
 for o in objs: o.location.x = APART * int(o.name[1:])
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True); o = bpy.context.object; me = o.data
 bpy.ops.object.modifier_add(type='TRIANGULATE'); bpy.ops.object.modifier_apply(modifier=o.modifiers[0].name); print('tris', len(me.polygons))
 if not me.uv_layers: me.uv_layers.new(name='u')
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0016, area_weight=.2, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
 S.cycles.samples = 24; S.render.bake.margin = 6
-for k, kind in (('c', 'EMIT'), ('m', 'EMIT'), ('n', 'NORMAL')):
-    img = bpy.data.images.new(k, SIZE, SIZE, float_buffer=False); img.colorspace_settings.name = 'sRGB' if k == 'c' else 'Non-Color'
-    for q in PASS.values(): q['im'].image = img; q['real' if k == 'n' else k]()
+kept = {}
+for k, kind in (('c', 'EMIT'), ('p', 'EMIT'), ('m', 'EMIT'), ('n', 'NORMAL')):
+    # c: all but the paint; p: how much paint there is (what it adds to c), so that it can be any colour
+    paint((0, 0, 0) if k == 'c' else (.85, .85, .85)); img = bpy.data.images.new(k, SIZE, SIZE, float_buffer=k in 'cp'); img.colorspace_settings.name = 'Non-Color'
+    for q in PASS.values(): q['im'].image = img; q['real' if k == 'n' else 'c' if k == 'p' else k]()
     if k == 'n': S.render.bake.normal_space = 'OBJECT'; bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT')
     else: bpy.ops.object.bake(type='EMIT')
+    if k in 'cp':
+        v = np.zeros(SIZE * SIZE * 4, 'f'); img.pixels.foreach_get(v); v = v.reshape(-1, 4); kept[k] = v.copy(); v[:, 3] = 1
+        v[:, :3] = np.where(v[:, :3] <= .0031308, v[:, :3] * 12.92, 1.055 * np.maximum(v[:, :3], 1e-6) ** (1 / 2.4) - .055) if k == 'c' else np.clip((kept['p'][:, :3] - kept['c'][:, :3]) / .952, 0, 1)
+        out = bpy.data.images.new(k + 'o', SIZE, SIZE); out.colorspace_settings.name = 'Non-Color'; out.pixels.foreach_set(np.clip(v, 0, 1).ravel()); out.update(); img = out
     img.filepath_raw = f'{OUT}/rivet_{k}.png'; img.file_format = 'PNG'; img.save(); print('baked', k, flush=True)
 # places as 16 bit whole numbers (1/256 of a unit), uv as 0..65535, one index list for each part
 part_of = np.zeros(len(me.polygons), int); me.attributes['part'].data.foreach_get('value', part_of); vi = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); uv = np.zeros(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)

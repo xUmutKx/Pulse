@@ -122,7 +122,7 @@ internal class GlBodies(private val fine: Boolean) {
         GlStage.buffer(b.data()) to b.corners
     }
     /** One body: [m] its turn in rows, [o] a shift in its own units after the turn; ([x], [y]) in pixels from the upper left, [z] pixels to a unit. */
-    class Piece(val mesh: String, val m: FloatArray, val x: Float, val y: Float, val z: Float, val o: FloatArray = ZERO, val shade: Float = 1f, val lamp: Boolean = true, val tint: Color = Color.White, val gloss: Float = 1f, /** In front of all before it. */ val over: Boolean = true)
+    class Piece(val mesh: String, val m: FloatArray, val x: Float, val y: Float, val z: Float, val o: FloatArray = ZERO, val shade: Float = 1f, val lamp: Boolean = true, val tint: Color = Color.White, val gloss: Float = 1f, /** In front of all before it. */ val over: Boolean = true, /** The colour its lights turn to. */ val led: Color? = null)
     fun draw(l: List<Piece>, w: Int, h: Int, sun: FloatArray) {
         if (l.isEmpty()) return
         val pics = l.filter { it.mesh == PHOTO }; if (pics.isNotEmpty()) { photos(pics, w, h); if (pics.size == l.size) return }
@@ -144,17 +144,21 @@ internal class GlBodies(private val fine: Boolean) {
         for (q in l) { val r = q.z * 100f; GLES20.glUniform4f(photoP["box"], q.x / w * 2f - 1f, 1f - q.y / h * 2f, r * 2f / w, r * 2f / h); GLES20.glUniform2f(photoP["r"], q.m[0], q.m[1]); GLES20.glUniform1f(photoP["shade"], q.shade); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4) }
         GLES20.glDisable(GLES20.GL_BLEND)
     }
-    private val robotP by lazy { GlProg(RobotShaders.V, RobotShaders.F) }; private var model: RobotMesh? = null; private val chip = IntArray(2); private val skins = IntArray(3)
+    private val robotP by lazy { GlProg(RobotShaders.V, RobotShaders.F) }; private var model: RobotMesh? = null; private val chip = IntArray(2); private val skins = IntArray(4)
     /** Rivet: a baked model (assets/rivet), lit as in a studio. */
     private fun robot(l: List<Piece>, w: Int, h: Int, sun: FloatArray) {
         val g = model ?: run { val c = checkNotNull(app); val b = c.assets.open("rivet/rivet.bin").use { it.readBytes() }; val m = RobotMesh(b); GLES20.glGenBuffers(2, chip, 0); val d = ByteBuffer.allocateDirect(b.size).order(ByteOrder.nativeOrder()).put(b); d.position(0)
             for ((i, t) in intArrayOf(GLES20.GL_ARRAY_BUFFER, GLES20.GL_ELEMENT_ARRAY_BUFFER).withIndex()) { GLES20.glBindBuffer(t, chip[i]); GLES20.glBufferData(t, b.size, d, GLES20.GL_STATIC_DRAW) }
-            for ((i, n) in listOf("c", "n", "m").withIndex()) { val p = checkNotNull(c.assets.open("rivet/rivet_$n.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (!fine) inSampleSize = 2 }) }); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); skins[i] = GlStage.texture(p); p.recycle() }; model = m; m }
+            for ((i, n) in listOf("c", "n", "m", "p").withIndex()) { val p = checkNotNull(c.assets.open("rivet/rivet_$n.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (!fine) inSampleSize = 2 }) }); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); skins[i] = GlStage.texture(p); p.recycle() }; model = m; m }
         val p = robotP; p.use(); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-        for (i in 0..2) { GlStage.bind(i, skins[i]); GLES20.glUniform1i(p[NAMES[i]], i) }; GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glUniform3f(p["sun"], sun[0], sun[1], sun[2])
+        for (i in 0..3) { GlStage.bind(i, skins[i]); GLES20.glUniform1i(p[NAMES[i]], i) }; GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glUniform3f(p["sun"], sun[0], sun[1], sun[2])
+        // its coat: the paint's colour (in light, not as it is written), how dark the bare parts are, the colour of its lights
+        val c0 = l[0]
+        fun lin(v: Float): Float { return Math.pow(v.toDouble(), 2.2).toFloat() }
+        GLES20.glUniform3f(p["paint"], lin(c0.tint.red), lin(c0.tint.green), lin(c0.tint.blue)); GLES20.glUniform1f(p["dim"], c0.shade); val lamp = c0.led; GLES20.glUniform4f(p["led"], lin(lamp?.red ?: 1f), lin(lamp?.green ?: 1f), lin(lamp?.blue ?: 1f), if (lamp == null) 0f else 1f)
         // what throws shade: the two eyes and the case
         val balls = FloatArray(12); fun ball(i: Int, q: Piece, x: Float, y: Float, r: Float) { val v = SkyBody.move(q.m, floatArrayOf(x, y, 1f)); for (k in 0..2) balls[i * 4 + k] = v[k] + q.o[k]; balls[i * 4 + 3] = r }
-        for (q in l) if (q.mesh == "robot1") { ball(0, q, -10.8f, -10.2f, 9.6f); ball(1, q, 10.2f, -10.2f, 8.2f) } else if (q.mesh == "robot0") ball(2, q, 0f, 13f, 16f)
+        for (q in l) if (q.mesh == "robot1") { ball(0, q, -10.6f, -10.2f, 9f); ball(1, q, 9.8f, -10.2f, 7.8f) } else if (q.mesh == "robot0") ball(2, q, 0f, 13f, 16.5f)
         GLES20.glUniform4fv(p["ball"], 3, balls, 0); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chip[0]); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, chip[1]); GLES20.glEnableVertexAttribArray(0); GLES20.glEnableVertexAttribArray(2); GLES20.glDisableVertexAttribArray(1); GLES20.glDisableVertexAttribArray(3)
         var set = -1
         for (q in l) { val id = q.mesh.substring(5).toInt(); val b = g.parts[id] ?: continue; if (id != set) { set = id; GLES20.glVertexAttribPointer(0, 3, GLES20.GL_SHORT, false, 10, b.at); GLES20.glVertexAttribPointer(2, 2, GLES20.GL_UNSIGNED_SHORT, true, 10, b.at + 6) }
@@ -162,7 +166,7 @@ internal class GlBodies(private val fine: Boolean) {
             val head = id == 1 || id == 7 || id == 8; GLES20.glUniform3f(p["use"], if (head) 0f else 1f, if (head) 0f else 1f, if (head || id == 0) 0f else 1f); GLES20.glUniform1f(p["glow"], if (id == 8) (if (q.lamp) 1.2f else .12f) else q.gloss); GLES20.glDrawElements(GLES20.GL_TRIANGLES, b.faces, GLES20.GL_UNSIGNED_SHORT, b.list) }
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0); GLES20.glDisableVertexAttribArray(2); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
-    companion object { @Volatile var app: Context? = null; private val NAMES = arrayOf("tc", "tn", "tm"); private const val PHOTO = "photo"
+    companion object { @Volatile var app: Context? = null; private val NAMES = arrayOf("tc", "tn", "tm", "tp"); private const val PHOTO = "photo"
         /** The station as a photograph, leaning by [lean] (radians). */
         fun photo(x: Float, y: Float, z: Float, lean: Float, shade: Float) = Piece(PHOTO, floatArrayOf(kotlin.math.cos(lean), sin(lean), 0f, 0f, 0f, 0f, 0f, 0f, 0f), x, y, z, ZERO, shade)
         /** A photograph, or the body in three dimensions (Desktop settings, Space station). */
@@ -248,7 +252,7 @@ internal class BodyStage(private val fine: Boolean, private val k: Float = 1f, p
     override fun make() { bodies = GlBodies(fine); shown = null; GLES20.glClearColor(0f, 0f, 0f, 0f) }
     override fun moved() = list !== shown
     override fun gap() = pace
-    override fun draw(t: Float, dt: Float) { val l = list; shown = l; GLES20.glClearColor(0f, 0f, 0f, 0f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); bodies.draw(if (k == 1f) l else l.map { GlBodies.Piece(it.mesh, it.m, it.x * k, it.y * k, it.z * k, it.o, it.shade, it.lamp, it.tint, it.gloss, it.over) }, w, h, sun) }
+    override fun draw(t: Float, dt: Float) { val l = list; shown = l; GLES20.glClearColor(0f, 0f, 0f, 0f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); bodies.draw(if (k == 1f) l else l.map { GlBodies.Piece(it.mesh, it.m, it.x * k, it.y * k, it.z * k, it.o, it.shade, it.lamp, it.tint, it.gloss, it.over, it.led) }, w, h, sun) }
     companion object { fun norm(x: Float, y: Float, z: Float): FloatArray { val l = sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) } }
 }
 
