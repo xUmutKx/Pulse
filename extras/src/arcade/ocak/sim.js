@@ -3,7 +3,7 @@
    When something has to be chosen G.ask is set and the night waits. Bots play it in _test/bots.js. */
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,hyp=Math.hypot;
 const MAXF=420,GC=40,GN=44,CELL=40;
-const foeHp=m=>1+.28*m+.054*m*m+(m>20?Math.pow(m-20,2)*.5:0);
+const foeHp=m=>1+.27*m+.049*m*m+(m>20?Math.pow(m-20,2)*.5:0);
 const need=l=>l<20?5+(l-1)*7:l<40?140+(l-20)*14:420+(l-40)*32;
 function Sim(o){
   /* o: hero, map, len (minutes), upg {id:n}, have {w:Set,c:Set}, cups (bool), curse, hyper, endless, seed, daily, vw, vh */
@@ -19,7 +19,7 @@ function Sim(o){
     for(const u of UPG){const n=o.upg&&o.upg[u[0]]||0;if(n&&!(o.upgoff&&o.upgoff[u[0]]))s[u[3]]+=u[4]*n}
     if(hero.sp){const q=hero.sp;G.sp[q[0]]=q;if(q[0]==='lvl'){const n=Math.floor(G.lvl/q[1]);for(const k in q[2])s[k]+=Math.min(q[3]??9,q[2][k]*n)}if(q[0]==='kills')s.hp+=Math.min(q[2],Math.floor(G.kills/q[1]));if(q[0]==='time'&&G.t>q[1])add(q[2])}
     for(const c of G.c)add(CHM[c.id].st,c.lv);for(const u of G.cups){add(CUP[u].st);if(CUP[u].sp)G.sp[CUP[u].sp]=G.sp[CUP[u].sp]||[CUP[u].sp,2]}
-    add(G.dice);s.cu+=(o.curse||0)*.2+(o.hyper?.15:0);s.cd=Math.min(.62,s.cd);s.am=Math.floor(s.am+1e-6);s.mi=Math.max(.2,s.mi);
+    add(G.dice);s.cu+=(o.curse||0)*.11+(o.hyper?.08:0);s.cd=Math.min(.62,s.cd);s.am=Math.floor(s.am+1e-6);s.mi=Math.max(.2,s.mi);
     const was=S.max||0;s.max=Math.max(20,Math.round(s.hp*s.hpm));for(const k in s)S[k]=s[k];if(was&&S.max>was)G.hp+=S.max-was;G.hp=Math.min(G.hp,S.max);
     const rv=Math.floor(S.rv+1e-6);if(rv>(G.rvs||0)){G.rv+=rv-(G.rvs||0);G.rvs=rv}for(const k of['rr','sk','bn'])if(S[k]>(G['g'+k]||0)){G[k]+=S[k]-(G['g'+k]||0);G['g'+k]=S[k]}
     for(const w of G.w)wstat(w)}
