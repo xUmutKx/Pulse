@@ -1,7 +1,7 @@
 /* Under the Fog: the rules, without a screen. S is the whole game; what the screen should know is told through EV. */
 let S=null,R=Math.random,EV=()=>{};
 const VER=1;
-const fresh=()=>({v:VER,seed:(R()*1e9)|0,clock:7.5,coin:40,cog:0,hull:1,col:0,hold:[],shed:[],holes:[],dread:0,main:0,told:0,fl:{},side:{},book:{},bottles:[],known:[],sp:{},dr:{},wk:{},mk:{},photo:{},night:0,shards:0,uses:0,pots:[],town:'kandil',pos:null,marks:[],calm:0,passive:0,tr:0,trawl:0,seen:{},ends:{},done:0,rec:0,play:0,pics:[],st:{fish:0,tw:0,sunk:0,sold:0,hits:0,dredged:0,km:0},uid:1,lampOn:0});
+const fresh=()=>({v:VER,seed:(R()*1e9)|0,clock:7.5,coin:40,cog:0,hull:1,col:0,hold:[],shed:[],holes:[],dread:0,main:0,told:0,fl:{},side:{},book:{},bottles:[],known:[],sp:{},dr:{},wk:{},mk:{},photo:{},night:0,shards:0,uses:0,pots:[],town:'kandil',pos:null,marks:[],calm:0,passive:0,tr:0,trawl:0,seen:{},ends:{},done:0,rec:0,play:0,pics:[],st:{fish:0,tw:0,sunk:0,sold:0,hits:0,dredged:0,km:0},uid:1,lampOn:0,chart:'',frost:0});
 function newGame(){S=fresh();for(const[id,x,y]of[['eng1',2,5],['rod1',1,1],['lamp1',2,0],['winch1',3,0]])S.hold.push({u:S.uid++,id,x,y,r:id==='rod1'?1:0,a:0});return S}
 const hour=()=>S.clock%24,day=()=>Math.floor(S.clock/24)+1,isNight=(h=hour())=>h<6||h>=19.5;
 /* ---------- the hold ---------- */
