@@ -1,6 +1,6 @@
 'use strict';
 /* Thin Air: the chapters. For each of the four stretches of a chapter: what its rooms are made of (gen.js). The baked rooms are in rooms.js; the endless climb builds from the same lists while it is played. */
-const CHAP=(()=>{
+const CHAPF=()=>{
 const base={hop:2,leap:1.5,dash1:3,wall:2,kick:1};
 const c=(en,tr,beats,o)=>({n:[en,tr],beats,...o});
 return[
@@ -44,7 +44,8 @@ return[
   c('Above the Clouds','Bulutların Üstü',{twice:2,long:2,cloud:3,rings:3,curl:1.4,dash1:1},{shape:'isle',dash:2,lead:['rings','cloud'],hi:18}),
   c('All the Roads','Bütün Yollar',{dash1:1,twice:1.6,long:1.4,bells:2,floe:1.6,rope:1.4,dream:2.4,tolls:1.6,drum:1.4,draught:1.6,basket:1,wheels:1},{shape:'cave',dash:2,lead:['bells','dream'],surf:{rock:3,ice:1}}),
   c('The Last Cold','Son Soğuk',{dash1:1.4,twice:3,long:2.4,wall:1,kickdash:1,drum:1,cloud:1.4,rings:1.4,dream:1},{shape:'half',dash:2,lead:['long','twice'],surf:{rock:2,ice:1},up:1,chase:{k:.68,wait:75}})]}
-]})();
+]};
+const CHAP=CHAPF();
 /** What room number k (0..1 through the stretch) of a stretch is asked for. */
 function specOf(c,s,u,o){const C=CHAP[c],S=C.sec[s],diff=Math.min(1,.1+c*.075+s*.05+u*.2);
   return{beats:S.beats,shape:S.shape,surf:S.surf,wind:S.wind,ice:S.ice,dash:S.dash||1,hi:S.hi,chase:S.chase,up:S.up,diff,spikes:.3+diff*.5,near:diff<.35?2.4:diff<.6?1.9:1.5,...o}}
@@ -53,4 +54,6 @@ function endlessSpec(seed,k){const rnd=(typeof GEN!=='undefined'?GEN:require('./
   const beats={...q.beats};if(k>12){const m=CHAP[Math.floor(rnd()*8)].mix;for(const b of m)if(b!=='twice'||q.dash>1)beats[b]=(beats[b]||0)+1.4}
   const diff=Math.min(1,.15+k*.012),enter=k?'D':'L',exit='U',way=r2()<.45?'U':'Z';
   return{th:c,sec:s,spec:{...q,beats,diff,spikes:.3+diff*.5,near:diff<.35?2.4:diff<.6?1.9:1.5,enter,exit,way,wide:44+Math.floor(r2()*16),n:[4+Math.floor(diff*2),6+Math.floor(diff*4)],chase:q.chase&&k%8>4?{...q.chase,k:.6}:null,note:r2()<.35}}}
-if(typeof module!=='undefined')module.exports={CHAP,specOf,endlessSpec};
+/** One attempt (the gt-th) at room k of an endless climb: a room with its own keys as proof, or null. */
+function endlessOne(seed,k,gt,first){const q=endlessSpec(seed,k),sp={...q.spec};if(first)sp.enter='L';if(gt>120)sp.note=false;if(gt>300){sp.chase=null;sp.n=[4,6]}if(gt>700)sp.beats={hop:2,wall:2,dash1:2,drum:1,rope:1};const b=(typeof GEN!=='undefined'?GEN:require('./gen.js')).build(seed*131+k*4099+gt*7,sp);if(!b)return null;const r=b.room;r.th=q.th;r.s=q.sec;r.sq=b.fr.length;r.proof=b.fr;return r}
+if(typeof module!=='undefined')module.exports={endlessOne,CHAP,specOf,endlessSpec};

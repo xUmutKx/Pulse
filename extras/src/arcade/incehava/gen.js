@@ -2,8 +2,7 @@
 /* Thin Air: the room builder. It plays first and builds afterwards: a run through empty air is made of moves (jumps, dashes, walls, bells, ropes ...), a ledge is put under every landing,
    the rock is grown round the way that was run, and the same keys are then played again in the finished room with the real physics. Only a room whose replay reaches the exit is given out:
    so every room, also in the endless climb, carries its own proof. */
-const GEN=(()=>{
-const P=typeof PHY!=='undefined'?PHY:require('./phys.js');
+const GENF=P=>{
 const {I,E0,V,T}=P,{L,R,U,D,J,K,G}=P.key,GW=230,GH=190,CAP=90;
 const {X,Y,VX,VY,GR,EV,DTM,DASH,T:TT}=I;
 const FAIL={fail:1};
@@ -166,5 +165,6 @@ function fill(spec,c,q,pl,w,h,e,rnd,exits,en,sx){const nz=noise(rnd),dist=new Fl
 const CH='.#i=^v<>q';
 const pack=room=>{let o='',a=0,p=-1;const f=()=>{if(p>=0)o+=(a>1?a:'')+CH[p]};for(const k of room.cells){if(k===p)a++;else{f();p=k;a=1}}f();return o};
 const unpack=(str,w,h)=>{const c=new Uint8Array(w*h);let i=0;str.replace(/(\d*)([^\d])/g,(_,n,k)=>{const v=CH.indexOf(k);for(let q=0;q<(+n||1);q++)c[i++]=v;return''});return c};
-return{build,prove,rng,pack,unpack,noise,CH}})();
+return{build,prove,rng,pack,unpack,noise,CH}};
+const GEN=GENF(typeof PHY!=='undefined'?PHY:require('./phys.js'));
 if(typeof module!=='undefined')module.exports=GEN;

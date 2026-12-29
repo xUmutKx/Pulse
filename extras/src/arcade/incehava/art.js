@@ -97,7 +97,7 @@ function* paintRoom(r,th,seed,shape){const t=TH[th],M=RM_M,W=r.w*8+2*M,H=r.h*8+2
   // false rock is a little different: a crack and a cold breath
   // small things on the ledges
   const occ=(tx,ty)=>r.e.some(e=>e.k!=='n'&&e.x<tx*8+16&&e.x+e.w>tx*8-8&&e.y<ty*8+8&&e.y+e.h>ty*8-8);const T2=t.deco;
-  for(let ty=1;ty<r.h;ty++)for(let tx=1;tx<r.w-1;tx++){if(cellAt(tx,ty)!==0||!sol(tx,ty+1))continue;const b=hash2(tx,ty,s+33);if(b>.4||occ(tx,ty)||cellAt(tx,ty+1)===2&&b>.2)continue;const x=tx*8+M+Math.floor(hash2(tx,ty,s+34)*6),y=(ty+1)*8+M,p=T2[Math.floor(hash2(tx,ty,s+35)*T2.length)];if((p==='cairn'||p==='lamp'||p==='flag')&&(!sol(tx+1,ty+1)||b>.12))continue;deco(fr,p,x,y,t,hash2(tx,ty,s+36));if(p==='lamp')(r.lamps||(r.lamps=[])).push(x-M,y-M-7)}
+  for(let ty=1;ty<r.h;ty++)for(let tx=1;tx<r.w-1;tx++){if(cellAt(tx,ty)!==0||!sol(tx,ty+1))continue;const b=hash2(tx,ty,s+33);if(b>.4||occ(tx,ty)||cellAt(tx,ty+1)===2&&b>.2)continue;const x=tx*8+M+Math.floor(hash2(tx,ty,s+34)*6),y=(ty+1)*8+M,p=T2[Math.floor(hash2(tx,ty,s+35)*T2.length)];if((p==='cairn'||p==='lamp'||p==='flag')&&(!sol(tx+1,ty+1)||b>.12))continue;deco(fr,p,x,y,t,hash2(tx,ty,s+36));if(r.lamps&&r.lamps.length>40)r.lamps.length=0;if(p==='lamp')(r.lamps||(r.lamps=[])).push([x-M,y-M-7])}
   yield;
   // planks and thorns
   const wd=['#2c1a20','#5c3a30','#96643c','#d8a45c'].map(hex);

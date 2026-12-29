@@ -18,13 +18,13 @@ const assisted=()=>SET.aStam||SET.aGod||SET.aDash||SET.aSpeed<100;
 const unpackRoom=q=>{const r={...q,g:null,cells:GEN.unpack(q.g,q.w,q.h),e:q.e.map(e=>({...e})),x:q.x,dash:q.dash||1,wind:q.wind||null,chase:q.chase||null};PHY.link(r);return r};
 const PIC=new Map();let JOB=null;
 const shapeOf=(c,s)=>CHAP[c].sec[s].shape;
-function picKey(lv,i){return lv.side+lv.c+'.'+i+(lv.seed||'')}
+function picKey(lv,i){return lv.side==='E'?'E'+lv.seed+'.'+i:lv.side+lv.c+'.'+i}
 /** The picture of a room: painted in slices ahead of time, or at once when it is needed. */
 function picOf(lv,i,now){const k=picKey(lv,i);let p=PIC.get(k);if(p&&p.back)return p;const r=lv.rooms[i];if(!r)return null;if(!p){p={it:paintRoom(r,r.th??lv.c,(r.th??lv.c)*1000+i*13+(lv.side==='B'?500:lv.side==='H'?700:0),r.calm?'half':shapeOf(r.th??lv.c,r.s||0)),k};PIC.set(k,p);while(PIC.size>5){const f=PIC.keys().next().value;if(f===k)break;PIC.delete(f)}}if(now){let z;do z=p.it.next();while(!z.done);Object.assign(p,z.value);p.it=null}return p}
-function idleWork(){if(!LV)return;const t0=performance.now();const nx=LV.rooms[RI+1];
-  if(LV.side==='E')endlessWork();
-  if(nx){const p=picOf(LV,RI+1);if(!p.back){do{const z=p.it.next();if(z.done){Object.assign(p,z.value);p.it=null;break}}while(performance.now()-t0<3);return}}
-  if(SKYJ){do{const z=SKYJ.it.next();if(z.done){SKYC.set(SKYJ.k,z.value);SKYJ=null;break}}while(performance.now()-t0<3)}
+function idleWork(ms){if(!LV)return;const t0=performance.now();const nx=LV.rooms[RI+1];
+  
+  if(nx){const p=picOf(LV,RI+1);if(!p.back){do{const z=p.it.next();if(z.done){Object.assign(p,z.value);p.it=null;break}}while(performance.now()-t0<ms);return}}
+  if(SKYJ){do{const z=SKYJ.it.next();if(z.done){SKYC.set(SKYJ.k,z.value);SKYJ=null;break}}while(performance.now()-t0<ms)}
   else if(nx&&!TRN){const k=skyKey(nx);if(!SKYC.has(k))SKYJ={k,it:mkSky(nx)}}}
 const SKYC=new Map();let SKYJ=null,SKY=null,SKYO=null,SKYF=0;
 const skyKey=r=>(r.th??LV.c)+'.'+(r.s||0)+'.'+VW+'x'+VH,mkSky=r=>paintSky(r.th??LV.c,r.s||0,VW,VH);
@@ -61,7 +61,7 @@ function leaveHidden(){const m=LV.main,d=LV;wipe(()=>{LV=m.lv;LV.t=d.t;LV.deaths
 /* notes: they are hers once she stands on firm ground, or leaves the room */
 function bank(){if(!CARRY)return;for(const e of CARRY){if(LV.side==='E'){LV.en=(LV.en||0)+1;LV.got[RI+'.'+e.i]=1;continue}LV.got[RI+'.'+e.i]=1;const D=chS(LV.c);e.gone=1;if(PRAC==='room')continue;if(e.jo){if(!D.jo){D.jo=1;toast(t('A joint of the reed: the other side of the chapter is open','Neyin bir boğumu: bölümün öteki yüzü açıldı'),'joint')}A.sfx('joint')}else{if(LV.side==='H')D.hn[LV.h+'.'+e.i]=1;else D.n[(LV.side==='B'?'B':'')+RI]=1;A.sfx('bank')}for(let i=0;i<14;i++)part(S[0]+4,S[1]+2,Math.cos(i*.45)*1.4,Math.sin(i*.45)*1.4,26,i&1?'#ffe070':'#ffffff')}CARRY=null;hud();save()}
 /* ---------- one step of the world */
-function tick(){FR++;if(SKYF>0)SKYF=Math.max(0,SKYF-.03);if(shake>0)shake*=.86;if(shake<.3)shake=0;
+function tick(){FR++;if(LV.side==='E')endlessWork();if(SKYF>0)SKYF=Math.max(0,SKYF-.03);if(shake>0)shake*=.86;if(shake<.3)shake=0;
   if(WIPE){if(WIPE>0){WIPE++;if(WIPE>=14){WIPE=-14;const f=WFN;WFN=null;if(f)f()}}else WIPE++;if(WIPE>0)return}
   if(TRN>0){TRN-=1/20;if(TRN<=0){TRN=0;OLD=null}parts();chains();camTo();return}
   if(DIEF>0){parts();if(++DIEF===12&&!WFN)wipe(()=>{respawn()});return}
@@ -130,7 +130,9 @@ function drawHero(ox,oy,x,y){const s=S,h=hero,al=SET.scarf||0;const full=(R.dash
   if(CARRY)CARRY.forEach((e,i)=>{const q=h.scarf2.p[Math.min(6,4+i)];EDRAW.n(g,{...e,had:0},{[e.s]:0},Math.round(ox+q[0]-6-f*4),Math.round(oy+q[1]-12-i*6),FR)})}
 function tail(c,ox,oy,p,w){const P=c.p,n=P.length;for(let k=0;k<2;k++)for(let i=n-1;i>=0;i--){const a=P[i],b=P[Math.max(0,i-1)],z=i<n*.45?w+1:i<n*.8?w:Math.max(1,w-1);for(const u of[0,.5]){const x=ox+a[0]+(b[0]-a[0])*u,y=oy+a[1]+(b[1]-a[1])*u;if(k===0)px(x-z/2-.5,y-z/2-.5,'#1a122899',z+1,z+1);else px(x-z/2,y-z/2,i===n-1?p[2]:i%3===1?p[1]:p[0],z,z)}}}
 function drawFront(){const f=PHY.frontAt(R,S[Q.T]);if(f===null)return;const c=R.chase,hot=th()===4,cols=hot?['#3a0c10','#8a2414','#e05a20','#ffc050','#fff0b0']:th()===3?['#5a8ac8','#94c0ec','#cfe8ff','#ffffff','#ffffff']:['#182448','#3a5490','#7aa4e0','#c8ecff','#ffffff'];const ox=-Math.round(CAMX),oy=-Math.round(CAMY);
-  for(let q=0;q<5;q++){g.fillStyle=cols[q];g.globalAlpha=q===0?.96:.9;const lag=(4-q)*7;for(let i=0;i<(c.d==='U'?VW:VH);i+=2){const w=Math.sin(i*.05+FR*.07+q)*5+Math.sin(i*.13-FR*.11+q*2)*3+(q>2?Math.random()*2:0),e=Math.round(f+w-(4-q)*7+(q===0?14:0)-8);if(q===0){if(c.d==='U')g.fillRect(i,oy+Math.round(f-w+22),2,VH);else if(c.d==='L')g.fillRect(ox+Math.round(f-w+22),i,VW*2,2);else g.fillRect(0,i,Math.max(0,ox+e-22),2)}else{const z=9-q;if(c.d==='U')g.fillRect(i,oy+Math.round(f-w+lag-2),2,z+3);else if(c.d==='L')g.fillRect(ox+Math.round(f-w+lag-2),i,z+3,2);else g.fillRect(ox+Math.round(f+w-lag-z),i,z+3,2)}}}g.globalAlpha=1;
+  const N=c.d==='U'?VW:VH,dir=c.d==='L'||c.d==='U'?-1:1,F=c.d==='U'?oy+f:ox+f;
+  for(let q=4;q>=0;q--){const lag=[26,15,8,3,0][q];g.fillStyle=cols[q];g.globalAlpha=q===4?.85:1;for(let i=0;i<N;i+=2){const u=i+(c.d==='U'?CAMX:CAMY),w=Math.abs(Math.sin(u*.045+FR*.05+q*.9))*7+Math.abs(Math.sin(u*.11-FR*.09+q*2))*4+Math.sin(u*.31+FR*.2)*1.2,e=Math.round(F+dir*(w-lag-6));if(c.d==='U'){if(e<VH)g.fillRect(i,Math.max(0,e),2,VH)}else if(dir<0){if(e<VW)g.fillRect(Math.max(0,e),i,VW,2)}else if(e>0)g.fillRect(0,i,e,2)}}g.globalAlpha=1;
+  for(let i=0;i<14;i++){const r=((FR*(1.1+i%3*.5)+i*37)%70)/70,x=F-dir*(8+r*60),y=((i*53+FR*.7*(i%2?1:-1))%N+N)%N,z=5+Math.round((1-r)*9);g.globalAlpha=.3*(1-r);g.fillStyle=cols[hot?2:3];const X=c.d==='U'?y:x,Y=c.d==='U'?x:y;g.fillRect(X-z|0,Y-(z>>1)|0,z*2,z);g.fillRect(X-(z>>1)|0,Y-z|0,z,z*2)}g.globalAlpha=1;
   if(FR%2===0){if(c.d==='U')part(CAMX+Math.random()*VW,f,(Math.random()-.5)*.6,-1.6*Math.random()-.4,30,cols[3+(FR&2?1:0)]);else part(f,CAMY+Math.random()*VH,(c.d==='L'?-1:1)*(1+Math.random()*1.6),(Math.random()-.5),30,cols[3+(FR&2?1:0)])}
   if(!hot&&th()!==3){const ex=c.d==='U'?VW/2+Math.sin(FR*.02)*30:ox+f+(c.d==='L'?26:-26),ey=c.d==='U'?oy+f+30:VH*.45+Math.sin(FR*.03)*12;ayazFace(ex,ey,c.d==='L'?-1:1)}}
 /** The face in the storm that follows. */
@@ -158,4 +160,4 @@ let DIRTY=true,LT_=0,ACC=0,FT=[],IDLE=0;
 function frame(now){requestAnimationFrame(frame);let dt=(now-LT_)/1000;LT_=now;if(document.hidden)return;if(dt>.1)dt=.1;if(Math.abs(dt-1/60)<.0035)dt=1/60;
   if(!PLAY||SCREEN||HELD){if(DIRTY||SCREEN==='title'){DIRTY=false;const w=SCREEN==='title';if(w)titleTick(dt);if(R){draw();present()}}return}
   const t0=performance.now();ACC+=dt*(SET.aSpeed/100);let n=0;while(ACC>=1/60-1e-6&&n<4){ACC-=1/60;tick();n++;if(!PLAY||SCREEN)break}if(n>=4)ACC=0;if(n||DIRTY){DIRTY=false;draw();present();if((FR%12)===0)hudTime()}
-  const w=performance.now()-t0;FT.push(w);if(FT.length>600)FT.shift();if(w<9)idleWork()}
+  const w=performance.now()-t0;FT.push(w);if(FT.length>600)FT.shift();idleWork(w<8?4:w<12?2:.5)}

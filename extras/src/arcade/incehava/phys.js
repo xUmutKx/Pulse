@@ -1,7 +1,7 @@
 'use strict';
 /* Thin Air: how Suna moves. The same file runs in the game, in the room builder and in the solver (node), so what the solver proves is what the player can do.
    One step is 1/60 s. The state is one flat array: a copy of it is a copy of the whole room. */
-const PHY=(()=>{
+const PHYF=()=>{
 const T=8,DT=1/60,HW=8,HH=11;
 let n=0;const I={};
 for(const k of ['X','Y','RX','RY','VX','VY','FACE','STAM','DASH','DTM','DWU','DX','DY','DCD','COY','JB','DB','JVT','JVS','WJT','WJD','GR','CLB','SLD','DRM','PREV','T','DEAD','WON','NOTE','LX','LY','LT','EV','RIDE','LAU','ROPE','KEEP'])I[k]=n++;
@@ -175,5 +175,6 @@ function touch(r,s,maxD,t,A){const x=s[X],y=s[Y],god=A&&A.god;
   const W=r.w*T,H=r.h*T;for(let i=0;i<r.x.length;i++){const q=r.x[i];if(q.s==='R'&&x2>=W-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='L'&&x2<=-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='U'&&y2<=-6&&x2+HW>q.a*T&&x2<q.b*T){s[WON]=i+1;return}}
   if(x2<0&&!r.x.some(q=>q.s==='L'&&y2+HH>q.a*T&&y2<q.b*T)){s[X]=0;s[VX]=Math.max(0,s[VX])}else if(x2>W-HW&&!r.x.some(q=>q.s==='R'&&y2+HH>q.a*T&&y2<q.b*T)){s[X]=W-HW;s[VX]=Math.min(0,s[VX])}
   if(y2>H+6){if(god){s[VY]=-230;s[Y]=H-2;s[DASH]=maxD;s[STAM]=C.st;s[DTM]=0;s[LAU]=0}else die(s)}}
-return{T,DT,HW,HH,I,E0,C,V,CODE,key:{L,R,U,D,J,K,G},compile,link,fresh,step,solid,floorAt,there,tollOn,pathAt,basketAt,windAt,frontAt,airOn,over,cell,bN,BW,BS,get hit(){return hitE}}})();
+return{T,DT,HW,HH,I,E0,C,V,CODE,key:{L,R,U,D,J,K,G},compile,link,fresh,step,solid,floorAt,there,tollOn,pathAt,basketAt,windAt,frontAt,airOn,over,cell,bN,BW,BS,get hit(){return hitE}}};
+const PHY=PHYF();
 if(typeof module!=='undefined')module.exports=PHY;
