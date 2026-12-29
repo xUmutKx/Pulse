@@ -52,6 +52,8 @@ button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit
 #toast{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:88vw;padding:8px 16px;background:#1a1130ee;box-shadow:inset 0 -3px #f2c25a;text-align:center;pointer-events:none;transition:opacity .4s}
 #bar{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:2px 0 #120a24,-2px 0 #120a24,0 2px #120a24,0 -2px #120a24,0 5px #120a2488;font-size:30px;line-height:1.1;transition:opacity .6s;width:94vw}#bar small{display:block;font-size:18px;color:#ffd87a}
 #ed{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(520px,96vw)}#ed .b{padding:6px 12px}
+.cl{display:contents}
+@media(max-height:480px) and (orientation:landscape){.bd.pr{flex-direction:row;gap:16px;overflow:hidden}.bd.pr .cl{display:flex;flex-direction:column;gap:7px;flex:1 1 0;min-width:0;overflow:auto;touch-action:pan-y;scrollbar-width:none}.bd.pr .mp{max-height:none}.pn:has(.pr){width:min(860px,100%)}}
 @media(max-height:430px){.pn h2{font-size:23px;padding:6px 12px 2px}.bd{padding:4px 16px 8px;gap:6px}.rw{min-height:44px}.pn{width:min(680px,100%)}#talk .tx{min-height:64px}#talk .pn{min-height:84px}}
 @media(min-width:700px) and (min-height:600px){html,body{font-size:20px}.pn{width:min(680px,100%)}.rw small,.b small,.cd small{font-size:17px}}
 </style>

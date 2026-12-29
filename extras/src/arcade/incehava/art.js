@@ -62,10 +62,13 @@ const TEX={
  brick(x,y,s){const j=Math.floor(y/8),g=y-j*8,k=Math.floor((x+(j&1)*8)/16),f=(x+(j&1)*8)-k*16;if(g===0||f===0)return -1;const w=hash2(k,j,s);return(g===1||f===1?.5:g===7||f===15?-.45:0)+(w-.5)*.8+(vnoise(x*.3,y*.3,s)-.5)*.5}};
 /** Paints a room once: the wall far behind, then the rock with its coat. Gives two canvases, a little larger than the room (M px on every side). */
 const RM_M=64;
+/** The hollow behind false rock where a hidden door is: six tiles long, seen only from inside. */
+const nicheOf=(r,e)=>{const x=Math.floor(e.x/8),y=Math.floor(e.y/8);return[PHY.cell(r,x-3,y)===8||PHY.cell(r,x-1,y)===8?x-4:x,y]};
 function* paintRoom(r,th,seed,shape){const t=TH[th],M=RM_M,W=r.w*8+2*M,H=r.h*8+2*M,n=W*H,d=new Uint8Array(n).fill(0),bk=new Pix(W,H),fr=new Pix(W,H),tex=TEX[shape==='ruin'&&th!==3&&th!==4?'brick':t.tex],s=seed|0;
   const cellAt=(tx,ty)=>PHY.cell(r,tx,ty),sol=(tx,ty)=>{const c=cellAt(tx,ty);return c===1||c===2};
   // how deep in the rock is this pixel
   const kind=new Uint8Array((r.w+16)*(r.h+16)),kw=r.w+16;for(let ty=-8;ty<r.h+8;ty++)for(let tx=-8;tx<r.w+8;tx++){let c;if(ty<0&&r.x.some(q=>q.s==='U'&&tx>=q.a&&tx<q.b))c=0;else c=cellAt(tx,ty);if(ty>=r.h&&r.en==='D'&&c===0)c=0;kind[(ty+8)*kw+tx+8]=c}
+  for(const e of r.e)if(e.k==='h'){e.box=nicheOf(r,e);for(let j=0;j<2;j++)for(let i=0;i<6;i++){const a=e.box[0]+i,b=e.box[1]+j;kind[(b+8)*kw+a+8]=8}}
   for(let y=0;y<H;y++){const ky=(y>>3)*kw;for(let x=0;x<W;x++){const c=kind[ky+(x>>3)];d[y*W+x]=c===1||c===2||c===8?60:0}}yield;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(d[i]){let v=d[i];if(x)v=Math.min(v,d[i-1]+1);if(y)v=Math.min(v,d[i-W]+1);if(x&&y)v=Math.min(v,d[i-W-1]+1);d[i]=v}}
   for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(d[i]){let v=d[i];if(x<W-1)v=Math.min(v,d[i+1]+1);if(y<H-1)v=Math.min(v,d[i+W]+1);if(x<W-1&&y<H-1)v=Math.min(v,d[i+W+1]+1);if(x&&y<H-1)v=Math.min(v,d[i+W-1]+1);d[i]=v}}yield;

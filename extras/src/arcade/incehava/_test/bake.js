@@ -26,7 +26,7 @@ function burrow(room,keys,note,rnd){const{w,h,cells:c}=room,at=(x,y)=>x<0||y<0||
   // where the solver stood on the ground
   const s=P.fresh(room);const stood=new Set();for(const k of keys){P.step(room,s,k);if(s[I.GR])stood.add(Math.floor((s[0]+4)/8)+','+Math.round((s[1]+11)/8))}
   for(let y=4;y<h-1;y++)for(let x=2;x<w-2;x++)for(const d of[-1,1]){if(x+d*7<1||x+d*7>w-2||at(x,y)!==0||at(x,y-1)!==0||at(x,y+1)!==1)continue;let near=0;for(let i=0;i<=5;i++){if(at(x-d*i,y+1)!==1||at(x-d*i,y)!==0)break;if(stood.has((x-d*i)+','+(y+1))){near=1;break}}if(!near)continue;
-      if(occ(x-1,y-1,x+2,y+1)||occ(Math.min(x,x+d*8),y-2,Math.max(x,x+d*8)+1,y+2))continue;let sc=0;for(let i=1;i<=7;i++)for(let j=-2;j<=1;j++)if(at(x+d*i,y+j)!==1)sc++;if(room.x.some(q=>q.s==='U'?y<7&&x+8>q.a&&x-8<q.b:false))continue;L.push([x,y,d,sc+rnd()*4])}
+      if(occ(x-1,y-1,x+2,y+1)||occ(Math.min(x,x+d*8),y-2,Math.max(x,x+d*8)+1,y+2))continue;let sc=0;for(let i=1;i<=7;i++)for(let j=-2;j<=1;j++)if(at(x+d*i,y+j)!==1)sc++;if(room.x.some(q=>q.s==='U'?y<7&&x+8>q.a&&x-8<q.b:false))continue;if(Math.abs(x*8-room.sx)<96)continue;L.push([x,y,d,sc*.5+rnd()*8])}
   L.sort((p,q)=>p[3]-q[3]);const was=c.slice(),ne=room.e.length;
   for(const[x,y,d]of L.slice(0,40)){for(let i=1;i<=7;i++)for(let j=-2;j<=1;j++){const k=(y+j)*w+x+d*i;if(c[k]!==2)c[k]=1}for(let i=1;i<=6;i++)for(let j=-1;j<=0;j++)c[(y+j)*w+x+d*i]=i<=3?8:0;for(const i of[0,-1])for(const j of[0,-1])if(c[(y+j)*w+x+d*i]>3)c[(y+j)*w+x+d*i]=0;
     room.e.push({k:'h',x:(d>0?x+5:x-6)*8,y:(y-1)*8,w:16,h:16});P.link(room);if(replay(room,keys)&&(!note||replay(room,note,1)))return true;room.e.length=ne;c.set(was)}
@@ -38,7 +38,7 @@ function chapter(c){seed0=1+c*100000;const rnd=G.rng(c+5);const A=[];let en='L',
       if(en==='D'&&ex==='R'&&dir<0&&0)dir=1;const q=specOf(c,s,u);const spec={...q,enter:en,exit:ex,way:ex==='U'?(rnd()<.4?'U':'Z'):en==='D'?'Z':'R',wide:44+Math.floor(rnd()*18)};
       if(ex==='R'&&en==='L')spec.way='R';if(en==='D'&&ex==='R')spec.way=rnd()<.5?'R':'Z';
       spec.n=i<2?[3,5]:[5+Math.floor(c*.45),7+Math.floor(c*.65)+(u>.6?1:0)];if(i<2){spec.beats=Object.fromEntries([...S.lead.map(k=>[k,3]),['hop',1.2],['wall',.6],['dash1',.8]]);spec.must=S.lead;spec.diff*=.6;spec.near=2.4;spec.spikes*=.7}else if(i<4)spec.must=S.lead;
-      spec.chase=S.chase&&i>1?{...S.chase}:null;spec.note=rnd()<.62&&!(spec.chase&&s===3);if(spec.chase){spec.n=[7,10];spec.maxW=170}
+      spec.chase=S.chase&&i>1?{...S.chase}:null;spec.note=rnd()<.7&&!(spec.chase&&s===3);if(spec.chase){spec.n=[7,10];spec.maxW=170}
       if(en==='D'&&dir<0&&rnd()<.5)dir=1;else if(en==='D'&&rnd()<.35&&!last)dir=-dir;if(last)0;
       const mir=dir<0;const z=best(spec,mir,3,14000,c+'.'+s+'.'+i);A.push({...z,s});console.log('ch'+(c+1),s,i,(mir?'<':'>')+en+ex,z.room.w+'x'+z.room.h,z.seq.join(' '),'script',z.fr.length,'solver',z.keys.length,z.note?'note':'',z.tries);
       if(ex==='U')en='D';else en='L';if(en==='L'&&i===SECN-1&&s<3)dir=1}
