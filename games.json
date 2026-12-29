@@ -106,34 +106,34 @@
 "f": {
 "cover.jpg": "924ebd0597a93fd3e3e9a2fe0cd06bd178361f2782ba9d6c47f07222f9f47f51",
 "guide.js": "aab48f7be2c1128c3a5ece667c1b55c58b69901a29aace6e81d3053ab4e25e1c",
-"index.html": "aadddbabc31872f8cac5fd7ac9d914bc1efd40396059c0a92a6f9594dbfa49a3"
+"index.html": "e311f49c6f225aa5eb3b915cb77892639f12cca4f0f7e839f0bc6424518dca07"
 },
 "k": "arcade",
 "n": "Ten Thousand Wings",
-"sha": "a84e0251a9b3c02d2b5620abdd4ef8d8b8cc5b0df7f565d90b1bd965b29f7bb6",
-"size": 58579
+"sha": "98f9dfd969983aac975fe96d36e78a66bccf1294637ed9ff23d84a22e938f5e7",
+"size": 58640
 },
 "dustrally": {
 "f": {
 "cover.jpg": "648c47741fa93df8bedb3069b7ad5cff8dd2483807920b8b53a3b72019ececbb",
 "guide.js": "82c9b16026f7bcf72d4159b9f252dd8b52f4d5ef788c65810efa62b20f76ce2b",
-"index.html": "12bc37927d8ca5978ff76a90cccefbd49dd0ccc3158430a5573748be383f6e7e"
+"index.html": "fbec3d2b1e311d447f5ec61ae7fc24ec5a941bacff7642742f0a48684cceb39d"
 },
 "k": "arcade",
 "n": "Dust Rally",
-"sha": "cca12ee9ac28b9cfd193131fb915e8a621b3f24091fa6351fb0527b1cdd9e72e",
-"size": 88547
+"sha": "04948075a11cf1f7dd47f8eb12cd449ce7ecc1a2cf6e7c129f6bb5ebe3533e9b",
+"size": 88723
 },
 "emberpass": {
 "f": {
 "cover.jpg": "6688b1d4106e7b1a64c064b0783d39fcc50ea8b59f69f4bb6696c59e04ea44d8",
 "guide.js": "a0b51cc4c891c83001c8dd567b9865f0bc23624a06f78d223004ecf7f132daed",
-"index.html": "7f18e37b2b501b914da8883ca03a666e537d0b70f3fbd6204ed00a1228f04255"
+"index.html": "ab962ee8797be80a4f248d05d2c8bf2311b5cabfedbc95b2aa9319825e06a123"
 },
 "k": "arcade",
 "n": "Ember Pass",
-"sha": "0c50223f5c6f87cc80fc65e83660601bf0e0ae4eb411f1bb0a69cd64570bf7d9",
-"size": 97500
+"sha": "4b710a40786830b11cbfa6fe764add32b75ee499425d3e0c10e266f9dc36ec40",
+"size": 97530
 },
 "erlik": {
 "f": {
@@ -278,12 +278,12 @@
 "f": {
 "cover.jpg": "0184e3586f4130a41a550b14463d45884cd3689894889d2b0c4ddaa8fb70ecd3",
 "guide.js": "18b05b7e56819307e828de28c157bfae546f5bf5cb2744cc65c42177710e5532",
-"index.html": "c28feb44e13bcacacdf50b386479259d2894f7d7c7738100c3700f6623d9dbc9"
+"index.html": "8b2e8485f33a3c710f6a330a68cd3c1cebb257cb3065af7158c21111d1a627a4"
 },
 "k": "arcade",
 "n": "Hookline",
-"sha": "43ee7ac115499539bc12d047da321b72fc034d6d9a307342ac7dcdbb6ec9580c",
-"size": 53876
+"sha": "14db1caf9b22b7d5b62153c885ba4e6a21e4790d0b4e07e3df11609f2c9cdd7b",
+"size": 53957
 },
 "iksir": {
 "f": {
@@ -636,7 +636,7 @@
 "gl.js": "e86e1360f349eae3fa42f06819928068c2f05e4782af114579cad1d21f732572",
 "host3.js": "19bfac2936350be5d48072258dcf750a2155fe5d3a782b573b52babe1673fea6",
 "house.js": "a352e77bfffcc7727f7ca21b7bbb384f16c17f46e7853abdb8db4cadc4af8115",
-"index.html": "cfdb2408df10290c44f0f40fa73877492682648d8cb44f52aa7ac425ab5045d9",
+"index.html": "7dc45cb44f72a99832832176588692a71d27b19a7aad507ceb34a55db444d996",
 "ink.js": "0d383c63b6b0dd130ec494a5e991f5b86c3126ca1f92bc806a81ecb20f2e1cee",
 "puzz.js": "296c93c3de8976b5a5b1bc4d25fc14a080957c7c1326dfab80781e545b693d84",
 "room-ink-l.jpg": "e959ab531f418217bf03e872a945819aa3acfa2e97202c9765097b49062395cf",
@@ -657,8 +657,8 @@
 },
 "k": "arcade",
 "n": "A Share of the Candle",
-"sha": "52929b029db75b8cf1115267658603849bad4349f2e6970fb86cf98abf8620c4",
-"size": 1197080
+"sha": "e7dbb7f21937a48447955ed639496e7a0b790159472df8194d47848b81a21dcc",
+"size": 1197082
 },
 "oba": {
 "f": {
@@ -739,12 +739,12 @@
 "f": {
 "cover.jpg": "b162a2e97362e46f22d17c553e58c7084440d09955dd9c07172de0319007e622",
 "guide.js": "9a5312e1873c087023a56d82e59cef4b9a316db135bbc49b6c1f775051199150",
-"index.html": "1210e2e89dd3a200623dd4321f1875513310f078798b49a4e2e4381ddb6829ef"
+"index.html": "53999b440eeb5a056580316c0c70b70c8c65ba8a2d96f9f5a8e8e3d37503b196"
 },
 "k": "arcade",
 "n": "Red Dome",
-"sha": "99df9647cbd698e86b1d91b65431f82ec8e0cf9ae4c2ba378c1659bb30b0d0d8",
-"size": 108473
+"sha": "0f60cfcaad521857ee2981fc1d27412f631696f0426284d9145a3b537380124d",
+"size": 108494
 },
 "salon": {
 "f": {
@@ -826,12 +826,12 @@
 "f": {
 "cover.jpg": "d841505d519ed9e900fff9c48e44b5f2813f95e3b1491f2dee60c6b82b78e3ca",
 "guide.js": "713bfd2c96fcff34e1b70d10c001317fe8dec96e101491f18d04685a879ca569",
-"index.html": "399279a37e1e6fc3bfbd80eb0161cc1286b41ebb9ebe5d11d82147f6fe559da4"
+"index.html": "fbc577fef319bcf39ce5c3ba5f45c74196a19e3b5c6662842c855f8e728b978a"
 },
 "k": "arcade",
 "n": "Sky Marble",
-"sha": "e8679fa20affba96992a43b9378e4470c799c770bd9030d0d41353cf4c8ac38e",
-"size": 83785
+"sha": "df0088b8a75c781bed4bfd8f0befd141d8a9b3b63f143b9b5d322acb9bcdbba9",
+"size": 83820
 },
 "sogutlu": {
 "f": {
@@ -1061,7 +1061,7 @@
 "icon.js": "e306f6e9b5158808cc536094dd6aad150ed33a89175d4316d67fabe822d203ee",
 "index.html": "6aeff0cd109029c7a364a954507bb6282d3127ca16f0bdb1d36f3a0af37de799",
 "land.js": "7e6ed2b3701f47409ba55c8dceee191862e4b1c18c024cdf0f79ad1f8d232637",
-"look.css": "95283b6eefd26416c69101a5d2d78e32c957f20fd12a6c37c93701fb92e13d90",
+"look.css": "902c82e04ee917f81d736ac09c99b60884db6c8bc9196c43a6e0c6c046f464e6",
 "main.js": "cbab9a168ee7a226d4f849d9e3b25c624ef50b1e085273d4635d11c1c0cafc24",
 "pix.js": "051b4fce9306046fae6bce202dc1e67b7ae692e4755e057809941860688092a7",
 "puzzles.js": "db4faccf695265fc7133bca71be090e08362a44647a2219d15fc80d4a49d4583",
@@ -1073,8 +1073,8 @@
 },
 "k": "arcade",
 "n": "Redoubt",
-"sha": "85db7633cda1150b4f4c83f663a443ae5861d04f0ea6d9f14cd027d7fda76cce",
-"size": 215682
+"sha": "c08a87b7aabec46202e7b4fd6a2cb8b85dd9ea4b941ba1aa01615aabaa12229e",
+"size": 215689
 },
 "tapu": {
 "f": {
@@ -1121,12 +1121,12 @@
 "f": {
 "cover.jpg": "799a86e8a037e9cce0be33962aa55c5d176e599ccb2da30fc4d0b38954ca4d11",
 "guide.js": "56b43c29e96384b8b6cf642803d47713902381628bd3f7dd9b154387ab1cb249",
-"index.html": "4b90ef73502fd60c87f5d6c5f3bd55580ad9356ae15af8a88641fb91937c483c"
+"index.html": "82aee0ce6168250efcb90cfc04c026f0bb7d8b415662c1d5c5b9637f2d68bd9d"
 },
 "k": "arcade",
 "n": "Tidelands",
-"sha": "4f6236a7a6b5602dea49134bf60e53cf2faaf751cc225ec2d023720a2f5a0891",
-"size": 72273
+"sha": "5d5d1d133dd0292bf6564f0d6bafcdc20f5a865f53273797754277d1f01f1e4c",
+"size": 72370
 },
 "tombala": {
 "f": {
@@ -1145,12 +1145,12 @@
 "f": {
 "cover.jpg": "4c1bc00bca338ea2a1b191acdc434becffc8bbd10cedd789e5193463d240dabb",
 "guide.js": "2916016e53033d80812f3cd47c02ba7bc13b925fe58cef6df371a361a551681c",
-"index.html": "c91a5864f2206e1ab6dc400055f7c4436eb059987500cb76259c023e121e97aa"
+"index.html": "15cf5c630dacec3cff5cd7fa7ebab0eafec4b6d2135a676fb5f2e076fbfc54e4"
 },
 "k": "arcade",
 "n": "Under the Stone",
-"sha": "b680b27c33fc2157a3bc1d4959919df7cc88d51b98ee338abc3e68b93aa00ce4",
-"size": 60077
+"sha": "96d1b1b2b83cc31525e7b8672d11491cb8d4fac602b80c8a7acd9987b1236b35",
+"size": 60096
 },
 "voxelcraft": {
 "f": {
