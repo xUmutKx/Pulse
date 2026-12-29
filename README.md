@@ -1,14 +1,13 @@
 <p align="center"><a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="docs/get-it-on-github.png" height="60" alt="Get it on GitHub"></a></p>
 
 <p align="center">
-  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/github/v/release/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff5ea8&label=release&logo=android&logoColor=white" alt="Latest release"></a>
-  <a href="https://github.com/xUmutKx/Pulse/releases"><img src="https://img.shields.io/github/downloads/xUmutKx/Pulse/total?style=for-the-badge&labelColor=000000&color=4da3ff&label=downloads" alt="Downloads"></a>
-  <a href="https://github.com/xUmutKx/Pulse"><img src="https://img.shields.io/github/languages/top/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=8b7bff&logo=kotlin&logoColor=white" alt="Top language"></a>
-  <a href="https://github.com/xUmutKx/Pulse"><img src="https://img.shields.io/github/languages/count/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=22d3ee&label=languages" alt="Languages"></a>
-  <a href="https://github.com/xUmutKx/Pulse/commits/main"><img src="https://img.shields.io/github/last-commit/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ffb020&label=updated" alt="Last commit"></a>
-  <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://img.shields.io/github/stars/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=34d399&logo=github&logoColor=white" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff7a2f&label=licence" alt="Licence"></a>
-  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/badge/full%20APK-50%20MB-ff4d5e?style=for-the-badge&labelColor=000000&logo=android&logoColor=white" alt="Full APK size"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/release.svg" height="74" alt="Latest release"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/downloads.svg" height="74" alt="Downloads"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/apk.svg" height="74" alt="Full APK size"></a>
+  <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/stars.svg" height="74" alt="Stars"></a>
+  <a href="https://github.com/xUmutKx/Pulse/commits/main"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/updated.svg" height="74" alt="Last change"></a>
+  <a href="https://github.com/xUmutKx/Pulse"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/language.svg" height="74" alt="Language"></a>
+  <a href="LICENSE"><img src="https://raw.githubusercontent.com/xUmutKx/Pulse/readme-cards/licence.svg" height="74" alt="Licence"></a>
 </p>
 
 <h1 align="center">Pulse</h1>
@@ -26,6 +25,7 @@ https://github.com/user-attachments/assets/e582096e-a6d9-41b2-84a0-473d02aca9a1
 | Windows 11: windows | Windows 10 | Windows 7 | Windows XP | Windows 95 |
 |---|---|---|---|---|
 | <img src="docs/screenshots/win11-windows.jpg" width="170" alt="Windows 11: windows"> | <img src="docs/screenshots/win10-settings.jpg" width="170" alt="Windows 10"> | <img src="docs/screenshots/win7-desktop.jpg" width="170" alt="Windows 7"> | <img src="docs/screenshots/xp-desktop.jpg" width="170" alt="Windows XP"> | <img src="docs/screenshots/win95-programs.jpg" width="170" alt="Windows 95"> |
+
 | Pulse keyboard settings | BlackOut | Buds manager | System font | Windows 11 look: flyout |
 |---|---|---|---|---|
 | <img src="docs/screenshots/keyboard.jpg" width="170" alt="Pulse keyboard settings"> | <img src="docs/screenshots/blackout.jpg" width="170" alt="BlackOut"> | <img src="docs/screenshots/buds-manager.jpg" width="170" alt="Buds manager"> | <img src="docs/screenshots/system-font.jpg" width="170" alt="System font"> | <img src="docs/screenshots/win11-flyout.jpg" width="170" alt="Windows 11 look: flyout"> |
@@ -43,6 +43,7 @@ https://github.com/user-attachments/assets/e582096e-a6d9-41b2-84a0-473d02aca9a1
 | Windows 7 Startup apps | Windows XP widgets | Windows 7 gadgets | App manager |
 |---|---|---|---|
 | <img src="docs/screenshots/win7-startup.png" width="170" alt="Windows 7 Startup apps"> | <img src="docs/screenshots/xp-widgets.png" width="170" alt="Windows XP widgets"> | <img src="docs/screenshots/win7-gadgets.png" width="170" alt="Windows 7 gadgets"> | <img src="docs/screenshots/app-manager.png" width="170" alt="App manager"> |
+
 | Windows Phone tiles | Wallpapers | Task Manager (XP) | Screen cover | Toolkit |
 |---|---|---|---|---|
 | <img src="docs/screenshots/winphone-tiles.jpg" width="170" alt="Windows Phone tiles"> | <img src="docs/screenshots/wallpapers.jpg" width="170" alt="Wallpapers"> | <img src="docs/screenshots/xp-taskmanager.jpg" width="170" alt="Task Manager (XP)"> | <img src="docs/screenshots/screen-cover.jpg" width="170" alt="Screen cover"> | <img src="docs/screenshots/toolkit.jpg" width="170" alt="Toolkit"> |
@@ -59,11 +60,24 @@ https://github.com/user-attachments/assets/f3ad02ad-b30b-4174-8fca-da37350e7aee
 
 Around it: a task manager and system monitor; a music player with Winamp, Poweramp, Windows Media Player, BitChord and Spotify looks; YTXTube, YouTube without ads; a video player with online subtitles; a keyboard that learns; Circle to Search; Files, Photos, Office, Notes, Studio and a code editor; Game Hub; a screen cover with dozens of clocks; a toolkit of 50+ tools; a Galaxy Buds and Wear OS manager; and AI that runs on the phone. 33 of the apps also install on their own, and every screen is drawn for every look. Free and open source (GPL-3.0), with no ads and no account.
 
+### The games, in your browser
+
+<p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all at xumutkx.github.io/Pulse/games</a></b><br>On a phone or a computer, with nothing to install. A picture opens its game.</p>
+
+| | | |
+|:---:|:---:|:---:|
+| <a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/site/art/voxel-s.jpg" width="290" alt="VoxelCraft"></a><br>**[VoxelCraft](https://xumutkx.github.io/Pulse/voxelcraft/)** | <a href="https://xumutkx.github.io/Pulse/koztac/"><img src="extras/src/arcade/koztac/cover.jpg" width="290" alt="Ember Crown"></a><br>**[Ember Crown](https://xumutkx.github.io/Pulse/koztac/)** | <a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="extras/src/arcade/sonperde/cover.jpg" width="290" alt="Son Perde"></a><br>**[Son Perde](https://xumutkx.github.io/Pulse/sonperde/)** |
+| <a href="https://xumutkx.github.io/Pulse/erlik/"><img src="docs/site/covers/en/erlik.jpg" width="290" alt="Erlik's Gate"></a><br>**[Erlik's Gate](https://xumutkx.github.io/Pulse/erlik/)** | <a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="extras/src/arcade/mumpayi/cover.jpg" width="290" alt="A Share of the Candle"></a><br>**[A Share of the Candle](https://xumutkx.github.io/Pulse/mumpayi/)** | <a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="extras/src/arcade/sogutlu/cover.jpg" width="290" alt="Söğütlü"></a><br>**[Söğütlü](https://xumutkx.github.io/Pulse/sogutlu/)** |
+| <a href="https://xumutkx.github.io/Pulse/lufer/"><img src="extras/src/arcade/lufer/cover.jpg" width="290" alt="Lüfer"></a><br>**[Lüfer](https://xumutkx.github.io/Pulse/lufer/)** | <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="extras/src/arcade/karakoc/cover.jpg" width="290" alt="Black Ram"></a><br>**[Black Ram](https://xumutkx.github.io/Pulse/karakoc/)** | <a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/site/covers/en/kovanalti.jpg" width="290" alt="Under the Hive"></a><br>**[Under the Hive](https://xumutkx.github.io/Pulse/kovanalti/)** |
+| <a href="https://xumutkx.github.io/Pulse/oba/"><img src="extras/src/arcade/oba/cover.jpg" width="290" alt="Oba: From Tent to Throne"></a><br>**[Oba: From Tent to Throne](https://xumutkx.github.io/Pulse/oba/)** | <a href="https://xumutkx.github.io/Pulse/yumurcak/"><img src="extras/src/arcade/yumurcak/cover.jpg" width="290" alt="Imp Hunt"></a><br>**[Imp Hunt](https://xumutkx.github.io/Pulse/yumurcak/)** | <a href="https://xumutkx.github.io/Pulse/kandil/"><img src="extras/src/arcade/kandil/cover.jpg" width="290" alt="Kandil"></a><br>**[Kandil](https://xumutkx.github.io/Pulse/kandil/)** |
+
+And [the table games](https://xumutkx.github.io/Pulse/games/#okey101) (101 Okey, tavla, batak, pişti, chess, tapu and more), [the short ones](https://xumutkx.github.io/Pulse/games/#hookline), [the arcade](https://xumutkx.github.io/Pulse/games/#blade) and [more than 230 mini games](https://xumutkx.github.io/Pulse/games/#mh).
+
 ### Every feature on one map
 
-<p align="center"><a href="https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html"><img src="docs/features/preview.svg" width="760" alt="The Pulse feature map: every section and how many features it holds"></a></p>
+<p align="center"><a href="https://xumutkx.github.io/Pulse/features/"><img src="docs/features/preview.svg" width="760" alt="The Pulse feature map: every section and how many features it holds"></a></p>
 
-<p align="center"><b><a href="https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html">Open the live map</a></b>: drag it, zoom it, search it and open every branch down to each feature (<a href="docs/features">docs/features</a>).</p>
+<p align="center"><b><a href="https://xumutkx.github.io/Pulse/features/">Open the live map</a></b>: drag it, zoom it, search it and open every branch down to each feature (<a href="docs/features">docs/features</a>).</p>
 
 Lines marked 🧪 below are in the code but still need a test on a real device.
 

@@ -1,0 +1,30 @@
+name: README cards
+# Draws the number cards of the README (docs/cards/cards.py) and puts them on the branch "readme-cards". A card that cannot be read stays as it was.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_run:
+    workflows: [Build APK]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: [docs/cards/**, .github/workflows/cards.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: readme-cards
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Draw and keep the cards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I docs/cards/cards.py /tmp/cards
+          git fetch -q --depth 1 origin readme-cards && git worktree add -q /tmp/out FETCH_HEAD || { git worktree add -q --detach /tmp/out && cd /tmp/out && git checkout -q --orphan readme-cards && git rm -rfq . ; }
+          cp /tmp/cards/*.svg /tmp/out/ && cd /tmp/out && git add -A
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Cards" && git push -q origin HEAD:refs/heads/readme-cards

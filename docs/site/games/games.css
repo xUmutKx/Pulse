@@ -1,0 +1,31 @@
+/* a game with no film or scene of its own: its box stands on its own colour */
+.bg .blur{filter:blur(38px) brightness(.62) saturate(1.2);transform:scale(1.2)}
+.bg .box{inset:auto;right:6vw;top:14vh;width:min(38vw,620px);height:auto;aspect-ratio:10/7;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.55);z-index:1}
+.row{padding:0 0 34px}.row h2{display:none}.row:not(.on){display:none}
+.swiper{padding:10px var(--x)!important}.swiper-slide{width:198px;transition:width .3s}
+.cv{display:block;width:100%;border-radius:16px;overflow:hidden;aspect-ratio:10/7;position:relative;background:var(--c)}.cv img{width:100%;height:100%;object-fit:cover}
+.swiper-slide.on{width:290px}.swiper-slide.on .cv{box-shadow:0 0 0 4px #0a1430,0 0 0 8px var(--blue)}
+.swiper-slide b{display:block;margin-top:14px;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}.swiper-slide.on b{opacity:1}
+.cv em{position:absolute;left:8px;bottom:8px;background:#ffd24a;color:#17130a;font-style:normal;font-weight:700;font-size:13px;border-radius:6px;padding:3px 8px}
+/* a cover made from the game's own scene: the name is written here, in the language of the page */
+.cv .nm{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10% 8%;background:linear-gradient(0deg,rgba(8,16,42,.86),transparent 72%);font-weight:800;font-size:23px;line-height:1;letter-spacing:-.02em;text-align:left}.on .cv .nm{font-size:33px}
+#all{padding:70px var(--x) 30px}#all h2{font-size:clamp(40px,5vw,72px);font-weight:800;letter-spacing:-.04em;line-height:1;margin-bottom:28px}
+#q{width:100%;height:72px;border-radius:20px;border:0;background:#15264f;color:#fff;font:500 24px Outfit,sans-serif;padding:0 28px}#q::placeholder{color:#9fb2de}#q:focus{outline:4px solid #fff}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 30px}.chips button{height:50px;padding:0 22px;border-radius:99px;background:#15264f;font-size:19px;font-weight:600}.chips .on{background:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:26px 18px}.grid a{display:block}.grid .cv{transition:transform .18s}.grid a:hover .cv{transform:translateY(-6px)}.grid b{display:block;margin-top:11px;font-size:18px;font-weight:600;line-height:1.2}
+#all h3{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:54px 0 18px}
+.minis{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.minis a{display:flex;align-items:center;height:58px;padding:0 18px;border-radius:14px;background:#15264f;font-size:18px;font-weight:500;line-height:1.15}.minis a:hover{background:#1f3a7c}.minis.cut li:nth-child(n+49){display:none}
+.more{margin-top:18px;width:100%;height:62px;border-radius:16px;background:var(--blue);font-size:21px;font-weight:700}#none{font-size:22px;padding:30px 0}[hidden]{display:none!important}
+@media(max-width:1180px){nav a{padding:10px 13px}.find{display:none}.grid{grid-template-columns:repeat(4,1fr)}}
+/* upright: the chosen game on top, swiped sideways, and every cover under it, scrolled up and down */
+.dots{display:none}
+@media(max-width:760px){nav{position:sticky;top:0;z-index:4;background:#0a1430;overflow-x:auto;scrollbar-width:none;gap:6px;padding:10px var(--x)}nav a{flex:none;font-size:17px;padding:9px 16px;background:#15264f;color:#fff}nav .on{background:var(--blue);color:#fff}
+.stage{background:#0a1430;overflow:visible;overflow:clip;min-height:0}.bg{bottom:auto;height:calc(47svh + 60px);min-height:380px;overflow:hidden}.info{height:47svh;min-height:320px;flex:none;touch-action:pan-y}h1{font-size:clamp(40px,11.6vw,58px)}.info p{margin:8px 0 14px;font-size:17px}
+.bg .box{right:18px;left:18px;top:64px;width:auto}.bg .box~*{z-index:2}
+.dots{display:flex;gap:6px;justify-content:center;padding:14px 0 6px}.dots i{width:7px;height:7px;border-radius:9px;background:#34508f;transition:width .3s}.dots .on{width:22px;background:var(--blue)}
+.row,.row:not(.on){display:block;padding:10px var(--x) 16px;scroll-margin-top:60px}.row h2,.row:first-child h2{display:block;font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:12px}
+.swiper{padding:0!important;overflow:visible}.swiper-wrapper{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;transform:none!important}.swiper-slide,.swiper-slide.on{width:auto;margin:0!important}
+.cv{border-radius:12px}.swiper-slide.on .cv{box-shadow:none}.swiper-slide b,.swiper-slide.on b{font-size:14px;margin-top:7px;opacity:1;white-space:normal;line-height:1.15}.cv .nm,.on .cv .nm{font-size:16px}.cv em{font-size:11px;left:5px;bottom:5px;padding:2px 6px}
+#all{padding-top:26px}#all h2{font-size:22px;letter-spacing:-.02em;margin-bottom:12px}#q{height:58px;font-size:18px;padding:0 20px;border-radius:16px}.chips,.grid.idle{display:none}.grid{grid-template-columns:repeat(3,1fr);gap:16px 10px;margin-top:18px}.grid .cv .nm{font-size:16px}.grid b{font-size:14px;margin-top:7px}#all h3{margin:26px 0 12px;font-size:22px}
+.minis{grid-template-columns:1fr 1fr}.minis a{font-size:16px;padding:0 13px;height:54px}.minis.cut li:nth-child(n+25){display:none}}
+@media(max-height:500px) and (orientation:landscape){nav{top:9px;left:calc(var(--x) + 118px)}nav a{font-size:15px;padding:7px 11px}.r a:last-child{display:none}.r button{font-size:15px;padding:7px 13px}.cv .nm,.on .cv .nm{font-size:15px}.row{padding:0 0 8px}.row b{display:none!important}.swiper-slide,.swiper-slide.on{width:120px}.bg .box{top:60px;width:30vw}}

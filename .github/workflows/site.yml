@@ -1,0 +1,32 @@
+name: Website
+# Builds the website (docs/site/build.py: the Pulse page, the games' page and every web game) and puts it where GitHub Pages serves it from:
+# the folder docs/ of the branch batch-1.0.166 (Settings > Pages). That branch holds nothing else anyone uses; its history is kept, never rewritten.
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, extras/src/**, app/src/main/java/com/umutk/pulse/extras/gamehub/MegaGames.kt, .github/workflows/site.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: website
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    env:
+      SERVED: batch-1.0.166
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -I docs/site/build.py /tmp/site
+      - name: Put it on the branch Pages serves
+        # the site already has online tables that reach main later: until then it keeps its newer games
+        if: hashFiles('extras/src/arcade/_online.js') != ''
+        run: |
+          git fetch -q --depth 1 origin "$SERVED" && git worktree add -q --detach /tmp/out FETCH_HEAD
+          rm -rf /tmp/out/docs && cp -r /tmp/site /tmp/out/docs && cd /tmp/out && git add -A -f docs
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Website" && git push -q origin "HEAD:refs/heads/$SERVED"
+          # a push made with the workflow's own token does not start a Pages build by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
