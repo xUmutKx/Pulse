@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.FluentIcon
 import com.umutk.pulse.extras.store.StoreInstaller
 import com.umutk.pulse.extras.store.openHttps
 import com.umutk.pulse.extras.store.sha256Hex
