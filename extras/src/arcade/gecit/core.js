@@ -1,6 +1,6 @@
 /* The Pass: small things everybody uses, the settings and the save. */
 const KEY='pulse.gecit';
-const OPT={snd:1,mus:1,shake:1,lite:0,lang:'',clock:1};
+const OPT={snd:1,mus:1,shake:1,lite:0,lang:'',clock:1,d3:1};
 try{Object.assign(OPT,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}
 const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(OPT))}catch(e){}};
 const TR=()=>(OPT.lang||navigator.language||'').toLowerCase().startsWith('tr');
