@@ -7,7 +7,7 @@ function fit(){VIEW.lite=!!OPT.lite;VIEW.size(cvs,DPR());if(G){G.vw=VIEW.w;G.vh=
 /* ---- a night ---- */
 const setOpt=()=>{VIEW.lite=!!OPT.lite;VIEW.shake=!!OPT.shake;VIEW.numbers=!!OPT.nums;AU.vol()};
 function begin(o){sceneOn(false);G=Sim({...o,vw:VIEW.w,vh:VIEW.h});LED={by:{}};SV.run=null;enter()}
-function enter(){VIEW.reset();VIEW.map(G.map);dead=0;UI.inrun=1;UI.last=[];UI.banning=0;hudMake();close();AU.tune(G.map.mus,MAPL.indexOf(G.o.map)+3);tTally=tSave=0;paused=false;UI.sure='';shout(nm(G.map));wake()}
+function enter(){VIEW.reset();VIEW.map(G.map);dead=0;UI.inrun=1;UI.last=[];UI.banning=0;hudMake();hudStep();close();AU.tune(G.map.mus,MAPL.indexOf(G.o.map)+3);tTally=tSave=0;paused=false;UI.sure='';shout(nm(G.map));wake()}
 function resume(){const r=SV.run;if(!r)return;let g=null;try{g=Sim.load(r.d)}catch(e){}if(!g){store.set(KEY+'.oldrun',JSON.stringify(r));SV.run=null;save();toast(t('This night cannot be read any more.','Bu gece artık okunamıyor.'));go('title');return}sceneOn(false);G=g;G.vw=VIEW.w;G.vh=VIEW.h;LED=r.L;enter();if(!G.ask)pause()}
 function keep(){if(G&&!G.over&&LED){tally(G,LED);SV.run={d:G.dump(),L:LED}}save()}
 function close(){veil.hidden=true;veil.className='';veil.innerHTML='';UI.page=''}
@@ -62,7 +62,7 @@ function act(a){const[k,v,w]=a.split(':');if(k!=='refund'&&k!=='giveup'&&k!=='pa
   case'paste':{const x=$('sv').value,q=openSave(x);if(!q){$('svm').textContent=t('This is not a save of this game.','Bu, bu oyunun kaydı değil.');AU.play('no');return}if(!sure('paste')){$('sv').value=x;return}takeSave(q);toast(t('Loaded','Yüklendi'));go('title');break}
   case'pick':{const i=+v;if(G.ask&&G.ask.k==='level'&&UI.banning){G.choose('ban'+i);UI.banning=0;answered();return}G.choose(i);answered();return}case'reroll':case'skip':G.choose(k);answered();return;case'ban':UI.banning=UI.banning?0:1;again();break;
   case'chest':if(!UI.open){UI.spinEnd();AU.play('prize');return}G.choose(0);answered();return;
-  case'pause':pause();break;case'back':unpause();break;case'pset':go('settings');break;case'leave':keep();home();break;case'giveup':if(sure('giveup')){close();paused=false;G.win?G.finish():(G.hp=0,G.finish());wake()}break;case'home':home();break}
+  case'pause':pause();break;case'back':unpause();break;case'pset':go('settings');break;case'leave':keep();home();break;case'giveup':if(sure('giveup')){close();paused=false;G.ask=null;G.pend=0;G.win?G.finish():(G.hp=0,G.finish());wake()}break;case'home':home();break}
   AU.play('ui')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;AU.init();if(e.detail)UI.keys=0;act(b.dataset.a)});
 /* ---- the page goes away and comes back ---- */
