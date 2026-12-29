@@ -53,7 +53,7 @@ const Online=(()=>{
     salon:{size:()=>[8],flat:1,meet:1,core:()=>0},
     /** Hush Word: the hints come one by one, everybody looks for the word at once. The host keeps the time and the points. */
     yasak:{size:()=>[2,3,4,5,6,7,8],own:1,free:1,turn(S,k){S.pts=wheel(S.pts,k);S.did=wheel(S.did,k)},core:S=>S.pts,calm:()=>true,/** A page that takes over from a lost host starts with the next word. */mend(S){S.k='gap';S.left=1;S.h=[];S.o=[];if(S.a==null)S.a=-1}},
-    hokey:{size:seats(2),skip:[2],own:1,live:1,turn(S){const f=q=>{for(const k of['u','v','a','b','tu','tv'])if(q[k]!=null)q[k]=-q[k]};f(S.p);S.m.forEach(f);S.m.reverse();S.score.reverse();S.to=1-S.to;for(const m of S.m)delete m.seen},core:S=>S.score},
+    hokey:{size:seats(2),skip:[4],own:1,live:1,turn(S){const f=q=>{for(const k of['u','v','a','b','tu','tv'])if(q[k]!=null)q[k]=-q[k]};f(S.p);S.m.forEach(f);S.m.reverse();S.score.reverse();S.to=1-S.to;for(const m of S.m)delete m.seen},core:S=>S.score},
     langirt:{size:seats(2),skip:[2],own:1,live:1,turn(S){for(const k of['u','v','a','b'])S.b[k]=-S.b[k];S.r.reverse();for(const q of S.r){if(q.j!=null)q.j=1-q.j;if(q.s)q.s=-q.s;if(q.u)q.u=-q.u;if(q.n)q.man=q.n-1-q.man}S.tv=[-S.tv[1]||0,-S.tv[0]||0];S.score.reverse();S.to=1-S.to;delete S.kn},core:S=>S.score},
     fisek:{size:seats(2),skip:[1],open:1,own:1,label:()=>[t('Two wins take it','İki galibiyet alan kazanır')],turn(S){for(const k of['life','seen','it','tied','fresh','won'])if(S[k])S[k]=[S[k][1],S[k][0]];men(S,1,2,['turn','winner'])},
       apply(S,j,v){if(!v||S.turn!==j||S.phase!=='play'||!S.sh.length)throw Error('kind');if(v.at===0||v.at===1)Rules.shoot(S,v.at?1-j:j);else if(!int(v.use)||!Rules.use(S,v.use,int(v.pick)?v.pick:undefined,Link.r))throw Error('thing')},
