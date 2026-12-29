@@ -2794,3 +2794,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Street game: flying asks for map ahead of the way, never waits long, next piece laid where one will be; lighter pieces when the phone is hard pressed (render rig flight measured; derlenmedi)
 - Network page: the per-network usage graphs and top apps are gone from the first page (they are under Network usage) (derlenmedi)
 - Browser: full screen with the bar coming up from the lower edge (tap, swipe or mouse), desktop site switch, bar icons Fluent (derlenmedi)
+- Games: a guide for working on the HTML games elsewhere (extras/src/arcade/_GELISTIRME.md) and dev/<id>.zip on the games branch

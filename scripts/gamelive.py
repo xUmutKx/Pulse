@@ -48,6 +48,18 @@ for i in sorted(os.listdir(arc)):
     # only our own ones: a page that names another shelf is not ours to hand out
     if any(re.search(rb'(?i)arcade ?shelf', v) for f, v in r.items() if f.endswith(('.html', '.js'))): continue
     add(i, r, 'table' if i in ap.TABLES else 'arcade', name(r, i))
+# the same games as one works on them elsewhere: dev/<id>.zip has the folder as it is, the shared files beside it and the guide
+dev = os.path.join(out, 'dev'); os.makedirs(dev, exist_ok=True)
+for f in os.listdir(dev):
+    if f[:-4] not in l: os.remove(os.path.join(dev, f))
+for i in list(l):
+    d = os.path.join(arc, i); page = open(os.path.join(d, 'index.html'), encoding='utf-8').read()
+    r = {f'{i}/{k}': v for k, v in read(d, lambda f: True).items()}
+    for f in ['_GELISTIRME.md'] + sorted(set(re.findall(r'src="\.\./(_\w+\.js)"', page))): r[f] = open(os.path.join(arc, f), 'rb').read()
+    if '_table.js' in r: r['salon/people.bin'] = open(os.path.join(arc, 'salon', 'people.bin'), 'rb').read()   # the faces round the table
+    with zipfile.ZipFile(os.path.join(dev, i + '.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in sorted(r):
+            q = zipfile.ZipInfo(f, date_time=(2026, 1, 1, 0, 0, 0)); q.compress_type = zipfile.ZIP_DEFLATED; z.writestr(q, r[f])
 add('megagames', read(os.path.join(src, 'megagames'), lambda f: True), 'pack', 'Built-in games')
 add('voxelcraft', read(os.path.join(src, 'voxelcraft'), lambda f: f.endswith('.js')), 'pack', 'VoxelCraft')
 for f in os.listdir(out):
