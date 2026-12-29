@@ -27,7 +27,7 @@ const right=(S,k)=>S.rights.includes(k);
 const bossIs=(S,k)=>!!(S.T&&S.T.boss===k&&!S.T.mute&&!hasFlag(S,'norule'));
 const bestFig=S=>{let b='gate',n=-1;for(const f of FIGS)if(f.k!=='step'&&(S.fc[f.k]||0)>n){n=S.fc[f.k]||0;b=f.k}return b};
 // ---------- the target of a table
-const BASE=[[1000,4000,10000,20000,37000,66000,120000,220000],[1000,4200,11200,23500,45000,82000,152000,285000],[1000,4400,12200,26500,53000,100000,190000,360000]];
+const BASE=[[1000,4000,10000,20000,37000,66000,120000,220000],[1000,4100,10600,21600,40800,73500,135000,250000],[1000,4400,12200,26500,53000,100000,190000,360000]];
 function baseOf(S,night){const l=BASE[S.tea>=5?2:S.tea>=2?1:0];if(night<9)return l[Math.max(0,night-1)];let v=l[7],g=2.2;for(let i=9;i<=night;i++){v*=g;g*=1.18}return v}
 const nice=v=>{if(v<1000)return Math.round(v/10)*10;const p=10**(Math.floor(Math.log10(v))-2);return Math.round(v/p)*p};
 function target(S,table,boss){const x=table===0?1:table===1?1.5:KEEP[boss].x*(right(S,'word2')?.9:1);return nice(baseOf(S,S.night)*x*(bd(S).tx||1)*(dare(S)&&dare(S).tx||1))}
@@ -184,7 +184,7 @@ function commit(S){const T=S.T;if(mustPlay(S))return null;const E=evaluate(S,fal
   return R}
 function hurt(S,i){const T=S.T;T.hurt++;note(S,'hurt',1);if(bossIs(S,'fine'))S.coins=Math.max(debt(S),S.coins-4);if(S.men[i].s==='violet'&&!bossIs(S,'plain'))gain(S,{t:'trick',k:rndTrick(S)});for(const b of S.boxes)hook(S,b,'hurt',i)}
 function endTable(S,R){const T=S.T,pay=[],pearl=flagD(S,'pearl'),nopay=flagD(S,'nopay'),dry=bossIs(S,'coin');
-  if(S.tea>=1&&S.table===0)pay.push(['table',0]);else pay.push(['table',[3,4,5][S.table]]);
+  if(S.tea>=1&&S.table===0)pay.push(['table',1]);else pay.push(['table',[3,4,5][S.table]]);
   if(!nopay&&T.rolls)pay.push(['rolls',T.rolls,T.rolls]);if(pearl&&T.rer>1)pay.push(['rer',T.rer>>1,T.rer]);
   const cap=5+mods(S,'int');if(!nopay&&!pearl){const n=Math.min(cap,Math.floor(Math.max(0,S.coins)/5));if(n)pay.push(['int',n])}
   for(const b of S.boxes.slice()){const n=hook(S,b,'won');if(n)pay.push(['box',n,b.k])}

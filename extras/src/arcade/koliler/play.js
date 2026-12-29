@@ -52,8 +52,8 @@ class Play{
 /* ---- the camera: whole numbers of dots, so that the drawing stays sharp ---- */
 const Cam={x:0,y:0,s:1,tx:0,ty:0,ts:1,
   area(){const W=innerWidth,H=innerHeight,i=SAFE();if(P&&P.ttl&&!Photo.on){const m=$('.ttl .menu'),g=$('.ttl .logo');if(m){const a=m.getBoundingClientRect(),b=g.getBoundingClientRect();return W>H?{x:b.right-20,y:i.t+6,w:a.left-b.right+26,h:H-i.t-i.b-12}:{x:6,y:b.bottom,w:W-12,h:a.top-b.bottom-4}}}if(document.body.classList.contains('bare'))return{x:i.l+4,y:i.t+4,w:W-i.l-i.r-8,h:H-i.t-i.b-8};if(W>H)return{x:i.l+8+(OPT.left?HUD.side:64),y:i.t+8,w:W-i.l-i.r-16-HUD.side-64,h:H-i.t-i.b-16};return{x:i.l+4,y:i.t+58,w:W-i.l-i.r-8,h:H-i.t-i.b-58-HUD.low}},
-  snap(s){const d=devicePixelRatio||1,k=s*d;return(k<4?Math.max(1,Math.round(k*2)/2):Math.round(k))/d},down(s){const d=devicePixelRatio||1,k=s*d;return(k<4?Math.max(.5,Math.floor(k*2)/2):Math.floor(k))/d},
-  size(){const R=P.R,a=this.area(),f=this.down(Math.min(a.w/R.w,a.h/(R.h-8)));return{f,n:Math.max(f,this.snap(Math.min(Math.max(1.72,f),Math.max(f,a.h/R.h*1.45)))),m:this.snap(Math.max(4.5,f*2)),a}},
+  snap(s){const d=devicePixelRatio||1,k=s*d;return(k<4?Math.max(1,Math.round(k*2)/2):Math.round(k))/d},down(s){const d=devicePixelRatio||1,k=s*d;return(k<4||innerHeight>innerWidth?Math.max(.5,Math.floor(k*4)/4):Math.floor(k))/d},
+  size(){const R=P.R,a=this.area(),f=this.down(Math.min(a.w/R.w,a.h/(R.h-8)));return{f,n:innerHeight>innerWidth?f:Math.max(f,this.snap(Math.min(Math.max(1.72,f),Math.max(f,a.h/R.h*1.45)))),m:this.snap(Math.max(4.5,f*2)),a}},
   fit(how){if(!P||!P.R)return;const z=this.size(),R=P.R,a=z.a,s=how==='all'?z.f:how==='near'?z.n:how?clamp(this.ts,z.f,z.m):z.n;this.ts=s;this.tx=a.x+a.w/2-R.w*s/2;this.ty=a.y+a.h/2-(R.h+6)*s/2;this.bound();this.x=this.tx;this.y=this.ty;this.s=this.ts;draw()},
   bound(){const R=P.R,a=this.area(),s=this.ts,g=24,b=(v,p,l,n)=>n<=l?p+(l-n)/2:clamp(v,p+l-n-g,p+g);this.tx=b(this.tx,a.x,a.w,R.w*s);this.ty=b(this.ty,a.y,a.h,R.h*s)},
   zoom(s,cx,cy,snap){const z=this.size();s=clamp(s,z.f,z.m);if(snap)s=this.snap(s);const k=s/this.ts;this.tx=cx-(cx-this.tx)*k;this.ty=cy-(cy-this.ty)*k;this.ts=s;this.bound()},

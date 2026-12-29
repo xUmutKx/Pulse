@@ -106,15 +106,16 @@ M('giantcore','Giant’s Knucklebone','Tepegöz Aşığı',['bone','#f0d890'],12
 /* metals and the things of each */
 const MET=[ // key, EN, TR, colour, pick, sword, armour head/body/legs, use time, bar needs
  ['wood','Wooden','Tahta','#a8743f',26,8,[1,1,1],24],['copper','Copper','Bakır','#d8824a',36,11,[1,3,2],23],['iron','Iron','Demir','#b8a8a0',46,14,[3,4,3],22],['silver','Silver','Gümüş','#d4dee8',52,17,[4,5,4],21],['gold','Golden','Altın','#f0c440',60,21,[5,6,5],20],
- ['moon','Moonstone','Aytaşı','#80c4f8',70,27,[6,9,7],19],['dusk','Dusk','Alaca','#a868d8',85,36,[7,8,7],19],['ember','Ember','Köz','#f07838',100,48,[9,12,10],18],['sky','Skysteel','Gökçelik','#66dcd0',150,66,[14,18,13],16],['evren','Evren','Evren','#e85838',185,92,[18,24,18],15],['seven','Sevenfold','Yedi Kat','#d070e8',230,130,[22,30,22],14]];
+ ['moon','Moonstone','Aytaşı','#80c4f8',70,27,[6,9,7],19],['dusk','Dusk','Alaca','#a868d8',85,36,[7,8,7],19],['ember','Ember','Köz','#f07838',100,68,[9,12,10],18],['sky','Skysteel','Gökçelik','#66dcd0',150,92,[14,18,13],16],['evren','Evren','Evren','#e85838',185,134,[18,24,18],15],['seven','Sevenfold','Yedi Kat','#d070e8',230,196,[22,30,22],14]];
 const METI={};MET.forEach((m,i)=>METI[m[0]]=i);
 const TIERVAL=[2,10,25,50,90,160,260,420,800,1400,3000];
 const BAR={copper:['Copper Bar','Bakır Külçe'],iron:['Iron Bar','Demir Külçe'],silver:['Silver Bar','Gümüş Külçe'],gold:['Gold Bar','Altın Külçe'],moon:['Moonstone Bar','Aytaşı Külçe'],dusk:['Dusk Bar','Alaca Külçe'],ember:['Ember Bar','Köz Külçe'],sky:['Skysteel Bar','Gökçelik Külçe'],evren:['Evren Bar','Evren Külçe'],seven:['Sevenfold Bar','Yedi Kat Külçe']};
 for(const k in BAR){const i=METI[k];M(k+'bar',BAR[k][0],BAR[k][1],['bar',MET[i][3]],TIERVAL[i]*.6|0,{rare:Math.max(0,i-3)})}
+const TD=(i,d)=>i<7?d:[48,66,92,130][i-7];// tools keep the blow they had
 MET.forEach((m,i)=>{const[k,en,tr,c,pk,dm,df,us]=m,v=TIERVAL[i]*8,rare=Math.max(0,i-3),two=k==='evren'||k==='seven'?'#ffe080':'#6a4a30';
-  item(k+'pick',en+' Pickaxe',tr+' Kazma',{kind:'tool',g:'tool',max:1,pick:pk,dmg:Math.round(dm*.6),use:Math.max(11,us-4),kb:3,ic:['pick',c,two],val:v,rare,mel:1});
-  item(k+'axe',en+' Axe',tr+' Balta',{kind:'tool',g:'tool',max:1,axe:pk,dmg:Math.round(dm*.8),use:us+3,kb:5,ic:['axe',c,two],val:v,rare,mel:1});
-  item(k+'ham',en+' Hammer',tr+' Çekiç',{kind:'tool',g:'tool',max:1,ham:pk,dmg:Math.round(dm*.9),use:us+6,kb:7,ic:['ham',c,two],val:v,rare,mel:1});
+  item(k+'pick',en+' Pickaxe',tr+' Kazma',{kind:'tool',g:'tool',max:1,pick:pk,dmg:Math.round(TD(i,dm)*.6),use:Math.max(11,us-4),kb:3,ic:['pick',c,two],val:v,rare,mel:1});
+  item(k+'axe',en+' Axe',tr+' Balta',{kind:'tool',g:'tool',max:1,axe:pk,dmg:Math.round(TD(i,dm)*.8),use:us+3,kb:5,ic:['axe',c,two],val:v,rare,mel:1});
+  item(k+'ham',en+' Hammer',tr+' Çekiç',{kind:'tool',g:'tool',max:1,ham:pk,dmg:Math.round(TD(i,dm)*.9),use:us+6,kb:7,ic:['ham',c,two],val:v,rare,mel:1});
   item(k+'sword',en+' Sword',tr+' Kılıç',{kind:'melee',g:'weapon',max:1,dmg:dm,use:us,kb:5,ic:['sword',c,two,i],val:v,rare,size:1+i*.045,proj:k==='sky'?'skywave':k==='evren'?'firewave':k==='seven'?'sevenwave':0,auto:1});
   const E=['Helmet','Mail','Greaves'],R=['Miğfer','Zırh','Dizlik'],S=['head','body','legs'];S.forEach((s,j)=>item(k+s,en+' '+(i?E[j]:['Cap','Vest','Leggings'][j]),tr+' '+(i?R[j]:['Başlık','Yelek','Tozluk'][j]),{kind:'armor',g:'armor',max:1,slot:s,def:df[j],set:k,ic:['arm'+s,c,k],val:v,rare}))});
 /* armour of the other callings */
@@ -133,9 +134,9 @@ const arr=(k,en,tr,c,dmg,o)=>item(k,en,tr,Object.assign({kind:'ammo',g:'weapon',
 arr('arrow','Arrow','Ok','#c8b8a0',5);arr('firearrow','Fire Arrow','Ateş Oku','#ff9030',7);arr('bonearrow','Bone Arrow','Kemik Ok','#e8dfc0',8);arr('frostarrow','Frost Arrow','Ayaz Oku','#90d8ff',10);arr('moonarrow','Moonstone Arrow','Aytaşı Oku','#80c4f8',12,{rare:2});arr('emberarrow','Ember Arrow','Köz Oku','#f07838',15,{rare:3});arr('skyarrow','Skysteel Arrow','Gökçelik Ok','#66dcd0',18,{rare:5});arr('sevenarrow','Sevenfold Arrow','Yedi Kat Ok','#d070e8',24,{rare:8});
 /* spears, flails, thrown things */
 const mel=(k,en,tr,ic,dmg,use,o)=>item(k,en,tr,Object.assign({kind:'melee',g:'weapon',max:1,dmg,use,kb:5,ic,val:dmg*14,auto:1},o));
-mel('ironspear','Iron Lance','Demir Kargı',['spear','#b8a8a0'],15,28,{how:'spear'});mel('duskspear','Dusk Lance','Alaca Kargı',['spear','#a868d8'],38,26,{how:'spear',rare:3});mel('skyspear','Skysteel Lance','Gökçelik Kargı',['spear','#66dcd0'],74,22,{how:'spear',rare:5});
-mel('bonemace','Bone Mace','Kemik Topuz',['mace','#e0d6b8'],40,34,{how:'flail',rare:3,kb:8});mel('embermace','Ember Mace','Köz Gürz',['mace','#f07838'],62,32,{how:'flail',rare:4,kb:9});mel('giantclub','Giant’s Club','Tepegöz Sopası',['club','#a88858'],34,34,{rare:3,kb:11,size:1.5});
-mel('frostblade','Frost Blade','Ayaz Kılıcı',['sword','#90d8ff','#e8f4ff',5],32,20,{rare:4,proj:'frostbolt'});mel('khanblade','Khan’s Sabre','Han Kılıcı',['saber','#f0e0a0'],54,18,{rare:5,size:1.3});mel('ghostscythe','Reed Sickle','Saz Orağı',['saber','#9ac060'],16,16,{rare:1});
+mel('ironspear','Iron Lance','Demir Kargı',['spear','#b8a8a0'],15,28,{how:'spear'});mel('duskspear','Dusk Lance','Alaca Kargı',['spear','#a868d8'],38,26,{how:'spear',rare:3});mel('skyspear','Skysteel Lance','Gökçelik Kargı',['spear','#66dcd0'],98,22,{how:'spear',rare:5});
+mel('bonemace','Bone Mace','Kemik Topuz',['mace','#e0d6b8'],46,34,{how:'flail',rare:3,kb:8});mel('embermace','Ember Mace','Köz Gürz',['mace','#f07838'],76,32,{how:'flail',rare:4,kb:9});mel('giantclub','Giant’s Club','Tepegöz Sopası',['club','#a88858'],34,34,{rare:3,kb:11,size:1.5});
+mel('frostblade','Frost Blade','Ayaz Kılıcı',['sword','#90d8ff','#e8f4ff',5],32,20,{rare:4,proj:'frostbolt'});mel('khanblade','Khan’s Sabre','Han Kılıcı',['saber','#f0e0a0'],64,18,{rare:5,size:1.3});mel('ghostscythe','Reed Sickle','Saz Orağı',['saber','#9ac060'],16,16,{rare:1});
 mel('curvestick','Throwing Stick','Dönen Değnek',['boomer','#c08a4a'],10,22,{how:'boomer'});mel('emberring','Ember Ring','Köz Halka',['ring','#ff8030'],44,20,{how:'boomer',rare:4});mel('starring','Star Ring','Yıldız Halka',['ring','#ffe880'],78,16,{how:'boomer',rare:6});
 item('knife','Throwing Knife','Fırlatma Bıçağı',{kind:'throw',g:'weapon',dmg:12,use:16,sp:10,proj:'knife',ic:['knife','#c8d0d8'],val:3,auto:1});item('snowball','Snowball','Kartopu',{kind:'throw',g:'weapon',dmg:6,use:18,sp:9,proj:'snowball',ic:['orb','#e8f2fc'],val:1,auto:1});item('bomb','Bomb','Bomba',{kind:'throw',g:'tool',max:99,dmg:60,use:26,sp:6,proj:'bomb',ic:['bomb','#4a4a58'],val:20});item('powder','Powder Keg','Barut Fıçısı',{kind:'throw',g:'tool',max:99,dmg:150,use:34,sp:4,proj:'keg',ic:['bomb','#b8433c'],val:80});
 /* magic */
