@@ -40,7 +40,7 @@ internal object WebRacks {
     /** The arcade pack's games by kind (their folders); one that is not named here is an arcade game. */
     private val WEB: Map<Int, Set<String>> = mapOf(
         TABLE to ids("mumpayi gamenight dicebag"),
-        ACTION to ids("erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
+        ACTION to ids("ocak erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
         PUZZLE to ids("gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
         SPORT to ids("backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
         STRATEGY to ids("karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
