@@ -323,7 +323,7 @@ A_('terazili','Balance Board','Dengeli','Pips and heat are evened out. Targets a
 A_('gece','Night Board','Gece Tavlası','Begins with a dark trick. Dark tricks come to the shop','Bir kara hileyle başlar. Tezgâha kara hileler gelir',{flag:'darkshop',darks:1,c:['1e1a3e','5a4a9a','0c0a1e','c0b0f0']});
 // ---------- teas: how hard the run is. Each one keeps what the one before it brought
 const TEAS=[['Pasha’s Tea','Paşa Çayı','As it is','Olduğu gibi'],['Weak','Açık','The first table of a night pays nothing','Gecenin ilk masası para vermez'],['Brewed','Demli','Targets climb faster','Hedefler daha hızlı büyür'],['Bitter','Acı','Some boxes are glued: they cannot be sold','Bazı kutular yapışık: satılamaz'],
- ['Hot','Kaynar','One re-roll fewer','Bir tekrar eksik'],['Double','Duble','Targets climb faster still','Hedefler daha da hızlı büyür'],['Rabbit’s Blood','Tavşan Kanı','Some boxes are damp: they go out after five tables','Bazı kutular nemli: beş masa sonra söner'],['Tar','Zifir','Some boxes are on hire: 2 coins after each table','Bazı kutular kiralık: her masadan sonra 2 kuruş']].map((a,i)=>({k:i,n:t(a[0],a[1]),d:t(a[2],a[3])}));
+ ['Hot','Kaynar','One re-roll fewer','Bir tekrar eksik'],['Double','Duble','Targets climb faster still','Hedefler daha da hızlı büyür'],['Rabbit’s Blood','Tavşan Kanı','Some boxes are damp: they go out after five tables','Bazı kutular nemli: beş masa sonra söner'],['Tar','Zifir','Some boxes are on hire: a coin after each table','Bazı kutular kiralık: her masadan sonra 1 kuruş']].map((a,i)=>({k:i,n:t(a[0],a[1]),d:t(a[2],a[3])}));
 // ---------- favours: what passing a table brings
 const FAV={},FAVS=[];const F_=(k,n,tr,d,dt,use)=>{FAV[k]={k,n:t(n,tr),d:t(d,dt),use};FAVS.push(k)};
 F_('coins','Found Money','Yerde Para','8 coins','8 kuruş',S=>{S.coins+=8});
@@ -350,7 +350,7 @@ C_('bar','Out in the Rain','Yağmurda Kalan','Three of your checkers begin every
 C_('quick','Two Fast Hands','Eli Çabuk İki','The keeper always plays two dice','Ocakçı hep iki zar oynar',{flag:'kfast',boxes:['kalkan']});
 C_('lead','Heavy Set','Ağır Takım','Lead checkers, targets a third higher','Kurşun pullar, hedefler üçte bir yüksek',{mats:'lead',tx:1.33});
 C_('ghost','Haunted Set','Perili Takım','Ghost checkers, but gates give nothing','Hayalet pullar, ama kapılar sayılmaz',{mats:'ghost',ban:['gate','gate2']});
-C_('monk','The Vow','Adak','Matchboxes never come to the shop, begins with three','Tezgâha kutu gelmez, üç kutuyla başlanır',{flag:'noboxes',boxes:['horoz','duvarci','kartal'],lvall:2});
+C_('monk','The Vow','Adak','Matchboxes never come to the shop, begins with three','Tezgâha kutu gelmez, üç kutuyla başlanır',{flag:'noboxes',boxes:['horoz','duvarci','kartal'],lvall:2,tx:1.3});
 C_('dicey','Dice Only','Yalnız Zar','No matchbox space at all, six random special dice','Hiç kutu yeri yok, altı rastgele özel zar',{base:{slot:-9,play:1,roll:1},rdice:6,lvall:3});
 C_('race','Last Tram','Son Tramvay','Every table is a race and there are only three rolls','Her masa koşudur, yalnız üç atış vardır',{pos:['race','reap','home','last'],base:{roll:-1},boxes:['sepet']});
 C_('cheap','House of Commons','Sıradanlar','Only common boxes, two more spaces for them','Yalnız sıradan kutular, iki fazla yer',{flag:'onlycommon',base:{slot:2},boxes:['mahalle']});

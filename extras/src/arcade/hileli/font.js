@@ -89,7 +89,9 @@ z -/-/####/...#/.##./#.../####
 < ...#/..#./.#../#.../.#../..#./...#
 _ ..../..../..../..../..../..../####
 [ ##/#./#./#./#./#./##
-] ##/.#/.#/.#/.#/.#/##`;
+] ##/.#/.#/.#/.#/.#/##
+¢ .###./#...#/#.#.#/#.#.#/#.#.#/#...#/.###.
+≈ ...../.#..#/#.##./...../.#..#/#.##./.....`;
 for(const l of S.split('\n')){const c=l[0],r=l.slice(2).split('/').map(x=>x==='-'?'':x);const w=Math.max(...r.map(x=>x.length));GLY[c]={w,r}}
 GLY[' ']={w:2,r:[]};
 const up=(c,n,a)=>{const g=GLY[c],w=Math.max(g.w,a[0].length);GLY[n]={w,r:g.r,a,ao:Math.floor((g.w-a[0].length)/2)}},low=(c,n,a)=>{const g=GLY[c];const r=g.r.slice();GLY[n]={w:g.w,r,b:a,bo:Math.floor((g.w-a[0].length)/2)}};

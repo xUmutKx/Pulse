@@ -189,7 +189,7 @@ function endTable(S,R){const T=S.T,pay=[],pearl=flagD(S,'pearl'),nopay=flagD(S,'
   const cap=5+mods(S,'int');if(!nopay&&!pearl){const n=Math.min(cap,Math.floor(Math.max(0,S.coins)/5));if(n)pay.push(['int',n])}
   for(const b of S.boxes.slice()){const n=hook(S,b,'won');if(n)pay.push(['box',n,b.k])}
   let g=0;if(!bossIs(S,'plain'))T.pos.forEach((p,i)=>{const q=S.men[i],gt=p>0&&p<25&&T.own[p]>1;if(q.m==='gold'&&gt)g+=2;if(q.s==='blue'&&p>0&&p<7)gain(S,{t:'cup',k:bestFig(S)})});if(g)pay.push(['gold',g]);
-  const rent=S.boxes.filter(b=>b.rent).length;if(rent)pay.push(['rent',-2*rent]);
+  const rent=S.boxes.filter(b=>b.rent).length;if(rent)pay.push(['rent',-rent]);
   S.pay=dry?[['none',0]]:pay;S.pay0=S.pay.reduce((n,p)=>n+p[1],0);
   for(const b of S.boxes.slice())if(b.damp&&--b.damp<=0){S.boxes.splice(S.boxes.indexOf(b),1);if(R)R.gone.push(b)}
   note(S,'won',1);if(S.table===2){note(S,'keepers',1);S.past.push(S.keep);if(onSeen)onSeen('keep',S.keep)}if(!T.hurt)note(S,'nohurt',1);if(T.turn===1)note(S,'oneroll',1);
