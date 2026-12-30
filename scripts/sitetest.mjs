@@ -76,6 +76,7 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
   await p.evaluate(() => OS.open('convert')); await p.waitForTimeout(500);
   ok(/m|km/.test(await p.locator('.cv-o').textContent().catch(() => '')), name + ': the Convert module runs: ' + await p.locator('.cv-o').textContent().catch(() => '-'));
   await p.screenshot({ path: `shots/${name}-convert.png` });
+  for (const id of ['gym', 'installer', 'buds']) { await p.evaluate(i => OS.open(i), id); await p.waitForTimeout(400); ok(await p.locator('.a-' + id + ' .cmd').count() > 0, name + ': the ' + id + ' module opens'); }
   ok(errs.length === 0, name + ': no errors on the page' + (errs.length ? ': ' + errs.slice(0, 5).join(' || ') : ''));
   await b.close();
 }
