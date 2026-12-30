@@ -120,6 +120,8 @@ object A11yRepair {
         var cur = list(current(c))
         // (Pulse's services are no longer all switched on at the first chance: each comes on when its feature is switched on, ServiceJanitor.wake)
         val up = running(c)
+        // the ones that are on and running are what the person wants: kept, so that a crash loop that made Android drop them can put them back (restore)
+        NAMES.map { comp(c, it) }.filter { it in cur && it in up }.takeIf { it.isNotEmpty() }?.let { sp.edit().putStringSet("wanted", it.toSet()).apply() }
         val dead = NAMES.map { comp(c, it) }.filter { it in cur && it !in up }
         if (dead.isEmpty()) return 0
         // off, a moment, on: that is what the person does in the settings to clear "Not working"
@@ -127,6 +129,16 @@ object A11yRepair {
         Thread.sleep(800)
         write(c, (list(current(c)) + dead).distinct().joinToString(":"))
         return dead.size
+    }
+
+    /** After code that did not start (Live.kt went back by itself): Android may have switched off the services that crashed with it, the side panel's too; the wanted ones go back on. */
+    fun restore(c0: Context): Int {
+        val c = c0.applicationContext
+        if (!hasPower(c)) return 0
+        val want = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("wanted", null).orEmpty()
+        val cur = list(current(c)); val miss = want.filter { it !in cur }
+        if (miss.isEmpty()) return run(c)
+        return if (write(c, (cur + miss).distinct().joinToString(":"))) miss.size else 0
     }
 
     class Worker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {

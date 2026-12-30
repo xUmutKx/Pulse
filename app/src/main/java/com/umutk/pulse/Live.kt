@@ -262,7 +262,9 @@ object Live {
         if (Build.VERSION.SDK_INT < 29) return
         val path = State.running
         // an update that did not start was taken back: said once
-        runCatching { val d = dir(app); if (File(d, "bad").isFile && !File(d, "told").exists() && !File(d, "undone").exists()) { File(d, "told").writeText("1"); tell(app, tr("The new code did not start; Pulse went back to the one before.", "Yeni kod açılmadı, Pulse önceki haline döndü.")) } }
+        runCatching { val d = dir(app); if (File(d, "bad").isFile && !File(d, "told").exists() && !File(d, "undone").exists()) { File(d, "told").writeText("1"); tell(app, tr("The new code did not start; Pulse went back to the one before.", "Yeni kod açılmadı, Pulse önceki haline döndü."))
+            // the crashes may have made Android switch off Pulse's accessibility services (the side panel stopped opening after small update 8)
+            Thread { runCatching { Thread.sleep(3000); com.umutk.pulse.features.A11yRepair.restore(app) } }.start() } }
         if (path == null) { // left over from the APK before this one
             val d = dir(app); if (File(d, "cur").isFile && State.read(d, app.applicationInfo.sourceDir) == null) d.deleteRecursively()
             return
