@@ -30,7 +30,7 @@ var MODS={};
 o.mod=function(m){if(!m||!m.id)return;MODS[m.id]=m;A[m.id]={size:m.size||[760,520],draw:m.draw,title:m.title,icon:m.icon,many:m.many,arg:m.arg};
  if(!o.AP[m.id]){o.AP[m.id]={id:m.id,n:m.n||[m.id,m.id],c:m.cat||'prod'};window.APPS.push([m.id,(m.n||[m.id])[0],(m.n||[m.id,m.id])[1]||m.id,'',m.cat||'prod'])}
  if(m.glyph)o.GLY[m.id]=m.glyph;o.redraw&&o.redraw()};
-fetch(new URL('_site/desk/mods/index.json',D.baseURI)).then(function(r){return r.ok?r.json():[]}).then(function(l){(l||[]).forEach(function(f){if(!/^[a-z0-9_-]+\.js$/.test(f))return;var s=D.createElement('script');s.src=new URL('_site/desk/mods/'+f,D.baseURI).href;D.body.appendChild(s)})}).catch(function(){});
+fetch(new URL('_site/desk/mods/index.json?t='+Date.now(),D.baseURI),{cache:'no-cache'}).then(function(r){return r.ok?r.json():[]}).then(function(l){(l||[]).forEach(function(f){if(!/^[a-z0-9_-]+\.js$/.test(f))return;var s=D.createElement('script');s.src=new URL('_site/desk/mods/'+f+'?t='+(Date.now()/36e5|0),D.baseURI).href;D.body.appendChild(s)})}).catch(function(){});
 
 /* ---- the menus */
 function apps(){return Object.keys(o.AP).filter(function(id){return id!=='bin'}).map(function(id){return o.AP[id]}).sort(function(a,b){return o.name(a.id).localeCompare(o.name(b.id))})}

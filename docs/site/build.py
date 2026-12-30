@@ -149,6 +149,7 @@ for m in minis:
 write(os.path.join(M, 'start.js'), read(here, 'mega.js').replace('/*URLS*/{}', json.dumps(URLS)).replace('/*BIG*/[]', json.dumps(big)))
 # the old addresses (mega/?g=voxel) lead to the new ones
 write(os.path.join(G, 'mega', 'index.html'), '<!doctype html><meta charset="utf-8"><title>Pulse</title><style>html{background:#000}</style><script>var u=' + json.dumps(URLS) + '[new URLSearchParams(location.search).get("g")];location.replace("../"+(u||"games/"))</script><noscript><a href="../games/">Games</a></noscript>')
+def fresh_fill(page, parts): return fresh(fill(page, parts))
 def fill(page, parts):
     for k, v in parts.items(): page = page.replace(f'/*{k}*/null', v).replace(f'/*{k}*/', v)
     return page
@@ -163,7 +164,13 @@ data = json.dumps({'games': shown, 'minis': minis}, ensure_ascii=False, separato
 write(os.path.join(out, 'games', 'list.json'), json.dumps({'games': shown, 'minis': shelf}, ensure_ascii=False, separators=(',', ':')))
 write(os.path.join(out, 'games', 'index.html'), fill(read(here, 'games', 'index.html'), {'DATA': data, 'NMINI': str(len(minis)), 'LIST': ''.join(f'<li><a href="../{c["u"]}">{esc(c["t"][0])}</a></li>' for c in cards)}))
 byid = {c['id']: c for c in cards}
-if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in shown], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
+# every file of the desktop gets the hash of its content in its address: a phone's browser kept the old scripts for hours after a new site went out
+def fresh(page):
+    def h(m):
+        f = os.path.join(here, 'desk', m.group(2))
+        return m.group(1) + m.group(2) + ('?v=' + hashlib.sha1(open(f, 'rb').read()).hexdigest()[:10] if os.path.isfile(f) else '') + m.group(3)
+    return re.sub(r'((?:src|href)="_site/desk/)([a-z0-9_-]+\.(?:js|css))(")', h, page)
+if has('desk', 'index.html'): write(os.path.join(out, 'index.html'), fresh_fill(read(here, 'desk', 'index.html'), {'DATA': json.dumps({'games': [{k: c.get(k) for k in ('id', 'u', 'v', 't', 'd', 'c', 'g', 'k')} for c in shown], 'minis': minis}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'), 'NALL': str(len(cards) + len(minis))}))
 else: shutil.copy(os.path.join(root, 'docs', 'index.html'), out)
 # ---- every game as an app of its own: a manifest, an icon and a service worker with the list of the game's files (docs/site/app.js, sw.js)
 shutil.copytree(os.path.join(here, 'icons'), os.path.join(site, 'icons'))

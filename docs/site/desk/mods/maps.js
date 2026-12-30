@@ -10,7 +10,7 @@ function leaflet(){if(window.L&&window.L.map)return Promise.resolve(window.L);if
 function dec(t){var o2=[],i=0,v=[0,0],a=0;while(i<t.length){var r=0,s=0,b;do{b=t.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32&&i<t.length);v[a]+=r&1?~(r>>1):r>>1;o2.push(v[a]/1e6);a=1-a}var p=[];for(var k=0;k+1<o2.length;k+=2)p.push([o2[k],o2[k+1]]);return p}
 function m(a,b){var R=6371000,p1=a[0]*Math.PI/180,p2=b[0]*Math.PI/180,dp=p2-p1,dl=(b[1]-a[1])*Math.PI/180,h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return 2*R*Math.asin(Math.sqrt(h))}
 var SPEED={subway:9,marmaray:11,metrobus:8,tram:5,funicular:3.5},KN={subway:['Metro','Metro'],marmaray:['Marmaray','Marmaray'],metrobus:['Metrobüs','Metrobüs'],tram:['Tram','Tramvay'],funicular:['Funicular','Füniküler']};
-function data(){if(LINES)return Promise.resolve(LINES);return fetch(new URL('_site/desk/mods/maps-lines.json',D.baseURI)).then(function(r){return r.json()}).then(function(l){
+function data(){if(LINES)return Promise.resolve(LINES);return fetch(new URL('_site/desk/mods/maps-lines.json?t='+(Date.now()/36e5|0),D.baseURI)).then(function(r){return r.json()}).then(function(l){
  l.forEach(function(x){x.d.forEach(function(d){d.path=d.q||dec(d.p)})});LINES=l;
  /* stations: stops of the same name within 400 m are one station */
  var S=[];l.forEach(function(x,li){x.d.forEach(function(d,di){d.s.forEach(function(s,si){var at=null;for(var i=0;i<S.length;i++){var q=S[i];if(q.n===s[0]&&m(q.ll,[s[1],s[2]])<400||m(q.ll,[s[1],s[2]])<60){at=q;break}}
