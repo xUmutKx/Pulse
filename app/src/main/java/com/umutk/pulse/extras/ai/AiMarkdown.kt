@@ -221,10 +221,10 @@ internal fun AiMarkdown(text: String, color: Color, modifier: Modifier = Modifie
                         }
                     }
                     val colored = androidx.compose.runtime.remember(b.code, b.lang) { com.umutk.pulse.SyntaxColor.color(b.code, extOf(b.lang), true) }
-                    SelectionContainer {
+                    androidx.compose.runtime.key(b.code) { SelectionContainer {
                         Text(colored, color = Color(0xFFEDEDED), fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp,
                             softWrap = false, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
-                    }
+                    } }
                 }
             }
         }

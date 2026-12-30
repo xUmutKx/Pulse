@@ -50,7 +50,7 @@ private fun sampleApps(ctx: Context): List<Triple<String, String, String>> {
 /** The six sample apps drawn with a pack: "" the phone's own icons, a built-in pack by the Palette engine, an installed pack from its appfilter. */
 private fun preview(ctx: Context, id: String, apps: List<Triple<String, String, String>>): List<ImageBitmap?> {
     val pm = ctx.packageManager
-    fun original(a: Triple<String, String, String>) = runCatching { pm.getActivityIcon(ComponentName(a.first, a.second)).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+    fun original(a: Triple<String, String, String>) = runCatching { (com.umutk.pulse.extras.gamehub.GameHubIcon.of(ctx, a.first, a.second) ?: pm.getActivityIcon(ComponentName(a.first, a.second))).toBitmap(96, 96).asImageBitmap() }.getOrNull()
     return when {
         id.isEmpty() -> apps.map(::original)
         PulseIconPacks.isBuiltin(id) -> runCatching { PulseIconPacks.render(ctx, id, apps, 96) }.getOrDefault(apps.map { null }).mapIndexed { i, b -> b ?: original(apps[i]) }

@@ -139,7 +139,7 @@ object LauncherGlass {
     fun variantIcon(c: Context, alias: String, look: String): android.graphics.drawable.Drawable? = runCatching {
         @Suppress("DEPRECATION")
         val flags = if (android.os.Build.VERSION.SDK_INT >= 24) PackageManager.MATCH_DISABLED_COMPONENTS else PackageManager.GET_DISABLED_COMPONENTS
-        c.packageManager.getActivityInfo(cn(c, nameFor(alias, look)), flags).loadIcon(c.packageManager)
+        cn(c, nameFor(alias, look)).let { n -> com.umutk.pulse.extras.gamehub.GameHubIcon.of(c, n.packageName, n.className) ?: c.packageManager.getActivityInfo(n, flags).loadIcon(c.packageManager) }
     }.getOrNull()
 
     /** Every app at once: Pulse's own icon and every extra app's home-screen icon take [look]; apps with no icon on the home screen keep none (they get the look when shown). */

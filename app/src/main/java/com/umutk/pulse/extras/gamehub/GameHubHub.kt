@@ -1794,7 +1794,9 @@ class GameMenuService : android.app.Service() {
         private const val CHANNEL = "game_menu4"
         private const val ACTION_MENU = "com.umutk.pulse.gamehub.MENU"
         fun enabled(c: Context) = prefs(c).getBoolean("menu", true)
-        fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } }
+        fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java)
+            // plainly while Pulse is on the screen: started as a foreground service it must answer within seconds, and one switched off again at once took Pulse down with it
+            runCatching { c.startService(i) }.onFailure { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) } } }
         fun stop(c: Context) { c.stopService(android.content.Intent(c, GameMenuService::class.java)) }
         /** True while the service runs (it stops itself when no game has been in front for a while). */
         @Volatile var running = false

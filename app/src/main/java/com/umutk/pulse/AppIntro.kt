@@ -324,7 +324,8 @@ private fun AppIntro(s: IntroSpec, th: PTheme, onRecent: (Uri) -> Unit, start: (
                 alpha = rise.value; scaleX = .8f + .2f * rise.value; scaleY = scaleX; translationY = (1 - rise.value) * 40f + kotlin.math.sin(t) * 6f * density
                 shadowElevation = 24f * rise.value; shape = RoundedCornerShape(26.dp); clip = true
             }, contentAlignment = Alignment.Center) {
-                if (icon != 0) Image(painterResource(icon), null, Modifier.size(112.dp), contentScale = ContentScale.Fit)
+                if (s.icon == "launch_gamehub") Image(remember { com.umutk.pulse.extras.gamehub.GameHubIcon.picture() }, null, Modifier.size(112.dp), contentScale = ContentScale.Fit)
+            else if (icon != 0) Image(painterResource(icon), null, Modifier.size(112.dp), contentScale = ContentScale.Fit)
             }
             Text(s.name, color = th.text, fontSize = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 18.dp).graphicsLayer { alpha = rest.value })
             Text(s.line, color = th.sub, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = rest.value })
@@ -490,7 +491,8 @@ private fun MusicIntro(s: IntroSpec, th: PTheme, start: () -> Unit) {
         // a dark middle so the name reads over the covers
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = .85f), Color.Black.copy(alpha = .35f), Color.Transparent))))
         Column(Modifier.align(Alignment.Center).padding(24.dp).graphicsLayer { alpha = rise.value; scaleX = .9f + .1f * rise.value; scaleY = scaleX }, horizontalAlignment = Alignment.CenterHorizontally) {
-            if (icon != 0) Image(painterResource(icon), null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Fit)
+            if (s.icon == "launch_gamehub") Image(remember { com.umutk.pulse.extras.gamehub.GameHubIcon.picture() }, null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Fit)
+            else if (icon != 0) Image(painterResource(icon), null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Fit)
             Text(s.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
             Text(s.line, color = Color.White.copy(alpha = .7f), fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 320.dp))
             // the features as frosted chips that float with the covers

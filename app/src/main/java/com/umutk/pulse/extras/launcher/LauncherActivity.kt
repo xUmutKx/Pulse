@@ -746,7 +746,7 @@ internal fun loadApps(ctx: Context): List<LaunchApp> {
         .map { (i, ri) ->
             val pkg = ri.activityInfo.packageName
             LaunchApp(LauncherPrefs.names[pkg] ?: ri.loadLabel(pm).toString(), pkg,
-                (if (builtin) drawn.getOrNull(i) else null) ?: runCatching { (IconPacks.icon(ctx, pack, packMap, pkg, ri.activityInfo.name) ?: ri.loadIcon(pm)).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
+                (if (builtin) drawn.getOrNull(i) else null) ?: runCatching { (IconPacks.icon(ctx, pack, packMap, pkg, ri.activityInfo.name) ?: com.umutk.pulse.extras.gamehub.GameHubIcon.of(ctx, pkg, ri.activityInfo.name) ?: ri.loadIcon(pm)).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
                 installed = runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L),
                 system = (ri.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 category = ri.activityInfo.applicationInfo.category)

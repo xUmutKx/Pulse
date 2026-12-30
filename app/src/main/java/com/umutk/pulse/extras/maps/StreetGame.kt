@@ -166,7 +166,7 @@ object StreetGame {
                 // the window has no more dots than the street is drawn with at its best; the screen itself makes it larger, for nothing
                 addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> val s = minOf(r - l, b - t); val most = if (set.quality == 1) 720 else 1080; if (s > 0) { if (s > most) holder.setFixedSize((r - l) * most / s, (b - t) * most / s) else holder.setSizeFromLayout() } }
                 // sixty pictures a second are wanted, on a screen of a hundred and twenty too: twice the work would only make the phone hot and then slow
-                holder.addCallback(object : android.view.SurfaceHolder.Callback { override fun surfaceCreated(h: android.view.SurfaceHolder) { if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { h.surface.setFrameRate(60f, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) } }; override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, i: Int) {}; override fun surfaceDestroyed(h: android.view.SurfaceHolder) {} }) } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
+                holder.addCallback(object : android.view.SurfaceHolder.Callback { override fun surfaceCreated(h: android.view.SurfaceHolder) { if (android.os.Build.VERSION.SDK_INT >= 30) { val tune = { runCatching { h.surface.setFrameRate(if (set.rate == 120) 120f else 60f, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }; Unit }; tune(); g.retune = tune } }; override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, i: Int) {}; override fun surfaceDestroyed(h: android.view.SurfaceHolder) {} }) } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
             Canvas(Modifier.fillMaxSize().pointerInput(g) {
                 val reach = 58.dp.toPx(); val slop = 9.dp.toPx(); val turn = 118f / minOf(size.width, size.height)
                 awaitEachGesture {
@@ -376,7 +376,7 @@ object StreetGame {
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
             head({ PIcon("speed", Color.White, 20.dp) }, tr("Frame rate", "Kare hızı"), if (set.rate == 0) tr("Automatic", "Otomatik") else "${set.rate} fps")
-            pick(listOf(0, 30, 60).map { n -> n to { c -> Text(if (n == 0) tr("Auto", "Oto") else "$n", color = c, fontSize = 13.sp) } }, set.rate) { set.rate = it }
+            pick(listOf(0, 30, 60, 120).map { n -> n to { c -> Text(if (n == 0) tr("Auto", "Oto") else "$n", color = c, fontSize = 13.sp) } }, set.rate) { set.rate = it; g.retune?.invoke() }
             val tones = listOf(tr("Natural", "Doğal"), tr("Film", "Film"), tr("Warm", "Sıcak"), tr("Vivid", "Canlı"), tr("Drawn", "Çizgi")); head({ PIcon("image", Color.White, 20.dp) }, tr("Style", "Tarz"), tones[set.tone])
             pick(tones.mapIndexed { i, n -> i to { c -> Text(n, color = c, fontSize = 12.sp, maxLines = 1) } }, set.tone) { set.tone = it }
             val views = listOf(tr("Behind", "Arkadan"), tr("Own eyes", "Gözünden"), tr("From above", "İzometrik")); val seen = if (set.iso) 2 else if (set.first) 1 else 0; head({ PIcon("camera", Color.White, 20.dp) }, tr("View", "Görünüm"), views[seen])

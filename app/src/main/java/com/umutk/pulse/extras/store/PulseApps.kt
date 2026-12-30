@@ -244,7 +244,8 @@ private fun AppCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             // the app's own launcher picture, the one the installed APK shows on the home screen
             val own = launchIconOf(app.id)
-            if (own != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(own), app.name, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+            if (app.id == "gamehub") androidx.compose.foundation.Image(androidx.compose.runtime.remember { com.umutk.pulse.extras.gamehub.GameHubIcon.picture() }, app.name, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+            else if (own != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(own), app.name, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
             else Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Look.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) { PIcon("apps", Look.accent, 24.dp) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(app.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

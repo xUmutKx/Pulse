@@ -433,7 +433,7 @@ open class ExtraToolActivity : ComponentActivity() {
             val pm = packageManager
             val entry = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName), 0)
                 .firstOrNull { it.activityInfo.targetActivity?.let { t -> t.endsWith("ExtraToolActivity") || t.endsWith("MapsActivity") } == true && routeOf(Intent().setClassName(packageName, it.activityInfo.name)) == route }
-            val dr = entry?.loadIcon(pm) ?: (if (id != 0) androidx.core.content.ContextCompat.getDrawable(this, id) else null) ?: return
+            val dr = com.umutk.pulse.extras.gamehub.GameHubIcon.of(this, packageName, entry?.activityInfo?.name ?: if (route == "gamehub") ".GameHubLauncher" else null) ?: entry?.loadIcon(pm) ?: (if (id != 0) androidx.core.content.ContextCompat.getDrawable(this, id) else null) ?: return
             val bmp = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
             dr.setBounds(0, 0, 192, 192); dr.draw(android.graphics.Canvas(bmp))
             @Suppress("DEPRECATION") setTaskDescription(android.app.ActivityManager.TaskDescription(label, bmp))

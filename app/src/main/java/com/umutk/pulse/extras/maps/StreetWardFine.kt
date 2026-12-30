@@ -44,7 +44,7 @@ internal class StreetWardFine(private val o: StreetWard, private val sign: (SKit
     /** Lines a room whose kit is [k], [la] wide and [de] deep: its floor and, where [left] and [right] say that they are free of windows, its side walls. */
     fun line(k: SKit, la: Float, de: Float, q: Look, left: Boolean, right: Boolean, far: Boolean) { val m = k.m; val i = .062f
         if (q.floorK == K.BOARDS) m.quad(k.x(i, i), k.y(i, i), .003f, k.x(la - i, i), k.y(la - i, i), .003f, k.x(la - i, de - i), k.y(la - i, de - i), .003f, k.x(i, de - i), k.y(i, de - i), .003f, q.floor, K.BOARDS, 0f, 0f, la, de) else k.top(i, la - i, i, de - i, .003f, q.floor, q.floorK)
-        fun panel(s: SKit, l: Float) { m.style = q.style; s.face(.06f, l - .06f, -.071f, .1f, q.rail, q.low, if (q.style == 62) K.FLAT else K.PANEL); m.style = 255; s.face(.06f, l - .06f, -.069f, q.rail, high, q.up, K.FLAT); s.box(l / 2, -.085f, l - .14f, .035f, q.rail - .05f, q.rail + .05f, q.trim, if (q.trim == STEEL) K.PANEL else K.WOOD); s.box(l / 2, -.08f, l - .14f, .03f, 0f, .11f, StreetWorld.shade(q.low, .6f), K.FLAT) }
+        fun panel(s: SKit, l: Float) { m.style = q.style; s.face(.06f, l - .06f, -.071f, .1f, q.rail, q.low, if (q.style == 62) K.FLAT else K.PANEL); m.style = 255; s.face(.06f, l - .06f, -.069f, q.rail, high, q.up, K.PLASTER); s.box(l / 2, -.085f, l - .14f, .035f, q.rail - .05f, q.rail + .05f, q.trim, if (q.trim == STEEL) K.PANEL else K.WOOD); s.box(l / 2, -.08f, l - .14f, .03f, 0f, .11f, StreetWorld.shade(q.low, .6f), K.FLAT) }
         if (left) panel(k.at(0f, 0f, 1), de); if (right) panel(k.at(la, de, 3), de); if (far) panel(k.at(0f, de), la) }
 
     /** The leaf of a door, standing open into the room: the opening's middle at [a], [wide] across. */

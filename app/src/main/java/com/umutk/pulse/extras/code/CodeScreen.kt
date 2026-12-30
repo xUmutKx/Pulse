@@ -294,7 +294,7 @@ fun CodeEditorDialog(file0: File, startEditing: Boolean = false, onClose: () -> 
         // read in the file's own encoding (UTF-16, Windows-1254 ...), Android's binary XML and binary plists as readable XML; saved back the same way
         // (a binary file is never written over: its text goes to "name (text).ext" beside it)
         val dec = arrayOfNulls<com.umutk.pulse.features.FileDecode.Decoded>(1)
-        CodeSource(file.name, { if (file.length() > 48_000_000L) null else com.umutk.pulse.features.FileDecode.read(file)?.also { dec[0] = it }?.text },
+        CodeSource(file.name, { if (file.length() > 12_000_000L) null else com.umutk.pulse.features.FileDecode.read(file)?.also { dec[0] = it }?.text },
             { body -> runCatching { com.umutk.pulse.features.FileDecode.write(file, body, dec[0]) }.getOrNull()?.also { out -> runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(out.path), null, null) } } != null }, file.parent.orEmpty())
     }
     val tabs: @Composable () -> Unit = {

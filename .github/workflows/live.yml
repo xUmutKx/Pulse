@@ -29,7 +29,10 @@ jobs:
           M=()
           for r in $(jq -r '.runs[]' .github/live.json); do
             SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r" -q .head_sha)
-            C=$(git diff --name-only "$SHA" HEAD -- app/src native lean/src | grep -E '^app/src/[^/]+(/[^/]+)*/res/|AndroidManifest\.xml$|^native/|\.(cpp|c|h)$' || true)
+            # a picture of res/ that is only drawn anew keeps its number: the patch goes out, and that picture comes with the next APK
+            P=$(git diff --name-only --diff-filter=M "$SHA" HEAD -- app/src | grep -E '^app/src/[^/]+/res/(drawable|mipmap)[^/]*/' || true)
+            [ -z "$P" ] || echo "::notice::run $r: new pictures that wait for the next APK: $(echo "$P" | head -8 | tr '\n' ' ')"
+            C=$(git diff --name-only "$SHA" HEAD -- app/src native lean/src | { [ -z "$P" ] && cat || grep -vxF "$P"; } | grep -E '^app/src/[^/]+(/[^/]+)*/res/|AndroidManifest\.xml$|^native/|\.(cpp|c|h)$' || true)
             if [ -n "$C" ]; then echo "::error::run $r: these need a whole APK: $(echo "$C" | head -8 | tr '\n' ' ')"; exit 1; fi
             D=$(git diff "$SHA" HEAD -- app/build.gradle.kts | grep -E '^[+-] *(implementation|"?[a-zA-Z]+Implementation|versionCode|versionName)' || true)
             if [ -n "$D" ]; then echo "::error::run $r: libraries or the version changed: a whole APK is needed"; exit 1; fi

@@ -1076,9 +1076,11 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     /** How warm the phone is, as it says itself: 0 cool, 1 warm, 2 hot, 3 very hot. */
     @Volatile var heat = 0
+    /** Tells the screen how many pictures a second are wanted, once that is changed. */
+    @Volatile var retune: (() -> Unit)? = null
     private var still9 = 0f
     /** Half as many pictures: when hot, and when nobody has moved or looked about for a while. */
-    private val halved get() = set.rate == 30 || veiled || (heat >= 2 || still9 > 14f) && set.rate != 60
+    private val halved get() = set.rate == 30 || veiled || (heat >= 2 || still9 > 14f) && set.rate < 60
     /** Something lies over the picture (the phone, a shop, the shelf of games). */
     @Volatile var veiled = false
     override fun onDrawFrame(g: GL10?) { val from = System.nanoTime(); val t0 = android.os.Debug.threadCpuTimeNanos(); frame(); work += android.os.Debug.threadCpuTimeNanos() - t0

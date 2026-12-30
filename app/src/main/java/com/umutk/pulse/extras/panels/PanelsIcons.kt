@@ -128,7 +128,7 @@ object PanelsIcons {
         val pm = c.packageManager
         val d: Drawable = packIcon(c, comp) ?: runCatching {
             val cn = ComponentName.unflattenFromString(comp)
-            if (cn != null) pm.getActivityIcon(cn) else pm.getApplicationIcon(comp)
+            if (cn != null) com.umutk.pulse.extras.gamehub.GameHubIcon.of(c, cn.packageName, cn.className) ?: pm.getActivityIcon(cn) else pm.getApplicationIcon(comp)
         }.getOrNull() ?: runCatching { pm.getApplicationIcon(comp.substringBefore('/')) }.getOrNull() ?: return null
         val b = shaped(d, px, PanelsCfg.iconShape, PanelsCfg.themedIcons, PanelsCfg.accentColor)
         cache.put(key, b)

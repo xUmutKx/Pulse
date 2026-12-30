@@ -596,7 +596,7 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                         val sp = splitThinking(m.text)
                         if (sp.thinking.isNotEmpty() || (live && sp.thinkingNow)) AiThinkBlock(sp.thinking, live && sp.thinkingNow, m.secs)
                         val ans = cleanAnswer(sp.answer)
-                        if (ans.isNotBlank()) SelectionContainer { AiMarkdown(ans, AiInk) }
+                        if (ans.isNotBlank()) { if (live) AiMarkdown(ans, AiInk) else SelectionContainer { AiMarkdown(ans, AiInk) } }
                         if (!live && ans.isNotBlank()) AiCopyRow(ans)
                     }
                 }
@@ -696,7 +696,7 @@ private fun AiThinkBlock(text: String, live: Boolean, secs: Int) {
         androidx.compose.animation.AnimatedVisibility(open && text.isNotBlank()) {
             Row(Modifier.padding(top = 6.dp, start = 4.dp).height(IntrinsicSize.Min)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().background(AiSub.copy(alpha = .35f)))
-                SelectionContainer { Text(text, color = AiSub, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp)) }
+                androidx.compose.runtime.key(text) { SelectionContainer { Text(text, color = AiSub, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp)) } }
             }
         }
     }

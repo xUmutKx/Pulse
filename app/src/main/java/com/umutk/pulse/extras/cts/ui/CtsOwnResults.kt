@@ -792,7 +792,8 @@ internal fun CtsAnswerText(text: String, tall: Boolean, thumb: androidx.compose.
             var restStart = cut.first
             while (restStart < shown.length && shown[restStart].isWhitespace()) restStart++
             val rest = shown.subSequence(restStart, shown.length)
-            androidx.compose.foundation.text.selection.SelectionContainer {
+            // a new answer, or the same one cut elsewhere, starts without the old marking: a marking that points past the end of the new text crashed the drawing
+            androidx.compose.runtime.key(shown, cut.first, open) { androidx.compose.foundation.text.selection.SelectionContainer {
                 Column {
                     Row {
                         androidx.compose.foundation.Image(thumb, null, Modifier.width(tw).height(th).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -801,14 +802,14 @@ internal fun CtsAnswerText(text: String, tall: Boolean, thumb: androidx.compose.
                     }
                     if (rest.isNotEmpty()) Text(rest, style = style, maxLines = if (open) Int.MAX_VALUE else (10 - cut.second).coerceAtLeast(2), overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                 }
-            }
+            } }
         }
         return
     }
-    androidx.compose.foundation.text.selection.SelectionContainer {
+    androidx.compose.runtime.key(shown, open) { androidx.compose.foundation.text.selection.SelectionContainer {
         Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 10, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
-    }
+    } }
 }
 
 private val ctsBold = Regex("""\*\*(.+?)\*\*""")
@@ -1049,9 +1050,9 @@ internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
             Text(tr("Offline", "Çevrimdışı"), color = sub, fontSize = 14.sp)
         }
         if (q.isNotBlank()) {
-            androidx.compose.foundation.text.selection.SelectionContainer {
+            androidx.compose.runtime.key(q) { androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(q, color = ink, fontSize = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).padding(16.dp))
-            }
+            } }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("copy" to { (c.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("cts", q)) },
                     "save" to { ctsSave(c, q) },
