@@ -50,6 +50,16 @@ def main():
             p.update(ctrl=len(n) // 3, diff=len(diff), extra=len(extra)); body += [struct.pack('>%di' % len(n), *n), diff, extra]
         else: body.append(new)
         parts.append(p)
+    # Android reads classes.dex, classes2.dex, ... from a file and stops at the first number that is missing: a patch with classes.dex and classes3.dex alone
+    # runs its classes.dex against the APK's old classes2.dex and up (2.8.55, small update 8, did not start). So every number up to the last one goes in, an unchanged one as an empty diff.
+    if parts:
+        have_n = {num(p['name']) for p in parts}
+        for i in range(1, max(have_n) + 1):
+            if i in have_n: continue
+            name = 'classes.dex' if i == 1 else 'classes%d.dex' % i
+            old = apk.read(name); q = {'name': name, 'size': len(old), 'sha': hashlib.sha256(old).hexdigest(), 'ctrl': 1, 'diff': len(old), 'extra': 0}
+            body.append(struct.pack('>3i', len(old), 0, 0)); body.append(bytes(len(old)))
+            parts.append(q)
     if a.assets != '-':
         for r, _, fs in os.walk(a.assets):
             for f in sorted(fs):

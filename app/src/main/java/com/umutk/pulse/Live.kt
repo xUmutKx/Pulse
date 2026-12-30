@@ -205,6 +205,13 @@ object Live {
                 require(sha256Hex(data) == p.getString("sha")) { "$name: sha" }
                 store(name, data)
             }
+            // Android reads classes.dex, classes2.dex, ... and stops at the first number that is missing: a gap is filled with the APK's own one,
+            // or the new classes.dex would run against the old classes2.dex and up (small update 8 for 2.8.55 never started)
+            val dexN = (0 until l.length()).mapNotNull { Regex("classes([0-9]*)\\.dex").matchEntire(l.getJSONObject(it).getString("name"))?.groupValues?.get(1)?.let { s -> if (s.isEmpty()) 1 else s.toInt() } }.toSet()
+            if (dexN.isNotEmpty()) for (k in 1..dexN.max()) if (k !in dexN) {
+                val name = if (k == 1) "classes.dex" else "classes$k.dex"
+                apk.getEntry(name)?.let { e -> store(name, apk.getInputStream(e).use { it.readBytes() }) }
+            }
             zip.finish(); zip.flush(); raw.fd.sync()
         } }
         // read back from the phone's storage: every file must be what was signed, and the code must open, before anything points to it

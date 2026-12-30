@@ -15,4 +15,11 @@ adb shell "mkdir -p $D && cp /data/local/tmp/p.zip $D/p$N.zip && printf '%s\n%s\
 adb logcat -c; start
 adb logcat -d > out/$V-patched.txt; adb shell pidof $P > out/$V-patched-pid.txt
 adb shell "ls -la $D; cat $D/boot 2>/dev/null | wc -c" > out/$V-state.txt
+PID=$(adb shell pidof $P | tr -d '\r' | cut -d' ' -f1)
+[ -n "$PID" ] && adb shell "grep -c live/p$N.zip /proc/$PID/maps" > out/$V-uses.txt 2>&1
 for f in out/$V-*.txt; do echo "===== $f"; grep -E "AndroidRuntime|FATAL|Caused by|^\s+at |Exception|Error|art   |pulse" "$f" | grep -vE "chatty|GoogleApi|Finsky" | head -150; done
+# the verdict: Pulse stands on the new code, with no crash of its own
+if grep -q "Process: $P" out/$V-patched.txt; then echo "::error::$V: Pulse crashed on the small update"; exit 1; fi
+if [ -z "$PID" ]; then echo "::error::$V: Pulse is not running on the small update"; exit 1; fi
+if [ "$(tr -dc 0-9 < out/$V-uses.txt)" = "0" ] || [ ! -s out/$V-uses.txt ]; then echo "::error::$V: Pulse runs, but not on the small update"; exit 1; fi
+echo "$V: Pulse started on small update $N"

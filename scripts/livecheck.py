@@ -39,6 +39,9 @@ def main():
         if p['name'].endswith('.dex'):
             assert new[:4] == b'dex\n' and struct.unpack('<I', new[32:36])[0] == len(new) and struct.unpack('<I', new[8:12])[0] == zlib.adler32(new[12:]), p['name'] + ': not whole'
     assert at == len(body), 'something is left over'
+    # Android stops at the first missing classesN.dex: the numbers in a patch run on from classes.dex without a gap
+    nums = sorted(int(re.fullmatch(r'classes(\d*)\.dex', p['name']).group(1) or 1) for p in head['parts'] if p['name'].endswith('.dex'))
+    assert nums == list(range(1, len(nums) + 1)), 'classes*.dex with a gap: %s' % nums
     print('checked: %d files, %d bytes, all as signed' % (len(head['parts']), len(b)))
 
 

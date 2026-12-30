@@ -119,8 +119,46 @@ jobs:
         if: failure()
         run: |
           grep -E '^e: |What went wrong|error:|AAPT|FAILED|Execution failed' -A3 build.log | grep -v '^--$' | head -45 | while IFS= read -r line; do echo "::error::${line}"; done
+  # the patch is tried on an emulator before any phone gets it: Pulse must start on it (scripts/livetest.sh)
+  try:
+    needs: [plan, make]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        t: ${{ fromJSON(needs.plan.outputs.m) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: APK and patch
+        if: matrix.t.variant == 'full' || matrix.t.variant == 'mini' || matrix.t.variant == 'lite'
+        run: |
+          pip install -q numpy
+          gh run download "${{ matrix.t.run }}" -n "pulse-${{ matrix.t.variant }}" -D base
+          gh run download "${{ github.run_id }}" -n "live-${{ matrix.t.run }}-${{ matrix.t.variant }}" -D got
+          echo "N=$(python3 scripts/livezip.py base/*.apk got/*.plp p.zip)" >> "$GITHUB_ENV"; cp base/*.apk base.apk
+      - name: KVM
+        if: env.N != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: env.N != ''
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/livetest.sh base.apk p.zip ${{ env.N }} ${{ matrix.t.variant }}
+      - uses: actions/upload-artifact@v5
+        if: always() && env.N != ''
+        with:
+          name: livetest-${{ matrix.t.run }}-${{ matrix.t.variant }}
+          path: out/
   publish:
-    needs: make
+    needs: [make, try]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
