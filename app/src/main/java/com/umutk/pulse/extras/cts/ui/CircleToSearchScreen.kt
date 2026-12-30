@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -138,7 +139,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -3281,6 +3281,26 @@ fun CircleToSearchScreen(
                 Text(if (autoTrOff) com.umutk.pulse.tr("Show translation", "Çeviriyi göster") else com.umutk.pulse.tr("Translated · Original", "Çevrildi · Orijinal"), color = Color.White, fontSize = 13.sp)
             }
 
+            // Translate the live screen underneath Circle to Search: close CTS and
+            // run the overlay on the frozen capture over the interactive screen
+            // (tap-through, no tap-to-copy). Shared by the translate button's
+            // long-press and the "Screen" line of the menu.
+            val translateLiveScreen: () -> Unit = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                val bmp = screenshot
+                if (bmp != null) {
+                    selectionRect = null
+                    selectedBitmap = null
+                    isSearching = false
+                    currentPathPoints.clear()
+                    scope.launch { selectionAnim.snapTo(0f) }
+
+                    liveTranslate = bmp
+                } else {
+                    android.widget.Toast.makeText(context, context.getString(R.string.cts_toast_translate_unavailable), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+
             // 4. Header (Top)
             androidx.compose.animation.AnimatedVisibility(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode,
@@ -3315,33 +3335,6 @@ fun CircleToSearchScreen(
                     }
                     Spacer(modifier = Modifier.weight(1f))
 
-                    // Pulse: the tools over the capture: rectangle drawing, scrolling the page behind, copying every word, and a picture link to copy
-                    if (selectionRect == null && !isSearching) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        @Composable fun tool(key: String, on: Boolean = false, act: () -> Unit) = Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = .28f) else Color.Black.copy(alpha = .35f))
-                                .clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); act() },
-                            contentAlignment = Alignment.Center,
-                        ) { CIc(key, Color.White, 19.dp) }
-                        val words = instantWords?.sourceWords.orEmpty()
-                        if (words.isNotEmpty()) tool("copyAll") {
-                            val text = words.groupBy { it.lineIndex }.toSortedMap().values.joinToString("\n") { line -> line.sortedBy { it.bounds.cx }.joinToString(" ") { it.text } }
-                            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                                .setPrimaryClip(android.content.ClipData.newPlainText("text", text))
-                            android.widget.Toast.makeText(context, com.umutk.pulse.tr("Text copied", "Metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                        var linkBusy by remember { mutableStateOf(false) }
-                        screenshot?.let { shot -> tool(if (linkBusy) "redo" else "upload") {
-                            if (!linkBusy) { linkBusy = true; scope.launch {
-                                val link = withContext(Dispatchers.IO) { com.umutk.pulse.extras.cts.utils.ShotLink.upload(selectedBitmap ?: shot) }
-                                linkBusy = false
-                                if (link != null) (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                                    .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
-                                android.widget.Toast.makeText(context, if (link != null) com.umutk.pulse.tr("Link copied", "Bağlantı kopyalandı") + "\n" + link
-                                    else com.umutk.pulse.tr("Upload failed", "Yüklenemedi"), android.widget.Toast.LENGTH_SHORT).show()
-                            } }
-                        } }
-                    }
-
                     // the page out to the browser is in the ⋮ menu: only the three dots stay up here
 
                     // Action Button (Menu)
@@ -3352,6 +3345,7 @@ fun CircleToSearchScreen(
                         // the round plate stays small; the touch area around it is larger
                         Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
                         var showMenu by remember { mutableStateOf(false) }
+                        var linkBusy by remember { mutableStateOf(false) }
                         IconButton(modifier = Modifier.size(64.dp), onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             showMenu = true
@@ -3373,6 +3367,54 @@ fun CircleToSearchScreen(
                             containerColor = Color.Black,
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A2A2A))
                         ) {
+                            // the tools over the capture, each with its icon: they were a row under the search line and two buttons beside the dots
+                            if (selectionRect == null && !isSearching) {
+                                @Composable fun tool(label: String, icon: @Composable () -> Unit, act: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(label) }, leadingIcon = icon,
+                                    onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); showMenu = false; act() })
+                                // the system camera, which asks for no permission
+                                tool(stringResource(R.string.cts_label_camera), { Icon(Icons.Default.PhotoCamera, null) }) { launchSystemCapture() }
+                                // the camera or the system's photo picker
+                                tool(stringResource(R.string.cts_label_gallery), { Icon(painterResource(id = com.umutk.pulse.R.drawable.cts_ic_gallery), null, modifier = Modifier.size(24.dp)) }) { showImageSource = true }
+                                tool(stringResource(R.string.cts_label_scan_qr), { Icon(Icons.Default.QrCode, null) }) {
+                                    qrScanBitmap = selectedBitmap ?: screenshot
+                                    showQrSheet = true
+                                }
+                                screenshot?.let { shot ->
+                                    tool(stringResource(R.string.cts_label_fullscreen), { Icon(Icons.Default.Fullscreen, null) }) {
+                                        // the whole picture, in the size of the view and not of the bitmap
+                                        selectionRect = Rect(0, 0, if (canvasSizePx.width > 0) canvasSizePx.width else shot.width, if (canvasSizePx.height > 0) canvasSizePx.height else shot.height)
+                                        currentPathPoints.clear()
+                                        scope.launch {
+                                            selectionAnim.snapTo(0f)
+                                            selectionAnim.animateTo(1f, tween(600))
+                                            selectedBitmap = shot
+                                            isSearching = true
+                                        }
+                                    }
+                                }
+                                // only with accessibility: the assistant alone cannot reach the live screen
+                                if (CircleToSearchAccessibilityService.instance != null)
+                                    tool(stringResource(R.string.cts_label_translate_screen), { Icon(painterResource(id = com.umutk.pulse.R.drawable.cts_translate_screen), null, modifier = Modifier.size(24.dp)) }) { translateLiveScreen() }
+                                val words = instantWords?.sourceWords.orEmpty()
+                                if (words.isNotEmpty()) tool(com.umutk.pulse.tr("Copy all text", "Tüm metni kopyala"), { CIc("copyAll", Color.White, 24.dp) }) {
+                                    val text = words.groupBy { it.lineIndex }.toSortedMap().values.joinToString("\n") { line -> line.sortedBy { it.bounds.cx }.joinToString(" ") { it.text } }
+                                    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                        .setPrimaryClip(android.content.ClipData.newPlainText("text", text))
+                                    android.widget.Toast.makeText(context, com.umutk.pulse.tr("Text copied", "Metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                screenshot?.let { shot -> tool(com.umutk.pulse.tr("Picture link", "Resim bağlantısı"), { CIc(if (linkBusy) "redo" else "upload", Color.White, 24.dp) }) {
+                                    if (!linkBusy) { linkBusy = true; scope.launch {
+                                        val link = withContext(Dispatchers.IO) { com.umutk.pulse.extras.cts.utils.ShotLink.upload(selectedBitmap ?: shot) }
+                                        linkBusy = false
+                                        if (link != null) (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                            .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
+                                        android.widget.Toast.makeText(context, if (link != null) com.umutk.pulse.tr("Link copied", "Bağlantı kopyalandı") + "\n" + link
+                                            else com.umutk.pulse.tr("Upload failed", "Yüklenemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                                    } }
+                                } }
+                                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Color(0xFF2A2A2A)))
+                            }
                             val isDesktop = isDesktop(selectedEngine)
                             // AI-chat tabs manage their own UA (Brave Leo must stay
                             // desktop for the autopost; duck.ai is tuned for mobile),
@@ -3522,26 +3564,6 @@ fun CircleToSearchScreen(
                     // no title over the screen: the tabs below show which engine it is
                 }
             }
-            // Translate the live screen underneath Circle to Search: close CTS and
-            // run the overlay on the frozen capture over the interactive screen
-            // (tap-through, no tap-to-copy). Shared by the translate button's
-            // long-press and the bottom-bar "Screen" button.
-            val translateLiveScreen: () -> Unit = {
-                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                val bmp = screenshot
-                if (bmp != null) {
-                    selectionRect = null
-                    selectedBitmap = null
-                    isSearching = false
-                    currentPathPoints.clear()
-                    scope.launch { selectionAnim.snapTo(0f) }
-
-                    liveTranslate = bmp
-                } else {
-                    android.widget.Toast.makeText(context, context.getString(R.string.cts_toast_translate_unavailable), android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-
             // 5. Bottom Bar — Material 3 Expressive two-row card
             // the bar can be pulled up or down so the words under it can be picked: it glides on with the finger's speed and settles at
             // the bottom, the middle or the top; it starts at the bottom each time it opens
@@ -3549,7 +3571,10 @@ fun CircleToSearchScreen(
             val barScreenH = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
             val barTopGap = with(density) { 56.dp.toPx() }
             var barH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-            val barRange = (barScreenH - barH - barTopGap).coerceAtLeast(0f)
+            // the search line stands a little above the foot: its middle at 13 % of the height (sideways at the very foot, there is no room to spare)
+            val barNav = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density).toFloat()
+            val barLift = if (ctsLand) barNav else maxOf(barNav, barScreenH * .13f - with(density) { 46.dp.toPx() })
+            val barRange = (barScreenH - barH - barTopGap - (barLift - barNav)).coerceAtLeast(0f)
             val barStops = remember(barRange) { listOf(0f, -barRange / 2f, -barRange) }
             val barY = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(barRange) {
@@ -3599,19 +3624,17 @@ fun CircleToSearchScreen(
                 androidx.compose.material3.Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
+                        .padding(bottom = with(density) { barLift.toDp() })
                         .then(barDrag)
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 16.dp),
+                    // no card round it: the line and the translate button alone lie over the screen
                     shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 8.dp,
-                    tonalElevation = 4.dp
+                    color = Color.Transparent
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // ── ROW 1: Search Pill + Instant Actions (Song, Translate) ──
@@ -3750,223 +3773,6 @@ fun CircleToSearchScreen(
                                     contentDescription = stringResource(R.string.cts_cd_translate),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
-                            }
-                        }
-
-                        // ── ROW 2: Action buttons ───────────────────────────────
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 0.dp), // Maximize space for labels
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            @Composable
-                            fun BottomBarButton(
-                                label: String, 
-                                icon: @Composable () -> Unit, 
-                                enabled: Boolean = true,
-                                onClick: () -> Unit
-                            ) {
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        FilledTonalIconButton(
-                                            onClick = { 
-                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                onClick() 
-                                            },
-                                            enabled = enabled,
-                                            modifier = Modifier.size(48.dp),
-                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                            )
-                                        ) { icon() }
-                                        
-                                        // (sideways the bar is a third of the screen: the icons alone, no names under them)
-                                        if (!ctsLand) Spacer(modifier = Modifier.height(4.dp))
-                                        
-                                        if (!ctsLand) Text(
-                                            text = label, 
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.5.sp, 
-                                                lineHeight = 12.sp,
-                                                letterSpacing = (-0.4).sp,
-                                                fontWeight = FontWeight.Medium
-                                            ), 
-                                            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f), 
-                                            textAlign = TextAlign.Center, 
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Visible,
-                                            modifier = Modifier.padding(horizontal = 0.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Camera — needs no dialog when access is already there.
-                            // Granted → the module's live camera (full live-translate
-                            // experience). Not granted → the system camera via
-                            // ACTION_IMAGE_CAPTURE, which never prompts, instead of
-                            // dropping the user into the module just to hit a
-                            // permission dialog they did not ask for.
-                            BottomBarButton(stringResource(R.string.cts_label_camera), {
-                                Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(22.dp))
-                            }) {
-                                launchSystemCapture()
-                            }
-
-                            // More Apps
-//                            BottomBarButton("More Apps", { Icon(Icons.Default.Apps, null) }) {
-//                                showMoreAppsSheet = true
-//                            }
-
-                            // Pin
-//                            val isPinEnabled = selectedBitmap != null
-//                            BottomBarButton(
-//                                label = "Pin",
-//                                icon = { Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(22.dp)) },
-//                                enabled = isPinEnabled
-//                            ) {
-//                                selectedBitmap?.let { bmp ->
-//                                    CircleToSearchAccessibilityService.pinArea(bmp, selectionRect ?: android.graphics.Rect())
-//                                    (context as? android.app.Activity)?.finish()
-//                                }
-//                            }
-
-                            // Smart Entity Extractor — instant OCR over the screenshot using
-                            // the translator module's recognition (no Tesseract, no re-OCR).
-                            // COMMENTED OUT: SmartScan now runs automatically (default on) —
-                            // extraction now runs automatically when the OCR completes. Restore this
-                            // button to bring back manual triggering:
-                            /*
-                            BottomBarButton(stringResource(R.string.cts_label_smartscan), { Icon(Icons.Default.Search, null, modifier = Modifier.size(22.dp)) }) {
-                                isEntityExtractMode = true
-                                if (detectedEntities.isEmpty() && !isExtractingEntities) {
-                                    isExtractingEntities = true
-                                    val cachedWords = instantWords?.sourceWords
-                                    val scanGeneration = entityScanGeneration
-                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        val bmp = screenshot ?: return@launch
-                                        val sourceWords = cachedWords ?: InstantOcrScanner.scan(context, bmp) { }?.words?.sourceWords
-                                        if (sourceWords == null) {
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                isExtractingEntities = false
-                                            }
-                                            return@launch
-                                        }
-                                        val entities = mutableListOf<SmartEntity>()
-
-                                        val urlRegex = CTS_URL_RE
-                                        val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
-                                        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
-                                        val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
-
-                                        // Group recognized words into lines; phone matches map into
-                                        // the line's union bounds by character ratio, like before.
-                                        sourceWords.groupBy { it.lineIndex }.forEach { (_, lineWords) ->
-                                            val lineText = CtsLinkFix.fix(lineWords.joinToString(" ") { it.text })
-                                            var left = Float.MAX_VALUE
-                                            var top = Float.MAX_VALUE
-                                            var right = -Float.MAX_VALUE
-                                            var bottom = -Float.MAX_VALUE
-                                            lineWords.forEach { w ->
-                                                left = min(left, w.bounds.cx - w.bounds.width / 2f)
-                                                top = min(top, w.bounds.cy - w.bounds.height / 2f)
-                                                right = max(right, w.bounds.cx + w.bounds.width / 2f)
-                                                bottom = max(bottom, w.bounds.cy + w.bounds.height / 2f)
-                                            }
-                                            phoneRegexLine.findAll(lineText).forEach { match ->
-                                                val phoneCandidate = match.value.trim()
-                                                if (ctsLooksPhone(lineText, match.range, phoneCandidate)) {
-                                                    val startIdx = match.range.first
-                                                    val endIdx = match.range.last + 1
-                                                    val ratioStart = startIdx.toFloat() / lineText.length.coerceAtLeast(1)
-                                                    val ratioEnd = endIdx.toFloat() / lineText.length.coerceAtLeast(1)
-                                                    val entityBounds = android.graphics.RectF(
-                                                        left + (ratioStart * (right - left)),
-                                                        top,
-                                                        left + (ratioEnd * (right - left)),
-                                                        bottom
-                                                    )
-                                                    if (CtsOpt.phoneChips) entities.add(SmartEntity.Phone(phoneCandidate, entityBounds, context.getString(R.string.cts_entity_type_phone)))
-                                                }
-                                            }
-                                        }
-                                        sourceWords.forEach { word ->
-                                            val txt = word.text.trim()
-                                            val wordBounds = android.graphics.RectF(
-                                                word.bounds.cx - word.bounds.width / 2f,
-                                                word.bounds.cy - word.bounds.height / 2f,
-                                                word.bounds.cx + word.bounds.width / 2f,
-                                                word.bounds.cy + word.bounds.height / 2f
-                                            )
-                                            if (emailRegex.matches(txt)) entities.add(SmartEntity.Email(txt, wordBounds, context.getString(R.string.cts_entity_type_email)))
-                                            else if (upiRegex.matches(txt)) entities.add(SmartEntity.Upi(txt, wordBounds, context.getString(R.string.cts_entity_type_upi)))
-                                            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(ctsUrlEntity(txt, wordBounds, context.getString(R.string.cts_entity_type_link), screen = uploadedImage == null))
-                                        }
-                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                            isExtractingEntities = false
-                                            // Discard results if the canvas image changed mid-scan.
-                                            if (scanGeneration == entityScanGeneration) {
-                                                detectedEntities = entities
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            */
-
-                            // Donate
-//                            BottomBarButton("Donate", { Icon(painterResource(id = com.umutk.pulse.R.drawable.cts_donation), null, modifier = Modifier.size(22.dp)) }) {
-//                                showDonateSheet = true
-//                            }
-
-                            // QR Scan
-                            BottomBarButton(stringResource(R.string.cts_label_scan_qr), { Icon(Icons.Default.QrCode, null) }) {
-                                qrScanBitmap = selectedBitmap ?: screenshot
-                                showQrSheet = true
-                            }
-
-                            // Fullscreen
-                            BottomBarButton(stringResource(R.string.cts_label_fullscreen), { Icon(Icons.Default.Fullscreen, null) }) {
-                                if (screenshot != null) {
-                                    // Full-image selection in screen space (view size, not bitmap size).
-                                    val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else screenshot.width
-                                    val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else screenshot.height
-                                    selectionRect = Rect(0, 0, viewW, viewH)
-                                    currentPathPoints.clear()
-                                    scope.launch { 
-                                        selectionAnim.snapTo(0f)
-                                        selectionAnim.animateTo(1f, tween(600))
-                                        selectedBitmap = screenshot
-                                        isSearching = true 
-                                    }
-                                }
-                            }
-
-                            // Gallery — camera-or-gallery sheet. Neither tile needs a
-                            // permission: the camera writes into our FileProvider, and
-                            // the gallery tile opens the system photo picker.
-                            BottomBarButton(stringResource(R.string.cts_label_gallery), { Icon(painterResource(id = com.umutk.pulse.R.drawable.cts_ic_gallery), null, modifier = Modifier.size(22.dp)) }) {
-                                showImageSource = true
-                            }
-
-                            // Screen — translate the current live screen (same as long-pressing
-                            // Translate). Only with accessibility: assistant permission can't
-                            // offer the live screen behavior, so the button is hidden.
-                            if (CircleToSearchAccessibilityService.instance != null) {
-                                BottomBarButton(stringResource(R.string.cts_label_translate_screen), {
-                                    Icon(
-                                        painterResource(id = com.umutk.pulse.R.drawable.cts_translate_screen),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }) {
-                                    translateLiveScreen()
-                                }
                             }
                         }
                     }
