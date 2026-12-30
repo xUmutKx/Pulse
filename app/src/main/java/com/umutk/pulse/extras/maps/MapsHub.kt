@@ -350,9 +350,10 @@ private fun MapsHubBody(back: () -> Unit) {
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
-                Lifecycle.Event.ON_START -> view.onStart(); Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_START -> { MapSeen.on.value = true; view.onStart() }; Lifecycle.Event.ON_RESUME -> view.onResume()
                 // the small window of a navigation is a "paused" one: the map goes on being drawn there
-                Lifecycle.Event.ON_PAUSE -> if (!MapNavNotif.active && !(android.os.Build.VERSION.SDK_INT >= 24 && pipAct?.isInPictureInPictureMode == true)) view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
+                Lifecycle.Event.ON_PAUSE -> if (!MapNavNotif.active && !(android.os.Build.VERSION.SDK_INT >= 24 && pipAct?.isInPictureInPictureMode == true)) view.onPause()
+                Lifecycle.Event.ON_STOP -> { view.onStop(); MapSeen.on.value = MapNavNotif.active }
                 else -> {}
             }
         }
@@ -372,7 +373,7 @@ private fun MapsHubBody(back: () -> Unit) {
             unwatch()
             ctx.unregisterComponentCallbacks(short)
             owner.lifecycle.removeObserver(obs)
-            view.onPause(); view.onStop(); view.onDestroy()
+            view.onPause(); view.onStop(); view.onDestroy(); MapSeen.on.value = true
             locationOffIfMapsTurnedItOn()
         }
     }
@@ -644,7 +645,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val step = if (cam.zoom >= 16.8) 170L else 80L
         var last = System.nanoTime()
         while (true) {
-            delay(step)
+            delay(step); MapSeen.wait()
             val now = System.nanoTime()
             if (!moving[0] && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
             last = now
@@ -659,7 +660,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
             if (!moving[0] && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
-            delay(if (z >= 17.3) 700 else if (z > 15.3) 220 else 450)
+            delay(if (z >= 17.3) 700 else if (z > 15.3) 220 else 450); MapSeen.wait()
         }
     }
     TrainsOnMap(map, style, idleTick, threeD && !bare && life && rail && !navigating, night || black, busLines) { moving[0] }
@@ -778,7 +779,7 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(style, quakes) {
         val st = style ?: return@LaunchedEffect
         if (!quakes) { MapQuake.show(st, false, emptyList()); return@LaunchedEffect }
-        while (true) { val q = MapQuake.load(); runCatching { if (st.isFullyLoaded) MapQuake.show(st, true, q) }; delay(5 * 60_000L) }
+        while (true) { MapSeen.wait(); val q = MapQuake.load(); runCatching { if (st.isFullyLoaded) MapQuake.show(st, true, q) }; delay(5 * 60_000L) }
     }
     LaunchedEffect(style, place) { (style?.srcOf("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     // the marker turns with the way the person moves (the last heading is kept while they stand)
@@ -1085,6 +1086,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (ride.isEmpty()) { runCatching { TransitMap.clear(st) }; return@LaunchedEffect }
         runCatching { if (st.srcOf("pulse-tbus") == null) TransitMap.install(st) }
         while (true) {
+            MapSeen.wait()
             val f = Fleet.ofRides(ctx, ride)
             runCatching { TransitMap.fleet(st, f) }
             delay(15_000L)

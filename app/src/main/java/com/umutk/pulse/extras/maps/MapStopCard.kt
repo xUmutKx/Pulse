@@ -136,7 +136,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LineView(l: MLine, st
         runCatching { TransitMap.line(style, w.path, w.stops.map { Triple(it.name, it.lat, it.lon) }, col); MapStops.faint(style, true) } }
     LaunchedEffect(way) { way?.let { whole(it) } }
     LaunchedEffect(l, style, ways == null) { val all = ways ?: return@LaunchedEffect
-        while (true) { val v = StopNet.vehicles(ctx, l) ?: break
+        while (true) { MapSeen.wait(); val v = StopNet.vehicles(ctx, l) ?: break
             buses = v; how = StopNet.liveState(ctx, l); runCatching { TransitMap.vehicles(style, v, col, l.short, all.map { it.path }, kind = l.kind) }; delay(if (l.src == "t") 10_000 else 15_000) } }
     DisposableEffect(style) { onDispose { TransitMap.clear(style); MapStops.faint(style, false) } }
     Row(verticalAlignment = Alignment.CenterVertically) {

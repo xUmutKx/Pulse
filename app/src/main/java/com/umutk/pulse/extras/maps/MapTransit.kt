@@ -764,6 +764,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         det = Tekulas.detail(l)
         // a steady rhythm; the refresh button asks at once. When the operator does not answer, the feed waits longer by itself and says why
         while (true) {
+            MapSeen.wait()
             val seen = refreshN
             if (det?.code.isNullOrBlank()) det = Tekulas.detail(l)
             buses = Tekulas.live(det?.code.orEmpty(), force = seen != asked); asked = seen
@@ -782,6 +783,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         val ls = Tekulas.lines()
         val idle = HashMap<Int, Int>(); val at = HashMap<Int, Long>(); val seen = HashMap<Int, List<Pair<Tekulas.TLine, Tekulas.Vehicle>>>()
         while (true) {
+            MapSeen.wait()
             // turned away: the buses stay (and grow old on the map), nothing is asked, not even a line's page
             if (Tekulas.feed.resting()) { liveState = Tekulas.feed.state("")
                 TransitMap.allVehicles(style, seen.values.flatten()) { l -> routes[l.id]?.let { listOf(it.go.path, it.back.path) }.orEmpty() }; delay(5_000); continue }
@@ -814,6 +816,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         launch { Iett.roads(l)?.let { x -> r = x; info = x; way()?.let { w -> TransitMap.line(style, w.path, w.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)) } } }
         iNext = Iett.nextTimes(l, dirN)
         while (true) {
+            MapSeen.wait()
             val seen = refreshN
             // an ask that fails or is limited answers nothing: the buses already shown stay, and age
             buses = Iett.live(l, force = seen != asked); asked = seen; liveState = Iett.feed.state(l.code)

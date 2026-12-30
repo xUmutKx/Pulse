@@ -115,7 +115,7 @@ internal object StopNet {
             if (ps.isEmpty()) return@part
             add(ps.map { it.line }.distinctBy { it.id }); push()
             soonPlanned(ps.take(24)).let { x -> synchronized(lock) { plan = plan + x } }; push()
-            launch(Dispatchers.IO) { while (true) { val x = soonLive(ps.take(24)); synchronized(lock) { live = x }; push(); delay(40_000) } }
+            launch(Dispatchers.IO) { while (true) { MapSeen.wait(); val x = soonLive(ps.take(24)); synchronized(lock) { live = x }; push(); delay(40_000) } }
         }
         // İstanbul
         if (ist) part {
@@ -125,7 +125,7 @@ internal object StopNet {
             suspend fun read() { val t = runCatching { get("$IETT/tr/RouteStation/GetStationInfo?langid=1&dcode=$code") }.getOrNull() ?: return
                 val x = StopData.iettSoon(t, System.currentTimeMillis()); add(x.map { it.line }); synchronized(lock) { live = x }; push() }
             read()
-            launch(Dispatchers.IO) { while (true) { delay(30_000); read() } }
+            launch(Dispatchers.IO) { while (true) { delay(30_000); MapSeen.wait(); read() } }
             // no timetable of its own at Transitous: İETT's planned departures, for the first few lines
             if (s.tid.isEmpty()) launch(Dispatchers.IO) { runCatching {
                 Iett.init(ctx)
@@ -144,7 +144,7 @@ internal object StopNet {
                 val at = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(c.time)
                 val f = File(dir(ctx), "tl_" + safe(s.tid))
                 kept(f, 14 * DAY, { StopData.transitousTimes(it, 0L).second.isNotEmpty() }) { get("$TRANSIT/stoptimes?n=120&stopId=" + enc(s.tid) + "&time=" + enc(at)) }?.let { add(StopData.transitousTimes(it, 0L).second) } }
-            launch(Dispatchers.IO) { while (true) { delay(if (moving) 30_000L else 240_000L); read() } }
+            launch(Dispatchers.IO) { while (true) { delay(if (moving) 30_000L else 240_000L); MapSeen.wait(); read() } }
         }
         // the rail network and the ferries are on the phone already
         if (s.kind != "bus") part {

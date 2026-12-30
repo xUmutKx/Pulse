@@ -134,7 +134,7 @@ internal fun KeepFinding(on: Boolean, tick: Int, known: () -> Boolean, switchedO
         if (ask) launch { networkFix(c, true)?.let { if (!known()) found(it) } }
         var n = 0
         while (true) {
-            kotlinx.coroutines.delay(if (n == 0) 700L else minOf(2000L * n, 12_000L))
+            kotlinx.coroutines.delay(if (n == 0) 700L else minOf(2000L * n, 12_000L)); MapSeen.wait()
             if (known()) return@LaunchedEffect
             if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled && locationOnWithPrivilege(c)) { switchedOn(); return@LaunchedEffect }
             (lastFix(c) ?: rootFix(c))?.let { if (!known()) found(it) }

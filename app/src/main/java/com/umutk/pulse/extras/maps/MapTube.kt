@@ -128,7 +128,7 @@ internal fun TubeWatch(on: Boolean, me: Location?, route: Route?, found: (Locati
         // hours old: one may be anywhere by now
         if (age < 1_800_000L) Tube.ride(c.applicationContext, last, way) { tell(it) } }
     LaunchedEffect(on, last) { Tube.lost = false; if (!on) return@LaunchedEffect; delay(20_000)
-        while (true) { val m = if (Tube.now == null) Masts.find(c.applicationContext) else null; if (m != null) tell(m); Tube.lost = m == null && Tube.now == null; delay(15_000) } }
+        while (true) { MapSeen.wait(); val m = if (Tube.now == null) Masts.find(c.applicationContext) else null; if (m != null) tell(m); Tube.lost = m == null && Tube.now == null; delay(15_000) } }
 }
 
 /** Over the map while under the ground: the line and the station. When nothing on the phone can tell the place, the switch for asking by the networks round it. */

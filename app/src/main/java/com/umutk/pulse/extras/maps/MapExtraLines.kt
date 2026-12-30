@@ -109,7 +109,7 @@ object ExtraLines {
                 val r = Tekulas.route(l) ?: return
                 val line = shape(colour, r.go.path, stopsOf(r.go)); show(line, emptyList(), emptyList())
                 val code = Tekulas.detail(l)?.code.orEmpty()
-                while (true) { show(line, Tekulas.live(code), listOf(r.go.path, r.back.path)); delay(10_000) }
+                while (true) { MapSeen.wait(); show(line, Tekulas.live(code), listOf(r.go.path, r.back.path)); delay(10_000) }
             }
             "i" -> {
                 val l = Iett.ILine(f.key, f.name)
@@ -117,7 +117,7 @@ object ExtraLines {
                 show(shape(colour, r.go.path, stopsOf(r.go)), emptyList(), emptyList())
                 Iett.roads(l)?.let { r = it }
                 val line = shape(colour, r.go.path, stopsOf(r.go))
-                while (true) { show(line, Iett.live(l), listOf(r.go.path, r.back.path)); delay(20_000) }
+                while (true) { MapSeen.wait(); show(line, Iett.live(l), listOf(r.go.path, r.back.path)); delay(20_000) }
             }
             else -> {
                 val c = TransitCities.all.firstOrNull { it.id == f.city }

@@ -213,7 +213,7 @@ internal fun TrainsOnMap(map: MapLibreMap?, style: Style?, idle: Any, on: Boolea
     LaunchedEffect(style, idle, on, dark, buses) { val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         if (!on) { runCatching { MiniTrains.clear(s) }; return@LaunchedEffect }
         // the size goes by how near the map is now, not when this began: zoomed in on, a train kept the size it had from afar and lay over whole blocks
-        while (true) { val z = m.cameraPosition.zoom; val t = m.cameraPosition.target
+        while (true) { MapSeen.wait(); val z = m.cameraPosition.zoom; val t = m.cameraPosition.target
             if (z < MiniTrains.FROM || t == null) { runCatching { MiniTrains.clear(s) }; delay(700); continue }
             val area = runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull(); if (area == null) { delay(700); continue }
             if (!moving() && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching { MiniTrains.tick(c, s, t, area, z, dark, if (buses) MapBusLines.near(t.latitude, t.longitude) else null) }; delay(if (z >= 17.3) 600 else if (z > 15.3) 300 else 800) } } }

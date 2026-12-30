@@ -80,7 +80,7 @@ object StopArrivals {
         if (!covers(p.lat, p.lon)) return
         val ctx = LocalContext.current
         var l by remember(p) { mutableStateOf<List<Coming>?>(null) }
-        LaunchedEffect(p) { while (true) { l = runCatching { at(ctx, p.lat, p.lon) }.getOrNull(); delay(30_000) } }
+        LaunchedEffect(p) { while (true) { MapSeen.wait(); l = runCatching { at(ctx, p.lat, p.lon) }.getOrNull(); delay(30_000) } }
         val v = l ?: return
         if (v.isEmpty()) return
         // shut: one line with the next one; a tap shows them all
