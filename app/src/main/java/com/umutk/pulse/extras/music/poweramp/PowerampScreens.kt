@@ -1093,7 +1093,7 @@ private fun LyricsIcon(track: Track?, onClick: () -> Unit, modifier: Modifier) {
 /** The song menu opened from a list or another skin: the same sheet as the three dots on the cover. */
 @Composable
 internal fun SongSheet(track: Track, onDismiss: () -> Unit) {
-    TrackSheet(track, rememberTrackArt(track), onDismiss = onDismiss, onLyrics = null, onFindArt = null, onInfo = { com.umutk.pulse.extras.music.SongMenus.open(track, "info") })
+    TrackSheet(track, rememberTrackArt(track), onDismiss = onDismiss, onLyrics = null, onFindArt = null, onInfo = { com.umutk.pulse.extras.music.SongMenus.open(track, "info") }, fromList = true)
 }
 
 @Composable

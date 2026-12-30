@@ -94,6 +94,8 @@ private val SheetSub = Color(0xFF9E9E9E)
 @Composable
 internal fun TrackSheet(
     track: Track, art: ImageBitmap?, onDismiss: () -> Unit, onLyrics: (() -> Unit)?, onFindArt: (() -> Unit)?, onInfo: () -> Unit, onEditTags: (() -> Unit)? = null,
+    /** Opened from a list or the search, not the player: Play next and Add to queue take the tiles of Canvas and Similar. */
+    fromList: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -157,9 +159,11 @@ internal fun TrackSheet(
                 val local = track.path.startsWith("/") || track.path.startsWith("content:") || com.umutk.pulse.extras.music.OfflineCache.uriFor(com.umutk.pulse.extras.music.Chapters.real(track.path)) != null
                 // the sheet goes first: the pages of the song menu are drawn by the same host
                 fun page(p: String) { close(); com.umutk.pulse.extras.music.SongMenus.open(track, p) }
+                // from a list or the search the queue actions are the big tiles in front, where Canvas and Similar stand in the player
+                val queueTiles = fromList && !current
                 val rows = buildList<Tile> {
                     // the song already playing cannot be "next"
-                    if (!current) {
+                    if (!current && !queueTiles) {
                         add(Tile(Icons.Rounded.ArrowForward, tr("Play next", "Sıradaki olarak çal"), "next", fluent = "forward") { close(); engine.playNext(track) })
                         add(Tile(Icons.Rounded.QueueMusic, tr("Add to queue", "Sıraya ekle"), "queue") { close(); engine.addToQueue(track) })
                     }
@@ -180,13 +184,21 @@ internal fun TrackSheet(
                 }
                 // the rest as one even grid of tiles: icon over a short name
                 val tiles = buildList<Tile> {
+                    if (queueTiles) {
+                        add(Tile(Icons.Rounded.ArrowForward, tr("Play next", "Sonra oynat"), "nextTile") {
+                            close(); engine.playNext(track); Toast.makeText(ctx, tr("Plays next", "Sıradaki olarak çalacak"), Toast.LENGTH_SHORT).show()
+                        })
+                        add(Tile(Icons.Rounded.QueueMusic, tr("Add to queue", "Sıraya ekle"), "queueTile") {
+                            close(); engine.addToQueue(track); Toast.makeText(ctx, tr("Added to queue", "Sıraya eklendi"), Toast.LENGTH_SHORT).show()
+                        })
+                    }
                     add(Tile(Icons.Rounded.Info, tr("Info", "Bilgi"), "info") { close(); onInfo() })
-                    add(Tile(Icons.Rounded.Movie, "Canvas", "canvas") { pane = "canvas" })
+                    if (!queueTiles) add(Tile(Icons.Rounded.Movie, "Canvas", "canvas") { pane = "canvas" })
                     if (online) {
                         add(Tile(Icons.Rounded.Image, tr("Cover", "Kapak"), "cover") { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() })
                     }
                     // songs of the same kind after this one (YouTube Music's radio of it), and the song sent on
-                    add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri"), "similar") {
+                    if (!queueTiles) add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri"), "similar") {
                         val app = ctx.applicationContext
                         close(); com.umutk.pulse.extras.music.OnlineMusic.startSimilar(ctx, track.path, track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.'), track.artist.orEmpty()) { ok ->
                             Toast.makeText(app, if (ok) tr("Similar songs come next", "Sıradakiler benzer şarkılar") else tr("No similar song found", "Benzer şarkı bulunamadı"), Toast.LENGTH_SHORT).show()

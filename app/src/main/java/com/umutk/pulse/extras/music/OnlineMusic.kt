@@ -334,6 +334,26 @@ object OnlineMusic {
         }
     }
 
+    /**
+     * Puts the online song [h] in the queue without stopping the one that plays: right after it ([next]) or at the end.
+     * Its audio address is found first; [done] is called on the main thread with false when the song could not be opened.
+     */
+    fun enqueue(ctx: Context, h: Hit, next: Boolean, done: (Boolean) -> Unit = {}) {
+        val app = ctx.applicationContext
+        playScope.launch {
+            val ok = runCatching {
+                ytInit(app)
+                val id = withContext(Dispatchers.IO) { idOf(app, h) } ?: return@runCatching false
+                val url = kept(app, id) ?: streamUrlRetry(id) ?: return@runCatching false
+                val engine = MusicPlayerEngine.get(app)
+                val t = track(h, url, id)
+                if (next) engine.playNext(t) else if (engine.player.mediaItemCount == 0) engine.playQueue(listOf(t)) else engine.addToQueue(t)
+                true
+            }.getOrDefault(false)
+            done(ok)
+        }
+    }
+
     /** Plays [h] in YTXTube's music player: the fallback when the song could not be opened in the music player (a Spotify song is looked up on YouTube Music first). */
     suspend fun play(ctx: Context, h: Hit) {
         val id = h.ytId ?: youtube(ctx, "${h.artist} ${h.title}").firstOrNull()?.ytId ?: return

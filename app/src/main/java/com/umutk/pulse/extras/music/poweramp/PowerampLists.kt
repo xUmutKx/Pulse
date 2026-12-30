@@ -10,6 +10,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SkipNext
+import android.widget.Toast
 import com.umutk.pulse.extras.music.shownArtist
 
 import androidx.activity.compose.BackHandler
@@ -721,6 +724,7 @@ private fun rememberArtistPhoto(name: String): androidx.compose.ui.graphics.Imag
  * The lyrics chip switches the results to an online lyrics search of the same text (the lyrics search screen's rule).
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }, autoKeyboard: Boolean = true) {
     // the text lives in MusicNav: an artist or album page opened from here returns to the same search
     // coming back to the search selects the last text, so typing replaces it at once
@@ -768,6 +772,9 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
     }
     // YouTube Music and Spotify (a setting): searched after a pause in the typing, listed after the songs on the phone
     var online by remember { mutableStateOf<List<com.umutk.pulse.extras.music.OnlineMusic.Hit>>(emptyList()) }
+    // the ⋮ menu of an online result (held or its dots): play next, add to queue
+    var onlineMenu by remember { mutableStateOf<com.umutk.pulse.extras.music.OnlineMusic.Hit?>(null) }
+    onlineMenu?.let { h -> OnlineHitSheet(h) { onlineMenu = null } }
     LaunchedEffect(query) {
         online = emptyList()
         if (query.trim().length < 2 || !com.umutk.pulse.extras.music.MusicSettings.onlineSearch(ctx)) return@LaunchedEffect
@@ -870,18 +877,18 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
             }
             if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
-            if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(hits, key = { _, h -> h.index }) { pos, (_, t) -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
-            else itemsIndexed(hits, key = { _, h -> h.index }) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
+            if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(hits, key = { _, h -> h.index }) { pos, (_, t) -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }, onLongClick = { com.umutk.pulse.extras.music.SongMenus.open(t) }, trailing = { SearchMore(style) { com.umutk.pulse.extras.music.SongMenus.open(t) } }) }
+            else itemsIndexed(hits, key = { _, h -> h.index }) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }, onLongClick = { com.umutk.pulse.extras.music.SongMenus.open(t) }, trailing = { SearchMore(style) { com.umutk.pulse.extras.music.SongMenus.open(t) } }) } }
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
                 item { SearchHeader(tr("Online", "Çevrimiçi"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, 0, similar = true) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online.shuffled(), 0, similar = true) }) }
                 itemsIndexed(online) { oi, h ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi, similar = true) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClick = { onlineMenu = h }) { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi, similar = true) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.artist + "  ·  " + (if (h.source == "sp") "Spotify" else "YouTube Music"), color = style.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Icon(Icons.Rounded.PlayArrow, null, tint = style.textDim, modifier = Modifier.size(22.dp))
+                        SearchMore(style) { onlineMenu = h }
                     }
                 }
             }
@@ -948,6 +955,44 @@ private fun SearchHeader(text: String, style: PowerampStyle, onPlay: (() -> Unit
         // play and shuffle of this group, small, at the right end of its heading
         if (onPlay != null) SearchRoundBtn(Icons.Rounded.PlayArrow, style) { onPlay() }
         if (onShuffle != null) SearchRoundBtn(Icons.Rounded.Shuffle, style, Modifier.padding(start = 6.dp)) { onShuffle() }
+    }
+}
+
+/** The three dots at the end of a search result: the song menu. */
+@Composable
+private fun SearchMore(style: PowerampStyle, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.MoreVert, tr("More", "Daha fazla"), tint = style.textDim, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** The song menu of an online search result: it is not in the queue yet, so it is put there first (right after the playing song, or at the end). */
+@Composable
+private fun OnlineHitSheet(h: com.umutk.pulse.extras.music.OnlineMusic.Hit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext
+    fun said(ok: Boolean, yes: String) = Toast.makeText(app, if (ok) yes else tr("Could not open the song", "Şarkı açılamadı"), Toast.LENGTH_SHORT).show()
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF222222)).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF333333))) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(h.artist, color = Color(0xFF9E9E9E), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            listOf<Triple<ImageVector, String, () -> Unit>>(
+                Triple(Icons.Rounded.SkipNext, tr("Play next", "Sonra oynat"), { onDismiss(); com.umutk.pulse.extras.music.OnlineMusic.enqueue(ctx, h, next = true) { said(it, tr("Plays next", "Sıradaki olarak çalacak")) } }),
+                Triple(Icons.Rounded.QueueMusic, tr("Add to queue", "Sıraya ekle"), { onDismiss(); com.umutk.pulse.extras.music.OnlineMusic.enqueue(ctx, h, next = false) { said(it, tr("Added to queue", "Sıraya eklendi")) } }),
+            ).forEach { (ic, label, run) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = run).padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(ic, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
