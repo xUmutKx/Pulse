@@ -49,7 +49,7 @@ object MapThemes {
                     is LineLayer -> l.setProperties(PropertyFactory.lineColor(when {
                         n.contains("water") || n.contains("river") || n.contains("stream") -> "#0A2238"
                         n.contains("motorway") || n.contains("trunk") || n.contains("primary") -> "#3A3A40"
-                        n.contains("boundary") || n.contains("admin") -> "#2A2A30"
+                        n.contains("boundary") || n.contains("admin") -> if (n.contains("country")) "#A8A8B4" else "#74748A"
                         n.contains("rail") -> "#26262A"
                         else -> "#1C1C20"
                     }))

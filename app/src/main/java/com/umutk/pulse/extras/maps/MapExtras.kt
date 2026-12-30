@@ -231,6 +231,22 @@ object MapLayers {
         PropertyFactory.symbolSortKey(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))),
     )
 
+    /** The borders of the districts, which no style draws: quieter than those of the provinces, under the names. */
+    fun districts(s: Style, dark: Boolean) {
+        val src = s.sources.firstOrNull { it is VectorSource }?.id ?: return
+        runCatching {
+            if (s.getLayer("pulse-districts") != null) return
+            val l = org.maplibre.android.style.layers.LineLayer("pulse-districts", src).withSourceLayer("boundary").withProperties(
+                PropertyFactory.lineColor(if (dark) "#56566A" else "#9A93B5"),
+                PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, 0.7f), Expression.stop(14, 1.6f))),
+                PropertyFactory.lineDasharray(arrayOf(4f, 3f)))
+            l.setFilter(Expression.all(Expression.gte(Expression.toNumber(Expression.get("admin_level")), Expression.literal(5)),
+                Expression.lte(Expression.toNumber(Expression.get("admin_level")), Expression.literal(6)), Expression.neq(Expression.get("maritime"), Expression.literal(1))))
+            val names = s.layers.firstOrNull { it is SymbolLayer }?.id
+            if (names != null) s.addLayerBelow(l, names) else s.addLayer(l)
+        }
+    }
+
     fun city(s: Style, on: Boolean, dark: Boolean) {
         val src = s.sources.firstOrNull { it is VectorSource }?.id ?: return
         runCatching {

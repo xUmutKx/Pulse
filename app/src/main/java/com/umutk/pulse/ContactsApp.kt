@@ -325,7 +325,7 @@ internal fun ctSave(ctx: Context, d: CtDetail, photo: ByteArray?, clearPhoto: Bo
 // ------------------------------------------------------------------------------------------------------------ call log
 
 /** type: CallLog.Calls.TYPE (1 in, 2 out, 3 missed, 5 rejected...). */
-class CtCall(val number: String, val name: String?, val type: Int, val date: Long, val secs: Long = 0, val id: Long = 0, val other: Boolean = false)
+class CtCall(val number: String, val name: String?, val type: Int, val date: Long, val secs: Long = 0, val id: Long = 0, val other: Boolean = false, val wa: Boolean = false, val video: Boolean = false)
 
 /** Needs READ_CALL_LOG. Newest [max] first; [CtCall.other] marks a call another app wrote into the list. */
 internal fun ctLoadCalls(ctx: Context, max: Int = 1000): List<CtCall> {

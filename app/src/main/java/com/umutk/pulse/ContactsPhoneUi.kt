@@ -365,7 +365,9 @@ internal fun ctDropCalls(ctx: Context, ids: List<Long>) { ids.chunked(200).forEa
 internal fun CtHistory(number: String, name: String, contacts: List<CtContact>, onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (all, _) = rememberCalls(5000)
+    val (phone, _) = rememberCalls(5000)
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { CtWaCalls.refresh(ctx.applicationContext) } }
+    val wa = CtWaCalls.list; val all = remember(phone, wa) { phone?.let { CtWaCalls.join(it, wa) } }
     val known = remember(contacts) { ctIndex(contacts)[ctKeyOf(number)] }
     val keys = remember(known) { (known?.nums?.split('\n')?.map { ctKeyOf(it) }?.filter { it.isNotEmpty() }.orEmpty() + ctKeyOf(number)).toSet() }
     val list = remember(all, keys) { all.orEmpty().filter { ctKeyOf(it.number) in keys } }
@@ -373,10 +375,10 @@ internal fun CtHistory(number: String, name: String, contacts: List<CtContact>, 
     val tape by produceState(emptyList<CtTape>()) { value = withContext(Dispatchers.IO) { tapes(ctx) } }
     var sure by remember { mutableStateOf("") }
     val writeAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) sure = "delete" }
-    if (sure.isNotEmpty()) WinAlert({ sure = "" }, containerColor = T.panel, warn = true, title = { Text(if (sure == "block") ctr("Block $number?", "$number engellensin mi?") else ctr("Delete ${list.size} calls?", "${list.size} arama silinsin mi?"), color = T.text) },
+    if (sure.isNotEmpty()) WinAlert({ sure = "" }, containerColor = T.panel, warn = true, title = { Text(if (sure == "block") ctr("Block $number?", "$number engellensin mi?") else ctr("Delete ${list.count { !it.wa }} calls?", "${list.count { !it.wa }} arama silinsin mi?"), color = T.text) },
         confirmButton = { Disc(if (sure == "block") "prohibited" else "delete", Color.Transparent, CT_RED) {
             if (sure == "block") Toast.makeText(ctx, if (CtPhone.block(ctx, number)) ctr("Blocked", "Engellendi") else ctr("Failed", "Başarısız"), Toast.LENGTH_SHORT).show()
-            else scope.launch { withContext(Dispatchers.IO) { ctDropCalls(ctx, list.map { it.id }) }; CtRec.rev++; onBack() }
+            else scope.launch { withContext(Dispatchers.IO) { ctDropCalls(ctx, list.filter { !it.wa }.map { it.id }) }; CtRec.rev++; onBack() }
             sure = ""
         } }, dismissButton = { Disc("close", Color.Transparent, T.sub) { sure = "" } })
     Box(Modifier.fillMaxSize().background(ctPage)) {
@@ -402,7 +404,8 @@ internal fun CtHistory(number: String, name: String, contacts: List<CtContact>, 
                                     Text(clock(ctx, r.c.date), color = T.text, fontSize = 18.sp)
                                     Row(verticalAlignment = Alignment.CenterVertically) { PIcon(kindIcon(r.c.type), ink, 16.dp); Text(kindName(r.c), color = ink, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp)) }
                                 }
-                                tape.of(r.c)?.let { u -> Box(Modifier.width(1.dp).height(24.dp).background(T.line)); Disc("micFill", Color.Transparent, T.text) { hear(ctx, u) } }
+                                if (r.c.wa) { if (r.c.video) PIcon("video", T.sub, 18.dp); Box(Modifier.padding(start = 10.dp)) { PIcon("chat", T.sub, 18.dp) } }
+                                else tape.of(r.c)?.let { u -> Box(Modifier.width(1.dp).height(24.dp).background(T.line)); Disc("micFill", Color.Transparent, T.text) { hear(ctx, u) } }
                             }
                             if (!r.last) Line()
                         }
@@ -415,7 +418,7 @@ internal fun CtHistory(number: String, name: String, contacts: List<CtContact>, 
             @Composable fun act(icon: String, t: String, go: () -> Unit) = Column(Modifier.width(72.dp).clip(sh).clickable(onClick = go).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { PIcon(icon, T.text, 22.dp); Text(t, color = T.text, fontSize = 12.sp, maxLines = 1) }
             act("share", ctr("Share", "Paylaş")) { start(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, if (number == name) number else "$name\n$number"), null)) }
             if (CtPhone.isDefault(ctx)) act("prohibited", ctr("Block", "Engelle")) { sure = "block" }
-            act("delete", ctr("Delete", "Sil")) { if (list.isNotEmpty()) { if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED) sure = "delete" else writeAsk.launch(Manifest.permission.WRITE_CALL_LOG) } }
+            act("delete", ctr("Delete", "Sil")) { if (list.any { !it.wa }) { if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED) sure = "delete" else writeAsk.launch(Manifest.permission.WRITE_CALL_LOG) } }
         }
     }
 }
@@ -445,7 +448,15 @@ private fun Bars(title: String, v: List<Long>, say: (Int) -> String, axis: (Int)
 /** The recap: how long, with whom and when, for a week, a month, a year or everything. */
 @Composable
 internal fun CtStats(contacts: List<CtContact>, onBack: () -> Unit, onHistory: (String, String) -> Unit) {
-    val (all, ask) = rememberCalls(20000)
+    val ctx = LocalContext.current
+    val (phone, ask) = rememberCalls(20000)
+    val waOn = CtWaCalls.on; val wa = CtWaCalls.list
+    LaunchedEffect(waOn) {
+        val why = withContext(Dispatchers.IO) { CtWaCalls.refresh(ctx.applicationContext) } ?: return@LaunchedEffect
+        if (CtWaCalls.list.isEmpty()) CtWaCalls.set(ctx, false)
+        Toast.makeText(ctx, when (why) { "root" -> ctr("Root access is needed", "Root erişimi gerekli"); "space" -> ctr("Not enough free space", "Yeterli boş alan yok"); else -> ctr("No calls found in WhatsApp", "WhatsApp'ta arama bulunamadı") }, Toast.LENGTH_SHORT).show()
+    }
+    val all = remember(phone, wa) { phone?.let { CtWaCalls.join(it, wa) } }
     var days by remember { mutableIntStateOf(30) }
     var pick by remember { mutableStateOf(false) }
     val spans = listOf(7 to ctr("Last 7 days", "Son 7 gün"), 30 to ctr("Last 30 days", "Son 30 gün"), 365 to ctr("Last year", "Son 1 yıl"), 0 to ctr("All time", "Tüm zamanlar"))
@@ -467,6 +478,9 @@ internal fun CtStats(contacts: List<CtContact>, onBack: () -> Unit, onHistory: (
                 val change = if (before > 0) ((total - before) * 100 / before).toInt() else null
                 Text(listOfNotNull(ctr("${l.size} calls", "${l.size} arama"), change?.let { ctr("${if (it >= 0) "+" else ""}$it% on the period before", "önceki döneme göre ${if (it >= 0) "+" else ""}%$it") }).joinToString("  ·  "), color = T.sub, fontSize = 14.sp)
             }
+            if (remember { ctWaInstalled(ctx) }) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp).card(RoundedCornerShape(round))) {
+                CtSwitch("chat", if (CtWaCalls.busy) "WhatsApp…" else "WhatsApp", waOn) { CtWaCalls.set(ctx, it) }
+            }
             if (l.isEmpty()) return@Column
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp).card(RoundedCornerShape(round)).padding(vertical = 14.dp)) {
                 listOf(Triple("callIn", ctr("Incoming", "Gelen"), l.filter { it.type == 1 || it.type == 7 }), Triple("callOut", ctr("Outgoing", "Giden"), l.filter { it.type == 2 }), Triple("callMissed", ctr("Missed", "Cevapsız"), l.filter { it.type == 3 })).forEach { (ic, t, x) ->
@@ -484,10 +498,15 @@ internal fun CtStats(contacts: List<CtContact>, onBack: () -> Unit, onHistory: (
                 val best = people.first().second.coerceAtLeast(1)
                 people.forEachIndexed { i, (cs, secs) ->
                     val n = nameOf(cs.first())
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).card(cardShape(i == 0, i == people.lastIndex)).clickable { onHistory(cs.first().number, n) }.padding(18.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).card(cardShape(i == 0, i == people.lastIndex)).clickable { onHistory((cs.firstOrNull { !it.wa } ?: cs.first()).number, n) }.padding(18.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CtAvatar(byNum[ctKeyOf(cs.first().number)]?.photo, n, 38.dp)
                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
                             Row { Text(n, color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text(ctLength(secs) + "  ·  ${cs.size}", color = T.sub, fontSize = 13.sp) }
+                            val chat = cs.filter { it.wa }
+                            if (chat.isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                @Composable fun part(icon: String, x: List<CtCall>) { PIcon(icon, T.sub, 13.dp); Text(ctLength(x.sumOf { it.secs }) + "  ·  ${x.size}", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 5.dp, end = 14.dp)) }
+                                if (chat.size < cs.size) part("phone", cs.filter { !it.wa }); part("chat", chat)
+                            }
                             Box(Modifier.padding(top = 6.dp).fillMaxWidth((secs.toFloat() / best).coerceIn(.02f, 1f)).height(4.dp).clip(RoundedCornerShape(if (T.material) 2.dp else 0.dp)).background(ctAcc))
                         }
                     }
@@ -506,7 +525,12 @@ internal fun CtStats(contacts: List<CtContact>, onBack: () -> Unit, onHistory: (
                 talks.maxByOrNull { it.secs }?.let { fact(ctr("Longest call", "En uzun arama"), ctLength(it.secs)); fact(ctr("With", "Kiminle"), nameOf(it)) }
                 if (talks.isNotEmpty()) fact(ctr("Average call", "Ortalama arama"), ctLength(total / talks.size))
                 l.groupBy { dayOf(it.date) }.maxByOrNull { it.value.sumOf { c -> c.secs } }?.let { fact(ctr("Busiest day", "En yoğun gün"), dayName(it.key)) }
-                fact(ctr("Different numbers", "Farklı numara"), "${l.map { ctKeyOf(it.number) }.distinct().size}")
+                fact(ctr("Different numbers", "Farklı numara"), "${l.map { ctKeyOf(it.number) }.filter { it.isNotEmpty() || wa.isEmpty() }.distinct().size}")
+                val chat = l.filter { it.wa }
+                if (chat.isNotEmpty()) {
+                    fun sum(x: List<CtCall>) = ctLength(x.sumOf { it.secs }) + "  ·  ${x.size}"
+                    fact(ctr("Phone calls", "Telefon aramaları"), sum(l.filter { !it.wa })); fact(ctr("WhatsApp, voice", "WhatsApp, sesli"), sum(chat.filter { !it.video })); fact(ctr("WhatsApp, video", "WhatsApp, görüntülü"), sum(chat.filter { it.video }))
+                }
             }
         }
     }

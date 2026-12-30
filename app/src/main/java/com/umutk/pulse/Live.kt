@@ -88,11 +88,13 @@ object Live {
                     cn.inputStream.use { s -> while (true) { val k = s.read(buf); if (k < 0) break; out.write(buf, 0, k); require(out.size() <= MAX) { "too big" }; SelfUpdate.progress.value = (out.size().toFloat() / p.size.coerceAtLeast(1)).coerceIn(0f, .95f) } }
                     out.toByteArray()
                 } finally { cn.disconnect() }
+                require(b.size.toLong() == p.size) { tr("the download was cut off", "indirme yarım kaldı") }
                 put(app, b)
                 SelfUpdate.progress.value = null
                 finish(app)
             } catch (e: Throwable) {
                 SelfUpdate.message.value = tr("Update failed: ", "Güncelleme olmadı: ") + (e.message ?: e.javaClass.simpleName)
+                tell(app, SelfUpdate.message.value)
             } finally { SelfUpdate.progress.value = null; busy = false }
         }
     }
@@ -121,12 +123,17 @@ object Live {
         if (me.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) { done(c); kotlinx.coroutines.delay(1200); quit(c) }
     }
 
+    /** Trouble is said aloud too: the page of the updates may be closed by then. */
+    private fun tell(c: Context, text: String) = note(c, 2054, R.drawable.ic_notif_download_done, tr("Pulse was not updated", "Pulse güncellenmedi"), text)
+
+    private fun done(c: Context) = note(c, 2053, R.drawable.ic_notif_download_done, tr("Pulse is up to date", "Pulse güncellendi"), null)
+
     @android.annotation.SuppressLint("MissingPermission")
-    private fun done(c: Context) = runCatching {
+    private fun note(c: Context, id: Int, icon: Int, title: String, text: String?) = runCatching {
         val open = PendingIntent.getActivity(c, 2053, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(QuietChannel("pulse_app_updates", tr("App updates", "Uygulama güncellemeleri"), NotificationManager.IMPORTANCE_DEFAULT))
-        NotificationManagerCompat.from(c).notify(2053, NotificationCompat.Builder(c, "pulse_app_updates").setSmallIcon(R.drawable.ic_notif_download_done)
-            .setContentTitle(tr("Pulse is up to date", "Pulse güncellendi")).setContentIntent(open).setAutoCancel(true).setSilent(true).build())
+        NotificationManagerCompat.from(c).notify(id, NotificationCompat.Builder(c, "pulse_app_updates").setSmallIcon(icon)
+            .setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).setSilent(true).build())
     }
 
     /** Ends every process of Pulse: Android brings back the home screen and the services, on the new code. */
@@ -142,7 +149,7 @@ object Live {
     }
 
     /** Back to the APK as it was installed. */
-    fun undo(c: Context) { runCatching { val d = dir(c); File(d, "bad").writeText("${number(c)}"); File(d, "cur").delete() }; restart(c) }
+    fun undo(c: Context) { runCatching { val d = dir(c); File(d, "bad").writeText("${number(c)}"); File(d, "undone").writeText("1"); File(d, "spare").delete(); File(d, "cur").delete() }; restart(c) }
 
     // ---------------------------------------------------------------- the patch itself
     private fun put(c: Context, b: ByteArray) {
@@ -157,10 +164,12 @@ object Live {
         val n = head.getInt("n"); require(n > number(c)) { tr("already in place", "zaten kurulu") }
         val z = Inflater(); z.setInput(b, at + 4 + head0(b, at), b.size - at - 4 - head0(b, at))
         fun take(k: Int): ByteArray { val o = ByteArray(k); var i = 0; while (i < k) { val r = z.inflate(o, i, k - i); require(r > 0 || !z.finished() && !z.needsInput()) { "cut off" }; i += r }; return o }
-        val out = File(d, "p$n.tmp")
-        ZipFile(info.sourceDir).use { apk -> ZipOutputStream(out.outputStream().buffered(1 shl 16)).use { zip ->
+        val out = File(d, "p$n.tmp"); out.delete()
+        val l = head.getJSONArray("parts"); val need = (0 until l.length()).sumOf { l.getJSONObject(it).getLong("size") }
+        require(d.usableSpace > need + 60_000_000L) { tr("not enough free space", "yeterli boş alan yok") }
+        try {
+        java.io.FileOutputStream(out).use { raw -> ZipFile(info.sourceDir).use { apk -> val zip = ZipOutputStream(raw.buffered(1 shl 16))
             fun store(name: String, data: ByteArray) { zip.putNextEntry(ZipEntry(name).apply { method = ZipEntry.STORED; size = data.size.toLong(); compressedSize = size; crc = CRC32().apply { update(data) }.value }); zip.write(data); zip.closeEntry() }
-            val l = head.getJSONArray("parts")
             for (i in 0 until l.length()) {
                 val p = l.getJSONObject(i); val name = p.getString("name"); val size = p.getInt("size"); require(size in 0..60_000_000)
                 require(Regex("classes[0-9]*\\.dex").matches(name) || name.startsWith("assets/") && ".." !in name)
@@ -172,14 +181,21 @@ object Live {
                 require(sha256Hex(data) == p.getString("sha")) { "$name: sha" }
                 store(name, data)
             }
+            zip.finish(); zip.flush(); raw.fd.sync()
         } }
-        z.end()
+        // read back from the phone's storage: every file must be what was signed, and the code must open, before anything points to it
+        ZipFile(out).use { f -> for (i in 0 until l.length()) { val p = l.getJSONObject(i); val name = p.getString("name"); val e = requireNotNull(f.getEntry(name)) { "$name: " + tr("missing", "eksik") }
+            require(sha256Hex(f.getInputStream(e).use { it.readBytes() }) == p.getString("sha")) { "$name: " + tr("not written right", "doğru yazılmadı") } } }
+        } catch (e: Throwable) { out.delete(); throw e } finally { z.end() }
         val done = File(d, "p$n.zip"); done.delete()
         // Android 14 runs no code from a file that could still be written to
         out.setReadOnly(); require(out.renameTo(done))
+        // the small update that runs now is known to be good: it stays as the spare one
+        val was = State.read(d, info.sourceDir)?.takeIf { it.path == State.running && it.path != done.path }
+        if (was != null) was.write(d, "spare") else File(d, "spare").delete()
         State(done.path, info.sourceDir, n).write(d)
-        d.listFiles()?.filter { it.name.startsWith("p") && it != done && it.path != State.running }?.forEach { it.delete() }
-        File(d, "boot").delete(); File(d, "bad").delete()
+        d.listFiles()?.filter { Regex("p[0-9]+\\.(zip|tmp)").matches(it.name) && it != done && it.path != State.running && it.path != was?.path }?.forEach { it.delete() }
+        listOf("boot", "bad", "told", "undone").forEach { File(d, it).delete() }
     }
 
     private fun head0(b: ByteArray, at: Int) = ByteBuffer.wrap(b, at, 4).int
@@ -212,6 +228,8 @@ object Live {
     fun up(app: android.app.Application) {
         if (Build.VERSION.SDK_INT < 29) return
         val path = State.running
+        // an update that did not start was taken back: said once
+        runCatching { val d = dir(app); if (File(d, "bad").isFile && !File(d, "told").exists() && !File(d, "undone").exists()) { File(d, "told").writeText("1"); tell(app, tr("The new code did not start; Pulse went back to the one before.", "Yeni kod açılmadı, Pulse önceki haline döndü.")) } }
         if (path == null) { // left over from the APK before this one
             val d = dir(app); if (File(d, "cur").isFile && State.read(d, app.applicationInfo.sourceDir) == null) d.deleteRecursively()
             return
@@ -236,11 +254,11 @@ object Live {
 
     /** What is in place: the file with the new code, the APK it was made from (its folder changes with every install), its number. */
     internal class State(val path: String, val source: String, val n: Int) {
-        fun write(d: File) { val t = File(d, "cur.tmp"); t.writeText("$path\n$source\n$n"); require(t.renameTo(File(d, "cur"))) }
+        fun write(d: File, name: String = "cur") { val t = File(d, "$name.tmp"); t.writeText("$path\n$source\n$n"); require(t.renameTo(File(d, name))) }
         companion object {
             /** The patch this very process runs on; told through a property, since the code that started the process is not the code that runs in it. */
             val running: String? get() = System.getProperty("pulse.live")
-            fun read(d: File, source: String): State? { val l = File(d, "cur").takeIf { it.isFile }?.readLines() ?: return null; return if (l.size >= 3 && l[1] == source && File(l[0]).isFile) State(l[0], l[1], l[2].toInt()) else null }
+            fun read(d: File, source: String, name: String = "cur"): State? { val l = File(d, name).takeIf { it.isFile }?.readLines() ?: return null; return if (l.size >= 3 && l[1] == source && File(l[0]).isFile) State(l[0], l[1], l[2].toInt()) else null }
         }
     }
 
@@ -250,7 +268,12 @@ object Live {
         if (s == null) null else {
             val boot = File(d, "boot"); val tries = if (boot.isFile) boot.length() else 0L
             // it is counted before the start and forgotten once a process stands: what fails to start again and again is not tried any more
-            if (tries >= 14) { File(d, "bad").writeText("${s.n}"); File(d, "cur").delete(); boot.delete(); null }
+            // back to the small update before it when that one is still there, else to the APK
+            if (tries >= 14) {
+                File(d, "bad").writeText("${s.n}"); File(d, "told").delete(); boot.delete()
+                val spare = State.read(d, info.sourceDir, "spare"); File(d, "spare").delete()
+                if (spare != null && spare.n != s.n) { spare.write(d); loader(cl, info) } else { File(d, "cur").delete(); null }
+            }
             else {
                 boot.appendText("x")
                 val abi = info.nativeLibraryDir?.let { File(it).name }; val libs = buildList { info.nativeLibraryDir?.let { add(it) }; val a = when (abi) { "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> abi }; if (a != null) add(info.sourceDir + "!/lib/" + a) }

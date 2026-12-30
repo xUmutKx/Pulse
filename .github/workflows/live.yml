@@ -62,7 +62,7 @@ jobs:
           gh run download "${{ matrix.t.run }}" -n "mapping-${{ matrix.t.variant }}" -D map
           MAP=$(find "$PWD/map" -name mapping.txt | head -1)
           printf -- '-applymapping %s\n' "$MAP" > "$RUNNER_TEMP/live.pro"
-          pip install -q bsdiff4
+          pip install -q bsdiff4 numpy
       - name: Release key (a temporary file, never in the repo)
         env:
           PULSE_KEYSTORE_B64: ${{ secrets.PULSE_KEYSTORE_B64 }}
@@ -105,6 +105,12 @@ jobs:
           V=$(jq -r .v .github/live.json)
           python3 scripts/livepatch.py base/*.apk dex "$A" "$RUNNER_TEMP/k.pem" "out/$LIVE_BASE-$GITHUB_RUN_NUMBER.plp" --base "$LIVE_BASE" --n "$GITHUB_RUN_NUMBER" --v "$V" | tee -a "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/k.p12" "$RUNNER_TEMP/k.pem"
+          # the phone's own steps, once here: nothing is published that does not give the signed code back, or that the certificate inside the APK does not vouch for
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keytool -exportcert -rfc -keystore "$PULSE_KEYSTORE" -storepass "$PULSE_STORE_PASSWORD" -alias pulse > "$RUNNER_TEMP/c.pem" 2> /dev/null
+          H=$(openssl x509 -in "$RUNNER_TEMP/c.pem" -outform DER | sha256sum | cut -d' ' -f1)
+          "$BT/apksigner" verify --print-certs base/*.apk > "$RUNNER_TEMP/certs.txt"; grep -qi "$H" "$RUNNER_TEMP/certs.txt" || { echo "::error::the APK has another certificate"; exit 1; }
+          for f in out/*.plp; do python3 scripts/livecheck.py base/*.apk "$f" "$RUNNER_TEMP/c.pem" --base "$LIVE_BASE" | tee -a "$GITHUB_STEP_SUMMARY"; done
       - uses: actions/upload-artifact@v5
         with:
           name: live-${{ matrix.t.run }}-${{ matrix.t.variant }}

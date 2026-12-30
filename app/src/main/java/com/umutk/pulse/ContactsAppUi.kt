@@ -1496,7 +1496,7 @@ private fun CtSetGroup(title: String, icon: String, open: Boolean, c: @Composabl
     }
 }
 @Composable private fun CtGo(icon: String, title: String, value: String?, f: () -> Unit) = SetRow({ PIcon(icon, T.sub, 24.dp) }, title, value, f)
-@Composable private fun CtSwitch(icon: String, title: String, on: Boolean, f: (Boolean) -> Unit) = SetSwitchRow({ PIcon(icon, T.sub, 24.dp) }, title, on, f)
+@Composable internal fun CtSwitch(icon: String, title: String, on: Boolean, f: (Boolean) -> Unit) = SetSwitchRow({ PIcon(icon, T.sub, 24.dp) }, title, on, f)
 
 /** Several choices at once, the look's own check boxes. */
 @Composable

@@ -342,7 +342,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // the map view and its lifecycle
     // the map opens in its own colour: a dark or black map no longer flashes white while its first tiles load
-    val view = remember { MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
+    val view = remember { MapNet.install(); MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
         .foregroundLoadColor(when { black -> android.graphics.Color.BLACK; MapSources.light(sourceId) -> 0xFFF2EFE9.toInt(); else -> 0xFF15171B.toInt() })).also { it.onCreate(null) } }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -367,7 +367,9 @@ private fun MapsHubBody(back: () -> Unit) {
             private fun drop() { CityTiles.forget(); runCatching { view.onLowMemory() } }
         }
         ctx.registerComponentCallbacks(short)
+        val unwatch = MapNet.watch(ctx, view)
         onDispose {
+            unwatch()
             ctx.unregisterComponentCallbacks(short)
             owner.lifecycle.removeObserver(obs)
             view.onPause(); view.onStop(); view.onDestroy()
@@ -532,6 +534,7 @@ private fun MapsHubBody(back: () -> Unit) {
             Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s); MapMarks.install(s)
             MapLife.install(s); Boats.install(s); MiniTrains.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
+            MapLayers.districts(s, night || black || sourceId == "dark" || sourceId == "mb_dark")
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
             // İstanbul's rail network under the route and the pins (kept a month on the phone)
             IstRail.init(ctx); IstRail.install(s, night || black || sourceId == "dark")

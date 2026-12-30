@@ -41,7 +41,7 @@ private const val WA_FULL = 400
 private val waJid = Regex("^([0-9]{5,20})@(s\\.whatsapp\\.net|c\\.us|lid)")
 /** The full pictures are kept under the plain number (905...jpg). */
 private val waPlain = Regex("^([0-9]{7,16})\\.(jpe?g|j|webp|png)$")
-private val waApps = listOf("com.whatsapp", "com.whatsapp.w4b")
+internal val waApps = listOf("com.whatsapp", "com.whatsapp.w4b")
 /** Accounts that are other apps' copies of a contact, never the place for a photo. */
 private val ctMessengerAccounts = listOf("whatsapp", "telegram", "signal", "thoughtcrime", "viber", "beeper", "tachyon", "skype")
 
@@ -94,7 +94,7 @@ private fun readLine(inp: InputStream): String? {
 }
 
 /** Copies one file out of WhatsApp's folder through su into [to] (written by this app, so it is ours to open). */
-private fun waCopy(mode: Int, from: String, to: File): Boolean = runCatching {
+internal fun waCopy(mode: Int, from: String, to: File): Boolean = runCatching {
     val p = ProcessBuilder(Shell.rootArgs("exec 2>/dev/null; [ -f '$from' ] && cat '$from'", mode)).start()
     runCatching { p.outputStream.close() }
     to.outputStream().use { p.inputStream.copyTo(it) }
@@ -106,7 +106,7 @@ private fun waCopy(mode: Int, from: String, to: File): Boolean = runCatching {
  * WhatsApp's contact table: chat id user -> phone digits (for @lid ids, which carry no number) and -> the phone's raw contact id it linked.
  * Read from a copy of wa.db; columns are looked up by name, so a missing one only drops that link.
  */
-private fun waLinks(ctx: Context, mode: Int, base: String, people: MutableSet<String>): Pair<Map<String, String>, Map<String, Long>> {
+internal fun waLinks(ctx: Context, mode: Int, base: String, people: MutableSet<String>): Pair<Map<String, String>, Map<String, Long>> {
     val dir = File(ctx.cacheDir, "wa_links").apply { deleteRecursively(); mkdirs() }
     val numbers = HashMap<String, String>(); val raws = HashMap<String, Long>()
     try {

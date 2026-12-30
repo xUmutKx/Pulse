@@ -4,6 +4,9 @@
     52699340111
   ],
   "en": [
+    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
+    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
+    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
     "Game Hub: the black icon is back inside Pulse",
     "Circle to Search: no crash when an answer changes under a marked text",
     "Street game: people walk naturally, with feet that roll from heel to toe",
@@ -12,6 +15,9 @@
     "Game Hub and the code editor: two crashes fixed"
   ],
   "tr": [
+    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
+    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
+    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
     "Game Hub: siyah simge Pulse'un içinde geri geldi",
     "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
     "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
