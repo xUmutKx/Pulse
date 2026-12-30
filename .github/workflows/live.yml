@@ -61,7 +61,9 @@ jobs:
           gh run download "${{ matrix.t.run }}" -n "pulse-${{ matrix.t.variant }}" -D base
           gh run download "${{ matrix.t.run }}" -n "mapping-${{ matrix.t.variant }}" -D map
           MAP=$(find "$PWD/map" -name mapping.txt | head -1)
-          printf -- '-applymapping %s\n' "$MAP" > "$RUNNER_TEMP/live.pro"
+          # no -applymapping: with the APK's names R8 wrote a dex Android refused ("Out-of-order method_ids", Live #9 and #10). The patch carries the
+          # whole code instead (every classesN.dex, scripts/livepatch.py), so its own names only have to agree with themselves; kept names (manifest, JNI) stay as they are
+          : > "$RUNNER_TEMP/live.pro"
           pip install -q bsdiff4 numpy
       - name: Release key (a temporary file, never in the repo)
         env:
