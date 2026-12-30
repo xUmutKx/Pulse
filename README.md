@@ -65,7 +65,10 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 
 ### The game shelf
 
-<p align="center"><a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/room.jpg" width="900" alt="The Games Room: a desk with a television, two consoles and a computer, the games in their cases"></a></p>
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/room.jpg" width="49%" alt="The Games Room: a desk with a television, two consoles and a computer"></a>
+<a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/shelf.jpg" width="49%" alt="The Games Room: the bookcase with the games in their boxes"></a>
+</p>
 
 <p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all in your browser</a></b></p>
 
