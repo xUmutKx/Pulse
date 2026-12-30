@@ -1,0 +1,63 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Written by Pulse: npm as the Linux environment runs it, with one fix.
+# Claude Code's npm package ships one native program per platform. Termux's Node.js says "android", for which it has none
+# (its install stops with "Native binaries for linux-arm64-android are not available"), so its Linux program is installed
+# instead and runs on Termux's glibc (glibc-repo), which Pulse's PRoot shows at /lib. With Node.js for Linux (node-setup) npm
+# takes the Linux program itself and only its install script is run when npm skipped it. Every other npm command is npm's own.
+NPM="$(command -v npm)"
+[ -n "$NPM" ] || { echo "npm is not installed: node-setup (Node.js for Linux) or pkg install nodejs" >&2; exit 127; }
+case "$1" in
+  i|in|ins|inst|insta|instal|install|isnt|isnta|isntal|isntall|add|update|up|upgrade|udpate) ;;
+  *) exec "$NPM" "$@" ;;
+esac
+global=""; want=""; rest=()
+for a in "${@:2}"; do
+  case "$a" in
+    -g|--global|--location=global) global=1 ;;
+    @anthropic-ai/claude-code|@anthropic-ai/claude-code@*) want="$a"; continue ;;
+  esac
+  rest+=("$a")
+done
+[ -n "$global" ] && [ -n "$want" ] || exec "$NPM" "$@"
+case "$1" in update|up|upgrade|udpate) want="@anthropic-ai/claude-code@latest" ;; esac
+
+# Node.js for Linux (node-setup): npm takes the Linux program itself; npm 11.17+ skips install scripts unless allowed, and
+# Claude Code's script is what puts its program in place, so it is run after npm when it did not run
+if [ "$(node -p process.platform 2>/dev/null)" = linux ]; then
+  "$NPM" "$@" || exit $?
+  root="$("$NPM" root -g)/@anthropic-ai/claude-code"
+  if ! head -c 4 "$root/bin/claude.exe" 2>/dev/null | grep -q ELF; then node "$root/install.cjs" || exit $?; fi
+  head -c 4 "$root/bin/claude.exe" 2>/dev/null | grep -q ELF && echo "Claude Code is ready: claude"
+  exit 0
+fi
+
+case "$(uname -m)" in
+  aarch64|arm64) cpu=arm64; ld=ld-linux-aarch64.so.1 ;;
+  x86_64) cpu=x64; ld=ld-linux-x86-64.so.2 ;;
+  *) echo "Claude Code has no Linux program for $(uname -m)." >&2; exit 1 ;;
+esac
+
+if [ ! -e "$PREFIX/glibc/lib/$ld" ]; then
+  echo "Claude Code's program needs glibc: installing Termux's glibc-repo and glibc-runner (once) …"
+  export DEBIAN_FRONTEND=noninteractive
+  pkg install -y glibc-repo || exit 1
+  pkg install -y glibc-runner || pkg install -y glibc || exit 1
+  [ -e "$PREFIX/glibc/lib/$ld" ] || { echo "glibc was installed but $ld is not in $PREFIX/glibc/lib" >&2; exit 1; }
+fi
+
+echo "Installing $want with its Linux $cpu program …"
+"$NPM" install -g "$want" --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-fund --no-audit || exit $?
+root="$("$NPM" root -g)/@anthropic-ai/claude-code"
+bin="$(find "$root" -path "*/claude-code-linux-$cpu/claude" -type f 2>/dev/null | head -n 1)"
+if [ -z "$bin" ]; then
+  [ -s "$root/bin/claude.exe" ] && head -c 4 "$root/bin/claude.exe" | grep -q ELF && { echo "Claude Code is installed (its program was already in place)."; exit 0; }
+  echo "npm did not download Claude Code's Linux program (@anthropic-ai/claude-code-linux-$cpu)." >&2; exit 1
+fi
+mv -f "$bin" "$root/bin/claude.exe" && chmod 755 "$root/bin/claude.exe" || exit 1
+
+# the other packages of the same command, if any
+if [ ${#rest[@]} -gt 0 ]; then
+  others=0; for a in "${rest[@]}"; do case "$a" in -*) ;; *) others=1 ;; esac; done
+  [ $others = 1 ] && { "$NPM" "$1" "${rest[@]}" || exit $?; }
+fi
+echo "Claude Code is ready: claude"

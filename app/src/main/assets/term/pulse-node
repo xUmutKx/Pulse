@@ -1,0 +1,63 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Written by Pulse: node-setup [lts|latest|24|26|<version>]
+# Puts nodejs.org's own Node.js for Linux (the glibc build) in $PREFIX/opt/node and runs it on Termux's glibc (glibc-repo), which
+# Pulse's PRoot shows at /lib. To npm this is a normal Linux: the ready-made native modules of npm packages (node-pty, sharp, koffi …)
+# and programs such as Claude Code's are the Linux ones, nothing has to be compiled. Global packages go to $PREFIX/opt/npm, so they
+# stay when Node.js is replaced by a newer one.
+want="${1:-lts}"
+case "$(uname -m)" in
+  aarch64|arm64) a=arm64; ld=ld-linux-aarch64.so.1 ;;
+  x86_64) a=x64; ld=ld-linux-x86-64.so.2 ;;
+  *) echo "node-setup: nodejs.org has no Linux build for $(uname -m) that runs here; use: pkg install nodejs" >&2; exit 1 ;;
+esac
+export DEBIAN_FRONTEND=noninteractive
+command -v curl >/dev/null 2>&1 || pkg install -y curl || exit 1
+command -v xz >/dev/null 2>&1 || pkg install -y xz-utils || exit 1
+
+if [ ! -e "$PREFIX/glibc/lib/$ld" ] || [ ! -e "$PREFIX/glibc/lib/libstdc++.so.6" ]; then
+  echo "Node.js for Linux needs glibc: installing Termux's glibc-repo, glibc and its C++ library (once) …"
+  pkg install -y glibc-repo || exit 1
+  pkg install -y glibc gcc-libs-glibc || pkg install -y glibc-runner || exit 1
+fi
+for f in "$ld" libstdc++.so.6 libgcc_s.so.1; do
+  [ -e "$PREFIX/glibc/lib/$f" ] || { echo "node-setup: $f is missing in $PREFIX/glibc/lib after installing glibc" >&2; exit 1; }
+done
+
+echo "Looking up Node.js ($want) …"
+idx="$(curl -fsSL https://nodejs.org/dist/index.json)" || { echo "node-setup: nodejs.org could not be reached" >&2; exit 1; }
+rows="$(printf '%s\n' "$idx" | grep '"version":"v' | grep "\"linux-$a\"")"
+case "$want" in
+  lts) row="$(printf '%s\n' "$rows" | grep '"lts":"' | head -n 1)" ;;
+  latest|current) row="$(printf '%s\n' "$rows" | grep -E '"version":"v[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1)" ;;
+  v*|[0-9]*) v="${want#v}"; row="$(printf '%s\n' "$rows" | grep -E "\"version\":\"v${v//./\\.}(\\.|\")" | grep -E '"version":"v[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1)" ;;
+  *) echo "usage: node-setup [lts|latest|24|26|<version>]" >&2; exit 2 ;;
+esac
+ver="$(printf '%s' "$row" | sed -n 's/.*"version":"\(v[0-9.]*\)".*/\1/p')"
+[ -n "$ver" ] || { echo "node-setup: no Node.js $want for linux-$a on nodejs.org" >&2; exit 1; }
+if [ -x "$PREFIX/opt/node/bin/node" ] && [ "$("$PREFIX/opt/node/bin/node" -v 2>/dev/null)" = "$ver" ]; then
+  echo "Node.js $ver is already installed."; exit 0
+fi
+
+name="node-$ver-linux-$a.tar.xz"
+# the download goes to Download/Pulse/.cache when Pulse may write there, not into app data
+dl="${NPM_CONFIG_CACHE%/npm}"; [ -n "$NPM_CONFIG_CACHE" ] && [ -d "$dl" ] || dl="$PREFIX/tmp"
+echo "Downloading $name …"
+curl -fL --retry 2 -sS -o "$dl/$name" "https://nodejs.org/dist/$ver/$name" || { rm -f "$dl/$name"; echo "node-setup: the download failed" >&2; exit 1; }
+sum="$(curl -fsSL "https://nodejs.org/dist/$ver/SHASUMS256.txt" | grep " $name\$" | cut -d' ' -f1)"
+got="$(sha256sum "$dl/$name" | cut -d' ' -f1)"
+if [ -z "$sum" ] || [ "$sum" != "$got" ]; then rm -f "$dl/$name"; echo "node-setup: the file did not match nodejs.org's checksum" >&2; exit 1; fi
+
+echo "Unpacking …"
+mkdir -p "$PREFIX/opt" "$PREFIX/opt/npm"
+rm -rf "$PREFIX/opt/.node-new"; mkdir -p "$PREFIX/opt/.node-new"
+tar -xJf "$dl/$name" -C "$PREFIX/opt/.node-new" --strip-components=1 || { rm -rf "$PREFIX/opt/.node-new" "$dl/$name"; echo "node-setup: unpacking failed" >&2; exit 1; }
+rm -f "$dl/$name"
+rm -rf "$PREFIX/opt/node" && mv "$PREFIX/opt/.node-new" "$PREFIX/opt/node"
+# global packages go beside it, not into it, so a newer Node.js keeps them
+printf 'prefix=%s\n' "$PREFIX/opt/npm" > "$PREFIX/opt/node/lib/node_modules/npm/npmrc"
+
+if ! "$PREFIX/opt/node/bin/node" -e 'process.exit(0)'; then
+  echo "node-setup: Node.js $ver was unpacked but does not start here (glibc in $PREFIX/glibc)." >&2; exit 1
+fi
+echo "Node.js $("$PREFIX/opt/node/bin/node" -v) (Linux build) and npm $("$PREFIX/opt/node/bin/node" "$PREFIX/opt/node/lib/node_modules/npm/bin/npm-cli.js" -v 2>/dev/null) are ready."
+echo "Open a new Linux tab, or use them from the phone shell at once: node, npm, npx."

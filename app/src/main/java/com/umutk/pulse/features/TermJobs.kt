@@ -36,7 +36,7 @@ internal object TermJobs {
     fun isLinuxCommand(c: Context, first: String): Boolean {
         if (first.isEmpty() || '/' in first || !LinuxEnv.ready(c)) return false
         if (File("/system/bin/$first").exists()) return false
-        return runCatching { android.system.Os.lstat(File(LinuxEnv.prefix(c), "bin/$first").path); true }.getOrDefault(false)
+        return listOf("bin", "opt/node/bin", "opt/npm/bin").any { d -> runCatching { android.system.Os.lstat(File(LinuxEnv.prefix(c), "$d/$first").path); true }.getOrDefault(false) }
     }
 
     fun start(c: Context, cmd: String, cwd: String, linux: Boolean): Job {

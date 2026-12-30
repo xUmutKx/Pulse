@@ -60,6 +60,7 @@ internal object LinuxEnv {
     fun line(c: Context, look: String, cmd: String? = null, extra: Map<String, String> = emptyMap(), wd: String? = null): String {
         val pulseBin = File(TermSessionHome.home(c), "bin")
         writeRc(c)
+        writeNpm(c)
         val vars = linkedMapOf(
             "HOME" to T_HOME, "PREFIX" to T_PREFIX, "TMPDIR" to "$T_PREFIX/tmp", "PATH" to "$T_PREFIX/bin:/pulse/bin:/system/bin",
             "LANG" to "en_US.UTF-8", "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "SHELL" to "$T_PREFIX/bin/bash",
@@ -72,14 +73,27 @@ internal object LinuxEnv {
         cacheDir(c)?.let { d ->
             vars["NPM_CONFIG_CACHE"] = File(d, "npm").path; vars["PIP_CACHE_DIR"] = File(d, "pip").path; vars["YARN_CACHE_FOLDER"] = File(d, "yarn").path
         }
+        // a program that opens a page (Claude Code's sign-in, dsh's web page) opens it on the phone; Claude Code's self-update can't
+        // replace its program here (npm's own path is used), so it is left to npm i -g
+        // Node.js for Linux (node-setup) comes first when it is there, with npm's global packages beside it
+        if (File(prefix(c), "opt/node/bin/node").exists()) {
+            vars["PATH"] = "$T_PREFIX/opt/node/bin:$T_PREFIX/opt/npm/bin:" + vars["PATH"]
+            vars["NPM_CONFIG_PREFIX"] = "$T_PREFIX/opt/npm"
+        }
+        vars["UV_USE_IO_URING"] = "0"
+        vars["BROWSER"] = "/pulse/bin/termux-open-url"
+        vars["DISABLE_AUTOUPDATER"] = "1"
         vars.putAll(extra)
         tuneApt(c)
+        val glibc = glibcPrep(c)
         val pre = prefix(c).path
         val p = listOf(proot(c).path, "--kill-on-exit", "--link2symlink",
             "-b", "$pre:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
             // the paths scripts name in their #! line on a normal Linux (npm's global commands: "#!/usr/bin/env node", node-gyp's
             // "#!/bin/bash"), and /tmp: Android has none of them, so they lead into the environment (termux-exec does the same in Termux)
             "-b", "$pre/bin:/usr/bin", "-b", "$pre/bin/bash:/bin/bash", "-b", "$pre/tmp:/tmp",
+            // Termux's glibc (glibc-repo) at the paths glibc programs ask for: Claude Code's Linux program and other ready-made Linux builds run
+            "-b", "$pre/glibc/lib:/lib", "-b", "$pre/glibc/etc/resolv.conf:/etc/resolv.conf") + glibc + listOf(
             "-w", wd ?: T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
             (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
         // the variables are exported by the shell, not given to env: the app's folder names carry "==" (/data/app/~~abc==/...), and env takes
@@ -90,6 +104,31 @@ internal object LinuxEnv {
     /** Download/Pulse/.cache when Pulse may write there (caches that hold no programs); null otherwise. */
     fun cacheDir(c: Context): File? = TermSessionHome.work(c)?.let { File(it, ".cache") }?.takeIf { (it.isDirectory || it.mkdirs()) && it.canWrite() }
         ?.also { d -> File(d, ".nomedia").let { if (!it.exists()) runCatching { it.createNewFile() } } }
+
+    /**
+     * The folders glibc programs need are made even before glibc is installed, so a tab opened earlier finds it at once; the name
+     * servers are written when glibc brought none (Android has no /etc/resolv.conf). The extra binding for x86_64 phones is returned.
+     */
+    private fun glibcPrep(c: Context): List<String> {
+        val g = File(prefix(c), "glibc")
+        runCatching {
+            File(g, "lib").mkdirs(); File(g, "etc").mkdirs()
+            val r = File(g, "etc/resolv.conf")
+            if (!r.exists() || r.length() == 0L) r.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        }
+        return if (TermPkg.arch() == "x86_64") listOf("-b", "${g.path}/lib:/lib64") else emptyList()
+    }
+
+    /**
+     * Pulse's two scripts in the environment's libexec: pulse-npm (npm, with Claude Code's Linux program put in place) and pulse-node
+     * (node-setup: nodejs.org's Node.js for Linux on Termux's glibc, so npm's native modules are the ready-made Linux ones).
+     */
+    private fun writeNpm(c: Context) = listOf("pulse-npm", "pulse-node").forEach { n -> runCatching {
+        val f = File(prefix(c), "libexec/$n")
+        val body = c.assets.open("term/$n").use { it.readBytes() }
+        if (!f.isFile || !f.readBytes().contentEquals(body)) { f.parentFile?.mkdirs(); f.writeBytes(body) }
+        f.setExecutable(true, false)
+    } }
 
     /** apt keeps no copy of the packages it installed (Termux keeps every .deb in var/cache/apt, inside app data). */
     private fun tuneApt(c: Context) = runCatching {
@@ -139,6 +178,10 @@ internal object LinuxEnv {
             |done
             |# bgrun: a command that goes on in the background, without this tab (a local server, a bot); 'bgrun' alone lists them
             |bgrun() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" bgrun --from-linux "${'$'}@"; }
+            |# npm with Pulse's one fix (Claude Code's program for Linux on glibc): ${'$'}PREFIX/libexec/pulse-npm
+            |[ -x "${'$'}PREFIX/libexec/pulse-npm" ] && npm() { "${'$'}PREFIX/libexec/pulse-npm" "${'$'}@"; }
+            |# node-setup: Node.js for Linux (nodejs.org's build on Termux's glibc), for npm packages with native parts (dsh, Claude Code …)
+            |node-setup() { "${'$'}PREFIX/libexec/pulse-node" "${'$'}@" || return; case ":${'$'}PATH:" in *":${'$'}PREFIX/opt/node/bin:"*) ;; *) export PATH="${'$'}PREFIX/opt/node/bin:${'$'}PREFIX/opt/npm/bin:${'$'}PATH" NPM_CONFIG_PREFIX="${'$'}PREFIX/opt/npm" ;; esac; hash -r; }
             |# the phone's own su, logcat, pm ... can't be seen or run from in here (the package's su and logcat only look for them): Pulse runs them, through root or Shizuku
             |if [ "${'$'}(id -u)" != 0 ]; then
             |  su() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" su "${'$'}@"; }
