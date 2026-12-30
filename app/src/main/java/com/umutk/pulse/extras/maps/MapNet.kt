@@ -29,7 +29,9 @@ object MapNet {
     }
 
     /** What failed goes out again now. On the main thread. */
-    private fun again() { runCatching { MapLibre.setConnected(true); MapLibre.setConnected(null) } }
+    // MapLibre.setConnected(true/null) made the engine ask Java from its own worker threads; a Java error there ends the process with
+    // "jni::PendingJavaException" (Maps closed twice at 17:44 on 2.8.55). The pool is emptied instead: the next tile opens a new connection.
+    private fun again() { client?.connectionPool?.let { p -> Thread { runCatching { p.evictAll() } }.start() } }
 
     /** Watches [view] while it is open: a new network, or a picture still not whole after a while, asks again. Returns what ends it. */
     fun watch(c: Context, view: MapView): () -> Unit {

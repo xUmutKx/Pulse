@@ -138,7 +138,7 @@ fun WalkMode(map: MapLibreMap?, style: Style?, start: LatLng?) {
             }
         }
     }
-    DisposableEffect(style) { onDispose { style?.let { BlockPerson.clear(it) } } }
+    DisposableEffect(style) { onDispose { style?.let { runCatching { BlockPerson.clear(it) } } } }
     Canvas(Modifier.fillMaxSize().pointerInput(map) {
         val reach = 56.dp.toPx()
         awaitEachGesture {

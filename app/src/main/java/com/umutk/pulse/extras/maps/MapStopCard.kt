@@ -73,7 +73,7 @@ internal fun StopCard(stop: MStop, map: MapLibreMap?, style: Style?, glass: Colo
     val soft = ink.copy(alpha = .65f)
     LaunchedEffect(stop, again) { done = false; StopNet.follow(ctx, stop) { a, b, d -> soon = a; if (b.isNotEmpty()) lines = b; done = d; now = System.currentTimeMillis() } }
     LaunchedEffect(stop) { while (true) { delay(10_000); now = System.currentTimeMillis() } }
-    DisposableEffect(style, stop) { MapStops.mark(style, stop, dens); onDispose { MapStops.mark(style, null, dens) } }
+    DisposableEffect(style, stop) { MapStops.mark(style, stop, dens); onDispose { runCatching { MapStops.mark(style, null, dens) } } }
     BackHandler { if (line != null) line = null else close() }
     Column(modifier.fillMaxWidth().padding(12.dp).heightIn(max = (high * .46f).dp).clip(RoundedCornerShape(T.radius.coerceAtMost(22.dp))).background(glass).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val l = line
@@ -138,7 +138,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LineView(l: MLine, st
     LaunchedEffect(l, style, ways == null) { val all = ways ?: return@LaunchedEffect
         while (true) { MapSeen.wait(); val v = StopNet.vehicles(ctx, l) ?: break
             buses = v; how = StopNet.liveState(ctx, l); runCatching { TransitMap.vehicles(style, v, col, l.short, all.map { it.path }, kind = l.kind) }; delay(if (l.src == "t") 10_000 else 15_000) } }
-    DisposableEffect(style) { onDispose { TransitMap.clear(style); MapStops.faint(style, false) } }
+    DisposableEffect(style) { onDispose { runCatching { TransitMap.clear(style) }; runCatching { MapStops.faint(style, false) } } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clickable { before?.let { c -> runCatching { map?.animateCamera(CameraUpdateFactory.newCameraPosition(c), 700) } }; back() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 20.dp) }
         Spacer(Modifier.size(6.dp)); LineBadge(l.short, l.kind, Modifier.widthIn(max = 130.dp), l.color)
