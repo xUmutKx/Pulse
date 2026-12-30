@@ -361,7 +361,7 @@ private fun PermissionsCard() {
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("No longer closes by itself after a change of network.", "Ağ değişince artık kendiliğinden kapanmıyor."),
+        tr("No longer closes by itself.", "Artık kendiliğinden kapanmıyor."),
         tr("Buildings, trees and lamps stay while the map follows you.", "Harita seni takip ederken binalar, ağaçlar ve lambalar kalıyor."),
         tr("Closing a stop, a line or a walk no longer closes Maps.", "Durak, hat ya da yürüyüş kapatılınca Haritalar kapanmıyor."),
     )),

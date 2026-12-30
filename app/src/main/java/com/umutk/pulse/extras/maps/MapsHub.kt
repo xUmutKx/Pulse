@@ -342,7 +342,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // the map view and its lifecycle
     // the map opens in its own colour: a dark or black map no longer flashes white while its first tiles load
-    val view = remember { MapNet.install(); MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
+    val view = remember { MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
         .foregroundLoadColor(when { black -> android.graphics.Color.BLACK; MapSources.light(sourceId) -> 0xFFF2EFE9.toInt(); else -> 0xFF15171B.toInt() })).also { it.onCreate(null) } }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -368,7 +368,7 @@ private fun MapsHubBody(back: () -> Unit) {
             private fun drop() { CityTiles.forget(); runCatching { view.onLowMemory() } }
         }
         ctx.registerComponentCallbacks(short)
-        val unwatch = MapNet.watch(ctx, view)
+        val unwatch = {} // MapNet (2.8.55) is off: since it, Maps closed by itself (jni::PendingJavaException); MapLibre's own connection again, as in 2.8.53
         onDispose {
             unwatch()
             ctx.unregisterComponentCallbacks(short)
