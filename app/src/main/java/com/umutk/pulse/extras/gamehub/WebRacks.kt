@@ -98,5 +98,5 @@ internal object WebRacks {
     /** What Game Hub fetches: shown in its settings with how far it is. */
     val packs: List<ExtraModule> get() = listOf(ArcadePack.TABLE, ArcadePack.ID, "megagames", "voxelcraft").mapNotNull { HdWalls.fallback(it) }
     /** All of them at once and by themselves, when Game Hub opens. */
-    fun fetch(c: Context) { for (m in packs) ArcadePack.ensure(c, m.id) }
+    fun fetch(c: Context) { for (m in packs) if (m.id != VoxelPack.ID || "voxel" !in MegaGames.removed(c)) ArcadePack.ensure(c, m.id) }
 }

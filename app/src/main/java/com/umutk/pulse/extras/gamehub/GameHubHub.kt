@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -981,6 +982,7 @@ private object GameHubState {
  * Game Hub: a side menu (Home, Library with its filters, Settings), the home page with the week's play time, the library as a
  * grid of covers with a round add button, and the settings.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun GameHubHub(onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -1158,6 +1160,8 @@ fun GameHubHub(onBack: () -> Unit) {
                 // the Steam games stay apart from the phone's games, on a page of their own
                 NavigationDrawerItem(label = { Text("Steam") }, selected = page == 3, onClick = { go(3) },
                     icon = { FluentIcon("extraGameHub", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text(tr("Game store", "Oyun mağazası")) }, selected = false, onClick = { scope.launch { drawer.close() }; ShelfAsk.store.value = "" },
+                    icon = { FluentIcon("shop", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Settings", "Ayarlar")) }, selected = page == 2, onClick = { go(2) },
                     icon = { FluentIcon("settings", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
             }
@@ -1248,7 +1252,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     ) else if (ghLook != "classic" && theme == "shelf" && nativeShelf && NativeShelf.AVAILABLE) androidx.compose.runtime.key(ShelfSync.rev.intValue, shown.size) { NativeShelfScreen(
                         shown.sortedBy { it.name.lowercase() }, Modifier.background(Color.Black),
                         onLaunch = { pkg -> com.umutk.pulse.extras.launcher.LauncherSounds.clickAlways(ctx, "win11"); openGame(ctx, pkg) },
-                        onDetails = { pkg -> games.firstOrNull { it.pkg == pkg }?.let { profile = it } },
+                        onDetails = { pkg -> (games + more).firstOrNull { it.pkg == pkg }?.let { profile = it } },
                         // no graphics interface of this phone draws it: the web shelf takes its place
                         onBroken = { nativeShelf = false; prefs(ctx).edit().putBoolean("nativeShelf", false).apply() },
                         onSettings = { go(2) },
@@ -1258,7 +1262,7 @@ fun GameHubHub(onBack: () -> Unit) {
                         Modifier.fillMaxSize().background(Color.Black).navigationBarsPadding(),
                         // the Windows 11 click of the launcher's sounds when a game starts or its settings open
                         onLaunch = { pkg -> com.umutk.pulse.extras.launcher.LauncherSounds.clickAlways(ctx, "win11"); openGame(ctx, pkg) },
-                        onDetails = { pkg -> com.umutk.pulse.extras.launcher.LauncherSounds.clickAlways(ctx, "win11"); games.firstOrNull { it.pkg == pkg }?.let { profile = it } },
+                        onDetails = { pkg -> com.umutk.pulse.extras.launcher.LauncherSounds.clickAlways(ctx, "win11"); (games + more).firstOrNull { it.pkg == pkg }?.let { profile = it } },
                         onExit = { },
                         onSettings = { go(2) },
                     ) } else if (ghLook != "classic" && (theme == "shelf" || theme == "shelfc") && viewMode != 1) ShelfView(
@@ -1269,14 +1273,14 @@ fun GameHubHub(onBack: () -> Unit) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (classic && filter == 0) 100.dp else 56.dp, bottom = 90.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameBanner(g, pal, g.pkg in hidden, g.pkg in favs, infoLine(g, usage, sizes)) { if (isWebGame(g.pkg)) openGame(ctx, g.pkg) else profile = g } }
+                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameBanner(g, pal, g.pkg in hidden, g.pkg in favs, infoLine(g, usage, sizes)) { profile = g } }
                     } else LazyVerticalGrid(
                         GridCells.Adaptive(gridDpOf(tileSize).dp),
                         Modifier.fillMaxSize().padding(horizontal = 10.dp),
                         state = gridState,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (classic && filter == 0) 100.dp else 56.dp, bottom = 90.dp),
                     ) {
-                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameTile(g, pal, g.pkg in hidden, infoLine(g, usage, sizes)) { if (isWebGame(g.pkg)) openGame(ctx, g.pkg) else profile = g } }
+                        items(sortGames(shown, sort, usage, sizes).sortedByDescending { it.pkg in favs }, key = { it.pkg }) { g -> GameTile(g, pal, g.pkg in hidden, infoLine(g, usage, sizes)) { profile = g } }
                     }
                     // Boxshelf's own screen has its own sort and search: Game Hub's bar and search are for the other shelves
                     val webShelf = theme == "shelf" && boxOn
@@ -1296,14 +1300,13 @@ fun GameHubHub(onBack: () -> Unit) {
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (classic && filter == 0) 98.dp else 56.dp).focusRequester(libFocus))
                     // AMOLED black round buttons with a thin line and line icons
                     val lineFab = androidx.compose.foundation.shape.CircleShape
-                    if (!webShelf && !caseOut) FloatingActionButton(
-                        onClick = { libSearch = !libSearch; if (!libSearch) libQuery = "" },
-                        containerColor = Color.Black,
-                        contentColor = Color.White,
-                        shape = lineFab,
-                        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 96.dp).border(1.dp, Color.White.copy(alpha = .45f), lineFab),
-                    ) { FluentIcon("search", Color.White, 22.dp) }
+                    // held, it shows the ways to the games in 3D and to the store
+                    var held by remember { mutableStateOf(false) }
+                    if (!webShelf && !caseOut) Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 96.dp)) {
+                        Box(Modifier.size(56.dp).clip(lineFab).background(Color.Black).border(1.dp, Color.White.copy(alpha = .45f), lineFab)
+                            .combinedClickable(onLongClick = { held = true }) { libSearch = !libSearch; if (!libSearch) libQuery = "" }, contentAlignment = Alignment.Center) { FluentIcon("search", Color.White, 22.dp) }
+                        HubShortcuts(held) { held = false }
+                    }
                     // the + waits for Boxshelf's opening animation to end (it is not drawn over the animation)
                     // (the shelf has no button of Pulse's over it: "Add a game" is in the shelf's own settings and asks for the same list)
                     if (!webShelf && !caseOut) FloatingActionButton(
@@ -1446,8 +1449,11 @@ fun GameHubHub(onBack: () -> Unit) {
     if (setupOpen) ShelfSetup(pal, theme, onTheme = { setTheme(it) }, onAddMore = { addOpen = true }, onDone = { prefs(ctx).edit().putBoolean("shelfSetup", true).apply(); setupOpen = false })
     // a game opens as its own page: the back arrow at the top left returns to the library
     if (selectOpen) SelectGamesDialog(ctx, pal, { selectOpen = false }, { hidden = hiddenSet(ctx); ShelfSync.bump() })
+    ShelfAsk.store.value?.let { at -> GameStoreScreen(pal, at, { ShelfAsk.store.value = null }) { openGame(ctx, it) } }
+    DisposableEffect(Unit) { onDispose { ShelfAsk.store.value = null } }
     profile?.let { g ->
-        if (theme == "shelf" || theme == "shelfc") {
+        if (isWebGame(g.pkg)) WebGamePage(g.pkg, if (theme == "shelf" || theme == "shelfc") GameStore.BLACK else pal, g.name, { profile = null }) { openGame(ctx, g.pkg) }
+        else if (theme == "shelf" || theme == "shelfc") {
             val u = usage[g.pkg]
             ShelfDetails(g, pal, u?.totalTimeInForeground ?: 0L, u?.lastTimeUsed ?: 0L, sizes[g.pkg] ?: 0L, g.pkg in hidden, onBack = { profile = null }, onPlay = { openGame(ctx, g.pkg) }) {
                 GamePanel(g, pal, can, u?.totalTimeInForeground ?: 0L, u?.lastTimeUsed ?: 0L, compact = true) { want -> setHidden(g.pkg, want) }
@@ -2331,6 +2337,7 @@ private fun PackRows(pal: Pal) {
     val moving by com.umutk.pulse.extras.store.StoreInstaller.progress.collectAsState()
     val rev by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
     SectionTitle(pal, tr("Game packs", "Oyun paketleri"))
+    IconRow(pal, "shop", tr("Game store", "Oyun mağazası"), null) { ShelfAsk.store.value = "" }
     WebRacks.packs.forEach { m ->
         val st = remember(rev, moving.containsKey(m.id)) { com.umutk.pulse.extras.store.StoreInstaller.state(ctx, m) }
         val size = if (m.boyut >= 1_000_000) "%.1f MB".format(m.boyut / 1e6) else "${m.boyut / 1000} KB"

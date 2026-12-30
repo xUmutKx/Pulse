@@ -203,7 +203,7 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
     @JavascriptInterface fun guideCached(pkg: String): String = when {
         MegaGames.isMega(pkg) -> MegaGames.desc(pkg)
         HtmlGames.isHtml(pkg) -> HtmlGames.source(c, pkg).let { from ->
-            val desc = HtmlGames.get(c, pkg)?.desc.orEmpty()
+            val desc = GameStore.about(c, pkg)
             if (from == null) desc.ifEmpty { com.umutk.pulse.tr("A web game of your own.", "Kendi eklediğin bir web oyunu.") } else (desc + "\n\n" + com.umutk.pulse.tr("From $from", "Kaynak: $from")).trim()
         }
         else -> GameGuide.cached(c, pkg)
@@ -212,8 +212,7 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
     @JavascriptInterface fun removeGame(pkg: String) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             when {
-                MegaGames.isMega(pkg) -> { MegaGames.remove(c, pkg); ShelfSync.bump() }
-                HtmlGames.isHtml(pkg) -> { HtmlGames.remove(c, pkg); ShelfSync.bump() }
+                isWebGame(pkg) -> GameStore.delete(c, pkg)
                 else -> uninstallGame(c, pkg)
             }
         }
@@ -413,7 +412,7 @@ internal object ShelfJs {
 }
 
 /** What the shelf's page asks Game Hub to open (its own dialogs): the list of apps to add a game from. */
-internal object ShelfAsk { val add = androidx.compose.runtime.mutableStateOf(false); val addHtml = androidx.compose.runtime.mutableStateOf(false); val look = androidx.compose.runtime.mutableStateOf<String?>(null) }
+internal object ShelfAsk { /** The store of the games: "" its list, a package that game's page. */ val store = androidx.compose.runtime.mutableStateOf<String?>(null); val add = androidx.compose.runtime.mutableStateOf(false); val addHtml = androidx.compose.runtime.mutableStateOf(false); val look = androidx.compose.runtime.mutableStateOf<String?>(null) }
 
 /** The WebView of the shelf. [onLaunch] starts a game, [onDetails] opens Pulse's page for it. Back goes one step back inside the shelf (Esc), as Boxshelf does. */
 @SuppressLint("SetJavaScriptEnabled")

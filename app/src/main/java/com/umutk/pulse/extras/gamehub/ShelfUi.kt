@@ -437,8 +437,7 @@ internal fun ShelfSetup(pal: Pal, theme: String, onTheme: (String) -> Unit, onAd
 internal fun uninstallGame(c: Context, pkg: String) {
     val app = c.applicationContext
     // Pulse's own games and web games are no apps of the phone: they only leave the shelf (Android's window opened for them and closed at once)
-    if (MegaGames.isMega(pkg)) { MegaGames.remove(app, pkg); ShelfSync.bump(); return }
-    if (HtmlGames.isHtml(pkg)) { HtmlGames.remove(app, pkg); ShelfSync.bump(); return }
+    if (isWebGame(pkg)) { GameStore.delete(app, pkg); return }
     // with root (or Shizuku) the app is removed straight away, without Android's second question; without them Android asks
     Thread {
         var mode = com.umutk.pulse.extras.blackout.Privilege.mode
@@ -631,7 +630,7 @@ private fun GameShots(pal: Pal, g: GameRow) {
 }
 
 @Composable
-private fun InfoRow(pal: Pal, label: String, value: String) {
+internal fun InfoRow(pal: Pal, label: String, value: String) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(pal.sub.copy(alpha = .18f)))
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -807,7 +806,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 Text(tr("Play", "Oyna"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
                     com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.go()
                     if (MegaGames.isMega(cur.pkg)) MegaGames.open(ctx, cur.pkg) else if (HtmlGames.isHtml(cur.pkg)) HtmlGames.open(ctx, cur.pkg) else onPlay(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
-                if (!CaseCover.isLive(cur.pkg)) Text(tr("Details", "Ayrıntılar"), color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x44FFFFFF)).clickable { onDetails(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
+                Text(tr("Details", "Ayrıntılar"), color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x44FFFFFF)).clickable { onDetails(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
             }
         }
     }
@@ -901,7 +900,7 @@ private fun iconCover(name: String, icon: androidx.compose.ui.graphics.ImageBitm
 
 
 /** A picture file read small enough for the shelf ([px] on its long side). */
-private fun readArt(f: java.io.File, px: Int): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+internal fun readArt(f: java.io.File, px: Int): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
     val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     android.graphics.BitmapFactory.decodeFile(f.path, o)
     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((maxOf(o.outWidth, o.outHeight) / px).coerceAtLeast(1)) }

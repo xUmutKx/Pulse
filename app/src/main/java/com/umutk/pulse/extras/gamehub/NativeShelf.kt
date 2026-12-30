@@ -18,6 +18,7 @@ import android.view.SurfaceView
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.LaunchedEffect
@@ -336,6 +337,7 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
 }
 
 /** The native shelf with its header (title, count, clock, search and buttons), the title of the middle game under it and the play button. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onBroken: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
@@ -379,12 +381,13 @@ internal fun NativeShelfScreen(own: List<GameRow>, modifier: Modifier = Modifier
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                @Composable fun pill(ic: String, on: Boolean = false, f: () -> Unit) {
-                    Box(Modifier.padding(start = 8.dp).size(width = 52.dp, height = 40.dp).androidx_clickable(f)
+                @Composable fun pill(ic: String, on: Boolean = false, hold: (() -> Unit)? = null, f: () -> Unit) {
+                    Box(Modifier.padding(start = 8.dp).size(width = 52.dp, height = 40.dp).then(if (hold == null) Modifier.clickable { f() } else Modifier.combinedClickable(onLongClick = hold) { f() })
                         .background(if (on) Color(0x33FFFFFF) else Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                         .border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) { FluentIcon(ic, Color.White, 22.dp) }
                 }
-                pill("search", searching) { searching = !searching; if (!searching) query = "" }
+                var held by remember { mutableStateOf(false) }
+                Box { pill("search", searching, { held = true }) { searching = !searching; if (!searching) query = "" }; HubShortcuts(held, below = true) { held = false } }
                 pill("info") { g?.let { onDetails(it.pkg) } }
                 pill("refresh", view?.flipped == true) { view?.flip() }
                 pill("palette", dressing) { dressing = !dressing }

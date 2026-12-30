@@ -99,8 +99,8 @@ internal object GameUpdates {
         return if (ArcadePack.current(c, pack)) StoreInstaller.dataDir(c, pack).takeIf { it.isDirectory }?.let { File(it, id) } else null
     }
 
-    private fun read(text: String, c: Context): List<One> { val g = JSONObject(text).getJSONObject("games"); val l = ArrayList<One>()
-        for (id in g.keys()) runCatching { require(ID.matches(id)); val o = g.getJSONObject(id); val kind = o.getString("k"); val at = place(c, id, kind) ?: return@runCatching; val f = o.getJSONObject("f"); val files = f.keys().asSequence().associateWith { f.getString(it) }
+    private fun read(text: String, c: Context): List<One> { val g = JSONObject(text).getJSONObject("games"); val l = ArrayList<One>(); /* what was deleted waits in the store, it is no update */ val gone = ArcadePack.hidden(c)
+        for (id in g.keys()) runCatching { require(ID.matches(id)); val o = g.getJSONObject(id); val kind = o.getString("k"); if (kind != "pack" && "arc$id" in gone) return@runCatching; val at = place(c, id, kind) ?: return@runCatching; val f = o.getJSONObject("f"); val files = f.keys().asSequence().associateWith { f.getString(it) }
             require(files.isNotEmpty() && files.keys.none { it.startsWith("/") || '\\' in it || it.split('/').any { p -> p == ".." || p.isEmpty() } })
             // the size of each file is not in the list, so each is read; a few megabytes, twice a day at most
             if (files.any { (n, h) -> File(at, n).let { !it.isFile || sha256Hex(it) != h } }) l += One(id, o.getString("n").take(60), o.getLong("size"), o.getString("sha"), kind, files, !at.isDirectory) }
@@ -112,6 +112,14 @@ internal object GameUpdates {
                 when (cn.responseCode) { 200 -> { val t = cn.inputStream.bufferedReader().use { it.readText() }; JSONObject(t).getJSONObject("games"); f.parentFile?.mkdirs(); f.writeText(t); p.edit().putString("etag", cn.getHeaderField("ETag")).putLong("at", now).apply() }; 304 -> p.edit().putLong("at", now).apply() } } finally { cn.disconnect() } }
         val (no, yes) = (if (f.isFile) read(f.readText(), app) else emptyList()).partition { p.getString("held_" + it.id, null) == it.sha }
         waiting.value = yes; held.value = no; spares.value = readSpares(app) } } }
+
+    /** The game with this id as the list names it, whatever is on the phone; null when the list does not have it. */
+    suspend fun named(c: Context, id: String): One? { val f = listFile(c); if (!f.isFile) look(c, true)
+        return runCatching { val o = JSONObject(f.readText()).getJSONObject("games").getJSONObject(id); val files = o.map("f")
+            require(o.getString("k") != "pack" && files.isNotEmpty() && files.keys.none { it.startsWith("/") || '\\' in it || it.split('/').any { p -> p == ".." || p.isEmpty() } })
+            One(id, o.getString("n").take(60), o.getLong("size"), o.getString("sha"), o.getString("k"), files, true) }.getOrNull() }
+    /** Fetches a deleted game back into its place; how far it is stands in [moving]. */
+    fun bring(c: Context, g: One) { val b = try { load(g) } finally { moving.update { it - g.id } }; GameStore.placing { put(c, g, b); ArcadePack.show(c, "arc" + g.id) } }
 
     fun all(c: Context) = waiting.value.forEach { get(c, it) }
     /** Fetches one game and puts it in the old one's place. */

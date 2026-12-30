@@ -35,7 +35,13 @@ function wallUrl(w,small){return w==='own'?ownPic:A+'walls/'+w+(small?'-s':inner
 var ownPic='';try{ownPic=localStorage.getItem(K+'ownpic')||''}catch(e){}
 function paintWall(){var w=wallOf(),e=$('#wall');if(w==='own'&&!ownPic)w='w11a';
  if(w[0]==='#'){e.style.background=w;H.style.setProperty('--mica','linear-gradient('+w+','+w+')');H.style.setProperty('--wp','none')}
- else{var u='url('+wallUrl(w)+')';e.style.background='#0a1430 '+u+' center/cover';H.style.setProperty('--mica',w==='own'?u:'url('+A+'walls/'+w+'-m.webp)');H.style.setProperty('--wp',u)}}
+ else{var u='url('+wallUrl(w)+')';e.style.background='#0a1430 '+u+' center/cover';H.style.setProperty('--mica',w==='own'?u:'url('+A+'walls/'+w+'-m.webp)');H.style.setProperty('--wp',u);mica(wallUrl(w))}}
+/* the blur behind the glass, worked out once for a wallpaper and a screen: the picture as it lies on the screen, made very small and large again in steps */
+var micaOf='';function mica(src){var W=innerWidth,Q=innerHeight,k=src.length+src.slice(-40)+W+'x'+Q;if(k===micaOf){H.style.setProperty('--mica',mica.u);return}var im=new Image();im.onload=function(){try{
+ var r=Math.max(W/im.width,Q/im.height),sw=W/r,sh=Q/r,a=Math.max(8,Math.round(W/44)),b=Math.max(8,Math.round(Q/44)),c=D.createElement('canvas'),x=c.getContext('2d');c.width=a*8;c.height=b*8;x.imageSmoothingQuality='high';x.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,c.width,c.height);
+ var z=c;[4,2,1,2,4,8].forEach(function(n){var t=D.createElement('canvas'),y=t.getContext('2d');t.width=a*n;t.height=b*n;y.imageSmoothingQuality='high';y.drawImage(z,0,0,t.width,t.height);z=t});
+ mica.u='url('+z.toDataURL('image/jpeg',.86)+')';micaOf=k;if(wallUrl(wallOf()==='own'&&!ownPic?'w11a':wallOf())===src)H.style.setProperty('--mica',mica.u)}catch(e){}};im.src=src}
+var micaT;addEventListener('resize',function(){clearTimeout(micaT);micaT=setTimeout(paintWall,300)});
 var ACC=['#4cc2ff','#0078d7','#00b7c3','#10893e','#ff8c00','#e81123','#e3008c','#8764b8','#ffb900','#7e735f'];
 function lum(c){var n=parseInt(c.slice(1),16);return((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255}
 function colours(){if(S.acc){H.style.setProperty('--acc',S.acc);H.style.setProperty('--acci',lum(S.acc)>.55?'#101418':'#fff')}else{H.style.removeProperty('--acc');H.style.removeProperty('--acci')}
@@ -47,7 +53,7 @@ function snd(k){if(!S.snd)return;((SND[S.look]||SND.win11)[k]||[]).forEach(funct
 /* ---- windows */
 var W=[],Z=10,act=null,WINS,GATE;
 function area(){var b=WINS.getBoundingClientRect();return{w:b.width,h:b.height}}
-function setBox(w){var s=w.el.style;s.setProperty('--x',w.x+'px');s.setProperty('--y',w.y+'px');s.setProperty('--w',w.w+'px');s.setProperty('--h',w.h+'px')}
+function setBox(w){var s=w.el.style;s.setProperty('--x',w.x+'px');s.setProperty('--y',w.y+'px');s.setProperty('--w',w.w+'px');s.setProperty('--h',w.h+'px');/* the picture behind the glass stays with a window that is being moved and is set right when it is let go: nothing is painted anew on the way */if(!w.el.classList.contains('moving')){s.setProperty('--mx',-w.x+'px');s.setProperty('--my',-w.y+'px')}}
 function glide(w){w.el.classList.add('glide');clearTimeout(w.gt);w.gt=setTimeout(function(){w.el.classList.remove('glide')},260)}
 function caps(){return'<span class="cap"><button data-do="wmin" aria-label="'+L('Minimise','Simge durumuna küçült')+'"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button><button data-do="wmax" class="m" aria-label="'+L('Maximise','Ekranı kapla')+'"><svg viewBox="0 0 10 10"><path class="a" d="M.5.5h9v9h-9z"/><path class="b" d="M2.500 2.500v-2h7v7h-2M.5 2.500h7v7h-7z"/></svg></button><button data-do="wclose" class="x" aria-label="'+L('Close','Kapat')+'"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button></span>'}
 function open(id,arg,o){o=o||{};closeAll();if(GATE&&GATE(id,arg,o))return;var d=APP[id]||{};if(d.act){d.act(arg);return}
@@ -91,7 +97,7 @@ function move(e){if(!drag||e.pointerId!==drag.id)return;var w=drag.w,dx=e.client
  if(drag.r){var o=drag.o,R=drag.r,mw=280,mh=180;if(R.indexOf('e')>=0)w.w=Math.max(mw,o[2]+dx);if(R.indexOf('s')>=0)w.h=Math.max(mh,o[3]+dy);if(R.indexOf('w')>=0){w.w=Math.max(mw,o[2]-dx);w.x=o[0]+o[2]-w.w}if(R.indexOf('n')>=0){w.h=Math.max(mh,o[3]-dy);w.y=Math.max(0,o[1]+o[3]-w.h)}w.sn=0;w.el.classList.remove('snap')}
  else{w.x=drag.o[0]+dx;w.y=Math.max(0,Math.min(a.h-24,drag.o[1]+dy));var q=WINS.getBoundingClientRect(),s=drag.s=sideOf(e.clientX-q.left,e.clientY-q.top);if(s){ghost.hidden=false;ghost.style.cssText='z-index:'+(Z-1)+';left:'+(s[0]*a.w+6)+'px;top:'+(s[1]*a.h+6)+'px;width:'+(s[2]*a.w-12)+'px;height:'+(s[3]*a.h-12)+'px'}else ghost.hidden=true}
  setBox(w)}
-function up(e){if(!drag)return;var d=drag;drag=null;ghost.hidden=true;d.w.el.classList.remove('moving');H.classList.remove('mv');if(!d.go||d.r){if(d.go)d.w.off2&&d.w.off2();return}if(d.s){if(d.s[2]===1&&d.s[3]===1)maxi(d.w,true);else place(d.w,d.s,d.s[3]===1&&d.s[2]<1?[[d.s[0]?0:.5,0,.5,1]]:0)}}
+function up(e){if(!drag)return;var d=drag;drag=null;ghost.hidden=true;d.w.el.classList.remove('moving');H.classList.remove('mv');setBox(d.w);if(!d.go||d.r){if(d.go)d.w.off2&&d.w.off2();return}if(d.s){if(d.s[2]===1&&d.s[3]===1)maxi(d.w,true);else place(d.w,d.s,d.s[3]===1&&d.s[2]<1?[[d.s[0]?0:.5,0,.5,1]]:0)}}
 /* ---- the panels that come up: one at a time */
 var FLY,MEN,openFly=null,opener=null;
 function closeFly(now){if(!openFly)return;var e=openFly;openFly=null;if(e.off)e.off();$$('#bar [aria-expanded=true]').forEach(function(b){b.setAttribute('aria-expanded','false')});if(now||S.calm)e.remove();else{e.classList.add('bye');setTimeout(function(){e.remove()},130)}}

@@ -539,6 +539,7 @@ kd_maze, pz_beam, rh_beatmake
     /** Built-in games taken off the shelf by hand (the shelf's back cover), until they are brought back in the settings. */
     fun removed(c: Context): Set<String> = prefs(c).getStringSet("megaRemoved", emptySet()) ?: emptySet()
     fun remove(c: Context, pkg: String) { prefs(c).edit().putStringSet("megaRemoved", removed(c) + pkg.removePrefix(PREFIX)).apply() }
+    fun restore(c: Context, id: String) { prefs(c).edit().putStringSet("megaRemoved", removed(c) - id).apply() }
     fun restoreAll(c: Context) { prefs(c).edit().remove("megaRemoved").apply() }
 
     /** On the shelf unless switched off in the shelf's settings. */

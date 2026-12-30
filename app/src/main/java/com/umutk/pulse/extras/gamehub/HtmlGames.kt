@@ -60,6 +60,7 @@ internal object HtmlGames {
         fun of(id: String) = ALL.firstOrNull { it.id == id }
         private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("onHidden", emptySet()) ?: emptySet()
         fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("onHidden", hidden(c) + id).apply() }
+        fun show(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("onHidden", hidden(c) - id).apply() }
         fun items(c: Context): List<Item> = ALL.filter { it.id !in hidden(c) }.map { g ->
             if (!File(dir(c, g.id), COVER_MARK).isFile) runCatching { dir(c, g.id).mkdirs(); makeCover(c, g.id, g.name, g.desc) }
             Item(g.id, g.name, g.desc)
@@ -151,7 +152,7 @@ internal object HtmlGames {
 
     fun remove(c: Context, pkg: String) {
         val id = idOf(pkg)
-        if (ArcadePack.owns(id)) { ArcadePack.hide(c, id); return }
+        if (ArcadePack.owns(id)) { GameStore.erase(c, id); return }
         if (Online.owns(id)) { Online.hide(c, id); return }
         dir(c, id).deleteRecursively()
         save(c, list(c).filter { it.id != id })
@@ -384,11 +385,18 @@ internal object ArcadePack {
     /** Our own card and tile games come in a small pack of their own, long before the large one is there. */ const val TABLE = "tables"
     private val TABLES = listOf("salon", "tavla", "okey101", "batak", "pisti", "langirt", "hokey", "tapu", "kandil", "katmer", "iksir", "fisek", "dama", "satranc", "yirmibir", "tombala", "lastspoon", "kurbaga", "yasak", "tepsi", "yumurcak", "oba")
     fun table(id: String) = owns(id) && id.removePrefix(P) in TABLES
-    private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
+    fun hidden(c: Context): Set<String> = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
+    fun show(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) - id).commit() }
     fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }
     @Volatile private var cache: Pair<Long, List<HtmlGames.Item>>? = null
     fun games(c: Context): List<HtmlGames.Item> {
         ensure(c); ensure(c, TABLE)
+        // what was deleted comes back with a new pack: its files go again
+        val h = hidden(c); if (h.isNotEmpty()) runCatching { GameStore.sweep(c, h) }
+        return every(c).filter { it.id !in h }
+    }
+    /** Every game whose files are on the phone, the hidden ones too. */
+    fun every(c: Context): List<HtmlGames.Item> {
         val small = com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, TABLE)
         val base = com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID)
         val stamp = base.lastModified() * 31 + small.lastModified()
@@ -398,8 +406,7 @@ internal object ArcadePack {
             val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
             HtmlGames.Item(P + d.name, title ?: d.name.replaceFirstChar { it.uppercase() }, desc)
         }).also { cache = stamp to it }
-        val h = hidden(c)
-        return all.filter { it.id !in h }
+        return all
     }
     @Volatile private var drawing = false
     /** Boxes for the games that came without a cover, drawn off the main thread. */

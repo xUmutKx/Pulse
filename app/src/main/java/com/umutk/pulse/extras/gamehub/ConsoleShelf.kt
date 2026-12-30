@@ -329,14 +329,15 @@ private fun Cover(g: GameRow, modifier: Modifier, name: TextUnit, corner: Dp = 1
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RoundButton(icon: String, size: Dp = 44.dp, onClick: () -> Unit) = Box(Modifier.size(size).clip(CircleShape).background(T.round).clickable(onClick = onClick), contentAlignment = Alignment.Center) { FluentIcon(icon, Color.White, size * .46f) }
+private fun RoundButton(icon: String, size: Dp = 44.dp, onHold: (() -> Unit)? = null, onClick: () -> Unit) = Box(Modifier.size(size).clip(CircleShape).background(T.round).then(if (onHold == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClick = onHold, onClick = onClick)), contentAlignment = Alignment.Center) { FluentIcon(icon, Color.White, size * .46f) }
 
 @Composable
 private fun Head(onMenu: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier, name: Boolean = true, middle: @Composable () -> Unit = {}) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
     RoundButton("menu", onClick = onMenu); if (name) Say("Pulse", 22.sp, bold = true, tight = true, modifier = Modifier.padding(start = 12.dp))
     Box(Modifier.weight(1f)) { middle() }
-    RoundButton("search", onClick = onSearch); Spacer(Modifier.width(8.dp)); RoundButton("settings", onClick = onSettings)
+    var held by remember { mutableStateOf(false) }; Box { RoundButton("search", onHold = { held = true }, onClick = onSearch); HubShortcuts(held, below = true) { held = false } }; Spacer(Modifier.width(8.dp)); RoundButton("settings", onClick = onSettings)
 }
 
 /** Fluent's filled Play. */

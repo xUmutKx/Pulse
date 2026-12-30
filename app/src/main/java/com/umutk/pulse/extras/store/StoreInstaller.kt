@@ -333,7 +333,7 @@ object StoreInstaller {
     }
 
     /** The module file goes through the download manager (parallel ranges, notification, service); progress feeds the row. */
-    private suspend fun fetchTo(c: Context, m: ExtraModule, out: File) {
+    internal suspend fun fetchTo(c: Context, m: ExtraModule, out: File, say: (Float) -> Unit = { p -> progress.update { it + (m.id to p) } }) {
         val first = resolveUrl(c, m.url)
         require(first.startsWith("https://")) { "https only" }
         // the pack is in this app's own repository; when the chosen source (GitHub or jsDelivr) does not answer, the other one is tried before it fails
@@ -342,7 +342,7 @@ object StoreInstaller {
         val urls = listOfNotNull(first, other, githubRawOf(m.url), m.url.replace("/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/", "/Pulse/main/")).distinct()
         var last: Exception? = null
         for (u in urls) {
-            try { Downloads.fetchFile(c, u, out, m.boyut) { p -> progress.update { it + (m.id to p) } }; last = null; break }
+            try { Downloads.fetchFile(c, u, out, m.boyut, say); last = null; break }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { last = e; out.delete() }
         }
