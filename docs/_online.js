@@ -133,7 +133,7 @@ const Online=(()=>{
   function settle(c){Kit.keep.lv=clamp(c.lv|0,0,2);if(A.set)A.set(c.o||{},N())}
   function begin(){q=[];waiter=null;early.clear();late=null;pend=null;sent=null;step=0;playing=true;wear(true);settle(R.cfg);T.begin();fresh(R.cfg.i);Kit.go();hud()}
   /** Goes on with a game that is under way. */
-  function enter(m){q=[];waiter=null;early.clear();late=null;pend=null;sent=null;step=m.n|0;playing=true;wear(true);settle(m);T.begin();const X=A.hide?absorb(m.s):m.s;if(A.enter)A.enter(m.x);S=X;go();Kit.go();hud()}
+  function enter(m){q=[];waiter=null;early.clear();late=null;pend=null;sent=null;step=m.n|0;playing=true;wear(true);settle(m);T.begin();const X=A.hide?absorb(m.s):m.s;if(A.enter)A.enter(m.x);S=X;go();/* everybody finds the table as it stands: nothing is dealt out again from the middle */T.snap();setTimeout(()=>{if(playing)T.snap()},0);Kit.go();hud()}
   const redo=()=>{const s=copy(S);enter({n:step,lv:R.cfg.lv,o:R.cfg.o,s,x:A.extra?A.extra():0});for(const h of here.values())h.fresh=1;sync()};
   function stop(){if(!playing)return;playing=false;late=null;q=[];waiter=null;toast('');if(Kit.cfg.leave)Kit.cfg.leave();wear(false);hud()}
   /** The game is over: the room again, with everyone in it. */

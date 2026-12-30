@@ -1,6 +1,6 @@
 /* One game kept on the phone, so that it opens without the internet. The build (docs/site/build.py) writes one of these beside every game, with the
    game's own files and what they hold; a new version fetches only the files that changed. Nothing is kept until somebody asks for it (shim.js). */
-var N='pulse-app:dusk',V='aebd63a7c2',L={"../_guide.js":"28b370a3de","../_lang.js":"077f0d4bc7","../_site/app.js":"4f1f2a36c8","../_site/icon.png":"2be593b705","../_site/icons/dusk.png":"beba3b878c","app-tr.webmanifest":"4fe5a57446","app.webmanifest":"a8256c59ab","guide.js":"faee5f7150","index.html":"a299297c58"};
+var N='pulse-app:dusk',V='ab171a4dcc',L={"../_guide.js":"9a84dfcb4f","../_lang.js":"077f0d4bc7","../_site/app.js":"4f1f2a36c8","../_site/icon.png":"2be593b705","../_site/icons/dusk.png":"beba3b878c","app-tr.webmanifest":"4fe5a57446","app.webmanifest":"a8256c59ab","guide.js":"faee5f7150","index.html":"a299297c58"};
 var at=function(u){return new URL(u,self.registration.scope).href},key=function(u){return at(u)+'?h='+L[u]};
 self.addEventListener('install',function(e){e.waitUntil(caches.open(N).then(function(c){var U=Object.keys(L),done=0,next=0,sum=U.length;
  var say=function(){return self.clients.matchAll({includeUncontrolled:true,type:'window'}).then(function(w){w.forEach(function(q){q.postMessage({app:'dusk',done:done,of:sum})})})};

@@ -1,6 +1,6 @@
 /* One game kept on the phone, so that it opens without the internet. The build (docs/site/build.py) writes one of these beside every game, with the
    game's own files and what they hold; a new version fetches only the files that changed. Nothing is kept until somebody asks for it (shim.js). */
-var N='pulse-app:understone',V='d7ae78f505',L={"../_guide.js":"28b370a3de","../_lang.js":"077f0d4bc7","../_site/app.js":"4f1f2a36c8","../_site/icon.png":"2be593b705","../_site/icons/understone.png":"e37766370c","app-tr.webmanifest":"83e568b0ab","app.webmanifest":"926aa57ae3","guide.js":"2e3eef7b3d","index.html":"6f062742cc"};
+var N='pulse-app:understone',V='269f31d8b2',L={"../_guide.js":"9a84dfcb4f","../_lang.js":"077f0d4bc7","../_site/app.js":"4f1f2a36c8","../_site/icon.png":"2be593b705","../_site/icons/understone.png":"e37766370c","app-tr.webmanifest":"83e568b0ab","app.webmanifest":"926aa57ae3","guide.js":"2e3eef7b3d","index.html":"6f062742cc"};
 var at=function(u){return new URL(u,self.registration.scope).href},key=function(u){return at(u)+'?h='+L[u]};
 self.addEventListener('install',function(e){e.waitUntil(caches.open(N).then(function(c){var U=Object.keys(L),done=0,next=0,sum=U.length;
  var say=function(){return self.clients.matchAll({includeUncontrolled:true,type:'window'}).then(function(w){w.forEach(function(q){q.postMessage({app:'understone',done:done,of:sum})})})};
