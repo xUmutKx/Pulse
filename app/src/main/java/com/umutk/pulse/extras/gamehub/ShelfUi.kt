@@ -584,10 +584,22 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
     }
 }
 
+/**
+ * The pictures added to a game from the gallery: beside Game Hub's other files (Download/Pulse/Data/gamehub, not Android/data, which counts as app data).
+ * The ones an older build kept in Android/data move over once.
+ */
+private fun pickedShotsDir(c: android.content.Context, pkg: String): java.io.File {
+    val d = java.io.File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "shots_$pkg").apply { mkdirs() }
+    runCatching { c.getExternalFilesDir(null)?.let { java.io.File(it, "shots_$pkg") }?.takeIf { it.isDirectory && it.canonicalPath != d.canonicalPath }?.let { old ->
+        old.listFiles()?.forEach { f -> val t = java.io.File(d, f.name); if (!t.exists() && !f.renameTo(t)) { f.copyTo(t); f.delete() } else if (t.exists()) f.delete() }
+        old.delete() } }
+    return d
+}
+
 /** The screenshots of this game on the phone: the Game Hub menu's own (Game_<package>_…), and the system's when their name has the game's name or package. */
 private fun gameShotsOnPhone(c: android.content.Context, g: GameRow): List<java.io.File> {
     val name = g.name.lowercase().filter { it.isLetterOrDigit() }
-    val dirs = listOf("/sdcard/Pictures/Screenshots", "/sdcard/DCIM/Screenshots", "/sdcard/Pictures", c.getExternalFilesDir("shots_${g.pkg}")?.path).filterNotNull().map(::File)
+    val dirs = listOf("/sdcard/Pictures/Screenshots", "/sdcard/DCIM/Screenshots", "/sdcard/Pictures", pickedShotsDir(c, g.pkg).path).map(::File)
     return dirs.flatMap { d -> d.listFiles()?.filter { f ->
         f.isFile && f.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") && f.name.lowercase().let { n -> g.pkg.lowercase() in n || (name.length >= 3 && name in n.filter { it.isLetterOrDigit() }) || d.name.startsWith("shots_") }
     }.orEmpty() }.distinctBy { it.path }.sortedByDescending { it.lastModified() }.take(60)
@@ -601,7 +613,7 @@ private fun GameShots(pal: Pal, g: GameRow) {
     val shots by produceState(emptyList<File>(), g.pkg, ver) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { gameShotsOnPhone(ctx, g) } }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
         kotlin.concurrent.thread {
-            val dir = ctx.getExternalFilesDir("shots_${g.pkg}") ?: return@thread
+            val dir = pickedShotsDir(ctx, g.pkg)
             uris.forEachIndexed { i, u -> runCatching { ctx.contentResolver.openInputStream(u)?.use { inp -> File(dir, "Game_${g.pkg}_${System.currentTimeMillis()}_$i.jpg").outputStream().use { inp.copyTo(it) } } } }
             android.os.Handler(android.os.Looper.getMainLooper()).post { ver++ }
         }

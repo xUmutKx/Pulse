@@ -86,7 +86,7 @@ internal object GameStore {
 
     fun prefs(c: Context) = c.getSharedPreferences("gamehub_store", Context.MODE_PRIVATE)
     private fun gone(c: Context): JSONObject = runCatching { JSONObject(prefs(c).getString("gone", "{}")!!) }.getOrDefault(JSONObject())
-    private fun goneCover(c: Context, id: String) = File(c.filesDir, "gamehub/gone/$id.jpg")
+    private fun goneCover(c: Context, id: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "gone/$id.jpg")
     private fun folders(c: Context, id: String) = listOf(ArcadePack.TABLE, ArcadePack.ID).map { it to File(StoreInstaller.dataDir(c, it), id.removePrefix("arc")) }
     private fun bytes(d: File) = d.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
@@ -140,8 +140,10 @@ internal object GameStore {
             placing { val at = File(base, name); at.deleteRecursively(); require(tmp.renameTo(at)) { "rename" }; ArcadePack.show(c, id) }
         } finally { tmp.deleteRecursively() } }
 
-    // the whole pack, kept for a day in the cache so that several games are fetched once
-    private fun packFile(c: Context) = File(c.cacheDir, "gamestore/arcade.zip")
+    // the whole pack, kept for a day so that several games are fetched once: beside Game Hub's other files (Download/Pulse/Data), not in app data
+    private fun packFile(c: Context) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "cache/arcade.zip").also { f ->
+        File(c.cacheDir, "gamestore").takeIf { it.isDirectory }?.deleteRecursively()
+        if (f.isFile && System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete() }
     private suspend fun pack(c: Context, say: (Float) -> Unit): File { val m = HdWalls.fallback(ArcadePack.ID) ?: error("pack"); val f = packFile(c)
         if (f.isFile && f.length() == m.boyut && sha256Hex(f) == m.sha256) return f
         f.parentFile?.mkdirs(); val t = File(f.path + ".new"); t.delete()
@@ -149,7 +151,7 @@ internal object GameStore {
         f.delete(); require(t.renameTo(f)) { "rename" }; return f }
     /** What fetching [pkg] costs when it comes out of the whole pack; 0 when it comes alone or the pack is at hand. */
     fun packCost(c: Context, pkg: String): Long { val id = HtmlGames.idOf(pkg); if (!HtmlGames.isHtml(pkg) || !ArcadePack.owns(id)) return 0L
-        val own = runCatching { JSONObject(File(c.filesDir, "gamehub/games.json").readText()).getJSONObject("games").has(id.removePrefix("arc")) }.getOrDefault(false)
+        val own = runCatching { JSONObject(File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "games.json").readText()).getJSONObject("games").has(id.removePrefix("arc")) }.getOrDefault(false)
         return if (own || packFile(c).isFile) 0L else HdWalls.fallback(ArcadePack.ID)?.boyut ?: 0L }
 
     /** What the game is, in a few words. */

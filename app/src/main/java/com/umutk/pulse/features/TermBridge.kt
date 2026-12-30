@@ -153,6 +153,19 @@ internal object TermBridge {
                 val l = TermBusybox.setupLine(ctx) ?: run { out.err("busybox is not downloaded yet: pkg install busybox"); return 1 }
                 out.raw(l + "\n"); return 0
             }
+            // the line that runs a command (or the shell) of the Linux environment from the phone's shell: the shell function 'linux',
+            // and node, npm and npm's commands through it; the environment is set up first when it isn't yet
+            "linux-line" -> {
+                if (!LinuxEnv.supported(ctx)) { out.err("linux: this build has no PRoot, so the Linux environment can't run"); return 1 }
+                if (!LinuxEnv.ready(ctx)) {
+                    out.err("Setting up the Linux environment (once, about 30 MB) …")
+                    if (!LinuxEnv.install(ctx) { out.err(it.trimEnd('\n')) }) return 1
+                }
+                val cmd = if (rest.isEmpty()) null else rest.joinToString(" ") { quote(it) }
+                out.raw(LinuxEnv.line(ctx, look, cmd, wd = cwd.takeIf { java.io.File(it).isDirectory }) + "\n"); return 0
+            }
+            // bgrun: a command that goes on in the background, without a tab (TermJobs)
+            "bgrun" -> return TermJobs.command(ctx, rest, cwd, out)
             // the line that opens Termux's own bash through root, run by the shell function 'termux'
             "termux-line" -> {
                 val l = TermuxBridge.shellLine() ?: run { out.err(TermuxBridge.why(ctx).takeIf { com.umutk.pulse.Shell.root == true } ?: "termux: opening Termux's own shell needs root and Termux"); return 1 }

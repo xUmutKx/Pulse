@@ -68,14 +68,35 @@ internal object LinuxEnv {
             "BOOTCLASSPATH" to (System.getenv("BOOTCLASSPATH") ?: ""), "DEX2OATBOOTCLASSPATH" to (System.getenv("DEX2OATBOOTCLASSPATH") ?: ""),
             "PULSE_SOCK" to TermBridge.name, "PULSE_TOKEN" to TermBridge.token, "PULSE_CMD" to (PtyTerm.cmdPath(c) ?: "/system/bin/false"), "PULSE_LOOK" to look,
         )
+        // the caches of npm, pip and yarn go to Download/Pulse/.cache (they grow to hundreds of MB): only what has to run stays in app data
+        cacheDir(c)?.let { d ->
+            vars["NPM_CONFIG_CACHE"] = File(d, "npm").path; vars["PIP_CACHE_DIR"] = File(d, "pip").path; vars["YARN_CACHE_FOLDER"] = File(d, "yarn").path
+        }
         vars.putAll(extra)
+        tuneApt(c)
+        val pre = prefix(c).path
         val p = listOf(proot(c).path, "--kill-on-exit", "--link2symlink",
-            "-b", "${prefix(c).path}:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
+            "-b", "$pre:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
+            // the paths scripts name in their #! line on a normal Linux (npm's global commands: "#!/usr/bin/env node", node-gyp's
+            // "#!/bin/bash"), and /tmp: Android has none of them, so they lead into the environment (termux-exec does the same in Termux)
+            "-b", "$pre/bin:/usr/bin", "-b", "$pre/bin/bash:/bin/bash", "-b", "$pre/tmp:/tmp",
             "-w", wd ?: T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
             (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
         // the variables are exported by the shell, not given to env: the app's folder names carry "==" (/data/app/~~abc==/...), and env takes
         // any word with an "=" for an assignment, so PRoot's own path was eaten and "--kill-on-exit" was run as a command ("env: --kill-on-exit: No such file")
         return "export " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + "; exec " + p.joinToString(" ") { q(it) }
+    }
+
+    /** Download/Pulse/.cache when Pulse may write there (caches that hold no programs); null otherwise. */
+    fun cacheDir(c: Context): File? = TermSessionHome.work(c)?.let { File(it, ".cache") }?.takeIf { (it.isDirectory || it.mkdirs()) && it.canWrite() }
+        ?.also { d -> File(d, ".nomedia").let { if (!it.exists()) runCatching { it.createNewFile() } } }
+
+    /** apt keeps no copy of the packages it installed (Termux keeps every .deb in var/cache/apt, inside app data). */
+    private fun tuneApt(c: Context) = runCatching {
+        val f = File(prefix(c), "etc/apt/apt.conf.d/99pulse")
+        val body = "// written by Pulse: no copies of installed packages in app data\nAPT::Keep-Downloaded-Packages \"false\";\nBinary::apt::APT::Keep-Downloaded-Packages \"false\";\n"
+        if (f.parentFile?.isDirectory == true && (!f.isFile || f.readText() != body)) f.writeText(body)
+        File(prefix(c), "tmp").mkdirs()
     }
 
     /** A process running [cmd] in the environment, out of sight (the X server, a window manager, an app). */
@@ -116,6 +137,8 @@ internal object LinuxEnv {
             |for _t in neofetch color anr adb shizuku launcher termux-setup-storage termux-open termux-open-url termux-clipboard-get termux-clipboard-set termux-toast termux-vibrate termux-share termux-battery-status termux-wifi-connectioninfo; do
             |  [ -x "${'$'}PREFIX/bin/${'$'}_t" ] || eval "${'$'}_t() { \"\${'$'}PULSE_CMD\" \"\${'$'}PULSE_LOOK\" ${'$'}_t \"\${'$'}@\"; }"
             |done
+            |# bgrun: a command that goes on in the background, without this tab (a local server, a bot); 'bgrun' alone lists them
+            |bgrun() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" bgrun --from-linux "${'$'}@"; }
             |# the phone's own su, logcat, pm ... can't be seen or run from in here (the package's su and logcat only look for them): Pulse runs them, through root or Shizuku
             |if [ "${'$'}(id -u)" != 0 ]; then
             |  su() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" su "${'$'}@"; }

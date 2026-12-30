@@ -79,6 +79,11 @@ object StoreInstaller {
 
     /** Once per start: an install that never chose a place and still has its packs in the app's folder moves them outside app data. */
     fun moveToDefault(c: Context) {
+        // the packs left in Android/data (counted as app data: Game Hub's games, VoxelCraft …) go out to Download/Pulse/Data once, as the owner asked;
+        // a place picked again in the settings after that stays as picked
+        if (sharedOk(c) && com.umutk.pulse.BigFiles.place(c) == 0 && prefs(c).getInt("loc", -1) == 0 && !prefs(c).getBoolean("out_v2", false)) {
+            prefs(c).edit().putBoolean("out_v2", true).apply(); setLocation(c, 2); return
+        }
         if (prefs(c).contains("loc") || !sharedOk(c) || com.umutk.pulse.BigFiles.place(c) != 0) return
         prefs(c).edit().putInt("loc", 0).apply()
         setLocation(c, 2)

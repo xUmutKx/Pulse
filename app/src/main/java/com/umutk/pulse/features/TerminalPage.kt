@@ -683,42 +683,71 @@ private fun ClassicTerminalPage(windows: Boolean) {
 
 /**
  * Keeps the terminal's shell running while Pulse is in the background, as Termux does: a notification says a session is open, with Exit and Wake lock on it.
- * No wake lock is taken unless it is asked for there; it goes with the shell (or at Exit).
+ * No wake lock is taken for a tab unless it is asked for there; it goes with the shell (or at Exit). While a bgrun job runs (a local server, a bot),
+ * the service stays up without any tab and holds the wake lock by itself, so the job goes on with the screen off; it lets go when the last job ends.
  */
 class TermService : android.app.Service() {
+    companion object {
+        @Volatile private var inst: TermService? = null
+        private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        /** Draws the notification again (a job started, ended or printed its address); starts the service when it isn't up. */
+        fun refresh(c: android.content.Context) = main.post {
+            inst?.show() ?: runCatching { androidx.core.content.ContextCompat.startForegroundService(c, android.content.Intent(c, TermService::class.java)) }
+        }
+    }
     private var wl: android.os.PowerManager.WakeLock? = null
+    /** The wake lock was taken for the background jobs, not by the person: it goes when they end. */
+    private var wlForJobs = false
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     private val check: Runnable = object : Runnable {
         override fun run() {
-            if (!TermSession.alive && !PtyTerm.running) stopSelf() else h.postDelayed(this, 5000)
+            if (!TermSession.alive && !PtyTerm.running && !TermJobs.running) stopSelf() else { if (wlForJobs && !TermJobs.running) show(); h.postDelayed(this, 5000) }
         }
     }
     override fun onBind(i: android.content.Intent?): android.os.IBinder? = null
+    override fun onCreate() { super.onCreate(); inst = this }
     override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int {
-        if (i?.action == "stop") { TermSession.stop(); PtyTerm.closeAll(); stopSelf(); return START_NOT_STICKY }
+        if (i?.action == "stop") { TermJobs.stopAll(); TermSession.stop(); PtyTerm.closeAll(); stopSelf(); return START_NOT_STICKY }
+        if (i?.action == "jobs") TermJobs.stopAll()
+        if (i?.action == "open") TermJobs.newestUrl()?.let { TermJobs.open(this, it) }
         if (i?.action == "wake") {
-            if (wl == null) wl = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire() }
+            if (wl == null || wlForJobs) { if (wl == null) wl = newLock(); wlForJobs = false }
             else { runCatching { wl?.release() }; wl = null }
         }
+        if (!show()) { stopSelf(); return START_NOT_STICKY }
+        h.removeCallbacks(check); h.postDelayed(check, 5000)
+        return START_NOT_STICKY
+    }
+    private fun newLock() = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire() }
+
+    /** The notification as things are now; false when Android refused the foreground service. */
+    fun show(): Boolean {
+        val jobs = TermJobs.count()
+        // a background job keeps the phone awake by itself; the lock it took goes with the last job
+        if (jobs > 0 && wl == null) { wl = newLock(); wlForJobs = true }
+        if (jobs == 0 && wlForJobs) { runCatching { wl?.release() }; wl = null; wlForJobs = false }
         val nm = getSystemService(android.app.NotificationManager::class.java)
         val channel = "terminal_silent"
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(channel, "Terminal", android.app.NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
         fun action(name: String, code: Int) = android.app.PendingIntent.getService(this, code, android.content.Intent(this, TermService::class.java).setAction(name), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val held = wl != null
-        val n = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
-            .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(if (held) com.umutk.pulse.tr("Wake lock held", "Uyanık tutuluyor") else com.umutk.pulse.tr("No wake lock", "Wake lock yok"))
+        val title = if (jobs > 0) com.umutk.pulse.tr("$jobs background job" + (if (jobs > 1) "s" else "") + " running", "$jobs arka plan işi çalışıyor")
+            else com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")
+        val b = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
+            .setContentTitle(title).setContentText(if (held) com.umutk.pulse.tr("Wake lock held", "Uyanık tutuluyor") else com.umutk.pulse.tr("No wake lock", "Wake lock yok"))
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
-            .addAction(0, if (held) com.umutk.pulse.tr("Release wake lock", "Wake lock bırak") else com.umutk.pulse.tr("Wake lock", "Wake lock al"), action("wake", 1))
-            .addAction(0, com.umutk.pulse.tr("Exit", "Çıkış"), action("stop", 0))
-            .build()
+        if (jobs > 0 && TermJobs.newestUrl() != null) b.addAction(0, com.umutk.pulse.tr("Open", "Aç"), action("open", 3))
+        if (jobs > 0) b.addAction(0, com.umutk.pulse.tr("Stop jobs", "İşleri durdur"), action("jobs", 2))
+        else b.addAction(0, if (held) com.umutk.pulse.tr("Release wake lock", "Wake lock bırak") else com.umutk.pulse.tr("Wake lock", "Wake lock al"), action("wake", 1))
+        b.addAction(0, com.umutk.pulse.tr("Exit", "Çıkış"), action("stop", 0))
+        val n = b.build()
         // Android may refuse a foreground service (started while Pulse was in the background, or held back by the system): the terminal goes on
         // without it rather than taking Pulse down
-        try {
+        return try {
             if (android.os.Build.VERSION.SDK_INT >= 34) androidx.core.app.ServiceCompat.startForeground(this, 7301, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(7301, n)
-        } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
-        h.removeCallbacks(check); h.postDelayed(check, 5000)
-        return START_NOT_STICKY
+            true
+        } catch (e: Throwable) { false }
     }
-    override fun onDestroy() { h.removeCallbacks(check); runCatching { wl?.release() }; wl = null; super.onDestroy() }
+    override fun onDestroy() { if (inst === this) inst = null; h.removeCallbacks(check); runCatching { wl?.release() }; wl = null; super.onDestroy() }
 }

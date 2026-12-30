@@ -107,7 +107,7 @@ internal object PtyTerm {
 
     /** The commands Pulse answers itself, as small scripts in the terminal's bin folder (pkg, apt and termux are shell functions in the rc file). */
     private val SCRIPTS = listOf("neofetch", "color", "anr", "adb", "shizuku", "launcher", "busybox-setup", "apt-get", "termux-setup-storage", "termux-open", "termux-open-url",
-        "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
+        "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo", "bgrun")
 
     private fun prepare(c: Context, home: String) {
         val bin = java.io.File(home, "bin").apply { mkdirs() }
@@ -119,7 +119,12 @@ internal object PtyTerm {
             f.setExecutable(true, false)
         }
         runCatching { c.assets.open("term/pulse_shrc").use { i -> java.io.File(home, ".pulse_shrc").outputStream().use { o -> i.copyTo(o) } } }
+        // the package aliases are written again once by a build that adds the Linux commands to them (node, npm, linux …)
+        runCatching { if (!java.io.File(home, ".pkg_env.sh").let { it.isFile && TermPkg.ENV_MARK in it.readText() }) TermPkg.writeEnv(c) }
     }
+
+    /** The environment of Pulse's own shell, for a command run out of sight (bgrun). */
+    internal fun shellEnv(c: Context, home: String): Map<String, String> = env(c, home, "")
 
     private fun env(c: Context, home: String, look: String): Map<String, String> {
         val m = LinkedHashMap<String, String>()

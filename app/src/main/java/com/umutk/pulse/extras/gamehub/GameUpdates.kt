@@ -57,10 +57,10 @@ internal object GameUpdates {
 
     private var seenRev = -1; private var seenAt = 0L
     private fun prefs(c: Context) = c.getSharedPreferences("gamehub_updates", Context.MODE_PRIVATE)
-    private fun listFile(c: Context) = File(c.filesDir, "gamehub/games.json")
+    private fun listFile(c: Context) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "games.json")
 
     // ---- the version before: gamehub/spare/<id>/f holds the files, about.json what replaced them
-    private fun spareDir(c: Context, id: String) = File(c.filesDir, "gamehub/spare/$id")
+    private fun spareDir(c: Context, id: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "spare/$id")
     private fun JSONObject.map(k: String): Map<String, String> = getJSONObject(k).let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
 
     /** Copies what [g] is about to replace; made whole beside the place first, so half a copy is never taken for one. */
@@ -72,7 +72,7 @@ internal object GameUpdates {
         d.deleteRecursively(); require(t.renameTo(d)) { "spare" } }
 
     /** Only while the game is still what that update made of it: after a whole new pack the old files would not fit any more, and they go. */
-    private fun readSpares(c: Context): List<Spare> = File(c.filesDir, "gamehub/spare").listFiles().orEmpty().filter { ID.matches(it.name) }.mapNotNull { d -> if (d.name in moving.value) return@mapNotNull null
+    private fun readSpares(c: Context): List<Spare> = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "spare").listFiles().orEmpty().filter { ID.matches(it.name) }.mapNotNull { d -> if (d.name in moving.value) return@mapNotNull null
         val ok = runCatching { val o = JSONObject(File(d, "about.json").readText()); val at = place(c, d.name, o.getString("kind"))!!
             require(o.map("now").all { (n, h) -> File(at, n).let { it.isFile && sha256Hex(it) == h } } && o.map("was").all { (n, h) -> File(d, "f/$n").let { it.isFile && sha256Hex(it) == h } }); Spare(d.name, o.getString("name")) }.getOrNull()
         if (ok == null) d.deleteRecursively(); ok }.sortedBy { it.name.lowercase() }

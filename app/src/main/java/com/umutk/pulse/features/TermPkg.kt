@@ -214,8 +214,11 @@ internal object TermPkg {
         sb.append("_pks() { _b=\"\$1\"; shift; /system/bin/sh \"\$PKG_PREFIX/bin/\$_b\" \"\$@\"; }\n")
         val names = bin.listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()
         val ok = Regex("^[A-Za-z0-9_.+-]+$")
+        val lxNode = runCatching { File(LinuxEnv.prefix(c), "bin/node").exists() }.getOrDefault(false)
         for (f in names) {
             if (!ok.matches(f.name)) continue
+            // Node.js runs in the Linux environment when it is there: through the system linker npm can't start node again (its own path is the linker's)
+            if (lxNode && f.name in LX_FRONT) continue
             val head = runCatching { f.inputStream().use { i -> val b = ByteArray(128); val n = i.read(b); if (n > 0) b.copyOf(n) else ByteArray(0) } }.getOrDefault(ByteArray(0))
             val line = when {
                 head.size >= 4 && head[0] == 0x7f.toByte() && head[1] == 'E'.code.toByte() -> "_pke ${f.name}"
@@ -234,7 +237,62 @@ internal object TermPkg {
             }
             sb.append("alias ${f.name}='$line'\n")
         }
+        sb.append(linuxPart(c))
         File(TermSessionHome.home(c), ".pkg_env.sh").writeText(sb.toString())
+    }
+
+    const val ENV_MARK = "# pulse-linux-v1"
+    /** The commands that are the Linux environment's whenever it has Node.js. */
+    private val LX_FRONT = setOf("node", "npm", "npx", "corepack")
+
+    /**
+     * The phone shell's way into the Linux environment: `linux [command …]`, and node, npm, npx and every command npm installs globally
+     * (dsh, tsc …) as if they were here. They run under PRoot, where Termux's own paths and the "#!/usr/bin/env node" lines of npm's
+     * commands work; the folder they are typed in stays the folder they run in.
+     */
+    private fun linuxPart(c: Context): String {
+        val lxp = LinuxEnv.prefix(c).path.replace("'", "")
+        return """
+            |$ENV_MARK
+            |if [ -n "§PULSE_CMD" ]; then
+            |  linux() { _l=§("§PULSE_CMD" "§PULSE_LOOK" linux-line "§@") || return §?; ( eval "§_l" ); }
+            |  if [ -e '$lxp/bin/node' ]; then
+            |    _lxbins() {
+            |      for _f in '$lxp'/bin/*; do
+            |        [ -L "§_f" ] || continue
+            |        _n=§{_f##*/}
+            |        case "§_n" in node|npm|npx|corepack|linux|*[!A-Za-z0-9_.-]*) continue ;; esac
+            |        [ -e "/system/bin/§_n" ] && continue
+            |        case "§(readlink "§_f")" in *node_modules/*) alias "§_n=linux §_n" ;; esac
+            |      done
+            |      unset _f _n
+            |    }
+            |    unalias node npm npx corepack 2>/dev/null
+            |    node() { linux node "§@"; }
+            |    npm() { linux npm "§@"; _r=§?; _lxbins; return §_r; }
+            |    npx() { linux npx "§@"; }
+            |    corepack() { linux corepack "§@"; _r=§?; _lxbins; return §_r; }
+            |    _lxbins
+            |  fi
+            |fi
+            |""".trimMargin().replace('§', '$')
+    }
+
+    /** What is only right in the Linux environment: Node.js and the tools that build npm's native modules (node-gyp). */
+    private val LX_PKGS = setOf("nodejs", "nodejs-lts", "npm", "yarn", "pnpm", "node-gyp", "build-essential")
+
+    /** pkg install of Node.js: done by the Linux environment's own pkg (set up first when it isn't yet). */
+    private fun linuxInstall(ctx: Context, sub: String, names: List<String>, out: (String) -> Unit) {
+        if (!LinuxEnv.ready(ctx)) {
+            out("Node.js runs in Pulse's Linux environment (Termux's packages under PRoot): setting it up once …\n")
+            if (!LinuxEnv.install(ctx, out)) return
+        }
+        val pk = names.map { if (it == "npm") "nodejs" else it }.distinct()
+        val verb = if (sub in setOf("uninstall", "remove", "rm", "purge")) "uninstall" else "install"
+        val code = runCatching { LinuxEnv.exec(ctx, "", "export DEBIAN_FRONTEND=noninteractive; pkg $verb -y " + pk.joinToString(" ")) { out(it) } }.getOrElse { out("E: ${it.message}\n"); 1 }
+        writeEnv(ctx)
+        if (code == 0 && verb == "install") out("node, npm and npx work in this shell now (in the Linux environment); npm i -g <package> adds its commands here too.\n" +
+            "Native modules (node-gyp) need: pkg install build-essential python\n")
     }
 
     /** The line that makes the shell read the aliases (each new shell, and after an install). */
@@ -249,7 +307,10 @@ internal object TermPkg {
         if (w.firstOrNull() !in setOf("pkg", "apt", "apt-get")) return false
         val sub = w.getOrNull(1).orEmpty()
         val names = w.drop(2).filter { !it.startsWith("-") }
+        val lxWant = sub in setOf("install", "add", "i", "uninstall", "remove", "rm", "purge") && names.any { it in LX_PKGS } && LinuxEnv.supported(ctx)
+        if (lxWant && sub !in setOf("install", "add", "i") && !LinuxEnv.ready(ctx)) { out("${names.joinToString(" ")} is not installed\n"); done(); return true }
         Thread {
+            if (lxWant) { runCatching { linuxInstall(ctx, sub, names, out) }.onFailure { out("E: ${it.message}\n") }; done(); return@Thread }
             when (sub) {
                 "update" -> update(ctx, out)
                 "upgrade" -> { update(ctx, out); val idx = cache.orEmpty(); val old = installed(ctx).filter { (n, v) -> idx[n]?.version?.let { it != v } == true }.keys.toList()
