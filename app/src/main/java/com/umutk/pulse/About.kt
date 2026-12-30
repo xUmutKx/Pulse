@@ -114,6 +114,7 @@ fun AboutPage() {
             PButton(tr("Older versions", "Eski sürümler"), Modifier.fillMaxWidth()) { older = true }
             if (older) VersionsDialog { older = false }
         }
+        PCard { Fold(tr("Release notes", "Sürüm notları")) { ReleaseNotesList() } }
         // a small update from a file, and back to the APK as it was installed
         if (Live.on) {
             val ready by Live.ready.collectAsState()

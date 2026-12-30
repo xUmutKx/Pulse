@@ -72,6 +72,18 @@ object Live {
         }.getOrNull()
     }
 
+    /** The notes of the small update that is in place, kept from when it was fetched; empty when there is none. */
+    suspend fun notes(c: Context): List<String> = if (!on) emptyList() else withContext(Dispatchers.IO) {
+        val n = number(c); if (n == 0) return@withContext emptyList<String>()
+        val f = File(dir(c), "notes.json")
+        fun read() = runCatching { JSONObject(f.readText()).takeIf { it.getInt("n") == n }?.getJSONArray(tr("en", "tr"))?.let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrNull()
+        read() ?: runCatching {
+            val cn = openHttps(BASE + "live.json")
+            val p = try { JSONObject(cn.inputStream.bufferedReader().use { it.readText().take(400_000) }).getJSONObject("patches").getJSONObject(BuildConfig.LIVE_BASE) } finally { cn.disconnect() }
+            if (p.getInt("n") == n) f.writeText(p.toString()); read()
+        }.getOrNull() ?: emptyList()
+    }
+
     private fun bad(c: Context) = runCatching { File(dir(c), "bad").readText().trim().toInt() }.getOrDefault(-1)
 
     /** Fetches [p] and puts it in place; the progress and any trouble go where those of a whole update go. */

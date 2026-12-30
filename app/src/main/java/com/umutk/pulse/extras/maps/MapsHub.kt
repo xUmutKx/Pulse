@@ -577,9 +577,6 @@ private fun MapsHubBody(back: () -> Unit) {
             NavExtras.install(s, dens)
             s.addLayer(CircleLayer("pulse-pin", "pulse-pin").withProperties(PropertyFactory.circleColor("#E5484D"),
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
-            // how far off the place may be: only the edge of it. Filled, it lay over the whole map like a blue sheet when the phone was unsure
-            s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
-                PropertyFactory.circleOpacity(0f), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleStrokeColor("#2F80ED"), PropertyFactory.circleStrokeOpacity(0.6f), PropertyFactory.circleRadius(MapTurn.radius())))
             MeMarker.install(s, dens, meModel)
             style = s
         }
@@ -796,7 +793,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (fix.hasBearing() && (!fix.hasSpeed() || fix.speed > 0.7f)) meHeading[0] = fix.bearing
         fun draw(lat: Double, lon: Double, b: Double) {
             meShown[0] = lat; meShown[1] = lon; meShown[2] = b
-            runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b).put("r", MapTurn.ring(fix.accuracy, lat))).toString()) }
+            runCatching { (st.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b)).toString()) }
         }
         val lat0 = meShown[0]; val lon0 = meShown[1]; val b0 = meShown[2]
         val turn = ((meHeading[0] - b0 + 540.0) % 360.0) - 180.0
@@ -825,7 +822,7 @@ private fun MapsHubBody(back: () -> Unit) {
     Apart {
     HeadingWatch(live && me != null && style != null && !navigating) { h ->
         val at = me ?: return@HeadingWatch; if (at.provider != Tube.RAILS && !(at.hasSpeed() && at.speed > 1.5f && at.hasBearing())) { meHeading[0] = h; meShown[2] = h.toDouble()
-            if (!meShown[0].isNaN()) runCatching { (style?.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(meShown[0], meShown[1], org.json.JSONObject().put("b", h.toDouble()).put("r", MapTurn.ring(at.accuracy, at.latitude))).toString()) } }
+            if (!meShown[0].isNaN()) runCatching { (style?.srcOf("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(meShown[0], meShown[1], org.json.JSONObject().put("b", h.toDouble())).toString()) } }
         if (facing && follow) map?.let { MapTurn.camera(it, meShown[0], meShown[1], h) }
     }
     }

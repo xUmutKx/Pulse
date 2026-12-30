@@ -359,7 +359,7 @@ private fun PermissionsCard() {
  * The notes of the current version, shown once after an update, grouped by app: an app's icon and name, then its changes under it.
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
-private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("Streets and names no longer stay away after a change of network.", "Ağ değişince sokaklar ve isimler artık takılı kalmıyor."),
         tr("Borders of provinces and districts on the black map.", "Siyah haritada il ve ilçe sınırları."),

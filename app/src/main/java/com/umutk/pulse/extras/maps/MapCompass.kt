@@ -16,7 +16,6 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.style.expressions.Expression
 import kotlin.math.abs
 import kotlin.math.cos
 
@@ -43,8 +42,4 @@ internal object MapTurn {
     /** The map turned the way the person looks, the person in the middle. */
     fun camera(m: MapLibreMap, lat: Double, lon: Double, heading: Float) { if (lat.isNaN()) return; val p = m.cameraPosition
         runCatching { m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(p).target(LatLng(lat, lon)).zoom(maxOf(p.zoom, 15.0)).tilt(45.0).bearing(heading.toDouble()).build()), 260, false) } }
-    /** How wide the ring round the mark is, in dp: wider when the place is only roughly known, but always the same on the screen, however far the map is zoomed in. */
-    fun ring(accuracy: Float, @Suppress("UNUSED_PARAMETER") lat: Double) = 22f + 16f * ((accuracy - 30f) / 570f).coerceIn(0f, 1f)
-    /** The ring of [ring]; it does not grow with the map. */
-    fun radius(): Expression = Expression.toNumber(Expression.coalesce(Expression.get("r"), Expression.literal(22f)))
 }
