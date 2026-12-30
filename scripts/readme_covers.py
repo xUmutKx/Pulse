@@ -19,5 +19,6 @@ for i in sorted(set(re.findall(r'games/[ic]/(\w+)\.webp', t))):
     if i == 'stress': im = titled(Image.open(os.path.join(R, 'docs/site/art/stress-s.jpg')).convert('RGB'), 400, 600, 'Stress Toys', .17)
     elif i == 'calradia': im = titled(Image.open(up).convert('RGB').crop((0, 215, 400, 600)), 400, 600, 'Steppe Warband', .12)
     elif i == 'tetris': im = titled(Image.open(up).convert('RGB').crop((100, 210, 300, 500)), 400, 600, 'Falling Blocks', .10)
+    elif i == 'voxelcraft': im = Image.open(os.path.join(R, 'docs/media/games/voxelcraft.jpg')).convert('RGB')
     else: im = Image.open(own if os.path.exists(own) else up).convert('RGB')
     im.save(os.path.join(OUT, i + '.webp'), quality=84, method=6)

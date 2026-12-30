@@ -9,8 +9,8 @@
   <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://img.shields.io/github/stars/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=34d399&logo=github&logoColor=white" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff7a2f&label=licence" alt="Licence"></a>
   <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/badge/full%20APK-54%20MB-ff4d5e?style=for-the-badge&labelColor=000000&logo=android&logoColor=white" alt="Full APK size"></a>
-  <a href="https://xumutkx.github.io/Pulse/"><img src="https://img.shields.io/badge/website-xumutkx.github.io%2FPulse-e5202b?style=for-the-badge&labelColor=000000" alt="Website"></a>
-  <a href="https://xumutkx.github.io/Pulse/games/"><img src="https://img.shields.io/badge/games-play%20in%20the%20browser-e5202b?style=for-the-badge&labelColor=000000" alt="Games"></a>
+  <a href="https://xumutkx.github.io/Pulse/"><img src="https://img.shields.io/badge/pulse-website-2dd4bf?style=for-the-badge&labelColor=000000" alt="Website"></a>
+  <a href="https://xumutkx.github.io/Pulse/games/"><img src="https://img.shields.io/badge/pulse-games-a3e635?style=for-the-badge&labelColor=000000" alt="Games"></a>
 </p>
 
 <h1 align="center">Pulse</h1>
@@ -67,20 +67,34 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 
 <p align="center"><a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/room.jpg" width="900" alt="The Games Room: a desk with a television, two consoles and a computer, the games in their cases"></a></p>
 
-<p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all in your browser</a></b>, on a phone or a computer, with nothing to install. They are in the app as well: each is fetched once and then plays without a connection.</p>
+<p align="center"><b><a href="https://xumutkx.github.io/Pulse/games/">Play them all in your browser</a></b></p>
 
-<details><summary><b>Big games</b> (23)</summary>
-
-| | | |
-|:---:|:---:|:---:|
-| <a href="https://xumutkx.github.io/Pulse/sisalti/"><img src="docs/media/games/sisalti.jpg" width="280" alt="Under the Fog"></a><br>**[Under the Fog](https://xumutkx.github.io/Pulse/sisalti/)**<br>Fish the islands by day. Be in harbour before the fog wakes. | <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="docs/media/games/karakoc.jpg" width="280" alt="Black Ram"></a><br>**[Black Ram](https://xumutkx.github.io/Pulse/karakoc/)**<br>Run a paper camp by day, win back the bell from four old spirits by night. | <a href="https://xumutkx.github.io/Pulse/incehava/"><img src="docs/media/games/incehava.jpg" width="280" alt="Thin Air"></a><br>**[Thin Air](https://xumutkx.github.io/Pulse/incehava/)**<br>Climb Mount Ararat breath by breath, through eight chapters and then without end. |
-| <a href="https://xumutkx.github.io/Pulse/ocak/"><img src="docs/media/games/ocak.jpg" width="280" alt="The Last Hearth"></a><br>**[The Last Hearth](https://xumutkx.github.io/Pulse/ocak/)**<br>Keep the last fire burning while the whole night comes for it. | <a href="https://xumutkx.github.io/Pulse/yedikat/"><img src="docs/media/games/yedikat.jpg" width="280" alt="Seven Deep"></a><br>**[Seven Deep](https://xumutkx.github.io/Pulse/yedikat/)**<br>Dig, build and go down seven storeys of the world. | <a href="https://xumutkx.github.io/Pulse/tabya/"><img src="docs/media/games/tabya.jpg" width="280" alt="Redoubt"></a><br>**[Redoubt](https://xumutkx.github.io/Pulse/tabya/)**<br>Three clockwork machines, a small board, and every blow seen before it falls. |
-| <a href="https://xumutkx.github.io/Pulse/koliler/"><img src="docs/media/games/koliler.jpg" width="280" alt="Every Box"></a><br>**[Every Box](https://xumutkx.github.io/Pulse/koliler/)**<br>Unpack a life, one home after another. | <a href="https://xumutkx.github.io/Pulse/gecit/"><img src="docs/media/games/gecit.jpg" width="280" alt="The Pass"></a><br>**[The Pass](https://xumutkx.github.io/Pulse/gecit/)**<br>A booth, a stamp and a queue. Who gets through is up to you. | <a href="https://xumutkx.github.io/Pulse/hileli/"><img src="docs/media/games/hileli.jpg" width="280" alt="Loaded Dice"></a><br>**[Loaded Dice](https://xumutkx.github.io/Pulse/hileli/)**<br>Backgammon bent out of shape by charms, crooked dice and stubborn tea-house keepers. |
-| <a href="https://xumutkx.github.io/Pulse/koztac/"><img src="docs/media/games/koztac.jpg" width="280" alt="Ember Crown"></a><br>**[Ember Crown](https://xumutkx.github.io/Pulse/koztac/)**<br>Fifteen companions, one twenty-sided die and a dragon who wants his fire back. | <a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/media/games/voxelcraft.jpg" width="280" alt="VoxelCraft"></a><br>**[VoxelCraft](https://xumutkx.github.io/Pulse/voxelcraft/)**<br>An endless block world: villages, mines, an underworld, ships, dinosaurs, snow. | <a href="https://xumutkx.github.io/Pulse/erlik/"><img src="docs/media/games/erlik.jpg" width="280" alt="Erlik's Gate"></a><br>**[Erlik's Gate](https://xumutkx.github.io/Pulse/erlik/)**<br>The underworld lord's daughter fights her way up, one morning at a time. |
-| <a href="https://xumutkx.github.io/Pulse/lufer/"><img src="docs/media/games/lufer.jpg" width="280" alt="Lüfer"></a><br>**[Lüfer](https://xumutkx.github.io/Pulse/lufer/)**<br>Dive by day, run a fish house on the Bosphorus by night. | <a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="docs/media/games/sonperde.jpg" width="280" alt="Son Perde"></a><br>**[Son Perde](https://xumutkx.github.io/Pulse/sonperde/)**<br>A shadow puppet cuts his strings and fights his way across the screen. | <a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/media/games/kovanalti.jpg" width="280" alt="Under the Hive"></a><br>**[Under the Hive](https://xumutkx.github.io/Pulse/kovanalti/)**<br>A small bee with a needle goes down where the honey is black. |
-| <a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="docs/media/games/mumpayi.jpg" width="280" alt="A Share of the Candle"></a><br>**[A Share of the Candle](https://xumutkx.github.io/Pulse/mumpayi/)**<br>Cards on a kilim in a snowed-in village. The candle is the clock. | <a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="docs/media/games/sogutlu.jpg" width="280" alt="Söğütlü"></a><br>**[Söğütlü](https://xumutkx.github.io/Pulse/sogutlu/)**<br>A field, a barn, a village of neighbours and a mill that went silent. | <a href="https://xumutkx.github.io/Pulse/dosyalar/"><img src="docs/media/games/dosyalar.jpg" width="280" alt="Cold Files"></a><br>**[Cold Files](https://xumutkx.github.io/Pulse/dosyalar/)**<br>Old cases, real evidence, and suspects who do not like your questions. |
+#### Big games
 
 <p align="center">
+<a href="https://xumutkx.github.io/Pulse/sisalti/"><img src="docs/media/games/c/sisalti.webp" width="32%" alt="Under the Fog"></a>
+<a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="docs/media/games/c/karakoc.webp" width="32%" alt="Black Ram"></a>
+<a href="https://xumutkx.github.io/Pulse/incehava/"><img src="docs/media/games/c/incehava.webp" width="32%" alt="Thin Air"></a>
+</p>
+
+<details><summary><b>20 more</b></summary>
+
+<p align="center">
+<a href="https://xumutkx.github.io/Pulse/ocak/"><img src="docs/media/games/c/ocak.webp" width="32%" alt="The Last Hearth"></a>
+<a href="https://xumutkx.github.io/Pulse/yedikat/"><img src="docs/media/games/c/yedikat.webp" width="32%" alt="Seven Deep"></a>
+<a href="https://xumutkx.github.io/Pulse/tabya/"><img src="docs/media/games/c/tabya.webp" width="32%" alt="Redoubt"></a>
+<a href="https://xumutkx.github.io/Pulse/koliler/"><img src="docs/media/games/c/koliler.webp" width="32%" alt="Every Box"></a>
+<a href="https://xumutkx.github.io/Pulse/gecit/"><img src="docs/media/games/c/gecit.webp" width="32%" alt="The Pass"></a>
+<a href="https://xumutkx.github.io/Pulse/hileli/"><img src="docs/media/games/c/hileli.webp" width="32%" alt="Loaded Dice"></a>
+<a href="https://xumutkx.github.io/Pulse/koztac/"><img src="docs/media/games/c/koztac.webp" width="32%" alt="Ember Crown"></a>
+<a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/media/games/c/voxelcraft.webp" width="32%" alt="VoxelCraft"></a>
+<a href="https://xumutkx.github.io/Pulse/erlik/"><img src="docs/media/games/c/erlik.webp" width="32%" alt="Erlik's Gate"></a>
+<a href="https://xumutkx.github.io/Pulse/lufer/"><img src="docs/media/games/c/lufer.webp" width="32%" alt="Lüfer"></a>
+<a href="https://xumutkx.github.io/Pulse/sonperde/"><img src="docs/media/games/c/sonperde.webp" width="32%" alt="Son Perde"></a>
+<a href="https://xumutkx.github.io/Pulse/kovanalti/"><img src="docs/media/games/c/kovanalti.webp" width="32%" alt="Under the Hive"></a>
+<a href="https://xumutkx.github.io/Pulse/mumpayi/"><img src="docs/media/games/c/mumpayi.webp" width="32%" alt="A Share of the Candle"></a>
+<a href="https://xumutkx.github.io/Pulse/sogutlu/"><img src="docs/media/games/c/sogutlu.webp" width="32%" alt="Söğütlü"></a>
+<a href="https://xumutkx.github.io/Pulse/dosyalar/"><img src="docs/media/games/c/dosyalar.webp" width="32%" alt="Cold Files"></a>
 <a href="https://xumutkx.github.io/Pulse/yumurcak/"><img src="docs/media/games/c/yumurcak.webp" width="32%" alt="Imp Hunt"></a>
 <a href="https://xumutkx.github.io/Pulse/oba/"><img src="docs/media/games/c/oba.webp" width="32%" alt="Oba: From Tent to Throne"></a>
 <a href="https://xumutkx.github.io/Pulse/iksir/"><img src="docs/media/games/c/iksir.webp" width="32%" alt="Potion House"></a>
@@ -90,12 +104,17 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 
 </details>
 
-<details><summary><b>At the table, against the computer or with friends online</b> (17)</summary>
+#### Table games
 
 <p align="center">
 <a href="https://xumutkx.github.io/Pulse/salon/"><img src="docs/media/games/c/salon.webp" width="32%" alt="Games Room"></a>
 <a href="https://xumutkx.github.io/Pulse/okey101/"><img src="docs/media/games/c/okey101.webp" width="32%" alt="101 Okey"></a>
 <a href="https://xumutkx.github.io/Pulse/tavla/"><img src="docs/media/games/c/tavla.webp" width="32%" alt="Tavla"></a>
+</p>
+
+<details><summary><b>14 more</b></summary>
+
+<p align="center">
 <a href="https://xumutkx.github.io/Pulse/batak/"><img src="docs/media/games/c/batak.webp" width="32%" alt="Batak"></a>
 <a href="https://xumutkx.github.io/Pulse/pisti/"><img src="docs/media/games/c/pisti.webp" width="32%" alt="Pişti"></a>
 <a href="https://xumutkx.github.io/Pulse/satranc/"><img src="docs/media/games/c/satranc.webp" width="32%" alt="Chess"></a>
