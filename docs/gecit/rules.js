@@ -122,11 +122,13 @@ function makeFace(R,o={}){const sex=o.sex||(R.ok(.5)?'f':'m'),age=o.age??R.int(2
     hair:R.int(0,6),hairc:age>58?'grey':R.weigh([['dark',5],['red',1.6],['fair',2.2],['grey',age>45?2:0]]),coat:R.int(0,6),coatc:R.int(0,8),eyec:R.int(0,3),cheek:R.int(0,2)};
   if(age>=16){if(sex==='m'){if(R.ok(.22))f.bald=1;if(R.ok(.3))f.beard=R.int(1,3);else if(R.ok(.25))f.moustache=R.int(1,2)}else if(R.ok(.18))f.scarf=R.int(1,5);
   if(R.ok(.2))f.glasses=R.int(1,2);if(R.ok(.12))f.scar=1;else if(R.ok(.14))f.mole=1;if(R.ok(.03)){f.patch=1;delete f.glasses}}
+  // people of the queue wear what the winter asks for (the people of the story have their own look)
+  if(!o.story&&!o.set&&age>=14&&R.ok(.46))f.hat=R.weigh([['cap',3],['knit',2.6],['fur',1.6],['brim',sex==='m'?1.6:.5],['beret',1.3],['kalpak',sex==='m'?1:.2],['hood',1.1]]);
   for(const k in o.set||{})if(o.set[k]===0&&['bald','beard','moustache','scarf','glasses','scar','mole','patch'].includes(k))delete f[k];else f[k]=o.set[k];return f}
 /* somebody who clearly is not this one */
-function otherFace(R,f){let g,n=0;do{g=makeFace(R,{sex:f.sex,age:f.age<16?f.age:clamp(f.age+R.int(-6,6),20,80)});const d=(g.hair!==f.hair||!!g.bald!==!!f.bald)+(Math.abs(g.jaw-f.jaw)>1)+(g.nose!==f.nose)+2*(g.hairc!==f.hairc)+(!!g.beard!==!!f.beard)*2+(!!g.glasses!==!!f.glasses)+(Math.abs(g.skin-f.skin)>1)+(!!g.scarf!==!!f.scarf)*2+(Math.abs(g.w-f.w)>1);if(d>=5)return g}while(++n<200);return g}
-const markOf=(R,f)=>{const l=['glasses','beard','moustache','scar','mole','patch','bald'].filter(m=>f[m]);if(!f.bald&&!f.scarf)l.push('h_'+f.hairc);return l.length?R.pick(l):'h_'+f.hairc};
-const wrongMark=(R,f)=>R.pick(['glasses','beard','moustache','scar','patch','bald','h_dark','h_red','h_fair','h_grey'].filter(m=>!hasMark(f,m)&&!(f.sex==='f'&&['beard','moustache','bald'].includes(m))&&!(m.startsWith('h_')&&(f.bald||f.scarf))));
+function otherFace(R,f){let g,n=0;do{g=makeFace(R,{sex:f.sex,age:f.age<16?f.age:clamp(f.age+R.int(-6,6),20,80)});if(f.hat)g.hat=f.hat;else delete g.hat;const cov=!!f.hat,d=(!cov&&(g.hair!==f.hair||!!g.bald!==!!f.bald))+(Math.abs(g.jaw-f.jaw)>1)+(g.nose!==f.nose)+(cov?1:2)*(g.hairc!==f.hairc)+(!!g.beard!==!!f.beard)*2+(!!g.glasses!==!!f.glasses)+(Math.abs(g.skin-f.skin)>1)+(!!g.scarf!==!!f.scarf)*2+(Math.abs(g.w-f.w)>1);if(d>=5)return g}while(++n<200);return g}
+const markOf=(R,f)=>{const l=['glasses','beard','moustache','scar','mole','patch','bald'].filter(m=>f[m]&&!(m==='bald'&&f.hat));if(!f.bald&&!f.scarf&&!f.hat)l.push('h_'+f.hairc);return l.length?R.pick(l):f.bald?'bald':'h_'+f.hairc};
+const wrongMark=(R,f)=>R.pick(['glasses','beard','moustache','scar','patch','bald','h_dark','h_red','h_fair','h_grey'].filter(m=>!hasMark(f,m)&&!(f.sex==='f'&&['beard','moustache','bald'].includes(m))&&!((m.startsWith('h_')||m==='bald')&&(f.bald||f.scarf||f.hat))));
 
 /* ---------- papers that are true ---------- */
 const AZ=[...'ABCDEFGHKLMNPRSTUVYZ'],NN=[...'123456789'],numOf=R=>R.pick(AZ)+R.pick(AZ)+R.int(1,9)+R.int(1,9)+'-'+R.int(1,9)+R.int(1,9)+R.int(1,9);

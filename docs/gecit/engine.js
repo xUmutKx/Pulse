@@ -23,7 +23,7 @@ function beginShift(S){S.phase='shift';S.shift={i:0,t:0,told:[],over:0};S.today=
 /** Three faces of the morning; people of the story hang there on their day. */
 function wantedFor(S,day){if(day<8)return[];const w=wantedOf(S.seed,day),s=TALE.find(s=>s.day===day&&s.wanted);if(s)w[1]=storyFace(s);return w}
 const nm=n=>Array.isArray(n)?n[0]:n;
-const storyFace=s=>{const m=s.make;return makeFace(RNG(hash('face'+nm(m.name))),{id:'n'+hash(nm(m.name)),sex:m.sex,age:m.age,set:m.look})};
+const storyFace=s=>{const m=s.make;return makeFace(RNG(hash('face'+nm(m.name))),{id:'n'+hash(nm(m.name)),sex:m.sex,age:m.age,set:m.look,story:1})};
 function storyT(S,s){const R=RNG(hash(S.seed+s.id)),m=s.make,T=person(R,S.day,{...m,name:nm(m.name),face:storyFace(s)});T.sid=s.id;T.label=m.name;T.exp=(s.must||[]).slice();if(s.wanted)T.wanted=1;if(s.id==='nessa3'&&S.f.ledger==='press'){T.nessaBook=1;T.exp=['weight']}if(s.talk)T.docs=[],T.talk=1;else if(s.mut)s.mut(T,R,S.day);
   if(s.soft){T.exp=SOFT.oldphoto.do(T,R)}return T}
 const storyOf=T=>T.sid?TALE.find(s=>s.id===T.sid):null;

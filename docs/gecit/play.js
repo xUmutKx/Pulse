@@ -88,8 +88,16 @@ function headAt(f,o){const k=headK(),T=G.T;if(!OPT.d3)return portrait(f,G.mood,o
 function drawBooth(){const b=BAG.booth,w=BAG.win,p=BAG.pan,T=G.T;X.drawImage(woodP(b.w,b.h,['#17110d','#241a13','#33251b','#46331f'],21,{bh:12}),b.x,b.y);G.inst={};
   /* the window */
   X.save();X.beginPath();X.rect(w.x,w.y,w.w,w.h);X.clip();X.drawImage(boothBg(w.w,w.h,G.closed?3:1),w.x,w.y);
-  if(T){let dx=0,a=1;if(G.phase==='walk')dx=-(1-smooth(G.wk))*w.w;if(G.phase==='leave'&&G.wk>.55)dx=smooth((G.wk-.55)/.45)*w.w*(G.act==='no'?-1:1);const sp=G.bub[0]&&!G.bub[0].me&&!G.bub[0].who&&G.bubT<L(G.bub[0].x).length/26,op=sp?1+((NOW*7|0)%2):0,bl=((NOW+G.seedy)%4.2)<.16,f=T.face,bob=OPT.lite?0:Math.round(Math.sin(NOW*1.3)*.6);
-    const img=headAt(f,{open:op,blink:bl,tear:G.mood==='sad'&&G.phase==='leave',look:G.look});X.drawImage(img,Math.round(w.x+(w.w-img.width)/2+dx),Math.round(w.y+w.h-img.height+9+clamp((178-T.height)*.26,-5,24))+bob);
+  /* the door at the back of the room: the one at the window comes in through it, and one sent back goes out through it */
+  const dW=Math.max(16,w.w*.2|0),dH=Math.min(w.h-6,Math.max(30,w.h*.62|0)),dX=w.x+Math.max(4,w.w*.07|0),dY=w.y+w.h-dH-Math.max(2,w.h*.06|0);
+  const back=T&&G.phase==='leave'&&G.act!=='yes'&&G.act!=='hold',far=!T?0:G.phase==='walk'?1-smooth(G.wk/.8):back&&G.wk>.55?smooth((G.wk-.55)/.4):0,open=!T?0:G.phase==='walk'?clamp(G.wk*5,0,1)*clamp((1-G.wk)*6,0,1):back?clamp((G.wk-.5)*6,0,1)*clamp((1.02-G.wk)*12,0,1):0;
+  X.fillStyle='#1a1410';X.fillRect(dX-2,dY-2,dW+4,dH+2);if(open>0){const gl=X.createLinearGradient(dX,dY,dX,dY+dH);gl.addColorStop(0,G.closed?'#3a4552':'#d9e2e4');gl.addColorStop(1,G.closed?'#1d242c':'#9eabb0');X.fillStyle=gl;X.fillRect(dX,dY,dW,dH);X.fillStyle='#eef3f2';for(let i=0;i<5;i++)X.fillRect(dX+((h2(i,9)*dW+NOW*6*(i+1))%dW|0),dY+((h2(i,11)*dH+NOW*14*(i+2))%dH|0),1,1)}
+  {const lw=Math.round(dW*(1-open*.82));X.fillStyle='#3a2a1d';X.fillRect(dX,dY,lw,dH);X.fillStyle='#4d3826';X.fillRect(dX+2,dY+3,Math.max(0,lw-4),dH*.42|0);X.fillRect(dX+2,dY+dH*.52|0,Math.max(0,lw-4),dH*.42|0);X.fillStyle='#c39a45';if(lw>6)X.fillRect(dX+lw-4,dY+dH*.5|0,2,2)}
+  if(T){let dx=0,a=1;if(G.phase==='leave'&&G.wk>.55&&!back)dx=smooth((G.wk-.55)/.45)*w.w;const sp=G.bub[0]&&!G.bub[0].me&&!G.bub[0].who&&G.bubT<L(G.bub[0].x).length/26,op=sp?1+((NOW*7|0)%2):0,bl=((NOW+G.seedy)%4.2)<.16,f=T.face,bob=OPT.lite?0:Math.round(Math.sin(NOW*1.3)*.6);
+    const img=headAt(f,{open:op,blink:bl,tear:G.mood==='sad'&&G.phase==='leave',look:G.look}),ix=Math.round(w.x+(w.w-img.width)/2+dx),iy=Math.round(w.y+w.h-img.height+9+clamp((178-T.height)*.26,-5,24))+bob;
+    // far off in the doorway they are small, and grow as they cross the room to the window
+    if(far>0){const k=lerp(1,Math.min(.42,(dH*1.15)/img.height),far),iw=Math.round(img.width*k),ih=Math.round(img.height*k),cx=lerp(ix+img.width/2,dX+dW/2,far),by=lerp(iy+img.height,dY+dH+ih*.32,far)-(OPT.lite?0:Math.abs(Math.sin(NOW*9))*2*(1-far*.5));X.save();X.beginPath();X.rect(w.x,w.y,w.w,lerp(w.h,dY+dH-w.y,Math.min(1,far*1.6)));X.clip();X.globalAlpha=lerp(1,.8,far);X.drawImage(img,Math.round(cx-iw/2),Math.round(by-ih),iw,ih);X.restore()}
+    else X.drawImage(img,ix,iy);
     if(T.beast&&G.phase==='serve'){X.drawImage(beast(T.beast.what,G.day>=15?T.beast.tag:''),w.x+w.w-46,w.y+w.h-37)}}
   else{/* the shutter */const c=['#2c2620','#3b332a','#4b4236'];for(let y=0;y<w.h;y+=8){X.fillStyle=c[1];X.fillRect(w.x,w.y+y,w.w,8);X.fillStyle=c[2];X.fillRect(w.x,w.y+y,w.w,2);X.fillStyle=c[0];X.fillRect(w.x,w.y+y+7,w.w,1)}
     if(G.phase==='empty'&&!G.closed&&!G.hold){const bw=Math.min(84,w.w-14),x=w.x+(w.w-bw)/2|0,y=w.y+(w.h-40)/2|0;button('next',x,y,bw,40,['Next','Sıradaki'],callNext,{icon:'bell',c:'#5a4128',snd:'tap'})}}
@@ -150,7 +158,7 @@ const PLAY={live:true,free:true,fit(){layout();if(G)for(const p of G.papers){con
     if(!run)runnerTick(dt);
     for(const w of g.walkers){if(w.wait>0){w.wait-=dt;continue}const s=Math.sign(w.to-w.x);w.x+=s*w.v*dt;if((w.to-w.x)*s<=0)w.done=1}g.walkers=g.walkers.filter(w=>!w.done);
     if(g.auto){g.auto-=dt;if(g.auto<=0){g.auto=0;if(g.phase==='empty')callNext()}}
-    if(g.phase==='walk'){g.wk+=dt/.7;dirty=true;if(g.wk>=1)arrive()}
+    if(g.phase==='walk'){g.wk+=dt/1.6;dirty=true;if(g.wk>=1)arrive()}
     if(g.phase==='leave'){if(g.bub.length&&g.wk<.4&&g.bubT<L(g.bub[0].x).length/26+1){g.wk=Math.min(.4,g.wk+dt/2)}else{g.wk+=dt/1.6;if(g.wk<.5&&!g.bub.length)g.wk=.5}dirty=true;if(g.wk>=1){g.bub=[];gone();return}}
     if(g.bub.length){const q=g.bub[0],b=g.bubT;g.bubT+=dt;const full=L(q.x).length/26;if(b<full){dirty=true;if((b*9|0)!==(g.bubT*9|0)&&g.T&&!q.me)A.voice(q.who?FAKE_TEO:g.T.face)}if(g.bubT>full+1.5+L(q.x).length*.035&&(g.bub.length>1||g.phase!=='leave'))skipBub()}
     else if(g.T&&g.phase==='serve'&&!g.ask){const s=storyOf(g.T);if(s&&s.give&&!g.gave)give(s);else if(g.T.talk&&!g.papers.some(p=>p.d.t==='note'&&p.kind==='doc'&&!p.read))leave('talk')}
