@@ -75,3 +75,6 @@ Kalan (yapılacak, cihazda deneme veya daha fazla ayrıntı gerekiyor):
 ## Küçük güncellemeler
 - yapıldı: classes2.dex eksik olunca Android sadece classes.dex'i okuyordu (2.8.55 güncelleme 8 açılmadı). scripts/livepatch.py artık bütün numaraları koyuyor, Live.kt boşluğu APK'dan dolduruyor, her güncelleme live.yml'de emülatörde açılıp deneniyor (scripts/livetest.sh), bozuk 3/5/6/8 geri çekildi.
 - yapılacak: Bir sonraki tam APK'da launcher'ın klavye açılınca pencereleri kaydırması (LauncherActivity adjustResize) incelenmeli; bu AndroidManifest değişikliği küçük güncelleme ile gitmez.
+- yapılacak: Küçük güncelleme yolu bozuk: Live #9 ve #10'da full/lite/mini emülatörde açılmadı (classes4.dex "Out-of-order method_ids", VerifyError e7.y; mini'de WorkManager AbstractMethodError), yalnız 32bit açıldı. Yayın yapılmadı (try adımı durdurdu). -applymapping ile R8 çıktısı APK'nın koduyla uyuşmuyor; düzelene kadar değişiklikler tam APK ile gider.
+- yapıldı (derlenmedi): Kenar paneli: açık erişilebilirlik servisleri hatırlanır, çökme döngüsünden sonra Android'in kapattıkları yeniden açılır (A11yRepair.restore).
+
