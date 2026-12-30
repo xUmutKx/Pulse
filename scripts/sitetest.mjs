@@ -76,6 +76,35 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
   await p.evaluate(() => OS.open('convert')); await p.waitForTimeout(500);
   ok(/m|km/.test(await p.locator('.cv-o').textContent().catch(() => '')), name + ': the Convert module runs: ' + await p.locator('.cv-o').textContent().catch(() => '-'));
   await p.screenshot({ path: `shots/${name}-convert.png` });
+  // Maps: the real map, the transit lines, a transit trip and a walk with its turns
+  await p.evaluate(() => { OS.wins().slice().forEach(w => OS.close(w)); OS.open('maps'); });
+  await p.waitForSelector('.mp .leaflet-container', { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  ok(await p.locator('.mp .leaflet-container').count() === 1, name + ': Maps shows a real map');
+  ok(await p.locator('.mp-chip').count() > 15, name + ': Maps lists the transit lines: ' + await p.locator('.mp-chip').count());
+  const trip = await p.evaluate(() => OS.mapsPlan([40.9906, 29.0237], [41.0369, 28.9850]));
+  ok(/M2|Marmaray|M4|F1|T1/.test(trip), name + ': Kadıköy to Taksim by transit: ' + trip);
+  const trip2 = await p.evaluate(() => OS.mapsPlan([41.0055, 28.9770], [40.9833, 29.1290]));
+  ok(/Marmaray|M4|T1/.test(trip2), name + ': Sultanahmet to Ataşehir by transit: ' + trip2);
+  await p.screenshot({ path: `shots/${name}-maps.png` });
+  await p.locator('.mp-chip').first().click(); await p.waitForTimeout(800);
+  ok(await p.locator('.mp-stops li').count() > 5, name + ': a line shows its stations');
+  await p.screenshot({ path: `shots/${name}-maps-line.png` });
+  await p.locator('.mp-stops li').nth(3).click(); await p.waitForTimeout(600);
+  const mapBox = await p.locator('.mp-map').boundingBox();
+  await p.mouse.click(mapBox.x + mapBox.width * 0.6, mapBox.y + mapBox.height * 0.4); await p.waitForTimeout(800);
+  const dirBtn = p.locator('[data-go=to]'); if (await dirBtn.count()) await dirBtn.first().click();
+  await p.waitForTimeout(500);
+  await p.locator('.mp-ab input[data-f=from]').fill('Taksim, İstanbul'); await p.locator('.mp-ab input[data-f=from]').press('Enter'); await p.waitForTimeout(3000);
+  const pickFirst = p.locator('.mp-res[data-i="0"]'); if (await pickFirst.count()) { await pickFirst.click(); await p.waitForTimeout(1500); }
+  await p.waitForSelector('.mp-legs li, .mp-msg', { timeout: 15000 }).catch(() => {});
+  ok(await p.locator('.mp-legs li').count() > 0, name + ': directions by transit in the panel: ' + (await p.locator('.mp-sum').textContent().catch(() => '-')));
+  await p.screenshot({ path: `shots/${name}-maps-transit.png` });
+  await p.locator('.mp-modes [data-m=foot]').click(); await p.waitForSelector('.mp-steps li', { timeout: 20000 }).catch(() => {});
+  ok(await p.locator('.mp-steps li').count() > 1, name + ': a walk with its turns: ' + (await p.locator('.mp-sum').textContent().catch(() => '-')));
+  await p.locator('[data-nav=sim]').click().catch(() => {}); await p.waitForTimeout(3000);
+  ok(await p.locator('.mp-nav:not([hidden]) .mp-n1').count() === 1 && (await p.locator('.mp-n1').textContent()).length > 2, name + ': navigation shows the next turn: ' + await p.locator('.mp-n1').textContent().catch(() => '-'));
+  await p.screenshot({ path: `shots/${name}-maps-nav.png` });
   for (const id of ['gym', 'installer', 'buds']) { await p.evaluate(i => OS.open(i), id); await p.waitForTimeout(400); ok(await p.locator('.a-' + id + ' .cmd').count() > 0, name + ': the ' + id + ' module opens'); }
   ok(errs.length === 0, name + ': no errors on the page' + (errs.length ? ': ' + errs.slice(0, 5).join(' || ') : ''));
   await b.close();
