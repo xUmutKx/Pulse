@@ -1,28 +1,22 @@
 {
-  "v": "2.8.53",
+  "v": "2.8.54",
   "runs": [
-    52699340111
+    52725841280
   ],
   "en": [
-    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
-    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
-    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
-    "Game Hub: the black icon is back inside Pulse",
-    "Circle to Search: no crash when an answer changes under a marked text",
-    "Street game: people walk naturally, with feet that roll from heel to toe",
-    "Street game: students' rooms with textured walls, warmer light, proper desk lamps, a fire main and clothes lying about, each room its own",
-    "Street game: floor and ceiling joints no longer break into dots; 120 pictures a second can be picked",
-    "Game Hub and the code editor: two crashes fixed"
+    "Game Hub: a game store; every built-in and web game can be removed and downloaded again, its saves stay",
+    "Game Hub: details for every game: what it is, its size, its saves",
+    "Game Hub: hold the search button for all games in 3D, the shelves and the store",
+    "Maps: the growing blue ring round your place is gone",
+    "Maps: nothing is asked for in the background any more, unless a navigation runs",
+    "About: the notes of every version and small update"
   ],
   "tr": [
-    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
-    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
-    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
-    "Game Hub: siyah simge Pulse'un içinde geri geldi",
-    "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
-    "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
-    "Sokak oyunu: yurt odalarında dokulu duvar, daha sarı ışık, düzgün masa lambası, yangın borusu ve ortalıkta kıyafet var; her oda farklı",
-    "Sokak oyunu: zemin ve tavan çizgileri artık noktalanmıyor; 120 kare seçilebiliyor",
-    "Game Hub ve kod düzenleyicideki iki çökme giderildi"
+    "Oyun Merkezi: oyun mağazası; yerleşik ve web oyunlarının her biri kaldırılıp yeniden indirilebilir, kayıtları kalır",
+    "Oyun Merkezi: her oyunun ayrıntıları: ne olduğu, boyutu, kayıtları",
+    "Oyun Merkezi: arama tuşuna basılı tutunca bütün oyunlar 3B, raflar ve mağaza",
+    "Haritalar: konumun çevresinde büyüyen mavi çember kalktı",
+    "Haritalar: navigasyon açık değilse arka planda artık hiçbir şey sorulmuyor",
+    "Hakkında: her sürümün ve küçük güncellemenin notları"
   ]
 }
