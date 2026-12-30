@@ -41,7 +41,8 @@ def main():
         if slots[k]: name = slots[k].pop(0)
         else: name = 'classes%d.dex' % free; free += 1
         old = apk.read(name) if name in have else b''
-        if old: new = alike(old, new)
+        # alike() wrote the old name-map number into the new dex; that string sorts elsewhere, so the string and method ids went out of order and
+        # Android refused the dex ("Out-of-order method_ids", small update 9). Every dex goes in as it was built: bsdiff keeps the parts that are the same small.
         if new == old: continue
         p = {'name': name, 'size': len(new), 'sha': hashlib.sha256(new).hexdigest()}
         if old:
