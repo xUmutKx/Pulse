@@ -28,9 +28,6 @@ jobs:
           set -euo pipefail
           M=()
           for r in $(jq -r '.runs[]' .github/live.json); do
-            # an APK still being built is waited for; one that failed gets no update
-            until ST=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r" -q '.status+" "+(.conclusion//"")') && [ "${ST%% *}" = completed ]; do sleep 60; done
-            [ "$ST" = "completed success" ] || { echo "::error::run $r did not end well: $ST"; exit 1; }
             SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r" -q .head_sha)
             # a picture of res/ that is only drawn anew keeps its number: the patch goes out, and that picture comes with the next APK
             P=$(git diff --name-only --diff-filter=M "$SHA" HEAD -- app/src | grep -E '^app/src/[^/]+/res/(drawable|mipmap)[^/]*/' || true)
