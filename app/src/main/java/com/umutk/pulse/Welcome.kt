@@ -360,22 +360,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Streets and names no longer stay away after a change of network.", "Ağ değişince sokaklar ve isimler artık takılı kalmıyor."),
-        tr("Borders of provinces and districts on the black map.", "Siyah haritada il ve ilçe sınırları."),
-        tr("Street game: a natural walk, students' rooms that each differ, up to 120 pictures a second.", "Sokak oyunu: doğal yürüyüş, her biri farklı yurt odaları, 120 kareye kadar."),
-    )),
-    Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("The recap counts WhatsApp calls too (root).", "Arama özeti WhatsApp aramalarını da sayıyor (root)."),
-    )),
     Triple("games", "Game Hub", listOf(
-        tr("The black icon is back.", "Siyah simge geri geldi."),
-        tr("An updated game can go back to the version before.", "Güncellenen oyun önceki sürümüne dönebiliyor."),
+        tr("A game store: remove any game and download it again, its saves stay.", "Oyun mağazası: istediğin oyunu kaldır, yeniden indir, kayıtları kalsın."),
+        tr("Details for every game.", "Her oyunun ayrıntıları."),
+        tr("Tombala's voice can be turned off.", "Tombalanın sesli okuması kapatılabiliyor."),
+        tr("Table games: words and pieces no longer jump about.", "Masa oyunları: yazılar ve taşlar artık yerinden zıplamıyor."),
+    )),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("The growing blue ring round your place is gone.", "Konumun çevresinde büyüyen mavi çember kalktı."),
+        tr("No work in the background without a navigation.", "Navigasyon yokken arka planda çalışmıyor."),
     )),
     Triple("refresh", "Pulse", listOf(
-        tr("Small updates: one step back, by hand or by itself when the new code does not start.", "Küçük güncellemeler: elle ya da yeni kod açılmazsa kendiliğinden bir adım geri."),
-        tr("Older versions of Pulse can be put back; the APK is kept before each update.", "Pulse'un eski sürümüne dönülebiliyor; her güncellemeden önce APK yedekleniyor."),
-        tr("Crashes fixed in Circle to Search, Game Hub's menu and the code editor.", "Çevrele ve Ara, Game Hub menüsü ve kod düzenleyicideki çökmeler giderildi."),
+        tr("The notes of every version in About.", "Hakkında sayfasında her sürümün notları."),
     )),
 )
 
