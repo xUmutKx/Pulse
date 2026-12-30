@@ -360,18 +360,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("games", "Game Hub", listOf(
-        tr("A game store: remove any game and download it again, its saves stay.", "Oyun mağazası: istediğin oyunu kaldır, yeniden indir, kayıtları kalsın."),
-        tr("Details for every game.", "Her oyunun ayrıntıları."),
-        tr("Tombala's voice can be turned off.", "Tombalanın sesli okuması kapatılabiliyor."),
-        tr("Table games: words and pieces no longer jump about.", "Masa oyunları: yazılar ve taşlar artık yerinden zıplamıyor."),
-    )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("The growing blue ring round your place is gone.", "Konumun çevresinde büyüyen mavi çember kalktı."),
-        tr("No work in the background without a navigation.", "Navigasyon yokken arka planda çalışmıyor."),
+        tr("No longer closes by itself after a change of network.", "Ağ değişince artık kendiliğinden kapanmıyor."),
+        tr("Buildings, trees and lamps stay while the map follows you.", "Harita seni takip ederken binalar, ağaçlar ve lambalar kalıyor."),
+        tr("Closing a stop, a line or a walk no longer closes Maps.", "Durak, hat ya da yürüyüş kapatılınca Haritalar kapanmıyor."),
     )),
-    Triple("refresh", "Pulse", listOf(
-        tr("The notes of every version in About.", "Hakkında sayfasında her sürümün notları."),
+    Triple("search", tr("Circle to Search", "Daire içine al"), listOf(
+        tr("A clean screen; every tool is in the menu.", "Sade ekran; bütün araçlar menüde."),
+        tr("A question about a picture gets its own answer.", "Resimle ilgili soruya kendi cevabı gelir."),
+        tr("A web page that dies no longer closes the app.", "Kapanan bir web sayfası uygulamayı kapatmaz."),
+    )),
+    Triple("apps", tr("Panels", "Paneller"), listOf(
+        tr("After a crash the side panel comes back by itself.", "Bir çökmeden sonra kenar paneli kendisi geri gelir."),
     )),
 )
 
