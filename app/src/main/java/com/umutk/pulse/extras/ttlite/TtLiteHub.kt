@@ -86,6 +86,11 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
     var campaigns by mutableStateOf<JSONObject?>(null)
     var giftError by mutableStateOf("")
     var autopay by mutableStateOf<JSONObject?>(null)
+    /** The operator's games and points, read only. */
+    var games by mutableStateOf<JSONObject?>(null)
+    /** The gift being taken now, and the approval the operator asks for it. */
+    var taking by mutableStateOf<JSONObject?>(null)
+    var asking by mutableStateOf<Ask?>(null)
     var status by mutableStateOf("")
     var busy by mutableStateOf(false)
     var order by mutableStateOf(s.flag("porder", false))
@@ -109,6 +114,7 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
                 withContext(Dispatchers.IO) { runCatching { api.commitment() }.getOrNull()?.also { s.putIn(gen, "snapC", it.toString()) } }?.let { commitment = it }
                 giftError = ""
                 for (n in 0..1) { val r = withContext(Dispatchers.IO) { runCatching { api.campaigns() } }; r.onSuccess { campaigns = it; giftError = "" }.onFailure { if (it is CancellationException) throw it; giftError = it.message ?: it.javaClass.simpleName }; if (r.isSuccess) break }
+                withContext(Dispatchers.IO) { runCatching { api.games() }.getOrNull() }?.let { games = it }
                 if (d.optString("_t") == "post") withContext(Dispatchers.IO) { runCatching { api.autopay() }.getOrNull()?.also { s.putIn(gen, "snapA", it.toString()) } }?.let { autopay = it }
             } catch (e: CancellationException) { throw e } catch (e: TtApi.Err) {
                 err = (if (e.code == 401) tr("The session could not be opened. Sign out and sign in again.\n", "Oturum açılamadı, çıkış yapıp tekrar gir.\n") else "") + e.message
@@ -118,10 +124,30 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
         }
     }
 
+    class Ask(val gift: JSONObject, val second: Boolean, val ok: TtApproval)
+
     fun take(o: JSONObject, second: Boolean) {
+        if (taking != null) return
+        taking = o
         scope.launch {
-            val msg = try { if (withContext(Dispatchers.IO) { api.activate(o, second) }) tr("The gift is yours", "Hediye tanımlandı") else tr("It did not work", "Olmadı") }
-                catch (e: CancellationException) { throw e } catch (e: Exception) { e.message ?: tr("Error", "Hata") }
+            val r = try { withContext(Dispatchers.IO) { api.activate(o, second) } } catch (e: CancellationException) { throw e } catch (e: Exception) { TtApi.Act(false, e.message ?: tr("Error", "Hata")) }
+            val ask = r.ask
+            if (ask != null) { asking = Ask(o, second, ask); return@launch }
+            taking = null
+            Toast.makeText(app, r.msg, Toast.LENGTH_LONG).show()
+            load()
+        }
+    }
+
+    /** Sends the approval the user pressed himself, with the SMS code he typed when one was asked. */
+    fun approve(a: Ask, code: String) {
+        asking = null
+        scope.launch {
+            val msg = try {
+                val r = withContext(Dispatchers.IO) { api.activate(a.gift, a.second, a.ok, code.trim()) }
+                r.msg.ifEmpty { tr("The approval was not accepted", "Onay kabul edilmedi") }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { e.message ?: tr("Error", "Hata") }
+            taking = null
             Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
             load()
         }
@@ -134,7 +160,7 @@ internal class TtModel(val app: Context, private val scope: CoroutineScope) {
         s.logout()
         TtApi.forget()
         api = TtApi(s)
-        usage = null; commitment = null; campaigns = null; giftError = ""; autopay = null; status = ""; busy = false
+        usage = null; commitment = null; campaigns = null; giftError = ""; autopay = null; games = null; taking = null; asking = null; status = ""; busy = false
         logged = false
         TtCheck.sync(app)
         TtWidget.update(app)
@@ -180,12 +206,14 @@ fun TtLiteHub(back: () -> Unit) {
             !m.logged -> TtLogin(m, back)
             page == "settings" -> TtSettings(m) { page = "" }
             page == "bill" && m.usage != null -> TtBill(m) { page = "" }
+            page == "gifts" -> TtGiftsPage(m) { page = "" }
             else -> Column(Modifier.fillMaxSize()) {
                 PkBar(m.s.get("name").ifEmpty { "TT Lite" }, back, showNumber(m.s.get("msisdn"))) {
+                    PkTap(tr("Gifts", "Hediyeler"), onClick = { page = "gifts" }) { PkIcon(R.drawable.ttlite_ic_gift, T.text, 22.dp) }
                     PkTap(tr("Refresh", "Yenile"), onClick = { m.load() }) { PIcon("refresh", T.text, 22.dp) }
                     PkTap(tr("Settings", "Ayarlar"), onClick = { page = "settings" }) { PIcon("settings", T.text, 22.dp) }
                 }
-                TtHome(m) { page = "bill" }
+                TtHome(m, { page = "gifts" }) { page = "bill" }
             }
         }
     }

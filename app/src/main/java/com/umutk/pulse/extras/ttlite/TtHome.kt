@@ -82,13 +82,13 @@ import kotlin.math.abs
 
 private val accent: Color get() = Look.accent.copy(alpha = 1f)
 
-private fun money(a: String): String {
+internal fun money(a: String): String {
     if (a.isEmpty()) return "—"
     return if (a.any { it.isDigit() } && "TL" !in a.uppercase(Locale.ROOT) && "₺" !in a) "$a ₺" else a
 }
 
 @Composable
-private fun CardTitle(icon: Int, text: String, end: String = "") {
+internal fun CardTitle(icon: Int, text: String, end: String = "") {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PkIcon(icon)
         PkHead(text, Modifier.weight(1f).padding(horizontal = 10.dp))
@@ -97,7 +97,7 @@ private fun CardTitle(icon: Int, text: String, end: String = "") {
 }
 
 @Composable
-private fun Kv(k: String, v: String, modifier: Modifier = Modifier) {
+internal fun Kv(k: String, v: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(k, color = T.sub, fontSize = 13.sp)
         Text(v.ifEmpty { "—" }, color = T.text, fontSize = 16.sp)
@@ -105,7 +105,7 @@ private fun Kv(k: String, v: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun TtHome(m: TtModel, onBill: () -> Unit) {
+internal fun TtHome(m: TtModel, onGifts: () -> Unit, onBill: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (m.status.isNotEmpty()) PkNote(m.status, Modifier.padding(horizontal = 4.dp))
         val d = m.usage
@@ -130,23 +130,7 @@ internal fun TtHome(m: TtModel, onBill: () -> Unit) {
                 }
             }
         }
-        PCard {
-            CardTitle(R.drawable.ttlite_ic_gift, "Sil Süpür")
-            val g = remember(m.campaigns) { gifts(m.campaigns) }
-            if (g.isEmpty()) PkNote(when {
-                m.giftError.isNotEmpty() -> tr("The gifts did not come", "Hediyeler alınamadı") + "\n" + m.giftError
-                m.campaigns == null -> if (m.busy) tr("Loading…", "Yükleniyor…") else tr("The gifts did not come", "Hediyeler alınamadı")
-                else -> others(m.campaigns).let { n -> tr("No Sil Süpür gift right now", "Şu an Sil Süpür hakkı yok") + (if (n > 0) tr(" ($n paid or other offers left out)", " (ücretli ya da başka $n teklif gösterilmedi)") else "") }
-            })
-            g.forEach { (o, second) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(giftTitle(o), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 10.dp))
-                    var taken by remember(o) { mutableStateOf(false) }
-                    if (o.optBoolean("activated")) PkNote(tr("Active", "Aktif"))
-                    else if (!taken) PButton(tr("Scratch", "Kazı"), compact = true) { taken = true; m.take(o, second) }
-                }
-            }
-        }
+        SilSupurCard(m, onGifts)
         if (d.optString("_t") == "post") PCard(Modifier.clickable(onClick = onBill)) { BillHead(d, true) }
         else PCard {
             CardTitle(R.drawable.ttlite_ic_bill, tr("Balance", "Bakiye"))

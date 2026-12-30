@@ -183,6 +183,7 @@ internal class TtApi(private val s: TtStore) {
             last = r
             if (r.code == 404 || r.code == 405) { tried.append("\n- ").append(b).append(" (").append(r.code).append(")"); continue }
             if (b != cached) save("mb", b)
+            keepRaw(method, path, r.code, r.text)
             return r
         }
         // no name could be found at all: that is a phone without a connection, not a wrong address
@@ -242,12 +243,53 @@ internal class TtApi(private val s: TtStore) {
         throw last ?: Err(tr("No bill lines for this period", "Bu dönem için fatura kalemi bulunamadı"), 0)
     }
 
-    /** Takes a free Sil Süpür gift the user chose; anything that could cost money is refused here again. */
-    fun activate(c: JSONObject, second: Boolean): Boolean {
+    /** What taking a gift came to: done, refused, or the server asks the user to approve it first. */
+    class Act(val ok: Boolean, val msg: String, val ask: TtApproval? = null)
+
+    /**
+     * Takes a free Sil Süpür gift the user chose; anything that could cost money is refused here again.
+     * [ok] carries the user's own approval (and the SMS code when one was asked), only after he saw the approval and pressed it.
+     */
+    fun activate(c: JSONObject, second: Boolean, ok: TtApproval? = null, code: String = ""): Act {
         if (!isSilSupur(c, second)) throw Err(tr("This is not a free Sil Süpür gift, it was not taken", "Bu bir Sil Süpür hakkı değil, tanımlanmadı"), 0)
         val b = JSONObject().put("campaignDetailId", c.optString("campaignDetailId")).put("offerCode", c.optString("offerCode"))
             .put("priority", c.optInt("priority")).put("transactionId", c.optString("transactionId")).put("afterOvit", "")
-        return moim("POST", if (second) "cbox/sendSecondFeaturedCampaignActivation" else "cbox/sendFeaturedCampaignActivation", b).optBoolean("result", false)
+        val path = if (second) "cbox/sendSecondFeaturedCampaignActivation" else "cbox/sendFeaturedCampaignActivation"
+        if (ok == null) {
+            // the gift itself says that it wants an approval: it is shown first, nothing is sent
+            approvalOf(c, JSONObject())?.let { return Act(false, "", it) }
+        } else ok.fill(b, code)
+        val d = try { moim("POST", ok?.path?.takeIf { it.isNotEmpty() } ?: path, b) } catch (e: Err) {
+            // the new approval step answers a first request with a refusal that names it
+            if (ok == null && e.code == 200 && approvalWords(e.message.orEmpty())) return Act(false, "", TtApproval(e.message.orEmpty().substringBefore('\n'), otpWords(e.message.orEmpty()), "", JSONObject()))
+            throw e
+        }
+        if (ok == null) approvalOf(d, d)?.let { return Act(false, "", it) }
+        val done = d.optBoolean("result", false) || d.optBoolean("success", false) || d.optBoolean("activated", false)
+        return Act(done, if (done) tr("The gift is yours", "Hediye tanımlandı") else textOf(d).ifEmpty { tr("It did not work", "Olmadı") })
+    }
+
+    /**
+     * Read only: the parts of the operator's games (the step game, the point games) and the points, from the addresses its app uses.
+     * Only GET is sent, only to the data address that already answered; an address that does not exist is not asked again that day.
+     */
+    fun games(): JSONObject {
+        val out = JSONObject()
+        val day = (System.currentTimeMillis() / 86_400_000L).toString()
+        val miss = s.get("gmiss").split(',').filter { it.isNotEmpty() }.let { if (s.get("gday") == day) it.toMutableSet() else mutableSetOf<String>() }
+        val base = s.get("mb").takeIf { it in MOIMS } ?: return out
+        for (p in GAMES) {
+            if (p in miss) continue
+            val r = try { http("GET", base + p, null, mapOf("Authorization" to "Bearer " + s.get("at"))) } catch (e: Exception) { if (e is UnknownHostException) break; continue }
+            keepRaw("GET", p, r.code, r.text)
+            val j = obj(r.text)
+            val st = j.optJSONObject("result")?.optString("status", "SUCCESS") ?: "SUCCESS"
+            if (r.code in 200..299 && st == "SUCCESS" && r.text.isNotBlank()) out.put(p, j.optJSONObject("body")?.optJSONObject("data") ?: j)
+            else if (r.code == 404 || r.code == 405) miss.add(p)
+        }
+        save("gmiss", miss.joinToString(","))
+        save("gday", day)
+        return out
     }
 
     companion object {
@@ -267,8 +309,25 @@ internal class TtApi(private val s: TtStore) {
         private val LINKS = ConcurrentHashMap<String, String>()
         private val COOKIES = CookieManager()
 
+        /** The places of the operator's app for its games and points (Kazandıran Adımlar, Dijital Puan, the point games); only read. */
+        private val GAMES = listOf(
+            "gamification/getGameList", "gamification/getUserPoint", "gamification/getDashboard",
+            "game/getGameList", "game/getUserGameInfo", "games/getGames",
+            "stepGame/getStepGameInfo", "stepCounter/getInfo", "kazandiranAdimlar/getInfo",
+            "digitalPoint/getPoint", "loyalty/getPoint", "cbox/getGames",
+        )
+
+        /** The last answer of each address, for the raw data copy; tokens are blanked, sign-in answers are not kept. */
+        val RAW = java.util.concurrent.ConcurrentHashMap<String, String>()
+        private val SECRETS = Regex("\"(accessToken|refreshToken|userToken|token|firebaseToken|deviceId|msisdn|tckn|tcKimlikNo)\"\\s*:\\s*\"[^\"]*\"", RegexOption.IGNORE_CASE)
+        private fun keepRaw(method: String, path: String, code: Int, text: String) {
+            val p = path.substringBefore('?')
+            if ("login" in p || "auth" in p || "otp" in p) return
+            RAW[p] = method + " " + code + "\n" + text.replace(SECRETS) { m -> m.value.substringBefore(':') + ":\"…\"" }.take(40_000)
+        }
+
         /** Signing out: nothing of the old session is sent again. */
-        fun forget() { LINKS.clear(); COOKIES.cookieStore.removeAll() }
+        fun forget() { LINKS.clear(); COOKIES.cookieStore.removeAll(); RAW.clear() }
     }
 }
 
@@ -291,9 +350,27 @@ internal fun isSilSupur(o: JSONObject?, extra: Boolean): Boolean {
     if ("silsupur" !in name.bare()) name += " " + o.str("description").lowercase(TR)
     if (SUM.containsMatchIn(name) || "₺" in name || "yerine" in name) return false
     if (listOf("price", "priceDescription").any { k -> o.str(k).any { it in '1'..'9' } } || "monetization" in kind) return false
-    // the distance-selling form belongs to paid products; empty fields of it say nothing
+    // the distance-selling form: a sum in it is a paid product; a form with no sum is the new approval of a free gift, shown to the user before it is sent
     val form = o.optJSONObject("mesafeliParameters") ?: return true
-    return form.keys().asSequence().all { k -> form.str(k).trim().let { it.isEmpty() || it == "false" || it == "{}" || it == "[]" || it.matches(ZERO) } }
+    return form.keys().asSequence().none { k -> formSum(k, form.str(k)) }
+}
+
+private val MONEYKEY = Regex("price|amount|fee|ucret|ücret|tutar|bedel|total|cost", RegexOption.IGNORE_CASE)
+private val NUM = Regex("[1-9]\\d*([.,]\\d+)?|0[.,]0*[1-9]\\d*")
+/** A field of the distance-selling form that names a sum above nothing. */
+internal fun formSum(k: String, v0: String): Boolean {
+    val v = v0.lowercase(TR)
+    return SUM.containsMatchIn(v) || "₺" in v || (MONEYKEY.containsMatchIn(k) && NUM.containsMatchIn(v))
+}
+
+/** True when an offer has a price, a paid kind or a sum in its form: it is only ever shown, never taken. */
+internal fun priced(o: JSONObject): Boolean {
+    val kind = o.optJSONObject("subCampaignTypes")?.optString("name").orEmpty().lowercase(TR)
+    val words = listOf("title", "campaignName", "upperTitle", "subTitle", "offer", "description").joinToString(" ") { o.str(it) }.lowercase(TR)
+    if (SUM.containsMatchIn(words) || "₺" in words || "yerine" in words || "monetization" in kind) return true
+    if (listOf("price", "priceDescription", "amount", "fee").any { k -> o.str(k).any { it in '1'..'9' } }) return true
+    val form = o.optJSONObject("mesafeliParameters") ?: return false
+    return form.keys().asSequence().any { k -> formSum(k, form.str(k)) }
 }
 
 internal fun giftTitle(o: JSONObject): String =
