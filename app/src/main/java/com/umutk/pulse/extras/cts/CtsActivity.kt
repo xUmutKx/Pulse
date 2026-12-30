@@ -394,6 +394,7 @@ private fun GoogleLoginDialog(onDone: (Boolean) -> Unit) {
                     settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("Version/[0-9.]+ "), "")
                     CtsCookies.attach(this)
                     webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onRenderProcessGone(v: android.webkit.WebView?, d: android.webkit.RenderProcessGoneDetail?): Boolean = true
                         override fun onPageFinished(v: android.webkit.WebView, url: String?) {
                             val u = url.orEmpty()
                             val ck = android.webkit.CookieManager.getInstance().getCookie("https://www.google.com/").orEmpty()

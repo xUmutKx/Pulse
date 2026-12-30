@@ -20,6 +20,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 
+/** The page now in [w] is being left for another: until the new one stands there, nothing is read from it (the last question's answer came back for the next one). */
+internal fun ctsLeave(w: WebView) { runCatching { w.evaluateJavascript("window.__ctsOld=1", null) } }
+
+/** Counts the times the web pages' process died, so a page that worked unseen is made again (several pages die together: counted once). */
+internal object CtsDead {
+    var count by mutableStateOf(0)
+    private var at = 0L
+    fun now() { val t = android.os.SystemClock.uptimeMillis(); if (t - at > 1500) { at = t; count++ } }
+}
+
 /**
  * ChatGPT, DeepSeek and Gemini asked in the background: their site opens unseen, signed out (ChatGPT and Gemini answer with no account;
  * a kept sign-in still counts), the question is typed into its box and sent, and the reply is read as it grows and shown in CTS's own answer box.
@@ -84,6 +94,7 @@ internal object CtsWebAi {
      */
     suspend fun askGoogle(w: WebView, prompt: String, b64: String, turkish: Boolean): Boolean {
         runCatching { w.onResume(); w.resumeTimers(); w.visibility = android.view.View.VISIBLE }
+        ctsLeave(w)
         w.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en"))
         val js = script("google", prompt, true)
         repeat(130) { n ->
@@ -104,6 +115,7 @@ internal object CtsWebAi {
     }
 
     private const val STEP = """(function(){var P=__P__,T=__T__,PIC=__PIC__;
+if(window.__ctsOld)return JSON.stringify({s:'wait'});
 var S=window.__ctsAi||(window.__ctsAi={sent:false,base:-1,at:0,t0:Date.now()});
 var C={chatgpt:{box:'#prompt-textarea,div.ProseMirror[contenteditable=true],textarea[name=prompt-textarea],textarea',send:'#composer-submit-button,button[data-testid="send-button"],button[aria-label*="Send" i],button[aria-label*="önder" i]',ans:'[data-message-author-role="assistant"]',busy:'button[data-testid="stop-button"],#composer-submit-button[aria-label*="Stop" i],button[aria-label*="Stop streaming" i],button[aria-label*="durdur" i]'},
 google:{box:'textarea,[contenteditable=true]',send:'button[aria-label="Send"],button[aria-label*="önder" i],button[data-xid*="send" i]',ans:'#ctsNoAnswer',busy:''},

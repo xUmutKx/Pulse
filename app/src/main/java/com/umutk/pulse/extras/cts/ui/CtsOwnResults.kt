@@ -653,17 +653,18 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için",
             "Visual matches", "Görsel eşleşmeler", "Similar images", "Benzer görseller", "Bu görsel şunlara", "This image looks", "Looks similar to", "Şunlara benziyor", "People also ask", "Diğer kullanıcılar şunları da sordu", "Related searches", "İlgili aramalar", "Frequently asked questions", "Sık sorulan sorular", "Related questions", "İlgili sorular", "Follow-up questions", "Devam soruları", "Sıkça sorulan sorular", "FAQ", "SSS", "Suggested questions", "Önerilen sorular", "Daha fazla soru", "More questions"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
-        val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
+        val js = "(function(){if(window.__ctsOld)return '';var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!(l.length>30&&qn.indexOf(l.replace(/\\s+/g,' ').replace(/(\u2026|\\.\\.\\.)$/,'').slice(0,40))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|tekrar yazma|do not repeat|^(Resimdeki yazı|Text (read from|in) the picture)|^First work out what this picture shows|^AI Mod(e|u) (Sohbeti|conversation|chat)$|^Yapay Zeka Modu Sohbeti$|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         // looked at twice a second (the same patience as before, counted in looks)
         repeat(110) { n ->
             kotlinx.coroutines.delay(if (n == 0) 500 else 420)
-            val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
-                runCatching { wv.evaluateJavascript(js) { raw -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
-                    .onFailure { cont.resumeWith(Result.success("")) }
-            }
+            // a page whose process died never answers: the wait ends after 3 s instead of hanging
+            val got0 = kotlinx.coroutines.withTimeoutOrNull(3000) { kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                runCatching { wv.evaluateJavascript(js) { raw -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
+                    .onFailure { if (cont.isActive) cont.resumeWith(Result.success("")) }
+            } }.orEmpty()
             // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
             // the links of the page (the sources' cards) come apart from the text: they are shown as chips, never as lines
             // "unusual traffic" (Google's robot check): this answer stops; the retry asks Google again

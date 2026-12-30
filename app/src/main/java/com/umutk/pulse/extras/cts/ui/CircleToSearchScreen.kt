@@ -90,6 +90,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -1944,6 +1946,8 @@ fun CircleToSearchScreen(
 
             // The tab strip tints itself to the loaded page's background.
             webViewClient = object : android.webkit.WebViewClient() {
+                // the page's process died (memory): only this page is lost; unanswered, Android closed the whole app with it
+                override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean { CtsDead.now(); return true }
                 // its first lines are up: shown now, not when the last advert has loaded
                 override fun onPageCommitVisible(view: WebView?, url: String?) {
                     super.onPageCommitVisible(view, url)
@@ -2143,6 +2147,8 @@ fun CircleToSearchScreen(
             
             applyCtsDark(this, engine.aiChatUrl == null, reload = false)
             webViewClient = object : WebViewClient() {
+                // the page's process died (memory): only this page is lost; unanswered, Android closed the whole app with it
+                override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean { webViews.remove(engine); initializedEngines.remove(engine); CtsDead.now(); return true }
 
                 // Pulse Browser's ad and tracker list: the result pages load lighter and faster
                 override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
@@ -2743,11 +2749,11 @@ fun CircleToSearchScreen(
                         )
                     }
                     // the AI tab covers the engines' pages (they keep loading underneath)
-                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black)) { CtsImageAi(b, onOpen = { url ->
+                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black)) { androidx.compose.runtime.key(b) { CtsImageAi(b, onOpen = { url ->
                         // a result opens in the browser (the default); in the sheet's own page only when that was chosen
                         val wv = webViews[selectedEngine]
                         if (!CtsOpt.openInSheet || wv == null) ctsOpenInBrowser(context, url) else { wv.loadUrl(url); aiTab = false }
-                    }) { c -> createPrivacyWebView(c) } } }
+                    }) { c -> createPrivacyWebView(c) } } } }
                 }
             }
     }
@@ -3676,17 +3682,12 @@ fun CircleToSearchScreen(
                                         if (t.isNotEmpty()) {
                                             typed = ""
                                             val pic = screenshot
-                                            if (pic != null) {
+                                            if (pic != null && !visualSearchOff) {
+                                                // the picture on the screen goes to its AI page with the question, both at once (never to Lens): handed over
+                                                // the long way round, the question met the page of the picture before, or waited for the next one
+                                                webSearchEngine = null; webSearchQuery = null; webSelBounds = null; webSheetTop = null
+                                                aiImage = pic; aiTab = true; gridMode = false; imgSrcOpen = false
                                                 CtsAsk.pending = t
-                                                // the whole picture goes to the AI page (as an opened picture does), never to Lens
-                                                if (aiImage === pic) aiTab = true
-                                                else if (uploadedImage === pic) {
-                                                    val w = if (canvasSizePx.width > 0) canvasSizePx.width else pic.width
-                                                    val h = if (canvasSizePx.height > 0) canvasSizePx.height else pic.height
-                                                    selectionRect = Rect(0, 0, w, h)
-                                                    selectedBitmap = pic
-                                                    isSearching = true
-                                                } else uploadedImage = pic
                                                 scope.launch { scaffoldState.bottomSheetState.expand() }
                                             } else {
                                                 // no picture: the words are searched, the AI answer on top of the results
@@ -3943,6 +3944,10 @@ fun CircleToSearchScreen(
                 }
             }
 
+        // a code's chip never goes under the front camera or the row of buttons at the top
+        val chipTop = with(androidx.compose.ui.platform.LocalDensity.current) {
+            maxOf(androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(this), androidx.compose.foundation.layout.WindowInsets.displayCutout.getTop(this)).toDp().value
+        } + 60f
         // --- NEW: QR Overlay Chips (High Layer) ---
         if (screenshot != null && !isTranslatorMode) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().zIndex(2500f)) {
@@ -3957,7 +3962,7 @@ fun CircleToSearchScreen(
                 detectedQrCodes.forEach { qr ->
                     qr.bounds?.let { bounds ->
                         val chipX = t.offsetX + bounds.centerX() * t.scale
-                        val chipY = t.offsetY + bounds.centerY() * t.scale
+                        val chipY = (t.offsetY + bounds.centerY() * t.scale).coerceAtLeast(chipTop + 24f)
                         val isUrl = qr.result is QrResult.Url
 
                         // Using a Box with pointerInput to consume taps and prevent circling
@@ -4030,7 +4035,7 @@ fun CircleToSearchScreen(
                     val bq = qr.bounds
                     if (bq != null) return@forEachIndexed
                     val qx = if (bq != null) tq.offsetX + bq.centerX() * tq.scale else maxWidth.value / 2f
-                    val qy = if (bq != null) tq.offsetY + bq.centerY() * tq.scale else 90f + qi * 44f
+                    val qy = if (bq != null) tq.offsetY + bq.centerY() * tq.scale else chipTop + 24f + qi * 44f
                     Row(
                         Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); layout(c.maxWidth, c.maxHeight) { p.place((qx.dp.roundToPx() - p.width / 2).coerceIn(8, (c.maxWidth - p.width - 8).coerceAtLeast(8)), (qy.dp.roundToPx() - p.height / 2).coerceAtLeast(0)) } }
                             .clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))

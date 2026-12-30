@@ -146,7 +146,8 @@ fun QrFinder(onText: (String) -> Unit, onPhoto: (() -> Unit)? = null, onClose: (
     // a camera that cannot give the first size (some phones refuse 16:9 with a second stream) is opened again at 640 x 480; what failed is shown, never a black screen
     var err by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { cam?.stop() } }
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    // the picture and its frame stand under the front camera, never behind it
+    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
             AndroidView(factory = { c ->
                 TextureView(c).apply {
                     var tries = 0

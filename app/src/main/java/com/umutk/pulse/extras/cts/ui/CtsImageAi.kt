@@ -103,10 +103,10 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
                 delay(if (best.isEmpty()) 350 else 600)
                 // the page lists more matches as it is scrolled: the hidden page is scrolled on so they all come
                 runCatching { wv.evaluateJavascript("window.scrollBy(0,2400)", null) }
-                val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                val raw = kotlinx.coroutines.withTimeoutOrNull(4000) { kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                     runCatching { wv.evaluateJavascript(onlyNew) { r -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
                         .onFailure { if (cont.isActive) cont.resumeWith(Result.success("[]")) }
-                }
+                } } ?: "[]"
                 val fresh = withContext(Dispatchers.Default) {
                     val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: org.json.JSONArray()
                     (0 until arr.length()).mapNotNull { k -> arr.optJSONObject(k)?.let { o ->
@@ -286,7 +286,11 @@ internal object CtsImageAsk {
         val dev = if (CtsOpt.aiDeviceInfo) " The user's phone: " + android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "." else ""
         val lang = if (turkish) " Answer in Turkish." else ""
         val e = extra.trim()
-        return base + dev + lang + (if (e.isEmpty()) "" else " The user asks: $e")
+        // a question was typed: it leads and only it is answered (put behind "say what this picture is", the answer described the picture instead)
+        if (e.isNotEmpty()) return "Look at the attached picture and answer this question about it: \"" + e + "\". Use what is seen and written in the picture; search the web when the answer needs it. " +
+            "Answer only the question, directly and briefly, in the language the question is written in. If the picture does not show enough to answer, say so instead of guessing." +
+            (if (CtsOpt.aiPrompt.isBlank()) "" else " " + CtsOpt.aiPrompt.trim()) + dev
+        return base + dev + lang
     }
 
     /** The Lens results page (google.com/search with the picture's session) made into the AI Mode answer for [q]; null for any other page. */
@@ -321,10 +325,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     val phoneTr = remember { java.util.Locale.getDefault().language == "tr" }
     var turkish by remember(bmp) { mutableStateOf(phoneTr) }
     var ask by remember(bmp) { mutableStateOf("") }
-    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish)) }
+    // the question sent last (empty: none yet); one typed on the bottom line is there from the start, so the plain "what is this" is not asked first
+    var sent by remember(bmp) { mutableStateOf("") }
+    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt(CtsAsk.pending, turkish)) }
     var aiTall by remember(bmp) { mutableStateOf(false) }
     // Lens-like tabs: everything (the AI folded on top), only the visual matches, only the web
     var tab by remember(bmp) { mutableStateOf(0) }
+    val dead0 = remember(bmp) { CtsDead.count }
     var aiView by remember { mutableStateOf<WebView?>(null) }
     var lensView by remember { mutableStateOf<WebView?>(null) }
     var bingView by remember { mutableStateOf<WebView?>(null) }
@@ -378,7 +385,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         val made = async(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(900) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
-            if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) }
+            if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(sent, true) }
         }
         val enc = made.await()
         shot = enc.base64
@@ -392,7 +399,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         page?.let { pg -> lensView?.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) }
         bingPage?.let { pg -> bingView?.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) }
     }
-    DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy(); bingView?.destroy() } }
+    DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
     // Google: the picture and the question go in together on its AI page; when it does not take them, the picture's Lens page is turned into the AI answer
     LaunchedEffect(aiView, q, shot, page, CtsOpt.aiSource, retry, alt) {
         val w = aiView ?: return@LaunchedEffect
@@ -402,11 +409,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         val pg = page ?: return@LaunchedEffect
         if (alt == 0) { if (CtsWebAi.askGoogle(w, q, pic, turkish)) asked = true else alt = 1; return@LaunchedEffect }
         runCatching { w.onResume(); w.visibility = android.view.View.VISIBLE }
+        // the page before is left first: its address and its words belong to the last question
+        ctsLeave(w); w.loadUrl("about:blank"); delay(300)
         w.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null)
         repeat(120) {
             delay(200)
             val to = CtsImageAsk.toAi(w.url, q)
-            if (to != null) { w.loadUrl(to); asked = true; return@LaunchedEffect }
+            if (to != null) { ctsLeave(w); w.loadUrl(to); asked = true; return@LaunchedEffect }
             if (w.url?.contains("/sorry/") == true) { asked = true; return@LaunchedEffect }
         }
         asked = true
@@ -417,7 +426,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val order = remember(bmp, again) { arrayOf(emptyList<LensMatch>()) }
     val matches = remember(matchesNow) { matchesNow?.let { m -> keepOrder(order[0], m).also { order[0] = it } } }
-    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
+    fun send() { if (ask.isNotBlank()) { sent = ask.trim(); q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
     // a question typed on CTS's bottom line is asked about this picture at once
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 
@@ -444,11 +453,22 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     }
     val pulseAns = rememberPulseAiAnswer(pulseReady, q, bmp, pulseFound, matchesNow.orEmpty().take(6).map { it.href to it.title.ifBlank { it.host } }, retry)
     val ans = when { CtsWebAi.isWeb(CtsOpt.aiSource) -> webAns; CtsOpt.pulseAi() -> pulseAns; else -> ans0 }
+    // the pages' process died and took the unseen pages with it: they were made again below, and the question goes once more (not for ever)
+    LaunchedEffect(CtsDead.count) { if (CtsDead.count != dead0 && CtsDead.count - dead0 <= 2 && ans0.text.isEmpty()) retry++ }
+    // a picture full of words (a chat, a page, a document) is no thing with a name and a price: what the picture search calls it is a guess at its layout
+    val wordy = pictureWords?.let { it.size >= 40 }
     // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
     // the thing's own name when the search knows it (searched with "price", so shops come up), else the best match's title
-    val about = thing ?: matches?.firstOrNull { it.title.length > 3 }?.title
+    val title = thing ?: matches?.firstOrNull { it.title.length > 3 }?.title
+    // a typed question is looked up itself, with the thing's name beside it; until the words are read nothing is guessed
+    val about = when {
+        sent.isNotEmpty() -> if (wordy == false && thing != null) "$thing $sent" else sent
+        wordy == null && !pulseWaited -> null
+        wordy == true -> null
+        else -> title
+    }
     var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
-    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(if (thing != null) about + (if (turkish) " fiyat" else " price") else about) { web = it } }.getOrNull() ?: web }
+    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(if (thing != null && sent.isEmpty()) about + (if (turkish) " fiyat" else " price") else about) { web = it } }.getOrNull() ?: web }
     val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
 
     // a quick flick back to the top stops there: what is left of the fling never pulls the sheet down (it closed while the options were looked for);
@@ -464,17 +484,18 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer()) {
         // the pages that work unseen sit outside the list (a list row scrolled away would destroy them); they fetch no pictures and are never drawn
         // the AI's own page is drawn in a 1 dp corner: a page that is never drawn stops its animation frames, and the picture's upload with them
+        val drop = { w: WebView -> runCatching { w.stopLoading(); w.destroy() }; Unit }
         Box(Modifier.size(1.dp).clipToBounds()) {
-            AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.requiredSize(412.dp, 760.dp).graphicsLayer { alpha = 0.01f })
+            androidx.compose.runtime.key(CtsDead.count) { AndroidView(onRelease = drop, factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.requiredSize(412.dp, 760.dp).graphicsLayer { alpha = 0.01f }) }
         }
         Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
             // only made when the light way found nothing
             val pg = page
-            if (useWeb && pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
+            if (useWeb && pg != null) androidx.compose.runtime.key(CtsDead.count) { AndroidView(onRelease = drop, factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f }) }
             val bp = bingPage
-            if (useWeb && bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
+            if (useWeb && bp != null) androidx.compose.runtime.key(CtsDead.count) { AndroidView(onRelease = drop, factory = { c -> makeWeb(c).also { bingView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f }) }
         }
         // a list: only the rows on screen are drawn (a long column of picture cards made every frame of the sheet's drag heavy)
         LazyColumn(Modifier.fillMaxSize().nestedScroll(keepFling)) {
@@ -549,7 +570,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
         }
         // the thing found, with the prices the web names for it
-        if (tab == 0 && thing != null) item(key = "thing") {
+        if (tab == 0 && thing != null && wordy != true) item(key = "thing") {
             val prices = web?.hits.orEmpty().mapNotNull { h -> ctsPrice(h.title + " " + h.snippet)?.let { it to h } }.distinctBy { it.second.host }.take(6)
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
                 Text(thing.orEmpty(), color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
