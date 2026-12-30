@@ -211,6 +211,94 @@
     "Haritalar: navigasyon açık değilse arka planda artık hiçbir şey sorulmuyor",
     "Hakkında: her sürümün ve küçük güncellemenin notları"
    ]
+  },
+  "52738604426-32bit": {
+   "n": 8,
+   "v": "2.8.55",
+   "file": "52738604426-32bit-8.plp",
+   "size": 10733781,
+   "en": [
+    "Maps: buildings, trees, street lamps and parked cars stand there again while the map goes along with you",
+    "Circle to Search: a clean screen; every tool is in the menu with its icon",
+    "Circle to Search: a question about a picture gets its own answer, not the one before",
+    "Circle to Search: no made-up product or price for a chat or a document",
+    "Circle to Search: a web page that dies no longer closes the app",
+    "Codes: the camera and the found code stay under the front camera"
+   ],
+   "tr": [
+    "Haritalar: harita seni takip ederken de binalar, ağaçlar, sokak lambaları ve park etmiş arabalar yeniden görünüyor",
+    "Daire içine al: sade ekran; bütün araçlar simgeleriyle menüde",
+    "Daire içine al: resimle ilgili soruya kendi cevabı gelir, öncekinin cevabı değil",
+    "Daire içine al: sohbet ya da belgede uydurma ürün ve fiyat çıkmaz",
+    "Daire içine al: kapanan bir web sayfası artık uygulamayı kapatmaz",
+    "Kodlar: kamera ve bulunan kod ön kameranın altında kalır"
+   ]
+  },
+  "52738604426-full": {
+   "n": 8,
+   "v": "2.8.55",
+   "file": "52738604426-full-8.plp",
+   "size": 12288593,
+   "en": [
+    "Maps: buildings, trees, street lamps and parked cars stand there again while the map goes along with you",
+    "Circle to Search: a clean screen; every tool is in the menu with its icon",
+    "Circle to Search: a question about a picture gets its own answer, not the one before",
+    "Circle to Search: no made-up product or price for a chat or a document",
+    "Circle to Search: a web page that dies no longer closes the app",
+    "Codes: the camera and the found code stay under the front camera"
+   ],
+   "tr": [
+    "Haritalar: harita seni takip ederken de binalar, ağaçlar, sokak lambaları ve park etmiş arabalar yeniden görünüyor",
+    "Daire içine al: sade ekran; bütün araçlar simgeleriyle menüde",
+    "Daire içine al: resimle ilgili soruya kendi cevabı gelir, öncekinin cevabı değil",
+    "Daire içine al: sohbet ya da belgede uydurma ürün ve fiyat çıkmaz",
+    "Daire içine al: kapanan bir web sayfası artık uygulamayı kapatmaz",
+    "Kodlar: kamera ve bulunan kod ön kameranın altında kalır"
+   ]
+  },
+  "52738604426-lite": {
+   "n": 8,
+   "v": "2.8.55",
+   "file": "52738604426-lite-8.plp",
+   "size": 10696955,
+   "en": [
+    "Maps: buildings, trees, street lamps and parked cars stand there again while the map goes along with you",
+    "Circle to Search: a clean screen; every tool is in the menu with its icon",
+    "Circle to Search: a question about a picture gets its own answer, not the one before",
+    "Circle to Search: no made-up product or price for a chat or a document",
+    "Circle to Search: a web page that dies no longer closes the app",
+    "Codes: the camera and the found code stay under the front camera"
+   ],
+   "tr": [
+    "Haritalar: harita seni takip ederken de binalar, ağaçlar, sokak lambaları ve park etmiş arabalar yeniden görünüyor",
+    "Daire içine al: sade ekran; bütün araçlar simgeleriyle menüde",
+    "Daire içine al: resimle ilgili soruya kendi cevabı gelir, öncekinin cevabı değil",
+    "Daire içine al: sohbet ya da belgede uydurma ürün ve fiyat çıkmaz",
+    "Daire içine al: kapanan bir web sayfası artık uygulamayı kapatmaz",
+    "Kodlar: kamera ve bulunan kod ön kameranın altında kalır"
+   ]
+  },
+  "52738604426-mini": {
+   "n": 8,
+   "v": "2.8.55",
+   "file": "52738604426-mini-8.plp",
+   "size": 10883900,
+   "en": [
+    "Maps: buildings, trees, street lamps and parked cars stand there again while the map goes along with you",
+    "Circle to Search: a clean screen; every tool is in the menu with its icon",
+    "Circle to Search: a question about a picture gets its own answer, not the one before",
+    "Circle to Search: no made-up product or price for a chat or a document",
+    "Circle to Search: a web page that dies no longer closes the app",
+    "Codes: the camera and the found code stay under the front camera"
+   ],
+   "tr": [
+    "Haritalar: harita seni takip ederken de binalar, ağaçlar, sokak lambaları ve park etmiş arabalar yeniden görünüyor",
+    "Daire içine al: sade ekran; bütün araçlar simgeleriyle menüde",
+    "Daire içine al: resimle ilgili soruya kendi cevabı gelir, öncekinin cevabı değil",
+    "Daire içine al: sohbet ya da belgede uydurma ürün ve fiyat çıkmaz",
+    "Daire içine al: kapanan bir web sayfası artık uygulamayı kapatmaz",
+    "Kodlar: kamera ve bulunan kod ön kameranın altında kalır"
+   ]
   }
  }
 }
