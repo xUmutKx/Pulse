@@ -1,22 +1,20 @@
 {
-  "v": "2.8.54",
+  "v": "2.8.55",
   "runs": [
-    52725841280
+    52738604426
   ],
   "en": [
-    "Game Hub: a game store; every built-in and web game can be removed and downloaded again, its saves stay",
-    "Game Hub: details for every game: what it is, its size, its saves",
-    "Game Hub: hold the search button for all games in 3D, the shelves and the store",
-    "Maps: the growing blue ring round your place is gone",
-    "Maps: nothing is asked for in the background any more, unless a navigation runs",
-    "About: the notes of every version and small update"
+    "Circle to Search: a clean screen; every tool is in the menu with its icon",
+    "Circle to Search: a question about a picture gets its own answer, not the one before",
+    "Circle to Search: no made-up product or price for a chat or a document",
+    "Circle to Search: a web page that dies no longer closes the app",
+    "Codes: the camera and the found code stay under the front camera"
   ],
   "tr": [
-    "Oyun Merkezi: oyun mağazası; yerleşik ve web oyunlarının her biri kaldırılıp yeniden indirilebilir, kayıtları kalır",
-    "Oyun Merkezi: her oyunun ayrıntıları: ne olduğu, boyutu, kayıtları",
-    "Oyun Merkezi: arama tuşuna basılı tutunca bütün oyunlar 3B, raflar ve mağaza",
-    "Haritalar: konumun çevresinde büyüyen mavi çember kalktı",
-    "Haritalar: navigasyon açık değilse arka planda artık hiçbir şey sorulmuyor",
-    "Hakkında: her sürümün ve küçük güncellemenin notları"
+    "Daire içine al: sade ekran; bütün araçlar simgeleriyle menüde",
+    "Daire içine al: resimle ilgili soruya kendi cevabı gelir, öncekinin cevabı değil",
+    "Daire içine al: sohbet ya da belgede uydurma ürün ve fiyat çıkmaz",
+    "Daire içine al: kapanan bir web sayfası artık uygulamayı kapatmaz",
+    "Kodlar: kamera ve bulunan kod ön kameranın altında kalır"
   ]
 }
