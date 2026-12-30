@@ -360,29 +360,21 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("laptop", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Kali Linux: a real photograph of the space station drifts over the desktop.", "Kali Linux: masaüstünde uzay istasyonunun gerçek fotoğrafı süzülüyor."),
-        tr("Rivet: a rusty robot on tracks as your desktop assistant, in three coats or your own colour.", "Rivet: paletli, paslı bir robot; masaüstü asistanı, üç hazır görünümde ya da kendi renginde."),
-        tr("Kali on Plasma: System Settings with its list, About this System, a new wallpaper.", "Plasma'lı Kali: listeli Sistem Ayarları, Bu Sistem Hakkında, yeni duvar kâğıdı."),
-        tr("Disc icons carry the program's picture large in the middle.", "Disk simgelerinde programın resmi ortada ve büyük."),
-    )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("An alarm before your stop, over a map that stays in sight.", "Durağından önce alarm, harita görünür kalıyor."),
-        tr("A new way when the stop was missed, and the way kept for no connection.", "Durak kaçınca yeni yol, internetsiz de açılan yol."),
-        tr("Street game: road works, street signs, new houses and creatures to catch.", "Sokak oyunu: yol çalışmaları, tabelalar, yeni evler ve yakalanacak yaratıklar."),
+        tr("Streets and names no longer stay away after a change of network.", "Ağ değişince sokaklar ve isimler artık takılı kalmıyor."),
+        tr("Borders of provinces and districts on the black map.", "Siyah haritada il ve ilçe sınırları."),
+        tr("Street game: a natural walk, students' rooms that each differ, up to 120 pictures a second.", "Sokak oyunu: doğal yürüyüş, her biri farklı yurt odaları, 120 kareye kadar."),
+    )),
+    Triple("person", tr("Contacts", "Kişiler"), listOf(
+        tr("The recap counts WhatsApp calls too (root).", "Arama özeti WhatsApp aramalarını da sayıyor (root)."),
     )),
     Triple("games", "Game Hub", listOf(
-        tr("Every game has its own icon and title page and speaks one language at a time.", "Her oyunun kendi simgesi ve açılış ekranı var, tek dilde konuşuyor."),
-        tr("101 Okey: sets lie before their owner; looks, tiles and racks chosen apart.", "101 Okey: açılan perler sahibinin önünde; görünüm, taş ve ıstaka ayrı seçilir."),
-        tr("Card games: twelve kinds of cards. Last Spoon: five decks.", "Kart oyunları: on iki kart türü. Son Kaşık: beş deste."),
-        tr("Tapu: the living city. Potion House: the shop in 3D.", "Tapu: yaşayan şehir. İksirhane: 3B dükkân."),
-        tr("Games are updated one by one, without a new version of Pulse.", "Oyunlar yeni Pulse sürümü beklemeden tek tek güncellenir."),
-    )),
-    Triple("globe", tr("Browser", "Tarayıcı"), listOf(
-        tr("Full screen with a bar from the lower edge, and desktop sites.", "Alt kenardan çubuklu tam ekran ve masaüstü siteler."),
+        tr("The black icon is back.", "Siyah simge geri geldi."),
+        tr("An updated game can go back to the version before.", "Güncellenen oyun önceki sürümüne dönebiliyor."),
     )),
     Triple("refresh", "Pulse", listOf(
-        tr("Small updates: only the changed code is fetched.", "Küçük güncellemeler: yalnız değişen kod iner."),
+        tr("Small updates: one step back, by hand or by itself when the new code does not start.", "Küçük güncellemeler: elle ya da yeni kod açılmazsa kendiliğinden bir adım geri."),
+        tr("Crashes fixed in Circle to Search, Game Hub's menu and the code editor.", "Çevrele ve Ara, Game Hub menüsü ve kod düzenleyicideki çökmeler giderildi."),
     )),
 )
 

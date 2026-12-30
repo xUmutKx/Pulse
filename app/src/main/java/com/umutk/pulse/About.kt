@@ -116,7 +116,8 @@ fun AboutPage() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ready) PButton(tr("Restart", "Yeniden başlat"), Modifier.weight(1f)) { Live.restart(ctx) }
                 else PButton(tr("Update from file", "Dosyadan güncelle"), Modifier.weight(1f)) { runCatching { pick.launch(arrayOf("*/*")) } }
-                if (Live.number(ctx) > 0) PButton(tr("Undo update", "Güncellemeyi geri al"), Modifier.weight(1f)) { Live.undo(ctx) }
+                if (Live.number(ctx) > 0) { val to by androidx.compose.runtime.produceState(0) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Live.before(ctx) } }
+                    PButton(tr("Undo update", "Güncellemeyi geri al") + if (to > 0) " · $to" else "", Modifier.weight(1f)) { Live.undo(ctx) } }
             }
         }
         Text("An all-in-one file manager for Android with the look of Windows, plus a task manager, a file explorer, downloads, an app installer, network usage, a 20-tool toolkit, widgets and a terminal.", color = T.sub, fontSize = 13.sp)

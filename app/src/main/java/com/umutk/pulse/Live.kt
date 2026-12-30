@@ -148,8 +148,20 @@ object Live {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ quit(c.applicationContext) }, 250)
     }
 
-    /** Back to the APK as it was installed. */
-    fun undo(c: Context) { runCatching { val d = dir(c); File(d, "bad").writeText("${number(c)}"); File(d, "undone").writeText("1"); File(d, "spare").delete(); File(d, "cur").delete() }; restart(c) }
+    /** The small update before this one, when it is still there: its number, else 0 (then one goes back to the APK as it was installed). */
+    fun before(c: Context): Int = runCatching { State.read(dir(c), c.applicationInfo.sourceDir, "spare")?.takeIf { it.n < number(c) && whole(File(it.path)) }?.n }.getOrNull() ?: 0
+
+    /** Opens and reads to its end: a kept file that went bad is no way back. */
+    private fun whole(f: File) = runCatching { ZipFile(f).use { z -> val b = ByteArray(65_536); z.entries().asSequence().all { e -> z.getInputStream(e).use { s -> val crc = CRC32(); while (true) { val k = s.read(b); if (k < 0) break; crc.update(b, 0, k) }; crc.value == e.crc } } } }.getOrDefault(false)
+
+    /** One step back: to the small update before this one, or to the APK as it was installed. The one left is not offered again; the next one is. */
+    fun undo(c: Context) {
+        val went = runCatching { val d = dir(c); val n = number(c); val to = if (before(c) > 0) State.read(d, c.applicationInfo.sourceDir, "spare") else null
+            File(d, "bad").writeText("$n"); File(d, "undone").writeText("1"); File(d, "boot").delete()
+            if (to != null) to.write(d) else File(d, "cur").delete()
+            File(d, "spare").delete() }
+        if (went.isSuccess) restart(c) else tell(c, went.exceptionOrNull()?.message ?: "")
+    }
 
     // ---------------------------------------------------------------- the patch itself
     private fun put(c: Context, b: ByteArray) {
@@ -192,9 +204,10 @@ object Live {
         out.setReadOnly(); require(out.renameTo(done))
         // the small update that runs now is known to be good: it stays as the spare one
         val was = State.read(d, info.sourceDir)?.takeIf { it.path == State.running && it.path != done.path }
-        if (was != null) was.write(d, "spare") else File(d, "spare").delete()
+        if (was != null) was.write(d, "spare") else if (State.running == null) File(d, "spare").delete()
+        val spare = State.read(d, info.sourceDir, "spare")?.path
         State(done.path, info.sourceDir, n).write(d)
-        d.listFiles()?.filter { Regex("p[0-9]+\\.(zip|tmp)").matches(it.name) && it != done && it.path != State.running && it.path != was?.path }?.forEach { it.delete() }
+        d.listFiles()?.filter { Regex("p[0-9]+\\.(zip|tmp)").matches(it.name) && it != done && it.path != State.running && it.path != spare }?.forEach { it.delete() }
         listOf("boot", "bad", "told", "undone").forEach { File(d, it).delete() }
     }
 

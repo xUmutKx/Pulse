@@ -46,14 +46,50 @@ internal object GameUpdates {
     private val ID = Regex("[a-z0-9]{1,40}")
 
     class One(val id: String, val name: String, val size: Long, val sha: String, val kind: String, val files: Map<String, String>, /** Not on the phone yet. */ val fresh: Boolean)
+    /** A game as it was before its last update. */
+    class Spare(val id: String, val name: String)
 
     /** What there is to fetch, and how far each one being fetched is (0 to 1). */
     val waiting = MutableStateFlow<List<One>>(emptyList()); val moving = MutableStateFlow<Map<String, Float>>(emptyMap()); val failed = MutableStateFlow<Set<String>>(emptySet())
+    /** The games that can go back one step, and the updates that were taken back (offered in the list, never by the button for all). */
+    val spares = MutableStateFlow<List<Spare>>(emptyList()); val held = MutableStateFlow<List<One>>(emptyList())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO); private val lock = Mutex()
 
     private var seenRev = -1; private var seenAt = 0L
     private fun prefs(c: Context) = c.getSharedPreferences("gamehub_updates", Context.MODE_PRIVATE)
     private fun listFile(c: Context) = File(c.filesDir, "gamehub/games.json")
+
+    // ---- the version before: gamehub/spare/<id>/f holds the files, about.json what replaced them
+    private fun spareDir(c: Context, id: String) = File(c.filesDir, "gamehub/spare/$id")
+    private fun JSONObject.map(k: String): Map<String, String> = getJSONObject(k).let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
+
+    /** Copies what [g] is about to replace; made whole beside the place first, so half a copy is never taken for one. */
+    private fun keep(c: Context, g: One, at: File) { val d = spareDir(c, g.id); if (!at.isDirectory) { d.deleteRecursively(); return }
+        val t = File(d.parentFile, ".new-${g.id}"); t.deleteRecursively(); val to = File(t, "f"); to.mkdirs(); val was = JSONObject(); val added = org.json.JSONArray()
+        val names = if (g.kind == "pack") g.files.keys.toList() else at.walkTopDown().filter { it.isFile }.map { it.relativeTo(at).path }.toList()
+        for (n in names) { val f = File(at, n); if (!f.isFile) { added.put(n); continue }; val o = File(to, n); o.parentFile?.mkdirs(); f.copyTo(o, true); val h = sha256Hex(f); require(sha256Hex(o) == h) { "spare" }; was.put(n, h) }
+        File(t, "about.json").writeText(JSONObject().put("name", g.name).put("kind", g.kind).put("sha", g.sha).put("was", was).put("added", added).put("now", JSONObject(g.files as Map<*, *>)).toString())
+        d.deleteRecursively(); require(t.renameTo(d)) { "spare" } }
+
+    /** Only while the game is still what that update made of it: after a whole new pack the old files would not fit any more, and they go. */
+    private fun readSpares(c: Context): List<Spare> = File(c.filesDir, "gamehub/spare").listFiles().orEmpty().filter { ID.matches(it.name) }.mapNotNull { d -> if (d.name in moving.value) return@mapNotNull null
+        val ok = runCatching { val o = JSONObject(File(d, "about.json").readText()); val at = place(c, d.name, o.getString("kind"))!!
+            require(o.map("now").all { (n, h) -> File(at, n).let { it.isFile && sha256Hex(it) == h } } && o.map("was").all { (n, h) -> File(d, "f/$n").let { it.isFile && sha256Hex(it) == h } }); Spare(d.name, o.getString("name")) }.getOrNull()
+        if (ok == null) d.deleteRecursively(); ok }.sortedBy { it.name.lowercase() }
+
+    /** Puts the files kept back in their place. */
+    private fun restore(c: Context, id: String) { val d = spareDir(c, id); val o = JSONObject(File(d, "about.json").readText()); val was = o.map("was"); val at = place(c, id, o.getString("kind")) ?: error("no place")
+        require(was.isNotEmpty() && was.all { (n, h) -> File(d, "f/$n").let { it.isFile && sha256Hex(it) == h } }) { "spare" }
+        if (o.getString("kind") == "pack") { for (n in was.keys) { val t = File(at, n); val s = File(t.parentFile, t.name + ".new"); t.parentFile?.mkdirs(); File(d, "f/$n").copyTo(s, true); if (!s.renameTo(t)) { s.copyTo(t, true); s.delete() } }
+            val a = o.getJSONArray("added"); for (i in 0 until a.length()) File(at, a.getString(i)).delete() }
+        else { val t = File(at.parentFile, ".new-$id"); t.deleteRecursively(); File(d, "f").copyRecursively(t, true); swap(at, t, id) }
+        require(was.all { (n, h) -> sha256Hex(File(at, n)) == h }) { "file" } }
+    private fun swap(at: File, tmp: File, id: String) { val old = File(at.parentFile, ".old-$id"); old.deleteRecursively(); require(!at.isDirectory || at.renameTo(old)) { "rename" }; if (!tmp.renameTo(at)) { old.renameTo(at); error("rename") }; old.deleteRecursively() }
+
+    /** Back to the version before. What was saved in the game stays; the update left is not offered again until a newer one comes, only in the list. */
+    fun back(c: Context, s: Spare) { val app = c.applicationContext; var mine = false; moving.update { m -> if (s.id in m) { mine = false; m } else { mine = true; m + (s.id to 0f) } }; if (!mine) return; failed.update { it - s.id }
+        scope.launch { val ok = runCatching { val sha = JSONObject(File(spareDir(app, s.id), "about.json").readText()).getString("sha"); restore(app, s.id); prefs(app).edit().putString("held_" + s.id, sha).commit(); spareDir(app, s.id).deleteRecursively() }.isSuccess
+            moving.update { it - s.id }; if (ok) { spares.update { l -> l.filter { it.id != s.id } }; StoreInstaller.rev.update { it + 1 } } else failed.update { it + s.id } } }
 
     /** Where the files of a game are, or go. */
     private fun place(c: Context, id: String, kind: String): File? {
@@ -74,13 +110,14 @@ internal object GameUpdates {
     suspend fun look(c: Context, force: Boolean = false) { val app = c.applicationContext; lock.withLock { runCatching { val p = prefs(app); val now = System.currentTimeMillis(); val f = listFile(app); val r = StoreInstaller.rev.value; if (!force && seenRev == r && now - seenAt in 0..600_000L) return; seenRev = r; seenAt = now
         if (force || now - p.getLong("at", 0L) !in 0..EVERY || !f.isFile) runCatching { val cn = openHttps(BASE + "games.json"); try { p.getString("etag", null)?.takeIf { f.isFile }?.let { cn.setRequestProperty("If-None-Match", it) }
                 when (cn.responseCode) { 200 -> { val t = cn.inputStream.bufferedReader().use { it.readText() }; JSONObject(t).getJSONObject("games"); f.parentFile?.mkdirs(); f.writeText(t); p.edit().putString("etag", cn.getHeaderField("ETag")).putLong("at", now).apply() }; 304 -> p.edit().putLong("at", now).apply() } } finally { cn.disconnect() } }
-        waiting.value = if (f.isFile) read(f.readText(), app) else emptyList() } } }
+        val (no, yes) = (if (f.isFile) read(f.readText(), app) else emptyList()).partition { p.getString("held_" + it.id, null) == it.sha }
+        waiting.value = yes; held.value = no; spares.value = readSpares(app) } } }
 
     fun all(c: Context) = waiting.value.forEach { get(c, it) }
     /** Fetches one game and puts it in the old one's place. */
     fun get(c: Context, g: One) { val app = c.applicationContext; var mine = false; moving.update { m -> if (g.id in m) { mine = false; m } else { mine = true; m + (g.id to 0f) } }; if (!mine) return; failed.update { it - g.id }
         scope.launch { val ok = runCatching { val b = load(g); put(app, g, b) }.isSuccess; moving.update { it - g.id }
-            if (ok) { waiting.update { l -> l.filter { it.id != g.id } }; StoreInstaller.rev.update { it + 1 } } else failed.update { it + g.id } } }
+            if (ok) { prefs(app).edit().remove("held_" + g.id).apply(); waiting.update { l -> l.filter { it.id != g.id } }; held.update { l -> l.filter { it.id != g.id } }; if (spareDir(app, g.id).isDirectory) spares.update { l -> (l.filter { it.id != g.id } + Spare(g.id, g.name)).sortedBy { it.name.lowercase() } }; StoreInstaller.rev.update { it + 1 } } else failed.update { it + g.id } } }
 
     private fun load(g: One): ByteArray { require(g.size in 1..60_000_000L); val cn = openHttps(BASE + g.id + ".zip"); try { require(cn.responseCode == 200); val out = java.io.ByteArrayOutputStream(g.size.toInt()); val buf = ByteArray(32 * 1024); cn.inputStream.use { s -> while (true) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n); require(out.size() <= g.size); moving.update { m -> m + (g.id to out.size() / g.size.toFloat()) } } }
             return out.toByteArray().also { require(it.size.toLong() == g.size && sha256Hex(it) == g.sha) { "checksum" } } } finally { cn.disconnect() } }
@@ -88,10 +125,12 @@ internal object GameUpdates {
     private fun put(c: Context, g: One, b: ByteArray) { val at = place(c, g.id, g.kind) ?: error("no place"); val tmp = File(at.parentFile, ".new-${g.id}"); tmp.deleteRecursively(); tmp.mkdirs()
         try { ZipInputStream(ByteArrayInputStream(b)).use { z -> while (true) { val e = z.nextEntry ?: break; val h = g.files[e.name] ?: continue; val f = File(tmp, e.name); f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) }; require(sha256Hex(f) == h) { "file" } } }
             require(g.files.keys.all { File(tmp, it).isFile })
+            keep(c, g, at)
             // a pack keeps what the list does not name (VoxelCraft's pictures); a game keeps only a cover drawn on the phone
-            if (g.kind != "pack" && at.isDirectory) { File(at, "cover.jpg").let { o -> if (o.isFile && "cover.jpg" !in g.files) o.copyTo(File(tmp, "cover.jpg"), true) }; val old = File(at.parentFile, ".old-${g.id}"); old.deleteRecursively(); require(at.renameTo(old)); if (!tmp.renameTo(at)) { old.renameTo(at); error("rename") }; old.deleteRecursively() }
+            if (g.kind != "pack" && at.isDirectory) { File(at, "cover.jpg").let { o -> if (o.isFile && "cover.jpg" !in g.files) o.copyTo(File(tmp, "cover.jpg"), true) }; swap(at, tmp, g.id) }
             else if (g.kind != "pack") require(tmp.renameTo(at))
-            else for (n in g.files.keys) { val t = File(at, n); t.parentFile?.mkdirs(); val s = File(tmp, n); if (!s.renameTo(t)) s.copyTo(t, true) }
+            else try { for (n in g.files.keys) { val t = File(at, n); t.parentFile?.mkdirs(); val s = File(tmp, n); if (!s.renameTo(t)) s.copyTo(t, true) } } catch (e: Throwable) { runCatching { restore(c, g.id) }; throw e }
+            require(g.files.all { (n, h) -> sha256Hex(File(at, n)) == h }) { "file" }
         } finally { tmp.deleteRecursively() } }
 
     /** The button beside the kinds of games: how many have a newer version; touched, they all come. Not there when there is none. */

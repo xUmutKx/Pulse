@@ -2344,6 +2344,10 @@ private fun PackRows(pal: Pal) {
     IconRow(pal, "refresh", tr("Game updates", "Oyun güncellemeleri"), if (looking) "…" else if (waiting.isEmpty()) tr("Up to date", "Güncel") else "${waiting.size}") { if (!looking) { looking = true; scope.launch { withContext(Dispatchers.IO) { GameUpdates.look(ctx, true) }; looking = false } } }
     if (waiting.size > 1) IconRow(pal, "download", tr("Update all", "Tümünü güncelle"), "%.1f MB".format(waiting.sumOf { it.size } / 1e6)) { GameUpdates.all(ctx) }
     waiting.forEach { g -> IconRow(pal, "download", g.name, coming[g.id]?.let { "%${(it * 100).toInt()}" } ?: if (g.id in failed) tr("Try again", "Tekrar dene") else if (g.fresh) tr("New", "Yeni") else tr("Update", "Güncelle")) { GameUpdates.get(ctx, g) } }
+    // back to the version before, and the updates that were taken back
+    val spares by GameUpdates.spares.collectAsState(); val held by GameUpdates.held.collectAsState()
+    spares.forEach { s -> IconRow(pal, "history", s.name, if (s.id in coming) "…" else if (s.id in failed) tr("Try again", "Tekrar dene") else tr("Version before", "Önceki sürüm")) { GameUpdates.back(ctx, s) } }
+    held.forEach { g -> IconRow(pal, "download", g.name, coming[g.id]?.let { "%${(it * 100).toInt()}" } ?: if (g.id in failed) tr("Try again", "Tekrar dene") else tr("Newer version", "Yeni sürüm")) { GameUpdates.get(ctx, g) } }
 }
 
 /** A setting with a few choices: a row with the choice made, and a tap opens the choices as radio rows. */
