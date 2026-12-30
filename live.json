@@ -13,11 +13,14 @@
    ]
   },
   "52699340111-32bit": {
-   "n": 4,
+   "n": 5,
    "v": "2.8.53",
-   "file": "52699340111-32bit-4.plp",
-   "size": 10675743,
+   "file": "52699340111-32bit-5.plp",
+   "size": 10696201,
    "en": [
+    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
+    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
+    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
     "Game Hub: the black icon is back inside Pulse",
     "Circle to Search: no crash when an answer changes under a marked text",
     "Street game: people walk naturally, with feet that roll from heel to toe",
@@ -26,6 +29,9 @@
     "Game Hub and the code editor: two crashes fixed"
    ],
    "tr": [
+    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
+    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
+    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
     "Game Hub: siyah simge Pulse'un içinde geri geldi",
     "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
     "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
@@ -35,11 +41,14 @@
    ]
   },
   "52699340111-full": {
-   "n": 4,
+   "n": 5,
    "v": "2.8.53",
-   "file": "52699340111-full-4.plp",
-   "size": 12331038,
+   "file": "52699340111-full-5.plp",
+   "size": 12390899,
    "en": [
+    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
+    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
+    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
     "Game Hub: the black icon is back inside Pulse",
     "Circle to Search: no crash when an answer changes under a marked text",
     "Street game: people walk naturally, with feet that roll from heel to toe",
@@ -48,6 +57,9 @@
     "Game Hub and the code editor: two crashes fixed"
    ],
    "tr": [
+    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
+    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
+    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
     "Game Hub: siyah simge Pulse'un içinde geri geldi",
     "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
     "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
@@ -57,11 +69,14 @@
    ]
   },
   "52699340111-lite": {
-   "n": 4,
+   "n": 5,
    "v": "2.8.53",
-   "file": "52699340111-lite-4.plp",
-   "size": 10636501,
+   "file": "52699340111-lite-5.plp",
+   "size": 10705782,
    "en": [
+    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
+    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
+    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
     "Game Hub: the black icon is back inside Pulse",
     "Circle to Search: no crash when an answer changes under a marked text",
     "Street game: people walk naturally, with feet that roll from heel to toe",
@@ -70,6 +85,9 @@
     "Game Hub and the code editor: two crashes fixed"
    ],
    "tr": [
+    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
+    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
+    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
     "Game Hub: siyah simge Pulse'un içinde geri geldi",
     "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
     "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
@@ -79,11 +97,14 @@
    ]
   },
   "52699340111-mini": {
-   "n": 4,
+   "n": 5,
    "v": "2.8.53",
-   "file": "52699340111-mini-4.plp",
-   "size": 10785374,
+   "file": "52699340111-mini-5.plp",
+   "size": 10824473,
    "en": [
+    "Maps: streets and names no longer stay away after a change of network; borders of provinces and districts can be seen on the black map",
+    "Contacts: the recap can count WhatsApp calls too (root), matched to the same person, voice and video apart",
+    "Small updates: the one before is kept as a spare, the new one is read back and checked before it is used, and trouble is said",
     "Game Hub: the black icon is back inside Pulse",
     "Circle to Search: no crash when an answer changes under a marked text",
     "Street game: people walk naturally, with feet that roll from heel to toe",
@@ -92,6 +113,9 @@
     "Game Hub and the code editor: two crashes fixed"
    ],
    "tr": [
+    "Haritalar: ağ değişince sokaklar ve isimler artık takılı kalmıyor; siyah haritada il ve ilçe sınırları görünüyor",
+    "Kişiler: arama özeti WhatsApp aramalarını da sayabiliyor (root); aynı kişiyle eşleşiyor, sesli ve görüntülü ayrı",
+    "Küçük güncellemeler: önceki yedekte duruyor, yenisi kullanılmadan önce diskten okunup doğrulanıyor, hata olursa söyleniyor",
     "Game Hub: siyah simge Pulse'un içinde geri geldi",
     "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
     "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
