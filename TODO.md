@@ -64,3 +64,14 @@ Kalan (yapılacak, cihazda deneme veya daha fazla ayrıntı gerekiyor):
 - Supernova Material ikon ayarı, kenar paneli kapanma sorunu, GameHub (siteler, sadece logolu yükleme, kapak seçenekleri).
 - Morphe helper Punk Store'a gömülü, kamera yıldız haritası, Ubuntu/Debian duvar kâğıtları, Gemma 4 ve diğer yapay zeka maddeleri, 8-ball renkli yazı.
 - Derlenirken: notlar ve WHATS_NEW, sonra build.
+
+## Web sitesi (masaüstü)
+- yapıldı: Dosya Gezgini (Windows 11 görünümü, tarayıcıda kalan gerçek dosyalar, yükleme, sürükle bırak, sağ tık / uzun basma menüsü, Geri Dönüşüm Kutusu), bilgisayardan klasör ve WebDAV bağlama, görüntüleyici (resim, video, ses, PDF, metin, HTML uygulama), oturum geri gelir, klavye pencereleri kaydırmaz, Linux masaüstleri (Kali Xfce/Plasma, Ubuntu, Debian, Mint), uygulama tanıtım satırları, modüller (docs/site/desk/mods: Dönüştür, Sağlık ve spor, Yükleyici, Cihaz yöneticisi). Site main'e gidince kendisi çıkıyor; .github/workflows/sitetest.yml Chrome'da dener.
+- yapılacak: Masaüstü klasöründeki dosyalar masaüstünde simge olarak görünsün; Gezgin'de sekmeler; dosyaları kenar çubuğundaki klasörlere sürükleyip taşıma.
+- yapılacak: Uygulamaları Pulse'takiyle birebir yap (şu an çoğu küçük bir sürüm); her biri mods/ altında ayrı dosya olarak, index.json'a eklenerek.
+- yapılacak: Linux masaüstlerinin uygulamaları (Kali araç menüsü, Plasma ayarları, GNOME Dosyalar) sitede kendi görünümleriyle; Kali'de E17 görünümü.
+- yapılacak: Google Drive bağlama (bir OAuth istemci kimliği gerekir; WebDAV ve bilgisayardaki klasör çalışıyor).
+
+## Küçük güncellemeler
+- yapıldı: classes2.dex eksik olunca Android sadece classes.dex'i okuyordu (2.8.55 güncelleme 8 açılmadı). scripts/livepatch.py artık bütün numaraları koyuyor, Live.kt boşluğu APK'dan dolduruyor, her güncelleme live.yml'de emülatörde açılıp deneniyor (scripts/livetest.sh), bozuk 3/5/6/8 geri çekildi.
+- yapılacak: Bir sonraki tam APK'da launcher'ın klavye açılınca pencereleri kaydırması (LauncherActivity adjustResize) incelenmeli; bu AndroidManifest değişikliği küçük güncelleme ile gitmez.
