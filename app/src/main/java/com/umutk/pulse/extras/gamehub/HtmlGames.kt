@@ -160,6 +160,8 @@ internal object HtmlGames {
 
     /** Marks a game whose box is the drawn one (older games get theirs once, see [list]). */
     private const val COVER_MARK = "cover.v2"
+    /** True when the game's cover is the box drawn on the phone (not one it came with). */
+    fun drawnCover(c: Context, id: String) = File(dir(c, id), COVER_MARK).isFile
 
     /** The box drawn for a web game when it is added (see [CoverArt]): its kind and mark read from its name and description. */
     internal fun makeCover(c: Context, id: String, name: String, desc: String) {

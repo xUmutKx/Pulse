@@ -26,7 +26,7 @@ import kotlin.math.sqrt
  * (detail, colour, movement since the last one), and the busiest becomes the game's cover. A later play replaces it only with a clearly
  * busier frame, so the covers get better as the games are played. A web game you add is opened once for a few seconds right away
  * (with taps and keys of its own) so it has a cover from the start; the same run can go through all the mini games from the settings.
- * The games that came with a picture of their own (assets/megacovers) keep it.
+ * The games that came with a picture of their own (assets/megacovers, or the cover.jpg of a game of the pack) keep it.
  */
 internal object GameShot {
     private const val W = 400
@@ -41,7 +41,8 @@ internal object GameShot {
     /** Where the cover taken from [pkg] is kept: a mini game's in its own file, a web game's as that game's cover. */
     fun target(c: Context, pkg: String): File? = when {
         MegaGames.isMega(pkg) -> megaFile(c, pkg.removePrefix(MegaGames.PREFIX))
-        HtmlGames.isHtml(pkg) -> HtmlGames.coverFile(c, HtmlGames.idOf(pkg))
+        // a game of the pack that came with a cover of its own keeps it: only a box drawn on the phone is ever replaced by a frame
+        HtmlGames.isHtml(pkg) -> HtmlGames.idOf(pkg).let { id -> if (ArcadePack.owns(id) && !HtmlGames.drawnCover(c, id)) null else HtmlGames.coverFile(c, id) }
         else -> null
     }
 

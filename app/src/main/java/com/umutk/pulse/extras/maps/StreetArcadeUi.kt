@@ -60,7 +60,7 @@ internal object StreetArcadeUi {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { close() }, contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(34.dp), color = Color(0xFFFFC83D), strokeWidth = 3.dp) } }
 
     @Composable private fun Card(r: Row1, play: () -> Unit) { val ctx = LocalContext.current; var pic by remember(r.pkg) { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(r.pkg) { pic = withContext(Dispatchers.IO) { runCatching { val o = BitmapFactory.Options().apply { inSampleSize = 2 }; (if (MegaGames.isMega(r.pkg)) MegaGames.cover(ctx, r.pkg.removePrefix(MegaGames.PREFIX)) else BitmapFactory.decodeFile(GameShot.target(ctx, r.pkg)?.absolutePath, o))?.asImageBitmap() }.getOrNull() } }
+        LaunchedEffect(r.pkg) { pic = withContext(Dispatchers.IO) { runCatching { val o = BitmapFactory.Options().apply { inSampleSize = 2 }; (if (MegaGames.isMega(r.pkg)) MegaGames.cover(ctx, r.pkg.removePrefix(MegaGames.PREFIX)) else BitmapFactory.decodeFile((if (HtmlGames.isHtml(r.pkg)) HtmlGames.coverFile(ctx, HtmlGames.idOf(r.pkg)) else GameShot.target(ctx, r.pkg))?.absolutePath, o))?.asImageBitmap() }.getOrNull() } }
         Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { play() }, verticalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.fillMaxWidth().aspectRatio(.72f).clip(RoundedCornerShape(14.dp)).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) { val b = pic; if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon("games", Color(0x66FFFFFF), 26.dp) }
             Text(r.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
 }

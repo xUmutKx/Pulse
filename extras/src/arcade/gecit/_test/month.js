@@ -8,7 +8,7 @@ function play(seed,plan,skill,pace,home,stopAt){const S=freshState(seed),R=RNG(s
      if(!s.talk){const F=Object.keys(judge(T,S.day,wantedFor(S,S.day))).sort().join();if(F!==(T.exp||[]).slice().sort().join())say('story',s.id,'expected',T.exp.join(),'found',F)}}
    const st={searched:hasRule('search',S.day)&&T.land==='kas'&&T.kind!=='envoy',printed:1};if(T.late)T.docs.push(T.late);
    if(T.talk)act='talk';else if(plan.act&&plan.act[T.sid])act=plan.act[T.sid];else{const w=wantedFor(S,S.day);const best=['yes','no','hold'].find(a=>{const s2={...st,kept:hasRule('obrun',S.day)&&fromObrun(T)};return!verdict(T,a,S.day,w,s2)});act=R.ok(skill)?best:best==='yes'?'no':'yes';if(!best)say('nobody can solve',T.sid,S.day)}
-   if(act==='yes'&&hasRule('obrun',S.day)&&fromObrun(T))st.kept=!(plan.nokeep);const d=S.day;decide(S,T,act,st);S.shift.t+=T.talk?12:pace*(.7+R()*.6);if(S.shift.t>shiftLen(S))closed=true;if(S.shift.i>80){say('does not end',d);break}}
+   if(act==='yes'&&hasRule('obrun',S.day)&&fromObrun(T))st.kept=!(plan.nokeep);const d=S.day;decide(S,T,act,st);S.shift.t+=T.talk?12:pace*(.7+R()*.6);if(S.shift.t>shiftLen(S)||S.shift.i>=capOf(S))closed=true;if(S.shift.i>80){say('does not end',d);break}}
   if(S.end)break;beginHome(S);for(const h of homeOf(S))if(h.o){let k=plan.home&&plan.home[S.day];if(k==null)k=h.o.length-1;if(!choose(S,h.o[k]))choose(S,h.o[h.o.length-1])}else applyFx(S,h.fx);
   const m={};for(const k of alive(S))if(S.fam[k].sick)m[k]=1;const cost=foodOf(S),h=home||'good';night(S,h==='none'?{}:{food:1,heat:S.money>=cost+heatOf(S)||S.day%2,med:m});if(S.end)break;
   if(S.day===30&&plan.night){const o=LASTNIGHT(S).find(o=>o.id===plan.night);if(!o)say('no such last night',plan.night,JSON.stringify(S.f));else lastNight(S,o.id);if(S.end)break}

@@ -45,7 +45,7 @@ internal object GameUpdates {
     private const val EVERY = 6 * 3_600_000L
     private val ID = Regex("[a-z0-9]{1,40}")
 
-    class One(val id: String, val name: String, val size: Long, val sha: String, val kind: String, val files: Map<String, String>, /** Not on the phone yet. */ val fresh: Boolean)
+    class One(val id: String, val name: String, val size: Long, val sha: String, val kind: String, val files: Map<String, String>, /** Not on the phone yet. */ val fresh: Boolean, /** Only its cover differs (a frame of the game was put in its place): fetched back by itself. */ val coverOnly: Boolean = false)
     /** A game as it was before its last update. */
     class Spare(val id: String, val name: String)
 
@@ -103,7 +103,8 @@ internal object GameUpdates {
         for (id in g.keys()) runCatching { require(ID.matches(id)); val o = g.getJSONObject(id); val kind = o.getString("k"); if (kind != "pack" && "arc$id" in gone) return@runCatching; val at = place(c, id, kind) ?: return@runCatching; val f = o.getJSONObject("f"); val files = f.keys().asSequence().associateWith { f.getString(it) }
             require(files.isNotEmpty() && files.keys.none { it.startsWith("/") || '\\' in it || it.split('/').any { p -> p == ".." || p.isEmpty() } })
             // the size of each file is not in the list, so each is read; a few megabytes, twice a day at most
-            if (files.any { (n, h) -> File(at, n).let { !it.isFile || sha256Hex(it) != h } }) l += One(id, o.getString("n").take(60), o.getLong("size"), o.getString("sha"), kind, files, !at.isDirectory) }
+            val off = files.filter { (n, h) -> File(at, n).let { !it.isFile || sha256Hex(it) != h } }.keys
+            if (off.isNotEmpty()) l += One(id, o.getString("n").take(60), o.getLong("size"), o.getString("sha"), kind, files, !at.isDirectory, kind != "pack" && at.isDirectory && off == setOf("cover.jpg")) }
         return l.sortedBy { it.name.lowercase() } }
 
     /** Looks for newer games: asks at most every six hours unless [force]; between that what is on the phone is held against the list kept. */
@@ -111,7 +112,17 @@ internal object GameUpdates {
         if (force || now - p.getLong("at", 0L) !in 0..EVERY || !f.isFile) runCatching { val cn = openHttps(BASE + "games.json"); try { p.getString("etag", null)?.takeIf { f.isFile }?.let { cn.setRequestProperty("If-None-Match", it) }
                 when (cn.responseCode) { 200 -> { val t = cn.inputStream.bufferedReader().use { it.readText() }; JSONObject(t).getJSONObject("games"); f.parentFile?.mkdirs(); f.writeText(t); p.edit().putString("etag", cn.getHeaderField("ETag")).putLong("at", now).apply() }; 304 -> p.edit().putLong("at", now).apply() } } finally { cn.disconnect() } }
         val (no, yes) = (if (f.isFile) read(f.readText(), app) else emptyList()).partition { p.getString("held_" + it.id, null) == it.sha }
-        waiting.value = yes; held.value = no; spares.value = readSpares(app) } } }
+        // a cover that a frame of the game took the place of comes back by itself, with no button
+        val (back, rest) = yes.partition { it.coverOnly }
+        waiting.value = rest; held.value = no; spares.value = readSpares(app)
+        back.forEach { g -> runCatching { try { cover(app, g, load(g)) } finally { moving.update { it - g.id } } } } } } }
+
+    /** Puts back only the cover the game came with, read out of its zip and checked. */
+    private fun cover(c: Context, g: One, b: ByteArray) { val at = place(c, g.id, g.kind) ?: error("no place"); val h = g.files["cover.jpg"] ?: error("no cover"); val t = File(at, ".cover.new")
+        ZipInputStream(ByteArrayInputStream(b)).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.name != "cover.jpg") continue; t.outputStream().use { z.copyTo(it) }; break } }
+        try { require(t.isFile && sha256Hex(t) == h) { "file" }; val f = File(at, "cover.jpg"); if (!t.renameTo(f)) { t.copyTo(f, true) } } finally { t.delete() }
+        val pkg = HtmlGames.PREFIX + "arc" + g.id
+        c.getSharedPreferences("gameshots", Context.MODE_PRIVATE).edit().remove(pkg).apply(); GameShot.forget(pkg) }
 
     /** The game with this id as the list names it, whatever is on the phone; null when the list does not have it. */
     suspend fun named(c: Context, id: String): One? { val f = listFile(c); if (!f.isFile) look(c, true)
