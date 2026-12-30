@@ -1,0 +1,15 @@
+/* One game kept on the phone, so that it opens without the internet. The build (docs/site/build.py) writes one of these beside every game, with the
+   game's own files and what they hold; a new version fetches only the files that changed. Nothing is kept until somebody asks for it (shim.js). */
+var N='pulse-app:yedikat',V='99f95ce807',L={"../_guide.js":"28b370a3de","../_lang.js":"077f0d4bc7","../_site/app.js":"4f1f2a36c8","../_site/icon.png":"2be593b705","../_site/icons/yedikat.png":"c25c6cb777","app-tr.webmanifest":"71d26c6c17","app.webmanifest":"614399cee0","beings.js":"0bfad1899f","core.js":"3d17bfb7ba","data.js":"280a4af27c","fight.js":"e70b30bc8e","foes.js":"83748f24d6","font.css":"f07a1826c7","gen.js":"12a7d16446","gl.js":"48b12600fe","guide.js":"d52bc449c9","hero.js":"f7ed5175cc","index.html":"d5a3ce8f1d","main.js":"82c7e5a15f","mats.js":"0866a396e2","objs.js":"abf9d481d2","pix.js":"a99f9078a2","save.js":"4305e6045c","sky.js":"193d0114c8","sound.js":"a71b66af05","style.css":"f0ecf6099a","touch.js":"cb2038bd46","town.js":"f676979b82","ui.js":"0e2605a874","view.js":"d1b3616c86","world.js":"9fccb3e532"};
+var at=function(u){return new URL(u,self.registration.scope).href},key=function(u){return at(u)+'?h='+L[u]};
+self.addEventListener('install',function(e){e.waitUntil(caches.open(N).then(function(c){var U=Object.keys(L),done=0,next=0,sum=U.length;
+ var say=function(){return self.clients.matchAll({includeUncontrolled:true,type:'window'}).then(function(w){w.forEach(function(q){q.postMessage({app:'yedikat',done:done,of:sum})})})};
+ var one=function(){var u=U[next++];if(!u)return Promise.resolve();return c.match(key(u)).then(function(r){return r||fetch(at(u),{cache:'no-cache'}).then(function(a){if(!a.ok)throw Error(u+' '+a.status);return c.put(key(u),a)})}).then(function(){done++;if(done%4===0||done===sum)say();return one()})};
+ return Promise.all([one(),one(),one(),one(),one(),one()])}).then(function(){return self.skipWaiting()}))});
+self.addEventListener('activate',function(e){e.waitUntil(caches.open(N).then(function(c){var keep={};Object.keys(L).forEach(function(u){keep[key(u)]=1});
+ return c.keys().then(function(k){return Promise.all(k.map(function(r){return keep[r.url]?0:c.delete(r)}))})}).then(function(){return self.clients.claim()}))});
+var M={};Object.keys(L).forEach(function(u){M[at(u)]=u});
+self.addEventListener('fetch',function(e){var q=e.request;if(q.method!=='GET')return;var u=new URL(q.url);if(u.origin!==location.origin)return;var p=u.origin+u.pathname;if(p.slice(-1)==='/')p+='index.html';var f=M[p];if(!f)return;
+ e.respondWith(caches.open(N).then(function(c){return c.match(key(f))}).then(function(r){if(!r)return fetch(q);var g=q.headers.get('range');if(!g)return r;
+  /* sounds and films are asked for in pieces */
+  return r.arrayBuffer().then(function(b){var m=/bytes=(\d*)-(\d*)/.exec(g),s=m&&m[1]?+m[1]:0,t=m&&m[2]?Math.min(+m[2],b.byteLength-1):b.byteLength-1;return new Response(b.slice(s,t+1),{status:206,headers:{'Content-Type':r.headers.get('Content-Type')||'','Content-Range':'bytes '+s+'-'+t+'/'+b.byteLength,'Content-Length':t-s+1}})})}))});

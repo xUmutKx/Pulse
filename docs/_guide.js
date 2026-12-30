@@ -63,11 +63,11 @@ const Guide=(()=>{const far=()=>typeof Online!=='undefined'&&!!Online.room;const
       const run=()=>{if(far())return;want=false;if(G.running)return;const l=o.first(mode);if(!l||!l.length)return;setTimeout(()=>G.play(l,{key:o.key?o.key(mode):'first'}).then(r=>{if(o.end)o.end(r)}),o.wait??350)};
       const st=c.start;c.start=function(v){mode=v;return st.apply(c,arguments)};
       Kit.go=function(){go.call(Kit);if(want||!M.seen[o.key?o.key(mode):'first'])run()};
-      const put=(f)=>{const s=$('snd');if(!s||$('gd-b'))return;const b=doc.createElement('button');b.id='gd-b';b.textContent=name;b.onclick=()=>{Kit.wake();f()};s.after(b)};
+      const put=(f)=>{const s=$('snd');if(!s||$('gd-b'))return;const b=doc.createElement('button');b.id='gd-b';const kd=doc.querySelector('.kdock');if(kd){b.innerHTML=Kit.svg(Kit.FL.guide)+'<i>'+t('Guide','Nasıl')+'</i>';b.setAttribute('aria-label',name)}else b.textContent=name;b.onclick=()=>{Kit.wake();f()};if(kd)kd.append(b);else s.after(b)};
       Kit.pause=function(){ps.call(Kit);if(!Kit.on)put(()=>{want=true;Kit.go()})};
-      Kit.title=function(){G.stop();ti.call(Kit);put(()=>{want=true;const b=doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()})};
+      Kit.title=function(){G.stop();ti.call(Kit);put(()=>{want=true;const b=$('new')||doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()})};
       if(o.later)setInterval(()=>{if(!Kit.on||far()||on||G.running||!M.seen[o.key?o.key(mode):'first'])return;for(const q of o.later)if(!M.seen[q.k]){let v;try{v=q.when()}catch(e){}if(v){G.once(q.k,typeof q.s==='function'?q.s():q.s);return}}},300);
-      if(!$('veil').hidden)put(()=>{want=true;const b=doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()});return G},
+      if(!$('veil').hidden)put(()=>{want=true;const b=$('new')||doc.querySelector('#veil .go')||doc.querySelector('#veil [data-k=pl]');if(b)b.click()});return G},
     /** For a game with its own page: [o.when]() says that it can be shown, [o.first]() gives the steps, [o.later] as in kit, [o.menu] lists where the button to see it again goes: {in: a box on a page, cls, tag, go: what to press to be back in the game}. */
     page(o){const key=()=>o.key?o.key():'first',name=()=>t('How to play','Nasıl oynanır');let since=0,at='';G.init({off:()=>{try{return!(o.shown||o.when)()}catch(e){return true}},...o});
       setInterval(()=>{for(const m of o.menu||[]){const b=typeof m.in==='function'?m.in():doc.querySelector(m.in);if(!b||b.querySelector('.gd-how'))continue;const e=doc.createElement(m.tag||'button');e.className='gd-how '+(m.cls||'');e.textContent=name();if(m.css)e.style.cssText=m.css;e.addEventListener('click',v=>{v.stopPropagation();want=true;const g=m.go&&doc.querySelector(m.go);if(g)g.click()});m.first?b.prepend(e):b.append(e)}

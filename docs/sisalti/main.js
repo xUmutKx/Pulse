@@ -1,6 +1,6 @@
 /* Under the Fog: start, save, the hand on the wheel, the beat of every picture. */
 const KEY='pulse.sisalti',OPT={sound:1,music:1,shake:1,light:0,lang:''};let inTitle=true,MAINHOLD=false,ready=false;
-try{Object.assign(OPT,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}if(OPT.lang)TR=OPT.lang==='tr';document.documentElement.lang=TR?'tr':'en';
+try{Object.assign(OPT,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}if(OPT.lang&&!(window.Lang&&Lang.chosen))TR=OPT.lang==='tr';document.documentElement.lang=TR?'tr':'en';
 const saveOpt=()=>{try{localStorage.setItem(KEY+'.opt',JSON.stringify(OPT))}catch(e){}};
 const rawSave=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},hasSave=()=>!!rawSave();
 /* an old or unreadable save is never thrown away: it waits under another name */

@@ -5,7 +5,7 @@ const{CASES,build,fresh,has,pin,unpin,tie,ask,show,order,judge,needs,solve,alibi
 const $=s=>document.querySelector(s),app=$('#app'),ov=$('#ov');
 let STORE;try{STORE=window.localStorage}catch(e){STORE={getItem(){throw e},setItem(){}}}
 const LOADED=ColdSave.load(STORE),K=LOADED.data;
-let TR=K.lang?K.lang==='tr':(navigator.language||'').toLowerCase().startsWith('tr');
+let TR=K.lang&&!(window.Lang&&Lang.chosen)?K.lang==='tr':(navigator.language||'').toLowerCase().startsWith('tr');
 const t=s=>{const a=String(s).split('|');return a[TR&&a.length>1?1:0]},T=(e,r)=>TR?r:e;
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const write=ColdSave.writer(STORE,K,LOADED.safe);
@@ -46,7 +46,7 @@ const RANKS=[[0,'Trainee|Aday'],[3,'Officer|Memur'],[8,'Detective|Dedektif'],[15
 const BADGES=[['first','First file closed|İlk dosya kapandı',a=>a.done.length>0],['clean','Solved without a hint|İpucusuz çözüm',a=>a.done.some(q=>!q.hints)],['sharp','Right at the first verdict|İlk kararda doğru',a=>a.done.some(q=>q.tries===1)],['hands','Ten desk puzzles|On masa bulmacası',a=>a.all.reduce((n,q)=>n+Object.keys(q.solved||{}).length,0)>=10],['half','Five files closed|Beş dosya',a=>a.done.length>=5],['all','Every file closed|Bütün dosyalar',a=>a.done.length>=CASES.length]];
 function record(){const all=Object.values(K.cases),done=all.filter(q=>q.done),pts=done.reduce((n,q)=>n+stars(q),0);let r=0;RANKS.forEach((x,i)=>{if(pts>=x[0])r=i});const next=RANKS[r+1];
   return`<div class="rank">${ico('medal',34)}<div><b>${esc(t(RANKS[r][1]))}</b><small>${Ic('star',13,'in')} ${pts}${next?' / '+next[0]+' : '+esc(t(next[1])):''}</small><i><u style="width:${next?Math.round((pts-RANKS[r][0])/(next[0]-RANKS[r][0])*100):100}%"></u></i></div></div><div class="badges">${BADGES.map(([,l,f])=>`<span class="${f({all,done})?'on':''}">${esc(t(l))}</span>`).join('')}</div>`}
-function home(){delete document.body.dataset.case;app.innerHTML=`<div id="home" data-scroll="home"><header><h1>${T('Cold Files','Kapanmamış Dosyalar')}</h1><div>${btn('lang',TR?'TR':'EN','ib')}${sndBtn()}</div></header>${record()}${postRow()}<div class="folders">${CASES.map((k,i)=>{const st=K.cases[k.id];return btn('case:'+k.id,`<span class="art">${Art.scene(k.doc.find(d=>d[0]==='photo')[2],k.doc.find(d=>d[0]==='photo')[3].map(a=>({p:a[0],x:a[1],y:a[2]})))}</span><span class="tabn">${String(i+1).padStart(2,'0')}</span><b>${esc(t(k.t))}</b><small>${esc(t(k.k))}</small><span class="dif">${[1,2,3,4,5].map(n=>`<i class="${n<=k.d?'on':''}"></i>`).join('')}</span>${st?.done?`<span class="stamp">${T('SOLVED','ÇÖZÜLDÜ')} ${Ic('star',13).repeat(stars(st))}</span>`:st?.pin.length?`<span class="stamp open">${T('OPEN','AÇIK')}</span>`:''}`,'folder')}).join('')}</div></div>`}
+function home(){delete document.body.dataset.case;app.innerHTML=`<div id="home" data-scroll="home"><header><h1>${T('Cold Files','Kapanmamış Dosyalar')}</h1><div>${btn('lang',window.Lang?Lang.html():TR?'TR':'EN','ib','aria-label="language"')}${sndBtn()}</div></header>${record()}${postRow()}<div class="folders">${CASES.map((k,i)=>{const st=K.cases[k.id];return btn('case:'+k.id,`<span class="art">${Art.scene(k.doc.find(d=>d[0]==='photo')[2],k.doc.find(d=>d[0]==='photo')[3].map(a=>({p:a[0],x:a[1],y:a[2]})))}</span><span class="tabn">${String(i+1).padStart(2,'0')}</span><b>${esc(t(k.t))}</b><small>${esc(t(k.k))}</small><span class="dif">${[1,2,3,4,5].map(n=>`<i class="${n<=k.d?'on':''}"></i>`).join('')}</span>${st?.done?`<span class="stamp">${T('SOLVED','ÇÖZÜLDÜ')} ${Ic('star',13).repeat(stars(st))}</span>`:st?.pin.length?`<span class="stamp open">${T('OPEN','AÇIK')}</span>`:''}`,'folder')}).join('')}</div></div>`}
 const talk=list=>`<div class="talk">${list.map(([w,l],i)=>`<div class="quip${w==='y'?' me':''}" style="animation-delay:${i*.35}s">${Art.face(w==='y'?Cold.CHIEF.you:Cold.CHIEF.look)}<p>${esc(t(l))}</p></div>`).join('')}</div>`;
 function cards(){const n=Object.entries(K.cases).filter(([k,q])=>q.done&&k!=='cold').length,done=K.cases.cold&&K.cases.cold.done,have=Math.min(n,Cold.POSTS.length);return{have,done}}
 function postRow(){const{have,done}=cards();if(!have&&!done)return'';return btn('posts',ico('post',44)+`<span>${done?T('The last card. It was him.','Son kart. Oymuş.'):esc(t(Cold.POSTS[have-1]).split('.')[0])+'…'}${have>(K.read||0)&&!done?` <em>${T('new','yeni')}</em>`:''}</span>`,'post')}
@@ -168,7 +168,7 @@ function enter(id){c=build(CASES.find(q=>q.id===id));const old=K.cases[id];s=K.c
 function resume(){const u=K.ui;if(!u||!CASES.some(q=>q.id===u.id))return;enter(u.id);if(!s.open)return;tab=u.tab||'desk';ph={app:u.app||null,who:u.who??null};who=u.sit||null;btab=u.btab||'strings'}
 function act(a){const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1);
   if(k==='snd'){K.snd^=1;save();ambience(K.snd&&c&&s.open?c.amb:null)}
-  else if(k==='lang'){TR=!TR;K.lang=TR?'tr':'en'}
+  else if(k==='lang'){if(window.Lang){save();Lang.turn();return}TR=!TR;K.lang=TR?'tr':'en'}
   else if(k==='case'){enter(v);snd.tap();if(s.open)ambience(c.amb)}
   else if(k==='home'){save();closeOv();hush();c=null;ambience(null)}
   else if(k==='open'){s.open=1;snd.yes();ambience(c.amb)}
