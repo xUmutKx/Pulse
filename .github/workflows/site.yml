@@ -1,9 +1,12 @@
 name: Website
 # Builds the website (docs/site/build.py: the Pulse page, the games' page and every web game) and puts it where GitHub Pages serves it from:
 # the folder docs/ of the branch batch-1.0.166 (Settings > Pages). That branch holds nothing else anyone uses; its history is kept, never rewritten.
-# Started by hand only: nothing goes on the public site by itself.
+# Started by hand, and by itself when the site's own files or the web games change on main (the owner asked for it: the site stayed old).
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [docs/site/**, docs/*.html, docs/features/**, extras/src/arcade/**, extras/src/megagames/**, extras/src/voxelcraft/**, .github/workflows/site.yml]
 permissions:
   contents: write
   pages: write
