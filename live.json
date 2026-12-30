@@ -11,6 +11,94 @@
    "tr": [
     "Oyunlar: Son Kaşık'ın desteleri raftan kendi başına açılıyor"
    ]
+  },
+  "52699340111-32bit": {
+   "n": 4,
+   "v": "2.8.53",
+   "file": "52699340111-32bit-4.plp",
+   "size": 10675743,
+   "en": [
+    "Game Hub: the black icon is back inside Pulse",
+    "Circle to Search: no crash when an answer changes under a marked text",
+    "Street game: people walk naturally, with feet that roll from heel to toe",
+    "Street game: students' rooms with textured walls, warmer light, proper desk lamps, a fire main and clothes lying about, each room its own",
+    "Street game: floor and ceiling joints no longer break into dots; 120 pictures a second can be picked",
+    "Game Hub and the code editor: two crashes fixed"
+   ],
+   "tr": [
+    "Game Hub: siyah simge Pulse'un içinde geri geldi",
+    "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
+    "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
+    "Sokak oyunu: yurt odalarında dokulu duvar, daha sarı ışık, düzgün masa lambası, yangın borusu ve ortalıkta kıyafet var; her oda farklı",
+    "Sokak oyunu: zemin ve tavan çizgileri artık noktalanmıyor; 120 kare seçilebiliyor",
+    "Game Hub ve kod düzenleyicideki iki çökme giderildi"
+   ]
+  },
+  "52699340111-full": {
+   "n": 4,
+   "v": "2.8.53",
+   "file": "52699340111-full-4.plp",
+   "size": 12331038,
+   "en": [
+    "Game Hub: the black icon is back inside Pulse",
+    "Circle to Search: no crash when an answer changes under a marked text",
+    "Street game: people walk naturally, with feet that roll from heel to toe",
+    "Street game: students' rooms with textured walls, warmer light, proper desk lamps, a fire main and clothes lying about, each room its own",
+    "Street game: floor and ceiling joints no longer break into dots; 120 pictures a second can be picked",
+    "Game Hub and the code editor: two crashes fixed"
+   ],
+   "tr": [
+    "Game Hub: siyah simge Pulse'un içinde geri geldi",
+    "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
+    "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
+    "Sokak oyunu: yurt odalarında dokulu duvar, daha sarı ışık, düzgün masa lambası, yangın borusu ve ortalıkta kıyafet var; her oda farklı",
+    "Sokak oyunu: zemin ve tavan çizgileri artık noktalanmıyor; 120 kare seçilebiliyor",
+    "Game Hub ve kod düzenleyicideki iki çökme giderildi"
+   ]
+  },
+  "52699340111-lite": {
+   "n": 4,
+   "v": "2.8.53",
+   "file": "52699340111-lite-4.plp",
+   "size": 10636501,
+   "en": [
+    "Game Hub: the black icon is back inside Pulse",
+    "Circle to Search: no crash when an answer changes under a marked text",
+    "Street game: people walk naturally, with feet that roll from heel to toe",
+    "Street game: students' rooms with textured walls, warmer light, proper desk lamps, a fire main and clothes lying about, each room its own",
+    "Street game: floor and ceiling joints no longer break into dots; 120 pictures a second can be picked",
+    "Game Hub and the code editor: two crashes fixed"
+   ],
+   "tr": [
+    "Game Hub: siyah simge Pulse'un içinde geri geldi",
+    "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
+    "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
+    "Sokak oyunu: yurt odalarında dokulu duvar, daha sarı ışık, düzgün masa lambası, yangın borusu ve ortalıkta kıyafet var; her oda farklı",
+    "Sokak oyunu: zemin ve tavan çizgileri artık noktalanmıyor; 120 kare seçilebiliyor",
+    "Game Hub ve kod düzenleyicideki iki çökme giderildi"
+   ]
+  },
+  "52699340111-mini": {
+   "n": 4,
+   "v": "2.8.53",
+   "file": "52699340111-mini-4.plp",
+   "size": 10785374,
+   "en": [
+    "Game Hub: the black icon is back inside Pulse",
+    "Circle to Search: no crash when an answer changes under a marked text",
+    "Street game: people walk naturally, with feet that roll from heel to toe",
+    "Street game: students' rooms with textured walls, warmer light, proper desk lamps, a fire main and clothes lying about, each room its own",
+    "Street game: floor and ceiling joints no longer break into dots; 120 pictures a second can be picked",
+    "Game Hub and the code editor: two crashes fixed"
+   ],
+   "tr": [
+    "Game Hub: siyah simge Pulse'un içinde geri geldi",
+    "Çevrele ve Ara: seçili metin varken cevap değişince artık çökmüyor",
+    "Sokak oyunu: insanlar doğal yürüyor, ayak topuktan parmağa basıyor",
+    "Sokak oyunu: yurt odalarında dokulu duvar, daha sarı ışık, düzgün masa lambası, yangın borusu ve ortalıkta kıyafet var; her oda farklı",
+    "Sokak oyunu: zemin ve tavan çizgileri artık noktalanmıyor; 120 kare seçilebiliyor",
+    "Game Hub ve kod düzenleyicideki iki çökme giderildi"
+   ]
   }
  }
 }
