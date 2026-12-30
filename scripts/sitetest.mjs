@@ -64,6 +64,18 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
     ok(w0 === w1, 'phone: windows did not move with the keyboard (' + w0 + ' / ' + w1 + ')');
     await p.screenshot({ path: `shots/${name}-kbd.png` });
   }
+  // every look, with its Start menu, and the module app
+  for (const lk of ['win11', 'kali', 'kde', 'ubuntu', 'debian', 'mint']) {
+    await p.evaluate(l => { OS.closeAll(); OS.setLook(l); }, lk); await p.waitForTimeout(1300);
+    await p.evaluate(() => OS.DO.start(undefined, document.querySelector('#bar .stb'))); await p.waitForTimeout(500);
+    const n = await p.locator('#fly [data-app]').count();
+    ok(n > 10, name + ': ' + lk + ' Start shows ' + n + ' apps');
+    await p.screenshot({ path: `shots/${name}-${lk}.png` });
+    await p.evaluate(() => OS.closeAll());
+  }
+  await p.evaluate(() => OS.open('convert')); await p.waitForTimeout(500);
+  ok(/m|km/.test(await p.locator('.cv-o').textContent().catch(() => '')), name + ': the Convert module runs: ' + await p.locator('.cv-o').textContent().catch(() => '-'));
+  await p.screenshot({ path: `shots/${name}-convert.png` });
   ok(errs.length === 0, name + ': no errors on the page' + (errs.length ? ': ' + errs.slice(0, 5).join(' || ') : ''));
   await b.close();
 }

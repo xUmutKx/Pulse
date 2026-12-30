@@ -1,0 +1,103 @@
+/* The Linux desktops of the launcher (LinuxLauncherLook.kt, KdePlasma.kt, UbuntuGnome.kt, DebianGnome.kt, KaliWhisker.kt): colours, panels, window buttons, menus. */
+html[data-look=kali]{--bar:30px;--r:6px;--rs:4px;--tb:30px;--acc:#367bf0;--acci:#fff;--bg:#1b2230;--fg:#e6e8ee;--sub:#8a93a6;--nav:#141a25;--card:#202838;--card2:#2a3346;--fld:#121722;--line:#2c3547;--sel:#24375a;--sht:#22304a;--sh:rgba(14,17,23,.94);--shb:#2c3547;--shh:rgba(255,255,255,.08);--wline:#367bf0;--wshadow:0 10px 34px rgba(0,0,0,.55);--font:Cantarell,"Noto Sans",Ubuntu,Inter,system-ui,sans-serif}
+html[data-look=kde]{--bar:44px;--r:6px;--rs:4px;--tb:32px;--acc:#3daee9;--acci:#fff;--bg:#232629;--fg:#fcfcfc;--sub:#a1a9b1;--nav:#1b1e20;--card:#2a2e32;--card2:#31363b;--fld:#1b1e20;--line:#3b4045;--sel:#2b4b62;--sht:#2d3439;--sh:rgba(32,35,38,.92);--shb:#3b4045;--shh:rgba(255,255,255,.08);--wline:#3daee9;--wshadow:0 8px 30px rgba(0,0,0,.5);--font:"Noto Sans",Inter,system-ui,sans-serif}
+html[data-look=ubuntu]{--bar:32px;--r:12px;--rs:8px;--tb:40px;--acc:#e95420;--acci:#fff;--bg:#2c2c2c;--fg:#f7f7f7;--sub:#b7a6b2;--nav:#242424;--card:#323232;--card2:#3a3a3a;--fld:#1e1e1e;--line:#3d3d3d;--sel:#4a3a36;--sht:#3a3a3a;--sh:rgba(0,0,0,.92);--shb:#333;--shh:rgba(255,255,255,.08);--wline:#4a4a4a;--wshadow:0 10px 36px rgba(0,0,0,.55);--font:Ubuntu,"Noto Sans",Inter,system-ui,sans-serif;--dock:60px}
+html[data-look=debian]{--bar:32px;--r:12px;--rs:8px;--tb:40px;--acc:#3584e4;--acci:#fff;--bg:#242428;--fg:#fff;--sub:#b0b0b6;--nav:#1e1e22;--card:#2e2e32;--card2:#38383c;--fld:#1b1b1e;--line:#3a3a3e;--sel:#2c3e57;--sht:#333338;--sh:rgba(0,0,0,.94);--shb:#333;--shh:rgba(255,255,255,.08);--wline:#444;--wshadow:0 10px 36px rgba(0,0,0,.55);--font:Cantarell,"Noto Sans",Inter,system-ui,sans-serif}
+html[data-look=mint]{--bar:40px;--r:6px;--rs:4px;--tb:34px;--acc:#35a854;--acci:#fff;--bg:#2b2b2b;--fg:#ededed;--sub:#a8a8a8;--nav:#252525;--card:#323232;--card2:#3a3a3a;--fld:#1f1f1f;--line:#3c3c3c;--sel:#2f4a36;--sht:#383838;--sh:rgba(43,43,43,.95);--shb:#3c3c3c;--shh:rgba(255,255,255,.07);--wline:#35a854;--wshadow:0 8px 30px rgba(0,0,0,.5);--font:Ubuntu,"Noto Sans",Inter,system-ui,sans-serif}
+/* app pictures: the glyph on a tile in the look's colour */
+.ic.lx{display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 85%,#fff),color-mix(in srgb,var(--acc) 70%,#000));border-radius:24%;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.ic.lx .g{--g:calc(var(--s,32px)*.58)}
+[data-look=ubuntu] .ic.lx,[data-look=debian] .ic.lx{border-radius:50%}
+[data-look=kali] .ic.lx{border-radius:6px;background:#202838;color:#7fb2ff;box-shadow:inset 0 0 0 1px #34405a}
+[data-look=kde] .ic.lx{border-radius:8px}
+.ic.lx[data-i=files],.ic.lx[data-i=pc]{--acc:#4f8ff7}.ic.lx[data-i=terminal]{--acc:#2d2d2d}.ic.lx[data-i=browser]{--acc:#e66000}.ic.lx[data-i=music]{--acc:#e0245e}.ic.lx[data-i=photos]{--acc:#9b59b6}.ic.lx[data-i=settings],.ic.lx[data-i=control]{--acc:#6b7a8f}.ic.lx[data-i=games]{--acc:#16a085}.ic.lx[data-i=maps],.ic.lx[data-i=weather]{--acc:#2e86de}.ic.lx[data-i=calendar],.ic.lx[data-i=clock]{--acc:#d35400}.ic.lx[data-i=bin]{--acc:#7f8c8d}
+.lxl{width:20px;height:20px}
+/* the panels */
+[data-look=kali] #bar,[data-look=ubuntu] #bar,[data-look=debian] #bar{top:0;bottom:auto}
+[data-look=kali] #wins,[data-look=ubuntu] #wins,[data-look=debian] #wins{inset:var(--bar) 0 0 0}
+[data-look=kali] #desk,[data-look=ubuntu] #desk,[data-look=debian] #desk{top:var(--bar);bottom:0}
+[data-look=kali] #bar{background:#0e1117;border-bottom:1px solid #1d2433;height:var(--bar)}
+[data-look=kde] #bar{background:rgba(32,35,38,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid #3b4045;margin:0 8px 6px;border-radius:10px;height:calc(var(--bar) - 6px)}
+[data-look=mint] #bar{background:#2f2f2f;border-top:1px solid #3c3c3c}
+[data-look=ubuntu] #bar,[data-look=debian] #bar{background:#000;color:#fff;height:var(--bar)}
+[data-look=kali] .tk,[data-look=mint] .tk,[data-look=kde] .tk{height:100%;border-radius:4px}
+[data-look=kali] .tk.run,[data-look=mint] .tk.run,[data-look=kde] .tk.run{background:rgba(255,255,255,.06)}
+[data-look=kali] .tk.act,[data-look=mint] .tk.act,[data-look=kde] .tk.act{background:rgba(255,255,255,.13)}
+[data-look=kali] .tk.run::after,[data-look=mint] .tk.run::after,[data-look=kde] .tk.run::after{background:var(--acc);height:2px;bottom:0}
+[data-look=kali] .tk span,[data-look=mint] .tk span,[data-look=kde] .tk span{display:none}
+[data-look=kali] .stb .lxl{color:#367bf0;width:22px;height:22px}
+[data-look=kde] .stb .lxl{color:#fff;width:22px;height:22px}
+[data-look=kde] .stb{background:#3daee9;border-radius:8px;width:40px}
+/* GNOME: Activities at the left, the clock in the middle, the tray at the right */
+[data-look=ubuntu] #bar .bm,[data-look=debian] #bar .bm{flex:1}
+[data-look=ubuntu] .lxact,[data-look=debian] .lxact{font-style:normal;font-weight:600;font-size:13px;padding:0 12px;border-radius:12px}
+[data-look=ubuntu] .stb,[data-look=debian] .stb{width:auto;padding:0 2px}
+[data-look=ubuntu] .stb:hover .lxact,[data-look=debian] .stb:hover .lxact{background:rgba(255,255,255,.15)}
+[data-look=ubuntu] #bar .tray.t,[data-look=debian] #bar .tray.t{position:absolute;left:50%;transform:translateX(-50%);height:100%;font-weight:600}
+[data-look=ubuntu] .now br,[data-look=debian] .now br{display:none}
+[data-look=debian] #bar .tks{display:none}
+[data-look=ubuntu] .show,[data-look=debian] .show{display:none}
+/* the Ubuntu dock down the left edge */
+[data-look=ubuntu] #bar .tks{position:fixed;left:0;top:var(--bar);bottom:0;width:var(--dock);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;background:rgba(20,20,20,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:1}
+[data-look=ubuntu] #bar .tks .tk{width:48px;height:48px;flex:none;border-radius:10px;position:relative}
+[data-look=ubuntu] #bar .tks .tk span{display:none}
+[data-look=ubuntu] #bar .tks .tk .ic{--s:38px}
+[data-look=ubuntu] #bar .tks .tk:hover{background:rgba(255,255,255,.12)}
+[data-look=ubuntu] #bar .tks .tk.run::before{content:"";position:absolute;left:2px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#e95420}
+[data-look=ubuntu] #wins{left:var(--dock)}
+[data-look=ubuntu] #desk{left:var(--dock)}
+/* the windows */
+[data-look=kali] .win .tb{background:#141a25;height:var(--tb)}
+[data-look=kali] .win.act .tb{background:#1b2230}
+[data-look=kde] .win .tb{background:#2a2e32;height:var(--tb)}
+[data-look=kde] .win.act .tb{background:#31363b}
+[data-look=mint] .win .tb{background:#303030;height:var(--tb)}
+[data-look=ubuntu] .win .tb,[data-look=debian] .win .tb{background:#303030;height:var(--tb);justify-content:center}
+[data-look=ubuntu] .win.act .tb,[data-look=debian] .win.act .tb{background:#383838}
+[data-look=ubuntu] .win .tb>.ic,[data-look=debian] .win .tb>.ic{display:none}
+[data-look=ubuntu] .win .tb b,[data-look=debian] .win .tb b{flex:1;text-align:center;font-weight:700}
+[data-look=ubuntu] .cap,[data-look=debian] .cap,[data-look=kde] .cap,[data-look=kali] .cap,[data-look=mint] .cap{gap:6px;padding-right:8px;align-items:center}
+[data-look=ubuntu] .cap button,[data-look=debian] .cap button,[data-look=kde] .cap button,[data-look=mint] .cap button{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.1)}
+[data-look=ubuntu] .cap button:hover,[data-look=debian] .cap button:hover,[data-look=kde] .cap button:hover,[data-look=mint] .cap button:hover{background:rgba(255,255,255,.2)}
+[data-look=ubuntu] .cap .x{background:#e95420!important}
+[data-look=debian] .cap button:not(.x){display:none}
+[data-look=kde] .cap .x:hover{background:#da4453!important}
+[data-look=mint] .cap .x:hover{background:#e04646!important}
+[data-look=kali] .cap button{width:28px;height:22px;border-radius:4px}
+[data-look=kali] .cap button:hover{background:#2a3346}
+[data-look=kali] .cap .x:hover{background:#d93b3b}
+[data-look=ubuntu] .cap svg,[data-look=debian] .cap svg,[data-look=kde] .cap svg,[data-look=mint] .cap svg{width:9px;height:9px}
+/* the menus: Whisker, Kickoff, Mint */
+.lxm{position:absolute;width:min(620px,96vw);height:min(560px,calc(100% - var(--bar) - 16px));display:flex;flex-direction:column;background:var(--sh);color:var(--fg);border:1px solid var(--shb);border-radius:var(--r);box-shadow:0 12px 40px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);overflow:hidden;z-index:5}
+[data-look=kali] .lxm{left:4px;top:4px}
+.lxm.kickoff,.lxm.mintm{left:8px;bottom:8px}
+.lxs{display:flex;align-items:center;gap:8px;margin:10px;padding:0 10px;height:36px;border-radius:var(--rs);background:var(--fld);border:1px solid var(--line)}
+.lxs input{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;outline:0}
+.lxb{flex:1;display:flex;min-height:0}
+.lxc{width:190px;flex:none;overflow:auto;padding:0 6px 6px;border-right:1px solid var(--line)}
+.lxc button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border-radius:var(--rs);text-align:left;color:inherit}
+.lxc button.on{background:var(--sel)}
+.lxc button:hover{background:var(--sht)}
+.lxl2{flex:1;overflow:auto;padding:0 6px 6px}
+.lxa{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px;border-radius:var(--rs);text-align:left;color:inherit}
+.lxa:hover,.lxa:focus-visible{background:var(--sel)}
+.lxa span{display:flex;flex-direction:column;min-width:0}
+.lxa b{font-weight:500}
+.lxa small{color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lxf{display:flex;align-items:center;gap:4px;padding:6px 10px;border-top:1px solid var(--line)}
+.lxf .lxd{flex:1;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lxf button{width:34px;height:30px;border-radius:var(--rs);color:inherit;display:grid;place-items:center}
+.lxf button:hover{background:var(--sht)}
+.lxn{padding:20px;color:var(--sub);text-align:center}
+/* GNOME's overview */
+.lxg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);color:#fff;z-index:5;padding-top:10px}
+.lxg .lxs{width:min(420px,90vw);border-radius:18px;background:rgba(255,255,255,.12);border:0}
+.lxw{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:6px 10px}
+.lxwin{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.1);color:#fff}
+.lxwin:hover{background:rgba(255,255,255,.2)}
+.lxgr{flex:1;width:min(980px,100%);overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;padding:12px;align-content:start}
+.lxt{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:14px;color:#fff}
+.lxt:hover,.lxt:focus-visible{background:rgba(255,255,255,.14)}
+.lxt b{font-weight:500;font-size:12px;text-align:center}
+.lxg .lxd{height:28px;color:rgba(255,255,255,.75);font-size:13px}
+@media(max-width:700px){.lxc{width:52px}.lxc span{display:none}[data-look=ubuntu]{--dock:0px}[data-look=ubuntu] #bar .tks{top:auto;bottom:0;height:56px;width:100%;flex-direction:row;justify-content:center;padding:0 6px}[data-look=ubuntu] #wins{bottom:56px}}
