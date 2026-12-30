@@ -593,51 +593,66 @@ private fun MapsHubBody(back: () -> Unit) {
     }
     // the pools of light go out the moment the city's lights are switched off, not at the next rebuild
     LaunchedEffect(style, night) { (style?.getLayer("pulse-lamp-light") as? org.maplibre.android.style.layers.CircleLayer)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.circleOpacity(if (night) 0.68f else 0f)) }
-    LaunchedEffect(style, idleTick, threeD, life, m3Rev, pure, sourceId) {
+    // the buildings, trees, lamps and parked cars. This looks at the camera by itself and is not begun anew when the map comes to rest: a map that goes along with
+    // the person moves again and again, each time the work was thrown away half done, and the city never stood there
+    var cityRev by remember { mutableIntStateOf(0) }
+    LaunchedEffect(style, threeD, m3Rev, pure, sourceId) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
-        // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
-        // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
-        delay(160)
-        if (moving[0]) return@LaunchedEffect
-        val cam = m.cameraPosition
         if (!threeD || bare) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapMarks.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
-        // the famous buildings show from farther out than the rest of the city, and need no map data of their own
-        if (cam.zoom >= MapMarks.FROM) cam.target?.let { at -> runCatching { MapMarks.update(s, at, night || black) }; kotlin.coroutines.coroutineContext.ensureActive() }
-        // zoomed out the city only goes out of sight: back in, the very same one stands there at once
-        // on the way in its data is fetched already
-        if (cam.zoom < MapCustom3d.FROM) { MapLife.clear(s); if (cam.zoom >= 13.2) cam.target?.let { MapCustom3d.ahead(ctx, it) }; return@LaunchedEffect }
-        val bounds = m.projection.visibleRegion.latLngBounds
-        val t = cam.target
-        // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
-        val gone = if (t == null) 0.0 else kotlin.math.hypot((t.latitude - built[0]) * 110540.0, (t.longitude - built[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(t.latitude)))
-        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (navigating || inPip) 420.0 else if (cam.zoom >= 16.3) 230.0 else 420.0)
-        if (far) {
-            val mid = t ?: bounds.center
-            // where nothing of the city stands yet the map's own plain houses do, from the first moment
-            if (builtOn[0] !== s || gone > 1300.0) runCatching { MapSources.boxes(s, true) }
-            suspend fun build(city: CityTiles.City) {
-                // a fixed square round the middle, whatever the zoom
-                val la = (if (navigating || inPip) 260 else 420) / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
-                val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
-                val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
-                runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night, navigating || inPip) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MapProps.update(s, area, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MiniTrains.streets(city, mid) }
+        var later = 0L; val look = doubleArrayOf(999.0, 0.0, -1.0)
+        while (true) {
+            // the map rests a moment before the buildings and the street things are read (the read is long in dense towns and made a moving finger stutter)
+            delay(220); MapSeen.wait()
+            if (moving[0] && !follow && !navigating && !inPip) continue
+            val cam = m.cameraPosition
+            val looked = cam.target?.let { a -> kotlin.math.hypot((a.latitude - look[0]) * 110540.0, (a.longitude - look[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(a.latitude))) > 25.0 || kotlin.math.abs(cam.zoom - look[2]) > .05 } == true
+            if (looked) cam.target?.let { a -> look[0] = a.latitude; look[1] = a.longitude; look[2] = cam.zoom }
+            // the famous buildings show from farther out than the rest of the city, and need no map data of their own
+            if (looked && cam.zoom >= MapMarks.FROM) cam.target?.let { at -> runCatching { MapMarks.update(s, at, night || black) }; kotlin.coroutines.coroutineContext.ensureActive() }
+            // zoomed out the city only goes out of sight: back in, the very same one stands there at once
+            // on the way in its data is fetched already
+            if (cam.zoom < MapCustom3d.FROM) { if (looked && cam.zoom >= 13.2) cam.target?.let { MapCustom3d.ahead(ctx, it) }; continue }
+            val bounds = m.projection.visibleRegion.latLngBounds
+            val t = cam.target
+            // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
+            val gone = if (t == null) 0.0 else kotlin.math.hypot((t.latitude - built[0]) * 110540.0, (t.longitude - built[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(t.latitude)))
+            val far = built[2] < 0 || builtOn[0] !== s || gone > (if (navigating || inPip) 420.0 else if (cam.zoom >= 16.3) 230.0 else 420.0)
+            // squares that did not come are asked for again after a while, not at every look
+            if (far && (gone > 230.0 || builtOn[0] !== s || System.currentTimeMillis() >= later)) {
+                val mid = t ?: bounds.center
+                // where nothing of the city stands yet the map's own plain houses do, from the first moment
+                if (builtOn[0] !== s || gone > 1300.0) runCatching { MapSources.boxes(s, true) }
+                suspend fun build(city: CityTiles.City) {
+                    // a fixed square round the middle, whatever the zoom
+                    val la = (if (navigating || inPip) 260 else 420) / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
+                    val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
+                    val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
+                    runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
+                    runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night, navigating || inPip) }; kotlin.coroutines.coroutineContext.ensureActive()
+                    runCatching { MapProps.update(s, area, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
+                    runCatching { MiniTrains.streets(city, mid) }
+                }
+                val city = MapCustom3d.turn.withLock {
+                // what is on the phone or comes at once is built at once; the squares still on their way follow
+                var city = MapCustom3d.city(ctx, mid, 700L); kotlin.coroutines.coroutineContext.ensureActive()
+                if (city == null || !city.whole) { if (city != null) build(city); val more = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive(); if (more != null) { build(more); city = more } } else build(city)
+                if (city == null) {
+                    // no data of its own (no network, never been here): what the map itself has
+                    runCatching { MapProps.update(s, bounds, night || black, night) }
+                    runCatching { MapRoofs.update(s, bounds, night || black) }
+                    MapCustom3d.clear(s); MapSources.boxes(s, true)
+                }
+                city }
+                built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
+                later = if (city == null || !city.whole) System.currentTimeMillis() + 30_000L else 0L; cityRev++
             }
-            val city = MapCustom3d.turn.withLock {
-            // what is on the phone or comes at once is built at once; the squares still on their way follow
-            var city = MapCustom3d.city(ctx, mid, 700L); kotlin.coroutines.coroutineContext.ensureActive()
-            if (city == null || !city.whole) { if (city != null) build(city); val more = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive(); if (more != null) { build(more); city = more } } else build(city)
-            if (city == null) {
-                // no data of its own (no network, never been here): what the map itself has
-                runCatching { MapProps.update(s, bounds, night || black, night) }
-                runCatching { MapRoofs.update(s, bounds, night || black) }
-                MapCustom3d.clear(s); MapSources.boxes(s, true)
-            }
-            city }
-            built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
         }
+    }
+    LaunchedEffect(style, idleTick, cityRev, threeD, life, pure, sourceId, navigating) {
+        val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        delay(160)
+        if (moving[0] || !threeD || bare) return@LaunchedEffect
+        val cam = m.cameraPosition; val bounds = m.projection.visibleRegion.latLngBounds
         // very close in every step of the life redraws the whole 3D scene at its heaviest: from 17.8 on it rests
         if (!life || navigating || cam.zoom < 15.5 || cam.zoom >= 17.8) { MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapLife.seed(bounds, night || black) }
