@@ -51,10 +51,19 @@ import java.net.URL
  */
 object PortalLogin {
     private fun sp(c: Context) = c.getSharedPreferences("portal_login", Context.MODE_PRIVATE)
-    fun user(c: Context) = sp(c).getString("user", "").orEmpty()
-    fun pass(c: Context) = sp(c).getString("pass", "").orEmpty()
-    fun url(c: Context) = sp(c).getString("url", "").orEmpty()
-    fun logout(c: Context) = sp(c).getString("logout", "").orEmpty()
+    /** The default account: used on a network that has no account of its own ([PortalNets]), and only on portals it has worked on. */
+    fun baseUser(c: Context) = sp(c).getString("user", "").orEmpty()
+    fun basePass(c: Context) = sp(c).getString("pass", "").orEmpty()
+    fun baseUrl(c: Context) = sp(c).getString("url", "").orEmpty()
+    fun baseLogout(c: Context) = sp(c).getString("logout", "").orEmpty()
+    /** The Wi-Fi name the sign-in going on now is for: its own account is used when it has one. */
+    @Volatile var ssidNow: String? = null
+    /** The network's own account; one left empty uses the default account. */
+    private fun own(c: Context) = PortalNets.get(c, ssidNow)?.takeIf { it.user.isNotEmpty() }
+    fun user(c: Context) = own(c)?.user ?: baseUser(c)
+    fun pass(c: Context) = own(c)?.pass ?: basePass(c)
+    fun url(c: Context) = own(c)?.url ?: baseUrl(c)
+    fun logout(c: Context) = own(c)?.logout ?: baseLogout(c)
     fun save(c: Context, user: String, pass: String, url: String, logout: String) =
         sp(c).edit().putString("user", user).putString("pass", pass).putString("url", url).putString("logout", logout).apply()
 
@@ -76,33 +85,56 @@ object PortalLogin {
         val req = android.net.NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         val main = Handler(Looper.getMainLooper())
         runCatching {
-            cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
+            // with the location flag the callback carries the Wi-Fi's name (Android 12 and later hide it otherwise)
+            val cb = if (android.os.Build.VERSION.SDK_INT >= 31) object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
                 override fun onLost(network: Network) { tried -= network; opened -= network }
                 override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
                     if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return
-                    // no account saved: the sign-in page opens by itself, once per network (as a laptop does), unless turned off
-                    if ((user(c).isEmpty() || pass(c).isEmpty()) && sp(c).getBoolean("auto_open", true) && network !in opened) {
-                        opened += network
-                        Thread {
-                            val loc = probe(network)
-                            if (loc == null || loc == PROBE_FAILED) return@Thread
-                            main.post { openPage(c) }
-                        }.start()
-                        return
-                    }
-                    if (user(c).isEmpty() || pass(c).isEmpty() || running || now != null) return
-                    val at = System.currentTimeMillis()
-                    if (at - lastRun < 30_000L || network in tried) return
-                    lastRun = at; running = true; tried += network
-                    main.post {
-                        run(c, network, null) { ok ->
-                            running = false
-                            if (ok) Toast.makeText(c, tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı"), Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    if (!busy.add(network)) return
+                    Thread { try { onCaptive(c, network, nc, main) } finally { busy -= network } }.start()
                 }
-            })
+            } else object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: Network) { tried -= network; opened -= network }
+                override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
+                    if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return
+                    if (!busy.add(network)) return
+                    // the network's name may need the shell: not on the callback's thread
+                    Thread { try { onCaptive(c, network, nc, main) } finally { busy -= network } }.start()
+                }
+            }
+            cm.registerNetworkCallback(req, cb)
             watching = true
+        }
+    }
+
+    /** Networks being looked at now (a callback comes many times for one network). */
+    private val busy = java.util.Collections.synchronizedSet(HashSet<Network>())
+
+    /** A Wi-Fi with a sign-in page was joined: its own account (by its name) or the default one is sent, or the page is opened when there is none or it is not to sign in by itself. */
+    private fun onCaptive(c: Context, network: Network, nc: NetworkCapabilities, main: Handler) {
+        val ssid = PortalNets.ssidOf(c, network, nc)
+        PortalNets.markSeen(c, ssid)
+        val n = PortalNets.get(c, ssid); val a = n?.takeIf { it.user.isNotEmpty() }
+        val u = a?.user ?: baseUser(c); val p = a?.pass ?: basePass(c); val auto = n?.auto ?: true
+        val none = u.isEmpty() || p.isEmpty() || !auto
+        // no account (or not to sign in by itself): the sign-in page opens by itself, once per network (as a laptop does), unless turned off
+        if (none && sp(c).getBoolean("auto_open", true) && network !in opened) {
+            opened += network
+            val loc = probe(network)
+            if (loc == null || loc == PROBE_FAILED) return
+            main.post { if (now == null) ssidNow = ssid; openPage(c) }
+            return
+        }
+        if (none || running || now != null) return
+        val at = System.currentTimeMillis()
+        if (at - lastRun < 30_000L || network in tried) return
+        lastRun = at; running = true; tried += network
+        main.post {
+            ssidNow = ssid
+            run(c, network, null) { ok ->
+                running = false
+                if (ok) Toast.makeText(c, tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı") + (ssid?.let { " ($it)" } ?: ""), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -131,10 +163,11 @@ object PortalLogin {
 
     /** The portals the account has worked on. It is typed by itself only there, so another Wi-Fi's page does not get the password. */
     internal fun knows(c: Context, host: String): Boolean {
+        own(c)?.let { a -> val o = runCatching { android.net.Uri.parse(a.url).host }.getOrNull(); return a.hosts.isEmpty() && o == null || host in a.hosts || host == o }
         val known = sp(c).getStringSet("hosts", null).orEmpty(); val own = runCatching { android.net.Uri.parse(url(c)).host }.getOrNull()
         return known.isEmpty() && own == null || host in known || host == own
     }
-    internal fun learn(c: Context, host: String) { if (host.isNotEmpty()) sp(c).edit().putStringSet("hosts", sp(c).getStringSet("hosts", null).orEmpty() + host).apply() }
+    internal fun learn(c: Context, host: String) { own(c)?.let { PortalNets.learn(c, it.ssid, host); return }; if (host.isNotEmpty()) sp(c).edit().putStringSet("hosts", sp(c).getStringSet("hosts", null).orEmpty() + host).apply() }
     /** Certificates the user let through on a portal's page (many portals sign their own). */
     internal fun certOk(c: Context, id: String) = id in sp(c).getStringSet("certs", null).orEmpty()
     internal fun allowCert(c: Context, id: String) = sp(c).edit().putStringSet("certs", sp(c).getStringSet("certs", null).orEmpty() + id).apply()
@@ -236,6 +269,8 @@ internal class PortalRun(private val c: Context, private val web: WebView, priva
     @Volatile private var sentAt = 0L
     private var sent = 0; private var seenForm = false; private var host = ""
     private var held: android.webkit.SslErrorHandler? = null; private var heldId = ""
+    /** The Wi-Fi's name this sign-in is for. */
+    var ssid by mutableStateOf<String?>(null); private set
     /** What was typed into the page by hand, to be remembered after it worked. */
     var typed: Pair<String, String>? = null; private set
     var progress by mutableStateOf(0); private set
@@ -261,6 +296,8 @@ internal class PortalRun(private val c: Context, private val web: WebView, priva
         }
         Thread {
             net = net0 ?: PortalLogin.wifi(c)
+            // the network's own account goes in when it has one
+            (PortalNets.ssidOf(c, net) ?: PortalLogin.ssidNow)?.let { PortalLogin.ssidNow = it; ssid = it; PortalNets.markSeen(c, it) }
             runCatching { PortalLogin.dnsAside(c) }
             if (over) { runCatching { PortalLogin.dnsBack(c) }; return@Thread }
             net?.let { cm.bindProcessToNetwork(it) }
@@ -324,21 +361,27 @@ internal class PortalRun(private val c: Context, private val web: WebView, priva
         if (ok) { if (sent > 0 && typed == null) PortalLogin.learn(c, host)
             // Android looks at the network again at once, instead of minutes later: the "no internet" mark and the mobile data go
             net?.let { runCatching { cm.reportNetworkConnectivity(it, true) } } }
+        if (PortalLogin.now == null) PortalLogin.ssidNow = null
         Thread { runCatching { PortalLogin.dnsBack(c) } }.start()
         done(ok)
     }
     /** Keeps the account typed by hand, for the next time on this portal. */
-    fun remember() { val (u, p) = typed ?: return; PortalLogin.save(c, u.trim(), p, PortalLogin.url(c), PortalLogin.logout(c)); PortalLogin.learn(c, host) }
+    fun remember() {
+        val (u, p) = typed ?: return; val s = ssid
+        // kept for this network by its name, so another Wi-Fi's page never gets it
+        if (!s.isNullOrEmpty()) { val a = PortalNets.get(c, s); PortalNets.save(c, s, u.trim(), p, a?.url.orEmpty(), a?.logout.orEmpty(), a?.auto ?: true); PortalNets.learn(c, s, host) }
+        else { PortalLogin.save(c, u.trim(), p, PortalLogin.baseUrl(c), PortalLogin.baseLogout(c)); PortalLogin.learn(c, host) }
+    }
 }
 
 /** The card on the Network page: the saved account, the portal address (empty = found by itself), an optional log-out address, Sign in. */
 @Composable
 fun PortalLoginCard() {
     val ctx = LocalContext.current
-    var user by remember { mutableStateOf(PortalLogin.user(ctx)) }
-    var pass by remember { mutableStateOf(PortalLogin.pass(ctx)) }
-    var url by remember { mutableStateOf(PortalLogin.url(ctx)) }
-    var out by remember { mutableStateOf(PortalLogin.logout(ctx)) }
+    var user by remember { mutableStateOf(PortalLogin.baseUser(ctx)) }
+    var pass by remember { mutableStateOf(PortalLogin.basePass(ctx)) }
+    var url by remember { mutableStateOf(PortalLogin.baseUrl(ctx)) }
+    var out by remember { mutableStateOf(PortalLogin.baseLogout(ctx)) }
     var open by remember { mutableStateOf(false) }
     PCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -347,10 +390,12 @@ fun PortalLoginCard() {
             com.umutk.pulse.PIcon(if (open) "chevronUp" else "chevronDown", T.sub, 20.dp, Modifier.clickable { open = !open }.padding(4.dp))
         }
         if (open) {
+            Text(tr("Default account (networks without their own)", "Varsayılan hesap (kendi hesabı olmayan ağlar)"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
             PField(user, { user = it }, tr("User name / ID", "Kullanıcı adı / TC"), Modifier.fillMaxWidth(), icon = "person")
             PField(pass, { pass = it }, tr("Password", "Şifre"), Modifier.fillMaxWidth(), icon = "lock")
             PField(url, { url = it }, tr("Portal address (empty: automatic)", "Portal adresi (boş: otomatik)"), Modifier.fillMaxWidth(), icon = "globe")
             PField(out, { out = it }, tr("Log-out address (optional)", "Çıkış adresi (isteğe bağlı)"), Modifier.fillMaxWidth(), icon = "power")
+            PortalNetsPart()
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // the page opens at once and signs in by itself; without a saved account it is filled in there
@@ -420,7 +465,7 @@ class PortalActivity : ComponentActivity() {
             androidx.compose.ui.viewinterop.AndroidView({ w }, Modifier.weight(1f).fillMaxWidth())
             Row(Modifier.fillMaxWidth().clickable { keep = !keep }.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.umutk.pulse.PCheck(keep, { keep = it })
-                Text(tr("Remember the account", "Hesabı hatırla"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+                Text(r.ssid?.let { tr("Remember the account for $it", "$it için hesabı hatırla") } ?: tr("Remember the account", "Hesabı hatırla"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
