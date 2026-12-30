@@ -1,0 +1,21 @@
+name: Website test
+# Builds the website and works it in Chrome, on a computer's screen and a phone's (scripts/sitetest.mjs); pictures of each step are kept.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -I docs/site/build.py /tmp/site
+      - run: |
+          npm i -s playwright@1.49 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          (cd /tmp/site && python3 -m http.server 8080 >/dev/null 2>&1 &) ; sleep 2
+          node scripts/sitetest.mjs http://127.0.0.1:8080/
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: site-shots
+          path: shots/
