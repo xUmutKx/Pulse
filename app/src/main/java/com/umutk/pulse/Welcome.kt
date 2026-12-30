@@ -374,6 +374,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("refresh", "Pulse", listOf(
         tr("Small updates: one step back, by hand or by itself when the new code does not start.", "Küçük güncellemeler: elle ya da yeni kod açılmazsa kendiliğinden bir adım geri."),
+        tr("Older versions of Pulse can be put back; the APK is kept before each update.", "Pulse'un eski sürümüne dönülebiliyor; her güncellemeden önce APK yedekleniyor."),
         tr("Crashes fixed in Circle to Search, Game Hub's menu and the code editor.", "Çevrele ve Ara, Game Hub menüsü ve kod düzenleyicideki çökmeler giderildi."),
     )),
 )

@@ -53,7 +53,7 @@ object Updates {
     private const val NOTIFICATION_ID = 2049
 
     /** version is the tag without its "v"; url is the APK when the release has one, else the release page. */
-    data class Release(val version: String, val notes: List<String>, val url: String, val sizeBytes: Long = 0L, /** A small update of the code alone ([Live]) instead of an APK. */ val live: Live.Patch? = null)
+    data class Release(val version: String, val notes: List<String>, val url: String, val sizeBytes: Long = 0L, /** A small update of the code alone ([Live]) instead of an APK. */ val live: Live.Patch? = null, /** The SHA-256 of the APK as GitHub gives it, or empty. */ val sha: String = "")
 
     fun installed(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 
@@ -88,37 +88,56 @@ object Updates {
                 c.setRequestProperty("Accept", "application/vnd.github+json")
                 c.setRequestProperty("User-Agent", "Pulse")
                 if (c.responseCode != 200) return@runCatching null
-                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val tag = j.optString("tag_name")
-                if (tag.isEmpty()) return@runCatching null
-                val apk = j.optJSONArray("assets")?.let { a ->
-                    // each build updates to its own kind: the 32-bit APK to the next 32-bit APK (it was given the 64-bit one when the phone reported a 64-bit processor),
-                    // a 64-bit build to a 64-bit one; a 64-bit build on a phone with no 64-bit processor (it cannot run) still goes to the 32-bit APK
-                    val only32 = BuildConfig.ABI32 || (BuildConfig.STANDALONE.isEmpty() && android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty())
-                    val apks = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
-                        .let { l -> if (BuildConfig.STANDALONE.isNotEmpty()) l else l.filter { it.optString("name").contains("32bit") == only32 }.ifEmpty { l } }
-                    // a release holds every build: Pulse (full, with Pulse AI), lite, mini, 32-bit and each app on its own. Each install takes the file of its own kind, by its exact
-                    // name: a full install was updated to the mini one before (the first name without "lite" in the list was taken, and the list is in name order)
-                    val ver = tag.trimStart('v', 'V')
-                    val want = when {
-                        BuildConfig.STANDALONE.isNotEmpty() -> "Pulse-${BuildConfig.STANDALONE}-$ver.apk"
-                        BuildConfig.SAFE -> "Pulse-$ver-mini.apk"
-                        only32 -> "Pulse-$ver-32bit.apk"
-                        BuildConfig.LOCAL_AI -> "Pulse-$ver.apk"
-                        else -> "Pulse-$ver-lite.apk"
-                    }
-                    val apk = apks.firstOrNull { it.optString("name") == want } ?: if (Regex("Pulse-[a-z]+-[0-9]").containsMatchIn(apks.joinToString { it.optString("name") })) null else
-                    (apks.firstOrNull { (it.optString("name").contains("lite") || it.optString("name").contains("32bit")) == !BuildConfig.LOCAL_AI && !it.optString("name").contains("android5") }
-                        // older releases held two builds: Android 12+ and the "android5" one; each phone gets its own
-                        ?: apks.firstOrNull { (android.os.Build.VERSION.SDK_INT >= 31) != it.optString("name").contains("android5") })
-                    apk?.optString("browser_download_url") to (apk?.optLong("size") ?: 0L)
-                }
-                // only this release's own notes: the lines under its heading up to the "Which file" part (the file list is not a note)
-                val notes = j.optString("body").lines().let { l -> l.takeWhile { !it.trimStart().startsWith("### ") } }.filter { !it.trimStart().startsWith("## ") }
-                    .map { it.trim().trimStart('-', '*', ' ') }.filter { it.isNotEmpty() }.take(12)
-                Release(tag.trimStart('v', 'V'), notes, apk?.first?.takeUnless { it.isNullOrEmpty() } ?: j.optString("html_url"), apk?.second ?: 0L)
+                read(JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
             } finally { c.disconnect() }
         }.getOrNull()
+    }
+
+    /** The releases before the one installed that have an APK of this kind, newest first. */
+    suspend fun older(ctx: Context): List<Release> = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL(ENDPOINT.substringBeforeLast('/') + "?per_page=15").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 10_000; c.readTimeout = 15_000
+                c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Pulse")
+                if (c.responseCode != 200) return@runCatching emptyList<Release>()
+                val a = org.json.JSONArray(c.inputStream.bufferedReader().use { it.readText() }); val have = installed(ctx)
+                (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("draft") && !it.optBoolean("prerelease") && Regex("v[0-9][0-9.]*").matches(it.optString("tag_name")) }
+                    .mapNotNull { read(it) }.filter { it.url.endsWith(".apk") && newer(have, it.version) }.take(8)
+            } finally { c.disconnect() }
+        }.getOrDefault(emptyList())
+    }
+
+    /** One release as GitHub describes it; null when it has no tag. */
+    private fun read(j: JSONObject): Release? {
+        val tag = j.optString("tag_name")
+        if (tag.isEmpty()) return null
+        val apk = j.optJSONArray("assets")?.let { a ->
+            // each build updates to its own kind: the 32-bit APK to the next 32-bit APK (it was given the 64-bit one when the phone reported a 64-bit processor),
+            // a 64-bit build to a 64-bit one; a 64-bit build on a phone with no 64-bit processor (it cannot run) still goes to the 32-bit APK
+            val only32 = BuildConfig.ABI32 || (BuildConfig.STANDALONE.isEmpty() && android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty())
+            val apks = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
+                .let { l -> if (BuildConfig.STANDALONE.isNotEmpty()) l else l.filter { it.optString("name").contains("32bit") == only32 }.ifEmpty { l } }
+            // a release holds every build: Pulse (full, with Pulse AI), lite, mini, 32-bit and each app on its own. Each install takes the file of its own kind, by its exact
+            // name: a full install was updated to the mini one before (the first name without "lite" in the list was taken, and the list is in name order)
+            val ver = tag.trimStart('v', 'V')
+            val want = when {
+                BuildConfig.STANDALONE.isNotEmpty() -> "Pulse-${BuildConfig.STANDALONE}-$ver.apk"
+                BuildConfig.SAFE -> "Pulse-$ver-mini.apk"
+                only32 -> "Pulse-$ver-32bit.apk"
+                BuildConfig.LOCAL_AI -> "Pulse-$ver.apk"
+                else -> "Pulse-$ver-lite.apk"
+            }
+            val apk = apks.firstOrNull { it.optString("name") == want } ?: if (Regex("Pulse-[a-z]+-[0-9]").containsMatchIn(apks.joinToString { it.optString("name") })) null else
+            (apks.firstOrNull { (it.optString("name").contains("lite") || it.optString("name").contains("32bit")) == !BuildConfig.LOCAL_AI && !it.optString("name").contains("android5") }
+                // older releases held two builds: Android 12+ and the "android5" one; each phone gets its own
+                ?: apks.firstOrNull { (android.os.Build.VERSION.SDK_INT >= 31) != it.optString("name").contains("android5") })
+            Triple(apk?.optString("browser_download_url"), apk?.optLong("size") ?: 0L, apk?.optString("digest").orEmpty().takeIf { it.startsWith("sha256:") }?.substring(7).orEmpty())
+        }
+        // only this release's own notes: the lines under its heading up to the "Which file" part (the file list is not a note)
+        val notes = j.optString("body").lines().let { l -> l.takeWhile { !it.trimStart().startsWith("### ") } }.filter { !it.trimStart().startsWith("## ") }
+            .map { it.trim().trimStart('-', '*', ' ') }.filter { it.isNotEmpty() }.take(12)
+        return Release(tag.trimStart('v', 'V'), notes, apk?.first?.takeUnless { it.isNullOrEmpty() } ?: j.optString("html_url"), apk?.second ?: 0L, sha = apk?.third.orEmpty())
     }
 
     /** Checks GitHub's latest release on each app start, and skips versions the user already dismissed. */
@@ -158,7 +177,7 @@ object Updates {
             Intent(ctx, UpdateDownloadReceiver::class.java)
                 .putExtra("version", release.version).putExtra("live", release.live != null)
                 .putExtra("url", release.url)
-                .putExtra("size", release.sizeBytes),
+                .putExtra("size", release.sizeBytes).putExtra("sha", release.sha),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         ) else PendingIntent.getActivity(
             ctx, NOTIFICATION_ID + 1,
@@ -211,7 +230,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
         val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return
         Updates.dismissAvailable(context)
-        if (url.contains(".apk", ignoreCase = true)) SelfUpdate.start(context, version, url, intent.getLongExtra("size", 0L))
+        if (url.contains(".apk", ignoreCase = true)) SelfUpdate.start(context, version, url, intent.getLongExtra("size", 0L), intent.getStringExtra("sha").orEmpty())
         else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
@@ -241,7 +260,25 @@ object SelfUpdate {
     /** Shared storage (Pulse's own folder in Android/data): every root mount view and the system installer can read it, unlike the private cache. */
     fun dir(c: Context): java.io.File = java.io.File(c.externalCacheDir ?: c.cacheDir, "updates")
 
-    fun start(c: Context, version: String, url: String, size: Long) {
+    /** An older version, from [kept] or from the net; [root] puts it over this one, without it Pulse has to be removed first. */
+    fun back(c: Context, r: Updates.Release, kept: java.io.File?, root: Boolean) {
+        val app = c.applicationContext
+        if (running) return
+        job = scope.launch {
+            try {
+                message.value = ""; progress.value = 0f
+                val file = kept ?: java.io.File(dir(app), "Pulse-${r.version}.apk").also { f -> f.parentFile?.mkdirs(); f.delete(); com.umutk.pulse.features.Downloads.fetchFile(app, r.url, f, r.sizeBytes) { p -> progress.value = p } }
+                try { Versions.check(app, file, r.sizeBytes, r.sha) } catch (e: Exception) { if (kept == null) file.delete(); throw e }
+                // the version one leaves is not offered again by itself
+                Updates.skip(app, Updates.installed(app))
+                if (root) install(app, file, r.version, down = true) else { Versions.removeFirst(app, file, r.version); message.value = "" }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { message.value = tr("Failed: ", "Olmadı: ") + (e.message ?: e.javaClass.simpleName)
+            } finally { progress.value = null }
+        }
+    }
+
+    fun start(c: Context, version: String, url: String, size: Long, sha: String = "") {
         val app = c.applicationContext
         if (running) return
         Updates.skip(app, version)
@@ -259,6 +296,7 @@ object SelfUpdate {
                     if (pct != shown && (pct - shown >= 2 || pct == 100)) { shown = pct; note(app, version, pct) }
                 }
                 progress.value = 1f
+                Versions.check(app, file, size, sha)
                 install(app, file, version)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 file.delete(); cancelNote(app); throw e
@@ -273,7 +311,9 @@ object SelfUpdate {
         }
     }
 
-    private suspend fun install(c: Context, file: java.io.File, version: String) {
+    private suspend fun install(c: Context, file: java.io.File, version: String, down: Boolean = false) {
+        // the APK that runs now is kept, for the way back
+        val old = if (down) null else Versions.keep(c)
         if (BuildConfig.ROOT_ALLOWED && Shell.root == null) runCatching { Shell.detectRoot() }
         if (BuildConfig.ROOT_ALLOWED && Shell.root == true) {
             message.value = tr("Installing Pulse $version…", "Pulse $version kuruluyor…")
@@ -281,20 +321,23 @@ object SelfUpdate {
             val main = "${c.packageName}/${MainActivity::class.java.name}"
             fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
             // detached (setsid) so it outlives Pulse, which pm stops while it replaces it; the result goes to a log Pulse reads while it still runs
-            val inner = "cat ${q(file.path)} | pm install -r -S ${file.length()} > $LOG 2>&1; " +
-                "if grep -q Success $LOG; then rm -f ${q(file.path)}; am start -n $main >/dev/null 2>&1; fi"
+            val inner = "cat ${q(file.path)} | pm install -r ${if (down) "-d " else ""}-S ${file.length()} > $LOG 2>&1; " +
+                "if grep -q Success $LOG; then ${if (down) "" else "rm -f ${q(file.path)}; "}${Versions.guard(c, old, main, ::q)}; fi"
             Shell.runRoot("rm -f $LOG; setsid sh -c ${q(inner)} </dev/null >/dev/null 2>&1 &")
             // a failure comes back here (a success stops this process)
             repeat(180) {
                 kotlinx.coroutines.delay(1000)
                 val out = Shell.runRoot("cat $LOG 2>/dev/null").trim()
                 if (out.contains("Failure") || out.contains("Error", ignoreCase = true) || out.contains("Exception")) {
+                    // Android's own screen refuses an older version, so it is no help here
+                    if (down) { message.value = tr("Failed: ", "Olmadı: ") + out.take(160); return }
                     message.value = tr("Silent install failed (${out.take(120)}); opening the system installer", "Sessiz kurulum olmadı (${out.take(120)}); sistem kurucusu açılıyor")
                     systemInstall(c, file, version)
                     return
                 }
                 if (out.contains("Success")) return
             }
+            if (down) { message.value = tr("Failed: no answer", "Olmadı: yanıt gelmedi"); return }
             systemInstall(c, file, version)
             return
         }
@@ -421,7 +464,7 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
                     close()
                 } else {
                     Updates.dismissAvailable(ctx)
-                    SelfUpdate.start(ctx, r.version, r.url, r.sizeBytes)
+                    SelfUpdate.start(ctx, r.version, r.url, r.sizeBytes, r.sha)
                 }
             }
         },

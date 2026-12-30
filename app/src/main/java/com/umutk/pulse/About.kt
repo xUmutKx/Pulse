@@ -109,6 +109,11 @@ fun AboutPage() {
             }
         }
         upd?.let { r -> UpdateDialog(r) { upd = null } }
+        if (BuildConfig.APK_INSTALL) {
+            var older by remember { mutableStateOf(false) }
+            PButton(tr("Older versions", "Eski sürümler"), Modifier.fillMaxWidth()) { older = true }
+            if (older) VersionsDialog { older = false }
+        }
         // a small update from a file, and back to the APK as it was installed
         if (Live.on) {
             val ready by Live.ready.collectAsState()

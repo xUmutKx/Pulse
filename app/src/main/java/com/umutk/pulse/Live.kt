@@ -239,6 +239,7 @@ object Live {
 
     /** Called by each process once it stands: the code that runs is good. Files changed along with the code lie over those of the APK. */
     fun up(app: android.app.Application) {
+        if (BuildConfig.APK_INSTALL) Versions.stood(app) { tell(app, it) }
         if (Build.VERSION.SDK_INT < 29) return
         val path = State.running
         // an update that did not start was taken back: said once
