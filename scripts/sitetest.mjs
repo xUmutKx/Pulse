@@ -16,6 +16,8 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base, { waitUntil: 'load' });
   await p.waitForTimeout(1500);
+  await p.screenshot({ path: `shots/${name}-first.png` });
+  await p.evaluate(() => { OS.open('settings'); }); await p.waitForTimeout(900); await p.screenshot({ path: `shots/${name}-glass.png` });
   await p.evaluate(() => { OS.wins().slice().forEach(w => OS.close(w)); });
   await p.evaluate(() => OS.open('files', 'l:docs'));
   await p.waitForSelector('.fx .fx-it', { timeout: 8000 });
