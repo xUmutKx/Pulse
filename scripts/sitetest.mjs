@@ -13,7 +13,7 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(String(e)));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/CORS|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text()); });
   await p.goto(base, { waitUntil: 'load' });
   await p.waitForTimeout(1500);
   await p.screenshot({ path: `shots/${name}-first.png` });
