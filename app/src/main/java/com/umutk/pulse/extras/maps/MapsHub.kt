@@ -175,7 +175,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // settings
     var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "amoled" else "positron") }   // flat dark (or white) first   // the plain Kite-like look first: black or white
-    var threeD by remember { mutableStateOf(sp.getBoolean("3d_v2", false)) }   // 3D buildings: off by default (the dark 3D city looked heavy); the tilt is a two-finger drag
+    var threeD by remember { mutableStateOf(sp.getBoolean("3d_v3", true)) }   // 3D buildings: on by default (the owner wants them; a new key, so an old "off" does not hide them), the cube button turns them off; the tilt is a two-finger drag
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
     var pure by remember { mutableStateOf(sp.getBoolean("pure_black", false)) }   // full black: the AMOLED map with nothing standing on it (no 3D, trees, boats or greens)
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", true)) }   // pure black by default (a white map stays white)
@@ -198,7 +198,7 @@ private fun MapsHubBody(back: () -> Unit) {
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
     Operators.dark = black
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("pure_black", pure).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("pure_black", pure).putBoolean("3d_v3", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
