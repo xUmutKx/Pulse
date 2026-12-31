@@ -73,6 +73,17 @@ object MusicTags {
         }
     }
 
+    /** Only the title of [path], written now (call off the main thread): the app's copy, the file's tag (MP3) and the phone's music list. */
+    fun setTitle(c: Context, path: String, title: String) {
+        synchronized(this) {
+            val all = runCatching { JSONObject(sp(c).getString("t", "{}")!!) }.getOrDefault(JSONObject())
+            all.put(path, (all.optJSONObject(path) ?: JSONObject()).put("ti", title))
+            sp(c).edit().putString("t", all.toString()).apply()
+        }
+        if (Id3Frames.putFrames(path, mapOf("TIT2" to Id3Frames.textBody(title)))) android.media.MediaScannerConnection.scanFile(c.applicationContext, arrayOf(path), null, null)
+        TagTidy.mediaTitle(c, path, title)
+    }
+
     /** Adds tags found online: only the fields given are written, the others (and the user's own edits) stay. */
     @Synchronized
     fun merge(c: Context, path: String, artist: String? = null, album: String? = null, genre: String? = null, year: Int? = null) {

@@ -19,7 +19,7 @@ private val BRACKETS = Regex("\\s*[\\(\\[\\{（【][^\\(\\)\\[\\]\\{\\}（）【
 private val OPEN_BRACKET = Regex("\\s*[\\(\\[\\{（【][^\\)\\]\\}）】]*$")
 
 /**
- * The setting "hide what is in brackets" (on by default). It only changes how a name is shown: the file, its tags, the lyrics and the cover searches keep the whole name.
+ * The setting "hide what is in brackets" (on by default). The names are shown without them, and the songs of the phone and the downloads get the clean title in their own tags too ([TagTidy]).
  */
 object TitleStyle {
     private val state = androidx.compose.runtime.mutableStateOf<Boolean?>(null)

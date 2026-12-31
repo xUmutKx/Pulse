@@ -219,8 +219,10 @@ object Downloads {
         runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
         // the file itself carries the title, the singer, the album and the cover (every music player reads them)
         val artist = task.channel.removeSuffix(" - Topic").trim()
-        Mp4Tags.write(task.file, task.title, artist, "YTXTube", Mp4Tags.squareCover(task.videoId))
-        publishFile(task.file, task.title, artist, "YTXTube")
+        // the title is written clean ("(Official Video)", what stands in brackets) when the music player's setting says so
+        val title = runCatching { com.umutk.pulse.extras.music.TagTidy.cleanIfOn(YTXTubeApplication.appContext, task.title) }.getOrDefault(task.title)
+        Mp4Tags.write(task.file, title, artist, "YTXTube", Mp4Tags.squareCover(task.videoId))
+        publishFile(task.file, title, artist, "YTXTube")
     }
 
     /** [file] into the media library as music, with its title, artist and album. */
@@ -392,8 +394,9 @@ object Downloads {
             val who = ch.artist ?: com.umutk.pulse.extras.music.collectionArtist(task.title) ?: artist
             // the song's own record cover where one is found by its name, the video's picture otherwise
             val cover = runCatching { com.umutk.pulse.extras.music.poweramp.PowerampCovers.search("$who ${ch.title}", "song").firstOrNull()?.let { com.umutk.pulse.extras.music.poweramp.PowerampCovers.fetch(it.big) } }.getOrNull()?.takeIf { it.size > 2000 } ?: whole
-            Mp4Tags.write(out, ch.title, who, task.title, cover)
-            publishFile(out, ch.title, who, task.title)
+            val title = com.umutk.pulse.extras.music.TagTidy.cleanIfOn(ctx, ch.title)
+            Mp4Tags.write(out, title, who, task.title, cover)
+            publishFile(out, title, who, task.title)
             made += out
         }
         if (made.size < 2) { made.forEach { it.delete() }; return false }

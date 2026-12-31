@@ -49,7 +49,8 @@ object MusicLibrary {
         val app = c.applicationContext
         if (_tracks.value.isEmpty()) _tracks.value = MusicTags.apply(app, readCache(app))
         if (!hasPermission(app)) return@withContext
-        val list = MusicTags.apply(app, scan(app))
+        // titles with "(Official Video)" and the like are cleaned in the songs' own tags (a setting, on by default)
+        val list = TagTidy.run(app, MusicTags.apply(app, scan(app)))
         if (list.isNotEmpty() || _tracks.value.isNotEmpty()) {
             _tracks.value = list
             // the lyrics index is read in the background right after every scan, not only when the music page is open:
