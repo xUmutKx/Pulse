@@ -37,15 +37,21 @@ internal object StreetDorm {
     fun sort(b: SBuilding): Int { if ("Sadık Ahmet" in b.name) return 5; val v = mix(b.seed, 611) % 100; return when { v < 2 -> 1; v < 5 -> 2; v < 20 -> 3; v < 36 -> 4; v < 86 -> 5; else -> 6 } }
     fun of(b: SBuilding): StreetPack.House = kept.getOrPut(b.seed.toLong() shl 20 xor b.area.toLong() * 64 xor b.levels.toLong()) { if (kept.size > 16) kept.clear(); plan(b) }
 
-    private fun plan(b: SBuilding): StreetPack.House { val s = b.seed and 0xffff; val t = sort(b); val arms = if ("Sadık Ahmet" in b.name) (if (b.name.contains("B Blok")) 1 else 0) else mix(s, 5) % 4; val levels = max(2, b.levels)
+    private fun plan(b: SBuilding): StreetPack.House { val s = b.seed and 0xffff; val t = sort(b); val sadik = "Sadık Ahmet" in b.name; val arms = if (sadik) (if (b.name.contains("B Blok")) 0 else 1) else mix(s, 5) % 4; val levels = max(2, b.levels)
         val n = 8.2f; val f = n + 2.4f; val d = f + n; val l = if (t == 5) 22.8f else d; val r = l + 14f; val wide = r + l; val end = d + (if (t == 5) 15.2f else 12.8f); val mid = l + 7f; val c = n + 1.2f; val g0 = f + 2f; val kind = "dorm$t"; val line = intArrayOf(0x3A6A8A, 0x4A7A5A, 0x8A5A3A, 0x6A5A8A)[mix(s, 9) % 4]
-        val floors = List(levels) { i -> val rooms = ArrayList<StreetPack.Room>(); val props = ArrayList<StreetPack.Prop>(); val ways = ArrayList<FloatArray>(); val zones = ArrayList<Pair<FloatArray, SWord>>(); val glass = ArrayList<FloatArray>(); val area = arrayListOf(floatArrayOf(0f, 0f, wide, d))
+        /** The stairs beside the lifts: past the lifts, on the right of their hall; one walks up and down them as in the lifts. */ val sx = l + 12.3f; val sy = g0 - 1.55f
+        val main = List(levels) { i -> val rooms = ArrayList<StreetPack.Room>(); val props = ArrayList<StreetPack.Prop>(); val ways = ArrayList<FloatArray>(); val zones = ArrayList<Pair<FloatArray, SWord>>(); val glass = ArrayList<FloatArray>(); val area = arrayListOf(floatArrayOf(0f, 0f, wide, d))
             rooms += StreetPack.Room("", l + 3f, g0, l + 11f, d, 's', null); rooms += StreetPack.Room("wc", l, g0, l + 3f, d, 's', w("WC", "WC")); rooms += StreetPack.Room("store", l + 11f, g0, r, d, 's', w("Linen", "Çamaşır Deposu"))
             props += StreetPack.Prop("wall", mid, g0 - .1f, 0, w("Lifts", "Asansörler"), .7f)
+            props += StreetPack.Prop("spiral", sx, sy, 0, null, 1.25f)
             if (i == 0) { glass += floatArrayOf(l, 0f, r, 0f)
                 rooms += StreetPack.Room("dining", 0f, 0f, l, n, 'n', w("Dining hall", "Yemekhane")); rooms += StreetPack.Room("common", r, 0f, wide, n, 'n', w("Common room", "Dinlenme Salonu")); rooms += StreetPack.Room("canteen", 0f, f, l, d, 's', w("Canteen", "Kantin"))
-                rooms += StreetPack.Room("laundry", r, f, r + l * .28f, d, 's', w("Laundry", "Çamaşırhane")); rooms += StreetPack.Room("prayer", r + l * .28f, f, r + l * .56f, d, 's', w("Prayer room", "Mescit")); rooms += StreetPack.Room("library", r + l * .56f, f, wide, d, 's', w("Study room", "Etüt Salonu"))
-                props += StreetPack.Prop("reception", l + 3f, 5.4f, 0, w("Hall office", "Yurt Yönetimi"), 3f); props += StreetPack.Prop("sofa", l + 11.8f, 5.4f, 1, null, 0f); props += StreetPack.Prop("plant", r - .8f, 1.2f, 0, null, 0f); props += StreetPack.Prop("plant", l + .8f, 1.2f, 0, null, 0f); props += StreetPack.Prop("vending", r - 1f, g0 - .6f, 0, null, 0f)
+                // (in Sadık Ahmet the laundry is a storey down, and here are the small shops of the hall's own social place)
+                if (sadik) { rooms += StreetPack.Room("shop", r, f, r + l * .28f, d, 's', w("Market", "Market")); rooms += StreetPack.Room("barber", r + l * .28f, f, r + l * .56f, d, 's', w("Barber", "Berber")); rooms += StreetPack.Room("shop", r + l * .56f, f, wide, d, 's', w("Stationery", "Kırtasiye")) }
+                else { rooms += StreetPack.Room("laundry", r, f, r + l * .28f, d, 's', w("Laundry", "Çamaşırhane")); rooms += StreetPack.Room("prayer", r + l * .28f, f, r + l * .56f, d, 's', w("Prayer room", "Mescit")); rooms += StreetPack.Room("library", r + l * .56f, f, wide, d, 's', w("Study room", "Etüt Salonu")) }
+                // the way in: two by two gates that read the card, the office of the hall's secretary beside them
+                props += StreetPack.Prop("gates", mid + .8f, 2.3f, 0, null, 0f)
+                props += StreetPack.Prop("reception", l + 3f, 5.4f, 0, if (sadik) w("Secretary", "Sekreterlik") else w("Hall office", "Yurt Yönetimi"), 3f); props += StreetPack.Prop("sofa", l + 11.8f, 5.4f, 1, null, 0f); props += StreetPack.Prop("plant", r - .8f, 1.2f, 0, null, 0f); props += StreetPack.Prop("plant", l + .8f, 1.2f, 0, null, 0f); props += StreetPack.Prop("vending", r - 1f, g0 - .6f, 0, null, 0f)
                 ways += floatArrayOf(mid + .8f, 2f, mid + .8f, c); ways += floatArrayOf(2f, c, wide - 2f, c); zones += floatArrayOf(l, 0f, r, d) to w("Entrance hall", "Giriş Holü"); zones += floatArrayOf(0f, n, wide, f) to w("Corridor", "Koridor")
             } else if (b.tags[MAIN] != null) { // the house of the way in: nobody sleeps there
                 rooms += StreetPack.Room("library", 0f, 0f, l, n, 'n', w("Study room", "Etüt Salonu")); rooms += StreetPack.Room("common", r, 0f, wide, n, 'n', w(if (i == 1) "Common room" else "Club room", if (i == 1) "Dinlenme Salonu" else "Kulüp Odası")); rooms += StreetPack.Room("library", l, 0f, r, n, 'n', w("Library", "Kütüphane"))
@@ -60,8 +66,15 @@ internal object StreetDorm {
                 } else row(x, x + l, f, d, 's', each)
                 ways += floatArrayOf(1.6f, c, wide - 1.6f, c); zones += floatArrayOf(l, n, r, g0) to w("Lift hall", "Asansör Holü"); zones += floatArrayOf(0f, 0f, wide, end) to w("Corridor", "Koridor") }
             StreetPack.Floor(if (i == 0) w("Ground floor", "Zemin kat") else w("Floor $i", "$i. kat"), if (i == 0) tr("G", "Z") else "$i", line, 0xF4EBD6, 0xB4B8B8, if (i == 0) 3.4f else 2.9f, area, rooms, props, ways, emptyList(), zones, emptyList(), glass, emptyList()) }
-        val gate = SGate(mid + .8f, 0f, 0f, -1f, 3f, 0, mid + .8f, 0f, w("Exit", "Çıkış"), false); val name = b.name.ifBlank { tr("Students' hall", "Öğrenci Yurdu") }
-        return StreetPack.House("dorm$s", w(name, name), "dorm", 0.0, 0.0, 0.0, levels, b.height, floatArrayOf(), 0f, 0f, wide, end, 0, emptyList(), emptyList(), listOf(gate), listOf(l + 4.6f, mid, l + 9.4f).map { floatArrayOf(it, g0 - .05f, 0f, -1f) }, floors, false, emptyList(), "") }
+        // a storey under the ground in Sadık Ahmet: the laundry, stores and the boiler, by the same lifts and stairs
+        val down = if (!sadik) null else { val rooms = ArrayList<StreetPack.Room>(); val props = ArrayList<StreetPack.Prop>()
+            rooms += StreetPack.Room("laundry", 0f, f, l, d, 's', w("Laundry", "Çamaşırhane")); rooms += StreetPack.Room("store", r, f, wide, d, 's', w("Store", "Depo")); rooms += StreetPack.Room("store", 0f, 0f, l, n, 'n', w("Luggage room", "Bavul Odası")); rooms += StreetPack.Room("store", r, 0f, wide, n, 'n', w("Boiler room", "Kazan Dairesi"))
+            rooms += StreetPack.Room("wc", l, g0, l + 3f, d, 's', w("WC", "WC")); rooms += StreetPack.Room("store", l + 11f, g0, r, d, 's', w("Linen", "Çamaşır Deposu"))
+            props += StreetPack.Prop("wall", mid, g0 - .1f, 0, w("Lifts", "Asansörler"), .7f); props += StreetPack.Prop("spiral", sx, sy, 0, null, 1.25f); props += StreetPack.Prop("vending", l + 1f, 1.2f, 0, null, 0f)
+            StreetPack.Floor(w("Basement", "Bodrum kat"), "-1", line, 0xE9E6DE, 0x9A9E9E, 2.9f, listOf(floatArrayOf(0f, 0f, wide, d)), rooms, props, listOf(floatArrayOf(1.6f, c, wide - 1.6f, c)), emptyList(), listOf(floatArrayOf(l, 0f, r, d) to w("Lift hall", "Asansör Holü"), floatArrayOf(0f, n, wide, f) to w("Corridor", "Koridor")), emptyList(), emptyList(), emptyList()) }
+        val floors = if (down != null) listOf(down) + main else main; val base = if (down != null) 1 else 0
+        val gate = SGate(mid + .8f, 0f, 0f, -1f, 3f, base, mid + .8f, 0f, w("Exit", "Çıkış"), false); val name = b.name.ifBlank { tr("Students' hall", "Öğrenci Yurdu") }
+        return StreetPack.House("dorm$s", w(name, name), "dorm", 0.0, 0.0, 0.0, levels, b.height, floatArrayOf(), 0f, 0f, wide, end, base, emptyList(), emptyList(), listOf(gate), listOf(l + 4.6f, mid, l + 9.4f).map { floatArrayOf(it, g0 - .05f, 0f, -1f) } + listOf(floatArrayOf(sx, sy + 1.4f, 0f, 1f, 1f)), floors, false, emptyList(), "") }
 
     /** Before the way in: glass under a flat roof on two posts, the name over it, bicycles' worth of light. */
     fun porch(o: StreetProps, d: SDoor, board: (Float, Float, Float, String) -> Unit) { val k = SKit(o.m, null, d.x, d.y, -d.ny, d.nx); val l = d.w + 1.2f
