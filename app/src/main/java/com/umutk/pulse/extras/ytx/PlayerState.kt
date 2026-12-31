@@ -378,6 +378,8 @@ class PlayerState(private val scope: CoroutineScope) {
     private var goingBack = false
     private var fadeInNext = false
     private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    /** The delayed pause of the old song and the delayed start of the new one: apart from the fades, so a fade never drops a start (many quick skips left a song that never began). */
+    private val stepHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** The player's volume moves from [from] to [to] over [ms] (a fade out when a video is changed, a fade in when the next one starts). */
     private fun fadeVolume(from: Float, to: Float, ms: Long) {
@@ -407,8 +409,11 @@ class PlayerState(private val scope: CoroutineScope) {
         if (current?.id != item.id) runCatching {
             val p = controller
             holdOld = false
+            // a start or a pause left from a skip a moment ago no longer stands
+            stepHandler.removeCallbacksAndMessages(null)
             if (p != null && p.isPlaying && keepUntilReady) holdOld = true
-            else if (p != null && p.isPlaying) { fadeVolume(p.volume, 0f, 180); fadeHandler.postDelayed({ runCatching { controller?.pause() } }, 190) } else { p?.volume = 0f; p?.pause() }
+            // the old one is paused after its fade, unless the new one is in the player by then (a quick skip): that one must not be stopped
+            else if (p != null && p.isPlaying) { fadeVolume(p.volume, 0f, 180); stepHandler.postDelayed({ runCatching { controller?.let { c -> if (c.currentMediaItem?.mediaId != current?.id) c.pause() } } }, 190) } else { p?.volume = 0f; p?.pause() }
             fadeInNext = true
         }
         current = item
@@ -545,7 +550,7 @@ class PlayerState(private val scope: CoroutineScope) {
         if (holdOld && player.isPlaying) {
             holdOld = false
             fadeVolume(player.volume, 0f, 220)
-            fadeHandler.postDelayed({ if (current?.id == item.id) startPlayback(item) }, 240)
+            stepHandler.postDelayed({ if (current?.id == item.id) startPlayback(item) }, 240)
             return
         }
         holdOld = false
@@ -1312,7 +1317,8 @@ class PlayerState(private val scope: CoroutineScope) {
     internal fun syncFromPlayer() {
         val player = controller ?: return
         isPlaying = player.isPlaying
-        if (player.isPlaying && fadeInNext) { fadeInNext = false; fadeVolume(0f, 1f, 450) }
+        // the new one fades in once it plays (not the old one still playing out while the new one loads)
+        if (player.isPlaying && fadeInNext && player.currentMediaItem?.mediaId == current?.id) { fadeInNext = false; fadeVolume(0f, 1f, 450) }
         // a song fades out in its last two seconds, so the next one (which fades in) follows without a cut
         if (isMusicMode && player.isPlaying && !fadeInNext) {
             val dur = player.duration; val left = dur - player.currentPosition
