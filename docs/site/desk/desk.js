@@ -60,13 +60,13 @@ function caps(){return'<span class="cap"><button data-do="wmin" aria-label="'+L(
 function open(id,arg,o){o=o||{};closeAll();if(GATE&&GATE(id,arg,o))return;var d=APP[id]||{};if(d.act){d.act(arg);return}
  var key=id+(d.many?':'+(arg||''):''),w=W.filter(function(x){return x.key===key})[0];
  if(w){if(arg!==undefined&&!d.many&&d.arg){w.arg=arg;draw(w)}if(w.min)restore(w);focus(w);return w}
- var a=area(),n=W.length,sz=d.size||[820,560];
+ var a=area(),n=W.length,sz=d.size||[820,560],big=a.w>1500&&a.h>850?Math.min(1.35,a.w/1500,a.h/850):1;sz=[Math.round(sz[0]*big),Math.round(sz[1]*big)];
  w={id:id,key:key,arg:arg,off:[],min:false,max:false,z:0};
  w.w=Math.min(sz[0],a.w-(phone()?22:40));w.h=Math.min(sz[1],phone()?Math.round(a.h*.8):a.h-(a.h<480?14:30));w.x=Math.round(Math.max(phone()?11:12,(a.w-w.w)/2+(n%6-2.500)*28));w.y=Math.round(Math.max(8,(a.h-w.h)/2.600+(n%6-2.500)*22));w.x=Math.max(6,Math.min(w.x,a.w-w.w-6));w.y=Math.max(6,Math.min(w.y,a.h-w.h-6));
  if(o.x!==undefined){w.x=o.x;w.y=o.y;w.w=o.w||w.w;w.h=o.h||w.h}
  var e=w.el=D.createElement('section');e.className='win open';e.tabIndex=-1;e.setAttribute('role','dialog');e.W=w;
  e.innerHTML='<header class="tb"></header><div class="bd"></div>'+['n','s','e','w','ne','nw','se','sw'].map(function(r){return'<i class="rz '+r+'" data-r="'+r+'"></i>'}).join('');
- W.push(w);draw(w);setBox(w);WINS.appendChild(e);if(o.max||d.max&&!phone()&&innerHeight>480)maxi(w,true,true);focus(w);setTimeout(function(){e.classList.remove('open')},220);snd('click');if(!d.quiet){recent(id,arg)}return w}
+ W.push(w);draw(w);setBox(w);WINS.appendChild(e);if(o.max||phone()&&!d.small&&o.max!==false&&o.x===undefined||d.max&&!phone()&&innerHeight>480)maxi(w,true,true);focus(w);setTimeout(function(){e.classList.remove('open')},220);snd('click');if(!d.quiet){recent(id,arg)}return w}
 function title(w){var d=APP[w.id]||{};return d.title?d.title(w.arg,w):name(w.id)}
 function head(w){var t=title(w),d=APP[w.id]||{};w.el.setAttribute('aria-label',t);$('.tb',w.el).innerHTML=ic(d.icon?d.icon(w.arg,w):w.id)+'<b>'+esc(t)+'</b>'+caps()}
 function draw(w){w.off.forEach(function(f){f()});w.off=[];head(w);var b=D.createElement('div');b.className='bd a-'+w.id;$('.bd',w.el).replaceWith(b);var d=APP[w.id];(d&&d.draw||INFOAPP)(b,w.arg,w)}
