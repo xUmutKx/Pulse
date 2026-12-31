@@ -9,6 +9,8 @@ var man=document.createElement('link');man.rel='manifest';man.href=dir+(tr?'app-
 var reg=function(){return navigator.serviceWorker.register(dir+'sw.js',{scope:dir})};
 window.PulseApp={alone:alone,have:false,open:open};
 navigator.serviceWorker.getRegistration(dir).then(function(r){if(r&&r.scope===dir&&r.active){PulseApp.have=true;r.update().catch(function(){});mark()}else if(alone)reg().catch(function(){})});
+/* a kept game that was changed on the site: the new files are fetched as it opens, and once they are in, the page is read again from them (else the old one stays until the next visit) */
+if(navigator.serviceWorker.controller){var again=0;navigator.serviceWorker.addEventListener('controllerchange',function(){if(again++)return;try{sessionStorage.setItem('pulse-app-new',id)}catch(e){}location.reload()})}
 addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e;mark()});addEventListener('appinstalled',function(){ask=null;reg().catch(function(){});if(W)state('home')});
 navigator.serviceWorker.addEventListener('message',function(e){var d=e.data;if(d&&d.app===id&&W&&W.bar){W.bar.style.width=d.done/d.of*100+'%';if(d.done>=d.of)setTimeout(function(){PulseApp.have=true;state(W.st==='home'?'home':'kept')},400)}});
 function mark(){if(PulseApp.draw)PulseApp.draw()}
