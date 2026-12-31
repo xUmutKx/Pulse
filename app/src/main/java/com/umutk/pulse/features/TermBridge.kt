@@ -164,6 +164,9 @@ internal object TermBridge {
                 val cmd = if (rest.isEmpty()) null else rest.joinToString(" ") { quote(it) }
                 out.raw(LinuxEnv.line(ctx, look, cmd, wd = cwd.takeIf { java.io.File(it).isDirectory }) + "\n"); return 0
             }
+            // distro: Linux systems brought in from an archive, a folder or Termux (Distros); distro-line is what 'distro login' evaluates
+            "distro", "proot-distro" -> return Distros.command(ctx, rest, cwd, out)
+            "distro-line" -> return Distros.lineCommand(ctx, rest, look, cwd, out)
             // bgrun: a command that goes on in the background, without a tab (TermJobs)
             "bgrun" -> return TermJobs.command(ctx, rest, cwd, out)
             // the line that opens Termux's own bash through root, run by the shell function 'termux'

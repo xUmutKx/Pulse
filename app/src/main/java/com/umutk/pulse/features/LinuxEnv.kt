@@ -180,6 +180,8 @@ internal object LinuxEnv {
             |bgrun() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" bgrun --from-linux "${'$'}@"; }
             |# npm with Pulse's one fix (Claude Code's program for Linux on glibc): ${'$'}PREFIX/libexec/pulse-npm
             |[ -x "${'$'}PREFIX/libexec/pulse-npm" ] && npm() { "${'$'}PREFIX/libexec/pulse-npm" "${'$'}@"; }
+            |# distro: Linux systems brought in (an archive, a folder, Termux's proot-distro); their shell opens from the phone shell tab
+            |distro() { "${'$'}PULSE_CMD" "${'$'}PULSE_LOOK" distro "${'$'}@"; }
             |# node-setup: Node.js for Linux (nodejs.org's build on Termux's glibc), for npm packages with native parts (dsh, Claude Code …)
             |node-setup() { "${'$'}PREFIX/libexec/pulse-node" "${'$'}@" || return; case ":${'$'}PATH:" in *":${'$'}PREFIX/opt/node/bin:"*) ;; *) export PATH="${'$'}PREFIX/opt/node/bin:${'$'}PREFIX/opt/npm/bin:${'$'}PATH" NPM_CONFIG_PREFIX="${'$'}PREFIX/opt/npm" ;; esac; hash -r; }
             |# the phone's own su, logcat, pm ... can't be seen or run from in here (the package's su and logcat only look for them): Pulse runs them, through root or Shizuku

@@ -241,7 +241,7 @@ internal object TermPkg {
         File(TermSessionHome.home(c), ".pkg_env.sh").writeText(sb.toString())
     }
 
-    const val ENV_MARK = "# pulse-linux-v3"
+    const val ENV_MARK = "# pulse-linux-v4"
     /** The commands that are the Linux environment's whenever it has Node.js. */
     private val LX_FRONT = setOf("node", "npm", "npx", "corepack")
 
@@ -256,6 +256,8 @@ internal object TermPkg {
             |$ENV_MARK
             |if [ -n "§PULSE_CMD" ]; then
             |  linux() { _l=§("§PULSE_CMD" "§PULSE_LOOK" linux-line "§@") || return §?; ( eval "§_l" ); }
+            |  distro() { case "§1" in login|run|shell) shift; _l=§("§PULSE_CMD" "§PULSE_LOOK" distro-line "§@") || return §?; ( eval "§_l" ) ;; *) "§PULSE_CMD" "§PULSE_LOOK" distro "§@" ;; esac; }
+            |  alias proot-distro=distro
             |  node-setup() { linux ${LinuxEnv.T_PREFIX}/libexec/pulse-node "§@"; _r=§?; [ -f "§HOME/.pkg_env.sh" ] && . "§HOME/.pkg_env.sh"; return §_r; }
             |  if [ -e '$lxp/bin/node' ] || [ -e '$lxp/opt/node/bin/node' ]; then
             |    _lxbins() {
