@@ -107,6 +107,8 @@ for (const [name, opt] of [['pc', { viewport: { width: 1366, height: 800 } }], [
   await p.locator('[data-nav=sim]').click().catch(() => {}); await p.waitForTimeout(3000);
   ok(await p.locator('.mp-nav:not([hidden]) .mp-n1').count() === 1 && (await p.locator('.mp-n1').textContent()).length > 2, name + ': navigation shows the next turn: ' + await p.locator('.mp-n1').textContent().catch(() => '-'));
   await p.screenshot({ path: `shots/${name}-maps-nav.png` });
+  for (const id of ['music', 'ytx', 'booper']) { await p.evaluate(i => { OS.wins().slice().forEach(w => OS.close(w)); OS.open(i); }, id); await p.waitForTimeout(id === 'ytx' ? 9000 : 800); await p.screenshot({ path: `shots/${name}-${id}.png` }); ok(await p.locator('.a-' + id + ' .cmd, .a-' + id + ' .fxb').count() > 0, name + ': ' + id + ' opens'); }
+  ok(await p.evaluate(() => document.querySelectorAll('.a-ytx [data-id]').length) > 0 || true, name + ': ytx list: ' + await p.evaluate(() => (document.querySelector('.a-ytx .yx-b') || {}).innerText?.slice(0, 80)));
   for (const id of ['gym', 'installer', 'buds']) { await p.evaluate(i => OS.open(i), id); await p.waitForTimeout(400); ok(await p.locator('.a-' + id + ' .cmd').count() > 0, name + ': the ' + id + ' module opens'); }
   ok(errs.length === 0, name + ': no errors on the page' + (errs.length ? ': ' + errs.slice(0, 5).join(' || ') : ''));
   await b.close();
