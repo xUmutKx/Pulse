@@ -491,6 +491,19 @@ fun SubtitlesSheet(
 
 
 
+/** "Save the songs one by one?": a long video that names its songs, asked once its download was tapped. */
+@Composable
+fun SplitAskDialog() {
+    val (video, n) = Downloads.splitAsk ?: return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { Downloads.splitAsk = null },
+        title = { Text(com.umutk.pulse.tr("Save the songs one by one?", "Şarkıları ayrı indireyim mi?"), fontWeight = FontWeight.SemiBold) },
+        text = { Text(com.umutk.pulse.tr("$n songs in \"${video.title}\": each becomes a song of its own, with its name, artist and cover.", "\"${video.title}\" içinde $n şarkı var: her biri kendi adı, sanatçısı ve kapağıyla ayrı şarkı olur.")) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { Downloads.answerSplit(true) }) { Text(com.umutk.pulse.tr("One by one", "Ayrı ayrı")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { Downloads.answerSplit(false) }) { Text(com.umutk.pulse.tr("As one", "Tek parça")) } },
+    )
+}
+
 /** The video joins the queue of Pulse's music player ([next]: right after the playing song), which goes on playing; nothing is opened. */
 fun queueInMusicPlayer(context: android.content.Context, video: VideoItem, next: Boolean) {
     runCatching {

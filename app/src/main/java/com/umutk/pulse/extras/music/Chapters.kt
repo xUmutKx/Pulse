@@ -136,14 +136,18 @@ object Chapters {
     fun find(c: Context, path: String, /** Asks the comments and the picture of an online video too. */ wide: Boolean = false): List<Chapter> = runCatching {
         if (isChapter(path)) return@runCatching emptyList<Chapter>()
         val online = OnlineMusic.ofUrl(path)
-        if (online != null) {
-            val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(online.second)
-            val own = info.streamSegments.orEmpty().map { chapter(it.startTimeSeconds * 1000L, it.title.orEmpty()) }.filter { it.title.isNotBlank() }
-            if (own.size >= 3) return@runCatching own
-            // the description is HTML: its line breaks become real ones before the tags go
-            val told = fromText(androidx.core.text.HtmlCompat.fromHtml(info.description?.content.orEmpty().replace("\n", "<br>"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString())
-            if (told.isNotEmpty() || !wide) told else shown(c, online.second, info.duration * 1000L)
-        } else if (path.startsWith("/")) fromFile(path) else emptyList()
+        if (online != null) ofVideo(c, online.second, wide)
+        else if (path.startsWith("/")) fromFile(path) else emptyList()
+    }.getOrDefault(emptyList())
+
+    /** The songs inside YouTube video [id]: its chapters, the list in its description, or ([wide]) the one in its comments or its picture. Blocking. */
+    fun ofVideo(c: Context, id: String, wide: Boolean = false): List<Chapter> = runCatching {
+        val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id)
+        val own = info.streamSegments.orEmpty().map { chapter(it.startTimeSeconds * 1000L, it.title.orEmpty()) }.filter { it.title.isNotBlank() }
+        if (own.size >= 3) return@runCatching own
+        // the description is HTML: its line breaks become real ones before the tags go
+        val told = fromText(androidx.core.text.HtmlCompat.fromHtml(info.description?.content.orEmpty().replace("\n", "<br>"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString())
+        if (told.isNotEmpty() || !wide) told else shown(c, id, info.duration * 1000L)
     }.getOrDefault(emptyList())
 
     /** The list somebody wrote under the video, or the one that stands in its picture. */

@@ -1348,6 +1348,7 @@ fun YtxTubeApp() {
         optionsFor?.let { video -> VideoOptionsSheet(video, player, onDismiss = { optionsFor = null }) }
 
         if (!showPlayer) {
+            SplitAskDialog()
             QueueMessage(player, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = navTop + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 24.dp))
         }
 

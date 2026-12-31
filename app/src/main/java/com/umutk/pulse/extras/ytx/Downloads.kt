@@ -168,6 +168,7 @@ object Downloads {
         if (initialized) return
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         loadClips()
+        runCatching { JSONArray(prefs.getString(SPLITS_KEY, "[]")).let { a -> for (i in 0 until a.length()) splits += a.getString(i) } }
         val customPath = prefs.getString(KEY_CUSTOM_DIR, null)
         val targetDir = if (!customPath.isNullOrBlank()) {
             File(customPath)
@@ -215,17 +216,23 @@ object Downloads {
 
     /** Puts a finished song into the media library with its real title and artist (the file name carries the video id, which the library would show). */
     private fun publishSong(task: DownloadTask) {
-        val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
+        runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
         // the file itself carries the title, the singer, the album and the cover (every music player reads them)
         val artist = task.channel.removeSuffix(" - Topic").trim()
         Mp4Tags.write(task.file, task.title, artist, "YTXTube", Mp4Tags.squareCover(task.videoId))
-        android.media.MediaScannerConnection.scanFile(ctx, arrayOf(task.file.absolutePath), arrayOf("audio/mp4")) { _, uri ->
+        publishFile(task.file, task.title, artist, "YTXTube")
+    }
+
+    /** [file] into the media library as music, with its title, artist and album. */
+    private fun publishFile(file: File, title: String, artist: String, album: String) {
+        val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return
+        android.media.MediaScannerConnection.scanFile(ctx, arrayOf(file.absolutePath), arrayOf("audio/mp4")) { _, uri ->
             if (uri == null) return@scanFile
             runCatching {
                 val v = android.content.ContentValues().apply {
-                    put(android.provider.MediaStore.Audio.Media.TITLE, task.title)
-                    if (task.channel.isNotBlank()) put(android.provider.MediaStore.Audio.Media.ARTIST, task.channel.removeSuffix(" - Topic"))
-                    put(android.provider.MediaStore.Audio.Media.ALBUM, "YTXTube")
+                    put(android.provider.MediaStore.Audio.Media.TITLE, title)
+                    if (artist.isNotBlank()) put(android.provider.MediaStore.Audio.Media.ARTIST, artist)
+                    put(android.provider.MediaStore.Audio.Media.ALBUM, album)
                     put(android.provider.MediaStore.Audio.Media.IS_MUSIC, 1)
                 }
                 ctx.contentResolver.update(uri, v, null, null)
@@ -336,7 +343,65 @@ object Downloads {
     val musicDownloads: List<DownloadTask>
         get() = tasks.filter { (it.height == 0 || it.fileName.endsWith(".m4a")) && it.status == DownloadStatus.Complete }
 
-    fun enqueueMusic(video: VideoItem): Boolean = enqueueAudio(video)
+    /**
+     * A song download from YTXTube's own pages: a long video that names its songs (chapters, its description, its comments) asks first whether they are
+     * saved one by one ([splitAsk], answered by [answerSplit]); anything else is queued at once. [ask] false: queued at once (the music player's wish).
+     */
+    fun enqueueMusic(video: VideoItem, ask: Boolean = true): Boolean {
+        if (!ask || !owner || video.durationSec in 1L until 480L) return enqueueAudio(video)
+        val key = "${video.id}@0"
+        if (tasks.any { it.key == key && it.active }) return false
+        scope.launch {
+            val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull()
+            val n = ctx?.let { runCatching { com.umutk.pulse.extras.music.Chapters.ofVideo(it, video.id, wide = true).size }.getOrDefault(0) } ?: 0
+            if (n >= 2) splitAsk = video to n else enqueueAudio(video)
+        }
+        return true
+    }
+
+    /** A long video found to hold [Int] songs, waiting for the question "save the songs one by one?". */
+    var splitAsk by mutableStateOf<Pair<VideoItem, Int>?>(null)
+
+    /** The answer to [splitAsk]: [apart] saves each song as a file of its own (name, artist, cover), else the whole video as one. */
+    fun answerSplit(apart: Boolean) {
+        val (video, _) = splitAsk ?: return
+        splitAsk = null
+        if (apart) { splits += "${video.id}@0"; saveSplits() }
+        enqueueAudio(video)
+    }
+
+    /** Song downloads to be cut into their songs when done (task keys). */
+    private val splits = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private const val SPLITS_KEY = "ytx_splits"
+    private fun saveSplits() { runCatching { prefs.edit().putString(SPLITS_KEY, JSONArray(splits.toList()).toString()).apply() } }
+
+    /** The finished song [task] cut into the songs its video names, each a tagged file of its own in the music folder; the whole one goes. */
+    private fun splitSong(task: DownloadTask): Boolean {
+        val ctx = runCatching { YTXTubeApplication.appContext }.getOrNull() ?: return false
+        val found = com.umutk.pulse.extras.music.Chapters.ofVideo(ctx, task.videoId, wide = true)
+        if (found.size < 2) return false
+        val artist = task.channel.removeSuffix(" - Topic").trim()
+        val whole = runCatching { Mp4Tags.squareCover(task.videoId) }.getOrNull()
+        val made = ArrayList<java.io.File>()
+        found.forEachIndexed { i, ch ->
+            val end = found.getOrNull(i + 1)?.startMs ?: -1L
+            val name = ch.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(80).ifBlank { "Song ${i + 1}" }
+            val out = fileFor("$name [${task.videoId}-${i + 1}].m4a")
+            runCatching { cut(task.file, out, ch.startMs, end, "mp4") }.onFailure { out.delete(); return@forEachIndexed }
+            val who = ch.artist ?: artist
+            // the song's own record cover where one is found by its name, the video's picture otherwise
+            val cover = runCatching { com.umutk.pulse.extras.music.poweramp.PowerampCovers.search("$who ${ch.title}", "song").firstOrNull()?.let { com.umutk.pulse.extras.music.poweramp.PowerampCovers.fetch(it.big) } }.getOrNull()?.takeIf { it.size > 2000 } ?: whole
+            Mp4Tags.write(out, ch.title, who, task.title, cover)
+            publishFile(out, ch.title, who, task.title)
+            made += out
+        }
+        if (made.size < 2) { made.forEach { it.delete() }; return false }
+        task.file.delete()
+        tasks.remove(task)
+        persist()
+        return true
+    }
+
 
     fun enqueueAudio(video: VideoItem): Boolean {
         if (!initialized) runCatching { YTXTubeApplication.appContext }.getOrNull()?.let { init(it) }
@@ -407,6 +472,15 @@ object Downloads {
     /** Cuts [file] to the clip range with MediaExtractor + MediaMuxer (no re-encode, starts at a key frame). */
     private fun trimTo(file: File, startMs: Long, endMs: Long, container: String) {
         val tmp = File(file.parentFile, file.name + ".clip")
+        cut(file, tmp, startMs, endMs, container)
+        if (tmp.length() > 0L) {
+            file.delete()
+            if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+        } else tmp.delete()
+    }
+
+    /** [startMs, endMs) of [file] written to [tmp] ([endMs] <= 0: to the end), with MediaExtractor + MediaMuxer (no re-encode, from a key frame). */
+    private fun cut(file: File, tmp: File, startMs: Long, endMs: Long, container: String) {
         tmp.delete()
         val ex = MediaExtractor()
         var muxer: MediaMuxer? = null
@@ -456,10 +530,6 @@ object Downloads {
             runCatching { muxer?.release() }
             ex.release()
         }
-        if (tmp.length() > 0L) {
-            file.delete()
-            if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
-        } else tmp.delete()
     }
 
     private fun finishClip(task: DownloadTask) {
@@ -710,6 +780,12 @@ object Downloads {
             task.total = target.length()
             task.downloaded = task.total
             finishClip(task)
+            // asked to be saved as its songs: cut into them (each tagged on its own); the whole one when that cannot be done
+            if (splits.remove(task.key)) {
+                saveSplits()
+                task.status = DownloadStatus.Processing
+                if (runCatching { splitSong(task) }.getOrDefault(false)) return
+            }
             task.status = DownloadStatus.Complete
             publishSong(task)
             return

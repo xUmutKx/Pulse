@@ -15,7 +15,7 @@ class YtxDownloadReceiver : BroadcastReceiver() {
         Downloads.init(c.applicationContext)
         val v = VideoItem(id = id, title = i.getStringExtra("title").orEmpty(), channel = i.getStringExtra("artist").orEmpty(), channelUrl = null,
             thumbnail = i.getStringExtra("thumb"), avatar = null, durationSec = i.getLongExtra("dur", 0L), views = -1, uploaded = null)
-        Downloads.enqueueMusic(v)
+        Downloads.enqueueMusic(v, ask = false)
     }
 
     companion object {
