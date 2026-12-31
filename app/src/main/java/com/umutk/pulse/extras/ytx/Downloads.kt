@@ -388,7 +388,8 @@ object Downloads {
             val name = ch.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(80).ifBlank { "Song ${i + 1}" }
             val out = fileFor("$name [${task.videoId}-${i + 1}].m4a")
             runCatching { cut(task.file, out, ch.startMs, end, "mp4") }.onFailure { out.delete(); return@forEachIndexed }
-            val who = ch.artist ?: artist
+            // the artist the video names ("Manifest - Tüm Şarkılar"), not the channel that uploaded it
+            val who = ch.artist ?: com.umutk.pulse.extras.music.collectionArtist(task.title) ?: artist
             // the song's own record cover where one is found by its name, the video's picture otherwise
             val cover = runCatching { com.umutk.pulse.extras.music.poweramp.PowerampCovers.search("$who ${ch.title}", "song").firstOrNull()?.let { com.umutk.pulse.extras.music.poweramp.PowerampCovers.fetch(it.big) } }.getOrNull()?.takeIf { it.size > 2000 } ?: whole
             Mp4Tags.write(out, ch.title, who, task.title, cover)

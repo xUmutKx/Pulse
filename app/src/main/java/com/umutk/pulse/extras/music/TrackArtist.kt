@@ -54,6 +54,26 @@ fun splitArtistTitle(name: String): Pair<String, String>? {
     return a to t
 }
 
+/** Words of a video that holds many songs of one artist: "Tüm Şarkıları", "Full Album", "Greatest Hits" and what follows them. */
+private val COLLECTION = Regex("(?iu)\\s*[-–|:•]?\\s*(t[üu]m [şs]ark[ıi]lar[ıi]?|b[üu]t[üu]n [şs]ark[ıi]lar[ıi]?|en (iyi|g[üu]zel|sevilen|pop[üu]ler) [şs]ark[ıi]lar[ıi]?|se[çc]me [şs]ark[ıi]lar|[şs]ark[ıi]lar[ıi]|full alb[üu]m|tam alb[üu]m|alb[üu]m[üu]?|full album|album|all songs|greatest hits|best songs|playlist|kar[ıi][şs][ıi]k|non ?stop|mix)\\b.*$")
+
+/**
+ * The artist of a long video of many songs, from its own name: "Manifest - Tüm Şarkılar" and "MANIFEST Tüm Şarkıları (2024)" are Manifest's,
+ * whoever uploaded it. Null when the name does not say.
+ */
+fun collectionArtist(videoTitle: String?): String? {
+    if (videoTitle.isNullOrBlank()) return null
+    val clean = stripVideoWords(videoTitle).replace(BRACKETS, " ").replace(Regex("\\s{2,}"), " ").trim()
+    // "Artist - Album", "Artist – Album", "Artist | Album"
+    for (sep in listOf(" - ", " – ", " | ", " • ")) {
+        val i = clean.indexOf(sep)
+        if (i > 0) { val a = clean.substring(0, i).trim(); if (a.length in 1..50 && !COLLECTION.matches(a)) return a }
+    }
+    // "Artist Tüm Şarkılar"
+    val m = COLLECTION.find(clean) ?: return null
+    return clean.substring(0, m.range.first).trim().trim('-', '–', '|', ':', ' ').takeIf { it.length in 1..50 }
+}
+
 /** The artist named in front of the title ("Midlake - Small Mountain" -> Midlake), when the tag's artist is not part of the name (an uploader's channel name). */
 fun Track.titleArtist(): String? {
     val raw = stripVideoWords(title ?: path.substringAfterLast('/').substringBeforeLast('.'))

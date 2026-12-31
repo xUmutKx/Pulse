@@ -79,7 +79,8 @@ fun trackArt(ctx: Context, track: Track): ImageBitmap? {
 }
 
 /** Where the own cover of a cut song is kept: not under its stream address, which the online search leaves alone. */
-private fun partKey(path: String) = "part:" + path.substringAfter("://")
+// "part2": the covers looked for before the artist of a long video was its own (not the uploader's) are looked for again
+private fun partKey(path: String) = "part2:" + path.substringAfter("://")
 
 /** The own cover of a cut song: the saved one, or ([online]) the song looked up by its title and artist; null when it has none of its own. */
 private fun partArt(ctx: Context, track: Track, online: Boolean): ImageBitmap? {

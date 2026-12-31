@@ -165,12 +165,14 @@ object Chapters {
     /** The songs of [chapters] as queue entries of [whole] (its length [durationMs]). */
     fun tracks(whole: Track, chapters: List<Chapter>, durationMs: Long): List<Track> {
         val album = whole.title ?: whole.path.substringAfterLast('/').substringBeforeLast('.')
+        // the artist the video names ("Manifest - Tüm Şarkılar"), not the channel that uploaded it
+        val owner = collectionArtist(album)
         val list = chapters.filter { it.startMs < durationMs - 2000L }
         return list.mapIndexed { i, ch ->
             val start = if (i == 0 && ch.startMs < 5000L) 0L else ch.startMs
             val end = list.getOrNull(i + 1)?.startMs ?: 0L
             whole.copy(
-                path = path(whole.path, start, end), title = ch.title, artist = ch.artist ?: whole.artist, album = album,
+                path = path(whole.path, start, end), title = ch.title, artist = ch.artist ?: owner ?: whole.artist, album = album, albumArtist = owner ?: whole.albumArtist,
                 durationSec = (((if (end > 0) end else durationMs) - start) / 1000).toInt(), trackNo = i + 1,
             )
         }
