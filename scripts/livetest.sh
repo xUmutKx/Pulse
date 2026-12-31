@@ -21,5 +21,6 @@ for f in out/$V-*.txt; do echo "===== $f"; grep -E "AndroidRuntime|FATAL|Caused 
 # the verdict: Pulse stands on the new code, with no crash of its own
 if grep -q "Process: $P" out/$V-patched.txt; then echo "::error::$V: Pulse crashed on the small update"; exit 1; fi
 if [ -z "$PID" ]; then echo "::error::$V: Pulse is not running on the small update"; exit 1; fi
-if [ "$(tr -dc 0-9 < out/$V-uses.txt)" = "0" ] || [ ! -s out/$V-uses.txt ]; then echo "::error::$V: Pulse runs, but not on the small update"; exit 1; fi
+# a dex that is stored compressed in the zip is taken out of it by Android ("Falling back to extracting file"), so the zip itself is not in the maps then: the log line shows it was read
+if { [ "$(tr -dc 0-9 < out/$V-uses.txt)" = "0" ] || [ ! -s out/$V-uses.txt ]; } && ! grep -q "live/p$N.zip!classes" out/$V-patched.txt; then echo "::error::$V: Pulse runs, but not on the small update"; exit 1; fi
 echo "$V: Pulse started on small update $N"
