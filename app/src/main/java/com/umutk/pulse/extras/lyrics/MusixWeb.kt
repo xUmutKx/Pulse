@@ -32,7 +32,12 @@ if(document.readyState!=='complete')return '';
 var l=[],s=document.querySelectorAll('a[href*="/lyrics/"]');for(var k=0;k<s.length&&k<300;k++){var h=s[k].getAttribute('href')||'';if(h.indexOf('/translation')<0)l.push(h)}
 return JSON.stringify({l:l})}catch(e){return '{"none":1}'}})()"""
 
-    fun on(c: Context) = Lyrics.livePrefs(c).getBoolean("musixmatch", true)
+    // on for everyone once again (an "off" saved before this build is dropped once); a later switch off stays
+    fun on(c: Context): Boolean {
+        val p = Lyrics.livePrefs(c)
+        if (!p.getBoolean("musixmatch_on_v2", false)) p.edit().putBoolean("musixmatch_on_v2", true).putBoolean("musixmatch", true).apply()
+        return p.getBoolean("musixmatch", true)
+    }
     fun setOn(c: Context, v: Boolean) = Lyrics.livePrefs(c).edit().putBoolean("musixmatch", v).apply()
 
     /** A name as it stands in an address of the site: words joined by a dash, its letters kept. */

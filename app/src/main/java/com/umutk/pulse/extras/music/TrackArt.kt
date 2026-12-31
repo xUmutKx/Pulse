@@ -64,6 +64,8 @@ private object ArtCache {
 /** Embedded cover of [track] (cached, at most about 512 px), or null. Reads the file: call from a composable's remember, not per frame. */
 fun trackArt(ctx: Context, track: Track): ImageBitmap? {
     CoverLedger.init(ctx)
+    // a song cut out of a long video or file has its own cover where one is found by its title and artist (a mix of many artists shows each one's record)
+    if (Chapters.isChapter(track.path)) partArt(ctx, track, online = true)?.let { return it }
     val key = Chapters.real(track.path)
     ArtCache.map.get(key)?.let { return it }
     if (synchronized(ArtCache.none) { key in ArtCache.none }) return null
@@ -73,6 +75,19 @@ fun trackArt(ctx: Context, track: Track): ImageBitmap? {
     val bmp = found ?: if (Looper.myLooper() != Looper.getMainLooper() && MusicSettings.autoCovers(ctx)) runCatching { CoverArt.make(track, 512, pick = CoverArt.Pick(people = MusicSettings.coverPeople(ctx))).asImageBitmap() }.getOrNull() else null
     // a skipped lookup on the main thread is not remembered as "no cover"
     if (bmp != null) ArtCache.map.put(key, bmp) else if (Looper.myLooper() != Looper.getMainLooper()) synchronized(ArtCache.none) { ArtCache.none += key }
+    return bmp
+}
+
+/** Where the own cover of a cut song is kept: not under its stream address, which the online search leaves alone. */
+private fun partKey(path: String) = "part:" + path.substringAfter("://")
+
+/** The own cover of a cut song: the saved one, or ([online]) the song looked up by its title and artist; null when it has none of its own. */
+private fun partArt(ctx: Context, track: Track, online: Boolean): ImageBitmap? {
+    val key = partKey(track.path)
+    ArtCache.map.get(key)?.let { return it }
+    val bmp = PowerampCovers.savedSmall(ctx, key)
+        ?: if (online && Looper.myLooper() != Looper.getMainLooper()) CoverFetch.find(ctx, track.copy(path = key, album = null)) else null
+    if (bmp != null) ArtCache.map.put(key, bmp)
     return bmp
 }
 
@@ -111,6 +126,11 @@ internal fun embeddedArt(ctx: Context, key: String): ImageBitmap? {
 
 /** Cover of [track] without the online lookup: the cache, a cover the user picked, or the embedded picture. Quick, so a new track shows its cover at once. */
 fun trackArtLocal(ctx: Context, track: Track): ImageBitmap? {
+    if (Chapters.isChapter(track.path)) {
+        partArt(ctx, track, online = false)?.let { return it }
+        // not looked up yet: the online step goes first, the whole one's cover comes after it found nothing
+        if (MusicSettings.onlineCovers(ctx) && PowerampCovers.missTime(ctx, partKey(track.path)) == 0L) return null
+    }
     val key = Chapters.real(track.path)
     ArtCache.map.get(key)?.let { return it }
     val bmp = PowerampCovers.savedSmall(ctx, key) ?: embeddedArt(ctx, key)

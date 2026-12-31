@@ -353,10 +353,10 @@ class MusicPlayerEngine private constructor(context: Context) {
 
     /** Splits [track] (in the queue, or not yet) into the songs its chapters, CUE sheet or time list name; [done] gets their number (0: none).
      *  [deep]: with no such list anywhere the sound itself is listened to and cut ([SongCutter]; that takes a while). */
-    fun splitIntoSongs(track: Track, deep: Boolean = false, done: (Int) -> Unit = {}) {
+    fun splitIntoSongs(track: Track, deep: Boolean = false, /** The comments and the picture of an online video are read too (no listening to the sound). */ wide: Boolean = false, done: (Int) -> Unit = {}) {
         val path = track.path; val key = SongCutter.key(path)
         val work = Runnable {
-            var found = SongCutter.kept(app, key).ifEmpty { Chapters.find(app, path, deep) }
+            var found = SongCutter.kept(app, key).ifEmpty { Chapters.find(app, path, deep || wide) }
             if (found.size < 2 && deep) found = runCatching { SongCutter.cut(app, path) }.getOrDefault(emptyList())
             if (found.size >= 2) SongCutter.keep(app, key, found)
             main2.post { done(putSongs(track, found, !deep)) }
@@ -396,8 +396,10 @@ class MusicPlayerEngine private constructor(context: Context) {
         lookedAt = item.mediaId
         val t = item.toTrack(); val key = SongCutter.key(t.path); val long = player.duration > 15 * 60_000L
         fun ask() { if (!SongCutter.refused(app, key)) SongMenus.open(t, "split") }
-        // what was cut once is cut again at once; an online one is asked about, a file of the phone only when it names no songs itself
-        when { SongCutter.kept(app, key).size >= 2 || OnlineMusic.ofUrl(t.path) == null -> splitIntoSongs(t) { n -> if (n == 0 && long) ask() }; else -> ask() }
+        // no question: a long one is cut into the songs its chapters, description or comments name, and each plays as a song of its own;
+        // a file of the phone that names none is asked about (it would have to be listened to), an online one that names none plays whole
+        if (SongCutter.refused(app, key)) return
+        when { SongCutter.kept(app, key).size >= 2 || OnlineMusic.ofUrl(t.path) == null -> splitIntoSongs(t) { n -> if (n == 0 && long) ask() }; else -> splitIntoSongs(t, wide = true) }
     }
 
     private fun startTicker() { if (!tickOn) { tickOn = true; main2.post(ticker) } }

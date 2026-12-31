@@ -10,6 +10,10 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SkipNext
 import android.widget.Toast
@@ -1021,12 +1025,82 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     onMove: (Int, Int) -> Unit = { _, _ -> },
 ) {
+    val ctx = LocalContext.current
     var from by remember { mutableIntStateOf(-1) }
     var off by remember { mutableFloatStateOf(0f) }
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     val count by rememberUpdatedState(tracks.size)
     val move by rememberUpdatedState(onMove)
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+    // picked songs: a held row starts the picking, and the finger slid on from there picks every row it passes
+    var picked by remember { mutableStateOf(emptySet<Int>()) }
+    LaunchedEffect(tracks.size) { picked = picked.filterTo(HashSet()) { it < tracks.size } }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val edgePx = with(LocalDensity.current) { 72.dp.toPx() }
+    val handlePx = with(LocalDensity.current) { 100.dp.toPx() }
+    // while the finger is held near the top or the bottom the list moves under it and the rows it comes to are picked too
+    var edge by remember { mutableFloatStateOf(0f) }
+    var fingerY by remember { mutableFloatStateOf(-1f) }
+    var anchor by remember { mutableIntStateOf(-1) }
+    var base by remember { mutableStateOf(emptySet<Int>()) }
+    fun rowAt(y: Float): Int? = list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.index
+    fun spread() {
+        val now = rowAt(fingerY) ?: return
+        if (anchor < 0) return
+        picked = base + (if (now >= anchor) anchor..now else now..anchor)
+    }
+    LaunchedEffect(edge) {
+        while (edge != 0f) { list.scrollBy(edge); spread(); delay(16) }
+    }
+    Column(modifier.fillMaxSize()) {
+        if (picked.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { picked = emptySet() }) { Icon(Icons.Rounded.Close, tr("Done", "Bitti"), tint = style.onBackdrop) }
+                Text("${picked.size}", color = style.onBackdrop, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { picked = if (picked.size == tracks.size) emptySet() else tracks.indices.toSet() }) { Icon(Icons.Rounded.SelectAll, tr("All", "Tümü"), tint = style.onBackdrop) }
+                // the online songs among them go to YTXTube's downloads (a long video cut into songs is saved once)
+                IconButton(onClick = {
+                    val ids = picked.sorted().mapNotNull { tracks.getOrNull(it) }.mapNotNull { t -> com.umutk.pulse.extras.music.OnlineMusic.ofUrl(t.path)?.let { (h, id) -> Triple(t, h, id) } }.distinctBy { it.third }
+                    ids.forEach { (t, h, id) -> runCatching { com.umutk.pulse.extras.ytx.YtxDownloadReceiver.send(ctx, id, h.title, h.artist, h.thumb, t.durationSec.coerceAtLeast(0).toLong()) } }
+                    android.widget.Toast.makeText(ctx, if (ids.isEmpty()) tr("No online song among them", "Aralarında çevrimiçi şarkı yok") else tr("${ids.size} added to downloads", "${ids.size} şarkı indirmelere eklendi"), android.widget.Toast.LENGTH_SHORT).show()
+                    if (ids.isNotEmpty()) picked = emptySet()
+                }) { Icon(Icons.Rounded.Download, tr("Download", "İndir"), tint = style.onBackdrop) }
+                IconButton(onClick = { picked.sortedDescending().forEach { if (it != currentIndex) onRemove(it) }; picked = emptySet() }) { Icon(Icons.Rounded.Delete, tr("Remove", "Kaldır"), tint = style.onBackdrop) }
+            }
+        }
+    LazyColumn(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                // the reorder handle and the remove button keep their own touch
+                if (down.position.x > size.width - handlePx) return@awaitEachGesture
+                val slop = viewConfiguration.touchSlop
+                val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    var gone = false
+                    while (!gone) {
+                        val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (c == null || !c.pressed || (c.position - down.position).getDistance() > slop) gone = true
+                    }
+                    true
+                }
+                if (early != null) return@awaitEachGesture
+                val at = rowAt(down.position.y) ?: return@awaitEachGesture
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                base = picked; anchor = at; fingerY = down.position.y
+                picked = base + at
+                while (true) {
+                    val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                    c.consume()
+                    if (!c.pressed) break
+                    fingerY = c.position.y
+                    edge = when { fingerY < edgePx -> -18f; fingerY > size.height - edgePx -> 18f; else -> 0f }
+                    spread()
+                }
+                edge = 0f; anchor = -1; fingerY = -1f
+            }
+        },
+        state = list, contentPadding = PaddingValues(bottom = 8.dp),
+    ) {
         itemsIndexed(tracks) { i, t ->
             val dragging = i == from
             val idx by rememberUpdatedState(i)
@@ -1035,7 +1109,7 @@ fun QueueScreen(
                     .graphicsLayer { translationY = if (dragging) off else 0f }
                     .background(if (dragging) style.chip else Color.Transparent),
             ) {
-                TrackRow(t, i == currentIndex, style, onClick = { onPlay(i) }) {
+                TrackRow(t, i == currentIndex, style, checked = i in picked, onClick = { if (picked.isNotEmpty()) picked = if (i in picked) picked - i else picked + i else onPlay(i) }) {
                     IconButton(onClick = { onRemove(i) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.Close, tr("Remove", "Kaldır"), tint = style.textDim)
                     }
@@ -1056,6 +1130,7 @@ fun QueueScreen(
                 }
             }
         }
+    }
     }
 }
 
