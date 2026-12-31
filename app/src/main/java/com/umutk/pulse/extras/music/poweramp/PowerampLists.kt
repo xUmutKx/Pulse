@@ -350,7 +350,7 @@ fun LibraryScreen(
                     Box {
                         CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null) { node = p.first }
                         // hold YouTube Music: its look (the Spotify UI) is a switch right here
-                        if (yt) androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Color.Black)) {
+                        if (yt) androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(com.umutk.pulse.extras.music.menuBg())) {
                             androidx.compose.material3.DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = Color(0xFF1DB954)) },
                                 text = { Text((if (spoti) "✓  " else "    ") + "Spotify UI", color = Color.White) },
@@ -977,7 +977,8 @@ private fun OnlineHitSheet(h: com.umutk.pulse.extras.music.OnlineMusic.Hit, onDi
     val app = ctx.applicationContext
     fun said(ok: Boolean, yes: String) = Toast.makeText(app, if (ok) yes else tr("Could not open the song", "Şarkı açılamadı"), Toast.LENGTH_SHORT).show()
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF222222)).padding(16.dp)) {
+        com.umutk.pulse.extras.music.BlurWindow()
+        Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(com.umutk.pulse.extras.music.menuBg(Color(0xFF222222))).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF333333))) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {

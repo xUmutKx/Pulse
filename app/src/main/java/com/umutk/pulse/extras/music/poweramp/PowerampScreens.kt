@@ -807,11 +807,11 @@ private fun LiveBarsBtn(playing: Boolean, label: String, style: PowerampStyle, w
         contentAlignment = Alignment.Center,
     ) {
         // hold: the equalizer and the visualisations to pick from; a pick opens the visualisation full screen and is remembered
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(label, color = Color.Unspecified) }, onClick = { menu = false; onClick() })
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(com.umutk.pulse.extras.music.menuBg())) {
+            DropdownMenuItem(text = { Text(label, color = Color.White) }, onClick = { menu = false; onClick() })
             VIS_MODES.forEachIndexed { i, (e1, t1) ->
                 DropdownMenuItem(
-                    text = { Text(tr(e1, t1), color = if (i == visMode) style.accent else Color.Unspecified) },
+                    text = { Text(tr(e1, t1), color = if (i == visMode) style.accent else Color.White) },
                     onClick = {
                         menu = false; visMode = i
                         vctx.getSharedPreferences("poweramp_vis", android.content.Context.MODE_PRIVATE).edit().putInt("mode", i).apply()
@@ -945,8 +945,8 @@ private fun ModeMenuBtn(icon: ImageVector, label: String, active: Boolean, style
             Icon(icon, null, tint = if (active) style.accent else style.textDim, modifier = Modifier.size(24.dp))
             badge?.let { Text(it, color = style.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 9.dp, bottom = 3.dp)) }
         }
-        // the list has a black background in every skin
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(Color.Black)) {
+        // the list lies on the playing cover's colour (Blended), black otherwise
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(com.umutk.pulse.extras.music.menuBg())) {
             items.forEach { item ->
                 DropdownMenuItem(
                     text = { Text((if (item.checked) "✓  " else "    ") + item.label, color = if (item.checked) style.accent else Color.White) },
@@ -1144,7 +1144,7 @@ private fun AudioInfoDialog(track: Track, style: PowerampStyle, onEdit: (() -> U
     )
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.fillMaxWidth(.92f).clip(RoundedCornerShape(22.dp)).background(style.panel).padding(16.dp),
+            Modifier.fillMaxWidth(.92f).clip(RoundedCornerShape(22.dp)).background(com.umutk.pulse.extras.music.menuBg(style.panel)).padding(16.dp),
         ) {
             Text(tr("Audio info", "Ses bilgisi"), color = style.onBackdrop, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
@@ -1238,7 +1238,7 @@ private fun SleepDialog(current: Int, style: PowerampStyle, onSet: (Int, Boolean
     var value by remember { mutableStateOf(if (current > 0) current else 30) }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF161616)).padding(20.dp),
+            Modifier.clip(RoundedCornerShape(22.dp)).background(com.umutk.pulse.extras.music.menuBg(Color(0xFF161616))).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(tr("Sleep timer", "Uyku zamanlayıcı"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)

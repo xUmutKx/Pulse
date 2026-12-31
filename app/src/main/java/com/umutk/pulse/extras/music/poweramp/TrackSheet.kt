@@ -119,19 +119,21 @@ internal fun TrackSheet(
         val dv = androidx.compose.ui.platform.LocalView.current
         // a canvas plays behind: the page is blurred (Android 12+) instead of darkened, and the menu takes the canvas's colour
         val canvasLive = com.umutk.pulse.extras.music.VideoView.live
+        // Blended (the default): the menu is the cover's colour over a blurred page, like the player, not a black sheet
+        val blend = remember { PowerampPrefs.blended(ctx) }
         val tint = remember(art) { art?.let { a -> runCatching { val b = android.graphics.Bitmap.createScaledBitmap(a.asAndroidBitmap(), 1, 1, true); Color(b.getPixel(0, 0)) }.getOrNull() } }
         androidx.compose.runtime.SideEffect {
             (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
-                if (canvasLive && android.os.Build.VERSION.SDK_INT >= 31) {
+                if ((canvasLive || blend) && android.os.Build.VERSION.SDK_INT >= 31) {
                     w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     w.attributes = w.attributes.apply { blurBehindRadius = 70 }
                     w.setDimAmount(.35f)
                 } else w.setDimAmount(if (canvasLive) .6f else .88f)
             }
         }
-        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .12f).copy(alpha = .96f) else SheetBg
+        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .12f).copy(alpha = .96f) else if (blend) paneBg else SheetBg
         Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
-            if (art != null && !canvasLive) {
+            if (art != null && !canvasLive && !blend) {
                 com.umutk.pulse.features.SoftArt(art, 40.dp, Modifier.matchParentSize().alpha(.45f))
                 Box(Modifier.matchParentSize().background(SheetBg.copy(alpha = .82f)))
             }

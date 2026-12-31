@@ -132,6 +132,11 @@ object Lyrics {
             if (found == null) runCatching { com.umutk.pulse.extras.music.ArtCanvas.spotifyLyrics(app, title, artist) }.getOrNull()?.let { l ->
                 return@withContext LyricsResult(l.map { LyricLine(it.first, it.second) }, true, "spotify")
             }
+            // an online song nobody has: the words somebody wrote in its description or under the video
+            if (found == null && localPath != null && !com.umutk.pulse.extras.music.Chapters.isChapter(localPath)) {
+                val vid = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(localPath)?.second
+                if (vid != null) runCatching { fromVideo(vid) }.getOrNull()?.let { found = LyricsRecord(0, title, artist, album, false, it, null) to "youtube" }
+            }
             // no source has it: Musixmatch's own page, opened out of sight (no key)
             if (found == null && MusixWeb.on(app)) runCatching { MusixWeb.find(app, title, artist) }.getOrNull()?.let { found = it to "musixmatch" }
             // lyrics the person deleted are not given again: the next likeliest find comes instead
@@ -212,6 +217,25 @@ object Lyrics {
     }
 
     // ---- the finds: choose, try against the song, and do not give back what was deleted ----
+
+    /** Lyrics written out in the description of video [id] or in one of its first comments: many short lines, no links, hardly any times. Blocking (network). */
+    private fun fromVideo(id: String): String? {
+        fun lyric(raw: String): String? {
+            val text = androidx.core.text.HtmlCompat.fromHtml(raw.replace("\n", "<br>"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
+            if (text.contains("http", true) || text.contains("www.", true) || text.contains("Provided to YouTube", true) || text.contains("Auto-generated", true)) return null
+            val lines = text.lines().map { it.trim() }
+            val words = lines.filter { it.isNotEmpty() }
+            if (words.size < 8) return null
+            if (words.count { Regex("\\d{1,2}:\\d{2}").containsMatchIn(it) } > 2) return null
+            val avg = words.sumOf { it.length } / words.size
+            if (avg !in 6..70 || words.any { it.length > 140 }) return null
+            return lines.joinToString("\n").trim()
+        }
+        val info = runCatching { com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id) }.getOrNull()
+        info?.description?.content?.let { lyric(it) }?.let { return it }
+        val comments = runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(15_000L) { com.umutk.pulse.extras.ytx.CommentFeed.first(id).comments } } }.getOrNull().orEmpty()
+        return comments.take(30).mapNotNull { lyric(it.text) }.maxByOrNull { it.lines().size }
+    }
 
     internal fun livePrefs(c: Context) = c.getSharedPreferences("lyrics_live", Context.MODE_PRIVATE)
     /** On (the default): the first lyrics found online are taken and kept at once. Off: the finds are offered and the person chooses. */

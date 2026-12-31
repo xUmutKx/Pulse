@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,20 @@ private val BlurSheetBg = Color(0xFF222222)
 internal fun blurPanel(art: ImageBitmap?): Color {
     val tint = art?.let { a -> runCatching { val b = android.graphics.Bitmap.createScaledBitmap(a.asAndroidBitmap(), 1, 1, true); Color(b.getPixel(0, 0)) }.getOrNull() }
     return (if (tint != null) androidx.compose.ui.graphics.lerp(BlurSheetBg, tint, .3f) else BlurSheetBg).copy(alpha = .94f)
+}
+
+/**
+ * The panel of a Music menu or window: with Poweramp's "Blended" on (the default) the playing song's cover colour lies in it, like the player behind,
+ * instead of plain black; [fallback] otherwise.
+ */
+@Composable
+internal fun menuBg(fallback: Color = Color.Black): Color {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    if (!com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)) return fallback
+    val engine = androidx.compose.runtime.remember { MusicPlayerEngine.get(ctx) }
+    val st = engine.state.collectAsState().value
+    val art = rememberTrackArt(st.current)
+    return androidx.compose.runtime.remember(art) { blurPanel(art) }
 }
 
 /** The dialog window blurs what is behind it (Android 12+), else it is lightly dimmed. */
