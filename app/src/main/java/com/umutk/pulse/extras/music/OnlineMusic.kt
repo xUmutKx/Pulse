@@ -338,19 +338,25 @@ object OnlineMusic {
      * Puts the online song [h] in the queue without stopping the one that plays: right after it ([next]) or at the end.
      * Its audio address is found first; [done] is called on the main thread with false when the song could not be opened.
      */
-    fun enqueue(ctx: Context, h: Hit, next: Boolean, done: (Boolean) -> Unit = {}) {
+    fun enqueue(ctx: Context, h: Hit, next: Boolean, done: (Boolean) -> Unit = {}) = enqueue(ctx, listOf(h), next) { done(it > 0) }
+
+    /** [list] in the queue, in its order, after the playing song ([next]) or at the end; [done] gets how many could be opened. */
+    fun enqueue(ctx: Context, list: List<Hit>, next: Boolean, done: (Int) -> Unit = {}) {
         val app = ctx.applicationContext
         playScope.launch {
-            val ok = runCatching {
+            val n = runCatching {
                 ytInit(app)
-                val id = withContext(Dispatchers.IO) { idOf(app, h) } ?: return@runCatching false
-                val url = kept(app, id) ?: streamUrlRetry(id) ?: return@runCatching false
+                // all addresses are found at the same time, then the songs go in together, in their order
+                val tracks = kotlinx.coroutines.coroutineScope {
+                    list.map { h -> async(Dispatchers.IO) { idOf(app, h)?.let { id -> (kept(app, id) ?: streamUrlRetry(id))?.let { u -> Triple(h, u, id) } } } }.map { it.await() }
+                }.filterNotNull().map { (h, u, id) -> track(h, u, id) }
+                if (tracks.isEmpty()) return@runCatching 0
                 val engine = MusicPlayerEngine.get(app)
-                val t = track(h, url, id)
-                if (next) engine.playNext(t) else if (engine.player.mediaItemCount == 0) engine.playQueue(listOf(t)) else engine.addToQueue(t)
-                true
-            }.getOrDefault(false)
-            done(ok)
+                if (engine.player.mediaItemCount == 0) engine.playQueue(tracks)
+                else if (next) engine.playNext(tracks) else tracks.forEach { engine.addToQueue(it) }
+                tracks.size
+            }.getOrDefault(0)
+            done(n)
         }
     }
 

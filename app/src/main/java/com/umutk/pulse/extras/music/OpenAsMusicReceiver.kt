@@ -19,6 +19,17 @@ class OpenAsMusicReceiver : BroadcastReceiver() {
         val pending = goAsync()
         var done = false
         fun finish() { if (!done) { done = true; runCatching { pending.finish() } } }
+        // held "Music player" in YTXTube: the song joins the queue (after the playing one, or at the end) and nothing that plays stops
+        when (i.getStringExtra("mode")) {
+            "next", "queue" -> {
+                OnlineMusic.enqueue(ctx.applicationContext, hit, next = i.getStringExtra("mode") == "next") { ok ->
+                    if (!ok) android.widget.Toast.makeText(ctx.applicationContext, com.umutk.pulse.tr("Could not open the song", "Şarkı açılamadı"), android.widget.Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish() }, 9_000)
+                return
+            }
+        }
         OnlineMusic.start(ctx.applicationContext, listOf(hit), 0, ready = i.getStringExtra("audio")?.takeIf { it.startsWith("http") }, fromMs = i.getIntExtra("at", 0), begun = { finish() })
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish() }, 7_000)
     }

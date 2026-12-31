@@ -70,11 +70,33 @@ import androidx.compose.ui.unit.sp
 fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
+    // held "Music player": the song goes into the music player's queue instead (after the playing one, or at the end)
+    var toMusic by remember { mutableStateOf(false) }
+    if (toMusic) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { toMusic = false },
+        title = { Text(com.umutk.pulse.tr("Music player", "Müzik çalar"), fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                listOf("next" to com.umutk.pulse.tr("Play next", "Sonra oynat"), "queue" to com.umutk.pulse.tr("Add to queue", "Sıraya ekle")).forEach { (mode, label) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(pressedScale = 0.98f) {
+                        queueInMusicPlayer(context, video, mode == "next")
+                        player.actionMessage = if (mode == "next") com.umutk.pulse.tr("Plays next in the music player", "Müzik çalarda sıradaki") else com.umutk.pulse.tr("Added to the music player's queue", "Müzik çalarda sıraya eklendi")
+                        toMusic = false; onDismiss()
+                    }.padding(vertical = 12.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PIcon(if (mode == "next") "forward" else "music", MaterialTheme.colorScheme.onSurface, 20.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(label, fontSize = 15.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+    )
     // a grid of icons with short names (not a column of long rows): the sheet is only as tall as the few rows of icons
     val actions = buildList<SheetAction> {
         add(SheetAction("forward", com.umutk.pulse.tr("Play next", "Sıradaki")) { player.playNext(video); onDismiss() })
         add(SheetAction("add", com.umutk.pulse.tr("Queue", "Kuyruğa ekle")) { player.addToQueue(video); onDismiss() })
-        add(SheetAction("music", com.umutk.pulse.tr("Music player", "Müzik çalar")) {
+        add(SheetAction("music", com.umutk.pulse.tr("Music player", "Müzik çalar"), onLong = { toMusic = true }) {
             // the video stops here, so the song isn't heard twice (once in each player)
             val at = if (player.current?.id == video.id) player.controller?.currentPosition ?: 0L else 0L
             player.handOffToMusic()
@@ -92,14 +114,14 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             onDismiss()
         })
         if (Account.signedIn) add(SheetAction("clock", com.umutk.pulse.tr("Watch later", "Sonra izle")) { player.saveToWatchLater(video); onDismiss() })
-        add(SheetAction("share", com.umutk.pulse.tr("Share", "Paylaş")) {
+        // Share copies the link at once; held, it opens the phone's share list
+        add(SheetAction("share", com.umutk.pulse.tr("Share", "Paylaş"), onLong = {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, "https://youtu.be/${video.id}")
                 .putExtra(Intent.EXTRA_SUBJECT, video.title)
             context.startActivity(Intent.createChooser(send, null))
             onDismiss()
-        })
-        add(SheetAction("copy", com.umutk.pulse.tr("Copy link", "Linki kopyala")) {
+        }) {
             runCatching { (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("link", "https://youtu.be/${video.id}")) }
             player.actionMessage = com.umutk.pulse.tr("Link copied", "Link kopyalandı"); onDismiss()
         })
@@ -122,7 +144,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             actions.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
-                    row.forEach { a -> OptionTile(a.icon, a.label, Modifier.weight(1f), a.run) }
+                    row.forEach { a -> OptionTile(a.icon, a.label, Modifier.weight(1f), a.onLong, a.run) }
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -130,14 +152,14 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
     }
 }
 
-private class SheetAction(val icon: String, val label: String, val run: () -> Unit)
+private class SheetAction(val icon: String, val label: String, val onLong: (() -> Unit)? = null, val run: () -> Unit)
 
 /** One action of the video's sheet: its Fluent icon in a small round well, and a short name under it. */
 @Composable
-private fun OptionTile(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun OptionTile(icon: String, label: String, modifier: Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).pressable(pressedScale = 0.94f, onClick = onClick).padding(vertical = 8.dp, horizontal = 2.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).pressable(pressedScale = 0.94f, onLongClick = onLong, onClick = onClick).padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val well = if (YtxLook.windows) RoundedCornerShape(YtxLook.pTheme().radius) else CircleShape
@@ -468,6 +490,16 @@ fun SubtitlesSheet(
 }
 
 
+
+/** The video joins the queue of Pulse's music player ([next]: right after the playing song), which goes on playing; nothing is opened. */
+fun queueInMusicPlayer(context: android.content.Context, video: VideoItem, next: Boolean) {
+    runCatching {
+        context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
+            .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title)
+            .putExtra("channel", video.channel).putExtra("thumb", video.thumbnail).putExtra("mode", if (next) "next" else "queue")
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+    }
+}
 
 /** The video plays as a song in Pulse's music player (main process, handed over in a broadcast) and the music player opens on it. */
 fun openInMusicPlayer(context: android.content.Context, video: VideoItem, atMs: Long = 0L) {
