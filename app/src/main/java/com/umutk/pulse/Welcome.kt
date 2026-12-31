@@ -360,18 +360,24 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("No longer closes by itself.", "Artık kendiliğinden kapanmıyor."),
-        tr("Buildings, trees and lamps stay while the map follows you.", "Harita seni takip ederken binalar, ağaçlar ve lambalar kalıyor."),
-        tr("Closing a stop, a line or a walk no longer closes Maps.", "Durak, hat ya da yürüyüş kapatılınca Haritalar kapanmıyor."),
+    Triple("terminal", "Terminal", listOf(
+        tr("Node.js and npm without Termux: pkg install nodejs.", "Termux olmadan Node.js ve npm: pkg install nodejs."),
+        tr("dsh and Claude Code install with npm i -g and run.", "dsh ve Claude Code npm i -g ile kurulup çalışır."),
+        tr("bgrun keeps a server running in the background.", "bgrun bir sunucuyu arka planda çalışır tutar."),
+        tr("distro import runs a Linux brought in from elsewhere.", "distro import dışarıdan getirilen bir Linux'u çalıştırır."),
+        tr("Package caches are in Download, not app data.", "Paket önbellekleri uygulama verisinde değil, Download'da."),
     )),
-    Triple("search", tr("Circle to Search", "Daire içine al"), listOf(
-        tr("A clean screen; every tool is in the menu.", "Sade ekran; bütün araçlar menüde."),
-        tr("A question about a picture gets its own answer.", "Resimle ilgili soruya kendi cevabı gelir."),
-        tr("A web page that dies no longer closes the app.", "Kapanan bir web sayfası uygulamayı kapatmaz."),
+    Triple("games", "Game Hub", listOf(
+        tr("Its files are in Download/Pulse/Data, not app data.", "Dosyaları uygulama verisinde değil, Download/Pulse/Data'da."),
     )),
-    Triple("apps", tr("Panels", "Paneller"), listOf(
-        tr("After a crash the side panel comes back by itself.", "Bir çökmeden sonra kenar paneli kendisi geri gelir."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Pick many songs in the queue at once.", "Sırada birçok şarkı birden seçilir."),
+        tr("A long online song is cut into its songs, without breaks.", "Uzun çevrimiçi şarkı parçalarına bölünür, aralarında boşluk olmadan."),
+        tr("Poweramp menus on the cover's colour; Musixmatch on again.", "Poweramp menüleri kapağın renginde; Musixmatch yeniden açık."),
+    )),
+    Triple("video", "YTXTube", listOf(
+        tr("A video's songs can be saved one by one.", "Bir videonun şarkıları tek tek kaydedilebilir."),
+        tr("Quick skips no longer leave a song that never starts.", "Hızlı atlamalar başlamayan bir şarkı bırakmaz."),
     )),
 )
 
