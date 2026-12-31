@@ -56,8 +56,10 @@ class MusicPlayerEngine private constructor(context: Context) {
             /* handleAudioFocus = */ true,
         )
         .setHandleAudioBecomingNoisy(true)
+        // two minutes are read ahead (not one): the next song, or the next part of a long one, is already loaded when this one ends
+        .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 120_000, 1_000, 2_000).build())
         // reads the files of the phone, kept online songs and the person's own servers
-        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(ServerMusic.dataSourceFactory(app)))
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(MusicNetCache.factory(app, ServerMusic.dataSourceFactory(app))))
         .setWakeMode(C.WAKE_MODE_LOCAL)
         .build().also { com.umutk.pulse.extras.buds.AudioOuts.bind(app, "music", it) }
 
@@ -179,7 +181,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
         .setHandleAudioBecomingNoisy(false)
         .setWakeMode(C.WAKE_MODE_NONE)
-        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(ServerMusic.dataSourceFactory(app)))
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(MusicNetCache.factory(app, ServerMusic.dataSourceFactory(app))))
         .build().also { xp = it }
 
     // Automix: the beat grids of the playing song's tail and the next song's head, read in the background while the song plays
@@ -511,6 +513,21 @@ class MusicPlayerEngine private constructor(context: Context) {
             // One unreadable file must not stop the queue: skip to the next entry.
             override fun onPositionDiscontinuity(o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) = saveResume()
             override fun onPlayerError(error: PlaybackException) {
+                // an online song whose address ran out (quick skips, a song queued long ago): a fresh address for it and its parts, and it plays on
+                val real = player.currentMediaItem?.mediaId?.let { Chapters.real(it) }
+                if (real != null && real.startsWith("http") && OnlineMusic.ofUrl(real) != null && System.currentTimeMillis() - (renewed.put(real, System.currentTimeMillis()) ?: 0L) > 60_000L) {
+                    val at = player.currentMediaItemIndex; val pos = player.currentPosition
+                    OnlineMusic.freshUrl(app, real) { url ->
+                        if (url == null) { if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare() }; publish(); return@freshUrl }
+                        for (i in 0 until player.mediaItemCount) {
+                            val m = player.getMediaItemAt(i)
+                            if (Chapters.real(m.mediaId) == real) player.replaceMediaItem(i, m.toTrack().let { it.copy(path = url + m.mediaId.removePrefix(real)) }.toMediaItem())
+                        }
+                        if (at < player.mediaItemCount) player.seekTo(at, pos)
+                        player.prepare(); player.play(); publish()
+                    }
+                    return
+                }
                 if (player.hasNextMediaItem()) {
                     player.seekToNextMediaItem()
                     player.prepare()
@@ -524,6 +541,9 @@ class MusicPlayerEngine private constructor(context: Context) {
      * A song's tags were edited: the queue's copies of it take the new title, artist and album at once (the playing one too, without a break in the sound),
      * so the player, the notification and the widgets show what was just written.
      */
+    /** When each online address was last asked for anew (once a minute at most, not again in a loop). */
+    private val renewed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     fun retag(t: Track) {
         runCatching {
             for (i in 0 until player.mediaItemCount) if (player.getMediaItemAt(i).mediaId == t.path) player.replaceMediaItem(i, t.toMediaItem())
@@ -615,13 +635,16 @@ class MusicPlayerEngine private constructor(context: Context) {
 
     fun next() {
         cancelCrossfade()
-        if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+        if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); wake() }
     }
 
+    /** After a failed song (many quick skips over songs whose addresses had run out) the player stands still: the song skipped to is loaded again. */
+    private fun wake() { if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare() }
+
     /** Restarts the track when more than 3 seconds in, otherwise goes to the previous one. */
-    fun previous() { cancelCrossfade(); player.seekToPrevious() }
+    fun previous() { cancelCrossfade(); player.seekToPrevious(); wake() }
     /** The song before this one, always (a swipe that shows the previous cover must land on it, not restart the song playing). */
-    fun previousTrack() { cancelCrossfade(); if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }
+    fun previousTrack() { cancelCrossfade(); if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0); wake() }
 
     fun seekTo(ms: Int) { cancelCrossfade(); player.seekTo(ms.toLong()) }
 
@@ -629,6 +652,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         cancelCrossfade()
         if (index !in 0 until player.mediaItemCount) return
         player.seekToDefaultPosition(index)
+        wake()
         play()
     }
 

@@ -340,6 +340,19 @@ object OnlineMusic {
      */
     fun enqueue(ctx: Context, h: Hit, next: Boolean, done: (Boolean) -> Unit = {}) = enqueue(ctx, listOf(h), next) { done(it > 0) }
 
+    /** A new address for the online song now at [url] (the old one ran out); [done] on the main thread, null when there is none. */
+    fun freshUrl(ctx: Context, url: String, done: (String?) -> Unit) {
+        val app = ctx.applicationContext
+        val (h, id) = ofUrl(url) ?: return done(null)
+        playScope.launch {
+            val fresh = runCatching {
+                runCatching { com.umutk.pulse.extras.ytx.StreamCache.invalidate(id) }
+                streamUrlRetry(id)?.takeIf { it != url }?.also { track(h, it, id) }
+            }.getOrNull()
+            done(fresh)
+        }
+    }
+
     /** [list] in the queue, in its order, after the playing song ([next]) or at the end; [done] gets how many could be opened. */
     fun enqueue(ctx: Context, list: List<Hit>, next: Boolean, done: (Int) -> Unit = {}) {
         val app = ctx.applicationContext
