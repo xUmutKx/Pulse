@@ -1,5 +1,5 @@
 # Handful of World / Bir Avuç Dünya (id avuc): where it stands, what is left
-Folder: extras/src/arcade/avuc (pushed to main, last 171b60e55, 2027-01-01 04:59). Save key `pulse.avuc*`, IndexedDB `avuc`: never change them. Kinds are saved by name (head.kk), so new kinds may be added anywhere.
+Folder: extras/src/arcade/avuc (pushed to main, last 52f921b79, 2027-01-01 05:12). Save key `pulse.avuc*`, IndexedDB `avuc`: never change them. Kinds are saved by name (head.kk), so new kinds may be added anywhere.
 Files: core (words, names, options) data (ground, kinds, peoples, KINDRED, SPELL, WAKE, traits, tech, ages, laws) world (ground, paths, making worlds) life (the living, fights, spellOf) realm (villages, realms, war, leagues, boats, prayers) acts (all powers PW, disasters, tickWorld, draughts) art (sprite painter) icon gl (WebGL1 renderer, houses, hand) walk (third person) save audio meta (feats, trials, startWorld) ui main guide. One tick = 1/10 s, one year = 200 ticks.
 
 ## Plays today
@@ -30,9 +30,11 @@ Done and on main (171b60e55):
 - Every people and animal has its own face in the shelves; 24 spells and 47 moves each have their own sign (moves.js, `_test/ms.js` draws them all). Animals graze, root, follow a scent, call their kind; they do not fell trees.
 - Houses can be entered (room.js): furniture with a use, people who live there. Building by hand: 15 houses, 8 kinds of ground, founding a village. Bodies move while they work (`pose` in room.js). `_test/t5.js` tries all of it.
 - A new world starts bare; name, land, size and peoples are on the making screen.
+- Making screen (make.js): the real land lies in the hand beside the choices and is made again with each of them (12 shapes, 4 sizes, mountains, warmth, wonders, ore, peoples, animals, name, a die for another land). What is seen is what is played (same seed). `_test/t6.js`.
+- Five short stories (story.js): the bell under the water, the lamb Cloud, the ring of the last king, the one who sings at night, a seed from the sky. Some villagers know one (every village its own); a star stands over the next place, three of them fork, the world keeps the outcome. One at a time, each once in a world; told state is in the save (WD.story). `_test/t7.js` walks all of them and every fork.
 Left of those wishes:
-1. Making screen: show the real land in the hand behind the choices, changing as one picks (now a plain window); more land sliders (hills, water, ore).
-2. A few short stories (five were in mind: a bell under the lake, a lost lamb, the old king's ring, a night singer, a seed of light) with steps, told by villagers and by things found in houses; more small things to do.
+1. See the making screen and the story pages on a real phone: size of the panel (54 % of the height upright, 46 % of the width lying), time to redraw the XL land.
+2. More stories and small things to do; stories found in houses and in old things on the ground, not only told.
 3. Trees close to the eye still fill the picture in woods when walking: let freeWay see trees, or fade them more.
 4. In small houses people stand in each other's way; more furniture per people; doors that open.
 5. Building: turn houses, more kinds (fence, lamp, garden), take down one's own house.

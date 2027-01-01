@@ -14,7 +14,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `kutualay` | Shoebox Brigade / Kutu Alayı | kapı seçmeli koşu oyunları | kutualay-plan.md | 3 yürüyüş, kartlar, Toz Dede | evin katları: her birinde 8 yürüyüş, kendi tehlikesi ve bossu |
 | `sayim` | Headcount / Sayım | The Escapists 1 ve 2 | sayim-plan.md | 1 kamp, tam gün düzeni, 5 gardiyan, 5 mahkûm, sayımlar | kampı katmanlı yap (alt, üst, çatı), sonra yeni kamplar |
 | `aksamcani` | Evenbell / Akşam Çanı | Kingdom Two Crowns | aksamcani-plan.md | 9 diyar x 3 çağ, 63 bina, 20 düşman, kazanma ve sonlar | gerçek tarayıcı ve telefonda ışık/gölge denemesi, denge, 8. diyar çok yavaş |
-| `avuc` | Handful of World / Bir Avuç Dünya | WorldBox | avuc-plan.md | 24 halk, 213 güç, 10 çağ, 22 yasa, kendi gözünden yürüme | gerçek tarayıcıda görüntü, halkların dengesi, 2500 yıllık uzun deneme |
+| `avuc` | Handful of World / Bir Avuç Dünya | WorldBox | avuc-plan.md | 24 halk, 213 güç, 10 çağ, 22 yasa; elde canlı önizlemeyle dünya kurma, kendi gözünden yürüme, evlere girme, yapı kurma, 47 hareket, 5 kısa hikâye | yeni ekranların telefonda denenmesi, yürürken göze giren ağaçlar, daha çok hikâye, 2500 yıllık uzun deneme |
 | `kirkyama` | Patchwork War / Kırkyama Savaşı | TABS | kirkyama-plan.md | 8 bebek, 1 yer, serbest savaş, 3 hazır savaş | bebeği kendin yönetme, yeni bebekler ve yerler |
 | `dizgi` | Misprint / Dizgi Hatası | Baba Is You | dizgi-plan.md | 12 sayfa, 8 ad, 9 özellik, ipucu ve çözüm gösterme | 8 bölümde 120 sayfa, yeni kelimeler |
 | `gecegunduz` | All Hours / Gece Gündüz | Project Highrise | gecegunduz-plan.md | 14 kata kadar kule, 13 oda türü, 34 kiracı | ikinci asansör, 100+ kiracı, olaylar, 8 arsa |
