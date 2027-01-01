@@ -2815,3 +2815,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 2027-01-01 (derlenmedi): Kırk Gece: yaya başlangıç, küp gövdeler, 27 ekip, yolda yürüyen askerler.
 - 2027-01-01 (derlenmedi): Moloz bitti: 16 harita, 34 iş, 47 alet, 13 hava, ışın izlemeli ışık, dolu iç mekânlar, yapay zekâ ile harita. Sırada: Tuz Biber (8 kişi), parti oyunları merkezi.
 - 2027-01-01 (derlenmedi): Moloz: metal sert (çekiç işlemez), ayarlarda simge. Oyun raporu: docs/devam/OYUN-RAPORU.md. Yeni oyun geliştirme durduruldu.
+- 2027-01-01: 2.8.60 sürümü hazırlandı, derleme başlatıldı.

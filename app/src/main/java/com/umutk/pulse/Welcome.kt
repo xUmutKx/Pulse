@@ -361,34 +361,22 @@ private fun PermissionsCard() {
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
-        tr("New: Okey, Eight-Ball, Mini Golf and Solitaire.", "Yeni: Okey, 8 Top Bilardo, Mini Golf ve Pasyans."),
-        tr("Games Room has a lower floor: pool, darts, archery, a kitchen.", "Oyun Odası'nın alt katı var: bilardo, dart, okçuluk, mutfak."),
-        tr("Batak teaches from the first card on, with a coach.", "Batak ilk kâğıttan başlayarak, koçla öğretir."),
-        tr("Hush Word: many more words in twelve subjects.", "Yasak Kelime: on iki konuda çok daha fazla kelime."),
-        tr("A shelf for the games under construction.", "Yapım aşamasındaki oyunlar için bir raf."),
-        tr("The whole Steam library, with search.", "Tüm Steam kütüphanesi, aramayla."),
-    )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Goes on when its screen goes away.", "Ekranı kapanınca da çalmaya devam eder."),
-        tr("Cut songs carry the right artist.", "Kesilen şarkılar doğru sanatçıyı taşır."),
-        tr("What is in brackets goes out of the tags too.", "Parantez içi etiketlerden de gider."),
-    )),
-    Triple("info", tr("App info", "Uygulama bilgisi"), listOf(
-        tr("Every link of an app has its own switch.", "Uygulamanın her bağlantısının kendi düğmesi var."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("DivX, Xvid and Motion JPEG films become MP4.", "DivX, Xvid ve Motion JPEG filmler MP4 olur."),
-        tr("A conversion goes on with the page closed.", "Dönüştürme sayfa kapalıyken de sürer."),
-    )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("The saved logins of the site in front stand in the bar.", "Açık sitenin kayıtlı girişleri çubukta durur."),
-        tr("SMS codes in more kinds of boxes.", "SMS kodu daha çok kutu türünde önerilir."),
+        tr("Load Bearing is finished: 16 sites, 34 jobs, weather, new tools.", "Moloz bitti: 16 harita, 34 iş, hava olayları, yeni silahlar."),
+        tr("Load Bearing builds maps written by any AI.", "Moloz, yapay zekânın yazdığı haritayı kurar."),
+        tr("Forty Nights: on foot, 27 crews, soldiers on the road.", "Kırk Gece: yaya oynanış, 27 ekip, yolda yürüyen askerler."),
+        tr("Games update themselves.", "Oyunlar kendiliğinden güncellenir."),
+        tr("Games Room: the new games are on its computer.", "Oyun Odası: yeni oyunlar odadaki bilgisayarda."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("3D buildings are on by default again.", "3D binalar yeniden varsayılan olarak açık."),
+        tr("Tekirdağ: live buses show at once, with the right time.", "Tekirdağ: canlı otobüsler hemen ve doğru saatle görünür."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("The queue holds one online list at a time.", "Sırada aynı anda tek çevrimiçi liste durur."),
+        tr("Fewer wrong lyrics.", "Yanlış şarkı sözü daha az."),
+        tr("Year, kind and artist in the song info.", "Şarkı bilgisinde yıl, tür ve sanatçı."),
     )),
     Triple("refresh", "Pulse", listOf(
-        tr("A crash in long lists is fixed.", "Uzun listelerdeki bir çökme düzeltildi."),
+        tr("The installer no longer changes the page behind it.", "Kurulum penceresi arkadaki sayfayı bozmaz."),
     )),
 )
 
