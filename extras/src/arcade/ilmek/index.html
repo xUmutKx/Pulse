@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Stitch by Stitch</title>
+<meta name="description" content="Stitch by Stitch: a village of embroidered cards on a linen cloth. Lay one card on another and see what they make together. Under construction: the first square of the quilt can be played.">
+<style>
+@font-face{font-family:Ilmek;src:url(font.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#d9c9a8;overscroll-behavior:none;font-family:Ilmek,sans-serif}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:0}
+#title{position:fixed;inset:0;pointer-events:none}
+.carry{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#3a2a2299;padding:16px}.carry>div{width:min(460px,100%);background:#f3e8d2;color:#43302a;border-radius:16px;padding:16px;outline:2px dashed #b5533f;outline-offset:-8px;display:grid;gap:8px;font-size:16px}.carry b{font-size:22px}.carry textarea{width:100%;height:120px;font:12px monospace;border:0;border-radius:8px;padding:8px;background:#fffaf0;color:#43302a}.carry i{min-height:20px;font-style:normal;color:#a33f31}.carry span{display:flex;gap:8px;flex-wrap:wrap}.carry button{flex:1;min-height:46px;border:0;border-radius:10px;background:#b5533f;color:#fff6e6;font:inherit}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0"></canvas>
+<div id="title"></div>
+<script src="kit.js"></script>
+<script src="art.js"></script>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

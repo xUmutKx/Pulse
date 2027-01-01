@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Matchlight</title>
+<meta name="description" content="Matchlight: a duel of matchbox labels over three dark streets. Six rounds, one more match each round, and a wind that carries the light ones away. Under construction: the first three rivals can be played.">
+<style>
+@font-face{font-family:KibritA;src:url(head.woff2) format('woff2');font-display:block}
+@font-face{font-family:KibritB;src:url(body.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#14202b;overscroll-behavior:none;font-family:KibritB,sans-serif}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:0}
+#title{position:fixed;inset:0;pointer-events:none}
+.carry{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#0b1118cc;padding:16px}.carry>div{width:min(460px,100%);background:#efdfb8;color:#1d1a20;padding:16px;outline:3px solid #c8321f;outline-offset:-9px;display:grid;gap:8px;font-size:18px}.carry b{font:24px KibritA,serif}.carry textarea{width:100%;height:120px;font:12px monospace;border:2px solid #1d1a20;padding:8px;background:#fff8e2;color:#1d1a20}.carry i{min-height:20px;font-style:normal;color:#a3271a}.carry span{display:flex;gap:8px;flex-wrap:wrap}.carry button{flex:1;min-height:46px;border:0;background:#c8321f;color:#fff3d2;font:inherit}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0"></canvas>
+<div id="title"></div>
+<script src="kit.js"></script>
+<script src="art.js"></script>
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
