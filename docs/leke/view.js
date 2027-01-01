@@ -6,7 +6,7 @@ const View=(()=>{const W=2400,H=1100,cv=document.getElementById('c'),g=cv.getCon
   const path=R.map(r=>{const p=new Path2D();for(const s of r.s){let x=s[0],y=s[1];p.moveTo(x/2,y/2);for(let i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];p.lineTo(x/2,y/2)}p.closePath()}return p});
   const boot=()=>{tint=['#4a58c0','#6348b4','#ab5a33'].map(c=>{const k=mk(bl.width,bl.height),q=k.getContext('2d');q.drawImage(bl,0,0);q.globalCompositeOperation='source-in';q.fillStyle=c;q.fillRect(0,0,k.width,k.height);return k});ready=1;need=1};
   let n=0;const ok=()=>{if(++n===2)boot()};img.onload=bl.onload=ok;img.src='map.webp';bl.src='blots.webp';
-  const size=()=>{vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);keep();need=1};
+  const size=()=>{const full=vw&&cam.z<=Math.max(vw/W,vh/H)*1.06,at=cam.x;vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);if(full)V.cover(at);keep();need=1};
   const minZ=()=>Math.min(vw/W,vh/H)*.97,maxZ=()=>Math.max(2.6,minZ()*3);
   const keep=()=>{cam.z=clamp(cam.z,minZ(),maxZ());const mx=vw/2/cam.z,my=(vh/2)/cam.z,px=70/cam.z,py=96/cam.z;cam.x=W<2*mx?W/2:clamp(cam.x,mx-px*.2,W-mx+px*.2);cam.y=H+py<2*my?H/2:clamp(cam.y,my-py*.6,H-my+py)};
   const X=x=>(x-cam.x)*cam.z+vw/2,Y=y=>(y-cam.y)*cam.z+vh/2,MX=x=>(x-vw/2)/cam.z+cam.x,MY=y=>(y-vh/2)/cam.z+cam.y;

@@ -1,10 +1,10 @@
 /* Blot: the first atlas, taught while it is being spoiled. */
-{const inGame=()=>(MODE==='play'||MODE==='pick')&&open!=='menu',bub=()=>{const b=S&&S.bub.find(q=>!q.sack);return b?{x:View.X(b.x)-22,y:View.Y(b.y)-28,w:44,h:46}:null};
+{const inGame=()=>(MODE==='play'||MODE==='pick')&&open!=='menu',bub=()=>{const b=S&&!open&&S.bub.find(q=>!q.sack);return b?{x:View.X(b.x)-22,y:View.Y(b.y)-28,w:44,h:46}:null};
 Guide.page({id:'leke',look:{bg:'#f3e5c1fa',ink:'#2b2018',edge:'#6b5138',accent:'#272c6b',on:'#f6ecd0',head:'#8a3d18',radius:4,line:2,size:16,font:'Aleg,serif',z:40},hold(v){hold=v},when:inGame,leave:()=>!inGame(),wait:700,
  menu:[{in:'#how',cls:'alt',go:'#title [data-a=new],#title [data-a=sure]'}],
  first:()=>[
   {h:t('Where does it begin?','Nereden başlasın?'),p:t('Touch a land, then let the first drop fall. Crowded, warm places with a harbour are kind to it.','Bir yere dokun, sonra ilk damlayı düşür. Kalabalık, ılık ve limanı olan yerler ona iyi gelir.'),block:0,hold:0,side:'top',keep:'#card',until:()=>S&&S.start>=0},
-  {h:t('Drops come up','Damlalar çıkar'),p:t('Touch the blue drop. Drops are what you spend, and they dry up if they are left.','Mavi damlaya dokun. Harcadığın şey damlalardır, beklerse kurur.'),at:bub,block:0,hold:0,until:()=>S.col>0},
+  {h:t('Drops come up','Damlalar çıkar'),p:t('Touch the blue drop. Drops are what you spend, and they dry up if they are left.','Mavi damlaya dokun. Harcadığın şey damlalardır, beklerse kurur.'),at:bub,block:0,hold:0,until:()=>S.col>0||open==='book'},
   Guide.hit('#well',t('The book of changes','Değişimler defteri'),t('Here the ink learns new ways to travel, marks to leave, and a tougher nature.','Mürekkep burada yeni yollar, yeni izler ve daha dayanıklı bir huy edinir.'),{key:'E',codes:['KeyE'],done:()=>open==='book'}),
   {h:t('Choose one','Birini seç'),p:t('Blue frames can be had now. Ways are quiet; marks spread well but get noticed.','Mavi çerçeveliler şimdi alınabilir. Yollar sessizdir; izler iyi yayar ama göze çarpar.'),at:'#det .go',block:0,hold:0,until:()=>Object.keys(S.got).length>0||open!=='book'},
   {h:t('The race','Yarış'),p:t('The upper line is what you have stained. Once somebody notices, the lower one starts to fill: blotting powder. Reach every land before it is full.','Üstteki çizgi lekelediğin kadarı. Biri fark edince alttaki dolmaya başlar: kurutma tozu. O dolmadan her yere ulaş.'),before(){if(open==='book')act('shut')},at:'#bars'}],

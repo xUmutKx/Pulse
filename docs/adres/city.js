@@ -39,7 +39,7 @@ const FRONT=[
  {x:640,w:60,h:250,lane:1},
  {x:715,w:390,h:235,draw(g,L,w,h){wall(g,w,h,'#5f7f86',{foot:34});piece(g,cut([[-12,-h+4],[30,-h-50],[140,-h-18],[170,-h-50],[280,-h-18],[310,-h-50],[w+12,-h+4]],1),'#9a4a34',{sh:5});
    g.fillStyle='#33282c';g.fillRect(140,-128,160,128);piece(g,box(132,-136,176,12,.5),'#d8a44a',{sh:3});g.save();g.beginPath();g.rect(140,-124,160,124);g.clip();for(let i=0;i<22;i++){const r=rng(i+3),x=136+r()*150,y=-r()*74;piece(g,box(x,y-16,36+r()*16,18,1),['#b98652','#a87444','#c99a62','#8fa0a0'][i%4],{sh:2})}g.restore();
-   pane(g,L,34,-122,66,46,{c:'#ffcf7a',s:4});pane(g,L,330,-122,40,46,{c:'#ffcf7a'});board(g,L,62,-h+14,w-124,44,'#efe2c0',W1('Paper · Scrap','Kâğıt Hurda').replace('·',' '),'#9a2f22');
+   pane(g,L,34,-160,66,42,{c:'#ffcf7a',s:4});pane(g,L,330,-122,40,46,{c:'#ffcf7a'});board(g,L,62,-h+14,w-124,44,'#efe2c0',W1('Paper · Scrap','Kâğıt Hurda').replace('·',' '),'#9a2f22');
    piece(g,box(318,-8,66,8,.4),'#70757c',{sh:2});piece(g,box(346,-62,8,56,.3),'#70757c',{sh:2});piece(g,oval(350,-72,19),'#f3ead2',{sh:3});ink(g,2,'#9a2f22');line(g,[[350,-72],[359,-83]]);door(g,L,44,46,70,'#7a4a34',{n:3,glass:0})}},
  {x:1112,w:40,h:220,lane:1},
  {x:1160,w:400,h:330,draw(g,L,w,h){wall(g,w,h,'#d89a5a',{band:176,foot:26});roof(g,w,h,'#a8442e');rows(g,L,w,-208,-h+42,5,'#ffb04a',{mono:1});
