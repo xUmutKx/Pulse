@@ -19,6 +19,8 @@ async function one(id) {
       await p.evaluate(() => { const l = [...document.querySelectorAll('button,a[href="#"],[role=button]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 60 && r.height > 30 && r.top >= 0 && r.bottom <= innerHeight && e.checkVisibility(); }).sort((x, y) => y.offsetWidth * y.offsetHeight - x.offsetWidth * x.offsetHeight); if (l[0]) l[0].click(); else window.__mid = 1; });
       if (await p.evaluate(() => window.__mid)) { const v = p.viewportSize(); await p.mouse.click(v.width / 2, v.height / 2); }
       await p.waitForTimeout(3000); await p.screenshot({ path: `shots/${id}-${name}-2.jpg`, type: 'jpeg', quality: 60, timeout: 40000 });
+      // VoxelCraft: its pause menu, just after it opens and a moment later (it must not slide)
+      if (id === 'voxelcraft') { for (const [k, ms] of [['start', 0], ['play', 0]]) { const l = p.locator('#vxPanel .mb').first(); if (await l.count() && await l.isVisible()) { await l.click(); await p.waitForTimeout(6000); } } await p.keyboard.press('Escape'); for (const [k, ms] of [['a', 80], ['b', 350], ['c', 1500]]) { await p.waitForTimeout(ms); await p.screenshot({ path: `shots/${id}-${name}-esc-${k}.jpg`, type: 'jpeg', quality: 60 }); } console.log('esc box ' + name + ' ' + JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('#vxPanel .w,#vxPanel .mm')].map(e => { const r = e.getBoundingClientRect(); return [e.className, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })))); }
     } catch (e) { errs.push(String(e).split('\n')[0]); }
     const ok = !errs.length && size > 9000; if (!ok) bad++;
     console.log((ok ? 'ok   ' : 'FAIL ') + `${id} ${name}: ${t} (${size} bytes) ${[...new Set(errs)].join(' | ')}`); await ctx.close();
