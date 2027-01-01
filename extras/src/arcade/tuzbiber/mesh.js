@@ -56,6 +56,17 @@ function buildMeshes(){
   MX.salt=body(0xfbf8f0,COB,COB2,TOM);MX.pepper=body(0x45343c,BRASS,0xc8553a,MUST);
   const cap=(c,hi,pat)=>F(m=>{m.L((u,h)=>h<.1?hi:c,[[.42,0],[.47,.02],[.47,.1],[.43,.12],[.42,.26],[.33,.42],[.17,.52],[.01,.55]],{k:GLOSS,n:24});for(const[x,z]of pat){const y=.55-(x*x+z*z)*1.35;m.B(0x1c1c22,x,y,z,.042,.02,.042,PLAIN,7,4)}});
   MX.capS=cap(0xc9d2da,COB2,[[0,0],[.16,0],[-.16,0],[0,.16],[0,-.16],[.13,.13],[-.13,-.13]]);MX.capP=cap(BRASS,0x8a3b22,[[0,0],[.15,.09],[-.15,.09],[0,-.17]]);
+  // ---- the other six of the crew, each with a glaze and a hat of their own
+  for(const[i,a,b,c,d]of[[2,0xf6e4ee,0xe86a9a,0x7ec8e0,0xffd24a],[3,0xc42a1c,0xf0ae2c,0x3f7d2c,0xfff3dc],[4,0x9fd8b8,0x2f7a5a,0x4f9a38,0xffffff],[5,0xe8a828,0x7a4a12,0x2a2024,0xfff3dc],[6,0xf6e24a,0x3a8a3a,0xf08a2a,0xffffff],[7,0x7a4630,0xe8c878,0xb8603a,0xfff3dc]])MX['body'+i]=body(a,b,c,d);
+  MX.body0=MX.salt;MX.body1=MX.pepper;MX.hat0=null;
+  const hat=[null,null,m=>{m.P(0xffffff,0,.16,0,.3,.28,.34,PLAIN,14);for(let i=0;i<6;i++){const a=i/6*TAU;m.B(0xffffff,Math.sin(a)*.2,.44,Math.cos(a)*.2,.2,.18,.2,PLAIN,10,7)}m.B(0xffffff,0,.54,0,.22,.18,.22,PLAIN,10,7)},
+    m=>{m.B(0xd82a1c,0,.14,0,.34,.24,.34,GLOSS,14,9);m.V(0xd82a1c,[[0,.28,0],[.14,.52,0],[.34,.6,0]],[.18,.03],GLOSS,9);m.V(0x3f7d2c,[[0,.3,0],[-.08,.52,0],[-.2,.56,0]],.05,PLAIN,6)},
+    m=>{m.B(0x2f7a5a,0,.08,0,.38,.12,.38,PLAIN,14,7);for(let i=0;i<7;i++)m.petal(i%2?0x4fae48:0x78c85a,0,.18+(i%2)*.04,0,i/7*TAU,.52,.17,PLAIN)},
+    m=>{m.P(0xffc22a,0,.1,0,.36,.34,.2,GLOSS,6);for(let i=0;i<6;i++){const a=i/6*TAU;m.B(i%2?0xffc22a:0xfff0a0,Math.sin(a)*.32,.28,Math.cos(a)*.32,.08,.11,.08,GLOSS,8,6)}},
+    m=>{m.P(0xf6d02f,0,.08,0,.42,.44,.08,GLOSS,18);m.disc(0xfff6b0,0,.125,0,.36,18);for(let i=0;i<6;i++){const a=i/6*TAU;m.X(0xf6d02f,Math.sin(a)*.18,.13,Math.cos(a)*.18,.03,.02,.34,PLAIN,1,a)}},
+    m=>{m.B(0x5a3422,0,.14,0,.42,.22,.42,MATTE,14,9);m.B(0x5a3422,0,.38,0,.08,.08,.08,MATTE,7,5);m.torus(0xe8c878,0,.1,0,.4,.04,{up:1})}];
+  for(let i=2;i<8;i++)MX['hat'+i]=F(hat[i]);MX.hat0=MX.capS;MX.hat1=MX.capP;
+  MX.gift=F(m=>{m.X(0xffd24a,0,0,0,.52,.52,.52,GLOW,.92);m.X(0xd82a6a,0,0,0,.54,.14,.54,GLOSS);m.X(0xd82a6a,0,0,0,.14,.54,.54,GLOSS);for(const s of[-1,1])m.petal(0xd82a6a,0,.3,0,s*PI/2,.34,.13,PLAIN)});
   MX.face=F(m=>{for(const s of[-1,1]){m.B(0xffffff,s*.19,1.2,.4,.125,.155,.07,GLOSS,12,8);m.B(0x1a1420,s*.175,1.19,.455,.062,.09,.035,GLOSS,9,7);m.B(0xffffff,s*.175+.025,1.225,.487,.02,.024,.012,GLOW,5,4);m.B(0xf08a72,s*.33,1.05,.4,.085,.05,.03,PLAIN,8,5)}});
   MX.lids=F(m=>{for(const s of[-1,1])m.B(0xffffff,s*.19,1.2,.41,.135,.165,.078,PLAIN,12,8)});
   MX.mous=F(m=>{for(const s of[-1,1])m.push().ink(0xf3ead6).move(s*.13,1.02,.49).rz(s*.35).ball(.15,.06,.06,10,6).pop()});

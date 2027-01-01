@@ -46,7 +46,7 @@ Hangi oyunlar: bu dönemde eklenen 40 yeni oyun. Süreler iki türlü: **ölçü
 
 | Oyun | Örnek alınan | Bugün ne var | Ne kadar sürer | Eksik | Nasıl büyür |
 |---|---|---|---|---|---|
-| Tuz Biber | Overcooked | 5 mutfak (vapur, gece treni, kar kampı, tropik kıyı, yanardağ), 1-4 aşçı, 50 yemek ve içecek; tek telefonda ve oda koduyla | 3 dakika bir tur (ölçüldü) | açılıp kapanan engel, bölüm sırası | engelli mutfaklar |
+| Tuz Biber | Overcooked | 5 mutfak (vapur, gece treni, kar kampı, tropik kıyı, yanardağ), 1-4 aşçı, 54 yemek ve içecek; tek telefonda ve oda koduyla | 3 dakika bir tur (ölçüldü) | açılıp kapanan engel, bölüm sırası | engelli mutfaklar |
 | Tuz Bülteni | Don't Escape: 4 Days to Survive | 24 günün 2’si | 15-20 dakika (tahmin) | 22 gün | 3-6. günler, yatakhane |
 | Bir Adres | CHANGE: A Homeless Survival Experience | 3 gün, 12 yer, 11 kişi | 10-20 dakika (bot 5-6) | 37 gün | ikinci sokak, el işi olan işler |
 | Kabuk Adası | The Survivalists | 1 ada, 3 yengeç | 10-20 dakika (tahmin) | tek ada | sal, ikinci ada, mağara |

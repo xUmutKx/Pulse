@@ -36,6 +36,11 @@ for(const id in DISHES){if(ICO[id])continue;const d=DISHES[id];
   ICO[id]=d.kind==='s'?E_(24,38,20,6,'#c9d3dc')+P_('M5 22H43C43 34 35 40 24 40C13 40 5 34 5 22Z','#fffdf6','#3f74c4',2)+E_(24,22,19,7.5,'#fffdf6',0,'#3f74c4',2)+E_(24,22.5,15.5,5.5,HEX(d.c))+P_('M16 11C14 8 18 7 16 3M30 11C28 8 32 7 30 3','','#8fa4ae',2.4)
     :d.kind==='d'?P_('M12 10H36L32 43H16Z','#e4f6fa',INK,2)+P_('M13.5 19H34.5L31.5 41H16.5Z',HEX(d.c))+P_('M26 22L34 3H41','','#d6402a',3)+C_(20,27,2,'#ffffffaa')
     :plateArt+d.base.map((f,i)=>{const n=d.base.length,x=n>1?24+(i-(n-1)/2)*(n>3?8:10.5):24,F=FOODS[f];return E_(x,27-(i%2)*4,7,6,HEX(d.fried[i]?blendC(F.c2,0xa85c1c,.55):F.c),(i-1)*18,INK,1)+E_(x,26-(i%2)*4,3.5,2.5,HEX(F.c2))}).join('')}
+ICO.boots=P_('M14 6H28V26C34 28 42 30 42 37V42H14Z','#fff',INK,2)+P_('M14 36H42','','#e0503a',4)+P_('M4 14H11M3 24H10M5 33H11','','#fff',3);
+ICO.knife=ICO.knife||P_('M8 40L34 10C42 14 40 26 30 30L18 42Z','#eef2f6',INK,2)+P_('M8 40L16 32','','#7a4a2c',6);
+ICO.frost=P_('M24 5V43M8 14L40 34M40 14L8 34M19 8L24 13L29 8M19 40L24 35L29 40','','#fff',3.5);
+for(let i=0;i<8;i++){const a=['#fbf8f0','#45343c','#f6e4ee','#c42a1c','#9fd8b8','#e8a828','#f6e24a','#7a4630'][i],h=['#c9d2da','#b8903a','#ffffff','#d82a1c','#4fae48','#ffc22a','#f6d02f','#5a3422'][i];
+  ICO['chef'+i]=P_('M12 44C8 30 13 18 18 16H30C35 18 40 30 36 44Z',a,INK,1.5)+(i===2?C_(17,11,6,h)+C_(31,11,6,h)+C_(24,8,7,h)+P_('M15 12H33V19H15Z',h):i===4?E_(17,12,8,4,h,-30)+E_(31,12,8,4,h,30)+E_(24,8,4,8,h):i===5?P_('M14 18V6L20 12L24 4L28 12L34 6V18Z',h,INK,1.5):P_('M13 18C13 4 35 4 35 18Z',h,INK,1.5))+C_(19,28,2.4,i===1||i===7?'#fff':INK)+C_(29,28,2.4,i===1||i===7?'#fff':INK)+P_('M19 35C22 38 26 38 29 35','',i===1||i===7?'#fff':INK,2)}
 const svg=(n,s='')=>`<svg viewBox="0 0 48 48" class="i ${s}" aria-hidden="true">${ICO[n]}</svg>`;
 /** The same as a picture for the layer over the kitchen. */
 const pic=(()=>{const m={};return n=>{if(!m[n]){const i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" color="#fff">${ICO[n]}</svg>`);m[n]=i}return m[n]}})();

@@ -17,6 +17,11 @@ const VES={pot:'P',pan:'N',mix:'M'},isVes=i=>!!i&&!!VES[i.k];
 /** The dish in the pot or the mixer, if what is in it makes one. */
 const brew=v=>{const l=v.on.map(keyOf);return Object.keys(DISHES).find(d=>{const r=DISHES[d][v.k];return r&&r.length===l.length&&within(l,r)})};
 /** Does the list [a] lie within the list [b]? */
+/** Who can be in the kitchen: [name, what they are good at] and that gift itself. */
+const CHEFS=[['Salt','Tuz','All-round','Her işe',{}],['Pepper','Biber','Quick feet','Hızlı ayak',{walk:1.12}],['Sugar','Şeker','Quick knife','Hızlı bıçak',{chop:1.4}],['Chili','Acı','Long dash','Sık atılma',{cool:.5}],
+  ['Mint','Nane','Fire tamer','Yangın ustası',{spray:2.2}],['Honey','Bal','Fast washer','Hızlı bulaşık',{wash:1.7}],['Lemon','Limon','Patient guests','Sabırlı müşteri',{wait:1.12}],['Cocoa','Kakao','Green thumb','Bereketli el',{grow:1.6}]].map(([en,tr,pe,pt,perk])=>({n:[en,tr],p:[pe,pt],perk}));
+/** What turns up on the floor now and then; whoever walks over it has it. [seconds it lasts] */
+const GIFTS={boots:10,knife:12,clock:0,frost:14,coin:12};
 const within=(a,b)=>{const c=b.slice();return a.every(k=>{const i=c.indexOf(k);if(i<0)return false;c.splice(i,1);return true})};
 const fitsDish=l=>Object.values(DISHES).some(d=>within(l,d.need));
 const dishOf=p=>{const l=p.on.map(keyOf);return Object.keys(DISHES).find(d=>DISHES[d].need.length===l.length&&within(l,DISHES[d].need))};
@@ -28,7 +33,9 @@ class Sim{
     DECK.top.forEach((t,i)=>put(t,i+1,0));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,KH-1));
     this.isles=this.lesson?[]:ISLANDS[this.place];const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
     const n=Math.max(2,Math.min(8,o.cooks|0||2));/* a bigger crew gets more guests, and has to feed more of them for a star */this.crowd=1+(n-2)*.17;this.goals=this.M.stars.map(v=>Math.round(v*(1+(n-2)*.13)/10)*10);
-    this.cooks=SPOTS.slice(0,n).map(([x,z],i)=>({i,x,z,a:0,fx:0,fz:1,mx:0,mz:0,hold:null,dash:0,cool:0,work:null,st:null,spray:false,step:0,go:null,vx:0,vz:0,hop:0,chop:0,stun:0}))}
+    this.gift=null;this.giftT=16;this.fx={boots:0,knife:0,frost:0,coin:0};
+    this.cooks=SPOTS.slice(0,n).map(([x,z],i)=>({i,chef:((o.chef|0)+i)%CHEFS.length,x,z,a:0,fx:0,fz:1,mx:0,mz:0,hold:null,dash:0,cool:0,work:null,st:null,spray:false,step:0,go:null,vx:0,vz:0,hop:0,chop:0,stun:0}));const perks=this.cooks.map(c=>CHEFS[c.chef].perk),best=k=>Math.max(1,...perks.map(p=>p[k]||1));this.patience=this.lesson?1:best('wait');this.green=best('grow')}
+  perk(c,k,d=1){return CHEFS[c.chef].perk[k]||d}
   rnd(){this.r=(this.r+0x6D2B79F5)|0;let x=Math.imul(this.r^this.r>>>15,1|this.r);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}
   say(n,...a){this.ev(n,...a)}
   food(k,s='raw'){return{k,s,p:0,id:this.uid++}}
@@ -88,9 +95,9 @@ class Sim{
     this.lay(f,a.x,a.z);this.say('thud',a)}
 
   // ------------------------------------------------ guests
-  order(r){const o={r,t:DISHES[r].wait*this.M.wait,T:DISHES[r].wait*this.M.wait,id:this.uid++};this.orders.push(o);this.made++;this.say('order',o);return o}
+  order(r){const o={r,t:DISHES[r].wait*this.M.wait*this.patience,T:DISHES[r].wait*this.M.wait*this.patience,id:this.uid++};this.orders.push(o);this.made++;this.say('order',o);return o}
   serve(c,p){const d=dishOf(p);if(!d){this.say('no',c);return}const i=this.orders.findIndex(o=>o.r===d);if(i<0){this.say('nobody',d,c);return}const o=this.orders[i];if(i===0||o.t<=this.orders[0].t+.01)this.combo=Math.min(4,this.combo+1);else this.combo=1;this.bestCombo=Math.max(this.bestCombo,this.combo);
-    const q=o.t/o.T,tip=Math.ceil((q>.66?8:q>.33?5:2)*this.combo),pay=DISHES[d].pay+tip;this.orders.splice(i,1);this.coins+=pay;this.tips+=tip;this.served++;c.hold=null;this.back.push(9);this.say('served',d,pay,this.combo,c,o)}
+    const q=o.t/o.T,tip=Math.ceil((q>.66?8:q>.33?5:2)*this.combo),pay=(DISHES[d].pay+tip)*(this.fx.coin>0?2:1);this.orders.splice(i,1);this.coins+=pay;this.tips+=tip;this.served++;c.hold=null;this.back.push(9);this.say('served',d,pay,this.combo,c,o)}
 
   // ------------------------------------------------ a moment passes
   step(dt){if(this.over)return;this.time+=dt;
@@ -98,9 +105,13 @@ class Sim{
       this.nextOrder-=dt;if(this.orders.length<5&&(this.nextOrder<=0||!this.orders.length&&this.nextOrder>1.5&&this.time>3&&(this.nextOrder=1.5)<0)){const m=KITCHENS[this.place].menu,l=this.made<2?m.slice(0,1):this.made<4?m.slice(1,4):m;let r=l[this.rnd()*l.length|0];const q=this.orders;if(q.length&&q[q.length-1].r===r)r=l[(l.indexOf(r)+1)%l.length];this.order(r);this.nextOrder=this.made===1?7/this.crowd:this.M.every*(.85+this.rnd()*.3)/this.crowd}
       for(const o of this.orders.slice()){const w=o.t;o.t-=dt;if(w>10&&o.t<=10)this.say('soon',o);if(o.t<=0){this.orders.splice(this.orders.indexOf(o),1);this.coins=Math.max(0,this.coins-10);this.combo=0;this.missed++;this.say('missed',o)}}}
     this.sway(dt);for(const c of this.cooks)this.move(c,dt);this.cookies();for(const c of this.cooks){this.aim(c);this.toil(c,dt)}
-    for(const s of this.st){this.heat(s,dt);if(s.grow&&s.n<STOCK&&(s.p+=dt/GROW)>=1){s.p=0;s.n++}}this.flames(dt);this.troubles(dt);
+    for(const s of this.st){this.heat(s,dt);if(s.grow&&s.n<STOCK&&(s.p+=dt*this.green/GROW)>=1){s.p=0;s.n++}}this.flames(dt);this.troubles(dt);if(!this.lesson)this.treats(dt);
     for(const a of this.air){a.t+=dt;const k=Math.min(1,a.t/a.T);if(a.to.cook){a.to.x=a.to.cook.x;a.to.z=a.to.cook.z}if(a.to.s)a.to.z=this.z(a.to.s);a.x=a.x0+(a.to.x-a.x0)*k;a.z=a.z0+(a.to.z-a.z0)*k;a.y=1+Math.sin(k*Math.PI)*(.35+a.d*.09);if(k>=1)this.land(a)}this.air=this.air.filter(a=>a.t<a.T);
     for(let i=0;i<this.back.length;i++)if((this.back[i]-=dt)<=0){this.back.splice(i--,1);const d=this.find('D');d.n++;this.say('dirty',d)}}
+
+  treats(dt){for(const k in this.fx)if(this.fx[k]>0)this.fx[k]=Math.max(0,this.fx[k]-dt);const g=this.gift;
+    if(!g){if((this.giftT-=dt)>0)return;for(let n=0;n<12;n++){const x=1+this.rnd()*(KW-3),z=1+this.rnd()*(KH-3);if(!this.open(x,z))continue;const l=Object.keys(GIFTS);this.gift={k:l[this.rnd()*l.length|0],x,z,t:12};this.say('gift',this.gift);break}return}
+    const c=this.cooks.find(c=>Math.hypot(c.x-g.x,c.z-g.z)<.62);if(c){if(g.k==='clock')for(const o of this.orders)o.t=Math.min(o.T,o.t+14);else this.fx[g.k]=GIFTS[g.k];this.say('got',g,c)}if(c||(g.t-=dt)<=0){this.gift=null;this.giftT=14+this.rnd()*12}}
 
   /** The volcano spits a coal on a counter; on the shore a cat makes off with whatever lies on the floor. */
   troubles(dt){if((this.lava-=dt)<=0){this.lava=22+this.rnd()*16;const l=this.st.filter(s=>s.t==='#'&&s.tr<0&&s.fire<=0&&!s.item);if(l.length){const s=l[this.rnd()*l.length|0];s.fire=.5;s.ft=0;this.say('fire',s)}}
@@ -116,9 +127,9 @@ class Sim{
 
   move(c,dt){let mx=c.mx,mz=c.mz;if(c.go)[mx,mz]=this.steer(c,dt);const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}c.cool-=dt;c.hop=Math.max(0,c.hop-dt);const free=l>.12;
     if(free){const a=Math.atan2(mx,mz);let d=Math.atan2(Math.sin(a-c.a),Math.cos(a-c.a));c.a+=d*(1-Math.exp(-dt*18));c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(c.work&&l>.3){c.work=null}}
-    let sp=c.spray?1.6:4.5;if(c.dash>0){c.dash-=dt;const k=12.5;c.vx=c.fx*k;c.vz=c.fz*k}else{const k=1-Math.exp(-dt*this.grip);c.vx+=(mx*sp-c.vx)*k;c.vz+=(mz*sp-c.vz)*k}
+    let sp=(c.spray?1.6:4.5)*this.perk(c,'walk')*(this.fx.boots>0?1.4:1);if(c.dash>0){c.dash-=dt;const k=12.5;c.vx=c.fx*k;c.vz=c.fz*k}else{const k=1-Math.exp(-dt*this.grip);c.vx+=(mx*sp-c.vx)*k;c.vz+=(mz*sp-c.vz)*k}
     c.x+=c.vx*dt;c.z+=c.vz*dt;c.step+=Math.hypot(c.vx,c.vz)*dt;this.walls(c)}
-  dash(c){if(c.cool>0||this.over)return;c.dash=.15;c.cool=.5;c.work=null;this.say('dash',c)}
+  dash(c){if(c.cool>0||this.over)return;c.dash=.15;c.cool=this.perk(c,'cool',1)*.5;c.work=null;this.say('dash',c)}
   walls(c){const r=.36;c.x=Math.max(.5+r,Math.min(KW-1.5-r,c.x));c.z=Math.max(.5+r,Math.min(KH-1.5-r,c.z));const z0=.5+this.car.at,z1=z0+TLEN,x0=TX-.5,x1=TX+.5,px=Math.max(x0,Math.min(x1,c.x)),pz=Math.max(z0,Math.min(z1,c.z));const dx=c.x-px,dz=c.z-pz,d=Math.hypot(dx,dz);
     if(d<r){if(d>1e-5){c.x=px+dx/d*r;c.z=pz+dz/d*r}else{const o=[c.x-x0+r,x1-c.x+r,c.z-z0+r,z1-c.z+r],m=Math.min(...o);if(m===o[0])c.x=x0-r;else if(m===o[1])c.x=x1+r;else if(m===o[2]&&z0>1.1)c.z=z0-r;else if(z1<KH-1.1)c.z=z1+r;else c.x=c.x<TX?x0-r:x1+r}
       // caught between the trolley and a counter: out at the side
@@ -141,11 +152,11 @@ class Sim{
     const last=p.length===1,[tx,tz]=last?[x,z]:p[0],dx=tx-c.x,dz=tz-c.z,d=Math.hypot(dx,dz)||1e-3;if(last&&d<(g.s?.2:.14)){if(g.s){const fx=g.s.x-c.x,fz=this.z(g.s)-c.z,q=Math.hypot(fx,fz)||1;c.a=Math.atan2(fx,fz);c.fx=fx/q;c.fz=fz/q;c.vx=c.vz=0;this.aim(c);const f=g.then;c.go=null;if(f)f(g.s)}else c.go=null;return[0,0]}
     const k=last?Math.min(1,d*4):1;return[dx/d*Math.max(.25,k),dz/d*Math.max(.25,k)]}
 
-  toil(c,dt){if(c.spray){if(!c.hold||c.hold.k!=='ext'){c.spray=false;return}for(const s of this.st)if(s.fire>0){const dx=s.x-c.x,dz=this.z(s)-c.z,d=Math.hypot(dx,dz);if(d<3.1&&(dx*c.fx+dz*c.fz)/d>.72){s.fire-=dt*1.5;if(s.fire<=0){s.fire=0;s.soot=8;this.say('out',s)}}}this.say('spray',c);return}
-    const s=c.work;if(!s)return;if(c.st!==s||!this.job(s)||c.hold){c.work=null;return}c.chop+=dt;if(s.t==='K'){const f=s.item;f.p+=dt/this.M.chop*(this.M.chop>2?1.1:1)/1.15;if(Math.floor(c.chop/.19)!==Math.floor((c.chop-dt)/.19))this.say('chop',s,f);if(f.p>=1){f.p=0;f.s='cut';c.work=null;this.say('cut',s,f)}}
-    else{s.p+=dt/1.5;if(Math.floor(c.chop/.3)!==Math.floor((c.chop-dt)/.3))this.say('scrub',s);if(s.p>=1){s.p=0;s.n--;this.find('R').n++;this.say('clean',s);if(!s.n)c.work=null}}}
-  heat(s,dt){if(s.soot)s.soot=Math.max(0,s.soot-dt);const v=s.item;if(!isVes(v)||s.t!==VES[v.k]||s.fire>0)return;if(!v.on.length||v.burnt)return;const n=this.need(v),full=this.full(v),was=v.heat;if((!full||v.k==='mix')&&v.heat>=n)return;v.heat+=dt*(v.heat>=n?1/this.M.burn:1);if(was<n&&v.heat>=n&&full)this.say('done',s);const o=v.heat-n;if(v.k==='mix')return;if(full&&o>LATE-3&&Math.floor(o*2)!==Math.floor((was-n)*2))this.say('beep',s);if(full&&o>FIRE){v.burnt=true;v.on=[];v.heat=0;s.fire=1;s.ft=0;this.say('fire',s)}}
-  flames(dt){for(const s of this.st)if(s.fire>0){s.fire=Math.min(1,s.fire+dt*.06);s.ft=(s.ft||0)+dt;if(s.ft>8*this.M.burn){s.ft=0;const z=this.z(s),l=this.st.filter(o=>o.fire<=0&&!(o.soot>4)&&o.t!=='H'&&o.t!=='E'&&Math.abs(o.x-s.x)+Math.abs(this.z(o)-z)<1.2);if(l.length){const o=l[this.rnd()*l.length|0];o.fire=.6;o.ft=0;if(isFood(o.item))o.item=null;this.say('fire',o)}}}}
+  toil(c,dt){if(c.spray){if(!c.hold||c.hold.k!=='ext'){c.spray=false;return}for(const s of this.st)if(s.fire>0){const dx=s.x-c.x,dz=this.z(s)-c.z,d=Math.hypot(dx,dz);if(d<3.1&&(dx*c.fx+dz*c.fz)/d>.72){s.fire-=dt*1.5*this.perk(c,'spray');if(s.fire<=0){s.fire=0;s.soot=8;this.say('out',s)}}}this.say('spray',c);return}
+    const s=c.work;if(!s)return;if(c.st!==s||!this.job(s)||c.hold){c.work=null;return}c.chop+=dt;if(s.t==='K'){const f=s.item;f.p+=dt*this.perk(c,'chop')*(this.fx.knife>0?1.8:1)/this.M.chop*(this.M.chop>2?1.1:1)/1.15;if(Math.floor(c.chop/.19)!==Math.floor((c.chop-dt)/.19))this.say('chop',s,f);if(f.p>=1){f.p=0;f.s='cut';c.work=null;this.say('cut',s,f)}}
+    else{s.p+=dt*this.perk(c,'wash')*(this.fx.knife>0?1.8:1)/1.5;if(Math.floor(c.chop/.3)!==Math.floor((c.chop-dt)/.3))this.say('scrub',s);if(s.p>=1){s.p=0;s.n--;this.find('R').n++;this.say('clean',s);if(!s.n)c.work=null}}}
+  heat(s,dt){if(s.soot)s.soot=Math.max(0,s.soot-dt);const v=s.item;if(!isVes(v)||s.t!==VES[v.k]||s.fire>0)return;if(!v.on.length||v.burnt)return;const n=this.need(v),full=this.full(v),was=v.heat;if((!full||v.k==='mix')&&v.heat>=n)return;if(v.heat>=n&&this.fx.frost>0)return;v.heat+=dt*(v.heat>=n?1/this.M.burn:1);if(was<n&&v.heat>=n&&full)this.say('done',s);const o=v.heat-n;if(v.k==='mix')return;if(full&&o>LATE-3&&Math.floor(o*2)!==Math.floor((was-n)*2))this.say('beep',s);if(full&&o>FIRE){v.burnt=true;v.on=[];v.heat=0;s.fire=1;s.ft=0;this.say('fire',s)}}
+  flames(dt){if(this.fx.frost>0)return;for(const s of this.st)if(s.fire>0){s.fire=Math.min(1,s.fire+dt*.06);s.ft=(s.ft||0)+dt;if(s.ft>8*this.M.burn){s.ft=0;const z=this.z(s),l=this.st.filter(o=>o.fire<=0&&!(o.soot>4)&&o.t!=='H'&&o.t!=='E'&&Math.abs(o.x-s.x)+Math.abs(this.z(o)-z)<1.2);if(l.length){const o=l[this.rnd()*l.length|0];o.fire=.6;o.ft=0;if(isFood(o.item))o.item=null;this.say('fire',o)}}}}
   stars(){return this.goals.filter(v=>this.coins>=v).length}
 }
 
@@ -189,4 +200,4 @@ class Helper{constructor(sim,i){this.s=sim;this.c=sim.cooks[i];this.i=i;this.wai
     const used=[],all=miss.every(k=>{const v=S.st.find(s=>!used.includes(s)&&s.item&&(isFood(s.item)&&keyOf(s.item)===k||isVes(s.item)&&S.ready(s.item)&&S.makes(s.item)===k));if(v)used.push(v);return v}),R=S.find('R');
     if(all&&half)return this.go(half,use);if(all&&R.n)return this.go(R,use);
     const k=S.find('S'),d=S.find('D');if(k.n)return this.go(k,act);if(d.n)return this.go(d,use)}}
-if(typeof module!=='undefined')module.exports={PLACES,Sim,Helper,MODES,DISHES,ROUND};
+if(typeof module!=='undefined')module.exports={PLACES,Sim,Helper,MODES,DISHES,ROUND,CHEFS,GIFTS};
