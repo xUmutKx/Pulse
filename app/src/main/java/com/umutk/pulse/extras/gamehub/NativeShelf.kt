@@ -146,7 +146,7 @@ private fun frontOf(c: Context, g: GameRow): Bitmap {
     if (CaseCover.isLive(g.pkg)) {
         if (st != "plain") CaseCover.liveBox(c, g.pkg, st)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.let { return cover(it) } }
         val own = if (MegaGames.isMega(g.pkg)) MegaGames.cover(c, g.pkg.removePrefix(MegaGames.PREFIX)) else decode(HtmlGames.coverFile(c, HtmlGames.idOf(g.pkg)))
-        own?.let { return cover(it) }
+        own?.let { return CaseCover.standing(it, ART_W, ART_H) ?: cover(it) }
     }
     val file = listOf(caseFile(c, g.pkg), coverFile(c, g.pkg), steamCoverFile(c, g.pkg), playCoverFile(c, g.pkg)).firstOrNull { it.isFile }
     file?.let { decode(it) }?.let { return cover(it) }

@@ -61,6 +61,28 @@ internal object CaseCover {
 
     private fun saveMix(c: Context, m: Map<String, String>) { sp(c).edit().putString("boxMix", m.entries.joinToString(";") { "${it.key}=${it.value}" }).apply() }
 
+    /**
+     * A lying picture (our own games' covers are 10:7, their name written over them) for a standing box: cut to the box it would lose its name and half of what is on it.
+     * It stands whole across the box, and above and below it goes on, soft and darker, so that the box has no empty bands. Null when the picture stands already.
+     */
+    fun standing(art: Bitmap, w: Int, h: Int): Bitmap? {
+        if (w <= 0 || h <= 0 || art.width * h < art.height * w * 1.25f) return null
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(out); val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        // the middle of the picture, blurred by scaling it down and up, fills the box
+        val cw = art.height * w / h; val mid = Bitmap.createBitmap(art, (art.width - cw) / 2, 0, cw, art.height)
+        val tiny = Bitmap.createScaledBitmap(mid, 10, 15, true); val soft = Bitmap.createScaledBitmap(tiny, 80, 120, true)
+        cv.drawBitmap(soft, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), p); cv.drawColor(0x59000000)
+        if (mid !== art) mid.recycle(); tiny.recycle(); soft.recycle()
+        // the picture itself a little larger than the box is wide, its upper and lower edge melting into what is behind
+        val k = w * 1.04f / art.width; val pw = art.width * k; val ph = art.height * k; val y = (h - ph) * .44f; val edge = ph * .05f
+        val r = RectF((w - pw) / 2, y, (w + pw) / 2, y + ph); val at = android.graphics.Matrix().apply { setScale(k, k); postTranslate(r.left, r.top) }
+        val pic = android.graphics.BitmapShader(art, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(at) }
+        val fade = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(0, -1, -1, 0), floatArrayOf(0f, edge / ph, 1 - edge / ph, 1f), android.graphics.Shader.TileMode.CLAMP)
+        p.shader = android.graphics.ComposeShader(pic, fade, android.graphics.PorterDuff.Mode.DST_IN)
+        cv.drawRect(r, p)
+        return out
+    }
+
     /** The box picture of [art] in [style], 600 x 900. [art] is cropped to fill the case's window. */
     fun compose(c: Context, art: Bitmap, style: String): Bitmap? {
         val win = WINDOWS[style] ?: return null
@@ -125,7 +147,10 @@ internal object CaseCover {
             HtmlGames.isHtml(pkg) -> HtmlGames.coverFile(c, HtmlGames.idOf(pkg)).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.absolutePath) }
             else -> null
         } ?: return null
-        val box = compose(c, art, style) ?: return null
+        val win = WINDOWS[style] ?: return null
+        val tall = standing(art, win[2] - win[0], win[3] - win[1])
+        val box = compose(c, tall ?: art, style) ?: return null
+        tall?.recycle()
         val out = java.io.ByteArrayOutputStream(); box.compress(Bitmap.CompressFormat.JPEG, 86, out)
         box.recycle(); art.recycle()
         return out.toByteArray().also { live.put(key, it) }

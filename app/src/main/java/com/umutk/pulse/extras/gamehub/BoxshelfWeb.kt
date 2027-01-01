@@ -102,7 +102,11 @@ private fun serve(c: Context, url: android.net.Uri): WebResourceResponse? {
                 val pkg = HtmlGames.PREFIX + id
                 val st = CaseCover.styleOf(c, pkg)
                 CaseCover.liveBox(c, pkg, st)?.takeIf { st != "plain" }?.let { return@runCatching WebResourceResponse("image/jpeg", null, ByteArrayInputStream(it)) }
-                WebResourceResponse("image/jpeg", null, FileInputStream(HtmlGames.coverFile(c, id).takeIf { it.isFile } ?: return null))
+                val own = HtmlGames.coverFile(c, id).takeIf { it.isFile } ?: return null
+                android.graphics.BitmapFactory.decodeFile(own.path)?.let { CaseCover.standing(it, 600, 900) }?.let { b ->
+                    val out = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 88, out); b.recycle()
+                    return@runCatching WebResourceResponse("image/jpeg", null, ByteArrayInputStream(out.toByteArray())) }
+                WebResourceResponse("image/jpeg", null, FileInputStream(own))
             }
             "mcover" -> {
                 val id = parts.getOrNull(1)?.takeIf { it.all { ch -> ch.isLetterOrDigit() || ch == '_' } } ?: return null

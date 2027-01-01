@@ -2808,3 +2808,7 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - [derlenmedi] Kapalı anahtarlar koyu sayfada görünüyor; yerli çökme kaydı çöken iş parçacığını yazıyor; YTX "Service not registered" çökmesi
 - [derlenmedi] Compose 1.7.2 -> 1.7.8: listelerdeki "measure is called on a deactivated node" çökmesi
 - [derlenmedi] 2.8.59: Okey, Bilardo, Mini Golf, Pasyans, Oyun Odası alt katı, Batak dersleri; masa oyunları paketi 1.8.0; notlar
+
+- 2027-01-01 (derlenmedi): Kurulum penceresi arkadaki sayfanın görünümünü bozmuyor; Tekirdağ canlı otobüs saati düzeltildi; müzik sırası, şarkı sözü ve şarkı bilgisi (yıl, tür, sanatçı) düzeltildi.
+- 2027-01-01 (derlenmedi): Oyun Odası: masaüstü simge, yeni oyunlar bilgisayar kartında, oturunca eller klavye ve farede, açılışta masadan kalkma, Son Kaşık beş destesiyle. Masa oyunları paketi 1.9.0.
+- 2027-01-01 (derlenmedi): Oyunlar kendiliğinden güncellenir (Wi-Fi; mobil veride yalnız küçükler). Yatay kapaklar kutuda kesilmez. Moloz ve Kırk Gece kapaklarına ad.

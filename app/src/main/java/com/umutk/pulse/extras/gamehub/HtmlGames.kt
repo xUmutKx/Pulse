@@ -193,12 +193,15 @@ class HtmlGameActivity : Activity() {
     private val suffix = ".hgame.pulse.local"
     private var runner: ShotRunner? = null
     private var link: GameLink? = null
+    /** Our own game this page is, as the list of updates names it. */
+    private var mine = ""
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val id = intent.getStringExtra("id")?.takeIf { it.all { ch -> ch.isLetterOrDigit() } } ?: run { finish(); return }
+        if (id.startsWith("arc")) { mine = id.removePrefix("arc"); GameUpdates.open += mine }
         val base = HtmlGames.dir(this, id)
         val w = WebView(this)
         web = w
@@ -355,7 +358,7 @@ class HtmlGameActivity : Activity() {
     override fun onPause() { super.onPause(); keepSave(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, got: IntArray) { super.onRequestPermissionsResult(code, names, got); if (code == GameLink.ASK) link?.allowed() }
-    override fun onDestroy() { runner?.stop(save = true); runner = null; link?.close(); link = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
+    override fun onDestroy() { runner?.stop(save = true); runner = null; link?.close(); link = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; if (mine.isNotEmpty()) { GameUpdates.open -= mine; GameUpdates.soon(this) }; super.onDestroy() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
