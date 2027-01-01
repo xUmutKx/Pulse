@@ -5,6 +5,7 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+adres|Three winter days on the street, a brush, and a card with an empty line.|Sokakta üç kış günü, bir fırça ve adres satırı boş bir kimlik.
 pijama|Empty pyjamas blown across the rooftops. Hold on, climb, swing.|Rüzgârın çatılara savurduğu içi boş bir pijama. Tutun, tırman, sallan.
 pelte|A slime farm you walk: pull jellies in, feed them, sell their beads.|İçinde gezdiğin slime çiftliği: pelteleri topla, besle, boncuklarını sat.
 parsel|Draw the plan, colour the plots, and a city stands up out of the paper.|Planı çiz, parselleri boya; şehir kâğıttan ayağa kalksın.
