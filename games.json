@@ -1,6 +1,20 @@
 {
 "games": {
 "batak": {
+"a": {
+"c": "#24418f",
+"d": [
+"Bid, name the trump, fall hard.",
+"İhaleyi al, kozu söyle, batma."
+],
+"d2": "#0d1634",
+"g": "table",
+"k": "table",
+"t": [
+"Batak",
+"Batak"
+]
+},
 "f": {
 "cover.jpg": "2e83bb880c1e61554a772f8f4818e58d069039b218579acecd73fb4a2206ba35",
 "guide.js": "73776cec2c0deaf1b118ba3e75d3e373fe2cda9cf8962d762a5eafe9761244e0",
@@ -14,6 +28,20 @@
 "size": 226722
 },
 "bughunt": {
+"a": {
+"c": "#2f7d5a",
+"d": [
+"Insects as big as cars, ten nights.",
+"Araba kadar böcekler, on gece."
+],
+"d2": "#102626",
+"g": "short",
+"k": "act",
+"t": [
+"Bug Hunt: Night Shift",
+"Bug Hunt: Night Shift"
+]
+},
 "f": {
 "cover.jpg": "0c0b20b8699725a117ef20fedc38808ec984ab2c11b7cfe10d7e17def2dc0d72",
 "guide.js": "d778fbc3b78ba4eaaf76436754571004de996f87a441ee3f0b64c97bfc444001",
@@ -25,6 +53,20 @@
 "size": 88547
 },
 "dama": {
+"a": {
+"c": "#1a7a68",
+"d": [
+"Turkish draughts and the game where the loser wins.",
+"Türk daması, bir de kaybedenin kazandığı."
+],
+"d2": "#0a252a",
+"g": "table",
+"k": "table",
+"t": [
+"Dama",
+"Dama"
+]
+},
 "f": {
 "cover.jpg": "eff36cb3a1433df24a724ab8840a0a2780d79b9c4f12056857992099346cee23",
 "guide.js": "7f50ee1d015080902b0f705534a8540d8188faa5df1f0d84b5cbda06078add26",
@@ -38,6 +80,20 @@
 "size": 222195
 },
 "deeplantern": {
+"a": {
+"c": "#4a8a62",
+"d": [
+"Air, hull and light are all you have.",
+"Havan, gövden ve ışığın var, başka bir şeyin yok."
+],
+"d2": "#172928",
+"g": "short",
+"k": "calm",
+"t": [
+"Deep Lantern",
+"Deep Lantern"
+]
+},
 "f": {
 "cover.jpg": "ca90276ec05fa600c405de286c1e8352605357eb41b805c79f440da4141dd58b",
 "guide.js": "ae22e2990bcc45142fc0f0502bb7ea8ea9f4d8faad67e019d6da600ae4912a5e",
@@ -50,6 +106,21 @@
 "size": 119823
 },
 "dosyalar": {
+"a": {
+"c": "#a8743c",
+"d": [
+"Old cases, real evidence, and suspects who do not like your questions.",
+"Eski davalar, sahici deliller ve sorularından hoşlanmayan şüpheliler."
+],
+"d2": "#1c120a",
+"g": "big",
+"k": "puz",
+"t": [
+"Cold Files",
+"Kapanmamış Dosyalar"
+],
+"wip": 1
+},
 "f": {
 "art.js": "e9475a7b1fa48c675460a127260f343f4b8b42e9860b0ed1d9041ffb850d6833",
 "art/concrete.webp": "1f5b528df8c091fccef447d85d6c6e21b637f74edd328c8b49dd95bc5161b772",
@@ -104,6 +175,20 @@
 "size": 659360
 },
 "dusk": {
+"a": {
+"c": "#8a4a9a",
+"d": [
+"You are the wind that carries the flock.",
+"Sürüyü taşıyan rüzgâr sensin."
+],
+"d2": "#271937",
+"g": "short",
+"k": "calm",
+"t": [
+"Ten Thousand Wings",
+"On bin kanat"
+]
+},
 "f": {
 "cover.jpg": "924ebd0597a93fd3e3e9a2fe0cd06bd178361f2782ba9d6c47f07222f9f47f51",
 "guide.js": "aab48f7be2c1128c3a5ece667c1b55c58b69901a29aace6e81d3053ab4e25e1c",
@@ -115,6 +200,20 @@
 "size": 59475
 },
 "dustrally": {
+"a": {
+"c": "#c96a8f",
+"d": [
+"Long slides from the red desert to the snow pass.",
+"Kızıl çölden karlı geçide uzun kaymalar."
+],
+"d2": "#382134",
+"g": "short",
+"k": "race",
+"t": [
+"Dust Rally",
+"Dust Rally"
+]
+},
 "f": {
 "cover.jpg": "648c47741fa93df8bedb3069b7ad5cff8dd2483807920b8b53a3b72019ececbb",
 "guide.js": "82c9b16026f7bcf72d4159b9f252dd8b52f4d5ef788c65810efa62b20f76ce2b",
@@ -126,6 +225,20 @@
 "size": 89628
 },
 "emberpass": {
+"a": {
+"c": "#6b86b8",
+"d": [
+"Three mountain roads and thirty waves.",
+"Üç dağ yolu, otuz dalga."
+],
+"d2": "#1f283e",
+"g": "short",
+"k": "strat",
+"t": [
+"Ember Pass",
+"Ember Pass"
+]
+},
 "f": {
 "cover.jpg": "6688b1d4106e7b1a64c064b0783d39fcc50ea8b59f69f4bb6696c59e04ea44d8",
 "guide.js": "a0b51cc4c891c83001c8dd567b9865f0bc23624a06f78d223004ecf7f132daed",
@@ -137,6 +250,21 @@
 "size": 98405
 },
 "erlik": {
+"a": {
+"c": "#d3264a",
+"d": [
+"The underworld lord's daughter fights her way up, one morning at a time.",
+"Yeraltı beyinin kızı, her sabah yeniden, yukarı doğru dövüşür."
+],
+"d2": "#1a0a1f",
+"g": "big",
+"k": "act",
+"p": "46% 50%",
+"t": [
+"Erlik's Gate",
+"Erlik'in Kapısı"
+]
+},
 "f": {
 "art.js": "372cebee5b608cd301f3bf5b9c7ec28115c070b40f78aacf115cb0dc53dec829",
 "art/band.webp": "8cea6040f2d79fa7baec91b054abba782ac993fd9af214bcf559253edd201f20",
@@ -180,6 +308,20 @@
 "size": 386871
 },
 "fisek": {
+"a": {
+"c": "#a32a1c",
+"d": [
+"Paint or blank? Count the shells.",
+"Boya mı, boş mu? Fişekleri say."
+],
+"d2": "#2e1016",
+"g": "table",
+"k": "table",
+"t": [
+"Last Shell",
+"Son Fişek"
+]
+},
 "f": {
 "cover.jpg": "15b5414a3cf2ae7290e1c876ca479f0bb6b87194fc7ae6fd9e9d97b11f368d37",
 "guide.js": "75f9bced24d2ee36ee7c626c4d1779b67995c04c20582a9b109633f6cb6588ab",
@@ -194,6 +336,20 @@
 "size": 226751
 },
 "gecit": {
+"a": {
+"c": "#5b7f6a",
+"d": [
+"A booth, a stamp and a queue. Who gets through is up to you.",
+"Bir kulübe, bir mühür, bir kuyruk. Kimin geçeceği sana kalmış."
+],
+"d2": "#121a18",
+"g": "big",
+"k": "puz",
+"t": [
+"The Pass",
+"Geçit"
+]
+},
 "f": {
 "audio.js": "6641bee0e4b94bff1d1611f01a2d99f276f3aa48c56230232d15ea6368db7705",
 "core.js": "347b880998d83a274daf60119b881efefb91c5b8c806b58d8d89c8dcff782d8e",
@@ -218,6 +374,20 @@
 "size": 220591
 },
 "gridkeeper": {
+"a": {
+"c": "#33507a",
+"d": [
+"Wire an island, keep the lights on.",
+"Bir adaya hat çek, ışıkları açık tut."
+],
+"d2": "#111a2e",
+"g": "short",
+"k": "puz",
+"t": [
+"Gridkeeper",
+"Gridkeeper"
+]
+},
 "f": {
 "cover.jpg": "0ac854e392b92fd58ef485d964450b506dc4435d46574754b440ae202a15ae87",
 "guide.js": "a44efd226d6013f9300ec0f06cd0af777eb7d2e61c1b82f442f11c4216b7eafc",
@@ -229,6 +399,20 @@
 "size": 60051
 },
 "hileli": {
+"a": {
+"c": "#b03a6a",
+"d": [
+"Backgammon bent out of shape by charms, crooked dice and stubborn tea-house keepers.",
+"Uğurlarla, hileli zarlarla ve inatçı kahvecilerle çığırından çıkmış tavla."
+],
+"d2": "#1a0d1c",
+"g": "big",
+"k": "card",
+"t": [
+"Loaded Dice",
+"Hileli Zar"
+]
+},
 "f": {
 "art.js": "4c4edb57015c43856eea4fae3eda41f83959b466635f7bb12c04d8943d3f64c8",
 "audio.js": "4fd8b34ee8f27902da80c2cad76bf7c4391e9c4e88d978ac5baee8ceb2ff5c87",
@@ -251,6 +435,20 @@
 "size": 210939
 },
 "hokey": {
+"a": {
+"c": "#1767d8",
+"d": [
+"The fastest table in the room.",
+"Odanın en hızlı masası."
+],
+"d2": "#092047",
+"g": "table",
+"k": "table",
+"t": [
+"Air Hockey",
+"Hava Hokeyi"
+]
+},
 "f": {
 "cover.jpg": "7d56bfac38d8446c625a3ac66f8842950c2f89e3b2fb33e7b5e41ba837a5dd28",
 "guide.js": "2c204dbb0ce07f7702a324bd5b2ad7311f447ed4d19bf7542d344a468ca0c69c",
@@ -265,6 +463,20 @@
 "size": 221638
 },
 "hollowkeep": {
+"a": {
+"c": "#d07a30",
+"d": [
+"New halls on every floor, a warden every third.",
+"Her katta yeni salonlar, her üç katta bir bekçi."
+],
+"d2": "#3a251b",
+"g": "short",
+"k": "act",
+"t": [
+"Hollow Keep",
+"Hollow Keep"
+]
+},
 "f": {
 "cover.jpg": "d56ef3af485f2c330602d40c486e54a167d4ffa07bf99ef5ec7018a25d115bce",
 "guide.js": "027e55859fd39b1d19e3c5deee514927fea5ab9e12a608507ae2e7690f21bd00",
@@ -276,6 +488,20 @@
 "size": 101931
 },
 "hookline": {
+"a": {
+"c": "#8a3f86",
+"d": [
+"A courier, a rope and a city at dusk.",
+"Bir kurye, bir halat, akşam vakti bir şehir."
+],
+"d2": "#271631",
+"g": "short",
+"k": "act",
+"t": [
+"Hookline",
+"Hookline"
+]
+},
 "f": {
 "cover.jpg": "0184e3586f4130a41a550b14463d45884cd3689894889d2b0c4ddaa8fb70ecd3",
 "guide.js": "18b05b7e56819307e828de28c157bfae546f5bf5cb2744cc65c42177710e5532",
@@ -287,6 +513,21 @@
 "size": 54806
 },
 "iksir": {
+"a": {
+"c": "#7a4fd0",
+"d": [
+"Six rooms, one cauldron and customers who cannot wait.",
+"Altı oda, bir kazan ve bekleyemeyen müşteriler."
+],
+"d2": "#1b1030",
+"g": "big",
+"k": "calm",
+"p": "30% 50%",
+"t": [
+"Potion House",
+"İksirhane"
+]
+},
 "f": {
 "art.js": "85712dd562e84493479444b8de4b67c7d987bc67bd814dbea99d3e99e2822ffe",
 "core.js": "66cedfcbcf0bbdd68ab955e0153198c2675b3c5dee3ef633bf1ffd5d1b186527",
@@ -312,6 +553,20 @@
 "size": 307978
 },
 "incehava": {
+"a": {
+"c": "#e0603a",
+"d": [
+"Climb Mount Ararat breath by breath, through eight chapters and then without end.",
+"Ağrı Dağı'na soluk soluk tırman: sekiz bölüm, sonra bitmeyen bir yol."
+],
+"d2": "#1a1440",
+"g": "big",
+"k": "act",
+"t": [
+"Thin Air",
+"İnce Hava"
+]
+},
 "f": {
 "art.js": "b0f6dc1632b64a31f127399846dc08e897d948083fd4e0eae4479692f4b42e9e",
 "audio.js": "cf6137ed9d59c18629bc0c698854f97a394c113945f9394407466b5b567d2ceb",
@@ -340,6 +595,20 @@
 "size": 290372
 },
 "kandil": {
+"a": {
+"c": "#e39a2d",
+"d": [
+"Climb a tower of Anatolian tales with a lamp and a growing deck.",
+"Elinde kandil, büyüyen bir desteyle Anadolu masallarının kulesine tırman."
+],
+"d2": "#23113a",
+"g": "big",
+"k": "card",
+"t": [
+"Kandil",
+"Kandil"
+]
+},
 "f": {
 "cover.jpg": "8565e55e504c9ccaf565ea6504c4ee08f1577671c9b335000f74c3087d41a083",
 "guide.js": "43052f92cf64ee7617a7311331b4bc2574a429e37a7084983b1c810ce79e95c7",
@@ -353,6 +622,21 @@
 "size": 229428
 },
 "karakoc": {
+"a": {
+"c": "#a33bd0",
+"d": [
+"Run a paper camp by day, win back the bell from four old spirits by night.",
+"Gündüz kâğıttan obanı kur, gece çanı dört eski ruhtan geri al."
+],
+"d2": "#1d0733",
+"g": "big",
+"k": "strat",
+"p": "48% 50%",
+"t": [
+"Black Ram",
+"Kara Koç"
+]
+},
 "f": {
 "art.js": "f509d4210fda6b595359f1448f2ad139138d2c338d698bfccfb6ca18ca5290c8",
 "art/barB.webp": "672edfc77ad8aaed843f05e3b5ce6d3ba9fd3873798b460f3af0ffd6c304986e",
@@ -409,6 +693,20 @@
 "size": 633393
 },
 "katmer": {
+"a": {
+"c": "#1f8a83",
+"d": [
+"Poker hands folded over and over: 120 charms, 15 decks.",
+"Üst üste katlanan poker elleri: 120 uğur, 15 deste."
+],
+"d2": "#08211f",
+"g": "big",
+"k": "card",
+"t": [
+"Katmer",
+"Katmer"
+]
+},
 "f": {
 "charms.js": "172e0b222edb3d43236052deb7e01d538d1d3babb30ee2e8d12b8f19fa47c213",
 "cover.jpg": "02e548027749fdce80830a62dc5d7ebe8c262fa1606897473a6f79f17ac6807b",
@@ -425,6 +723,20 @@
 "size": 141966
 },
 "koliler": {
+"a": {
+"c": "#c08a5a",
+"d": [
+"Unpack a life, one home after another.",
+"Bir hayatı, evden eve, kutulardan çıkar."
+],
+"d2": "#241810",
+"g": "big",
+"k": "calm",
+"t": [
+"Every Box",
+"Koliler"
+]
+},
 "f": {
 "acts.js": "b466c02da1cc11a1535ea0d9c4e496450490231201a0c4a6e85247ff628d6ca8",
 "audio.js": "6e54bc1b74127069fa8854eed7b4704d85e13b16b9ce990af39da766c1db5955",
@@ -454,6 +766,21 @@
 "size": 235746
 },
 "kovanalti": {
+"a": {
+"c": "#f0a818",
+"d": [
+"A small bee with a needle goes down where the honey is black.",
+"İğneli küçük bir arı, balın kara olduğu yere iner."
+],
+"d2": "#1b1a0c",
+"g": "big",
+"k": "act",
+"p": "40% 50%",
+"t": [
+"Under the Hive",
+"Kovan Altı"
+]
+},
 "f": {
 "art.js": "1de33ef274c85de137e49bd6da2050bc9ce1f9a3a8519e132ca4421baea437ad",
 "beasts.js": "5227f23ca82cc7f2b4731169d708c0f6985d9a2299669532af777087daebe376",
@@ -475,6 +802,20 @@
 "size": 175522
 },
 "koztac": {
+"a": {
+"c": "#e8502a",
+"d": [
+"Fifteen companions, one twenty-sided die and a dragon who wants his fire back.",
+"On beş yoldaş, yirmi yüzlü bir zar ve ateşini geri isteyen bir ejderha."
+],
+"d2": "#2a0b08",
+"g": "big",
+"k": "rpg",
+"t": [
+"Ember Crown",
+"Köz Tacı"
+]
+},
 "f": {
 "act.js": "4564dd0960e0f7cd4b85e847a222991439efe1bb16f028f7bd189c2bd70d705d",
 "art/enamel.webp": "98d8ab4d9e7d1f0153e2456e6a7810e954770ae5bf94dd4311bbdcd68c3274a2",
@@ -526,6 +867,20 @@
 "size": 452337
 },
 "kurbaga": {
+"a": {
+"c": "#3f9e2c",
+"d": [
+"Leap onto the tree. Do not shake it.",
+"Ağaca sıçra. Sallama."
+],
+"d2": "#142f1a",
+"g": "table",
+"k": "table",
+"t": [
+"Willow Frogs",
+"Söğüt Kurbağaları"
+]
+},
 "f": {
 "cover.jpg": "7a1551497cc32261704ec8b90f3e3436c0effa62f6e6dae012e26b89ca883b24",
 "guide.js": "a964171ed8507170c4599a28b13c2213c8460ba94f4c2e3050e69bd81302263f",
@@ -540,6 +895,20 @@
 "size": 243765
 },
 "langirt": {
+"a": {
+"c": "#2f9a3c",
+"d": [
+"Eight rods, one ball, a friend across.",
+"Sekiz çubuk, bir top, karşında bir arkadaş."
+],
+"d2": "#102e1e",
+"g": "table",
+"k": "table",
+"t": [
+"Table Football",
+"Langırt"
+]
+},
 "f": {
 "cover.jpg": "dd9fe2ed7ea6ca625a5bd235f9c3b22ab6ccb0e17f8241ca5f08a410ad0a81da",
 "guide.js": "f62d3fa4bbb10c19c6bb120e8d2b49758af0ed9023ccb41aa18770496abed5eb",
@@ -554,6 +923,20 @@
 "size": 232296
 },
 "lastspoon": {
+"a": {
+"c": "#d2352b",
+"d": [
+"Colours, numbers and one shout at the end.",
+"Renkler, sayılar ve sonda bir bağırış."
+],
+"d2": "#3a131a",
+"g": "table",
+"k": "table",
+"t": [
+"Last Spoon",
+"Son Kaşık"
+]
+},
 "f": {
 "cover.jpg": "b7dc52ceed088c1e842f468ee4c59cd56b856a861f11751288d7791d686779f7",
 "guide.js": "f8d67f5dc529dad797ab25aaa6efdf4e3dee975c073e123940567d83a91dbe63",
@@ -568,6 +951,21 @@
 "size": 262959
 },
 "lufer": {
+"a": {
+"c": "#1f9fe0",
+"d": [
+"Dive by day, run a fish house on the Bosphorus by night.",
+"Gündüz dal, gece Boğaz'daki balık lokantasını çevir."
+],
+"d2": "#06243a",
+"g": "big",
+"k": "calm",
+"p": "40% 50%",
+"t": [
+"Lüfer",
+"Lüfer"
+]
+},
 "f": {
 "art/btn.webp": "f97d55239cfd133a4af0186fa86a43d5975880a64561a9912a48c0141a999b33",
 "art/card.webp": "6e255a849dccb41e25ca630f904b3ccf5e3398b9233c65f682fb371f1989a96f",
@@ -618,6 +1016,21 @@
 "size": 1410641
 },
 "mumpayi": {
+"a": {
+"c": "#c98a3a",
+"d": [
+"Cards on a kilim in a snowed-in village. The candle is the clock.",
+"Karla kapanmış bir köy odasında, kilimin üstünde kâğıt. Süre, mum kadar."
+],
+"d2": "#1d1208",
+"g": "big",
+"k": "card",
+"p": "60% 50%",
+"t": [
+"A Share of the Candle",
+"Mum Payı"
+]
+},
 "f": {
 "CREDITS.txt": "1670895d930104b3a8e67da0dcc789e35986c345df8dbe3a8ac65175f99eebdd",
 "arts.js": "af50c2508cbfd640b45041f798378773f633ec90116cb1e414a1babbabfaad3e",
@@ -662,6 +1075,21 @@
 "size": 1197633
 },
 "oba": {
+"a": {
+"c": "#3fa34d",
+"d": [
+"Gather, build, go through four ages, and hold what you built.",
+"Topla, kur, dört çağ geç, kurduğunu koru."
+],
+"d2": "#10240f",
+"g": "big",
+"k": "strat",
+"p": "60% 50%",
+"t": [
+"Oba: From Tent to Throne",
+"Oba: Çadırdan Tahta"
+]
+},
 "f": {
 "cover.jpg": "0231c3e934169b9322b5d6761790fc797c078507dca2ac7803d3fdb7fd0f585a",
 "guide.js": "9dad115eb5febfcaeced87586478866687fec96e6739d2549dc48af49ab9041f",
@@ -676,6 +1104,20 @@
 "size": 161320
 },
 "ocak": {
+"a": {
+"c": "#e8742a",
+"d": [
+"Keep the last fire burning while the whole night comes for it.",
+"Bütün gece üstüne gelirken son ateşi söndürme."
+],
+"d2": "#1c0d08",
+"g": "big",
+"k": "act",
+"t": [
+"The Last Hearth",
+"Son Ocak"
+]
+},
 "f": {
 "audio.js": "d513575e835745e85557540fbf8e05a235ec4dca34a2fbbcf4e4291bded174cd",
 "core.js": "c99166238aea6f0203ce80bcc130b8e13bfe017accce250d98dd84df7fb47978",
@@ -712,6 +1154,20 @@
 "size": 234732
 },
 "okey101": {
+"a": {
+"c": "#157a53",
+"d": [
+"Open with 101 or with pairs. Mind the okey.",
+"101'le ya da çiftle aç. Okeye dikkat."
+],
+"d2": "#092524",
+"g": "table",
+"k": "table",
+"t": [
+"101 Okey",
+"101 Okey"
+]
+},
 "f": {
 "cover.jpg": "31154f27efe079dcd1cc2abed329160d1968e0f24936ffdf7211db579c9c8a9d",
 "icons.webp": "c488b854826cccf182d8d4343eba1d2b14cfa197a6a331f8d5d395fd7d154eb1",
@@ -724,6 +1180,20 @@
 "size": 273839
 },
 "patika": {
+"a": {
+"c": "#d8593a",
+"d": [
+"Seven mountains, 56 trails and five bikes. Every way down is yours.",
+"Yedi dağ, 56 patika, beş bisiklet. Aşağı inen her yol senin."
+],
+"d2": "#2a1a24",
+"g": "big",
+"k": "race",
+"t": [
+"Patika: Seven Mountains",
+"Patika: Yedi Dağ"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "81c6c71d83b5b45d7344f96df12bb4a2477a5b092a9144757ee1d0f50f855175",
 "bake.js": "737dc14324b134787b09ae7729c3d009eeb76d8114384a79122d67030b05c1e5",
@@ -754,6 +1224,20 @@
 "size": 191394
 },
 "pisti": {
+"a": {
+"c": "#e5702a",
+"d": [
+"Catch the lone card.",
+"Tek kâğıdı yakala."
+],
+"d2": "#3f2319",
+"g": "table",
+"k": "table",
+"t": [
+"Pişti",
+"Pişti"
+]
+},
 "f": {
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
 "guide.js": "ff8e30484ada0b665f0caef67153f79d0bff6ac42cd51afcc383e6673c3a4c6a",
@@ -767,6 +1251,20 @@
 "size": 227311
 },
 "reddome": {
+"a": {
+"c": "#c9582e",
+"d": [
+"Keep a colony breathing on Mars.",
+"Mars'ta bir koloniyi nefeste tut."
+],
+"d2": "#381c1a",
+"g": "short",
+"k": "strat",
+"t": [
+"Red Dome",
+"Red Dome"
+]
+},
 "f": {
 "cover.jpg": "b162a2e97362e46f22d17c553e58c7084440d09955dd9c07172de0319007e622",
 "guide.js": "2cca3f3fbe8a3affc3b4078477e093f2f4e20630405748b9cd99ca62d5b1f5b2",
@@ -779,6 +1277,20 @@
 "size": 130429
 },
 "salon": {
+"a": {
+"c": "#2c7a4a",
+"d": [
+"Walk in, take a box off the shelf, sit down.",
+"İçeri gir, raftan bir kutu al, otur."
+],
+"d2": "#0f2522",
+"g": "table",
+"k": "table",
+"t": [
+"Games Room",
+"Oyun Odası"
+]
+},
 "f": {
 "boxes.jpg": "c04c5b1f5fde6625e4eb5d6205df7c955d6c184d7acb922f5551abe815c06d96",
 "cases.js": "d2aa8b2f843c20963bb64a76474e724855e9fab43677167199cfe6a61e5c7612",
@@ -805,6 +1317,20 @@
 "size": 4078792
 },
 "satranc": {
+"a": {
+"c": "#5b34b0",
+"d": [
+"Seven carved sets, thirteen materials.",
+"Yedi oyma takım, on üç malzeme."
+],
+"d2": "#1b133c",
+"g": "table",
+"k": "table",
+"t": [
+"Chess",
+"Satranç"
+]
+},
 "f": {
 "cover.jpg": "cb0843f2d75749051eb5a96b27f0eb994a41924b5084a37a4fee807718b98109",
 "icons.webp": "46165056c6771ee108a97a9ae4d7fa119d0923690e292408ed426bce760d5dbd",
@@ -818,6 +1344,20 @@
 "size": 267944
 },
 "sisalti": {
+"a": {
+"c": "#3f8a96",
+"d": [
+"Fish the islands by day. Be in harbour before the fog wakes.",
+"Gündüz adalarda balık tut. Sis uyanmadan limana dön."
+],
+"d2": "#08161c",
+"g": "big",
+"k": "calm",
+"t": [
+"Under the Fog",
+"Sis Altı"
+]
+},
 "f": {
 "art/paper.webp": "26637d0f2cf1eb23a7f069a1e07000f6e06d1526d0ecb10cfa6ef9e6997a0a04",
 "art/wood.webp": "829f381a71f32cfd7a9e92f1b7e8708dbea2b23e92eb800252589c5d78a8f97e",
@@ -855,6 +1395,20 @@
 "size": 292794
 },
 "skymarble": {
+"a": {
+"c": "#b87aa8",
+"d": [
+"Roll along gardens that hang in the sky.",
+"Gökte asılı bahçelerde yuvarlan."
+],
+"d2": "#33253a",
+"g": "short",
+"k": "puz",
+"t": [
+"Sky Marble",
+"Sky Marble"
+]
+},
 "f": {
 "cover.jpg": "d841505d519ed9e900fff9c48e44b5f2813f95e3b1491f2dee60c6b82b78e3ca",
 "guide.js": "713bfd2c96fcff34e1b70d10c001317fe8dec96e101491f18d04685a879ca569",
@@ -866,6 +1420,20 @@
 "size": 84708
 },
 "sogutlu": {
+"a": {
+"c": "#4fae3a",
+"d": [
+"A field, a barn, a village of neighbours and a mill that went silent.",
+"Bir tarla, bir ahır, komşularla dolu bir köy ve susmuş bir değirmen."
+],
+"d2": "#12260e",
+"g": "big",
+"k": "calm",
+"t": [
+"Söğütlü",
+"Söğütlü"
+]
+},
 "f": {
 "art.js": "785969dbbc57b2dd6a5d374a59db6981514fa031419f74186aa5f0ed49e65cc8",
 "art/bar.webp": "d2851df38943aae142a747204b707087630de95933b30343beccda5663b4dd63",
@@ -925,6 +1493,20 @@
 "size": 349535
 },
 "sonperde": {
+"a": {
+"c": "#8a4bd6",
+"d": [
+"A shadow puppet cuts his strings and fights his way across the screen.",
+"Bir gölge oyunu kuklası iplerini keser, perdenin öbür ucuna dövüşerek gider."
+],
+"d2": "#1b0b2b",
+"g": "big",
+"k": "act",
+"t": [
+"Son Perde",
+"Son Perde"
+]
+},
 "f": {
 "air.js": "d84392ed36ceb3f2dbffaa11e00b1ad5ef3d93c971a6a508d3a01aed419cd97a",
 "art/boss.webp": "0b88c039b74826d822dc28b6569596320f7599c0e985aceb61a0455705a35fcd",
@@ -1081,6 +1663,20 @@
 "size": 730498
 },
 "tabya": {
+"a": {
+"c": "#b0643c",
+"d": [
+"Three clockwork machines, a small board, and every blow seen before it falls.",
+"Üç kurmalı makine, küçük bir tahta; her darbeyi inmeden önce görürsün."
+],
+"d2": "#1b1410",
+"g": "big",
+"k": "strat",
+"t": [
+"Redoubt",
+"Tabya"
+]
+},
 "f": {
 "audio.js": "ebfc4347e166ee98b47782a890b3a2aad9428e2020674150b308849a9271e949",
 "battle.js": "6fdc68ce1add8ddb387639c1a27b41412f7b5a12a3c81b569f7d45ff9eee0585",
@@ -1109,6 +1705,20 @@
 "size": 216528
 },
 "tapu": {
+"a": {
+"c": "#1f6fc4",
+"d": [
+"Buy the quarter, build on it, outlast the neighbours.",
+"Mahalleyi al, üstüne kur, komşulardan uzun dayan."
+],
+"d2": "#0c2241",
+"g": "table",
+"k": "table",
+"t": [
+"Tapu",
+"Tapu"
+]
+},
 "f": {
 "cover.jpg": "964a7eff28eea978050002a8b5a4fba10c1b49a0396f937467ddf9ee355f3cc7",
 "guide.js": "6a4f96b8171b422df76a8ece74c94d8ba45e17d6cc9eadfb858b3f6739585d56",
@@ -1123,6 +1733,20 @@
 "size": 260732
 },
 "tavla": {
+"a": {
+"c": "#8a4a1c",
+"d": [
+"Backgammon, with Hapis and Gül Bahar too.",
+"Klasik, Hapis ve Gül Bahar."
+],
+"d2": "#271916",
+"g": "table",
+"k": "table",
+"t": [
+"Tavla",
+"Tavla"
+]
+},
 "f": {
 "cover.jpg": "d2bdc0deb3f6eb549f67dd88af7c14e9a4c8a7030b0b7a2d7e2dd1dd0be7012d",
 "guide.js": "244d8ddd407d09ae74f76fe8574255bccd3f6bf083d950dcf59ee1f125ace677",
@@ -1136,6 +1760,20 @@
 "size": 263596
 },
 "tepsi": {
+"a": {
+"c": "#d5502a",
+"d": [
+"The rim pays most and tips first.",
+"Kenar çok kazandırır, önce o devrilir."
+],
+"d2": "#3b1a19",
+"g": "table",
+"k": "table",
+"t": [
+"Steady Tray",
+"Denge Tepsisi"
+]
+},
 "f": {
 "cover.jpg": "ff8bb7fe7b4c8e5bff69d3b589cb60a675811cd569a24d2759ac170fc278b3b8",
 "guide.js": "35ce8e5d322b6c357e741f061b1201a82d038cb3a333fca38e483b5883791aa6",
@@ -1150,6 +1788,20 @@
 "size": 244806
 },
 "tidelands": {
+"a": {
+"c": "#2f8a9a",
+"d": [
+"March at low tide, be home before the flood.",
+"Çekilince yürü, sel gelmeden dön."
+],
+"d2": "#102937",
+"g": "short",
+"k": "strat",
+"t": [
+"Tidelands",
+"Tidelands"
+]
+},
 "f": {
 "cover.jpg": "799a86e8a037e9cce0be33962aa55c5d176e599ccb2da30fc4d0b38954ca4d11",
 "guide.js": "56b43c29e96384b8b6cf642803d47713902381628bd3f7dd9b154387ab1cb249",
@@ -1161,6 +1813,20 @@
 "size": 73220
 },
 "tombala": {
+"a": {
+"c": "#a82a3c",
+"d": [
+"Numbers draw themselves, two to twelve at one table.",
+"Sayılar kendi çekilir, bir masada iki ile on iki kişi."
+],
+"d2": "#2c1116",
+"g": "table",
+"k": "table",
+"t": [
+"Tombala",
+"Tombala"
+]
+},
 "f": {
 "cover.jpg": "e23163ce07ad65ecc0fa9bac838edc0714c55919af5ad06ea590f562a0bb62b2",
 "guide.js": "0f69edf504c37f8f0d1f1be7ee708cb4d7e029b5d2bc32b61e0a5fc5f6eb9fb3",
@@ -1174,6 +1840,20 @@
 "size": 219201
 },
 "understone": {
+"a": {
+"c": "#7d7a3c",
+"d": [
+"Lay a scent and hundreds of ants follow.",
+"Bir koku bırak, yüzlerce karınca peşine takılsın."
+],
+"d2": "#24251e",
+"g": "short",
+"k": "strat",
+"t": [
+"Under the Stone",
+"Under the Stone"
+]
+},
 "f": {
 "cover.jpg": "4c1bc00bca338ea2a1b191acdc434becffc8bbd10cedd789e5193463d240dabb",
 "guide.js": "2916016e53033d80812f3cd47c02ba7bc13b925fe58cef6df371a361a551681c",
@@ -1195,6 +1875,20 @@
 "size": 242175
 },
 "yasak": {
+"a": {
+"c": "#7a1fa0",
+"d": [
+"Say it without the five locked words.",
+"Beş kilitli kelimeyi söylemeden anlat."
+],
+"d2": "#230e38",
+"g": "table",
+"k": "table",
+"t": [
+"Hush Word",
+"Yasak Kelime"
+]
+},
 "f": {
 "cover.jpg": "1df800b0a85a3729bfcd3ec52b60d7831dfbed8163624aa909434fa9add61e96",
 "guide.js": "c4160c8892e9b708ad98a6b375e00a80f386357188b261d2bf507579d6741108",
@@ -1208,6 +1902,20 @@
 "size": 143792
 },
 "yedikat": {
+"a": {
+"c": "#6a9a3c",
+"d": [
+"Dig, build and go down seven storeys of the world.",
+"Kaz, kur ve dünyanın yedi kat altına in."
+],
+"d2": "#10180c",
+"g": "big",
+"k": "rpg",
+"t": [
+"Seven Deep",
+"Yedi Kat"
+]
+},
 "f": {
 "beings.js": "447117ea74b9777f607af61777c96f676c8f1b04cbded849296d325ba1831fd1",
 "core.js": "fe7efe07b0ea9aa88b75c2c34e86450c4caed7028c31ccc5f41d02904932090c",
@@ -1241,6 +1949,20 @@
 "size": 257141
 },
 "yirmibir": {
+"a": {
+"c": "#8a1c2a",
+"d": [
+"For points only, at a table for three.",
+"Yalnız puanına, üç kişilik masada."
+],
+"d2": "#270d19",
+"g": "table",
+"k": "table",
+"t": [
+"Twenty-One",
+"Yirmi Bir"
+]
+},
 "f": {
 "cover.jpg": "98f2821c2e6ad982e6830eee4863808d889eb1c00e04c15e1d0b58109c5eee34",
 "guide.js": "1bd5a266750deb53f14e4e8fff822cc171100cf05a66041c68dc319a764f20ea",
@@ -1255,6 +1977,20 @@
 "size": 239500
 },
 "yumurcak": {
+"a": {
+"c": "#3f8df0",
+"d": [
+"116 creatures to find, catch, raise and lead against eight bosses.",
+"Bulup yakalayacağın, büyüteceğin 116 yaratık ve sekiz patron."
+],
+"d2": "#0b1f3c",
+"g": "big",
+"k": "rpg",
+"t": [
+"Imp Hunt",
+"Yumurcak Avı"
+]
+},
 "f": {
 "cover.jpg": "7465dc1c3e8537a492c1747460ae6bf3af719a396a7096a37cb81cec7ff312ab",
 "guide.js": "014c4fe949ebf72a2d84edf82b32d832cdf76c0c414b9f9af0c55d72a7ab8ae5",
