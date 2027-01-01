@@ -1,22 +1,22 @@
 /* a game with no film or scene of its own: its box stands on its own colour */
 .bg .blur{filter:blur(38px) brightness(.62) saturate(1.2);transform:scale(1.2)}
-.bg .box{inset:auto;right:6vw;top:14vh;width:min(38vw,620px);height:auto;aspect-ratio:10/7;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.55);z-index:1}
+.bg .box{inset:auto;right:6vw;top:14vh;width:min(38vw,66svh,1000px);height:auto;aspect-ratio:10/7;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.55);z-index:1}
 .row{padding:0 0 34px}.row h2{display:none}.row:not(.on){display:none}
-.swiper{padding:10px var(--x)!important}.swiper-slide{width:198px;transition:width .3s}
+.swiper{padding:10px var(--x)!important}.swiper-slide{width:var(--s);transition:width .3s}
 .cv{display:block;width:100%;border-radius:16px;overflow:hidden;aspect-ratio:10/7;position:relative;background:var(--c)}.cv img{width:100%;height:100%;object-fit:cover}
-.swiper-slide.on{width:290px}.swiper-slide.on .cv{box-shadow:0 0 0 4px #000,0 0 0 8px var(--red)}
+.swiper-slide.on{width:calc(var(--s)*1.46)}.swiper-slide.on .cv{box-shadow:0 0 0 4px #000,0 0 0 8px var(--red)}
 .swiper-slide b{display:block;margin-top:14px;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}.swiper-slide.on b{opacity:1}
 .cv em{position:absolute;left:8px;bottom:8px;background:#ffd24a;color:#17130a;font-style:normal;font-weight:700;font-size:13px;border-radius:6px;padding:3px 8px}
 /* a cover made from the game's own scene: the name is written here, in the language of the page */
-.cv .nm{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10% 8%;background:linear-gradient(0deg,rgba(0,0,0,.86),transparent 72%);font-weight:800;font-size:23px;line-height:1;letter-spacing:-.02em;text-align:left}.on .cv .nm{font-size:33px}
+.cv .nm{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10% 8%;background:linear-gradient(0deg,rgba(0,0,0,.86),transparent 72%);font-weight:800;font-size:max(16px,calc(var(--s)*.116));line-height:1;letter-spacing:-.02em;text-align:left}.on .cv .nm{font-size:calc(var(--s)*.167)}
 #all{padding:70px var(--x) 30px}#all h2{font-size:clamp(40px,5vw,72px);font-weight:800;letter-spacing:-.04em;line-height:1;margin-bottom:28px}
 #q{width:100%;height:72px;border-radius:20px;border:0;background:#1a1a1d;color:#fff;font:500 24px Outfit,sans-serif;padding:0 28px}#q::placeholder{color:#9b9ba2}#q:focus{outline:4px solid #fff}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 30px}.chips button{height:50px;padding:0 22px;border-radius:99px;background:#1a1a1d;font-size:19px;font-weight:600}.chips .on{background:var(--red)}
-.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:26px 18px}.grid a{display:block}.grid .cv{transition:transform .18s}.grid a:hover .cv{transform:translateY(-6px)}.grid b{display:block;margin-top:11px;font-size:18px;font-weight:600;line-height:1.2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(196px,11vw),1fr));gap:26px 18px}.grid a{display:block}.grid .cv{transition:transform .18s}.grid a:hover .cv{transform:translateY(-6px)}.grid b{display:block;margin-top:11px;font-size:18px;font-weight:600;line-height:1.2}
 #all h3{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:54px 0 18px}
 .minis{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.minis a{display:flex;align-items:center;height:58px;padding:0 18px;border-radius:14px;background:#1a1a1d;font-size:18px;font-weight:500;line-height:1.15}.minis a:hover{background:#303036}.minis.cut li:nth-child(n+49){display:none}
 .more{margin-top:18px;width:100%;height:62px;border-radius:16px;background:var(--red);font-size:21px;font-weight:700}#none{font-size:22px;padding:30px 0}[hidden]{display:none!important}
-@media(max-width:1180px){nav a{padding:10px 13px}.find{display:none}.grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:1180px){nav a{padding:10px 13px}}
 /* upright: the chosen game on top, swiped sideways, and every cover under it, scrolled up and down */
 .dots{display:none}
 @media(max-width:760px){nav{position:sticky;top:0;z-index:4;background:#000;overflow-x:auto;scrollbar-width:none;gap:6px;padding:10px var(--x)}nav a{flex:none;font-size:17px;padding:9px 16px;background:#1a1a1d;color:#fff}nav .on{background:var(--red);color:#fff}
@@ -28,7 +28,7 @@
 .cv{border-radius:12px}.swiper-slide.on .cv{box-shadow:none}.swiper-slide b,.swiper-slide.on b{font-size:14px;margin-top:7px;opacity:1;white-space:normal;line-height:1.15}.cv .nm,.on .cv .nm{font-size:16px}.cv em{font-size:11px;left:5px;bottom:5px;padding:2px 6px}
 #all{padding-top:26px}#all h2{font-size:22px;letter-spacing:-.02em;margin-bottom:12px}#q{height:58px;font-size:18px;padding:0 20px;border-radius:16px}.chips,.grid.idle{display:none}.grid{grid-template-columns:repeat(3,1fr);gap:16px 10px;margin-top:18px}.grid .cv .nm{font-size:16px}.grid b{font-size:14px;margin-top:7px}#all h3{margin:26px 0 12px;font-size:22px}
 .minis{grid-template-columns:1fr 1fr}.minis a{font-size:16px;padding:0 13px;height:54px}.minis.cut li:nth-child(n+25){display:none}}
-@media(max-height:500px) and (orientation:landscape){nav{top:9px;left:calc(var(--x) + 118px)}nav a{font-size:15px;padding:7px 11px}.r a:last-child{display:none}.r button{font-size:15px;padding:7px 13px}.cv .nm,.on .cv .nm{font-size:15px}.row{padding:0 0 8px}.row b{display:none!important}.swiper-slide,.swiper-slide.on{width:120px}.bg .box{top:60px;width:30vw}}
+@media(max-height:500px) and (orientation:landscape){nav{top:9px;left:calc(var(--x) + 118px)}nav a{font-size:15px;padding:7px 11px}.r a:last-child{display:none}.r button{font-size:15px;padding:7px 13px}.cv .nm,.on .cv .nm{font-size:15px}.row{padding:0 0 8px}.row b{display:none!important}.bg .box{top:60px;width:30vw}}
 
 /* ---- it moves as a console does: a start-up, the chosen game coming in, the cover opening into the game */
 .info>*{animation:in .5s cubic-bezier(.16,1,.3,1) both}.info>:nth-child(2){animation-delay:.05s}.info>:nth-child(3){animation-delay:.1s}.info>:nth-child(4){animation:none}
@@ -55,3 +55,18 @@
 #view button{position:absolute;width:56px;height:56px;border-radius:50%;background:rgba(40,40,44,.8);display:grid;place-items:center;top:calc(50% - 28px)}#view svg{width:26px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#view [data-v="-1"]{left:max(14px,env(safe-area-inset-left))}#view [data-v="1"]{right:max(14px,env(safe-area-inset-right))}#view [data-v="0"]{top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}#view .n{position:absolute;left:24px;top:28px;font-size:18px;font-weight:600;z-index:1}
 @media(max-width:760px){.shots{padding:12px var(--x) 2px;gap:8px}.shots button{height:84px;border-radius:9px}.tag em{padding:1px 7px;margin-left:8px}}
 @media(max-height:500px) and (orientation:landscape){.shots{display:none}}
+/* ---- every screen: covers, title and buttons are measured by the height of the window as well as its width, so that the row always stands whole at the foot, from a small window to a wide monitor */
+:root{--s:clamp(112px,min(21.500svh,17vw),330px)}
+@media(min-width:761px){h1{font-size:clamp(38px,min(7.4vw,13svh),176px)}.info{max-width:max(960px,64vw);padding-top:0}.info p{font-size:clamp(17px,2.900svh,34px);margin:clamp(8px,2.400svh,26px) 0 clamp(12px,3.400svh,38px)}.play,.copy{height:clamp(48px,8.600svh,92px)}.play{font-size:clamp(20px,3.300svh,36px)}.copy{font-size:clamp(16px,2.400svh,26px)}.row{padding-bottom:clamp(10px,3.600svh,44px)}.swiper-slide b{font-size:clamp(14px,2.100svh,24px);margin-top:clamp(7px,1.600svh,16px)}
+/* the shelves' names keep clear of the buttons at the right, and run under a finger where they do not all fit */
+nav{max-width:calc(100vw - 2*var(--x) - 158px - var(--rw,360px));padding-right:26px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}nav a{flex:none}}
+@media(min-width:761px) and (max-width:1120px){.r .find{display:none}:root{--x:max(40px,env(safe-area-inset-left))}}
+@media(min-width:761px) and (max-width:1000px) and (min-height:561px){nav{top:78px;left:calc(var(--x) - 10px);max-width:calc(100vw - 2*var(--x) + 20px)}.info{padding-top:70px}}
+@media(min-width:761px) and (max-height:620px){header{padding-top:12px;padding-bottom:6px}nav{top:13px}.tag{font-size:14px;padding:3px 10px;margin-bottom:8px}.swiper{padding-top:8px!important;padding-bottom:8px!important}.info{justify-content:flex-end;padding-bottom:10px}}
+@media(min-width:2200px) and (min-height:1150px){:root{--x:110px}header,nav{font-size:25px}.logo{font-size:34px}.logo img{width:50px;height:50px}nav{left:calc(var(--x) + 214px);top:27px}nav a,.r a,.r button{padding:12px 24px}.tag{font-size:24px}#q{height:88px;font-size:30px}.grid b{font-size:22px}.minis{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.minis a{font-size:22px;height:70px}.chips button{font-size:23px;height:60px}}
+/* the clock of a console, and the keys on top: closed once, they stay closed */
+@media(max-width:480px){.r .find{display:none}}
+.r time{font-variant-numeric:tabular-nums;font-weight:600;padding:0 6px 0 10px;text-shadow:0 1px 8px #000}@media(max-width:1000px){.r time{display:none}}
+#keys{display:none}@media(hover:hover) and (pointer:fine) and (min-width:1001px) and (min-height:621px){#keys:not([hidden]){display:flex;position:absolute;right:var(--x);top:clamp(84px,9svh,120px);gap:18px;align-items:center;padding:7px 8px 7px 18px;border-radius:99px;font-size:15px;font-weight:500;background:rgba(20,20,24,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}#keys kbd{font:600 13px Outfit,system-ui,sans-serif;background:rgba(255,255,255,.17);border-radius:6px;padding:3px 8px;margin-right:7px}#keys button{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}#keys button:hover{background:rgba(255,255,255,.18)}#keys svg{width:13px;stroke:#fff;stroke-width:3;stroke-linecap:round}}
+@media(hover:hover) and (pointer:fine) and (min-width:2200px) and (min-height:1150px){#keys:not([hidden]){font-size:20px;gap:24px}#keys kbd{font-size:17px}}
+@media(min-width:761px){.shots{padding-bottom:clamp(8px,2.400svh,26px)}.shots button{height:clamp(60px,13.500svh,190px)}}

@@ -1,0 +1,51 @@
+/* The atlas on the desk: the printed sheet, the ink that comes up through it, ships, drops and names. */
+const View=(()=>{const W=2400,H=1100,cv=document.getElementById('c'),g=cv.getContext('2d'),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},R=MAP.R,img=new Image(),bl=new Image();
+  const ink=mk(W,H),ig=ink.getContext('2d'),probe=mk(4,4).getContext('2d');let tint=[],vw=0,vh=0,dpr=1,ready=0,need=1,wet=[],cells=[],fade=1;
+  const cam={x:1290,y:520,z:.6,tx:null};
+  const hash=(a,b)=>{let h=Math.imul(a+11,374761393)+Math.imul(b+7,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+  const path=R.map(r=>{const p=new Path2D();for(const s of r.s){let x=s[0],y=s[1];p.moveTo(x/2,y/2);for(let i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];p.lineTo(x/2,y/2)}p.closePath()}return p});
+  const boot=()=>{tint=['#4a58c0','#6348b4','#ab5a33'].map(c=>{const k=mk(bl.width,bl.height),q=k.getContext('2d');q.drawImage(bl,0,0);q.globalCompositeOperation='source-in';q.fillStyle=c;q.fillRect(0,0,k.width,k.height);return k});ready=1;need=1};
+  let n=0;const ok=()=>{if(++n===2)boot()};img.onload=bl.onload=ok;img.src='map.webp';bl.src='blots.webp';
+  const size=()=>{vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);keep();need=1};
+  const minZ=()=>Math.min(vw/W,vh/H)*.97,maxZ=()=>Math.max(2.6,minZ()*3);
+  const keep=()=>{cam.z=clamp(cam.z,minZ(),maxZ());const mx=vw/2/cam.z,my=(vh/2)/cam.z,px=70/cam.z,py=96/cam.z;cam.x=W<2*mx?W/2:clamp(cam.x,mx-px*.2,W-mx+px*.2);cam.y=H+py<2*my?H/2:clamp(cam.y,my-py*.6,H-my+py)};
+  const X=x=>(x-cam.x)*cam.z+vw/2,Y=y=>(y-cam.y)*cam.z+vh/2,MX=x=>(x-vw/2)/cam.z+cam.x,MY=y=>(y-vh/2)/cam.z+cam.y;
+  /** The places of one land in the order the ink reaches them from where it came in; each hangs on the nearest one before it. */
+  const order=(j,o)=>{const q=R[j],l=[];for(let k=0;k<q.pt.length;k+=2)l.push({x:q.pt[k],y:q.pt[k+1],k:k/2,d:Math.hypot(q.pt[k]-o[0],q.pt[k+1]-o[1])+hash(j,k)*q.st*3.4});l.sort((a,b)=>a.d-b.d);
+    for(let i=1;i<l.length;i++){let b=1e9;for(let m=Math.max(0,i-90);m<i;m++){const e=Math.hypot(l[m].x-l[i].x,l[m].y-l[i].y);if(e<b){b=e;l[i].p=m}}if(b>q.st*3)l[i].p=-1}return l};
+  const blot=(c,x,y,r,k,t)=>c.drawImage(tint[t],(k%8)*128,0,128,128,x-r,y-r,2*r,2*r);
+  const vein=(c,a,b,u,t)=>{const mx=(a.x+b.x)/2+(hash(a.k,b.k)-.5)*9,my=(a.y+b.y)/2+(hash(b.k,a.k)-.5)*9;c.strokeStyle=t===2?'#a04a1e':'#343ea0';c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.quadraticCurveTo(a.x+(mx-a.x)*u,a.y+(my-a.y)*u,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u);c.stroke()};
+  const put=w=>{ig.save();if(w.t<2&&w.a)vein(ig,w.a,w.b,1,w.t);ig.translate(w.b.x,w.b.y);ig.rotate(w.ro);ig.globalAlpha=w.t===2?.92:.86;blot(ig,0,0,w.r,w.s,w.t);ig.restore()};
+  const clear=()=>{ig.clearRect(0,0,W,H);wet=[];cells=R.map(()=>({n:0,f:0,l:null}));fade=1;need=1};clear();
+  /** Brings the picture up to what the rules say. now: without waiting for the blots to grow. */
+  const soak=(S,now)=>{for(let j=0;j<R.length;j++){const r=S.r[j],c=cells[j],u=r.i+r.f;if(u<=0)continue;if(!c.l)c.l=order(j,r.o||R[j].l);const N=c.l.length,n=u>.995?N:Math.min(N-1,Math.ceil(N*(.02+.96*Math.pow(u,.5)))),f=Math.floor(N*Math.min(1,Math.pow(r.f,.85)));
+      const add=(k,t)=>{const b=c.l[k],w={a:b.p>=0?c.l[b.p]:null,b,t:t<2?(hash(j,k+3)<.3?1:0):2,s:Math.floor(hash(k,j)*8),ro:hash(j+5,k)*6.28,r:R[j].st*(1.12+hash(k+9,j)*.62)*(t===2?.8:1),q:0,d:now?0:hash(k,j+2)*350};if(now||wet.length>170)put(w);else wet.push(w)};
+      while(c.n<n){add(c.n++,0);need=1}while(c.f<f&&c.f<c.n){add(c.f++,2);need=1}}};
+  const cx2=(q,u)=>{const L=q.len;let d=u*q.tot,i=1;while(i<L.length-1&&L[i]<d)i++;const a=L[i-1],e=(d-a)/Math.max(.001,L[i]-a),p=q.p;return[p[2*i-2]+(p[2*i]-p[2*i-2])*e,p[2*i-1]+(p[2*i+1]-p[2*i-1])*e,p[2*i]-p[2*i-2]]};
+  const lane=p=>{const l=[0];for(let i=2;i<p.length;i+=2)l.push(l[l.length-1]+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));return{p,len:l,tot:l[l.length-1]}};
+  const SEA=MAP.sea.map(q=>({a:q[0],b:q[1],w:'sea',...lane(q[2])})),AIR=MAP.air.map(q=>{const A=R[q[0]].l,B=R[q[1]].l,far=Math.abs(A[0]-B[0])>W*.55,bx=far?B[0]+(A[0]>B[0]?W:-W):B[0],p=[],s=Math.min(120,Math.hypot(bx-A[0],B[1]-A[1])*.18);for(let i=0;i<=16;i++){const u=i/16;p.push(A[0]+(bx-A[0])*u,A[1]+(B[1]-A[1])*u-Math.sin(u*Math.PI)*s)}return{a:q[0],b:q[1],w:'air',...lane(p)}});
+  const ship=(c,f,d,ink)=>{c.save();c.scale(f?-1:1,1);c.lineWidth=1;c.strokeStyle='#2b2018';c.fillStyle=d?'#2b3486':'#7a5a3a';c.beginPath();c.moveTo(-9,0);c.lineTo(9,-1);c.lineTo(6,4.5);c.lineTo(-6.500,4.5);c.closePath();c.fill();c.stroke();c.fillStyle=d?'#a9aee8':'#f8eccb';for(const[x,w,h]of[[-4,5,9],[2.5,6,12]]){c.beginPath();c.moveTo(x,-1.500);c.lineTo(x,-h);c.quadraticCurveTo(x+w,-h*.6,x+w*.7,-1.500);c.closePath();c.fill();c.stroke()}c.restore()};
+  const zep=(c,f,d)=>{c.save();c.scale(f?-1:1,1);c.lineWidth=1;c.strokeStyle='#2b2018';c.fillStyle=d?'#4a53b4':'#f2dfae';c.beginPath();c.ellipse(0,-3,11,4.8,0,0,7);c.fill();c.stroke();c.beginPath();c.moveTo(-9,-3);c.lineTo(-14,-8);c.lineTo(-13,2);c.closePath();c.fill();c.stroke();c.beginPath();c.moveTo(-10,-3.500);c.lineTo(10,-3.500);c.stroke();c.fillStyle=d?'#1d2257':'#7a5a3a';c.fillRect(-3,2.4,7,2.800);c.restore()};
+  const dropP=new Path2D('M0-17C6-8 12-3 12 5A12 12 0 0 1-12 5C-12-3-6-8 0-17Z'),sackP=new Path2D('M-5-10Q0-15 5-10L3-7Q13 1 10 10Q0 14-10 10Q-13 1-3-7Z');
+  const label=(txt,x,y,s,dark,w)=>{g.font='italic 500 '+s+'px Aleg';g.textAlign='center';g.textBaseline='middle';const l=txt.split(' ');let li=[txt];if(g.measureText(txt).width>w&&l.length>1){let b=1e9;for(let i=1;i<l.length;i++){const a=l.slice(0,i).join(' '),c=l.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(c).width);if(m<b){b=m;li=[a,c]}}}
+    li.forEach((q,i)=>{const yy=y+(i-(li.length-1)/2)*s*.98;g.lineWidth=3.2;g.lineJoin='round';g.strokeStyle=dark?'#1c2160cc':'#f0e0b8cc';g.strokeText(q,x,yy);g.fillStyle=dark?'#f6ecd0':'#33241a';g.fillText(q,x,yy)})};
+  const V={R,SEA,AIR,cam,soak,clear,size,keep,X,Y,MX,MY,path,hash,minZ,maxZ,get ready(){return ready},get busy(){return wet.length>0},touch(){need=1},set fade(v){fade=v;need=1},get vw(){return vw},get vh(){return vh},ink,
+    /** The sheet so that it fills the page; on a tall page the middle of it. */
+    cover(x=1290){cam.z=Math.max(vw/W,vh/H)*(vw>vh?1.02:1.04);cam.x=x;cam.y=H/2;keep();need=1},
+    at(px,py){const x=MX(px),y=MY(py);for(let j=0;j<R.length;j++)if(probe.isPointInPath(path[j],x,y))return j;let b=24/cam.z,m=-1;for(let j=0;j<R.length;j++){const p=R[j].pt;for(let i=0;i<p.length;i+=2){const d=Math.hypot(p[i]-x,p[i+1]-y);if(d<b){b=d;m=j}}}return m},
+    /** One picture. o: S the game, veh what sails, sel the land touched, names, drops, fl words that rise. */
+    draw(o,now,dt){if(!ready)return;if(wet.length)need=1;if(!need&&!o.live)return;need=0;g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.fillStyle='#2f2016';g.fillRect(0,0,vw,vh);
+      const x0=X(0),y0=Y(0),w=W*cam.z,h=H*cam.z;if(y0>0||x0>0){g.fillStyle='#0006';g.fillRect(x0-4,y0+5,w+10,h+6)}g.imageSmoothingQuality='high';g.drawImage(img,x0,y0,w,h);
+      if(o.sel>=0){g.save();g.translate(x0,y0);g.scale(cam.z,cam.z);g.fillStyle='#fff3c6';g.globalAlpha=.34;g.fill(path[o.sel]);g.restore()}
+      g.save();g.globalCompositeOperation='multiply';g.globalAlpha=fade;g.drawImage(ink,x0,y0,w,h);g.translate(x0,y0);g.scale(cam.z,cam.z);
+      for(let i=wet.length;i--;){const q=wet[i];q.q+=dt;const u=clamp((q.q-q.d)/900,0,1);if(u>=1){put(q);wet.splice(i,1);need=1}if(u<=0)continue;const e=1-Math.pow(1-u,3);if(q.a&&q.t<2){g.globalAlpha=fade*.9;vein(g,q.a,q.b,Math.min(1,u*2.2),q.t)}const k=clamp((u-.25)/.75,0,1);if(k>0){g.save();g.translate(q.b.x,q.b.y);g.rotate(q.ro);g.globalAlpha=fade*.86;blot(g,0,0,q.r*(1-Math.pow(1-k,3)),q.s,q.t);g.restore()}}
+      g.restore();
+      if(o.sel>=0){g.save();g.translate(x0,y0);g.scale(cam.z,cam.z);g.lineWidth=2.4/cam.z;g.strokeStyle='#a3341a';g.setLineDash([7/cam.z,4/cam.z]);g.lineDashOffset=-now/60/cam.z;g.stroke(path[o.sel]);g.restore();o.live=1}
+      const S=o.S,k=clamp(cam.z*.95,.62,1.5);
+      if(o.veh)for(const v of o.veh){const q=v.q,u=v.back?1-v.u:v.u,p=cx2(q,u),x=((p[0]%W)+W)%W,sx=X(x),sy=Y(p[1]);if(v.ink){g.fillStyle='#2b3486';for(let i=1;i<9;i++){const e=u+(v.back?1:-1)*i*9/q.tot;if(e<0||e>1)break;const b=cx2(q,e);g.globalAlpha=.75-i*.08;g.beginPath();g.arc(X(((b[0]%W)+W)%W),Y(b[1]),(2.3-i*.17)*k,0,7);g.fill()}g.globalAlpha=1}if(sx<-30||sx>vw+30||sy<-30||sy>vh+30)continue;g.save();g.globalAlpha=v.ink?1:.62;g.translate(sx,sy+Math.sin(now/420+v.s)*1.1);g.rotate(Math.sin(now/600+v.s)*.05);g.scale(k,k);(q.w==='sea'?ship:zep)(g,(p[2]<0)!==!!v.back,v.ink);g.restore()}
+      if(o.names)for(let j=0;j<R.length;j++){const q=R[j],wd=Math.sqrt(q.a)*cam.z;if(wd<54&&o.sel!==j)continue;const s=clamp(wd*.145,12,24),x=X(q.l[0]),y=Y(q.l[1]);if(x<-80||x>vw+80||y<-20||y>vh+20)continue;label(t(q.n[0],q.n[1]),x,y,s,S&&S.r[j].i+S.r[j].f>.45,wd*1.25)}
+      if(S&&o.drops)for(const b of S.bub){const x=X(b.x),y=Y(b.y)-6,e=clamp((now-(b.t0=b.t0||now))/420,0,1),z=(b.nw?1.18:b.v>2?1.3:1)*(e<1?1-Math.pow(1-e,3)*Math.cos(e*9):1+Math.sin(now/330+b.x)*.035);if(x<-30||x>vw+30||y<-30||y>vh+30)continue;g.save();g.translate(x,y);g.scale(z*1.06,z*1.06);g.fillStyle='#0004';g.beginPath();g.ellipse(0,18,9,3,0,0,7);g.fill();
+        if(b.sack){g.fillStyle='#f4e5bd';g.strokeStyle='#4a3524';g.lineWidth=2;g.fill(sackP);g.stroke(sackP);g.beginPath();g.moveTo(-4,-8);g.lineTo(4,-8);g.stroke();g.fillStyle='#c9a24e';g.beginPath();g.arc(0,3,4.5,0,7);g.fill()}
+        else{g.fillStyle=b.nw?'#6a2f9c':'#3a44a8';g.strokeStyle='#f6ecd0';g.lineWidth=5;g.stroke(dropP);g.strokeStyle='#11132e';g.lineWidth=2;g.fill(dropP);g.stroke(dropP);g.strokeStyle='#ffffffcc';g.lineWidth=2.6;g.lineCap='round';g.beginPath();g.arc(0,4,7.5,2,3.2);g.stroke()}g.restore()}
+      if(o.fl)for(let i=o.fl.length;i--;){const f=o.fl[i],u=(now-f.t)/1000;if(u>1){o.fl.splice(i,1);continue}g.save();g.globalAlpha=1-u*u;g.font='26px Fond';g.textAlign='center';g.lineWidth=5;g.lineJoin='round';g.strokeStyle='#f6ecd0';const y=f.y-14-u*38;g.strokeText(f.s,f.x,y);g.fillStyle=f.c;g.fillText(f.s,f.x,y);g.restore()}}};
+  addEventListener('resize',size);return V})();
