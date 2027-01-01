@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c7c8c">
+<title>Crumbs</title>
+<meta name="description" content="Crumbs: start on a scrap of land, gather, make, mint coins and raise new islands from the sea. Under construction: the first stage is playable.">
+<style>
+@font-face{font-family:J15;src:url(fonts/j15.woff2) format("woff2")}
+@font-face{font-family:J15x;src:url(fonts/j15-ext.woff2) format("woff2")}
+html,body{margin:0;height:100%;overflow:hidden;background:#1c7c8c;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#code{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#1a0f26cc;font:20px J15,J15x,sans-serif;color:#fff3d6}#code[hidden]{display:none}
+#code form{box-sizing:border-box;width:min(92vw,440px);background:#4a2f45;border:4px solid #2b1a38;box-shadow:inset 0 0 0 3px #97705b;padding:18px;display:grid;gap:10px}
+#code p{margin:0}#code textarea{box-sizing:border-box;width:100%;height:110px;resize:none;background:#2b1a38;color:#ffe9c9;border:0;padding:8px;font:13px monospace;user-select:text;-webkit-user-select:text}
+#code div{display:flex;gap:8px;flex-wrap:wrap}#code button{flex:1;min-height:46px;border:3px solid #2b1a38;background:#73bb52;color:#20122c;font:20px J15,J15x,sans-serif;cursor:pointer}#code button.x{background:#97705b;color:#fff3d6}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Crumbs"></canvas><i id="safe"></i>
+<div id="code" hidden><form><p></p><textarea spellcheck="false" autocomplete="off"></textarea><div></div></form></div>
+<script src="art.js"></script><script src="data.js"></script><script src="save.js"></script><script src="sound.js"></script><script src="world.js"></script><script src="play.js"></script><script src="ui.js"></script><script src="main.js"></script>
+</body>
+</html>
