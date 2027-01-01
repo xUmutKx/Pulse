@@ -1001,7 +1001,7 @@
 ]
 },
 "f": {
-"art.js": "847d6238de81421103bf51db4b7cf0ee9569a25d268f6c8fe68b87ec10e353d1",
+"art.js": "1541a29f0327e9406790b525f17e27e1babb0e50a526186d7c270120eb217360",
 "calls.js": "d1a63ebaaedce0d4e8fd4c8d83b0cce91ff55877317a1415e4106fb3f9081112",
 "cover.jpg": "5d6e0af7e41074f5e45d5075f3614ba10d2d21ea258891df9333d2bd9e306b35",
 "fonts/OFL.txt": "b90f0f5c99fb4c6a5b4d74d594aad0a10397d39af8d7de617c4d16c0e9033b64",
@@ -1013,11 +1013,11 @@
 "fonts/courier-prime-latin-700-normal.woff2": "bae76a3221d10ab408fd11a54bd397c47fc509a628c63d70b2fca8be2d11f43d",
 "fonts/courier-prime-latin-ext-400-normal.woff2": "c778f8f6be5c07337e97029897e25abee1420cda06b65df4f2affaf6b2d5723d",
 "fonts/courier-prime-latin-ext-700-normal.woff2": "6aaabca3123cd004c6d6fe0f7e6c5797bb7503ad33bc1ef6bd1804dc9aa16c8b",
-"game.js": "8c9bdb4ba755854eae5a400d955eb7867f1e61bf1c7d6af2eca3072cef4a31b9",
+"game.js": "36147c49c3643bd3c5b9daeb292400a4023368139d4a92cb9a5d04ecb4c737cd",
 "guide.js": "08cc82ae9f38b6a1a984e7a0173dbc42fd24738c8cf15ab83faa19df697b37d7",
 "helsinki.js": "cc6d0b9177909548afbde2b0c8c92f26ab1f89a9136643f0c53a0769402ed77c",
 "index.html": "9bd63ed791bbf228183fcf12004a82261f2099d3ba3c00740a1ca588c1f792cf",
-"map.js": "3754fe97bc1d5295ee725677008ca1ab8513c8df16b0731873bd1052359baacf",
+"map.js": "5040ddea4171f6007713f23ef4adaa8f07fe80f70113a8cdeeeb7de4b2d48698",
 "promo/1.jpg": "efcd7e91d19bdf98c51c0fa9b034363a7751753de3d7366f35d660324abecb67",
 "promo/2.jpg": "947b2e6430ae1921209d86aed6ae622e3f6a3322adc0071ebf3ad696c18e72f5",
 "promo/3.jpg": "35b1100ce2a3505a32d1126827c440644e7243f49d8495f478ab4452cc00a18f",
@@ -1026,8 +1026,8 @@
 },
 "k": "arcade",
 "n": "Stay on the Line",
-"sha": "1fc951cd66f9d445461dd105dc23cfda82d07ba72207dd729e4ce800137a30ab",
-"size": 1230011
+"sha": "f0cdfdd755a21635aea2fc5a5bc4b21e3e4981c9c2743704647d6308126203a1",
+"size": 1230239
 },
 "heybe": {
 "a": {
