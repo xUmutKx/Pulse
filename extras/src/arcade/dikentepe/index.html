@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="darkreader-lock">
+<title>Quill Hill</title>
+<meta name="description" content="Quill Hill: a tower defence made of modelling clay. Hedgehogs with quills, a jam cauldron, an ice cream churn and a little copter keep the runaway fair balloons off their apples.">
+<style>
+@font-face{font-family:Bal;font-weight:800;src:url(fonts/b-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-02AF,U+1E00-1EFF}
+@font-face{font-family:Bal;font-weight:800;src:url(fonts/b.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+html,body{margin:0;height:100%;overflow:hidden;background:#8a5a34;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="Quill Hill"></canvas><div id="safe"></div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="data.js"></script>
+<script src="clay.js"></script>
+<script src="sim.js"></script>
+<script src="ui.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>
