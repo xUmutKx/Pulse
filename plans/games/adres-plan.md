@@ -5,6 +5,8 @@ Asked (garbled, as read): a game about living on the street and getting back on 
 Deniz is never called "he" or "she" in the English text.
 **Look.** A street cut out of cardboard: flutes on the cut edges, tape, brads, coloured cellophane windows lit from behind, sun/moon/stars on strings, people as pinned paper puppets, letters as brush strokes. Night = multiply, then the light layer. Nothing is a picture file.
 
+**Look, 2027-01-01 (owner's ask).** The street is drawn small and laid on the screen with hard pixels (PX in game.js), the camera stands further back, and the street is dark: a sheet of dark with holes burnt out only where light falls (lamps, lit windows, the barrel fire, the van, a little round Deniz; a pale moon wash over the roofs) (shade() in game.js).
+
 ## Our own rules
 1. Cardboard is money AND bed: 3 kg kept back is a warmer night.
 2. Being known: three regulars (Ece, Cemal the postman, Halil Bey) pass at their hours; a greeting a day opens something (gloves, a letter, work).

@@ -17,7 +17,7 @@ const Snd=(()=>{let a=null,out,nb,rain,hum,next=0,i=3;const P=[196,220,261.6,293
     run(t){if(!a||!on())return;const r=S&&mode!=='title'?SKYW[S.day]==='rain'?.11:SKYW[S.day]==='snow'?.012:0:0;rain.gain.value+=(r*(card?.5:1)-rain.gain.value)*.05;hum.gain.value+=(.14-hum.gain.value)*.05;if(t>next){next=t+.9+Math.random()*2.6;i=clamp(i+((Math.random()*5|0)-2),0,7);const f=P[i];tone(f,2.2,.045);tone(f*2,1,.014);if(Math.random()<.3)tone(f*1.5,2,.02,'sine',.2)}}}})();
 
 /* ---------- size ---------- */
-function size(){D=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;port=H>W*1.05;if(port){z=clamp(W/430,.7,1.6);gy=Math.round(H*.645)}else{z=clamp(H/590,.55,1.7);gy=Math.round(H*.79)}const s=Math.min(1.7,z*D);if(!B||Math.abs(s-B)>.3){B=s;bakeProps(B);for(const f of FRONT)f.pic=null}stripe.clear();cardSize()}
+function size(){D=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;port=H>W*1.05;if(port){z=clamp(W/430*.62,.45,1.05);gy=Math.round(H*.66)}else{z=clamp(H/590*.62,.36,1.05);gy=Math.round(H*.8)}const s=Math.min(1.7,z*D);if(!B||Math.abs(s-B)>.3){B=s;bakeProps(B);for(const f of FRONT)f.pic=null}stripe.clear();cardSize()}
 const stripe=new Map();/* paper strips of the words, kept as pictures */
 const strip=(w,h,col,o={})=>{w=Math.round(w);h=Math.round(h);const k=w+'|'+h+'|'+col+'|'+(o.fl?1:0);let c=stripe.get(k);if(!c){c=mk((w+16)*D,(h+16)*D);const q=c.getContext('2d');q.scale(D,D);q.translate(8,6);const a=Art.k;Art.k=D;piece(q,cut([[0,0],[w,0],[w,h],[0,h]],.9,rng(w*7+h)),col,{sh:o.sh??3,e:1.1,gs:.6});if(o.fl)flute(q,1,0,w-2,7);Art.k=a;if(stripe.size>90)stripe.clear();stripe.set(k,c)}return c};
 const lay=(x,y,w,h,col,o)=>{const c=strip(w,h,col,o);g.drawImage(c,x-8,y-6,c.width/D,c.height/D)};
@@ -41,7 +41,8 @@ const far=(P,k,lift,sc,lit)=>{const w=P.w*z*sc,h=P.h*z*sc;let x=-((cam*k*z)%w+w)
 let baking=0,pc=null;
 /** After dark the people stand in front of the lit windows, so they are drawn on a sheet of their own, dimmed, and laid over the lights. */
 function crowd(L,c,d){const h=Math.ceil(300*z),top=Math.floor(gy-190*z),o=g;if(!pc||pc.width!==Math.ceil(W*D)||pc.height!==Math.ceil(h*D)){pc=mk(W*D,h*D)}const q=pc.getContext('2d');q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,pc.width,pc.height);q.setTransform(D*z,0,0,D*z,(W/2-cam*z)*D,(gy-top)*D);g=q;for(const l of L)l[1]();g=o;q.setTransform(1,0,0,1,0,0);const m=pc.two||(pc.two=mk(pc.width,pc.height)),n=m.getContext('2d');n.globalCompositeOperation='copy';n.drawImage(pc,0,0);n.globalCompositeOperation='multiply';n.fillStyle=mix(c,'#ffffff',.22);n.fillRect(0,0,m.width,m.height);n.globalCompositeOperation='destination-in';n.drawImage(pc,0,0);o.drawImage(m,0,top,W,h)}
-function street(h,who){const d=dark(h),x0=wx(0),x1=wx(W),wth=S&&mode!=='title'?SKYW[S.day]:'clear';
+function street(h,who){street0(h,who);PX.end()}
+function street0(h,who){const d=dark(h),x0=wx(0),x1=wx(W),wth=S&&mode!=='title'?SKYW[S.day]:'clear';
   far(Props.far1,.22,16,1);far(Props.far2,.45,0,1);
   const gh=Props.ground;g.fillStyle='#4a4550';g.fillRect(0,gy,W,H-gy);
   const vis=FRONT.filter(f=>f.draw&&f.x+f.w+50>x0&&f.x-50<x1);for(const f of vis)if(!f.pic)bakeFront(f,B);if(tm>baking&&mode!=='load'){const f=FRONT.find(f=>f.draw&&!f.pic);if(f){bakeFront(f,B);baking=tm+.22}}
@@ -65,8 +66,26 @@ function street(h,who){const d=dark(h),x0=wx(0),x1=wx(W),wth=S&&mode!=='title'?S
     g.save();g.translate(W/2-cam*z,gy);g.scale(z,z);g.globalAlpha=d*.72;for(const x of LAMPS)if(see(x))im(Props.lampL,x,8);if(yu&&(h>17||h<7.5)&&see(452)){g.globalAlpha=d*(.75+Math.sin(tm*9)*.08+Math.sin(tm*23)*.06);im(Props.fireL,452,0)}if(van){g.globalAlpha=d*.6;const a=van.v>0?1:-1,q=g.createLinearGradient(van.x+a*100,0,van.x+a*330,0);q.addColorStop(0,'rgba(255,236,180,.8)');q.addColorStop(1,'rgba(255,236,180,0)');g.fillStyle=q;g.beginPath();g.moveTo(van.x+a*100,98);g.lineTo(van.x+a*330,70);g.lineTo(van.x+a*330,140);g.lineTo(van.x+a*100,108);g.fill()}g.restore();g.globalAlpha=1}
   g.globalCompositeOperation='source-over';if(d>.05)crowd(L,c,d);
   if(who&&d>.1){g.save();g.globalAlpha=d*.34;g.translate(W/2-cam*z,gy);g.scale(z,z);me(who,1);g.restore();g.globalAlpha=1}
+  shade(h,who,vis,yu);
   if(wth==='rain'){g.strokeStyle='rgba(214,226,236,.5)';g.lineWidth=1.3;g.beginPath();for(let i=0;i<Math.min(130,W/6);i++){const a=(i*137.5)%W,s=620+(i%7)*60,y=(i*91+tm*s)%(H+40)-20,x=((a-y*.16-cam*z*.6)%W+W)%W;g.moveTo(x,y);g.lineTo(x-3.4,y+19)}g.stroke()}
   if(wth==='snow'){for(let i=0;i<Math.min(120,W/7);i++){const s=34+(i%6)*13,y=(i*83+tm*s)%(H+20)-10,x=(((i*151.3)%W+Math.sin(tm*.8+i)*18-cam*z*.7)%W+W)%W,r=1.8+(i%4)*.8;g.fillStyle=i%3?'#fbf6ea':'#e6ddcc';g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}}}
+/** The street is dark: light only where something gives it (lamps, lit windows, the barrel fire, the moon, the van). A sheet of dark is laid over it with holes burnt out where light falls. */
+let dk=null;
+function shade(h,who,vis,fire){const d=dark(h),a=.3+.62*d;if(a<.02)return;const w=Math.ceil(W/3),hh=Math.ceil(H/3);if(!dk)dk=mk(w,hh);if(dk.width!==w||dk.height!==hh){dk.width=w;dk.height=hh}const q=dk.getContext('2d');q.setTransform(w/W,0,0,hh/H,0,0);q.globalCompositeOperation='copy';q.fillStyle=d>.4?'rgba(5,8,22,'+a+')':'rgba(14,12,22,'+a+')';q.fillRect(0,0,W,H);q.globalCompositeOperation='destination-out';
+  const hole=(x,y,r,k)=>{if(x<-r||x>W+r||r<1)return;const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(0,0,0,'+k+')');gr.addColorStop(.55,'rgba(0,0,0,'+k*.55+')');gr.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=gr;q.fillRect(x-r,y-r,2*r,2*r)};
+  // the moon: a pale wash over the roofs, weaker on the ground
+  if(d>.3){const gr=q.createLinearGradient(0,0,0,gy);gr.addColorStop(0,'rgba(0,0,0,'+.35*d+')');gr.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=gr;q.fillRect(0,0,W,gy)}
+  else hole(W*.5,gy*.2,Math.max(W,H)*.9,.35*(1-d));
+  const on=d>.15,late=((h+24)%24>23.2||(h+24)%24<5.3);
+  if(on)for(const x of LAMPS){const X=px(x);hole(X,gy-150*z,200*z,.95*d);hole(X,gy+22*z,150*z,.85*d)}
+  if(on&&vis)for(const[n,f]of vis.entries()){if(late&&n%3)continue;const X=px(f.x+f.w/2);hole(X,gy-f.h*.55*z,f.w*.5*z,.5*d)}
+  if(fire&&(h>17||h<7.5))hole(px(452),gy-20*z,(170+Math.sin(tm*9)*8)*z,.95);
+  if(van&&on){const X=px(van.x+(van.v>0?220:-220));hole(X,gy+100*z,190*z,.8*d)}
+  if(who)hole(px(who.x),gy+(who.y-60)*z,110*z,.55+.3*d);
+  q.globalCompositeOperation='source-over';g.drawImage(dk,0,0,W,H)}
+/** The whole street is drawn small and laid on the screen with its pixels left hard. */
+const PX={on:0,c:null,q:null,m:null,begin(){const p=Math.max(2,Math.min(W,H)/230),w=Math.ceil(W/p),h=Math.ceil(H/p);if(!this.c)this.c=mk(w,h);if(this.c.width!==w||this.c.height!==h){this.c.width=w;this.c.height=h}this.q=this.c.getContext('2d');this.q.setTransform(w/W,0,0,h/H,0,0);this.q.imageSmoothingEnabled=true;this.m=g;g=this.q;this.on=1},
+  end(){if(!this.on)return;this.on=0;g=this.m;g.save();g.setTransform(D,0,0,D,0,0);g.imageSmoothingEnabled=false;g.drawImage(this.c,0,0,W,H);g.restore()}};
 const piece2=(x,y,w,h,col)=>{g.fillStyle='rgba(20,8,6,.4)';g.fillRect(x+2,y+4,w,h);g.fillStyle=col;g.fillRect(x,y,w,h);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y);g.scale(.7,.7);g.fillStyle=Art.grain;g.fillRect(0,0,w*1.5,h*1.5);g.restore();g.strokeStyle='rgba(90,50,30,.5)';g.lineWidth=1.4;g.strokeRect(x+4,y+4,w-8,h-8)};
 const loaf=(x,y)=>{g.fillStyle='rgba(20,8,6,.35)';g.beginPath();g.ellipse(x+1,y+2,7,11,0,0,TAU);g.fill();g.fillStyle='#c98236';g.beginPath();g.ellipse(x,y,7,11,0,0,TAU);g.fill();g.strokeStyle='#f0c47a';g.lineWidth=1.4;for(const k of[-4,0,4]){g.beginPath();g.moveTo(x-4,y+k+1);g.lineTo(x+3,y+k-2);g.stroke()}};
 const flame=(x,y)=>{for(const[c,s,o]of[['#d8502a',1,0],['#f0902e',.7,1],['#ffd25a',.42,2]]){g.fillStyle=c;g.beginPath();g.moveTo(x-14*s,y);for(const k of[-.6,0,.6]){const a=Math.sin(tm*9+k*7+o)*4;g.lineTo(x+k*16*s-4*s,y-(16+a)*s);g.lineTo(x+k*16*s+a*.5,y-(34+a*2-Math.abs(k)*12)*s);g.lineTo(x+k*16*s+5*s,y-(14-a)*s)}g.lineTo(x+14*s,y);g.closePath();g.fill()}};
@@ -217,6 +236,6 @@ const insets=()=>{const e=document.getElementById('sf');if(!e)return;const s=get
 addEventListener('resize',()=>{insets();size()});addEventListener('pagehide',store);document.addEventListener('visibilitychange',()=>{if(document.hidden){store();keys={};ptr.on=0}else{last=0;requestAnimationFrame(frame)}});
 let last=0,slept=0;
 function frame(n){if(document.hidden)return;requestAnimationFrame(frame);if(mode==='title'&&n-last<30||card&&card.a>=1&&!fade&&n-last<48&&mode!=='title')return;const dt=Math.min(.05,last?(n-last)/1000:.016);last=n;tick(dt)}
-function tick(dt){tm+=dt;g.setTransform(D,0,0,D,0,0);const h=mode==='title'?19.3:S?S.min/60:12;const sk=mode!=='load';if(sk)sky(h);if(mode==='title')drawTitle(dt);else if(mode==='play')play(dt);else if(mode==='paint')drawPaint(dt);else if(mode==='form')drawForm(dt);else if(mode==='after'){cam=5130;street(16.9,null);if(card)drawCard()}Snd.run(tm)}
+function tick(dt){tm+=dt;g.setTransform(D,0,0,D,0,0);const h=mode==='title'?19.3:S?S.min/60:12;const sk=mode!=='load';if(sk){PX.begin();sky(h)}if(mode==='title')drawTitle(dt);else if(mode==='play')play(dt);else if(mode==='paint')drawPaint(dt);else if(mode==='form')drawForm(dt);else if(mode==='after'){cam=5130;street(16.9,null);if(card)drawCard()}PX.end();Snd.run(tm)}
 function start(){Art.init();try{const o=JSON.parse(localStorage.getItem(ID)||'null');if(o){if(o.m)M={...M,...o.m};if(o.s&&o.s.v===1){const d=NEW();saved={...d,...o.s,n:{...d.n,...o.s.n},sum:{...d.sum,...o.s.sum}}}}}catch(e){}
   Plus.setup({id:ID,aims:AIMS,look:{bg:'#f1e4c6',ink:'#2c1c14',line:'#a8804e',accent:'#b8402e',on:'#fff2dc',radius:3,width:2,font:'Sh,"Segoe UI",sans-serif'},flush:store,loaded(){Plus_dead=1}});if(window.Lang)Lang.when(()=>mode==='title'&&!Plus.shown);insets();size();guide();title();const el=document.getElementById('ld');if(el)el.remove();requestAnimationFrame(frame)}
