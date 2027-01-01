@@ -5,6 +5,13 @@ City builder between SimCity and TheoTown, with its own look: the city is also i
 - Roads and bridges, three zones (homes 3 levels, shops 3, works 2), power, water, land value, air, demand, mood, three taxes, upkeep, ranks and unlocks, 6 sheets (city, zoning, value, power, water, air).
 - Plugin shelf reads TheoTown packs as they are (JSON + PNG, zip): 8 things by Kingtut 101 (GPL-3.0) come along; a player can open own packs (kept in IndexedDB on the device). Passed over: Lua, sounds, roads, `steal` frames, plots that are not square.
 - Not tried: a real phone, and the file picker inside the Pulse app.
+## Owner's feedback 2027-01-01: "buildings too big, unbalanced, too easy to win, map too small, no variety" (done)
+- New cities are 80x80 (old saves keep 48: `G.N`, Sim.size(), Draw.fit()).
+- Five kinds of sheet by seed (`G.seed%5`): river and lake, coast with a bay, two rivers meeting, lake district with more woods, river across with a bay in the corner.
+- Starting view further out (zoom 1.5 on a phone, 2 on a computer), so buildings read smaller.
+- Money tighter: start 30,000/18,000/11,000; taxes bring about a third less; roads cost 0.7 a plot; every zone building costs upkeep (level squared times size, x0.6 calm, x1.4 hard); town hall things 1.4x. An empty purse warns each month, and six months in the red ends with "the province stepped in".
+- The lazy test mayor (_test/mayor.js) got 93,000 in 2400 days before; now it stays near zero with 350-570 people, so the city has to be planned. Balance by a real player still to check.
+
 ## Files
 data.js (what can be built, words), sim.js (the city, no drawing), plug.js + shelf.js + plug/ (plugins), draw.js, main.js (page, hand, clock), guide.js, audio.js, look.css, demo.js (title city).
 Pictures: `_build/bake.py` + `_build/models.py` (voxel models -> city.png, night.png, atlas.js; numpy and Pillow). `_build/shelf.py <folder plugins>`, `_build/demo.js`. Test without a page: `node _test/mayor.js [seed] [level] [days]`.
