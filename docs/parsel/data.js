@@ -18,6 +18,8 @@ const THING={
   police:{n:t('Police post','Karakol'),s:1,cost:1500,keep:20,care:'police',r:9,pic:'police',g:'sv',at:150,d:t('Within its reach shops do better and people feel safe.','Menzilinde dükkânlar iyi iş yapar, halk güvende hisseder.')},
   clinic:{n:t('Clinic','Sağlık ocağı'),s:2,cost:3000,keep:30,care:'health',r:10,pic:'clinic',g:'sv',at:200,d:t('Tower blocks want one nearby. People are happier.','Kule bloklar yakınında ister. Halk daha mutlu.')},
   school:{n:t('School','Okul'),s:2,cost:2800,keep:26,care:'edu',r:10,nice:6,pic:'school',g:'sv',at:180,d:t('Lifts land value; tower blocks and offices want one nearby.','Arsa değerini artırır; kule blok ve plaza yakınında ister.')},
+  plaza:{n:t('Town square','Meydan'),s:2,cost:900,keep:6,nice:18,r:6,pic:'plaza',g:'pk',at:60,d:t('Paving, a fountain, benches. Shops around it do well.','Taş döşeme, çeşme, bank. Çevresindeki dükkânlar iyi iş yapar.')},
+  pier:{n:t('Pier','İskele'),s:1,cost:300,keep:2,nice:9,r:4,wet:1,pic:'pier',g:'pk',d:t('Boats tie up here. Goes on water, beside the shore.','Kayıklar buraya bağlanır. Suya, kıyının yanına kurulur.')},
   park0:{n:t('Fountain garden','Havuzlu bahçe'),s:1,cost:220,keep:3,nice:13,r:4,pic:'park0',g:'pk',d:t('Lifts the value of the land around it.','Çevresindeki arsanın değerini artırır.')},
   park1:{n:t('Playground','Çocuk parkı'),s:1,cost:180,keep:2,nice:10,r:4,pic:'park1',g:'pk',d:t('Lifts the value of the land around it.','Çevresindeki arsanın değerini artırır.')},
   park2:{n:t('Grove','Koruluk'),s:1,cost:120,keep:1,nice:8,r:3,pic:'park2',g:'pk',d:t('Trees and a bench. Cleans the air a little.','Ağaç ve bir bank. Havayı biraz temizler.')},
