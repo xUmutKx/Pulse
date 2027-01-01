@@ -1,6 +1,6 @@
 /* Coal & Bone: everything that is a list. Elements, lands, what is made of what, who comes at night, what is said. */
 'use strict';
-const WW=129,WH=724,MID=64,TS=16;
+let WW=257,MID=128;const WH=724,TS=16;
 /* ---- lands: key, name, rows from..to, side (0 both, -1 left, 1 right), hardness, danger, colours of its rock, line about it ---- */
 const BIO=[
   {k:'loam',n:'Loam|Kara Toprak',a:0,z:40,s:0,t:1,hz:'',c:'#7a5234',l:'#ffd9a0',d:'Roots, clay and the first flint.|Kökler, kil ve ilk çakmaktaşı.'},

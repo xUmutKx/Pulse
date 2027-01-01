@@ -1,6 +1,6 @@
 /* Coal & Bone: sounds and a slow tune, all made on the spot. */
 'use strict';
-const OPT={snd:.8,mus:.5,fx:1,shake:1,nums:1,low:0,left:0};
+const OPT={snd:.8,mus:.5,fx:1,shake:1,nums:1,low:0,left:0,two:0};
 let AC=null,OUTG=null,MUSG=null,NB=null;const LASTS={};
 function wake(){if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return}try{AC=new(window.AudioContext||window.webkitAudioContext)();const c=AC.createDynamicsCompressor();c.threshold.value=-16;c.connect(AC.destination);OUTG=AC.createGain();OUTG.connect(c);MUSG=AC.createGain();MUSG.connect(c);NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;vols()}catch(e){AC=null}}
 const vols=()=>{if(!AC)return;OUTG.gain.value=OPT.snd*.55;MUSG.gain.value=OPT.mus*.34};

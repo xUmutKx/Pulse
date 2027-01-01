@@ -37,8 +37,9 @@ Save keys komurkemik.save, .old, .before, .opt, .guide never change. GENV=1 in w
 ## Tools (briefs/soon/komurkemik-tools, paths inside are /home/claude/w and /home/claude/pulse)
 srv.js serves the arcade folder on 8765; `STEPS=./s2.js node play2.js v|h|d name` plays steps and takes pictures (TR=1 Turkish, NOGL=1 no WebGL); promo.js cover|1..5 makes the cover and the promo pictures; needs playwright and a Chromium at /tmp/chromium.
 
-## Waiting: the plain picture as the default (stopped 2027-01-01, half done)
-Asked for: one continuous flat scene with big pixels (camp right on top of the mine, brick back wall, banners, ladder), a wider mine, simpler signs, upright and sideways; the present two lit windows stay as a setting.
-The code written so far is in `komurkemik-duz-gorunum.patch` (`git apply plans/games/komurkemik-duz-gorunum.patch` from the repo root). It passes `node --check` only: it was never run or looked at. The game itself is unchanged.
-In it: flat.js (scene, camera, darkness, camp card), FLAT in px.js, `Px.coarse`, hills of 257 cells (GENV 2; old saves keep 129).
-Still to do: the switch `two` in pSet (ui.js), CSS for `body.one` and `.camc`, the lessons that point at `#up`, going straight back into the game after the switch (`komurkemik.back`), the map page at the new width, then bot runs, an old save, browser tests both ways up, new cover and promos.
+## The plain picture is the default (2027-01-01, the owner asked again: "I want to go up and can't find it; the lower part should be pixels")
+One continuous flat scene in big pixels (flat.js): the camp stands right on top of the mine, brick back wall, banners, a ladder and the lift rope in the shaft, darkness in whole squares round the digger; hills are 257 cells wide (GENV 2, old saves keep 129 through W.gen).
+- Going up: the new up-arrow button in the action row (`#bH`) walks the digger to the shaft and up it to the camp; any push of one's own takes over. The camp card at the top (`#bC`, three bars: left wall, head frame, right wall) looks up at the camp from anywhere; key C does the same.
+- The old two lit windows stay as a setting: "Two lit windows (old look)" in the settings page (OPT.two); switching reloads and goes straight back into the game (`komurkemik.back` in sessionStorage).
+- Fixed on the way: flat.js's `grain` shadowed px.js's `grain` (renamed oreDot).
+- Checked without a browser (node + @napi-rs/canvas stand-in page): title, start, deep in the mine, upright 390x800 and sideways 1280x720; the walk home from 22 m down reached the camp. Bot (_test/play.js) on the wide hill: night 21 after 51 min, 0 nights lost. Not yet seen: the HTML buttons themselves in a real browser, a real phone.

@@ -68,3 +68,11 @@ textarea{width:100%;height:110px;background:#0c0910;color:var(--ink);border:2px 
 .soon{text-align:center;font-size:15px;color:#e8c890;text-shadow:0 2px 0 #000;max-width:330px}.land .soon{text-align:left}
 #gd,#gd *{font-synthesis:none}
 body:not(.land) .notes{left:auto;right:10px;transform:none;align-items:flex-end;width:calc(100% - 156px)}body:not(.land) #says{left:12px;right:82px;transform:none;width:auto}
+
+/* the plain picture: one window, the camp card beside the walls' signs */
+body.one #bar{display:none}
+body.one .walls{bottom:auto;top:calc(58px + var(--st));align-items:flex-start}
+.camc{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;background:#1c1622e0;clip-path:var(--cut);color:#f4e6c8;position:absolute;left:50%;transform:translateX(-50%);top:0}
+.camc.on{background:#8a4a24}.camc span{display:flex;gap:3px;align-items:flex-end;height:26px}
+.camc i{display:block;width:7px;height:26px;background:#0c0910;position:relative}.camc u{position:absolute;left:0;right:0;bottom:0;background:#8fd070}.camc u.lo{background:#e05040}
+.camc.al{animation:campal .8s steps(2) infinite}@keyframes campal{50%{background:#6a1a1a}}
