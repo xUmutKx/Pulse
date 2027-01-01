@@ -1,7 +1,7 @@
 'use strict';
 /* Thin Air: what is kept. One record under 'incehava'; nothing there is ever thrown away: a record this version cannot read, or one a new game replaces, is first set aside under a new name. */
 const KEY='incehava',VER=1;
-const SETDEF={mus:70,snd:80,shake:1,buzz:1,lite:0,timer:0,lang:-1,grab:'',stick:'float',swipe:1,tapJump:1,hideGrab:0,padSize:100,padAlpha:62,pads:null,zoom:0,scarf:0,coat:0,aSpeed:100,aStam:0,aGod:0,aDash:0,aOpen:0};
+const SETDEF={mus:70,snd:80,shake:1,buzz:1,lite:0,timer:0,lang:-1,grab:'',stick:'float',swipe:1,tapJump:1,hideGrab:0,padSize:100,padAlpha:62,pads:null,zoom:0,scarf:0,coat:0,aSpeed:100,aStam:0,aGod:0,aDash:0,aOpen:0,way:1};
 const freshSave=()=>({v:VER,ch:[],told:{},time:0,deaths:0,cur:null,end:0,eb:0,eo:0,en:0,days:{},photos:[],set:{...SETDEF}});
 let RAW=null;try{RAW=localStorage.getItem(KEY)}catch(e){}
 const parseSave=s=>{try{const v=JSON.parse(s);return v&&v.v===VER&&Array.isArray(v.ch)&&v.set&&typeof v.told==='object'?{...freshSave(),...v,set:{...SETDEF,...v.set}}:null}catch(e){return null}};
