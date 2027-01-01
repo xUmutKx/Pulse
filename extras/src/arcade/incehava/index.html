@@ -45,6 +45,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit
 #title{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center}
 #title h1{font-weight:400;line-height:.95;text-align:center;color:#fff8e8;letter-spacing:2px;text-shadow:0 .035em #f2c25a,0 .07em #e8653c,0 .105em #c8452e,0 .14em #7a2430,0 .175em #2a1030,.02em .22em 0 #120a2466}
 .tm{position:fixed;display:flex;flex-direction:column;gap:7px;width:min(300px,84vw)}.tm .b{min-height:46px}.two{display:flex;gap:7px}.two>*{flex:1;padding:9px 6px}
+#aid{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 270px)}#aid .b{min-height:44px;padding:6px 14px;white-space:nowrap}@media(orientation:portrait){#aid{top:calc(64px + env(safe-area-inset-top));max-width:96vw}}
 /* talk */
 #talk{position:fixed;left:50%;transform:translateX(-50%);width:min(760px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;align-items:flex-end;pointer-events:none}
 #talk .pn{width:100%;min-height:104px;pointer-events:none}#talk .tx{padding:8px 16px 12px;min-height:82px}#talk .nm{color:#ffd87a;margin-bottom:2px}#talk canvas{flex:none;width:clamp(120px,34vmin,210px);height:clamp(120px,34vmin,210px);margin-right:-18px;z-index:1;filter:drop-shadow(0 4px 0 #0007)}#talk.rt{flex-direction:row-reverse}#talk.rt canvas{margin:0 0 0 -18px;transform:scaleX(-1)}
@@ -64,7 +65,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit
 <canvas id="cv"></canvas><div id="safe"></div>
 <div id="hud" hidden><div class="l"><span id="hn"></span><span id="ht"></span><span id="hs"></span></div><div class="r"><button id="br" aria-label="retry"></button><button id="bp" aria-label="pause"></button></div></div>
 <div id="title" hidden></div><div id="bar"></div><div id="toast" style="opacity:0"></div>
-<div id="talk" hidden></div><button id="tskip" class="b t" hidden></button><div id="ed" hidden></div><div id="ui" hidden></div><div id="slide" hidden></div>
+<div id="aid" hidden></div><div id="talk" hidden></div><button id="tskip" class="b t" hidden></button><div id="ed" hidden></div><div id="ui" hidden></div><div id="slide" hidden></div>
 <script src="font.js"></script>
 <script src="phys.js"></script>
 <script src="gen.js"></script>
@@ -81,6 +82,8 @@ button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit
 <script src="game.js"></script>
 <script src="input.js"></script>
 <script src="tale.js"></script>
+<script src="ways.js"></script>
+<script src="way.js"></script>
 <script src="ui.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>

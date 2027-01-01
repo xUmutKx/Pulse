@@ -54,5 +54,5 @@ function chapter(c){seed0=1+c*100000;const rnd=G.rng(c+5);const A=[];let en='L',
     const spec={...specOf(c,s,1),beats,diff:Math.min(1.15,.72+c*.03+u*.2),near:1.5,spikes:.9,dash:c===7?2:1,wind:S.wind&&i%8<4?S.wind:null,chase:i===10?{k:.74,wait:60}:null,enter:en,exit:ex,way:ex==='U'?(rnd()<.4?'U':'Z'):en==='D'?'Z':'R',wide:46+Math.floor(rnd()*16),n:[7,10],note:false};if(en==='D'&&rnd()<.4)dir=-dir;const z=best(spec,dir<0,2,14000,'b'+c+'.'+i);B.push({...z,s});console.log('B'+(c+1),i,en+ex,z.room.w+'x'+z.room.h,z.seq.join(' '),'solver',z.keys.length);en=ex==='U'?'D':'L'}
   const j=l=>l.map(z=>({r:clean(z.room),s:z.s,k:rle(z.keys),n:z.note?rle(z.note):undefined,f:z.fr.length,q:z.keys.length}));
   fs.writeFileSync(path.join(out,c+'.json'),JSON.stringify({A:j(A),H:j(H),B:j(B)}));console.log('== chapter',c+1,'rooms',A.length,'hidden',H.length,'B',B.length,'notes',A.filter(z=>z.note).length)}
-module.exports={mirror,replay,rle,clean};
+module.exports={mirror,replay,rle,clean,burrow};
 if(require.main===module){const a=process.argv[2];for(const c of a==='all'?[0,1,2,3,4,5,6,7]:a.split(',').map(Number)){const t=Date.now();chapter(c);console.log('took',(Date.now()-t)/1000|0,'s')}}
