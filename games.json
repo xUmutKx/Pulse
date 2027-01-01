@@ -723,6 +723,36 @@
 "sha": "35bb90f8e11aaea9a4f9df8501b970706222c8781b47a21bdcb9664807d46cc6",
 "size": 273839
 },
+"patika": {
+"f": {
+"FONT-LICENSE.txt": "81c6c71d83b5b45d7344f96df12bb4a2477a5b092a9144757ee1d0f50f855175",
+"bake.js": "737dc14324b134787b09ae7729c3d009eeb76d8114384a79122d67030b05c1e5",
+"cam.js": "08989130cab93d0b68be0addb4b1f6df5656052ea3e32017d31b4aca00dcef09",
+"core.js": "bf306829fac0c844ac685b53b0dc2374fce993c1532f08771eb7ba00006004e2",
+"cover.jpg": "1ed0111964ce36afeb37fdf6991bb0a2fc601dd6583c64e04def27c422260173",
+"data.js": "31f1a2194730a017db6b2c5de07f43351c36478b4da1ad462847b1ae3d23dd0f",
+"gl.js": "dddaf9ba6051f6216212fe2d7f3570bd3de348153bb20df79307f38ddb515865",
+"guide.js": "212ff3bf7084fc9f5b3e4b389f5ce13ccc5ae77d54b6a4b20376212b0a81366b",
+"index.html": "f0ddf364097d78f7f3dc69382cdef90314ac32d86ddaa5f42340e4cc94e684e1",
+"main.js": "f1011083402f814ae15374ea357dbf94c7d26f6ff4a280324717a18d6b686992",
+"mesh.js": "e21d55b11f0c1b6be5c7bb2a59b01df090e073ffa31e09c6cf2f6a0135fe1f39",
+"national-park-latin-500-normal.woff2": "65cf6bac441b960a139cbc65fc91970ce7c90422fbbb7a6ab393e1d71f7bec0d",
+"national-park-latin-800-normal.woff2": "660c8ec411b260bc070a5fdaad03fe8e0f3660fd1375bcb95d4f416b260fa7e3",
+"national-park-latin-ext-500-normal.woff2": "817cd07d257e2fe6853980b286c70242ae6212340668f3dfe6dfecfabd612acb",
+"national-park-latin-ext-800-normal.woff2": "57018568a56c3f5ab56308772b67069ea6d8cf056de11ff519e15e59bb0fa129",
+"paper.svg": "36d9071e423fa0478ac17636ffac718218bd2cb45e82496add1e8adc80a41820",
+"ride.js": "b04a95fc296a22688a884a60f72bc014b1abd5a76dbaac5165087cdd22c51cce",
+"save.js": "ffbc340899adcf900ace0a49d7a2ec00d2e57c6b05204f6b42ff3d1c8363d28d",
+"sound.js": "7a1cc0f015eb79773e98db8b139db8cb2b9d4a13ed5d42b5b0b46911d9f97f5c",
+"style.css": "05b1b5aa46805e76dbfb1196c82bd9bbc826e240a3b037897237001958cf2a03",
+"ui.js": "e02c14cb4631708c85ef7f03e3d90a2ba7f13d63043c4ea14fb8ad261e602f36",
+"world.js": "fe8078534b33a38dc9f25220a255874b8723ee0fecc6b0dced09c68dab6f6c31"
+},
+"k": "arcade",
+"n": "Patika: Seven Mountains",
+"sha": "6a714c8e2c589aa82f3cb90c222a35154cf67f4bfb1070deee32da811a6ada08",
+"size": 191394
+},
 "pisti": {
 "f": {
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
@@ -761,7 +791,7 @@
 "deck4.tr.jpg": "f62015eeb2773e417344a690057668968df418dd7573b80126797e91ac4bb6fd",
 "index.html": "17ab71c77c0db3621ef4e291cf0bcb06b34b0a4adae9abe1c4b6c1f130e0b42f",
 "inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
-"library.js": "3ff3bf1a3c7ce35079de3bdf55cddcdd06db71c35f1c3637f36cd0b1ad5ed401",
+"library.js": "435e6d969462d02610a9a070cdd14be5356df547a30507aba98bca13c5720a67",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
 "people.bin": "5f6322cbced603dfb380e98c75e20a4c04c11eb1427e94dcda8951a0bdc6dbde",
 "scenes.jpg": "3cbaf75e114da620c666a5464be21bd9f4e9de58476cb6062fcf009598a79517",
@@ -771,8 +801,8 @@
 },
 "k": "table",
 "n": "Games Room",
-"sha": "25a01c2af9c7af583f82a9b8c3e37ec013fba83406a6a477bf9ae9ec59dc0b20",
-"size": 4078683
+"sha": "48054b1adbb0fd10195c532a82d9b436f1bb9c9c1de81e07e414b5c07e08c04b",
+"size": 4078792
 },
 "satranc": {
 "f": {
