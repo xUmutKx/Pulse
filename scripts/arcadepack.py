@@ -61,8 +61,8 @@ def relabel(t):
 TABLES = ('salon', 'bilardo', 'minigolf', 'pasyans', 'okey', 'okey101', 'batak', 'pisti', 'yirmibir', 'tombala', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
 
 def whole(s, src):
-    """A game is served from its own folder alone, so what they share (_g3.js) is laid into its page."""
-    return re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
+    """A game is served from its own folder alone, so what it takes from outside it (_g3.js, the pool's ../bilardo/balls.js in the games room) is laid into its page."""
+    return re.sub(r'<script src="\.\./(_\w+\.js|[a-z0-9]+/\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
 
 def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
