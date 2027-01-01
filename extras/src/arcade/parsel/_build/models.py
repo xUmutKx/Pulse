@@ -333,3 +333,21 @@ v.box(13, 9, 19, 19, 11, 25, '#c8303a'); v.box(15, 7, 19, 17, 13, 25, '#c8303a')
 v = V(2, 44, 860, GR); v.lay('#c9a27a', 18, 4, 30, 28)
 v.box(3, 4, 1, 16, 28, 12, '#e6c58a'); v.rows(3, 4, 1, 16, 28, 12, '#c9a06a', 4); v.gable(3, 4, 16, 28, 12, '#a24f3b', 'y', '#e6c58a'); v.win('l', 3, 16, 3, 10, 28, w=2, gap=3, h=3, frame='#f4efe2', lit=.6); v.win('r', 4, 28, 3, 10, 16, w=2, gap=3, h=3, frame='#f4efe2', lit=.6)
 v.box(8, 14, 12, 11, 17, 20, '#e6c58a'); v.put(9, 17, 18, '#ffe08a', (255, 220, 140)); v.box(24, 14, 1, 25, 15, 8, '#f4efe2'); v.box(24, 18, 1, 25, 19, 8, '#f4efe2'); v.box(24, 14, 8, 25, 19, 9, '#f4efe2'); v.tree(30, 2, 'round'); v.tree(30, 30, 'pine'); add('school', v)
+# ---- fields at the edge of town, a paved square, a pier with a boat (stage 2, for variety)
+for i, (a, b) in enumerate((('#c9b45a', '#a8943f'), ('#8fae4f', '#6f8f3a'), ('#b8864f', '#8a6438'))):
+    v = V(1, 6, 900+i)
+    for x in range(16):
+        for y in range(16): v.box(x, y, 0, x+1, y+1, 1 + (1 if (x+i) % 3 == 0 and 1 < y < 15 else 0), a if (x+i) % 3 else b, .06)
+    add(f'field{i}', v)
+v = V(2, 30, 930, '#d8cfbd')
+for x in range(0, 32, 4):
+    for y in range(0, 32, 4): v.box(x, y, 0, x+2, y+2, 1, '#c9bfa8')
+v.cyl(16, 16, 5, 1, 3, '#a9b2b6'); v.cyl(16, 16, 4, 2, 3, '#5fa6c8'); v.cyl(16, 16, 1, 3, 9, '#e8e6e0'); v.put(16, 16, 9, '#bfe3f0')
+for p in ((4, 4), (27, 4), (4, 27), (27, 27)): v.tree(*p, 'round')
+for x, y in ((9, 6), (22, 24), (6, 20), (24, 9)): v.box(x, y, 1, x+3, y+1, 2, '#8a5f3c')
+add('plaza', v)
+v = V(1, 20, 940)
+v.box(2, 0, 2, 9, 16, 3, '#a9773f'); 
+for y in (1, 7, 13): v.box(2, y, 0, 3, y+1, 3, '#6b4a2a'); v.box(8, y, 0, 9, y+1, 3, '#6b4a2a')
+v.box(10, 4, 1, 15, 13, 3, '#f0ece0'); v.box(11, 5, 3, 14, 12, 4, '#c25a3a'); v.box(12, 7, 4, 13, 8, 12, '#8a5f3c'); v.box(12, 8, 6, 13, 12, 11, '#f4f1e6')
+add('pier', v)

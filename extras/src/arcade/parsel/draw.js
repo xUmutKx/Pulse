@@ -13,13 +13,18 @@ function plugin(g,d,k,X,Y,a=1){const f=d.frames[k%d.frames.length],x=X-16*d.s-f.
 const hs=(x,y)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return(n^n>>>16)>>>0},put=(name,x,y)=>{const q=AT[name];GW.drawImage(A,q[0],q[1],q[2],q[3],wx(x,y)+OX-16,wy(x,y)+8+16-q[3],q[2],q[3])};
 const wet=(x,y)=>Sim.on(x,y)&&Sim.G.ter[I(x,y)]===1,rd=(x,y)=>Sim.kind(x,y)===1;
 const mask=(x,y)=>{let m=0;D4.forEach(([a,b],i)=>{if(rd(x+a,y+b))m|=1<<i});if(x===0&&y===Sim.G.gate)m|=8;return m};
-function tile(x,y){const G=Sim.G,i=I(x,y),h=hs(x,y),T=G.ter[i];if(T===1){let deep=0;for(const[a,b]of[[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,-1]])if(wet(x+a,y+b)||!Sim.on(x+a,y+b))deep++;put('water'+(deep>5?2:deep>3?1:0)+h%2,x,y);const p=Sim.on(x-1,y)&&!wet(x-1,y),q=Sim.on(x,y-1)&&!wet(x,y-1);if(p||q)put(p&&q?'bankxy':p?'bankx':'banky',x,y)}else if(T===2)put('sand'+h%2,x,y);else{const n=Math.sin(x*.31+G.seed)+Math.sin(y*.27+x*.12+G.seed*.7);put('grass'+(n>.7?2:n<-.5?1:0)+h%4,x,y)}
+function tile(x,y){const G=Sim.G,i=I(x,y),h=hs(x,y),T=G.ter[i];if(T===1){let deep=0;for(const[a,b]of[[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,-1]])if(wet(x+a,y+b)||!Sim.on(x+a,y+b))deep++;put('water'+(deep>5?2:deep>3?1:0)+h%2,x,y);const p=Sim.on(x-1,y)&&!wet(x-1,y),q=Sim.on(x,y-1)&&!wet(x,y-1);if(p||q)put(p&&q?'bankxy':p?'bankx':'banky',x,y)}else if(T===2)put('sand'+h%2,x,y);else{const n=Math.sin(x*.31+G.seed)+Math.sin(y*.27+x*.12+G.seed*.7);put('grass'+(n>.7?2:n<-.5?1:0)+h%4,x,y);const e=Math.min(x,y,N-1-x,N-1-y);if(!G.kind[i]&&!G.tree[i]&&e<N*.2&&Math.sin(x*.5+G.seed)*Math.sin(y*.43+G.seed*.3)>.15&&Sim.near[i]>2)put('field'+((x/3|0)+(y/4|0))%3,x,y)}
   if(G.kind[i]===1)put((T===1?'bridge':'road')+mask(x,y),x,y);else if(G.kind[i]===2)put('zone'+Sim.ZK[G.z[i]],x,y)}
 function ground(){GW.clearRect(0,0,GD.width,GD.height);for(let d=0;d<2*N-1;d++)for(let x=Math.max(0,d-N+1);x<=Math.min(N-1,d);x++)tile(x,d-x);stale=false}
 // ---- what moves
 const cars=[],burn=[],VX=[1,0,-1,0],VY=[0,1,0,-1];
 /** A city that is opened is awake already. */
 const fill=()=>{for(let q=0;q<400;q++)traffic(.05)};
+/** Little people on the pavements: as many as the town is big, drawn after the plots. */
+const folk=[],FC=['#c8322b','#2c6f9c','#e6c766','#4f8a55','#f0ece0','#7a4a9a'];
+function walkers(t){const want=Math.min(160,(Sim.S.pop||0)/12)|0;while(folk.length<want){for(let q=0;q<20;q++){const a=Math.random()*N|0,b=Math.random()*N|0;if(rd(a,b)){folk.push({x:a,y:b,d:Math.random()*4|0,f:Math.random(),s:Math.random()<.5?.2:.8,c:FC[Math.random()*6|0],v:.15+Math.random()*.15});break}}if(folk.length<want&&Math.random()<.9)break}folk.length=Math.min(folk.length,want);
+  for(const p of folk){p.f+=p.v/60;if(p.f>=1){p.f=0;p.x+=VX[p.d];p.y+=VY[p.d];const o=[0,1,2,3].filter(k=>k!==(p.d+2)%4&&rd(p.x+VX[k],p.y+VY[k]));if(!rd(p.x,p.y)){p.x-=VX[p.d];p.y-=VY[p.d];p.d=(p.d+2)%4}else if(o.length)p.d=o[Math.random()*o.length|0]}
+    const ax=p.x+VX[p.d]*p.f+(p.d%2?p.s:0)-.5+(p.d%2?0:0),ay=p.y+VY[p.d]*p.f+(p.d%2?0:p.s)-.5,X=wx(ax+.5,ay+.5),Y=wy(ax+.5,ay+.5)+8,bob=Math.sin(t*9+p.x*3+p.y)*.5;c.fillStyle='#2a2430';c.fillRect(X-1,Y-1+bob,2,1.5);c.fillStyle=p.c;c.fillRect(X-1,Y-4+bob,2,3);c.fillStyle='#e8c09a';c.fillRect(X-.8,Y-5.6+bob,1.6,1.6)}}
 function traffic(dt){const want=Math.min(130,(Sim.S.pop||0)/8+(Sim.S.pop>10?2:0))|0;if(cars.length<want&&Math.random()<dt*9){const x=0,y=Sim.G.gate;if(Math.random()<.4||cars.length<2)cars.push(mk(x,y,0));else for(let q=0;q<30;q++){const a=Math.random()*N|0,b=Math.random()*N|0;if(rd(a,b)){const d=[0,1,2,3].find(k=>rd(a+VX[k],b+VY[k]));if(d!=null)cars.push(mk(a,b,d));break}}}while(cars.length>want+3)cars.pop();
   for(let k=cars.length-1;k>=0;k--){const v=cars[k];v.f+=dt*v.v;if(v.f>=1){v.f-=1;v.x+=VX[v.d];v.y+=VY[v.d];if(!rd(v.x,v.y)){cars.splice(k,1);continue}const o=[];for(let d=0;d<4;d++)if(d!==(v.d+2)%4&&rd(v.x+VX[d],v.y+VY[d]))o.push(d,...(d===v.d?[d]:[]));if(o.length)v.d=o[Math.random()*o.length|0];else if(rd(v.x+VX[(v.d+2)%4],v.y+VY[(v.d+2)%4]))v.d=(v.d+2)%4;else cars.splice(k,1)}}}
 const mk=(x,y,d)=>({x,y,d,f:0,v:1+Math.random()*.7,k:Math.random()<.07?'bus_':Math.random()<.15?'van_':'car'+(Math.random()*6|0)+'_'});
@@ -39,6 +44,7 @@ function city(t,G=Sim.G){fit();if(stale)ground();c.setTransform(1,0,0,1,0,0);c.f
   const warn=[];each((x,y)=>{const i=I(x,y),X=wx(x,y),Y=wy(x,y),k=G.kind[i];if(G.ter[i]===1&&!k){const h=hs(x,y);if(h%5===0){const p=Math.sin(t*1.3+h%17);if(p>.1)spr(c,'glint'+h%3,X+(p*3|0),Y,Math.min(.8,p))}}
     if(k===1){if(lamp(x,y))spr(c,'lamp',X,Y)}else if(k===3){const b=G.list[G.b[i]];if(b&&b.x===x&&b.y+b.n-1===y)thing(b,t,warn)}else if(k===0&&G.tree[i])spr(c,'tree'+(G.tree[i]-1),X,Y);const l=by.get(i);if(l)for(const v of l)car(c,v)});
   for(let k=burn.length-1;k>=0;k--){const f=burn[k];f.t-=1/60;if(f.t<=0){burn.splice(k,1);continue}const X=wx(f.x,f.y),Y=wy(f.x,f.y)+8*f.n;smoke(c,X,Y-6,t+k,6,1);if(f.t>6){c.globalCompositeOperation='lighter';c.globalAlpha=.5+.3*Math.sin(t*20+k);c.drawImage(glow,X-34,Y-24);c.globalAlpha=1;c.globalCompositeOperation='source-over'}}
+  walkers(t);
   const blink=t%1.6<1.1;if(blink)for(const[b,w]of warn)sign(wx(b.x,b.y),wy(b.x,b.y)+8*b.n-tall(b)-4,w)}
 const tall=b=>{const q=AT[pic(b)];return q?q[3]-8*b.n:20};
 const pic=b=>b.z?b.z+b.lv+b.v:b.t==='wind'?'wind0':THING[b.t]?THING[b.t].pic:'';

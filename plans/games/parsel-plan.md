@@ -17,6 +17,7 @@ City builder between SimCity and TheoTown, with its own look: the city is also i
 - Services with reach: fire station, police post, clinic, school (new tool "Services", sheet 8 shows their reach). Where no station reaches, buildings can burn down (smoke and glow stay a while, the plot goes back to zoned land); without police shops do worse once the town is past 250; tower blocks want a clinic and a school near, business towers police and a school.
 - 25 new pictures baked (_build/models.py, bake.py): 7 more houses (15), 5 more apartments (12), 4 more shops (10), 3 more office blocks (8), and the six new buildings.
 - _test/mayor.js knows the new advice. Pictures taken without a browser (node stand-in page): city, sewer sheet, services sheet, phone and computer size.
+- For variety (owner's reference picture of a dense pixel town): people walking on the pavements (as many as the town is big), crop fields on the empty edge of the sheet, a Town square (paving, fountain, benches) and a Pier on water with a moored boat.
 Left, in order: ring and wide roads (avenue road kind), walking in 3D through one's own city, seasons and weather, loans and a yearly budget.
 
 ## Files
