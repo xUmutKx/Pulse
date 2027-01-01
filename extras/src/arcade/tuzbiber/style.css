@@ -68,7 +68,7 @@ textarea{width:100%;height:90px;border-radius:14px;border:3px solid var(--cob);p
 body.crew #stick,body.crew #pads{display:none}
 body.crew #sum{right:50%;transform:translateX(50%) scale(.72);transform-origin:50% 0}
 body.crew #tix{left:50%;transform:translateX(-50%) scale(.7);transform-origin:50% 0;top:calc(52px + var(--T))}
-@media (orientation:portrait){body.crew #sum{top:calc(118px + var(--T))}body.crew #tix{top:calc(160px + var(--T))}}
+@media (orientation:portrait){body.crew #sum{top:calc(118px + var(--T) + var(--mb,0px))}body.crew #tix{top:calc(160px + var(--T) + var(--mb,0px))}}
 .crewset{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .step{display:flex;align-items:center;gap:4px;background:#fffdf6;border-radius:24px;padding:4px;box-shadow:inset 0 0 0 2.5px var(--cob),0 4px 0 #9c8a62}.step button{width:44px;height:40px;font-size:26px;font-weight:800}.step button:disabled{opacity:.3}.step b{display:flex;align-items:center;gap:6px;min-width:58px;justify-content:center;font-size:22px}
 .mate{min-height:46px;padding:4px 14px;border-radius:23px;background:#fffdf6;box-shadow:inset 0 0 0 2.5px var(--cob),0 4px 0 #9c8a62}.mate[aria-pressed=true]{background:var(--must)}
@@ -81,3 +81,6 @@ body.mate [data-k=swap]{display:none}
 .seg.places{flex-wrap:wrap;justify-content:center;max-width:420px}.seg.places button{min-height:38px;padding:3px 12px 0;font-size:15px}
 
 .tk .n:has(span:nth-child(4)){gap:0;transform:scale(.8)}
+
+#crew .mini{position:absolute;display:flex;justify-content:space-between;align-items:center;pointer-events:none}#crew .mini button{pointer-events:auto;touch-action:none;width:var(--b);height:var(--b);padding:4px;border-radius:50%;border:2px solid #fff;background:var(--c);box-shadow:0 3px 8px #0006;display:grid;place-items:center}#crew .mini button.in{filter:brightness(1.35);transform:scale(.9)}#crew .mini svg{width:100%;height:100%}
+#bView{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:radial-gradient(120% 100% at 30% 0,#5a8ad8,#2a5ab0 60%,#1c3f80);box-shadow:inset 0 0 0 2.5px #ffffff45,0 4px 0 #142c5c}body.crew #bView{display:none}

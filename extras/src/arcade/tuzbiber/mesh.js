@@ -99,19 +99,22 @@ const STYLE={ferry:[[0x2b7f93,0x1f6678,0x3a97a8,NAVY,0x9a5a2a,0xd89e5c],[0xa8652
   volcano:[[0x3a3236,0x262024,0x52464a,0x140e10,0x6a2a1a,0x8a7a74],[0x5a2a1a,0x6a5c5a,0x584a48,0x7a6a66,0x4e4240]],
   farm:[[0xb8402e,0x8a2a1e,0xf4ead8,0x4a2a1a,0x8a6a3a,0xe8c888],[0x6a4a2a,0xd8b070,0xc8a060,0xe4bc80,0xbc9050]],
   market:[[0x2a2446,0x1a1530,0x8a2a5a,0x0e0c18,0xc8963a,0x5a4060],[0xc8963a,0x5a3a50,0x4a2e42,0x6a465e,0x422838]]};
+/** Which way a counter's front looks: to the floor beside it. */
+const faces=(sim,s)=>sim.floorAt(s.x,s.z+1)?0:sim.floorAt(s.x,s.z-1)?PI:sim.floorAt(s.x+1,s.z)?PI/2:-PI/2;
 function buildShip(sim){
   const f=new Fig(),P=sim.place||'ferry';
   // the floor's colours: tiles on the ferry, dark boards on the train, blue ice in the snow
   const FL={farm:[0x6a4a2a,0xc89a64,0xbc8c58,0x7a9a3a,0x5a7a2a,0xf0d890],market:[0x1a1826,0x4a4660,0x403c56,0xe8a83a,0xc84a5a,0xffd87a],tropic:[0xb08850,0xf4dca0,0xecd090,0x5fb89a,0x3f9c6a,0xffffff],volcano:[0x120c0c,0x3a3030,0x322828,0x8a3018,0x5a2016,0xff7a2a],ferry:[0x8fa3b0,0xdfe4de,0xd2dcdc,0x7fa6d6,0x6fbdb6,0xdc8468],train:[0x2a1a14,0x7a4a2c,0x6c4026,0xd8a850,0x8a2430,0xe8c878],snow:[0x8fb8d0,0xe4f4fb,0xcfeaf6,0xffffff,0xbfe4f4,0xffffff]}[P];
   // the tiled floor: a flower in every square, a quarter of a rosette in every corner, so that four squares make one
-  for(let x=1;x<KW-1;x++)for(let z=1;z<KH-1;z++){const X=WX(x),Z=WZ(z);f.X(FL[0],X,-.06,Z,2,.1,2,PLAIN);f.X((x+z)%2?FL[1]:FL[2],X,-.02,Z,1.94,.06,1.94,MATTE,.995);const y=.0125;
+  for(let z=0;z<sim.h;z++)for(let x=0;x<KW;x++){if(!sim.floorAt(x,z)&&sim.map[z][x]!=='~')continue;const X=WX(x),Z=WZ(z);
+    if(P==='farm'&&z>=5){f.X(0x7a4e2c,X,-.04,Z,2,.1,2,MATTE);for(let i=0;i<7;i++){const a=i*2.4+x,d=.25+(i%3)*.28;for(let j=0;j<3;j++)f.petal(j%2?0x5a9a38:0x3f7d2c,X+Math.sin(a)*d,.02,Z+Math.cos(a)*d,a+j*2.1,.24,.07,PLAIN)}continue}f.X(FL[0],X,-.06,Z,2,.1,2,PLAIN);f.X((x+z)%2?FL[1]:FL[2],X,-.02,Z,1.94,.06,1.94,MATTE,.995);const y=.0125;
     for(let i=0;i<8;i++)f.petal(i%2?FL[3]:FL[4],X,y+(i%2)*.002,Z,i/8*TAU,i%2?.38:.46,i%2?.1:.085,PLAIN);f.disc(FL[5],X,y+.006,Z,.1,10);
     for(const a of[-1,1])for(const b of[-1,1]){const A=Math.atan2(-a,-b);for(const d of[-.52,0,.52])f.petal(FL[3],X+a*.95,y,Z+b*.95,A+d,.4,.09,PLAIN);f.petal(FL[5],X+a*.95,y+.003,Z+b*.95,A,.2,.05,PLAIN)}}
-  f.X(0x7d94a3,0,-.07,0,22.6,.1,12.6,PLAIN);
+  
   // the rails of the trolley, where the floor moves
-  const rails=!!PLACES[P].lean;
+  const rails=sim.trolley;
   if(rails)for(const s of[-1,1]){f.X(BRASS,WX(TX)+s*.62,.03,0,.12,.06,12,METAL);f.X(0x8b98a3,WX(TX)+s*.62,.014,0,.3,.02,12,PLAIN)}
-  if(rails)for(let z=1;z<KH-1;z++)for(const d of[-.5,.5])f.X(0xbcc7cf,WX(TX),.016,WZ(z)+d,1.3,.02,.14,PLAIN);
+  if(rails)for(let z=1;z<sim.h-1;z++)if(sim.map[z][TX]==='t')for(const d of[-.5,.5])f.X(0xbcc7cf,WX(TX),.016,WZ(z)+d,1.3,.02,.14,PLAIN);
   // ---- what stands in the middle: a stream, crevices of lava, frozen ponds, stacks of luggage
   for(const[a,b,c,d]of sim.isles||[]){const X=(WX(a)+WX(c))/2,Z=(WZ(b)+WZ(d))/2,w=WX(c)-WX(a),h=WZ(d)-WZ(b);
     if(P==='train'){f.X(0x3a2418,X,.1,Z,w,.2,h,PLAIN);for(let i=0;i<Math.floor(w/1.1);i++){const u=X-w/2+.6+i*1.1;f.X([0x9a4a30,0x2f6a5a,0x6a4a8a,0xc8963a][i%4],u,.5,Z,1,.6,h*.8,GLOSS,.94);f.X(0xe8c878,u,.82,Z,.5,.06,.14,METAL);if(i%2===0)f.X([0x2f6a5a,0x9a4a30][i%4?1:0],u,1.05,Z,.8,.4,h*.6,GLOSS,.94)}continue}
@@ -129,16 +132,16 @@ function buildShip(sim){
     else if(t==='S'){f.X(0xe2e6e6,0,TOP-.1,.86,2,.2,.28,GLOSS);f.X(0xe2e6e6,0,TOP-.1,-.8,2,.2,.4,GLOSS);for(const s of[-1,1])f.X(0xe2e6e6,s*.88,TOP-.1,0,.24,.2,1.6,GLOSS);f.X(0x8fa4ae,0,1.2,.06,1.54,.05,1.4,METAL);f.X(0x57b7c9,0,1.5,.06,1.54,.03,1.4,LAKE);f.V(BRASS,[[0,TOP,-.78],[0,TOP+.75,-.78],[0,TOP+.9,-.55],[0,TOP+.78,-.3]],.07,METAL,8);for(const s of[-1,1])f.X(s<0?TOM:COB2,s*.3,TOP+.1,-.78,.22,.14,.14,GLOSS)}
     else{f.X(C[4],0,TOP-.12,0,2,.2,2,OAK);f.X(C[5],0,TOP-.015,0,1.9,.03,1.9,OAK)}
     f.pop()};
-  const side=s=>s.z===0?0:s.z===KH-1?PI:s.x===0?PI/2:-PI/2;
+  const side=s=>faces(sim,s);
   for(const s of sim.st)if(s.tr<0){const r=side(s);base(s.x,s.z,r,s.t);const X=WX(s.x),Z=WZ(s.z);f.push().move(X,TOP,Z).ry(r);
-    if(s.box){const k=SOURCE[s.box],wd=0xb8803f,frame=()=>{for(const[a,b,w,d]of[[0,.74,1.62,.14],[0,-.74,1.62,.14],[.74,0,.14,1.48],[-.74,0,.14,1.48]])f.X(wd,a,.12,b,w,.22,d,OAK)};
+    if(s.box){const k=SOURCE[s.box],wd=blendC(FOODS[s.box].c,0xb8803f,.3),tint=FOODS[s.box].c,frame=()=>{for(const[a,b,w,d]of[[0,.74,1.62,.14],[0,-.74,1.62,.14],[.74,0,.14,1.48],[-.74,0,.14,1.48]])f.X(wd,a,.12,b,w,.22,d,OAK)};
       if(k==='bed'){frame();f.X(0x4a2e1a,0,.14,0,1.36,.14,1.36,MATTE);for(let i=0;i<9;i++){const a=(i%3-1)*.44,b=(i/3|0)*.44-.44;for(let j=0;j<4;j++)f.petal(j%2?0x4f9a38:0x3c8230,a,.22,b,j*PI/2+i,.24,.09,PLAIN)}f.X(0xd8b078,.58,.62,-.58,.05,.8,.05,OAK);f.X(0xfff3dc,.58,1,-.58,.34,.22,.05,PLAIN)}
-      else if(k==='tree'){f.P(0x8a5a32,-.5,.6,-.5,.12,.2,1.2,OAK,8);for(const[a,b,y,r]of[[-.5,-.5,1.5,.52],[-.14,-.56,1.28,.36],[-.6,-.12,1.26,.36]]){f.B(0x3c9440,a,y,b,r,r*.8,r,PLAIN,12,8);f.B(0x52ac48,a+.1,y+.2,b+.08,r*.6,r*.45,r*.6,PLAIN,10,6)}f.P(0x6b4522,0,.04,0,.86,.9,.08,PLAIN,18)}
+      else if(k==='tree'){f.P(0x8a5a32,-.5,.6,-.5,.12,.2,1.2,OAK,8);for(const[a,b,y,r]of[[-.5,-.5,1.5,.52],[-.14,-.56,1.28,.36],[-.6,-.12,1.26,.36]]){f.B(blendC(0x3c9440,tint,.25),a,y,b,r,r*.8,r,PLAIN,12,8);f.B(blendC(0x52ac48,tint,.3),a+.1,y+.2,b+.08,r*.6,r*.45,r*.6,PLAIN,10,6)}f.P(0x6b4522,0,.04,0,.86,.9,.08,PLAIN,18)}
       else if(k==='pond'){f.X(0x8a94a0,0,.16,0,1.66,.3,1.66,METAL);f.X(0x2f90b8,0,.32,0,1.4,.03,1.4,LAKE);for(let i=0;i<3;i++)f.torus(0xbfeaf8,Math.sin(i*2.1)*.35,.345,Math.cos(i*2.1)*.35,.16+i*.04,.012,{k:PLAIN,up:1});f.petal(0x4f9a38,-.4,.35,.4,.6,.3,.22,PLAIN)}
       else if(k==='nest'){for(let i=0;i<26;i++){const a=i*.7,r=.5+(i%4)*.07;f.push().move(Math.sin(a)*r,.12+(i%3)*.07,Math.cos(a)*r).ry(a+1.6+(i%5)*.2);f.X(i%2?0xd8b058:0xbc9440,0,0,0,.5,.05,.07,PLAIN);f.pop()}f.P(0xb08838,0,.05,0,.55,.6,.1,PLAIN,14)}
       else if(k==='log'){for(const[b,r]of[[-.28,.3],[.34,.24]]){f.P(0x6e4a2a,0,r,b,r,r,1.5,OAK,12,0,PI/2);for(const s of[-1,1])f.P(0xd8a86a,s*.76,r,b,r*.8,r*.8,.03,PLAIN,12,0,PI/2)}for(let i=0;i<6;i++)f.B(0x5a8a3a,-.6+i*.24,.5,-.3,.12,.07,.16,PLAIN,7,5)}
       else if(k==='well'){for(let i=0;i<12;i++){const a=i/12*TAU;f.X(i%2?0x9aa4b0:0x808a98,Math.sin(a)*.62,.24,Math.cos(a)*.62,.34,.46,.26,MATTE,.9,a)}f.disc(0x3aa8d0,0,.34,0,.56,18,GLOSS);for(const s of[-1,1])f.X(wd,s*.7,.8,-.4,.09,1.4,.09,OAK);f.X(0xb8503a,0,1.52,-.4,1.72,.14,.56,PLAIN);f.P(0x5a6470,0,1.2,-.4,.07,.07,1.3,METAL,8,0,PI/2)}
-      else if(k==='sack'){f.X(0x8a6a40,0,.05,0,1.6,.08,1.6,OAK);for(const[a,b,r]of[[-.34,-.36,.46],[.4,-.28,.4]]){f.B(0xd0b080,a,r*.8,b,r,r*.9,r*.9,MATTE,12,9);f.P(0xd0b080,a,r*1.7,b,r*.5,r*.25,.18,MATTE,10);f.torus(0x8a5a32,a,r*1.6,b,r*.28,.035,{up:1})}}
+      else if(k==='sack'){f.X(0x8a6a40,0,.05,0,1.6,.08,1.6,OAK);for(const[a,b,r]of[[-.34,-.36,.46],[.4,-.28,.4]]){f.B(blendC(0xd0b080,tint,.5),a,r*.8,b,r,r*.9,r*.9,MATTE,12,9);f.P(blendC(0xd0b080,tint,.5),a,r*1.7,b,r*.5,r*.25,.18,MATTE,10);f.torus(0x8a5a32,a,r*1.6,b,r*.28,.035,{up:1})}}
       else{f.X(0xb8c4cc,0,.08,0,1.62,.14,1.62,METAL);f.X(0xe8eef2,0,.16,0,1.46,.05,1.46,GLOSS);for(const s of[-1,1])f.X(wd,s*.72,.6,-.7,.1,1,.1,OAK);f.X(wd,0,1.08,-.7,1.6,.1,.14,OAK);for(let i=0;i<5;i++)f.X(i%2?0xffffff:0x2b7f93,-.6+i*.3,.94,-.66,.28,.2,.04,PLAIN)}}
     if(s.t==='R'){f.X(0x9db4c4,0,.03,0,1.5,.05,1.5,GLOSS);for(const q of[-1,1])f.V(BRASS,[[q*.74,0,-.7],[q*.74,.3,-.7],[q*.74,.3,.7],[q*.74,0,.7]],.035,METAL,6)}
     if(s.t==='D'){f.X(0x8f6a45,0,.05,0,1.5,.08,1.5,WOOD);for(const q of[-1,1])f.X(TOM,q*.74,.14,0,.06,.26,1.5,GLOSS);f.X(TOM,0,.14,-.74,1.5,.26,.06,GLOSS)}

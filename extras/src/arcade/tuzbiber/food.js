@@ -62,6 +62,21 @@ const KITCHENS={
   volcano:{n:['Volcano','Yanardağ'],pantry:['chili','tomato','meat','pepper','corn','rice','egg','strawberry','eggplant','water','flour','sugar'],menu:['elote','strawjuice','salsa','taco','fajita','embers','lavashake','huevos','lavarice','chilipot','smoked','ashsoup','hotpizza','berrycake','candy']},
   farm:{n:['Farm yard','Çiftlik'],pantry:['egg','lettuce','tomato','carrot','corn','cheese','strawberry','potato','water','onion','flour','sugar'],menu:['slaw','carrotjuice','omelette','eggsalad','strawjuice','cornmelt','raclette','cornsoup','farmbake','custard','jam','berrycake','carrotcake']},
   market:{n:['Night market','Gece pazarı'],pantry:['rice','shrimp','mushroom','meat','pepper','chili','eggplant','lettuce','water','carrot','flour','sugar'],menu:['syrup','carrotjuice','skewer','lettucewrap','fajita','friedrice','dumpling','mushbroth','smoked','fireplate','ashsoup']}};
-/** What stands in the middle of a kitchen and has to be walked round (food flies over it): [x0, z0, x1, z1]. */
-const ISLANDS={ferry:[],train:[[2,3.15,4,3.85],[8,3.15,10,3.85]],snow:[[2.4,2.2,4,3.4],[8,3.6,9.6,4.8]],tropic:[[2,3.15,4.4,3.85],[7.6,3.15,10,3.85]],volcano:[[2.6,2.1,3.4,4.3],[8.6,2.7,9.4,4.9]],farm:[[2.4,2,3.8,2.8],[2.4,4.2,3.8,5],[8.4,3,9.8,4]],market:[[2.4,1.9,3.2,2.9],[2.4,4.1,3.2,5.1],[8.8,1.9,9.6,2.9],[8.8,4.1,9.6,5.1]]};
-if(typeof module!=='undefined'){Object.assign(globalThis,{FOODS,DISHES,KITCHENS,SOURCE,GROWS,ISLANDS});module.exports={FOODS,DISHES,KITCHENS}}
+/** The plan of every kitchen, a square of it per letter, thirteen across. '.' floor, 't' floor with the trolley's rails, '~' water, lava or ice (food flies over it), ' ' nothing.
+    Counters: '#' bare, 0-9 a b the pantry's sources, K board, P pot, N pan, M mixer, V oven, S sink, R clean plates, D dirty ones come back, H hatch, X bin, E extinguisher. */
+const MAPS={
+  // one open deck, the trolley down the middle
+  ferry:[' 7#KKM#VNNP8 ','0.....t.....#','1.....t.....H','2.....t.....H','#.....t.....D','X.....t.....4','3.....t.....#',' 5a6b9##SR#E '],
+  // a carriage cut in two by a long counter: one door, everything else is thrown or handed over
+  train:[' 8#NNP#VM#9# ','0.....#.....#','1.....K.....H','2.....#.....H','3.....K.....D','4.....#.....R','5...........S',' 67ab#X##E## '],
+  // a round cabin with the stoves in the middle of it
+  snow:['  #012345##  ',' #.........# ','6...........H','7...NNPV....H','8...#KK#....D','9...........R',' a.........S ','  b#M#X#E##  '],
+  // two shores and a river with a bridge
+  tropic:[' 01#KK#V234# ','5.....~.....#','#.....~.....H','6...........H','7...........D','8.....~.....R','9.....~.....S',' ab#NN#PMXE# '],
+  // a ledge with a corner missing and cracks of lava
+  volcano:[' 012KK#3#    ','4.....t.#5#  ','6..~~.t....# ','7..~~.t.~~..H','8.....t.~~..H','9.....t.....D','a...........R',' bSPNN#VMXE# '],
+  // the kitchen, a door, and the garden it picks from
+  farm:[' #KKMVNNP### ','S...........#','R...........H','#...........H','X...........D',' #E##..##### ',' #........#  ','0........5   ','1........6   ',' 234789ab#   '],
+  // lanes between the stalls
+  market:[' 01#NNPV#23# ','4...........5','#..#K##K#...H','6...........H','7...........D','8..#M##X#...R','9...........S',' ab#E####### ']};
+if(typeof module!=='undefined'){Object.assign(globalThis,{FOODS,DISHES,KITCHENS,SOURCE,GROWS,MAPS});module.exports={FOODS,DISHES,KITCHENS}}

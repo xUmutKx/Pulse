@@ -28,8 +28,9 @@ function press(k,down=true){if(!busy())return;if(k==='act'&&!down){sim.stop(me()
 
 // ------------------------------------------------ keys
 const MAPK={Space:'use',Enter:'use',KeyE:'use',KeyF:'act',ControlLeft:'act',ControlRight:'act',KeyK:'act',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'swap',Tab:'swap'};
-addEventListener('keydown',e=>{if(/TEXTAREA|INPUT/.test(e.target.tagName))return;if(e.code==='Escape'||e.code==='KeyP'){if(state==='pause')carry();else if(busy())rest();else if(state==='title')UI.sheet('');return}if(!busy())return;if(Crew.n>1){e.preventDefault();if(!e.repeat){Snd.wake();keysDown.add(e.code);Crew.key(e.code,true)}return}if(MAPK[e.code]||/^Arrow|^Key[WASD]$/.test(e.code))e.preventDefault();if(e.repeat)return;Snd.wake();document.body.classList.remove('touch');keysDown.add(e.code);if(MAPK[e.code])press(MAPK[e.code])});
+addEventListener('keydown',e=>{if(/TEXTAREA|INPUT/.test(e.target.tagName))return;if(e.code==='Escape'||e.code==='KeyP'){if(state==='pause')carry();else if(busy())rest();else if(state==='title')UI.sheet('');return}if(!busy())return;if(Crew.n>1){e.preventDefault();if(!e.repeat){Snd.wake();keysDown.add(e.code);Crew.key(e.code,true)}return}if(MAPK[e.code]||/^Arrow|^Key[WASD]$/.test(e.code))e.preventDefault();if(e.code==='KeyV'&&!e.repeat){view();return}if(e.repeat)return;Snd.wake();document.body.classList.remove('touch');keysDown.add(e.code);if(MAPK[e.code])press(MAPK[e.code])});
 addEventListener('keyup',e=>{keysDown.delete(e.code);if(Crew.n>1){Crew.key(e.code,false);return}if(MAPK[e.code]==='act')press('act',false)});addEventListener('blur',()=>keysDown.clear());
+function view(){Save.d.view^=1;Save.put();Snd.play('swap')}
 function keyWay(){const k=(...c)=>c.some(x=>keysDown.has(x))?1:0;return[k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),k('KeyS','ArrowDown')-k('KeyW','ArrowUp')]}
 // ------------------------------------------------ fingers and mouse: drag to walk, tap a counter to go there and do what belongs there
 const C0=$('c');
@@ -43,7 +44,7 @@ for(const b of document.querySelectorAll('#pads button')){b.addEventListener('po
 const padWas={};function pads(){const l=navigator.getGamepads?navigator.getGamepads():[];for(const p of l){if(!p||!p.connected)continue;const b=(i,f)=>{const d=p.buttons[i]&&p.buttons[i].pressed;if(d!==!!padWas[i]){padWas[i]=d;f(d)}};b(0,d=>press('use',d));b(2,d=>press('act',d));b(1,d=>press('dash',d));b(3,d=>press('swap',d));b(5,d=>press('swap',d));b(9,d=>{if(d)state==='pause'?carry():rest()});const x=p.axes[0]||0,y=p.axes[1]||0;if(Math.hypot(x,y)>.25)return[x,y]}return null}
 
 // ------------------------------------------------ buttons of the pages
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Snd.wake();const g=b.dataset.go,d=Save.d;if(b.id==='bPause'){rest();return}if(g||b.dataset.m||b.dataset.sw)Snd.play('ui');if(b.dataset.n){d.players=Math.max(1,Math.min(4,d.players+ +b.dataset.n));Snd.play('ui');Save.put();UI.title();return}if(b.dataset.mate){d.mate=d.mate?0:1;Snd.play('ui');Save.put();UI.title();return}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Snd.wake();const g=b.dataset.go,d=Save.d;if(b.id==='bPause'){rest();return}if(b.id==='bView'){view();return}if(g||b.dataset.m||b.dataset.sw)Snd.play('ui');if(b.dataset.n){d.players=Math.max(1,Math.min(4,d.players+ +b.dataset.n));Snd.play('ui');Save.put();UI.title();return}if(b.dataset.mate){d.mate=d.mate?0:1;Snd.play('ui');Save.put();UI.title();return}
   if(b.dataset.net){Snd.play('ui');Crew.net(b.dataset.net);return}
   if(b.dataset.p){d.place=b.dataset.p;Snd.play('ui');Save.put();home();return}
   if(b.dataset.m){d.mode=b.dataset.m;Save.put();UI.title();return}
@@ -57,7 +58,7 @@ function fit(){const w=innerWidth,h=innerHeight,tall=h>w*1.05,touch=document.bod
 let still=2;addEventListener('resize',()=>{fit();wakeUp()});
 
 // ------------------------------------------------ time
-function step(dt){const c=me();if(busy()&&Crew.n>1){Crew.step(dt)}else if(busy()){let[x,y]=keyWay();const p=pads();if(p)[x,y]=p;if(stick.id!==null&&stick.far>10){x=stick.dx;y=stick.dy}if(x||y){c.go=null;[c.mx,c.mz]=Scene.way(x,y)}else c.mx=c.mz=0}if(Crew.role==='guest'){Crew.glide(dt);return}if(bots)bots.forEach(b=>b.think(dt));sim.step(dt)}
+function step(dt){const c=me();if(busy()&&Crew.n>1){Crew.step(dt)}else if(busy()){let[x,y]=keyWay();const p=pads();if(p)[x,y]=p;if(stick.id!==null&&stick.far>10){x=stick.dx;y=stick.dy}c.lock=!!Scene.eye();if(c.lock){if(x||y){c.go=null;if(Math.abs(x)>.18){c.a-=x*dt*3;c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);c.work=null}const v=Math.abs(y)>.22?-y:0;c.mx=c.fx*v;c.mz=c.fz*v}else c.mx=c.mz=0}else if(x||y){c.go=null;[c.mx,c.mz]=Scene.way(x,y)}else c.mx=c.mz=0}if(Crew.role==='guest'){Crew.glide(dt);return}if(bots)bots.forEach(b=>b.think(dt));sim.step(dt)}
 let fps=60,slow=0;
 function frame(now){raf=0;if(document.hidden)return;const real=Math.min(.25,(now-last)/1000||0);last=now;const go=(state!=='pause'||!!Crew.role)&&!(shot&&shot.done),dt=Math.min(.05,real);if(go){acc+=dt;let n=0;while(acc>=1/60&&n++<4){step(1/60);acc-=1/60}if(acc>.1)acc=0}
   let point=null;if(state==='lesson'){UI.tick(sim);point=UI.teach(sim,on);if(point===null&&UI.washed){Save.d.lesson=1;Save.put();state='end';UI.tell('');UI.learned()}}else if(state==='play'){UI.tick(sim);Snd.fast=sim.left<30?1.28:1}
