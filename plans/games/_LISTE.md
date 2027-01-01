@@ -36,7 +36,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 80x80 harita, beş tür arazi, yol, 3 bölge, elektrik, su, vergi, sıkı bütçe, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
 | `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |
 | `pijama` | Nobody's Pyjamas / Sahipsiz Pijama | Human Fall Flat | pijama-plan.md | Çatılar’ın ilk bölümü, 4 kayıt noktası | Çatılar’ı bitir (30 dk), 10 kıyafet, toplam 15 harita |
-| `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 3 kış günü, 12 yer, 11 kişi, kimlik alma hedefi; pikselli, karanlık sokak, yalnız ışıklı yerler aydınlık | 4-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
+| `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 10 kış günü, 12 yer, 11 kişi; kimlik, sonra adres, hesap ve yatak hedefleri; pikselli, karanlık sokak | 11-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
 | `kirinti` | Crumbs / Kırıntı | Forager | kirinti-plan.md | 5 ada, 15 kaynak, 17 eşya, 4 yapı, 11 tarif, 18 hedef | yaratıklar ve gece, 4 köşe ada ve zindan, otomasyon |
 | `hane` | Hane: Under One Roof / Hane: Bir Çatı Altında | The Sims | hane-plan.md | 1 ev ve bahçe, Defne, 6 ihtiyaç, 23 iş | kişi yaratma ve aile, ilişkiler, sonra ev kurma |
 | `kose` | Corner Clash / Köşe Kapışması | kendi oyunumuz | - | 18 mini oyun, 1-8 kişi (tek telefon ya da oda), botlar | yeni mini oyunlar, turnuva kupası, gerçek telefonda deneme |

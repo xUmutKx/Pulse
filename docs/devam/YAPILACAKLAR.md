@@ -102,3 +102,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Tuz Biber: 8 aşçı, güç eşyaları, fırın ve şekerleme, çiftlik ve gece pazarı, her mutfağa kendi görünümü, "yapım aşamasında" kaldırıldı (derlenmedi; telefonda denenmedi).
 - Tuz Biber: her mutfağın kendi krokisi, mini tuşlar, birinci şahıs kamera, noktalı kesme göstergesi, kaynaklarda malzeme resmi, çiftlik bahçesi (derlenmedi; telefonda denenmedi).
 - Tuz Bülteni: 3-6. günler, yatakhane, Nazlı seçimi (24 günün 6’sı; derlenmedi, telefonda denenmedi).
+- Bir Adres: 4-10. günler (adres, hesap, yatak listesi, depo işi; derlenmedi, telefonda denenmedi).
