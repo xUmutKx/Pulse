@@ -1,0 +1,4 @@
+require('./load.js');const {PNG}=require('pngjs'),fs=require('fs');
+load(['core','data','world','life','realm','acts','art','icon'],`drawAll();globalThis.L_=K.filter(k=>k.tab!=='x'&&!k.w).map(k=>{const p=signP('k_'+k.k);return p})`);
+const c=20,cw=54,o=new PNG({width:c*cw,height:Math.ceil(L_.length/c)*cw});for(let i=0;i<o.data.length;i+=4){o.data[i]=27;o.data[i+1]=20;o.data[i+2]=54;o.data[i+3]=255}
+L_.forEach((p,n)=>{const s=Math.min(44/p.w,44/p.h),z=s>=1?Math.floor(s*2)/2:s,X=(n%c)*cw+(54-p.w*z>>1),Y=(n/c|0)*cw+(54-p.h*z>>1);for(let y=0;y<p.h*z;y++)for(let x=0;x<p.w*z;x++){const i=((y/z|0)*p.w+(x/z|0))*4;if(!p.d[i+3])continue;const j=((Y+y|0)*o.width+X+x|0)*4;const d=p.d[i+3]===204?[190,60,60]:p.d[i+3]===150?[224,170,130]:0;for(let q=0;q<3;q++)o.data[j+q]=d?Math.min(255,d[q]*p.d[i]/160):p.d[i+q]}});fs.writeFileSync('heads.png',PNG.sync.write(o))

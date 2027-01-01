@@ -76,7 +76,7 @@ function yearTick(){const y=WD.tick/YEAR;if(!WD.ageLock&&WD.law.ages&&--WD.ageT<
 function setAge(a){WD.age=a;WD.ageT=28+ri(22);logE('sun',t(`${a.n[0]} begins`,`${a.n[1]} başladı`),W/2,H/2,2);if(UI.age)UI.age(a)}
 /* ---- what happened ---- */
 function logE(ic,tx,x,y,w=1){WD.log.push({ic,tx,x:Math.round(x),y:Math.round(y),w,t:WD.tick});if(WD.log.length>500)WD.log=WD.log.filter((l,i)=>l.w>1||i>260);if(UI.log)UI.log(WD.log[WD.log.length-1])}
-function feat(k){if(BOOK.feats[k])return;BOOK.feats[k]=Date.now();saveBook();if(UI.feat)UI.feat(k)}
+/* how often a thing must happen before it counts as a feat; single good days do not */const NEED={walk:12,beastwalk:10,ride:8,ally:12,take:30,revolt:12,boss:5,wonder:2,slay:5,band:6,favking:3,empty:2,waked:4,bones:12,kin4:3};let featQ=0;function feat(k){if(BOOK.feats[k])return;if(NEED[k]){const q='f_'+k,T=Date.now();if(k==='kin4'||k==='empty'){if(T-(feat['t'+k]||0)<6e4)return;feat['t'+k]=T}BOOK.count[q]=(BOOK.count[q]||0)+1;if(BOOK.count[q]<NEED[k]){saveBook();return}}BOOK.feats[k]=Date.now();saveBook();if(UI.feat)UI.feat(k)}
 /* ---- what the hand can do. m: how it is used: b brush, d drop now and again, t once a touch, u on someone, h held, g grab ---- */
 const TABS=[['hand','Hand','El'],['land','Land','Toprak'],['biome','Nature','Doğa'],['folk','Peoples','Halklar'],['beast','Animals','Hayvanlar'],['foe','Creatures','Yaratıklar'],['sky','Sky','Gök'],['ruin','Ruin','Yıkım'],['bless','Miracles','Mucizeler']].map(a=>({k:a[0],n:[a[1],a[2]]}));
 const PW=[],PK={};const pw=(tab,k,en,tr,m,f,de,o)=>{const p={tab,k,n:[en,tr],m,f,de:de||['',''],ic:k,...o};PK[k]=p;PW.push(p)};
