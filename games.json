@@ -133,6 +133,26 @@
 "sha": "1c0d4ebda8208fb8c1dbe74dd006eee9d307e91698aca663fe319d7dab67dfa6",
 "size": 1187112
 },
+"bardak": {
+"f": {
+"art.js": "3d150856b06d40d1b4ec61db650df7869b84c26d61f135e64d93fe5bdb82a37a",
+"core.js": "2a8e0e98000e048fa55e48b17b7b9bb6d58f6fd886c36fcfcb9a2cf3f0e164b4",
+"cover-tr.jpg": "4ec2ac1ba8ccb5b1ac5fd7c82af3c63bbb0e667fc699cb54be5e5e9225002b57",
+"cover.jpg": "7ec73fdaf854db333675f5152ea1a68f20bc13c3256b1c178b0eab5566f229df",
+"data.js": "a5aa1d024ad15c0a88da0000c5c6056869aa6573ff8ea30d189348a75a0dc05b",
+"fonts/OFL.txt": "e8d81ba3b06080b764626d4385f319344e102ddf2c08bb4209412ac22d695f69",
+"fonts/besley-ext.woff2": "9483e1d170d99b76816978f4f375960d7d8505ebee1799ac121a408124891678",
+"fonts/besley.woff2": "38058ede013ab239c7563409052fd2ee39e0c1aa2c9ebcee89be4a931dca2d5f",
+"game.js": "bb5d337ecd4efc29e333684b71b964d13c4e01ea73fe867078ebcab68ae06914",
+"guide.js": "d65ae56a66307a438ab03929b2450fd905f1e2caa38d8917dbba790393452a19",
+"index.html": "6c98140e75eb39d6c8d8a4966b8d3dd375adbabb6c3873a37d317c7667b64240",
+"room.js": "6a2b72e17f38f242bf3cb6bad80eab25e149b95ea36a38369e30a77c19bd02af"
+},
+"k": "arcade",
+"n": "One More Glass",
+"sha": "99936a2f7b83bf7cda39d47efc80aab34d2a52238b33a90043910d61069b4888",
+"size": 388097
+},
 "batak": {
 "a": {
 "c": "#24418f",
@@ -161,6 +181,22 @@
 "size": 235869
 },
 "brinewell": {
+"a": {
+"c": "#e7b455",
+"d": [
+"Read the rock, steer the drill, bring the oil home by ship.",
+"Kayayı oku, matkabı yönet, petrolü gemiyle eve getir."
+],
+"d2": "#10201f",
+"g": "big",
+"k": "strat",
+"p": "50% 45%",
+"soon": 1,
+"t": [
+"Brinewell",
+"Tuzkuyu"
+]
+},
 "f": {
 "cover.jpg": "a12090a5a87cd5a12476fea45a912a3427eb88a04effe509b0907ce4c7431a31",
 "draw.js": "65aa0769a6a9809818a8463aca58d60aeefa94a66d79166cb8c720f2f2cb7b5c",
@@ -306,6 +342,27 @@
 "sha": "29d28d45a898949578470070e7787917c655903117aaf8af67ebf76954b53ac3",
 "size": 232259
 },
+"damdan": {
+"f": {
+"art.js": "4c12b15893744f1445943906c5463f099e99017c9e6e4c87ff237d79636f62a8",
+"core.js": "fda9d5edd77dbd4a18fd7431f5d6224d8d2535ea86bf899174012456f29ad742",
+"cover.jpg": "c3fb88a1d6c4037f84f7a53ae1424c3aad2b54c9f62c0f2813261ef5ecbafb25",
+"fonts/OFL.txt": "caddda91eee93f1d775e3a2d8c4915bbf040988bac65756d66fcf5510bb40773",
+"fonts/antonio.woff2": "25a439f6e70ac024c22a50c20bbd7f9d81ed2c0c582c9b3a0f22e2df40ee24cd",
+"game.js": "4cee40ee0d838acb932547064d4436d90d81f8c80bd567bb23e1da6c1c2cd906",
+"index.html": "3666fbd5764b4e9ebd898e8238eb888882dd23907c466d98dcc8ec99cf0d7f35",
+"promo/1.jpg": "5ec808a2b3c6bbee30c01c474450db810b7e127710185600eb813f79373af2e2",
+"promo/2.jpg": "e9cf7e34cdbacea6f26b900162cca4b51388efa3bdad8f8d50150d00807ae652",
+"promo/3.jpg": "fce492a8bb136e8fc7491ff984ce19507ac0e6ab1ddbf57b075447ecd4638570",
+"promo/4.jpg": "f7d7a084eb0970b93e04fe23e9ee75875745a2eea5e78593101b288842dc9356",
+"promo/5.jpg": "3a62cdd0f323cc21fbe9e4803c73325fea09a75f396f3305b53fe1a775325322",
+"sound.js": "a629f0b7b80f309466bdf93ccd2fbfdf1c7cd3a974ae340f2209360de0c093ab"
+},
+"k": "arcade",
+"n": "Off the Roof",
+"sha": "0fb80f0e6536305d20cb8e28bf62f568a1fdbd9f50a245c22e650b4296992bdd",
+"size": 1112803
+},
 "deeplantern": {
 "a": {
 "c": "#4a8a62",
@@ -372,6 +429,22 @@
 "size": 909537
 },
 "dizgi": {
+"a": {
+"c": "#c8371f",
+"d": [
+"Push the words on a printer's sheet and the rules change with them.",
+"Matbaa sayfasındaki kelimeleri it, kurallar da onlarla değişsin."
+],
+"d2": "#182122",
+"g": "big",
+"k": "puz",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"Misprint",
+"Dizgi Hatası"
+]
+},
 "f": {
 "art.js": "c024309002acc7d23caef866f465409d48c7a3214f9c22fd3129986da4bb6b19",
 "cover.jpg": "d81cd4cf4eb9a561fd258b18a9545ff0023da2216e7eaff1c2d5967c8b7eae6f",
@@ -656,6 +729,22 @@
 "size": 240735
 },
 "gecegunduz": {
+"a": {
+"c": "#d1502f",
+"d": [
+"Build a tower floor by floor, and let it so that somebody is always awake.",
+"Kat kat bir kule kur, odaları öyle kirala ki her saat biri uyanık olsun."
+],
+"d2": "#16233a",
+"g": "big",
+"k": "strat",
+"p": "60% 50%",
+"soon": 1,
+"t": [
+"All Hours",
+"Gece Gündüz"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "1af3438a4d5f0ed2bdbc5751a5a67ebf6d537334161184b7fbb68503ef0ea0c5",
 "art.js": "bfc2b6d66829a09f4a7c35ac7029b5e330afc54cb7fd15628a122a8aad63afef",
@@ -971,6 +1060,22 @@
 "size": 307978
 },
 "ilmek": {
+"a": {
+"c": "#d0614a",
+"d": [
+"A village of embroidered cards: lay one on another and see what they make.",
+"Nakışlı kartlardan bir köy: birini ötekinin üstüne koy, ne çıkacağını gör."
+],
+"d2": "#2b1a16",
+"g": "big",
+"k": "card",
+"p": "50% 50%",
+"soon": 1,
+"t": [
+"Stitch by Stitch",
+"İlmek İlmek"
+]
+},
 "f": {
 "art.js": "3b24c768e68335f49a8bf57d721880d021a169b16707e16af5c543faa291840c",
 "cover-tr.jpg": "19cc01cc5efa3eb05ca10ec6049291c4e158ca1c996861763a14cbd30576ac24",
@@ -1205,6 +1310,22 @@
 "size": 141966
 },
 "kibrit": {
+"a": {
+"c": "#e0a029",
+"d": [
+"Matchbox labels duel over three dark streets, and the wind moves the light ones.",
+"Kibrit kutusu etiketleri üç karanlık sokakta düello eder, hafifleri rüzgâr taşır."
+],
+"d2": "#14202b",
+"g": "big",
+"k": "card",
+"p": "50% 50%",
+"soon": 1,
+"t": [
+"Matchlight",
+"Kibrit"
+]
+},
 "f": {
 "art.js": "1dce7ffb05515c2535da53accefdd0a2b120bc74d0c78d5eca0b4c7103861fe0",
 "body.woff2": "b47f1170776364aa8e4b353196ff68dbc27cf50113e0ff1fa256cbbaa334e8c0",
@@ -1227,6 +1348,47 @@
 "n": "Matchlight",
 "sha": "9cd0f14e15dbe7dafdb88d67e5a081bffcdeaf683edb309ccdeabfd2c56c08ef",
 "size": 831564
+},
+"kirkgece": {
+"f": {
+"arms.js": "af67e0c0d819d782306b4bdaac167771348ad920e0059fec9ee40f9bbf8cc5c9",
+"body.js": "a1e9ccd88d16d2f284ac9efe1b96c7714a9d7036e8e1863e3fdd54e6e4f2555f",
+"cover.jpg": "b075253c0dfe911803e2cc2e3381361be3ab7ad8355e9eff866f1929b96497d8",
+"data.js": "e0cf332330bb04a7e40a1becc74bbbe8b219bfa7764e82bb669c5d205e02f90f",
+"dead.js": "937c9e9396fe8f26a11ff9e66eeabf2825694bb840c6d55d80761491a47391fd",
+"fonts/LICENSE-Barlow.txt": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+"fonts/LICENSE-SairaStencilOne.txt": "fc7c16a0d286a351a7de245a0bd661275e9d393de8955c7fa37ef3c8b85b7e3e",
+"fonts/b400-latin-ext.woff2": "5ef0cc56329accd3c0a8e72b48444fdcfe3743dfb94e84cc5958133f93eff998",
+"fonts/b400-latin.woff2": "9730f4df88108ab338099ea821db75c82b1e198bd9bde318f63b168b5428d064",
+"fonts/b600-latin-ext.woff2": "d33dde0c505cc0c1e204d5cc9b61d6075c255c096c3682dd9b4bdba7baebee0e",
+"fonts/b600-latin.woff2": "45e423d6c56a508c5042b3b5c919f5b48aeb700abdd21e187875d0afeb16d642",
+"fonts/b800-latin-ext.woff2": "f3c538297c37f9e72b5e0f999fa515daace46674d6dbf9f9a97e9f6b752ffee4",
+"fonts/b800-latin.woff2": "7561be011ccb6b5cf49f33b810ceb3ad792412a1ad229bd70868ed7d6c495fb9",
+"fonts/st-latin-ext.woff2": "c109d6745f0d11fb520c82f76a7f5e8e2858f245ca01c909a22fe69fa7ab9530",
+"fonts/st-latin.woff2": "2eef34385342c3c047c25e37a2b3d73c8c139571740671b0ae28503b69e32d5a",
+"gl.js": "e14be2f5e7e374df8a864cb02d010edb283e2e055f6e1e0e598d1b22d15e8f16",
+"index.html": "bbb2b0dcf7779fd5081acdc44bc63cb0250c0c72c563a4d1f280fec3f841a367",
+"kinds1.js": "2d9bc75f86085d0be4ff8ddd9b0b93ad86c812a8d4b3e52977fd121ef4ada8b6",
+"land.js": "671745c79a2e61a11c918eed3529608f6f372026c1cd18910d7d95b54e831b0f",
+"main.js": "a5c30af5839e7954be2ff6245cbe5aa90e9a2eb9555e9a3527102438e942e480",
+"map1.js": "18459f4fc0bc0aa0a082640546f7f79b8923ea61154d53a038142f328ac8997b",
+"men.js": "31739d1d195abf2a9b43d61c93f30026789882385b94940f7d848e6c066fb56a",
+"promo1.jpg": "e044120af08256744a7c70701c6b4014879f9fce55a244271247d8cac9f2f888",
+"promo2.jpg": "d4a482a1d94700f8c32d42537833ce2ee272da74feea4ad537d24ced48ab16c1",
+"promo3.jpg": "904a60b138a5dbca72137168bc2f2f342984d38b1d5771631aa0ec3f1bda8b4e",
+"promo4.jpg": "72bfd7ce1754f1d0201d0c0f56d0c3fa2572689a37298214c30768012311ce4a",
+"props.js": "5a360a0fa6ed63b2f198380a99bac6aebbfd62ef3842a662adf6ddd66b1110ae",
+"rig.js": "4f5cee27de5da8f7ef0adf214b300c9105e3570b2fc3060795718586c8e8d1f8",
+"sculpt.js": "d2c06c16b85b5bbe951505d1ef7d1507b1a28eb654a4749ecdd231ab166533e1",
+"sim.js": "49afd84746244a2234898022298e1c8752b3fdd2d1e4b9ffee867de9d4e4d6e5",
+"stage.js": "d76321cf1d2a0d143a505adcff82a65e2739470b4d1159efb6e47aaaa23f41be",
+"tex.js": "49b41ada73c00346713a006f0a3d909fc3546dae5dac60724feace1b344c3814",
+"yard.js": "852f2a992fa805f6763ba3006fe9f7e51b378c4110b28e3cf06f5e28311541fc"
+},
+"k": "arcade",
+"n": "Forty Nights",
+"sha": "e1270e05fe92143f839454e3a288143c8e5ce99ff65d948fe1d416b4b1b605ec",
+"size": 866003
 },
 "kirkyama": {
 "a": {
@@ -1523,7 +1685,7 @@
 "cover.jpg": "3338bbcb2b21517a41c1f7a519ca684bd2dc84fe989ac1646e0673839d2c88a8",
 "flat.js": "809962562042a908e8a75b469b6c78beae421f14e457b35a98ecf312a3d7718d",
 "guide.js": "14b2bdc04981918b23bdf8f124da0e8a7d95c4e82e0938cb37a61be766c50e9f",
-"index.html": "b5615c852bf43d9f628dda18176b2d39408de2361ae0db8e6935614cb80d31d2",
+"index.html": "53bde70564c0155ca260fcc8d3f1155881cd8261eb2dd902ba4deb7229ea85d7",
 "promo/1.jpg": "11e6ef3ef336776df5b3ad6fee2fe092cc5745cdd05837486d73e8a39051a37b",
 "promo/2.jpg": "1a6ce10791de8212f6563b454b5e4929b71d67797e8c5be169ebb348a81665e8",
 "promo/3.jpg": "018d9a13883b0529f4a13ab23e4893f156f237cf64b6c153572d72aed2449123",
@@ -1534,8 +1696,8 @@
 },
 "k": "arcade",
 "n": "Shoebox Brigade",
-"sha": "f3a448e693084a3bcdabda0893e11548c8af7ca4ea200a0851aa7cbeaa4f8519",
-"size": 922043
+"sha": "931e7270f3c1ed91f5d76e143119b557a785ae747fda4672ed0c3a4c8dcc4f9f",
+"size": 922044
 },
 "langirt": {
 "a": {
@@ -1691,6 +1853,22 @@
 "size": 1410641
 },
 "moloz": {
+"a": {
+"c": "#e8b023",
+"d": [
+"Everything breaks. Find what carries the building and take it away.",
+"Her şey kırılır. Binayı taşıyanı bul, onu çek al."
+],
+"d2": "#26231e",
+"g": "big",
+"k": "act",
+"p": "50% 55%",
+"soon": 1,
+"t": [
+"Load Bearing",
+"Moloz"
+]
+},
 "f": {
 "app.js": "5b58498f08a9f59060d7ac3a8ea149a44c1c049a9404f277d3d3f2ac70d1ebb4",
 "bots.js": "ff7887820a9ab39127f3bf4ae3282c82b1b830980f89fd4318685886fe9f6f94",
@@ -2816,6 +2994,22 @@
 "size": 159091
 },
 "tuzbulteni": {
+"a": {
+"c": "#e05a3c",
+"d": [
+"A radio with no plug says what comes tonight. You have twelve hours.",
+"Fişi çekili radyo bu akşam ne geleceğini söylüyor. On iki saatin var."
+],
+"d2": "#1f2546",
+"g": "big",
+"k": "rpg",
+"p": "62% 50%",
+"soon": 1,
+"t": [
+"The Salt Bulletin",
+"Tuz Bülteni"
+]
+},
 "f": {
 "art.js": "9a40b5f410e44478adfc04869e967edcf7f0c731c40c2d20189c3a71d41d4746",
 "cover.jpg": "d6e17f8e2dab0029d250cc6a1e4676d0da6e75bff61ae985a85c973ecedbe83f",
@@ -2830,9 +3024,9 @@
 "game.js": "5674ad72715996c9f1e1eaff29e1895a7a60b764de01e8cea6830869173cfc98",
 "guide.js": "43b1e1ce9c1cd631db05628b1f66530b7a84daff182653152a0d6efb6d6392e5",
 "index.html": "5ddcb4bebe0ad1a4f159ced34d1445b1f1b70b7713c77df3f951dbb263783340",
-"promo/1.jpg": "d00069c76281e86a9895feaafe0adeec13d476d97c5329724805d8b0f732e4da",
-"promo/2.jpg": "31fa0d5563b755605c79f1a4e4df6037d077db1b89527e2e71f81fdfa0c32841",
-"promo/3.jpg": "9303674b0d84f3f473321c6706fcde77e3fde59b06850e8fbca5d96f07555a2a",
+"promo/1.jpg": "d5bf0c1927150639b334b49b77b9e3fb7bcf54525c010d9d7fbdc8efbec68668",
+"promo/2.jpg": "275fc625a22580e6dac47ac6df00dffb57d2ab069554c610d2797af1283d4614",
+"promo/3.jpg": "1110cd40445a6b42cd3fe5d1aa01dea29d6f0bdf63fa1c7b1ad290ef654301e5",
 "promo/4.jpg": "b83f8e5c031aa9be806a6a3d03bebe4a5c017b7c057b7e8579c8ef6054fc9062",
 "promo/5.jpg": "57458e2f7230d1975d24f4090179384242c1555063d899c4a666f33fdc2aceed",
 "sound.js": "1ec558e9a49eeb93250e508a9db3f9f6b2c7f40d89aca5a212dc95bb01f0cc68",
@@ -2840,8 +3034,8 @@
 },
 "k": "arcade",
 "n": "The Salt Bulletin",
-"sha": "a1539eb5f8d3a82c1c569c20e8ccfd864f932a5fadbc403b33e3c7560c1461e5",
-"size": 1828836
+"sha": "4022d86a684191dbaa2eb221a7219e06ff278372719727026ef605eeac2a2ed0",
+"size": 1721422
 },
 "understone": {
 "a": {
@@ -3118,6 +3312,32 @@
 "n": "A Century Apart",
 "sha": "6a9b802963b9e9dbc19fb8523b68723143f1169edc872055f38fcd64d153e49d",
 "size": 4561048
+},
+"zemheri": {
+"f": {
+"art.js": "b8b9276bcb2dad1a1cf35074e24fc8e59c69b300731c3a0cf026a6ade75ee828",
+"cover.jpg": "8683a3d8f10155318b4a3a6e7095c3ef11fb0bb65f4f0f5d900a0156b2e11e59",
+"fonts/OFL.txt": "a3918ca1b75df5831a51001e0f2aed3b98fe7a394aed3a06119d59e14f6b1833",
+"fonts/v500-ext.woff2": "37f4aff1b5a804f70f1c26bb7cafa30139d01e4e91052a7bbb3e68d37caf0d0e",
+"fonts/v500.woff2": "526a83a1d1ae717376bde912b88d9d78dfd3427fbc62b1f4efc164b05ca61d08",
+"fonts/v900-ext.woff2": "5d5c2f577bbc65ecb4a012a6debee7c0eb9b7d6bb4c5d752deae7102f0e1b76d",
+"fonts/v900.woff2": "b337d7e49e027928c57433d55848ffba5d7de07330435ed871c2b4bc35c08657",
+"game.js": "eb7f56a7fd7a19c5c3e4d059289223f8074632d0af54d17fc008e44974212361",
+"guide.js": "bb31005f90af6592f0218eb552f54732f2d9f1e9a4ddd7dfed38407c5e8a5f79",
+"index.html": "b3e812a8725d44f5ee3dd95bb1dacc4375c910dae77edaa7672f280547c64f5b",
+"promo/1.jpg": "07d45a1ffcd9e70a073cf2b48c73a456ad4f53b4d39d13e7c67585557c9b4cc3",
+"promo/2.jpg": "b7921b60c2527c8b6df0eaddca29903eac3e7827f6855f733396d70a46e2982f",
+"promo/3.jpg": "c073d697da6b4f8e234d0681686d3383728e7c0d280c220a48197199b9b5efd5",
+"promo/4.jpg": "2bee8f77ed023eccc1248d1340e53c33f2b6fc04c197cb2ad9976a44392b7486",
+"promo/5.jpg": "7d75b3c042947702a8b2d6d422a0ada0b9340a6101485a4ae879d3a34d4c4a72",
+"sim.js": "2ea02383a00f0d7c492e3b23203776a2c00067d215d10737b8593a901a687273",
+"sound.js": "b22c53125b5137ef1e59ebb4cfa18bec39565bfd91eb2f4bab590b2cfe5d180d",
+"view.js": "d03fcc4d260699bd7ad8f02959c74a0c4111726ae87596dc5d3fd713c71f0419"
+},
+"k": "arcade",
+"n": "Zemheri",
+"sha": "cbf932d45ad6576273833a0b73b74a7bd5269e7a8c2db1eb3e79f8a5303c0db8",
+"size": 1118790
 }
 }
 }
