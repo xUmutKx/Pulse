@@ -3,7 +3,7 @@ Folder: extras/src/arcade/aktarma. Asked for (owner, garbled, as read): a mix of
 
 ## The idea
 One town, two nets on the same paper map. Houses of a colour send people to big buildings of that colour. Streets (tiles, drawn cell by cell) carry cars, which jam. Metro lines (cords with stations) carry many and never jam, but one must get to a station: on foot within 2.45 cells, or by car where a street touches the station (yellow square = interchange). Each person takes what is quickest at that moment (send() in town.js), so good lines empty the streets.
-Bridges and tunnels are ONE shared stock ("cross"). Over 6 waiting: a red ring fills; full = the town stops. Each week (77 s) a choice: a hand for streets or a hand for rails.
+Bridges and tunnels are ONE shared stock ("cross"). Over 6 waiting: a red ring fills; full = the town stops. Each week (64 s) a choice: a hand for streets or a hand for rails.
 
 ## Files
 cities.js: CITY (shores, woods, names, title-page town), LOOK (paper + story, game, night; colours of the last three from MapThemes.kt), the lettering. town.js: the whole simulation, no picture in it (runs alone in Node for trials; demo() = title town, auto() = a hand that lays streets). draw.js: two big sheets (ground, nets) redrawn only on change, moving things over them; portrait turns the map a quarter. play.js: hand, bars, pages, save (`aktarma`, keep K.v and read old saves). guide.js: lesson. _plus.js: 3 levels, 8 goals, save carried as text.
@@ -24,12 +24,15 @@ KIND in town.js; fixed line slots in SLOT (metro 0-4, bus 5-7, metrobus 8, Marma
 Two houses, one building, streets only, on a small sheet (CITY.from); edge() opens it week by week (64 s a week) until the whole map in week 8; nothing can be built beyond it. New each week (GIFT): 2 metro, 3 bus, 4 bicycle, 5 motorway and two traffic lights, 6 metrobus, 7 Marmaray. Each week one reward to choose: hands for streets, rails, buses and bicycles, and in odd weeks one that stays (PERK: faster engines, longer metro trains, one more per house, waiting rooms, good shoes). Lights: lamp(), red(); two directions take turns. Speeds 1, 2.5, 5. Opening (intro()), ending with bars for each way (end()). Music (tune()) in layers, each way has its own sound on arrival.
 Trial hand now lives 9 to 14 weeks (about 10 to 15 minutes).
 
+## Looks while driving (stage 1e, 2027-01-01)
+coach() in draw.js: metro two round-nosed cars, bus on wheels, metrobus with a bellows whose rear follows late (q.sb), Marmaray pointed in three coaches; glass and lamps in front (q.h is the way it goes), red behind, doors light up at a stop, beams in the dark looks. auto4(): four car bodies, chosen by the house, brake lights when standing. ROWS = where the seats are, JOIN = where the joints are. The ground's rim is stretched to the page edge, so the sea never ends in a line. Seen on the live site in a real browser: traffic light, reward page, ending.
+
 ## Plays today
 Istanbul, endless run until the town stops; 5 building kinds, seven ways to go, rings, changing, stations put into a line, rubbing out, a gift and a choice each week, three levels, 10 goals, pinch/wheel zoom, touch, mouse and keyboard, portrait and landscape, EN/TR, save and go on.
 
 ## Next stages
 1c. Ways to go, later: ferry (piers on the shore, no tunnel, slow), tram, teleferik over hills, taxi; bus garage, bus stop shelter, bicycle hire; two-deck train. A tap on a line to see who rides it.
-1e. Still to deepen: a look and a sound of its own for each way while it drives, not only on arrival; roundabout; a replay of the town's growth in the ending; longer music; rewards for reaching numbers in between.
+1f. Still to deepen: a sound of its own for each way while it drives, not only on arrival; roundabout; a replay of the town's growth in the ending; longer music; rewards for reaching numbers in between.
 2. Cities: Ankara (hills, tunnels), İzmir (gulf, ferries), London, Paris, New York, Tokyo, Cairo, Venice-like lagoon... each with ONE rule of its own (ferry, hill, tram, rush hour, snow). A map of the world to choose from, a city opens with a number of arrivals in the one before. Shores drawn by hand from real maps, or cut from Pulse Maps data (OpenStreetMap, credit needed).
 3. More hands for the week: roundabout, traffic light, one-way, motorway over everything, second carriage, big station (longer queue), express train. Named town events (match day, bazaar, flood).
 4. Modes: endless calm, a daily town (same seed for all), challenges per city, a free builder. Photo of the finished town, replay of its growth.
@@ -37,4 +40,4 @@ Istanbul, endless run until the town stops; 5 building kinds, seven ways to go, 
 6. Balance with people, not with the trial hand: that hand lives 9 to 14 weeks with streets alone, so later weeks should press harder and metro should matter more from week 5 on.
 Not done: a real phone.
 
-Left of the owner's 04:48 wishes: every way with a look and a sound of its own while it drives; longer, better music (never listened to yet); a richer ending (replay of the growth); more rewards on the way. Then the other cities (stage 2). Not seen in a real browser: reward page, traffic lights, ending. Not tried: a real phone.
+Left of the owner's 04:48 wishes: every way with a sound of its own while it drives; longer, better music (never listened to yet); a richer ending (replay of the growth); more rewards on the way. Then the other cities (stage 2). Not tried: a real phone.
