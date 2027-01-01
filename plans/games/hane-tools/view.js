@@ -1,0 +1,23 @@
+// software preview of the scene: node view.js out.png yaw pitch dist tx ty tz pose(px,pz,ry) [hour]
+const fs=require('fs'),vm=require('vm'),{createCanvas}=require('@napi-rs/canvas');
+const D='/home/claude/pulse/extras/src/arcade/hane/';
+global.navigator=undefined;const ctx={console,Math,Float32Array,Uint8Array,Int32Array,navigator:{language:'en'},document:{createElement:()=>createCanvas(4,4),getElementById:()=>null}};vm.createContext(ctx);
+const src=['core','tex','mesh','stuff','person','house'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n')+'\nthis.X={Tex,TX,Geo,STUFF,ITEMS,buildHouse,Body,LOOKS,PART,BI,M4,WALLS,floorY,HAND,Map_}';
+vm.runInContext(src,ctx);const X=ctx.X,M4=X.M4;
+const a=JSON.parse(process.argv[3]||'{}'),W=a.w||1200,H=a.h||760;const t0=Date.now();
+const tex=X.Tex.all().map(c=>c.getContext('2d').getImageData(0,0,512,512).data);if(a.tex){const c=createCanvas(2048,2048),g=c.getContext('2d');X.Tex.all().forEach((t,i)=>{g.fillStyle='#e3ab86';g.fillRect(i%4*512,(i/4|0)*512,512,512);g.drawImage(t,i%4*512,(i/4|0)*512)});fs.writeFileSync(a.tex,c.toBuffer('image/jpeg'))}
+const yaw=a.yaw??.6,pit=a.pit??.72,dist=a.dist??17,tg=a.t||[5,.5,4.6],fov=.52;
+const eye=[tg[0]+Math.sin(yaw)*Math.cos(pit)*dist,tg[1]+Math.sin(pit)*dist,tg[2]+Math.cos(yaw)*Math.cos(pit)*dist];
+const VP=M4.mul(a.ortho?M4.ortho(a.ortho*W/H,a.ortho,1,90):M4.persp(fov,W/H,1,90),M4.look(eye,tg));
+const cb=new Float32Array(W*H*3),zb=new Float32Array(W*H).fill(1e9);for(let i=0;i<W*H;i++){cb[i*3]=.80;cb[i*3+1]=.86;cb[i*3+2]=.84}
+let tris=0;const sun=[.45,.75,.48];{const l=Math.hypot(...sun);sun.forEach((v,i)=>sun[i]=v/l)}
+function draw(v,m,cell=[0,0]){for(let i=0;i<v.length;i+=42){tris++;const P=[],Q=[];for(let k=0;k<3;k++){const o=i+k*14,x=v[o],y=v[o+1],z=v[o+2];const w=m?[m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]]:[x,y,z];Q.push(w);P.push(M4.pt(VP,...w))}if(P.some(p=>p[3]<.5))continue;const S=P.map(p=>[(p[0]*.5+.5)*W,(.5-p[1]*.5)*H,p[2],1/p[3]]);const ar=(S[1][0]-S[0][0])*(S[2][1]-S[0][1])-(S[1][1]-S[0][1])*(S[2][0]-S[0][0]);if(ar>=0)continue;
+ const x0=Math.max(0,Math.floor(Math.min(S[0][0],S[1][0],S[2][0]))),x1=Math.min(W-1,Math.ceil(Math.max(S[0][0],S[1][0],S[2][0]))),y0=Math.max(0,Math.floor(Math.min(S[0][1],S[1][1],S[2][1]))),y1=Math.min(H-1,Math.ceil(Math.max(S[0][1],S[1][1],S[2][1])));
+ const L=v[i+11]|0,T=tex[L];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x+.5,py=y+.5;let b=((px-S[0][0])*(S[2][1]-S[0][1])-(py-S[0][1])*(S[2][0]-S[0][0]))/ar,c=((S[1][0]-S[0][0])*(py-S[0][1])-(S[1][1]-S[0][1])*(px-S[0][0]))/ar,e=1-b-c;if(b<0||c<0||e<0)continue;const z=e*S[0][2]+b*S[1][2]+c*S[2][2],k=y*W+x;if(z>=zb[k])continue;zb[k]=z;const iw=e*S[0][3]+b*S[1][3]+c*S[2][3],A=e*S[0][3]/iw,B=b*S[1][3]/iw,C=c*S[2][3]/iw,f=q=>A*v[i+q]+B*v[i+14+q]+C*v[i+28+q];let n=[f(3),f(4),f(5)];if(m)n=[m[0]*n[0]+m[4]*n[1]+m[8]*n[2],m[1]*n[0]+m[5]*n[1]+m[9]*n[2],m[2]*n[0]+m[6]*n[1]+m[10]*n[2]];const l=Math.hypot(...n)||1;const nl=Math.max(0,(n[0]*sun[0]+n[1]*sun[1]+n[2]*sun[2])/l);let u=f(6),w=f(7);if(L>=14){u+=cell[0];w+=cell[1]}let tx=((u%1+1)%1*512)|0,ty=((w%1+1)%1*512)|0,o=(ty*512+tx)*4,al=T[o+3]/255;const li=.5+.18*n[1]/l+nl*.62+f(13);const Y=A*Q[0][1]+B*Q[1][1]+C*Q[2][1];for(let q=0;q<3;q++){let vc=f(8+q),cc=L===14?vc*(1-al)+T[o+q]/255*al:vc*T[o+q]/255*(L<11&&L!==5?1.22:1);cb[k*3+q]=Math.pow(Math.min(1,Math.pow(cc,2.2)*li),1/2.2)}}}}
+const H_=X.buildHouse(),c=[Math.sin(yaw),Math.cos(yaw)];
+if(!a.only){draw(H_.ground);draw(H_.floor);draw(a.roof?H_.innerFull:H_.inner);if(a.roof)draw(H_.roof);for(const k in X.WALLS){const w=X.WALLS[k];draw(H_[(a.roof||w.n[0]*c[0]+w.n[1]*c[1]<.05?'full':'low')+k])}draw(H_.door,M4.trs(4.6,0,8.08));
+for(const it of X.ITEMS){const g=new X.Geo;it.s.b(g);draw(g.done(),M4.trs(it.x,X.floorY(it.x,it.z),it.z,it.ry))}}
+else{let x=0;for(const k of a.only){const g=new X.Geo;X.STUFF[k].b(g);draw(g.done(),M4.trs(x,0,0,a.ry||0));x+=a.gap||1.8}}
+for(const p of a.p||[]){const b=new X.Body(X.LOOKS.defne);b.q=p.q||.9;b.set(p.k,p.T||1,p.x,p.y||0,p.z,p.ry||0,-1);for(const k in X.PART)draw(b.parts[k],b.M[X.BI[X.PART[k]]],[(p.c||0)*.25,(p.r||0)*.25]);if(p.h){const g=new X.Geo;X.HAND[p.h](g);draw(g.done(),b.hand(p.s||'R',M4.id()))}}
+if(a.map){for(let j=0;j<60;j++)console.log([...X.Map_.B.slice(j*64,j*64+64)].map(v=>v?'#':'.').join(''))}
+const cv=createCanvas(W,H),g=cv.getContext('2d'),im=g.createImageData(W,H);for(let i=0;i<W*H;i++){for(let q=0;q<3;q++)im.data[i*4+q]=cb[i*3+q]*255;im.data[i*4+3]=255}g.putImageData(im,0,0);fs.writeFileSync(process.argv[2],cv.toBuffer('image/png'));console.log(tris,'tris',Date.now()-t0,'ms');

@@ -1,0 +1,1 @@
+require('./env.js');load(['data.js','art.js','/home/claude/t/sheet.in.js'])

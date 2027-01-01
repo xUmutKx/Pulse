@@ -1,0 +1,61 @@
+# Yapım aşamasındaki oyunlar: devir listesi (2027-01-01)
+
+Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: https://xumutkx.github.io/Pulse/games/ . Planlar bu listenin yanında (depoda plans/games/): `<kimlik>-plan.md`. "Bugün" sütunu planlardan alındı, hepsi bu listeyi yazan tarafından tek tek oynanmadı. Planlara göre gerçek telefonda deneme yapılmadı.
+
+| Kimlik | Ad (İngilizce / Türkçe) | Örnek oyun | Plan | Bugün oynanan | Sıradaki |
+|---|---|---|---|---|---|
+| `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 2’si: Deniz Feneri ve Liman, beşer oda; iki kişi çevrimiçi | 3. yer Yeraltı (yarım hâli yuzyil-wip/, "points" odası takılıyor), sonra kalan 7 yer |
+| `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | İstanbul, sonsuz oyun; yol, metro, otobüs, metrobüs, Marmaray dahil 7 ulaşım türü | vapur, tramvay, teleferik; sonra her biri kendi kuralıyla yeni şehirler |
+| `buyurun` | Do Come In / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | yalnız hastane: 8 oda, 4 dert, 3 yıldız | hastanenin tamamı, sonra kampüs, müze, gemi, otel |
+| `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 1 alan, 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
+| `heybe` | Saddlebag / Heybe | Brotato + çanta düzeni | heybe-plan.md | 1 çerçi, 11 silah, 6 tılsım, 8 dalga, Ana Güve | 10 çerçi, 45+ silah, 5 kilim, kilim başına 2 boss |
+| `kabukada` | Shellwreck / Kabuk Adası | The Survivalists | kabukada-plan.md | 1 ada, 3 yengeç, işi göstererek öğretme, 5 yapı | tezgâh ve mutfak, sal ile ikinci ada, ilk mağara |
+| `komurkemik` | Coal & Bone / Kömür ve Kemik | Digaway | komurkemik-plan.md | maden ile kamp aynı ekranda: 64 element, 13 bölge, 50 gece, 10 boss, iki son | tohum 77 ve 2’deki takılma, zorluk 0 ve 2, geç oyunda biriken paraya iş |
+| `kutualay` | Shoebox Brigade / Kutu Alayı | kapı seçmeli koşu oyunları | kutualay-plan.md | 3 yürüyüş, kartlar, Toz Dede | evin katları: her birinde 8 yürüyüş, kendi tehlikesi ve bossu |
+| `sayim` | Headcount / Sayım | The Escapists 1 ve 2 | sayim-plan.md | 1 kamp, tam gün düzeni, 5 gardiyan, 5 mahkûm, sayımlar | kampı katmanlı yap (alt, üst, çatı), sonra yeni kamplar |
+| `aksamcani` | Evenbell / Akşam Çanı | Kingdom Two Crowns | aksamcani-plan.md | 9 diyar x 3 çağ, 63 bina, 20 düşman, kazanma ve sonlar | gerçek tarayıcı ve telefonda ışık/gölge denemesi, denge, 8. diyar çok yavaş |
+| `avuc` | Handful of World / Bir Avuç Dünya | WorldBox | avuc-plan.md | 24 halk, 213 güç, 10 çağ, 22 yasa, kendi gözünden yürüme | gerçek tarayıcıda görüntü, halkların dengesi, 2500 yıllık uzun deneme |
+| `kirkyama` | Patchwork War / Kırkyama Savaşı | TABS | kirkyama-plan.md | 8 bebek, 1 yer, serbest savaş, 3 hazır savaş | bebeği kendin yönetme, yeni bebekler ve yerler |
+| `dizgi` | Misprint / Dizgi Hatası | Baba Is You | dizgi-plan.md | 12 sayfa, 8 ad, 9 özellik, ipucu ve çözüm gösterme | 8 bölümde 120 sayfa, yeni kelimeler |
+| `gecegunduz` | All Hours / Gece Gündüz | Project Highrise | gecegunduz-plan.md | 14 kata kadar kule, 13 oda türü, 34 kiracı | ikinci asansör, 100+ kiracı, olaylar, 8 arsa |
+| `ilmek` | Stitch by Stitch / İlmek İlmek | Stacklands | ilmek-plan.md | 22 kart, 16 tarif, ilk kare; akşam yemeği, üç gecede bir güveler | ip çekerek kendi kendine çalışan köy, Liman ve Orman kareleri, yaklaşık 60 kart |
+| `kibrit` | Matchlight / Kibrit | Marvel Snap | kibrit-plan.md | 23 etiket, 10 sokak, 3 rakip, etiketleri kaydıran rüzgâr | şehir haritası, 12 rakip, 60 etiket, deste kurma, aynı telefonda iki kişi |
+| `moloz` | Load Bearing / Moloz | Teardown | moloz-plan.md | 2 harita, 2 iş, serbest oyun, 60 saniye, av | her aleti ve aracı dene, kule işi kazanılıyor mu bak; sonra yeni haritalar ve silahlar |
+| `tuzbulteni` | The Salt Bulletin / Tuz Bülteni | Don't Escape: 4 Days to Survive | tuzbulteni-plan.md | 24 günün ilk 2’si, 4 yer, 12 eşya | 3-6. günler, yatakhane, Nazlı’nın seçimleri |
+| `brinewell` | Brinewell / Tuzkuyu | Turmoil | brinewell-plan.md | tek sahada 5 dakikalık bir mevsim: dinleme, sondaj, gemiler, 25.000 $ hedefi | 6-8 sahalı ilk bölge ve rakipler, sonra açık deniz |
+| `damdan` | Off the Roof / Damdan Düşen | Ultimate Chicken Horse | damdan-plan.md | 1 harita, 26 eşya, 6 hayvan, 1-3 bot | arkadaşlarla çevrimiçi, sonra 10 harita |
+| `hatta` | Stay on the Line / Hatta Kalın | 112 Operator / 911 Operator | hatta-plan.md | 4 Türk semti ve Helsinki, 12 çağrı, 8 araç | ayrı 911 oyunu, 25+ araçlık filo, istenen her şehir |
+| `kirkgece` | Forty Nights / Kırk Gece | Tower Battles / Tower Defense Simulator | kirkgece-plan.md | Hasat Yolu: 40 gece, 50 tür ölü, 7 boss, 14 ekip, 6 kahraman | telefonda hız (çok üçgen), dik ekran ve dokunma, kalan 12 ekip, öbür 4 kuşatma |
+| `zemheri` | Zemheri / Zemheri | Frostpunk | zemheri-plan.md | ilk hafta ve kendi kışını kurma; 7 bina, 4 meclis sorusu, büyük fırtına | araştırma, keşif, 40 günlük hikâye, sonra ayrı senaryolar |
+| `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 11 kart, 6 düşman, Büyük Güve, 5 evli köy | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
+| `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | ilk bölge Fener Mahallesi, boss Davulcu | 6 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
+| `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
+| `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
+| `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
+| `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni leke türleri: küf, güve, don, uğultu, ayna, pas |
+| `bardak` | One More Glass / Bir Bardak Daha | Cookie Clicker | bardak-plan.md | 8 yardımcı, 51 geliştirme, 6 misafir, kapalıyken üretim | yeni teneke ile baştan başlama, 8 yardımcı daha, iç oyunlar |
+| `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |
+| `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 48x48 harita, yol, 3 bölge, elektrik, su, vergi, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
+| `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |
+| `pijama` | Nobody's Pyjamas / Sahipsiz Pijama | Human Fall Flat | pijama-plan.md | Çatılar’ın ilk bölümü, 4 kayıt noktası | Çatılar’ı bitir (30 dk), 10 kıyafet, toplam 15 harita |
+| `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 3 kış günü, 12 yer, 11 kişi, kimlik alma hedefi | 4-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
+| `kirinti` | Crumbs / Kırıntı | Forager | kirinti-plan.md | 5 ada, 15 kaynak, 17 eşya, 4 yapı, 11 tarif, 18 hedef | yaratıklar ve gece, 4 köşe ada ve zindan, otomasyon |
+| `hane` | Hane: Under One Roof / Hane: Bir Çatı Altında | The Sims | hane-plan.md | 1 ev ve bahçe, Defne, 6 ihtiyaç, 23 iş | kişi yaratma ve aile, ilişkiler, sonra ev kurma |
+| `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 1 mutfak (vapur), 2 aşçı, 3 yemek, 3 dakika | kendi pişiren yardımcı, çevrimiçi 2-4 kişi, yeni limanlar |
+| `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
+
+## Biten, rafta işaretsiz duranlar
+- `patika` (kendi oyunumuz, plan patika-plan.md), `dustwake`, `cotacero`, `ridgerun`, `nightrush` (başkalarının açık kaynak oyunları, lisansları klasörlerinde).
+
+## Öbür işlerin planları
+- Eski küçük oyunları derinleştirme: arcade-plan.md
+- Thin Air (incehava): incehava-plan.md
+- Masa oyunlarında çizilmiş 2D: masa-2d-plan.md
+
+## Raf nasıl çalışır
+- `docs/site/games.json` içinde oyunun satırındaki `"soon":1`: oyun "Yapım aşamasında" rafında ve etiketli durur. Oyun bitince bu anahtarı sil, oyun kendi rafına (`g`) geçer. Aynı satır `app/src/main/assets/console/games.json` içinde de var.
+- Tanıtım görselleri kendiliğinden bulunur: `extras/src/arcade/<kimlik>/promo/1.jpg` ... `5.jpg`. Yeni aşamada görselleri yenile.
+- Oyun Merkezi’ndeki etiket, raf ve görseller sonraki APK ile gelir; ondan sonra oyun listesi internetten yenilenir, etiket kalkması için yeni APK gerekmez.
+- Denemede ekran kartsız tarayıcıda çok yavaş kalanlar, hata değil ama telefonda hızına bak: dikentepe, tenekeay, acikisik, kirkyama, pelte, kutualay, buyurun.
+- Oyunların açıldığını denemek: GitHub Actions, "Website test", `games` kutusuna kimlikler ya da `all`. Resimler `site-shots` dalına gider.
+- Yeni oyun eklerken: games.json (site ve uygulama), GameTexts.kt, WebRacks.kt, docs/site/icons.js ve ikon.

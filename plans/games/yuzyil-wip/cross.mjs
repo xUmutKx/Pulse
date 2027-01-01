@@ -1,0 +1,4 @@
+/* alone: clear the last room of the first place, go through its end page, stand in the next place */
+import {launch,page} from './lib.mjs';const b=await launch();const p=await page(b,{w:640,h:360,init:"window.HALT=1;window.R0_=1"});
+try{await p.evaluate(()=>{Keep.set.q=0;Gfx.quality();Title.stop();G.mode='solo';Main.start(0,4,0)});await p.waitForFunction(()=>G.rooms[0]&&G.rooms[1]&&!UI.busy);await p.evaluate(()=>{G.J.won=2;G.onward()});await p.waitForFunction(()=>!document.querySelector('#page').hidden);console.log(await p.evaluate(()=>[...document.querySelectorAll('#page button')].map(b=>b.dataset.k+':'+b.textContent).join(' | ')));await p.evaluate(()=>document.querySelector('#page button').click());await p.waitForFunction(()=>G.J.ch===1&&G.R&&!UI.busy,null,{timeout:12000});console.log('now in',await p.evaluate(()=>G.P.id));
+}catch(e){console.log('FAIL',e.message.slice(0,300))}console.log(p.errs.slice(0,3));await b.close();

@@ -1,0 +1,2 @@
+import {launch,page} from './lib.mjs';const b=await launch();
+await Promise.all([[1200,675,'t1',0],[412,860,'t2',1]].map(async([w,h,n,touch])=>{const p=await page(b,{w,h,touch,init:'window.HALT=1',lang:touch?'tr-TR':'en-US'});await p.evaluate(async()=>{Keep.set.q=2;Gfx.quality();await new Promise(r=>setTimeout(r,2500));Main.step(.02,1);Main.step(.02,2)});await p.screenshot({path:`/tmp/s/${n}.png`,timeout:60000});if(p.errs.length)console.log(n,p.errs.slice(0,3))}));await b.close();

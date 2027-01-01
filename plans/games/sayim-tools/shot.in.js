@@ -1,0 +1,11 @@
+fresh();var c,g;const snap=(n,w,h,d,f)=>{c=createCanvas(w*d,h*d);cam.z=Math.max(38,Math.min(80,Math.sqrt(w*h)/12.2))*d;cam.low=h>w?.9:.5;view(c,w*d,h*d);if(f)f(c);out(c,'/home/claude/t/'+n+'.png')};
+const to=(m)=>{let n=0;while(Math.abs(G.min-m)>.2&&n++<60000)step(1/30,0,0)};
+const place=(x,y,d)=>{G.p.x=x;G.p.y=y;G.p.dir=d||0;path=[];act=null};
+ON.page=()=>{};
+place(16.5,12.5);to(445);trail=way(G.p.x,G.p.y,21,18);ON.bark=(o,s)=>barks.push({o,s,t:1});ON.bark(G.guards[0],t('Three!','Üç!'));snap('s1',390,800,2);
+barks=[];place(33,16.9,2);to(600);G.hand='clay';cam.mark=reach();snap('s2',900,420,1.5);
+place(15.5,24.5);to(850);cam.mark=null;snap('s3',900,500,1.5);
+place(17,12);to(1275);place(15.5,7.4);to(1439);G.inv=['digger','snips'];G.dummy=true;to(70);place(15.5,6.35,2);G.dmg[key(15,5)]=55;act={k:'dig',x:15,y:5,t:1,hold:1e9,n:0,tick(){}};cam.mark=act;snap('s4',390,800,2);
+G.dmg[key(15,5)]=100;act=null;place(15.5,3.6,2);G.dmg[key(15,2)]=40;cam.mark=reach();beams[0].x=19;beams[0].y=4;beams[1].x=30;snap('s5',900,420,1.5);
+snap('s6',1500,1000,1);
+const t0=Date.now();for(let i=0;i<60;i++)view(c,c.width,c.height,.016);console.log('ms/frame software',(Date.now()-t0)/60);

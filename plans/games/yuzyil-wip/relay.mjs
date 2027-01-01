@@ -1,0 +1,2 @@
+import {WebSocketServer} from 'ws';const s=new WebSocketServer({port:8124});const C=new Set();const D=+process.env.LAG||120;
+s.on('connection',w=>{w.f={};C.add(w);w.on('close',()=>C.delete(w));w.on('message',b=>{const m=JSON.parse(b);if(m[0]==='REQ'){w.f[m[1]]=m[2];w.send(JSON.stringify(['EOSE',m[1]]))}else if(m[0]==='EVENT'){const e=m[1];w.send(JSON.stringify(['OK',e.id,true,'']));setTimeout(()=>{for(const c of C)for(const k in c.f){const f=c.f[k];if(f.kinds.includes(e.kind)&&f['#x'].includes(e.tags[0][1]))c.send(JSON.stringify(['EVENT',k,e]))}},D)}})});

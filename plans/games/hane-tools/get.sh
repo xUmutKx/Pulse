@@ -1,0 +1,3 @@
+R=$1; for i in 1 2 3 4 5 6 7 8;do s=$(gh api repos/xUmutKx/Pulse/actions/runs/$R --jq .status); [ "$s" = completed ] && break; sleep 7;done; echo $s; [ "$s" = completed ] || exit 0
+cd /home/claude/pulse; J=$(gh api repos/xUmutKx/Pulse/actions/runs/$R/jobs --jq '.jobs[0].id'); gh api repos/xUmutKx/Pulse/actions/jobs/$J/logs > /tmp/log.txt 2>&1; grep -E "Z (cover|s[1-6]|play|phone|land|state) " /tmp/log.txt | cut -c30-700
+git fetch -q origin +hane-pics:refs/remotes/origin/hane-pics 2>/dev/null && rm -rf /home/claude/pics && mkdir /home/claude/pics && git archive origin/hane-pics shots | tar x -C /home/claude/pics && ls /home/claude/pics/shots | tr '\n' ' '

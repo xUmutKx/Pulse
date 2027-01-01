@@ -1,0 +1,1 @@
+const T=require('./rig')({});T.run(.3);T.ev('start()');T.run(.2);T.ev("sel=-1;G.hand=['peak','peak','pasture'];put(0,4,0);put(0,12,0)");console.log(T.ev('JSON.stringify(G.land)'));T.run(1.5);console.log(T.ev('JSON.stringify(G.land)+fresh.length+(V.layer?1:0)'));T.shot('/tmp/d.png')

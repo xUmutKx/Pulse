@@ -1,0 +1,2 @@
+import {launch,page} from './lib.mjs';const b=await launch();const p=await page(b,{w:640,h:360,init:"HTMLCanvasElement.prototype.getContext=(o=>function(k,...a){return /webgl/.test(k)?null:o.call(this,k,...a)})(HTMLCanvasElement.prototype.getContext)"}).catch(e=>console.log('load',e.message.slice(0,200)));
+if(p){await p.screenshot({path:"/tmp/nogl.png"});console.log(p.errs.slice(0,4),await p.evaluate(()=>document.body.innerText.slice(0,300)))}await b.close();

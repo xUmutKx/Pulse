@@ -1,0 +1,19 @@
+// the whole game without a page: stubs for the page and for WebGL; lets her live for days
+const fs=require('fs'),vm=require('vm');const D='/home/claude/pulse/extras/src/arcade/hane/';
+const el=()=>{const e={style:{setProperty(){}},dataset:{},children:[],classList:{add(){},remove(){},toggle(){}},addEventListener(){},append(x){e.children.push(x)},remove(){},setAttribute(){},insertAdjacentHTML(){},querySelector:()=>el(),querySelectorAll:()=>[],getContext:k=>k==='webgl2'?GL:G2,offsetWidth:200,offsetHeight:200,getBoundingClientRect:()=>({}),hidden:false,focus(){}};e.firstChild={getContext:()=>G2,remove(){}};return new Proxy(e,{get(o,k){if(k==='children'&&!o.children.length)return [el1(),el1()];return o[k]},set(o,k,v){o[k]=v;return true}})};
+const el1=()=>({textContent:'',dataset:{n:'food',p:'1'},classList:{toggle(){}},querySelector:()=>({style:{}}),className:''});
+const G2=new Proxy({},{get:(o,k)=>k==='createRadialGradient'||k==='createLinearGradient'?()=>({addColorStop(){}}):o[k]??(()=>{}),set:()=>true});
+const calls={};const GL=new Proxy({},{get:(o,k)=>{if(typeof k!=='string')return;if(k===k.toUpperCase())return k;return(...a)=>{calls[k]=(calls[k]||0)+1;for(const x of a)if(typeof x==='number'&&isNaN(x)||x instanceof Float32Array&&x.length<100&&x.some(isNaN))throw Error('NaN in '+k);if(k==='getProgramParameter')return a[1]==='ACTIVE_UNIFORMS'?0:true;if(k==='getShaderParameter')return true;if(k==='getExtension')return null;if(k==='isContextLost')return false;return{}}}});
+const els={};let raf=[];const store={};
+const ctx={console,Math,Float32Array,Uint8Array,Int32Array,Map,Set,Date,JSON,performance:{now:()=>0},navigator:{language:'en'},innerWidth:1280,innerHeight:720,devicePixelRatio:1,location:{search:process.argv[2]||''},localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},requestAnimationFrame:f=>raf.push(f),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,addEventListener(k,f){if(k==='DOMContentLoaded')ctx.go=f},getComputedStyle:()=>({}),matchMedia:()=>({matches:false}),document:{createElement:el,getElementById:i=>els[i]||(els[i]=el()),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:el(),head:el(),documentElement:el(),hidden:false}};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
+vm.runInContext(['core','tex','mesh','stuff','person','house','gl','life','sound','ui','main'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n')+'\nthis.X={Life,Game,Cam,ACT,NK,Map_,ITEMS,UI,Shot,WISH}',ctx);
+ctx.X.UI.say=s=>{};ctx.go();const{Life,Game,ACT,NK,Map_,ITEMS}=ctx.X;let now=0;const spin=(n,dt=33)=>{for(let i=0;i<n;i++){const f=raf;raf=[];now+=dt;for(const g of f)g(now)}};
+spin(5);if(process.argv[2]){console.log('shot ok',calls.drawArrays);process.exit()}
+Game.open();spin(80);console.log('draws a frame',(()=>{const a=calls.drawArrays;spin(1);return calls.drawArrays-a})());
+// each action by hand, once
+const S=Life.S;S.free=0;S.letter=1;S.art=1;S.cash=900;for(const k in ACT){for(const n of NK)S.need[n]=60;if(k==='sell')S.art=1;Life.ask(k);Game.v=3;let g=0,poses=new Set;while((Life.now||Life.q.length)&&g++<2500){Life.tick(.033,3);poses.add(Life.A.k)}console.log(k.padEnd(8),g>=2500?'STUCK '+JSON.stringify([Life.now,Life.way&&Life.way.length,Life.left]):'ok',g,[...poses].join(' '),S.x.toFixed(2),S.z.toFixed(2))}
+// picks on the page
+for(const it of ITEMS)if(it.s.f&&it.s.n[0]){const b=Game.boxOf(it.k)}
+// a week alone
+S.free=1;S.cash=340;Life.q=[];const mn={};for(const k of NK)mn[k]=100;const did={};Life.on=(k,d)=>{if(k==='done')did[d]=(did[d]||0)+1};const d0=S.day;let t=0;while(S.day<d0+7&&t++<400000){for(let i=0;i<4;i++)Life.tick(.03,3);for(const k of NK)mn[k]=Math.min(mn[k],S.need[k])}console.log('days',S.day-d0,'min needs',Object.fromEntries(Object.entries(mn).map(([k,v])=>[k,Math.round(v)])),'cash',S.cash,did);
+Game.look(true);Game.v=1;spin(30);UIx=ctx.X.UI;UIx.menu();UIx.carry(()=>{});UIx.title();spin(3);console.log('done');
