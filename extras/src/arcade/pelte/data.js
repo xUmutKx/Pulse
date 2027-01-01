@@ -9,7 +9,7 @@ const KIND=[
  {id:'rime',n:t('Rime','Kırağı'),a:0x7cc9ea,b:0x2b62b0,l:0xf2fdff,fav:4,eats:[0,2,4],v:20,zone:'tarn',want:5,hop:1,d:t('The first frost of every autumn starts on its back.','Her güzün ilk kırağısı onun sırtında başlar.')},
  {id:'moon',n:t('Moonlet','Aycık'),a:0x4a4fb8,b:0x120f40,l:0xdfe0ff,fav:5,eats:[0,1,2,3,4,5],v:34,zone:'night',want:4,hop:1.1,d:t('Comes down after dark and is gone by morning, unless it has a bed.','Karanlıkta iner, yatağı yoksa sabaha gider.')}];
 const FOOD=[{id:'apple',n:t('Apple','Elma'),c:0xd8402c},{id:'mushroom',n:t('Mushroom','Mantar'),c:0xc98a4e},{id:'black',n:t('Blackberry','Böğürtlen'),c:0x5a2a66},{id:'nut',n:t('Hazelnut','Fındık'),c:0xb0733a},{id:'blue',n:t('Blueberry','Yaban mersini'),c:0x4668b4},{id:'carrot',n:t('Carrot','Havuç'),c:0xe8832a}];
-const ZONE={fold:t('The Fold','Ağıl'),meadow:t('Bell Meadow','Çan Çayırı'),wood:t('Bramble Wood','Böğürtlenlik'),terrace:t('Ember Terrace','Kızıl Set'),tarn:t('Glass Tarn','Cam Göl')};
+const ZONE={fold:t('The Fold','Çiftlik'),meadow:t('Bell Meadow','Çan Çayırı'),wood:t('Bramble Wood','Böğürtlenlik'),terrace:t('Ember Terrace','Kızıl Set'),tarn:t('Glass Tarn','Cam Göl')};
 const PLOTS=[[-15,42],[15,42],[-15,54],[15,54],[-15,66],[15,66]];// the middles of the six plots, 9 m a side
 const COST={pen:120,bed:80,tall:70,feed:110};
 const UPS=[
