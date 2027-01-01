@@ -14,6 +14,7 @@ const builds=()=>['forge','lift','head','wall','hut','cabin','yard','mortar','cl
 function manage(){let any=1,g=0;while(any&&g++<20){any=0;for(const k of builds())if(canB(k)){build(k);any=1;break}for(const m of wantMake())if(known(m)&&can(m.cs)){craft(m.k);if(m.g==='wep')G.made.cnt=(G.made.cnt||0)+1;armAll();any=1;break}if(G.men.length<beds()&&G.coin>hireCoin()*1.2){hire();any=1}
     for(let i=0;i<twSlots();i++){if(!G.tw[i]){const t_=Object.keys(TOW).filter(k=>TOW[k].s<=G.b.forge&&can(TOW[k].cs)&&G.coin>twCoin(k,0)).pop();if(t_&&raise(i,t_))any=1}else{const b=Object.keys(TOW).filter(k=>TOW[k].s<=G.b.forge&&TOW[k].s>TOW[G.tw[i].k].s+2&&can(TOW[k].cs)&&G.coin>twCoin(k,0)).pop();if(b){twDown(i);raise(i,b);any=1}}}
     if(G.work.length<workMax()&&G.coin>workCoin()*1.5){const n=need()[0];if(n!==undefined&&workOk(n)&&addWork(n))any=1}}
+  for(const k of['road','shift','drill'])if(G.coin>fundCoin(k)*1.6&&G.night>12)fund(k);
   for(const w of G.work)if(hv(w.e)>150){const n=need().find(i=>workOk(i)&&!G.work.some(q=>q.e===i));if(n!==undefined)w.e=n}
   for(const i of need())for(let j=0;j<G.offer.length;j++)if(G.offer[j].e===i&&G.coin>G.offer[j].c*2)buyOffer(j);
   if(G.order&&hv(G.order.e)>=G.order.n*2)fillOrder();

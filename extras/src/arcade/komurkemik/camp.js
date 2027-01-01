@@ -13,7 +13,10 @@ const labK=()=>1-.11*CAMP.lab.v[G.b.lab];
 const needFor=(e,i)=>Math.round(masterAt(e,i)*labK());
 function stepOf(i){const n=G.mined[i]||0,e=EL[i];return n>=needFor(e,2)?3:n>=needFor(e,1)?2:n>=needFor(e,0)?1:0}
 /** Adds up everything that helps for good: what is known, relics, the meal of the night. */
-function tally(){P={};const add=(k,v)=>{P[k]=(P[k]||0)+v};for(const e of EL){const s=stepOf(e.i);if(s)add(e.p,e.v*s)}for(const r of RELIC)if(G.rel[r.k])add(r.p,r.v);if(G.meal){const m=MK[G.meal];add(m.w==='regen'?'mealregen':m.w,m.v*100)}if(G.ng)add('all',G.ng*10);return P}
+function tally(){P={};const add=(k,v)=>{P[k]=(P[k]||0)+v};for(const e of EL){const s=stepOf(e.i);if(s)add(e.p,e.v*s)}for(const r of RELIC)if(G.rel[r.k])add(r.p,r.v);if(G.meal){const m=MK[G.meal];add(m.w==='regen'?'mealregen':m.w,m.v*100)}if(G.ng)add('all',G.ng*10);for(const k in FUND)if(fundL(k))add(FUND[k].p,FUND[k].v*fundL(k));return P}
+/* ---- coin alone ---- */
+const fundL=k=>G.fund&&G.fund[k]||0,fundCoin=k=>Math.round(900*Math.pow(1.55,fundL(k))/50)*50,fundOpen=()=>G.b.head>=5||G.fund;
+function fund(k){if(!FUND[k]||!fundOpen()||fundL(k)>=FUNDMAX||G.coin<fundCoin(k))return false;G.coin-=fundCoin(k);G.fund=G.fund||{};G.fund[k]=fundL(k)+1;tally();tell('built',k);return true}
 const pc=k=>1+((P[k]||0)+(P.all||0))/100;
 const harm=k=>1+((P[k]||0)+(P.dmg||0)+(P.all||0))/100;
 /* ---- the digger ---- */

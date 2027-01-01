@@ -94,6 +94,11 @@ const PERK={bag:'bag room +#|çanta yeri +#',dig:'digging +#%|kazı hızı +#%',
 const MASTER=[1,3.2,8];
 const masterAt=(e,i)=>Math.round((26+e.f*3.4)*MASTER[i]);
 
+/* ---- what coins alone can do, once the camp stands: ten steps each ---- */
+const FUND={road:{n:'Lamp road|Lamba yolu',d:'Lamps along the way in. The men see what they strike.|Gelen yola lambalar. Adamlar neye vurduğunu görür.',p:'dmg',v:4,a:'harm of the men +#%|adamların hasarı +#%'},
+  drill:{n:'Drill ground|Talim yeri',d:'Straw men to strike by day.|Gündüz vurulacak saman adamlar.',p:'menhp',v:5,a:'health of the men +#%|adamların canı +#%'},
+  shift:{n:'Second shift|İkinci vardiya',d:'Carts by the shaft and hands to fill them.|Kuyu başında arabalar ve onları dolduran eller.',p:'dig',v:6,a:'digging +#%|kazı hızı +#%'}};
+const FUNDMAX=10;
 /* ---- kinds of harm ---- */
 const HARM={cut:'Blade|Kesici',blunt:'Blunt|Ezici',pierce:'Piercing|Delici',blast:'Blast|Patlama',fire:'Fire|Ateş',frost:'Frost|Ayaz',shock:'Shock|Şok',toxin:'Poison|Zehir',holy:'Salt|Tuz'};
 /* ---- what a man becomes with a thing in his hand: harm, seconds between blows, reach, hits, width of a blast, health ---- */

@@ -17,6 +17,12 @@ Files: data.js (all content and numbers), world.js (the hill), camp.js, mine.js,
 ## Not tried
 A real phone (speed, heat, touch feel, Brave), real sound, easy and hard to the end, nights past 50, the second shaft to the end, the file button for the save.
 
+## Finished 2027-01-01 (off the "Under construction" shelf)
+- Coins have a use: three works on the camp page (`FUND` in data.js, `G.fund`), ten steps each: lamp road, drill ground, second shift; all three stand in the camp picture.
+- Bots after that, normal and hard, seeds 12, 3, 5: night 43 to 46 after 130 to 151 minutes, 0 or 1 night lost, at most 9,000 coins lying about (cut off by the clock). Easy seed 11 reached night 51 after 142 minutes, before the change.
+- First ending: the sky stays at dusk while the old shift walks in; seen upright and sideways. The night cannot be called meanwhile.
+What is left below is for the phone.
+
 ## Left to do, in order
 1. Coins pile up late (up to 50,000): give them a use. Run easy and hard to night 50 (only to 45 and 34 so far).
 2. Look at an upright night once more after the last changes (bigger spacing, merged damage numbers, notes at the right); sideways was looked at and is fine.
