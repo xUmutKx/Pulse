@@ -42,7 +42,7 @@ komurkemik|Dig below while your men hold the camp above. 64 elements, 13 lands, 
 kabukada|Wash up on an island and teach the crabs to run it with you.|Bir adaya vur, yengeçlere iş öğret, adayı birlikte kur.
 heybe|A felt pedlar, waves of moths, and a bag where the layout is the weapon.|Keçeden bir çerçi, dalga dalga güve ve yerleşimi silah olan bir heybe.
 dikentepe|Hedgehogs, jam and a copter against the runaway balloons of the fair.|Kaçan panayır balonlarına karşı kirpiler, reçel ve bir kopter.
-buyurun|A model hospital on an architect's desk: build rooms, hire people, cure butterflies in the stomach and heads in the clouds. Campus, museum, ship and hotel come later.|Mimar masasında maket bir hastane: oda kur, ekip al, karındaki kelebekleri, buluttaki başları iyileştir. Kampüs, müze, gemi ve otel sonra gelecek.
+buyurun|Build a hospital wing by wing: draw the rooms, run the wards, fly out for patients. Eight places, each with its own rules.|Hastaneyi blok blok kur: odaları çiz, servisleri yönet, hastaya helikopterle uç. Sekiz yer, her birinin kendi kuralı.
 aktarma|Streets for the cars, lines for the metro, one town on paper.|Arabalara sokak, metroya hat, kâğıt üstünde tek şehir.
 ridgerun|Race one rival down a grass ridge between sea cliffs.|Deniz yarlarının arasındaki çimenli sırttan bir rakiple aşağı yarış.
 dustwake|First-person freeride down a desert mesa: three lines, tricks, replays.|Çöl dağından aşağı, kendi gözünden serbest iniş: üç yol, hareketler, tekrar.

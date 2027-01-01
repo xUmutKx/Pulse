@@ -5,12 +5,11 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | Kimlik | Ad (İngilizce / Türkçe) | Örnek oyun | Plan | Bugün oynanan | Sıradaki |
 |---|---|---|---|---|---|
 | `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 2’si: Deniz Feneri ve Liman, beşer oda; iki kişi çevrimiçi | 3. yer Yeraltı (yarım hâli yuzyil-wip/, "points" odası takılıyor), sonra kalan 7 yer |
-| `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | İstanbul, sonsuz oyun; basit başlangıç, hafta hafta açılan harita, ödüller, trafik ışığı; 7 ulaşım türü, her aracın kendi görünümü | araç sesleri, daha uzun müzik, kapanışta şehrin büyümesi; vapur, tramvay, teleferik; yeni şehirler |
-| `buyurun` | Do Come In / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | yalnız hastane: 8 oda, 4 dert, 3 yıldız | hastanenin tamamı, sonra kampüs, müze, gemi, otel |
+| `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | 7 şehir, her birinin kendi kuralı; 10 ulaşım yolu (vapur, tramvay, teleferik dahil); araç sesleri, ara ödüller, kapanışta şehrin büyümesi | yeni şehirler, olaylar, sakin ve günlük mod, gerçek telefonda deneme |
+| `buyurun` | Front Desk / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | 8 ülkede 8 hastane, tamamı 3D; oyuncunun çizdiği odalar, zorunlu eşya ve oda yıldızı; 4 blok, 5 kat, asansör ve merdiven; yapım ve bakım; her yerde 2-4 ayrı kural (ilaç, bulaşma, elektrik, fırtına, basın, süit, kan, saha ekibi, sahne, kum); ambulans, helikopter | gemi, otel, kampüs (çok katlı yurt), müze; telefonda hız |
 | `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 1 alan, 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
 | `heybe` | Saddlebag / Heybe | Brotato + çanta düzeni | heybe-plan.md | 1 çerçi, 11 silah, 6 tılsım, 8 dalga, Ana Güve | 10 çerçi, 45+ silah, 5 kilim, kilim başına 2 boss |
 | `kabukada` | Shellwreck / Kabuk Adası | The Survivalists | kabukada-plan.md | 1 ada, 3 yengeç, işi göstererek öğretme, 5 yapı | tezgâh ve mutfak, sal ile ikinci ada, ilk mağara |
-| `komurkemik` | Coal & Bone / Kömür ve Kemik | Digaway | komurkemik-plan.md | maden ile kamp aynı ekranda: 64 element, 13 bölge, 50 gece, 10 boss, iki son | takılma düzeldi; geç oyunda biriken paraya iş, kolay ve zoru 50. geceye kadar dene, ilk sonda alacakaranlık yürüyüşü |
 | `kutualay` | Shoebox Brigade / Kutu Alayı | kapı seçmeli koşu oyunları | kutualay-plan.md | 3 yürüyüş, kartlar, Toz Dede | evin katları: her birinde 8 yürüyüş, kendi tehlikesi ve bossu |
 | `sayim` | Headcount / Sayım | The Escapists 1 ve 2 | sayim-plan.md | 1 kamp, tam gün düzeni, 5 gardiyan, 5 mahkûm, sayımlar | kampı katmanlı yap (alt, üst, çatı), sonra yeni kamplar |
 | `aksamcani` | Evenbell / Akşam Çanı | Kingdom Two Crowns | aksamcani-plan.md | 9 diyar x 3 çağ, 63 bina, 20 düşman, kazanma ve sonlar | gerçek tarayıcı ve telefonda ışık/gölge denemesi, denge, 8. diyar çok yavaş |
@@ -33,7 +32,6 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
 | `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni leke türleri: küf, güve, don, uğultu, ayna, pas |
-| `bardak` | One More Glass / Bir Bardak Daha | Cookie Clicker | bardak-plan.md | 8 yardımcı, 51 geliştirme, 6 misafir, kapalıyken üretim | yeni teneke ile baştan başlama, 8 yardımcı daha, iç oyunlar |
 | `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |
 | `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 48x48 harita, yol, 3 bölge, elektrik, su, vergi, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
 | `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |
@@ -45,7 +43,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
 
 ## Biten, rafta işaretsiz duranlar
-- `patika` (kendi oyunumuz, plan patika-plan.md), `dustwake`, `cotacero`, `ridgerun`, `nightrush` (başkalarının açık kaynak oyunları, lisansları klasörlerinde).
+- `bardak` (kendi oyunumuz, plan bardak-plan.md; 2027-01-01’de bitti), `komurkemik` (kendi oyunumuz, plan komurkemik-plan.md; 2027-01-01’de bitti, kalan: telefonda hız), `patika` (kendi oyunumuz, plan patika-plan.md), `dustwake`, `cotacero`, `ridgerun`, `nightrush` (başkalarının açık kaynak oyunları, lisansları klasörlerinde).
 
 ## Öbür işlerin planları
 - Eski küçük oyunları derinleştirme: arcade-plan.md

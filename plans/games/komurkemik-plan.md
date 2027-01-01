@@ -17,6 +17,12 @@ Files: data.js (all content and numbers), world.js (the hill), camp.js, mine.js,
 ## Not tried
 A real phone (speed, heat, touch feel, Brave), real sound, easy and hard to the end, nights past 50, the second shaft to the end, the file button for the save.
 
+## Finished 2027-01-01 (off the "Under construction" shelf)
+- Coins have a use: three works on the camp page (`FUND` in data.js, `G.fund`), ten steps each: lamp road, drill ground, second shift; all three stand in the camp picture.
+- Bots after that, normal and hard, seeds 12, 3, 5: night 43 to 46 after 130 to 151 minutes, 0 or 1 night lost, at most 9,000 coins lying about (cut off by the clock). Easy seed 11 reached night 51 after 142 minutes, before the change.
+- First ending: the sky stays at dusk while the old shift walks in; seen upright and sideways. The night cannot be called meanwhile.
+What is left below is for the phone.
+
 ## Left to do, in order
 1. Coins pile up late (up to 50,000): give them a use. Run easy and hard to night 50 (only to 45 and 34 so far).
 2. Look at an upright night once more after the last changes (bigger spacing, merged damage numbers, notes at the right); sideways was looked at and is fine.
@@ -30,3 +36,9 @@ Save keys komurkemik.save, .old, .before, .opt, .guide never change. GENV=1 in w
 
 ## Tools (briefs/soon/komurkemik-tools, paths inside are /home/claude/w and /home/claude/pulse)
 srv.js serves the arcade folder on 8765; `STEPS=./s2.js node play2.js v|h|d name` plays steps and takes pictures (TR=1 Turkish, NOGL=1 no WebGL); promo.js cover|1..5 makes the cover and the promo pictures; needs playwright and a Chromium at /tmp/chromium.
+
+## Waiting: the plain picture as the default (stopped 2027-01-01, half done)
+Asked for: one continuous flat scene with big pixels (camp right on top of the mine, brick back wall, banners, ladder), a wider mine, simpler signs, upright and sideways; the present two lit windows stay as a setting.
+The code written so far is in `komurkemik-duz-gorunum.patch` (`git apply plans/games/komurkemik-duz-gorunum.patch` from the repo root). It passes `node --check` only: it was never run or looked at. The game itself is unchanged.
+In it: flat.js (scene, camera, darkness, camp card), FLAT in px.js, `Px.coarse`, hills of 257 cells (GENV 2; old saves keep 129).
+Still to do: the switch `two` in pSet (ui.js), CSS for `body.one` and `.camc`, the lessons that point at `#up`, going straight back into the game after the switch (`komurkemik.back`), the map page at the new width, then bot runs, an old save, browser tests both ways up, new cover and promos.

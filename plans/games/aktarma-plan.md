@@ -40,4 +40,9 @@ Istanbul, endless run until the town stops; 5 building kinds, seven ways to go, 
 6. Balance with people, not with the trial hand: that hand lives 9 to 14 weeks with streets alone, so later weeks should press harder and metro should matter more from week 5 on.
 Not done: a real phone.
 
-Left of the owner's 04:48 wishes: every way with a sound of its own while it drives; longer, better music (never listened to yet); a richer ending (replay of the growth); more rewards on the way. Then the other cities (stage 2). Not tried: a real phone.
+## Ferry, tram, cable car, seven cities (stage 2a, 2027-01-01)
+Ferry (sail(): a search over open water from pier to pier), tram (rails in the street, no jams, cars 22 % slower there: railed()), cable car (one straight rope over everything). SLOT 10-15, always appended, so old saves load. Milestones (MILE) give something small at once. The ending replays the town's growth (replay(); S.lt holds when each street came). Every way hums while it drives (VOICE, hum()) and rings at a stop (chime()); music in three parts with a tune of its own.
+cities2.js: Izmir (gulf: no bridges, boats in week 2), Ankara (hills: cars at 42 %, no houses), Erzurum (snow mid week: streets at half speed), Amsterdam (bicycles from day one, own bridges, no motorway), New York (no slanted streets, lights from day one), Tokyo (rush hour x3, longer trains). Each opens with 100 arrivals in the one before. Each has its own order of gifts.
+Seen in a real browser in all seven, no errors; the trial hand lives 2.5 to 8.6 weeks with streets alone.
+
+Left: London, Paris, Cairo, a lagoon city; roundabout, taxi, town events, calm and daily modes; balance with people. Not tried: a real phone; nobody has listened to the music.

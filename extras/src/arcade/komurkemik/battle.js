@@ -21,7 +21,7 @@ function spawnBoss(b,s){const n=G.night,loop=Math.floor((n-1)/50),hp=b.hp*DIFF[G
 function dawn(){G.phase='day';G.tod=0;const n=G.night;G.night++;G.stats.nights++;B.q=[];for(const z of Z)tell('puff2',z.x,z.y,'#cfd');Z=[];SH=[];POOL=[];B.boss=null;const c=Math.round((12+n*5)*pc('coin'));G.coin+=c;G.meal=null;for(const m of G.men)if(!(m.out>0))gainXp(m,8*Math.pow(1.11,n));if(!(G.fl.lastNight))0;tally();newDay();tell('dawn',n,c);if(n===1)say('dawn1');if(G.fl.lastNight){G.fl.lastNight=0;G.fl.end=2;say('end2');tell('end',2)}checkGoal()}
 function nightLost(){G.stats.lost++;G.phase='day';G.tod=0;Z=[];SH=[];POOL=[];B.q=[];B.boss=null;G.meal=null;G.fl.lastNight=0;for(const k in G.inv)G.inv[k]=Math.floor(G.inv[k]*.9);mendAll();G.core*=.6;for(const m of G.men){m.out=0;m.hp=manHp(m)*.5}tally();tell('lost',G.night)}
 /** The bell brings the night at once, for some coins. */
-function ringBell(){if(G.phase!=='day')return;const left=1-G.tod/DAYLEN;G.coin+=Math.round(left*(6+G.night*2));startNight()}
+function ringBell(){if(G.phase!=='day'||G.fl.hold)return;const left=1-G.tod/DAYLEN;G.coin+=Math.round(left*(6+G.night*2));startNight()}
 
 /* ---- where the men stand ---- */
 const FAR=new Set(['bow','xbow','gun','sniper','throw','medic','bell','arc']);
