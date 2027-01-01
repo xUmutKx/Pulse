@@ -1331,6 +1331,21 @@
 "size": 337480
 },
 "ismarlama": {
+"a": {
+"c": "#c02a38",
+"d": [
+"A tailor who can wear anyone's clothes, one waterside house, five ways to finish the order",
+"Herkesin kıyafetini giyebilen bir terzi, bir yalı, siparişi bitirmenin beş yolu"
+],
+"d2": "#1b1e26",
+"g": "big",
+"k": "act",
+"soon": 1,
+"t": [
+"Made to Measure",
+"Ismarlama"
+]
+},
 "f": {
 "CREDITS.txt": "dcebc13a9273668e816259dee7adc252e1ba1ca60c1bd0b3ca6ef9e670043056",
 "FONT-LICENSE.txt": "5ceee604589fcf6d8d4d7ffdd4cba922793e551a02e291fa4b612ab731b01903",
