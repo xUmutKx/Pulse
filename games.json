@@ -1549,6 +1549,33 @@
 "sha": "6af53f58060e576385daf22cac6e5e32828423a554190e9cb7593648e0f5c754",
 "size": 1246847
 },
+"kirinti": {
+"f": {
+"art.js": "7f4a1dbd4dcf6b920d6d459514941da1b804de18ae0d83d3a8cd10d4b425a3f5",
+"cover-tr.jpg": "c85f39c7992f0a755de821942842be347833de43f1e1dfc5ab5654dc270aaa5e",
+"cover.jpg": "763c56f9eb41c81eb5ba5f8045a9079a5d4abe80fa837cbbeda731a2ce37e778",
+"data.js": "b752525ee0f697f3cd01ee2ec0167c04f4a6fa016101483bdf8d2819b862bbd4",
+"fonts/OFL.txt": "436d5836064cec796c7ddde6fb4faeabdb6f2f17443a24a30d0c38b75d13f922",
+"fonts/j15-ext.woff2": "5e9e8caac49f513d3cf2d477179f091530a99ab5c837d604a08cee24afc0ee55",
+"fonts/j15.woff2": "fe3228704056f2f1eac779e18f978df70bfa0c699a793e6721ccd5ef6f34dc60",
+"index.html": "885a716eb7402ab137b6933c372ffdf53b16cb47bd84ad380fe92690e99e72c6",
+"main.js": "26f94298e060b8f747dd6ce62ce4b43a1da643856c922afba60a20cd83a8cea3",
+"play.js": "c88059a97947014700e3b2bcb1425611435efb015f6a93114acd2ec51674578b",
+"promo/1.jpg": "deb678e328e85f15c9881ed87b30003b0b75a87c3085010c2ef312e034678ca2",
+"promo/2.jpg": "b034c59c129ed549562eb4fca229797a6ea791910f576bccd20a7270be092814",
+"promo/3.jpg": "dc86d8c90e37cf0bcd79f174c39eddffcce8086a417200355ddd0d28398898dc",
+"promo/4.jpg": "d536e5e141dd90aad867658cef472922c2a6a2d21410c89e41092c9144545fb6",
+"promo/5.jpg": "99b10ead9642dadc88c4e7e23b600dbee0c9fca8edc6a06ba5aafc2cc8aea688",
+"save.js": "f761b93a32e94a787ff550c605c00dfcf8edd66588619e73b9f9599b7760abab",
+"sound.js": "75625e6eea5a08d5afe2a11a3186901380d34173e1aa99e820a1d75557338e7e",
+"ui.js": "8dae21af530338fc8136c2f7ca0b555274a5116c226fefa1c7568b57abc6c97c",
+"world.js": "4b23f4311fd3c622a1ded3fdf1528632e47a0dd6b064221744db79fbb4ceb2c9"
+},
+"k": "arcade",
+"n": "Crumbs",
+"sha": "983b952481ba66e1bfbd9773c48e5f1fef72f3bda41cdfc34b95dd7f4b8ab0b9",
+"size": 864591
+},
 "kirkgece": {
 "a": {
 "c": "#c2602e",
@@ -2842,7 +2869,7 @@
 "cinzel-latin-700-normal.woff2": "62c1866b9a65f00698d0bce828612eab8fd7fb3de6be8d3ff431889873d231c1",
 "cinzel-latin-ext-700-normal.woff2": "313631a9e6b1a56a2f92b8bffdf841c03f81ad21a888079a57c2ca787d3a52be",
 "cover.jpg": "8fc56d6ff39c784e3f802f7dd5840254390491d1ac46b0bc8c56fce38d2e90a9",
-"game.js": "0405a6edafb2f6129e5017e21f575fb20ce10dd70f889e118851c246415e94a6",
+"game.js": "16ce9fdf1d60ad4532e92cdf12ba2ac4ae3b408af5481ddd7050a3b2520d0749",
 "index.html": "96822ae8b5aaebfb168722ec63e9cae9af4dfc7c3414b15068648becb0909098",
 "jobs.js": "8bcdd198f96a28784e7872d68055f71130101fd2105cca996c1bf947a8d2756a",
 "promo/1.jpg": "0aea3e07b22cedbe2fdaeb9ff6ccd9ee242bd97d8118fd35eac6ea1e62e15752",
@@ -2855,8 +2882,8 @@
 },
 "k": "arcade",
 "n": "The Forgery",
-"sha": "f49529034b557536707bcac485ec3ebea429c75ee81292dec17edfa40e261a1d",
-"size": 770370
+"sha": "dc1dd5887a6c9ae1975b580f96c23d6adcd7c95c0711af23bd7bb74474fb6bfd",
+"size": 770490
 },
 "salon": {
 "a": {
