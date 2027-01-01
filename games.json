@@ -73,10 +73,24 @@
 "size": 88547
 },
 "cotacero": {
+"a": {
+"c": "#f2b81e",
+"d": [
+"Race a bike down the stairs and roofs of Valparaíso.",
+"Valparaíso’nun merdivenlerinden ve çatılarından bisikletle yarış."
+],
+"d2": "#101c34",
+"g": "big",
+"k": "race",
+"t": [
+"Cota Cero",
+"Cota Cero"
+]
+},
 "f": {
 "LICENSE.txt": "98b83b399a7d5159176e5ed04c81b7497f48e33bf9b64a9509a911fc017c7ad4",
 "cover.jpg": "411bf51952bdb941b2ca95e51eb77df0c33b30c2bc3be1be79368790f6327525",
-"index.html": "c8e370ea5625165169f422de9525465d9c0902e654e9956cd077c6a2eeacfcf5",
+"index.html": "ec7b0681ac6eb7becdb5e7ecdd78a918e648f7ac379a30f185328fa77b4e410b",
 "promo/1.jpg": "32c4fa697ba2f4e93515279688450c77d429f750070c241f88b2a20b2fb7c36d",
 "promo/2.jpg": "de237fd06ca9fa2a2e36964ba67ef52a26417e3833f37abed611c44676a8e9e4",
 "promo/3.jpg": "baa4dd60022efb71473e84fb50c3a1113674f5f789f54035506e2f6930dab72a",
@@ -85,8 +99,8 @@
 },
 "k": "arcade",
 "n": "Cota Cero",
-"sha": "7ecb0a537f4081d483961648a6b9a48e3e0fae3f99d257dcf8991f90d02e6017",
-"size": 1638317
+"sha": "92faf3bbbd8ed6218daaf13b4ecf4f28dfa6cb3de979a23d4472b7406365e44a",
+"size": 1638315
 },
 "dama": {
 "a": {
@@ -261,10 +275,24 @@
 "size": 89628
 },
 "dustwake": {
+"a": {
+"c": "#e8502a",
+"d": [
+"Freeride down a desert mesa, through your own eyes.",
+"Çöl dağından aşağı, kendi gözünden serbest iniş."
+],
+"d2": "#1a1014",
+"g": "big",
+"k": "race",
+"t": [
+"Dustwake",
+"Dustwake"
+]
+},
 "f": {
 "LICENSE.txt": "98b83b399a7d5159176e5ed04c81b7497f48e33bf9b64a9509a911fc017c7ad4",
 "cover.jpg": "c0888f6698ea879f8caa043c56bc7d828066dd5df4a31ff9508ea3e75eaaef9f",
-"index.html": "1acb65cbac1158eba0d2123f64fbafacb3664f3f7304a4b8f8a4cac11d943ba9",
+"index.html": "51680b3a2ca815d8379e2d6ac65fa3ccab733a8e0ff80615fd4d995153b58a3f",
 "promo/1.jpg": "102378654c29fca1d9a6937e0c5bc9997a2aa76b652006948f48efe6862a8276",
 "promo/2.jpg": "027845682d6a57195f487694f9a8caa1390fe17d94295376845ab0ce7a68bd31",
 "promo/3.jpg": "ca3a1412e47eb973e514d2bf72d460a3227dc7d99ea1c747d2b5892fb140a6c0",
@@ -273,8 +301,8 @@
 },
 "k": "arcade",
 "n": "Dustwake",
-"sha": "d3b88a23393211ac45230a9454c6124d627934e986970792e4dc17dc0ab3534f",
-"size": 1343539
+"sha": "1b35f955dc3da0ba6e0928b14b2869ea82866bc1eeb59145a53915fff49a7632",
+"size": 1343540
 },
 "emberpass": {
 "a": {
@@ -1463,6 +1491,20 @@
 "size": 130429
 },
 "ridgerun": {
+"a": {
+"c": "#5fa03a",
+"d": [
+"One ridge, one rival and the sea on both sides.",
+"Bir sırt, bir rakip, iki yanda deniz."
+],
+"d2": "#0f1c22",
+"g": "short",
+"k": "race",
+"t": [
+"Ridge Run",
+"Ridge Run"
+]
+},
 "f": {
 "CREDITS.txt": "00bbf88f7e728c4d392e8a04752bb9243a15086336e70caed6bfd50a5133a958",
 "LICENSE.txt": "37dbecc7fda20ae402c0022f406c8e954952625d83ad1307d25a2c358f52d743",
@@ -2234,6 +2276,7 @@
 "d2": "#0e2a2c",
 "g": "big",
 "k": "puz",
+"soon": 1,
 "t": [
 "A Century Apart",
 "Yüzyıl Arayla"
