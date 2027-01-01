@@ -22,6 +22,7 @@ hokey|A fast puck on a cushion of air, against the house or a friend on the same
 hollowkeep|A dungeon seen from above, with new halls on every floor.|Yukarıdan görünen bir zindan; her katta yeni salonlar.
 hookline|Swing a courier over a city at dusk on a single rope.|Tek bir halatla akşam vakti şehrin üstünde sallanan kurye.
 iksir|Run a potion house in a small town: grind herbs, stir the cauldron and find what each customer needs.|Küçük bir kasabada iksirhane işlet: ot öğüt, kazanı karıştır, müşterinin aradığını bul.
+yuzyil|A co-op riddle game: the same rooms in 2027 and 2127, two players and a radio.|İki kişilik bulmaca oyunu: aynı odalar 2027’de ve 2127’de, iki oyuncu ve bir telsiz.
 incehava|A precise climb of a high mountain in detailed pixel art.|Ayrıntılı piksel çizimle, yüksek bir dağa titiz bir tırmanış.
 kandil|Climb a tower of Anatolian tales with a lamp and a deck that grows.|Elinde kandil ve büyüyen bir desteyle Anadolu masallarının kulesine tırman.
 karakoc|Run a camp of paper animals by day, take the bell back from old spirits by night.|Gündüz kâğıt hayvanların kampını yönet, gece çanı eski ruhlardan geri al.

@@ -77,6 +77,7 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 <p align="center">
 <a href="https://xumutkx.github.io/Pulse/sisalti/"><img src="docs/media/games/c/sisalti.webp" width="32%" alt="Under the Fog"></a>
 <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="docs/media/games/c/karakoc.webp" width="32%" alt="Black Ram"></a>
+<a href="https://xumutkx.github.io/Pulse/yuzyil/"><img src="docs/media/games/c/yuzyil.webp" width="32%" alt="A Century Apart"></a>
 <a href="https://xumutkx.github.io/Pulse/incehava/"><img src="docs/media/games/c/incehava.webp" width="32%" alt="Thin Air"></a>
 </p>
 

@@ -115,3 +115,4 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `yedikat` | Seven Deep | 36 | `_guide.js` |  |
 | `yirmibir` | Twenty-One | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `yumurcak` | Imp Hunt | 2 | `_pics.js` `_g3.js` `_guide.js` | kayıt dışa aktarma yok, çevrimiçi savaş yok |
+| `yuzyil` | A Century Apart | 14 | `_net.js` | bölümler ekleniyor |
