@@ -1010,7 +1010,7 @@
 "fonts/courier-prime-latin-700-normal.woff2": "bae76a3221d10ab408fd11a54bd397c47fc509a628c63d70b2fca8be2d11f43d",
 "fonts/courier-prime-latin-ext-400-normal.woff2": "c778f8f6be5c07337e97029897e25abee1420cda06b65df4f2affaf6b2d5723d",
 "fonts/courier-prime-latin-ext-700-normal.woff2": "6aaabca3123cd004c6d6fe0f7e6c5797bb7503ad33bc1ef6bd1804dc9aa16c8b",
-"game.js": "18ec7bc525cfc444f65b7167a682e12b7fe7134251179afc37729ee1cff6c186",
+"game.js": "8c9bdb4ba755854eae5a400d955eb7867f1e61bf1c7d6af2eca3072cef4a31b9",
 "guide.js": "08cc82ae9f38b6a1a984e7a0173dbc42fd24738c8cf15ab83faa19df697b37d7",
 "helsinki.js": "cc6d0b9177909548afbde2b0c8c92f26ab1f89a9136643f0c53a0769402ed77c",
 "index.html": "6acc409a7701876d81681ddc83f88272688653360cf24f9afe734aafd5679701",
@@ -1023,8 +1023,8 @@
 },
 "k": "arcade",
 "n": "Stay on the Line",
-"sha": "4d4b4fd0d45dd34ccc3e80493577198e5fd6a9747e2bd88263544ca08c4c38bd",
-"size": 1217585
+"sha": "0ece2b82f9488ee7c5684155d5858ac6a5277b26cfcd7681f9be2fa3b5b4cdca",
+"size": 1217658
 },
 "heybe": {
 "a": {
