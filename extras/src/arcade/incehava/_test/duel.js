@@ -1,0 +1,15 @@
+'use strict';
+/* Fights the guardians: looks a moment ahead along many random plans and takes the best, again and again. duel(c,{seed,tries,look,every,late}) gives the keys from the door to the door, or how it ended.
+   node _test/duel.js <chapter> [seeds] [tries] [every] [late]: a hand that is slow (looks seldom, presses late) shows how hard it is. */
+const P=require('../phys.js'),K=require('../boss.js'),G=require('../gen.js'),{arena}=require('./arena.js');const{I,key:{L,R,U,D,J,K:DK,G:GR}}=P,BH=P.boss;
+const PL=[0,0,R,R,L,L,R|J,L|J,J,R|J,L|J,R|DK,L|DK,R|U|DK,L|U|DK,U|DK,R|D,L|D,U|GR,R|GR,L|GR,R|J|GR,L|J|GR];
+function aim(r,s){const o=r.bs,b=r.boss,k=K[b.k];if(BH.down(r,s))return[r.w*8,r.sy+5,1];if(s[o+11]){const h=k.heart(r,s,o);return[h[0],h[1],2]}if(b.k==='bell'&&s[o+1]===0){let best=null,bd=1e9;b.hb.forEach((h,i)=>{if(!(s[o+7]&1<<i)){const d=Math.hypot(h[0]+6-s[0],h[1]+6-s[1]);if(d<bd){bd=d;best=h}}});if(best)return[best[0]+6,best[1]+6,1.5]}return null}
+function worth(r,s,hp0){const o=r.bs;if(s[I.DEAD])return-1e6;if(s[I.WON])return 1e6;let v=(s[o]-hp0)*20000;const a=aim(r,s);if(a)v-=Math.hypot(a[0]-s[0]-4,a[1]-s[1]-5)*a[2]*(a[2]===2?2:1);else{const d=Math.hypot(s[o+3]-s[0]-4,s[o+4]-s[1]-5);v+=Math.min(d,90)*.9-Math.abs(s[0]-r.w*4)*.12}if(r.boss.k==='bell'&&!s[o+1])v+=((s[o+7]&1)+(s[o+7]>>1&1))*600;if(r.boss.k==='bell'&&s[o+1]===1)v+=2000;if(s[I.GR])v+=6;if(s[I.DASH]>0)v+=5;return v}
+function duel(c,o={}){const r=o.room||arena(c,o.en||'L'),rnd=G.rng(o.seed||1),tries=o.tries||70,look=o.look||56,every=o.every||5,late=o.late||0,A=o.assist||null;let s=P.fresh(r),keys=[],plan=[],max=o.max||9000;if(o.hits){s[r.bs]=o.hits}
+  const mk=()=>{const p=[];while(p.length<look+late){const k=PL[Math.floor(rnd()*PL.length)],n=k&DK?10:k&J?6+Math.floor(rnd()*9):3+Math.floor(rnd()*16);if(k&DK)p.push(k&~DK);for(let i=0;i<n;i++)p.push(k)}return p};
+  while(keys.length<max){const hp0=s[r.bs];let best=null,bv=-1e9;const cand=[plan];for(let i=0;i<tries;i++){const m=mk();if(i%3===0&&plan.length>20){const cut=8+Math.floor(rnd()*24);cand.push(plan.slice(0,cut).concat(m).slice(0,look+late))}else cand.push(late?plan.slice(0,late).concat(new Array(Math.max(0,late-plan.length)).fill(0),m).slice(0,look+late):m)}
+    for(const p of cand){if(!p.length)continue;const z=s.slice();let v=0,i=0;for(;i<look;i++){P.step(r,z,p[i]||0,A);if(z[I.DEAD]||z[I.WON])break;if(z[r.bs]>hp0&&!v)v=4000-i*10}v+=worth(r,z,hp0)+(z[I.DEAD]?i*200:0);if(v>bv){bv=v;best=p}}
+    for(let i=0;i<every;i++){const k=best[i]||0;P.step(r,s,k,A);keys.push(k);if(s[I.DEAD])return{dead:1,hits:s[r.bs],t:keys.length,keys};if(s[I.WON])return{won:1,t:keys.length,keys}}plan=best.slice(every)}
+  return{t:keys.length,hits:s[r.bs],keys,long:1}}
+module.exports={duel};
+if(require.main===module){const c=+process.argv[2],n=+process.argv[3]||4,o={tries:+process.argv[4]||70,every:+process.argv[5]||5,late:+process.argv[6]||0};const l=[];for(let i=1;i<=n;i++){const z=duel(c,{seed:i*7,...o});l.push(z.won?'won '+(z.t/60|0)+'s':z.dead?'fell after '+(z.t/60|0)+'s with '+z.hits+' hits':'too long, '+z.hits+' hits')}console.log('guardian',c+1,l.join(' | '))}
