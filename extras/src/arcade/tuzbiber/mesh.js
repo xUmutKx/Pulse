@@ -37,8 +37,8 @@ function buildMeshes(){
   // ---- the two cooks: a salt and a pepper shaker. Front is +z.
   const body=(glaze,band,leaf,dot)=>F(m=>{m.L((u,h)=>h>.5&&h<.58||h>1.0&&h<1.06?band:h<.1?band:glaze,[[.3,.12],[.5,.14],[.6,.3],[.63,.5],[.62,.58],[.57,.86],[.5,1.0],[.48,1.06],[.43,1.3],[.4,1.42]],{k:GLOSS,n:28});for(let i=0;i<9;i++){const a=i/9*TAU+.35;if(Math.cos(a)>.72)continue;m.push().ry(a).move(0,.78,.585).rx(-.17);m.ink(leaf,GLOSS).ball(.07,.15,.025,8,6);m.ink(dot,GLOSS).move(0,.02,.015).ball(.032,.07,.022,6,5);m.pop();m.push().ry(a+.35).move(0,.32,.6);m.ink(dot,GLOSS).ball(.045,.045,.03,7,5).pop()}});
   MX.salt=body(0xfbf8f0,COB,COB2,TOM);MX.pepper=body(0x45343c,BRASS,0xc8553a,MUST);
-  const cap=(c,hi,pat)=>F(m=>{m.L((u,h)=>h<.1?hi:c,[[.42,0],[.47,.02],[.47,.1],[.43,.12],[.42,.26],[.33,.42],[.17,.52],[.01,.55]],{k:METAL,n:24});for(const[x,z]of pat){const y=.55-(x*x+z*z)*1.35;m.B(0x1c1c22,x,y,z,.042,.02,.042,PLAIN,7,4)}});
-  MX.capS=cap(0xdde3e8,COB2,[[0,0],[.16,0],[-.16,0],[0,.16],[0,-.16],[.13,.13],[-.13,-.13]]);MX.capP=cap(BRASS,0x8a3b22,[[0,0],[.15,.09],[-.15,.09],[0,-.17]]);
+  const cap=(c,hi,pat)=>F(m=>{m.L((u,h)=>h<.1?hi:c,[[.42,0],[.47,.02],[.47,.1],[.43,.12],[.42,.26],[.33,.42],[.17,.52],[.01,.55]],{k:GLOSS,n:24});for(const[x,z]of pat){const y=.55-(x*x+z*z)*1.35;m.B(0x1c1c22,x,y,z,.042,.02,.042,PLAIN,7,4)}});
+  MX.capS=cap(0xc9d2da,COB2,[[0,0],[.16,0],[-.16,0],[0,.16],[0,-.16],[.13,.13],[-.13,-.13]]);MX.capP=cap(BRASS,0x8a3b22,[[0,0],[.15,.09],[-.15,.09],[0,-.17]]);
   MX.face=F(m=>{for(const s of[-1,1]){m.B(0xffffff,s*.19,1.2,.4,.125,.155,.07,GLOSS,12,8);m.B(0x1a1420,s*.175,1.19,.455,.062,.09,.035,GLOSS,9,7);m.B(0xffffff,s*.175+.025,1.225,.487,.02,.024,.012,GLOW,5,4);m.B(0xf08a72,s*.33,1.05,.4,.085,.05,.03,PLAIN,8,5)}});
   MX.lids=F(m=>{for(const s of[-1,1])m.B(0xffffff,s*.19,1.2,.41,.135,.165,.078,PLAIN,12,8)});
   MX.mous=F(m=>{for(const s of[-1,1])m.push().ink(0xf3ead6).move(s*.13,1.02,.49).rz(s*.35).ball(.15,.06,.06,10,6).pop()});
