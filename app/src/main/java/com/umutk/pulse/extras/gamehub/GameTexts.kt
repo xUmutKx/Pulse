@@ -5,6 +5,9 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+ridgerun|Race one rival down a grass ridge between sea cliffs.|Deniz yarlarının arasındaki çimenli sırttan bir rakiple aşağı yarış.
+dustwake|First-person freeride down a desert mesa: three lines, tricks, replays.|Çöl dağından aşağı, kendi gözünden serbest iniş: üç yol, hareketler, tekrar.
+cotacero|First-person city downhill through the stairs, roofs and alleys of Valparaíso.|Valparaíso’nun merdivenlerinden, çatılarından, dar sokaklarından şehir inişi.
 batak|The Turkish card game of tricks round a 3D table. Bid for the round, name the trump and take what you promised.|3B masada klasik batak: ihaleye gir, kozu söyle, dediğin kadar el al.
 bughunt|A 3D shooter in an old greenhouse farm. The grow lamps made more than the crops big.|Eski bir sera çiftliğinde 3B nişancı oyunu. Lambalar yalnız ekini büyütmemiş.
 dama|Turkish draughts on a carved 3D board, with a diagonal game too.|Oyma 3B tahtada Türk daması; çapraz kurallı oyun da var.
