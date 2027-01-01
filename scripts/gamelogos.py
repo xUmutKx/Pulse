@@ -206,7 +206,10 @@ def L_bilardo(tr):
 def L_minigolf(tr):
     f = R(-5, -150, 10, 176, 4, '#fffaf0', '#0c2a12', 8) + P('M6 -148L104 -112L6 -76Z', '#ff4a3a', '#0c2a12', 8) + f'<ellipse cx="0" cy="28" rx="44" ry="11" fill="#0c2a12"/>'
     return svg([(at(150, -30, f) + C(-150, -22, 24, '#ffffff', '#0c2a12', 8) + P('M-112 -22Q-40 -60 90 -8', 'none', '#ffffff90', 6), [-184, -184, 262, 12]), lay(word('Mini Golf', 'lobster', 400, 176), 0, 164, ('#ffffff', '#d8ff9a', '#5ac83a'), '#0c2a12', 15, 13, '#1c6a2c', shine=.25)])
-G = dict(bilardo=L_bilardo, minigolf=L_minigolf, satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey=L_plain_okey, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
+def L_pasyans(tr):
+    fan = at(-96, 10, card(DIA, '#d02a3a', -22), .9) + at(-32, -6, card(SPADE, '#142a24', -7), .95) + at(32, -6, card(DIA, '#d02a3a', 7), .95) + at(96, 10, card(CLUB, '#142a24', 22), .9)
+    return svg([(fan, [-170, -110, 170, 76]), lay(word('Pasyans' if tr else 'Solitaire', 'lobster', 400, 176), 0, 176, ('#fbfff4', '#a8f0b4', '#2a9a64'), '#06200f', 15, 13, '#0e4a2c', shine=.25)])
+G = dict(pasyans=L_pasyans, bilardo=L_bilardo, minigolf=L_minigolf, satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey=L_plain_okey, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
 for g, f in G.items():
     if len(sys.argv) > 2 and g not in sys.argv[2:]: continue
     for tr in (0, 1):

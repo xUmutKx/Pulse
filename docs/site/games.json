@@ -71,6 +71,7 @@
 "ismarlama": {"g":"big","soon":1,"t":["Made to Measure","Ismarlama"],"d":["A tailor who can wear anyone's clothes, one waterside house, five ways to finish the order","Herkesin kıyafetini giyebilen bir terzi, bir yalı, siparişi bitirmenin beş yolu"],"k":"act","c":"#c02a38","d2":"#1b1e26"},
 "salon": {"g":"table","t":["Games Room","Oyun Odası"],"d":["Walk in, take a box off the shelf, sit down.","İçeri gir, raftan bir kutu al, otur."],"k":"table","c":"#2c7a4a","d2":"#0f2522"},
 "bilardo": {"g":"table","t":["Eight-Ball","8 Top Bilardo"],"d":["Your seven, then the black one. Nine-ball too.","Önce yedi topun, sonra siyah. 9 Top da var."],"k":"table","c":"#14795a","d2":"#06251c"},
+"pasyans": {"g":"table","t":["Solitaire","Pasyans"],"d":["Klondike that can be won, FreeCell and Spider.","Kazanılabilen Klondike, FreeCell ve Örümcek."],"k":"table","c":"#2a8a64","d2":"#08240f"},
 "minigolf": {"g":"table","t":["Mini Golf","Mini Golf"],"d":["Eighteen holes: between books on the floor, and in neon.","On sekiz çukur: yerde kitapların arasında ve neonda."],"k":"table","c":"#4a9a3a","d2":"#0e2a12"},
 "okey": {"g":"table","t":["Okey","Okey"],"d":["Fourteen tiles, one to throw. Alone or in pairs.","On dört taş, bir de atılacak. Tek ya da eşli."],"k":"table","c":"#8a2434","d2":"#260a10"},
 "okey101": {"g":"table","t":["101 Okey","101 Okey"],"d":["Open with 101 or with pairs. Mind the okey.","101'le ya da çiftle aç. Okeye dikkat."],"k":"table","c":"#157a53","d2":"#092524"},
