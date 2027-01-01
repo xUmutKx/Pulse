@@ -1,0 +1,6 @@
+'use strict';
+/* Pictures without a browser: the game draws into plain arrays, so node can look at any place. Used by the tests and for cover.jpg and promo/. */
+const fs=require('fs'),vm=require('vm'),path=require('path'),zlib=require('zlib'),D=path.join(__dirname,'..');
+exports.load=(files=['pix','level','art','game','draw'],lang='en',extra={})=>{const c=vm.createContext({console,navigator:{language:lang},performance,...extra});for(const f of files)vm.runInContext(fs.readFileSync(D+'/'+f+'.js','utf8'),c,{filename:f});return s=>vm.runInContext(s,c)};
+const crcT=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=crcT[(c^x)&255]^c>>>8;return~c>>>0};
+exports.png=(b,file,n=1)=>{const w=b.w*n,h=b.h*n,raw=Buffer.alloc((w*3+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=b.d[(y/n|0)*b.w+(x/n|0)],o=y*(w*3+1)+1+x*3;raw[o]=c&255;raw[o+1]=c>>8&255;raw[o+2]=c>>16&255}const ch=(t,d)=>{const l=Buffer.alloc(4),q=Buffer.concat([Buffer.from(t),d]),e=Buffer.alloc(4);l.writeUInt32BE(d.length);e.writeUInt32BE(crc(q));return Buffer.concat([l,q,e])},H=Buffer.alloc(13);H.writeUInt32BE(w);H.writeUInt32BE(h,4);H[8]=8;H[9]=2;fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',H),ch('IDAT',zlib.deflateSync(raw)),ch('IEND',Buffer.alloc(0))]))};
