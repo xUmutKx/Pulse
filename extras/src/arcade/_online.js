@@ -10,7 +10,7 @@ const Online=(()=>{
   /** size: how many may sit there. hidden: the lists nobody but their owner sees, for the one in chair 0. all: every place where a card lies. turn: what Link.turned leaves out.
       apply: a move on a copy, thrown out when it is not allowed. bot: a move for someone who is away. calm: whether the game may be handed over just now. core: what must be the same on both sides. */
   const GAMES={
-    batak:{size:seats(4),hide:1,filler:(X,c)=>c[0],hidden:S=>S.phase==='end'?[]:S.hands.slice(1),all:(S,f)=>{each([...S.hands,...S.took,S.gone],f);for(const x of S.trick)f(x,1)},turn(S,k){S.trick=S.trick.map(([j,c])=>[(j+4-k)%4,c])},
+    batak:{size:seats(4),skip:[3],hide:1,filler:(X,c)=>c[0],hidden:S=>S.phase==='end'?[]:S.hands.slice(1),all:(S,f)=>{each([...S.hands,...S.took,S.gone],f);for(const x of S.trick)f(x,1)},turn(S,k){S.trick=S.trick.map(([j,c])=>[(j+4-k)%4,c])},
       apply(S,j,v){if(!Number.isInteger(v))throw Error('kind');S.phase==='bid'?Rules.bid(S,j,v):S.phase==='trump'?Rules.name(S,j,v):Rules.play(S,j,v)},
       bot(j){const v=Rules.view(S,j);return S.phase==='bid'?Rules.thinkBid(v):S.phase==='trump'?Rules.thinkTrump(v):Rules.think(v)}},
     okey101:{size:seats(4),hide:1,act:1,hidden:S=>S.phase==='end'?[]:[...S.hands.slice(1),S.stock],all:(S,f)=>{each([...S.hands,S.stock,...S.piles,...S.melds.map(m=>m.tiles)],f)},turn(S,k){for(const m of S.melds)if(m.by>=0)m.by=(m.by+4-k)%4},
