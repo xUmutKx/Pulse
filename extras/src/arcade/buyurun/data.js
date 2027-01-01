@@ -68,10 +68,12 @@ const cureOf=i=>Object.keys(ROOMS).find(k=>ROOMS[k].cures===i);
 const ROLES={doc:{n:t('Doctor','Doktor'),d:t('Look-at-You, Listening and Weather rooms','Bakalım, Dinleme ve Hava odaları'),pay:210,col:0xf4f0e6,hat:'band'},
   help:{n:t('Helper','Yardımcı'),d:t('The desk and the hands-on cures','Karşılama ve el işi tedaviler'),pay:130,col:0x3f9a8e,hat:'cap'},
   care:{n:t('Caretaker','Hademe'),d:t('Sweeps, and looks after the plants','Süpürür, saksılara bakar'),pay:90,col:0x54698f,hat:'flat'}};
+ROLES.insp={n:t('Inspector','Müfettiş'),pay:0,col:0x4f4a58,hat:'bowler',odd:1};
 const TRAITS=[['fast',t('Quick hands','Eli çabuk')],['slow',t('Takes their time','Ağırkanlı')],['kind',t('Good company','Güler yüzlü')],['tire',t('Lives on tea','Çaysız duramaz')],['tough',t('Never tires','Yorulmak bilmez')],['neat',t('Hums while working','Mırıldanarak çalışır')]];
 const NAMES=TR?['Nuriye','Cemal','Feride','Tahsin','Şükran','Rıfat','Müjgan','Sabri','Neriman','Kâzım','Belgin','Orhan','Hacer','Yavuz','Perihan','Nazmi','Türkan','İlhami','Sevim','Bedri','Aysel','Fikret','Gülten','Hulusi']
   :['Winnie','Albert','Mabel','Otis','Dora','Hugo','Petra','Cecil','Olive','Barney','Ines','Walter','Greta','Felix','Agnes','Rufus','Nora','Edgar','Pearl','Stanley','Hilda','Morris','Ivy','Gus'];
 const LAST=TR?['Çivi','Tahta','Makas','Tutkal','Kibrit','Cetvel','Mukavva','Talaş','Zımba','Kurdele','Düğme','Makara']:['Dowel','Plank','Glue','Matchwood','Ruler','Cardwell','Shaving','Staple','Ribbon','Button','Bobbin','Notch'];
+const AIMS_X={};/* goals that life.js brings */
 const PRIZE=[2500,6000,12000];
 const AIMN={cured:t('people cured','kişi iyileşti'),rep:t('good name','itibar'),kinds:t('kinds of room','çeşit oda'),money:t('in the till','kasada'),look:t('beauty','güzellik')};
 /* The five kinds of house. Only the first can be played so far. */

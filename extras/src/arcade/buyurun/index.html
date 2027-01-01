@@ -23,6 +23,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;min-width:46px;padding:4px 13px;font-weight:700;background:var(--grain),var(--card);border-radius:4px;box-shadow:inset 0 -3px 0 #c9b68f,0 2px 5px #0006;transition:transform .08s}
 .btn:active{transform:translateY(2px)}.btn.go{background:var(--grain),var(--red);color:#fff;box-shadow:inset 0 -3px 0 #7e2117,0 2px 5px #0006}.btn.tl{background:var(--grain),var(--teal);color:#fff;box-shadow:inset 0 -3px 0 #134a42,0 2px 5px #0006}.btn.on{background:var(--grain),var(--mus)}.btn:disabled{opacity:.5}
 #ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#ui>*{pointer-events:auto}
+#task .two{display:grid;gap:5px}#task .two .btn{min-height:40px;font-size:13px;line-height:1.15;max-width:150px}.led{display:flex;gap:5px;align-items:flex-end;height:68px;margin:8px 0;border-bottom:2px solid #0003}.led i{flex:1;max-width:34px;background:var(--teal)}.led i.r{background:var(--red)}.pz{display:flex;gap:9px;align-items:center;opacity:.45}.pz b{flex:1}.pz.y{opacity:1}.pz.y svg{color:#c8860f}.pz.y path{fill:currentColor}.tape.bad{background:#1d1a24;color:#ffd75a}
 /* a steel rule on top */
 #top{position:relative;display:flex;align-items:center;gap:4px;min-height:48px;padding:3px 8px 9px;background:repeating-linear-gradient(90deg,#3b3f42 0 1px,#0000 1px 8px) 0 100%/100% 6px no-repeat,repeating-linear-gradient(90deg,#3b3f42 0 1px,#0000 1px 40px) 0 100%/100% 10px no-repeat,linear-gradient(#e6eaeb,#b9c0c3 45%,#d4d9db);box-shadow:0 3px 9px #0007;font-weight:700}
 #top>span{white-space:nowrap;display:flex;align-items:center;gap:5px;padding:0 6px;font-variant-numeric:tabular-nums}#top .sp{flex:1}#top svg{width:19px;height:19px}#top button{width:44px;height:38px;display:grid;place-items:center}#dayb{width:38px;height:6px;border-radius:3px;background:#0003;overflow:hidden}#dayb i{display:block;height:100%;background:var(--red)}
@@ -49,6 +50,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #title .haz{margin-top:13px;transform:rotate(1deg)}#title .foot{pointer-events:auto;padding:12px 14px;width:min(520px,100%)}#title .foot p{font-size:14px;margin-bottom:9px}#title .foot .row{justify-content:center;margin-top:0}
 @media (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:38px}#title .haz{margin-top:7px}#title .foot p{display:none}#title .foot{padding:8px}#sheet{max-height:72vh}.th small{display:none}.th i{width:66px;height:66px;background-size:660px auto}#title.map{padding:54px 10px 8px}#tray{padding:5px 8px 6px}#tray .btn{min-height:44px}#task{margin-top:6px;padding:5px 8px 5px 12px}}
 @media (min-width:900px){#title h1{font-size:64px}}
+#p{pointer-events:none;image-rendering:pixelated;right:auto;bottom:auto;background:#143f35}#p[hidden]{display:none}
+body.px .card,body.px .pap,body.px .btn,body.px .tape,body.px .haz,body.px #sheet,body.px #tray,body.px #title h1,body.px .bar,body.px .plan{border-radius:0;text-shadow:none}body.px #task,body.px #title h1,body.px #title .haz{transform:none}
+body.px .card{background:#c4935c;box-shadow:inset 3px 3px 0 #efd3a4,inset -3px -3px 0 #7d4f3c,0 0 0 3px #1d1a24}body.px .pap{background:#f3eee2;box-shadow:inset -2px -2px 0 #bfb9b8,0 0 0 2px #1d1a24}body.px .btn{background:#f3eee2;box-shadow:inset 2px 2px 0 #fffaf0,inset -3px -3px 0 #bfb9b8,0 0 0 2px #1d1a24}body.px .btn.go{background:#c23f33;box-shadow:inset 2px 2px 0 #e2674a,inset -3px -3px 0 #8e2b34,0 0 0 2px #1d1a24}body.px .btn.tl{background:#24776b;box-shadow:inset 2px 2px 0 #3fa08c,inset -3px -3px 0 #1c4452,0 0 0 2px #1d1a24}body.px .btn.on{background:#f0a636}
+body.px .tape{box-shadow:0 0 0 2px #1d1a24}body.px #title h1{box-shadow:inset 4px 4px 0 #e2674a,inset -5px -5px 0 #8e2b34,0 0 0 4px #1d1a24}body.px #top{background:#bfb9b8;box-shadow:inset 0 3px 0 #dcd5ca,inset 0 -3px 0 #726c76,0 3px 0 #1d1a24}body.px .th i canvas{width:88px;height:88px;image-rendering:pixelated;position:static;display:block}body.px #task::before{display:none}
+@media (max-height:520px){body.px .th i canvas{width:66px;height:66px}}
 </style>
 </head>
 <body>
@@ -60,10 +66,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script src="../_g3.js"></script>
 <script src="../_plus.js"></script>
 <script src="data.js"></script>
+<script src="px.js"></script>
 <script src="models.js"></script>
 <script src="models2.js"></script>
 <script src="thumbs.js"></script>
 <script src="sim.js"></script>
+<script src="life.js"></script>
+<script src="tune.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

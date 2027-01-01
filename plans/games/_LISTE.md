@@ -6,7 +6,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 |---|---|---|---|---|---|
 | `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 2’si: Deniz Feneri ve Liman, beşer oda; iki kişi çevrimiçi | 3. yer Yeraltı (yarım hâli yuzyil-wip/, "points" odası takılıyor), sonra kalan 7 yer |
 | `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | İstanbul, sonsuz oyun; basit başlangıç, hafta hafta açılan harita, ödüller, trafik ışığı; 7 ulaşım türü, her aracın kendi görünümü | araç sesleri, daha uzun müzik, kapanışta şehrin büyümesi; vapur, tramvay, teleferik; yeni şehirler |
-| `buyurun` | Do Come In / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | yalnız hastane: 8 oda, 4 dert, 3 yıldız | hastanenin tamamı, sonra kampüs, müze, gemi, otel |
+| `buyurun` | Do Come In / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | 5 bölgede 5 hastane, 18 oda, 11 dert; seçilebilen gerçek piksel görünüm; olaylar, zam istekleri, tamir, müfettiş, ödül, borç, kedi, müzik | kampüs, sonra müze, gemi, otel |
 | `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 1 alan, 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
 | `heybe` | Saddlebag / Heybe | Brotato + çanta düzeni | heybe-plan.md | 1 çerçi, 11 silah, 6 tılsım, 8 dalga, Ana Güve | 10 çerçi, 45+ silah, 5 kilim, kilim başına 2 boss |
 | `kabukada` | Shellwreck / Kabuk Adası | The Survivalists | kabukada-plan.md | 1 ada, 3 yengeç, işi göstererek öğretme, 5 yapı | tezgâh ve mutfak, sal ile ikinci ada, ilk mağara |
