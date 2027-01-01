@@ -1,6 +1,22 @@
 {
 "games": {
 "aksamcani": {
+"a": {
+"c": "#a83444",
+"d": [
+"Ride out, build, and ring the bell before the Hush comes. Nine lands, from a campfire to a city of light.",
+"Sür, kur ve suskunlar gelmeden çanı çal. Ocakbaşından ışık şehrine dokuz ülke."
+],
+"d2": "#1c1430",
+"g": "big",
+"k": "strat",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"Evenbell",
+"Akşam Çanı"
+]
+},
 "f": {
 "audio.js": "206c75c4b7fd993339491cd5a86be17cf72651cc83b389addef2f599eace8d60",
 "bell.woff2": "f5d9a1e6f42d02444931bc429f10db9a40a0c1924f41f4b80716ab62a6f6b6c1",
@@ -33,6 +49,21 @@
 "size": 1405336
 },
 "aktarma": {
+"a": {
+"c": "#d8433a",
+"d": [
+"Streets for the cars, lines for the metro, one town on paper.",
+"Arabalara sokak, metroya hat, kâğıt üstünde tek şehir."
+],
+"d2": "#14323a",
+"g": "big",
+"k": "strat",
+"soon": 1,
+"t": [
+"Interchange",
+"Aktarma"
+]
+},
 "f": {
 "cities.js": "afa76089bdbe8ed5982807153a6d28f9fe01c0a0a3658ea6be3f970a4840757c",
 "cover.jpg": "5b3fc22f5a83a94714dba1af88b9864064162c75523b2b7cd280983b49ec0c5b",
@@ -53,6 +84,22 @@
 "size": 797788
 },
 "avuc": {
+"a": {
+"c": "#f0b23e",
+"d": [
+"Make a world in your palm, let twenty-four peoples build realms and go to war, then walk it as any one of them",
+"Avucunda bir dünya kur, yirmi dört halk ülke kursun, savaşsın; sonra içinden birinin arkasına geçip yürü"
+],
+"d2": "#120c26",
+"g": "big",
+"k": "strat",
+"p": "50% 45%",
+"soon": 1,
+"t": [
+"Handful of World",
+"Bir Avuç Dünya"
+]
+},
 "f": {
 "acts.js": "b5217a43ab78cf99f85e03a9c0797314628c879e8a57d6b66c07bf059f70e224",
 "art.js": "dd8b099cc89fc7f014ec5fcde7b15ea03b9577d1115a78b2d112e55e422c76b5",
@@ -105,13 +152,13 @@
 "cover.jpg": "2e83bb880c1e61554a772f8f4818e58d069039b218579acecd73fb4a2206ba35",
 "guide.js": "73776cec2c0deaf1b118ba3e75d3e373fe2cda9cf8962d762a5eafe9761244e0",
 "icons.webp": "50e6a67b996138a691e82d32393ca569c3edaac7ab9e8857433a582990c7d1d8",
-"index.html": "288792c710acd5923c55243b2666bff5f9e916e8bd0909d30ab5d920cf6c4908",
+"index.html": "27215f46a7d3ba65ece946aaf09a60122872d8c761a6e5fe6990b57beb9d63e9",
 "logo.svg": "c8dedadced1fc8511db20311a0f56fc93e5d0f467dea1dacaefbb58d7d01c3b5"
 },
 "k": "table",
 "n": "Batak",
-"sha": "483f1ed079658d16ee3a0adea202000c1c11805cb7264422c282cddc8ef6e700",
-"size": 226722
+"sha": "3a739b7fd2bab906d2bf813532795cf484b068aabec99c117550f1413486aa0d",
+"size": 235869
 },
 "bughunt": {
 "a": {
@@ -139,6 +186,22 @@
 "size": 88547
 },
 "buyurun": {
+"a": {
+"c": "#e2553f",
+"d": [
+"Run a cardboard hospital where every saying is a real complaint.",
+"Mukavva bir hastane işlet; burada her deyim gerçek bir dert."
+],
+"d2": "#0d2f27",
+"g": "big",
+"k": "strat",
+"p": "50% 45%",
+"soon": 1,
+"t": [
+"Do Come In",
+"Buyurun"
+]
+},
 "f": {
 "cover.jpg": "d30a6476c6c3a5b1236bf460ced7b71867357e7269288d7ebcd324d29b274360",
 "data.js": "65e23e2434665ad60c4e675a80da708f67b9f13886355162d86719207267e302",
@@ -205,15 +268,16 @@
 },
 "f": {
 "cover.jpg": "eff36cb3a1433df24a724ab8840a0a2780d79b9c4f12056857992099346cee23",
+"flat.js": "5aea2850be812d3de87cdd51ba128a4ce0f2bb39aff2e67881402e3c577df531",
 "guide.js": "7f50ee1d015080902b0f705534a8540d8188faa5df1f0d84b5cbda06078add26",
 "icons.webp": "d390e466319a335945321950dc1f9653a2fd0d73565271c9964a2a5e9dbc3ad1",
-"index.html": "56aded4fa07ba351621ae6b87c8bac15b8409e8e57bf9759bfcfd6079160b4b5",
+"index.html": "f25de57e78fca1bbe96806b2665977be50a9fdce1a63836a1ea29b3e45373ef7",
 "logo.svg": "0e4020294b8809208f19fefd85101c199e762e333a178915c5f7478ce3fa90e1"
 },
 "k": "table",
 "n": "Dama",
-"sha": "2dadf72f5fe7520779a1171ed5d96e3e7e45ac69fa7985d6c4692a8a56567983",
-"size": 222195
+"sha": "29d28d45a898949578470070e7787917c655903117aaf8af67ebf76954b53ac3",
+"size": 232259
 },
 "deeplantern": {
 "a": {
@@ -242,6 +306,22 @@
 "size": 119823
 },
 "dikentepe": {
+"a": {
+"c": "#f2b529",
+"d": [
+"Hedgehogs, jam and a copter against the runaway balloons of the fair.",
+"Kaçan panayır balonlarına karşı kirpiler, reçel ve bir kopter."
+],
+"d2": "#26160b",
+"g": "big",
+"k": "strat",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"Quill Hill",
+"Dikentepe"
+]
+},
 "f": {
 "clay.js": "6cde34487c15a55dbb6d37992e955f0fdfbacd1f336da9f1495538b1fa056679",
 "cover.jpg": "35804d8b981886b4dfdf478f0a5d47e64f4d0b03a8dbe330f6bead81966ca32b",
@@ -263,6 +343,29 @@
 "n": "Quill Hill",
 "sha": "7f94b3fa0d8cd6f4e5a47fea20af8b81c2e69874348a1d088fdfb578c96b4880",
 "size": 909537
+},
+"dizgi": {
+"f": {
+"art.js": "c024309002acc7d23caef866f465409d48c7a3214f9c22fd3129986da4bb6b19",
+"cover.jpg": "d81cd4cf4eb9a561fd258b18a9545ff0023da2216e7eaff1c2d5967c8b7eae6f",
+"game.js": "27ee41d04754bc2855646ae2a5818d551c7d0d6ea2d3c947a3331561b981e797",
+"index.html": "7657326292fae8717891c07386d49eaa69779bb84af37c93b095fec52ad29d11",
+"levels.js": "f936ab2a17fe2642acd60a84b749ad84419b8f2643ca9bbc84df8caa54de3b19",
+"promo/1.jpg": "7137416e9553519ad53a24057b169b1b0f504ef48bdeda86b98de5b0a2b01fe2",
+"promo/2.jpg": "e1450591cf49bbb3978bc95a169dc4878088fdad5bf0022d1e81ce145062c7eb",
+"promo/3.jpg": "fd6962377c415b9b3ae145843019dfdddcbfbe8797f27d77f128ed84c0b251a6",
+"promo/4.jpg": "4a111dee44b61c00d77e5755384c4dea56a3b38f26c77f52147f6c18582e7475",
+"promo/5.jpg": "b3527b1b64c45aef576d4f3f9d3316fb040bef311b27612d7925b17815bcb990",
+"rules.js": "483fa660d1917b358187bb6868eceea4c697a5e4fb1d10755e0f64dc8d3c1775",
+"sound.js": "c1cfed7074974778a1c6f7efa686dd68581f773beb5026b037f9e2c8722aa581",
+"style.css": "3a4edc4dc32bd93bfb7ed9b383b5f141b43f4335c915a533409fef8eee8460f5",
+"view.js": "f4d4af0c238f785a09abf94b6ef025475a71eabe0927c80e4f01294dbb1e2b72",
+"words.js": "7da881e4561bbf318a6fb9fa6b4fd7a0ed49f2556caeafadb7f92d078af34c68"
+},
+"k": "arcade",
+"n": "Misprint",
+"sha": "1ec5a9508d1c7aa312e3b14e289a522edc688cb67fa183c8062595ff0bdcdd86",
+"size": 498019
 },
 "dosyalar": {
 "a": {
@@ -513,16 +616,17 @@
 },
 "f": {
 "cover.jpg": "15b5414a3cf2ae7290e1c876ca479f0bb6b87194fc7ae6fd9e9d97b11f368d37",
+"flat.js": "3276fae192cb2f56b128918b7dd3b2abc6f5b5b243c9a3875e045e7e246f5cff",
 "guide.js": "75f9bced24d2ee36ee7c626c4d1779b67995c04c20582a9b109633f6cb6588ab",
 "icons.webp": "bd1a422d983962b51ef5c7bb6bf87d81e976aac54bc60e78f587f0e124eddd24",
-"index.html": "054d1ab0cc520ef066e771ee11d42768a23f0798f0e45d5289ed49c1047eca69",
+"index.html": "ef8f485d9b62f215ff057ef0d2200ffd959186431c73473b6c5c3b7cb04f5735",
 "logo.svg": "607dc82017845fc487f53f2ce7ad47c668c6d8ca1173ba41f07cf9465e7cd5b3",
 "logo.tr.svg": "34aa8a2c6fd3eb8420ab5f0ba174b9e7a0a93e67c52aa797cce8d66ee93f855f"
 },
 "k": "table",
 "n": "Son Fişek",
-"sha": "fae711a33e564749b8ea4cefd04dc29b858880f563bf52a1b95202d0567cbdd3",
-"size": 226751
+"sha": "11439439a949bf84296e9f3a4ba5d4d2debb9b8b2d5c2c3ca6f747d22472897a",
+"size": 240735
 },
 "gecit": {
 "a": {
@@ -588,6 +692,22 @@
 "size": 60051
 },
 "heybe": {
+"a": {
+"c": "#c8402f",
+"d": [
+"A felt pedlar, waves of moths, and a bag where the layout is the weapon.",
+"Keçeden bir çerçi, dalga dalga güve ve yerleşimi silah olan bir heybe."
+],
+"d2": "#2b2350",
+"g": "big",
+"k": "act",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"Saddlebag",
+"Heybe"
+]
+},
 "f": {
 "art.js": "0c5df1d238271f3091a1702f41c9b56ec152eeb59deff7b27eabceda95214e4f",
 "bag.js": "e0580d3f1bcbb9f8451102224da0e9756d218ee906f5ffa09648cffca425c23c",
@@ -662,16 +782,17 @@
 },
 "f": {
 "cover.jpg": "7d56bfac38d8446c625a3ac66f8842950c2f89e3b2fb33e7b5e41ba837a5dd28",
+"flat.js": "ea16e30be351c7ce69a008ef66d0319e9f36107dabdffa1c0bcd35f0d9bf6487",
 "guide.js": "2c204dbb0ce07f7702a324bd5b2ad7311f447ed4d19bf7542d344a468ca0c69c",
 "icons.webp": "0c6e7df5992943f219da3f9e0c8fcd23cf3e1af289034254e2bc22ee3c06b3bb",
-"index.html": "38560f548686b14c0374b7503318b51d4ba52f461134003422f81269e00b2116",
+"index.html": "f92454e25f56a9d314544b9155174911dc876de92d34c00ab5ef9af19bbc792d",
 "logo.svg": "6745f24593de16ed9138b677915b2231535716500b616e7aa45a0ecbada9e2db",
 "logo.tr.svg": "a34b58539618a692f9eaa90b7b583e8ccf3abdb2e2c2a2810bfdfeb8a2241f44"
 },
 "k": "table",
 "n": "Air Hockey",
-"sha": "095bb1869627f52bc27bcd9fc0d22c6c3e162c2a1a43a20936fef871591437ef",
-"size": 221638
+"sha": "8dce0d45edf063e8d8ab124a75f020370ccc2f5d1448af6bd4848cebd3b9a0b5",
+"size": 232084
 },
 "hollowkeep": {
 "a": {
@@ -833,6 +954,22 @@
 "size": 337480
 },
 "kabukada": {
+"a": {
+"c": "#d1452e",
+"d": [
+"Wash up on an island and teach the crabs to run it with you.",
+"Bir adaya vur, yengeçlere iş öğret, adayı birlikte kur."
+],
+"d2": "#131a30",
+"g": "big",
+"k": "rpg",
+"p": "62% 62%",
+"soon": 1,
+"t": [
+"Shellwreck",
+"Kabuk Adası"
+]
+},
 "f": {
 "OFL.txt": "336b82e5b8e27ed39c624453cb6a50968d5a562837dbf44b719a00d1d9b2c209",
 "alegreya-latin-400.woff2": "9ec10a39d64638bd864f0b07d8fee587365b4ec641d72474da2a01b45f68cc18",
@@ -873,13 +1010,13 @@
 "cover.jpg": "8565e55e504c9ccaf565ea6504c4ee08f1577671c9b335000f74c3087d41a083",
 "guide.js": "43052f92cf64ee7617a7311331b4bc2574a429e37a7084983b1c810ce79e95c7",
 "icons.webp": "fd72eb654d1c84ba25023a00f90318af64548cef2751c5453d36c0d50bf3078b",
-"index.html": "2dd5c5302e87c016a09540215cb60f20f712a414dfb1db368c3271adaae59c3b",
+"index.html": "bfbc81f26a6f8fb86213a388d7a24cca5c425e1478b635bed4f666b62aad2d5d",
 "logo.svg": "032b9348fcee5d5c1c627afb230f87ae6d7c33207ab5f2cabde3530807684cfd"
 },
 "k": "table",
 "n": "Kandil",
-"sha": "6d31618f23101eac194ca75a5a790f5270d6cff4aa46e057da7d3efbe93a98c6",
-"size": 229428
+"sha": "1ce173923803e975e4c1617b079965d694fb7e55a140b10a5043c57ffe5e4f05",
+"size": 229829
 },
 "karakoc": {
 "a": {
@@ -1007,6 +1144,22 @@
 "size": 831564
 },
 "kirkyama": {
+"a": {
+"c": "#d8402f",
+"d": [
+"Two armies of wobbly rag dolls fight on a quilt until the stuffing flies.",
+"Sallanan bez bebeklerden iki ordu, yorganın üstünde pamukları uçuşana dek savaşır."
+],
+"d2": "#2a1420",
+"g": "big",
+"k": "strat",
+"p": "50% 55%",
+"soon": 1,
+"t": [
+"Patchwork War",
+"Kırkyama Savaşı"
+]
+},
 "f": {
 "art/OFL.txt": "c98642ce049ee94f1868c47db44dbdc69e1800e2cf3edb539f030ac4abc22ceb",
 "art/bolster.webp": "0d24f4ee36dbe5ccb49965f7330a17fb25d938686d9b095d25793f1d1580cc7b",
@@ -1087,6 +1240,21 @@
 "size": 235746
 },
 "komurkemik": {
+"a": {
+"c": "#f08a3c",
+"d": [
+"Dig below while your men hold the camp above. 64 elements, 13 lands, 50 nights.",
+"Sen aşağıda kaz, adamların yukarıda kampı tutsun. 64 element, 13 bölge, 50 gece."
+],
+"d2": "#140e1a",
+"g": "big",
+"k": "act",
+"soon": 1,
+"t": [
+"Coal & Bone",
+"Kömür ve Kemik"
+]
+},
 "f": {
 "art.js": "456540925062f927827d3a45efce78a10669ecfd929ed4c213e65f333d94cc82",
 "battle.js": "074a37a85ed225d8b86b1013fdddf5fa3c3b5ea257315a66a680f581de280696",
@@ -1239,16 +1407,32 @@
 "cover.jpg": "7a1551497cc32261704ec8b90f3e3436c0effa62f6e6dae012e26b89ca883b24",
 "guide.js": "a964171ed8507170c4599a28b13c2213c8460ba94f4c2e3050e69bd81302263f",
 "icons.webp": "197d37c2ef9c7d64eccc8cc6c5b6cf88228e372e2dce9ebd0d4422787932760f",
-"index.html": "dc528c81096aac1a000eb20c07d66e19788e9680bb96234a0e1d46243e9f5a96",
+"index.html": "76d663bc6404ed367a2b46a11b9b03425596bbf138d6d195653430c709b69b57",
 "logo.svg": "015d0e79515d5489388d92fe10f74cae3de42fbc6e03ba7bb96111146bb365e5",
 "logo.tr.svg": "104a08ac68636eec1808230d942a48d959d6745f9c9eb4666b4a8ae2cfb9eaf2"
 },
 "k": "table",
 "n": "Willow Frogs",
-"sha": "c8a9c471b0568131f26cc721b3c5efdd3545f0f225a4585597b42ecba780809c",
-"size": 243765
+"sha": "a9046dcf1491032c409c8c3eee96c9cffcf7133a3074fed3c43d346c11bf775b",
+"size": 244162
 },
 "kutualay": {
+"a": {
+"c": "#d8342a",
+"d": [
+"Left card or right card? The whole tin column goes with you.",
+"Sol kart mı, sağ kart mı? Bütün teneke alay peşinden gelir."
+],
+"d2": "#0c1122",
+"g": "big",
+"k": "act",
+"p": "45% 40%",
+"soon": 1,
+"t": [
+"Shoebox Brigade",
+"Kutu Alayı"
+]
+},
 "f": {
 "cover-tr.jpg": "3f4ef84af7450910a0affd54f1cdd44a6e7bf95ead69548a8a75e31654a32582",
 "cover.jpg": "3338bbcb2b21517a41c1f7a519ca684bd2dc84fe989ac1646e0673839d2c88a8",
@@ -1285,16 +1469,17 @@
 },
 "f": {
 "cover.jpg": "dd9fe2ed7ea6ca625a5bd235f9c3b22ab6ccb0e17f8241ca5f08a410ad0a81da",
+"flat.js": "a3d3b5c4543bb3c45ba2c2b4b4daf2dfb4a31bc51a53a06dd0f6d179f8a35753",
 "guide.js": "f62d3fa4bbb10c19c6bb120e8d2b49758af0ed9023ccb41aa18770496abed5eb",
 "icons.webp": "fe5446f7e92c4d1720ffc8016afea6949dd47af3c12ebcb5e2fa0dde9359c352",
-"index.html": "a125474f776ff497c0b9b3c32eda65fa950759c3bead87dab2cc2a431bd1febc",
+"index.html": "819c59ff413aab3031bb180056af229cfd65e959f7397b247eaa385815a42a87",
 "logo.svg": "66fd279600ec54fc18cd09bcd7de56c90d7593d32916367ee481b16320ee6c2b",
 "logo.tr.svg": "d60f3218319c762d82244ff58c6c6ccd0eacf2a5fc3d6055dd3e54715d8aa6c0"
 },
 "k": "table",
 "n": "Table Football",
-"sha": "8028d293039df4c37bed7b944dd3cfb0742216187f31a294baf9931f213dbad8",
-"size": 232296
+"sha": "21b8bd62c188d5bbebf9d076a3d34e47623fe9d8b6519899194bb187d2b55c26",
+"size": 243277
 },
 "lastspoon": {
 "a": {
@@ -1313,16 +1498,17 @@
 },
 "f": {
 "cover.jpg": "b7dc52ceed088c1e842f468ee4c59cd56b856a861f11751288d7791d686779f7",
+"flat.js": "f3526b421fe385cc20f33d8f6ed8feb9e4f9cbbfc85d952c140fab5eb28de890",
 "guide.js": "f8d67f5dc529dad797ab25aaa6efdf4e3dee975c073e123940567d83a91dbe63",
 "icons.webp": "ac9e5f4062ce2e8ec6928c3ad93258346dabf8efdd7c41401d8aef9cf2e599eb",
-"index.html": "86b4805dc3491130effa07d58cc7545eee69c74be0afe8b0114d84afb8301b05",
+"index.html": "7c5158e31590d5b62ef88d8f6deac83c28aaaee1d327b020b3ba32da2bb8ac52",
 "logo.svg": "a2b8a04252bba9d8b4ca2cdaa95b108e2efc6798e047ee5986d13718628723be",
 "logo.tr.svg": "d831422a9b937adee812e99f901829650dfad260fbe87d6f23ab509bbcf14c89"
 },
 "k": "table",
 "n": "Last Spoon",
-"sha": "a97ca2632ed72e3cd0cdb07ed83e7ed6e3e00c91cca5e6627ddc006f1cd1417e",
-"size": 262959
+"sha": "b2ff1495392dde797250f36bf7d85300090700dd695a627bee7959a1b06a995a",
+"size": 272469
 },
 "leke": {
 "f": {
@@ -1479,6 +1665,20 @@
 "size": 1197633
 },
 "nightrush": {
+"a": {
+"c": "#d8ff2e",
+"d": [
+"Night street racing: nine cars, five tracks, nitro and a cockpit.",
+"Gece sokak yarışı: dokuz araba, beş pist, nitro ve kokpit."
+],
+"d2": "#0c0a1e",
+"g": "big",
+"k": "race",
+"t": [
+"NightRush",
+"NightRush"
+]
+},
 "f": {
 "LICENSE.txt": "83a4129542388945ba7c9b6b71c5bd69c23c8521807213198ea250ec3d93329d",
 "NOTICES.txt": "fa8e2610244915b5a21032a0f996ae61b0aa2c8ffef2a0264f7da8d229e2dcd6",
@@ -1700,14 +1900,15 @@
 },
 "f": {
 "cover.jpg": "31154f27efe079dcd1cc2abed329160d1968e0f24936ffdf7211db579c9c8a9d",
+"flat.js": "f97a7f812c611a734ec17d342da29508a5aedf76e16364d54ea48c3931242519",
 "icons.webp": "c488b854826cccf182d8d4343eba1d2b14cfa197a6a331f8d5d395fd7d154eb1",
-"index.html": "3646f49b772506616cf20a532885db75bb71b85691bd27c7dff469abbf6dda3f",
+"index.html": "44d4fb143e9122fca7d719de425334dd0bb5c91afce38e96f43b4e73caf32e80",
 "logo.svg": "4bc956b1020dcab5096df6e91d9b77c36cefb34470bcce5edb4f10cd98cc6595"
 },
 "k": "table",
 "n": "101 Okey",
-"sha": "35bb90f8e11aaea9a4f9df8501b970706222c8781b47a21bdcb9664807d46cc6",
-"size": 273839
+"sha": "b2f4a1cdf615e5d6a65a3036bdcb75ca6541fe9dedbe90adb55f533a6bb7a818",
+"size": 284200
 },
 "patika": {
 "a": {
@@ -1777,13 +1978,13 @@
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
 "guide.js": "ff8e30484ada0b665f0caef67153f79d0bff6ac42cd51afcc383e6673c3a4c6a",
 "icons.webp": "e043ff55b235bc11619d6fbab767df262c789037b9b87a20a09e6b5411ceb302",
-"index.html": "b1989ec72887117153084a896c2805e5267d6cc7e5b0f8430fb53ab472db6a76",
+"index.html": "65b634a1addb40c4a3ac6ff88a34ec41d619ccc036f929e171ddc8fceb26e953",
 "logo.svg": "d8b2dc4bd85fcfc556f9374f9306900bed326a038e49702ac6ebf81fca807ccd"
 },
 "k": "table",
 "n": "Pişti",
-"sha": "a38e44b2db32b468fe890ee4b55c582d2e42e1f58d2ddea1bf41c67b57913e6d",
-"size": 227311
+"sha": "a68bb94b6565b2db6bb91c6e6842a27025726d3b5d6c553553ed6b16fba26004",
+"size": 236471
 },
 "reddome": {
 "a": {
@@ -1884,7 +2085,7 @@
 "deck3.tr.jpg": "b7c38ca6ec4eb55e3a972696eba930cf79468babf942cb431f474a728eff140b",
 "deck4.jpg": "485e86f84d20526f69c2f13d7eb353f9eab357abccde22a58578e97ed2eef273",
 "deck4.tr.jpg": "f62015eeb2773e417344a690057668968df418dd7573b80126797e91ac4bb6fd",
-"index.html": "17ab71c77c0db3621ef4e291cf0bcb06b34b0a4adae9abe1c4b6c1f130e0b42f",
+"index.html": "757aa7634c1818f070a30f0ff5427396afd746eb54653a7cb1d9aec3251aa8ae",
 "inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
 "library.js": "a98f409667a7fbd2dc929aeb7c3f3e8c9b0e7c2fe466dadb7d6303e0a13e64c2",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
@@ -1896,8 +2097,8 @@
 },
 "k": "table",
 "n": "Games Room",
-"sha": "669e1201212127b284eb6f250cd9b77a53d1fe054a19df978c0b5d6b65b5c342",
-"size": 4078944
+"sha": "7d6ac733f4bd6a0ba50fee6652b00fbb37794375f0181a5aba2b025f1aa93d04",
+"size": 4079339
 },
 "satranc": {
 "a": {
@@ -1916,17 +2117,34 @@
 },
 "f": {
 "cover.jpg": "cb0843f2d75749051eb5a96b27f0eb994a41924b5084a37a4fee807718b98109",
+"flat.js": "0150e00e0f41d91c489ea3e58c931cd30004387230541fc44d99500f644c438d",
 "icons.webp": "46165056c6771ee108a97a9ae4d7fa119d0923690e292408ed426bce760d5dbd",
-"index.html": "b21fb54cc570983b3076d635a1dfa5ca81b00707a1515a35f0e92b3c0c6e0949",
+"index.html": "90940d3b47c1c2f108dbae4e6ed4a29ba912b1a519ed5c0abc7040b055783461",
 "logo.svg": "9c0600197a2aa3f7d7d839c37f74be6026cbd0cd92be162e17412c1ef354cd46",
 "logo.tr.svg": "374d410972f3f6239cc4eb29094b697d76565f8299ff8626713b3a082a38ccb1"
 },
 "k": "table",
 "n": "Chess",
-"sha": "955b43628831d035434efb13fc9c1f73b2b76f8f00f1e017f03ddea4c0c2e55b",
-"size": 267944
+"sha": "6ffb32c1e1480d612c3b33230d92ca30b0dfbed8d9b5f9cf37d26737cedc9c3f",
+"size": 282923
 },
 "sayim": {
+"a": {
+"c": "#c4472c",
+"d": [
+"A prison break planned between two counts.",
+"İki sayım arasına sığan bir hapisten kaçış."
+],
+"d2": "#141b2a",
+"g": "big",
+"k": "strat",
+"p": "50% 62%",
+"soon": 1,
+"t": [
+"Headcount",
+"Sayım"
+]
+},
 "f": {
 "art.js": "66b075b0ec033ba711ce9d1957ec10f95c221a4c6e24de0f5b4ee8a8d63e8226",
 "cover.jpg": "ceed63dfa0de01e8fa0bae4a57760b3fc22ee26a716470ae9045975cce92f84a",
@@ -2325,16 +2543,17 @@
 },
 "f": {
 "cover.jpg": "964a7eff28eea978050002a8b5a4fba10c1b49a0396f937467ddf9ee355f3cc7",
+"flat.js": "90557b26cc35dbbd5be3508029bb79d41960a2e8895efb3309524c2a64f91ea0",
 "guide.js": "6a4f96b8171b422df76a8ece74c94d8ba45e17d6cc9eadfb858b3f6739585d56",
 "icons.webp": "850d7a894ce928b1952f8062a0c03787ec0469a9280bb29a820bdfca41b2297c",
-"index.html": "64b7157c069ef28713baff804d2731c449c3c96eb85b54d9bdab2b13ddfe1cad",
+"index.html": "26a0c9d676297c3b5184520013ae96c309b07e8520fe58b25d65e75dd50a4547",
 "logo.svg": "0c88562381c912c7b702bff353c9c9206f202210acd582552e4e24ca06fa1532",
 "logo.tr.svg": "e45011525972d0dff688378a90400517caa10d7db9d2f0a7f2e67e4ff09035f1"
 },
 "k": "table",
 "n": "Tapu",
-"sha": "491638dd288d79ba33fcf0e46a3e1fcd8c4fc9b5b74d4b3c955d868f87efa7b8",
-"size": 260732
+"sha": "65293e0c3828111e70c283eed39d1af75bb8897648423b45df96d0f859c3045f",
+"size": 275367
 },
 "tavla": {
 "a": {
@@ -2353,15 +2572,16 @@
 },
 "f": {
 "cover.jpg": "d2bdc0deb3f6eb549f67dd88af7c14e9a4c8a7030b0b7a2d7e2dd1dd0be7012d",
+"flat.js": "b4bd1e792eb8dc402d8faa89b8149df2f6d4f55b21ad79dca6d3a02b26cd4e12",
 "guide.js": "244d8ddd407d09ae74f76fe8574255bccd3f6bf083d950dcf59ee1f125ace677",
 "icons.webp": "560b4cfadce5b50fc1432135acaeabded904f209e26be627768d61ca334b441a",
-"index.html": "a670d2f22f4efaebf1a4f24f6a0a3ee0acfb5687fbdb0c0e39395294ab9e5c3f",
+"index.html": "b4bbbae1a003ac8788e530b69fbb1935312710bf4f312b25ed90e0ed34bbdfd5",
 "logo.svg": "4b0e1be82813b8a9489840ae50d410f0a6d2ad45ebf1e55c90c0ca408ce3df3b"
 },
 "k": "table",
 "n": "Tavla",
-"sha": "017195ebe501115042308b299bdf9328b683edd34990342c67e16b6ddb6054fb",
-"size": 263596
+"sha": "d71834da39cbf9f48f371bb854bbb7cde95de3a592881a882165a02fdcc32845",
+"size": 272812
 },
 "tenekeay": {
 "f": {
@@ -2393,16 +2613,17 @@
 },
 "f": {
 "cover.jpg": "ff8bb7fe7b4c8e5bff69d3b589cb60a675811cd569a24d2759ac170fc278b3b8",
+"flat.js": "9a041287dedbc343d1a855bbfc4b34ae8783664116eb8b77fca011ec16f7c019",
 "guide.js": "35ce8e5d322b6c357e741f061b1201a82d038cb3a333fca38e483b5883791aa6",
 "icons.webp": "8c3355af73f398f581da642c45dda6d5e379e83f6f25994ceaa83df63dd738b2",
-"index.html": "25c357575b7b41c9a4258c4eaa3c87a7995a473fe9e8e4ecd7b75f5b953614d2",
+"index.html": "658fae02b0794055182bfef96834926f3895372ce2f5e7d14e4c0af6362fdb14",
 "logo.svg": "56a8fa6f2c5cc841e275961bd07373b68ecc508e433009fc1bd47cfcd9569fa4",
 "logo.tr.svg": "b861867172246397c356c7ecc7eb7fc8a0d0297cecae0c25426aab34f5e98852"
 },
 "k": "table",
 "n": "Steady Tray",
-"sha": "9544e74f7007b7dda306437e0b59114a8a66de3b2fd2d48a49a4fdcd7aca6dc7",
-"size": 244806
+"sha": "4eff84cec8aca78c816724390e2d3879d54516223c2a759e48f66bf2348e634f",
+"size": 255814
 },
 "tidelands": {
 "a": {
@@ -2446,15 +2667,44 @@
 },
 "f": {
 "cover.jpg": "e23163ce07ad65ecc0fa9bac838edc0714c55919af5ad06ea590f562a0bb62b2",
+"flat.js": "fb4289841f0ca4c444338f16444a79765e6ed3d5cf6a52b89182c81818b07b51",
 "guide.js": "0f69edf504c37f8f0d1f1be7ee708cb4d7e029b5d2bc32b61e0a5fc5f6eb9fb3",
 "icons.webp": "16ab715661c4e0fe1d4c3c3053dc402190b222f608d09b6beaa54d72acf643b0",
-"index.html": "ac725786a92909a9edffdb455cc203a627f5ec85d8582145a6a0cd362037e647",
+"index.html": "ac562e53fc3cda0dc3d23d6a70a45bdd7b15b5505d6559421485df6bf31ed3e1",
 "logo.svg": "89310691d3047bdc6ac9901b41ee6b108cb813c5f79fb9a2824c5e12eb9b3048"
 },
 "k": "table",
 "n": "Tombala",
-"sha": "319ca436c6db3438914cde4320ef7d5c68760d31ba51e40860d8dfcba739746c",
-"size": 219201
+"sha": "31ee4551aa69be5bc9e2cd59599bcf857239768f44844e7fc36bf87da8cd641b",
+"size": 229676
+},
+"tuzbulteni": {
+"f": {
+"art.js": "9a40b5f410e44478adfc04869e967edcf7f0c731c40c2d20189c3a71d41d4746",
+"cover.jpg": "d6e17f8e2dab0029d250cc6a1e4676d0da6e75bff61ae985a85c973ecedbe83f",
+"fonts/OFL-Alegreya.txt": "4f2fc8c973f7dad97dafb3c42bbf3ed680fc24c1bcc5db1999e49d7544a97b77",
+"fonts/OFL-LeagueGothic.txt": "44778c339892f79188c60b7471485dd5af92c59351c7f9629a00fc625c6cae5d",
+"fonts/alegreya-b-ext.woff2": "6fd103d58f1b213121116686f9579b274fa552d71788f625b49ed76a313866dd",
+"fonts/alegreya-b.woff2": "8f4b041f802ecd547cbc9c90e4f6fe5403201245d8ac58ef1a130ce5b66d0c74",
+"fonts/alegreya-ext.woff2": "e2c1352ffb1a0c5eb0f22e1b2f460f59abab78b82118de38115ac177cdd9c7ec",
+"fonts/alegreya.woff2": "d8e8dff311e228e22072b665da69be6038710c71f7aa43f7b9557da2521f6f06",
+"fonts/league-ext.woff2": "5374961036a83010735e14af103d4fe28ff1a0d2773d17a6b04ebe095a085a33",
+"fonts/league.woff2": "587f2d3b6f0fd3e5ee1a75056a9a526a1c0786e2fe4ddc8312946c4bb5394453",
+"game.js": "5674ad72715996c9f1e1eaff29e1895a7a60b764de01e8cea6830869173cfc98",
+"guide.js": "43b1e1ce9c1cd631db05628b1f66530b7a84daff182653152a0d6efb6d6392e5",
+"index.html": "5ddcb4bebe0ad1a4f159ced34d1445b1f1b70b7713c77df3f951dbb263783340",
+"promo/1.jpg": "d00069c76281e86a9895feaafe0adeec13d476d97c5329724805d8b0f732e4da",
+"promo/2.jpg": "31fa0d5563b755605c79f1a4e4df6037d077db1b89527e2e71f81fdfa0c32841",
+"promo/3.jpg": "9303674b0d84f3f473321c6706fcde77e3fde59b06850e8fbca5d96f07555a2a",
+"promo/4.jpg": "b83f8e5c031aa9be806a6a3d03bebe4a5c017b7c057b7e8579c8ef6054fc9062",
+"promo/5.jpg": "57458e2f7230d1975d24f4090179384242c1555063d899c4a666f33fdc2aceed",
+"sound.js": "1ec558e9a49eeb93250e508a9db3f9f6b2c7f40d89aca5a212dc95bb01f0cc68",
+"story.js": "92cf956f3769f0821feaa929449b69b573f6736dcb66ddfdcf5df9ea92f1fad9"
+},
+"k": "arcade",
+"n": "The Salt Bulletin",
+"sha": "a1539eb5f8d3a82c1c569c20e8ccfd864f932a5fadbc403b33e3c7560c1461e5",
+"size": 1828836
 },
 "understone": {
 "a": {
@@ -2584,16 +2834,17 @@
 },
 "f": {
 "cover.jpg": "98f2821c2e6ad982e6830eee4863808d889eb1c00e04c15e1d0b58109c5eee34",
+"flat.js": "536e24632ea2b1d72575bb82c9d40c802e81f4f68ce844e1312fd69e30587e22",
 "guide.js": "1bd5a266750deb53f14e4e8fff822cc171100cf05a66041c68dc319a764f20ea",
 "icons.webp": "efbb8a6472026e4ec660fb2b09ab2e40a753b401a9b937a3c2c7b079e2e33748",
-"index.html": "38868a9d376b75728af636f657384cf536a9a690f6c0d651db949b15f8329eb9",
+"index.html": "ff0c1fa63f35d606eabda3109bbde22914c4253000193054c93d81d99222aeb0",
 "logo.svg": "64a74c5605419e5077a41fcfaf387380e4be291dac211c71ceef16dfc37d8052",
 "logo.tr.svg": "6c8f523c4eb4deded5f5cb718e6790a2467d5a16e60ad1b06b993965f7747520"
 },
 "k": "table",
 "n": "Twenty-One",
-"sha": "c863fce0dc4ed262861f105b4556034ce8e821b6731f59c350756d8238443bac",
-"size": 239500
+"sha": "cf2d8fc225cbd3b6263d461113093341d4bab35bb3a065eaf406541ebfeab9e1",
+"size": 249333
 },
 "yumurcak": {
 "a": {
