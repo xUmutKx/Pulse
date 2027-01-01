@@ -72,7 +72,7 @@ fun WinampLyricsPane(
         if (track == null) { busy = false; return@LaunchedEffect }
         busy = true
         val (artist, title) = guessArtistTitle(track)
-        res = Lyrics.forTrack(ctx, title, artist, track.album, track.durationSec.coerceAtLeast(0) * 1000L, track.path)
+        res = Lyrics.forTrack(ctx, title, artist, track.album, com.umutk.pulse.extras.music.SongFacts.lengthMs(track), track.path)
         busy = false
     }
     val r = res

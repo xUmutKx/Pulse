@@ -460,6 +460,9 @@ object AppLookGuard {
     private var top: java.lang.ref.WeakReference<android.app.Activity>? = null
     fun started(a: android.app.Activity) { top = java.lang.ref.WeakReference(a) }
     fun enter(apply: () -> Unit, paint: () -> Unit) { apply(); paint() }
+    /** True when a window of Pulse's own stands visibly behind [a], a window one sees through: the shared look is that window's then and must stay as it is. */
+    fun behind(a: android.app.Activity): Boolean { val t = top?.get() ?: return false
+        return t !== a && !t.isFinishing && !t.isDestroyed && (t as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true }
     /**
      * Gives Pulse its own look back when an app's window goes away. Only the window that came up last may do that: when another app of Pulse came
      * up after it (Circle to Search opened from Good Lock, Calendar from Contacts ...), that app already has its own look on, and putting Pulse's
@@ -523,14 +526,14 @@ object LookTick { var n by mutableIntStateOf(0) }
 
 /** Resolves the look and provides it to the content: MainActivity and InstallActivity both use it. */
 @Composable
-fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Composable (PTheme) -> Unit) {
+fun LookHost(transparent: Boolean = false, lookId: String? = null, /** The look on the screen is read, never written: a window of Pulse's shows behind this one. */ keep: Boolean = false, content: @Composable (PTheme) -> Unit) {
     // the standalone Files app takes its own look here, whatever the process-wide Look.theme was reset to by other activities / services
     val files = androidx.compose.ui.platform.LocalContext.current is FilesActivity
     val fid = if (files) com.umutk.pulse.features.FilesLook.theme.let { if (it == "amoled") "material" else it } else lookId.orEmpty()
     val base = Themes.firstOrNull { it.id == fid } ?: Look.theme
     // Files' AMOLED has no entry in Themes: it is built here, so the page, its icons and its pop-ups all come from the same look
     // an extra app (or the text editor) asked for AMOLED: it has no entry in Themes either, so it is built here too
-    val th = if ((files && com.umutk.pulse.features.FilesLook.theme == "amoled") || (!files && lookId == "amoled")) amoledWindow() else effective(base)
+    val th = if (keep) Look.current else if ((files && com.umutk.pulse.features.FilesLook.theme == "amoled") || (!files && lookId == "amoled")) amoledWindow() else effective(base)
     // the rest of the UI reads Look.theme through T, so the resolved look is swapped in while composing
     // only the window in front writes it: a paused or stopped tool (same process) recomposes when Look.theme is handed back to Pulse,
     // and its Material look would overwrite Pulse's, so Pulse's Fluent icons turned into Material until the next recomposition
@@ -538,7 +541,7 @@ fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Com
     val lc = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val firstDraw = remember { booleanArrayOf(true) }
     val front = lc.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-    if (front || firstDraw[0]) Look.resolved = if (th !== Look.theme) th else null
+    if (!keep && (front || firstDraw[0])) Look.resolved = if (th !== Look.theme) th else null
     if (front) firstDraw[0] = false
     // ... and the window that comes to the front works its look out again: one drawn before it was in front kept Pulse's own look for its icons (the coloured Windows ones in an AMOLED picker)
     androidx.compose.runtime.DisposableEffect(lc) {

@@ -97,7 +97,7 @@ fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, o
         try {
             // the same source as the lyrics button (and the notification, the lock screen): one song never shows two different lyrics
             val r = withContext(Dispatchers.IO) {
-                track?.let { t -> Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)?.let { Lyrics.asRecord(it, title, artist) } }
+                track?.let { t -> Lyrics.forTrack(ctx, title, artist, t.album, com.umutk.pulse.extras.music.SongFacts.lengthMs(t), t.path)?.let { Lyrics.asRecord(it, title, artist) } }
             }
             rec = r; saved = false
             if (r == null) status = notFound

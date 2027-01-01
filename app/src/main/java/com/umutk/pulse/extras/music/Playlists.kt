@@ -47,6 +47,7 @@ object Playlists {
                 val tmp = File(c.filesDir, "resume.m3u8.tmp")
                 tmp.writeText(M3uParser.write(queue), Charsets.UTF_8)
                 tmp.renameTo(File(c.filesDir, "resume.m3u8"))
+                OnlineMusic.keepNames(c, queue)
             }
             c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putInt("i", index).putLong("p", positionMs).apply()
         }
@@ -62,6 +63,8 @@ object Playlists {
         val f = File(c.filesDir, "resume.m3u8")
         if (!f.exists() || engine.player.mediaItemCount > 0) return
         val sp = c.getSharedPreferences(P, Context.MODE_PRIVATE)
-        engine.loadQueue(M3uParser.parse(f.readText(Charsets.UTF_8)), sp.getInt("i", 0), sp.getLong("p", 0))
+        OnlineMusic.loadNames(c)
+        engine.loadQueue(M3uParser.parse(f.readText(Charsets.UTF_8)).map { OnlineMusic.named(it) }, sp.getInt("i", 0), sp.getLong("p", 0))
+        OnlineMusic.goOn(c, engine)
     }
 }

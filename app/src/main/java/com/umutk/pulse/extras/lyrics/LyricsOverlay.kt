@@ -264,7 +264,7 @@ object MiniLyrics {
         val t = st.current ?: return null
         if (!st.isPlaying) return null
         val (a, ti) = guessArtistTitle(t)
-        return Playing("own|${t.path}", t.title ?: ti, t.artist ?: a, t.album, t.durationSec * 1000L, e.positionMs.toLong(), t.path)
+        return Playing("own|${t.path}", t.title ?: ti, t.artist ?: a, t.album, com.umutk.pulse.extras.music.SongFacts.lengthMs(t), e.positionMs.toLong(), t.path)
     }
 
     private suspend fun follow(ctx: Context, t: TextView) {

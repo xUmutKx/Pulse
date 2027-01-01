@@ -119,6 +119,32 @@ object OnlineMusic {
     fun ofUrl(path: String): Pair<Hit, String>? = Chapters.real(path).let { byUrl[it] ?: OfflineCache.hit(it) }
     private var radioJob: kotlinx.coroutines.Job? = null
 
+    private fun namesFile(c: Context) = java.io.File(c.filesDir, "resume_online.json")
+    /** The online songs of the kept queue: which address is which song. Without it a queue that came back after a restart had addresses nobody knew (no cover, no lyrics, no new address once they ran out, and nothing joined the queue). */
+    fun keepNames(c: Context, queue: List<Track>) { runCatching {
+        val o = org.json.JSONObject()
+        queue.forEach { t -> val u = Chapters.real(t.path); byUrl[u]?.let { (h, id) -> o.put(u, org.json.JSONObject().put("t", h.title).put("a", h.artist).put("p", h.thumb ?: "").put("id", id)) } }
+        if (o.length() == 0) namesFile(c).delete() else namesFile(c).writeText(o.toString())
+    } }
+    fun loadNames(c: Context) { runCatching {
+        val f = namesFile(c); if (!f.exists()) return
+        if (OnlineArt.app == null) OnlineArt.app = c.applicationContext
+        val o = org.json.JSONObject(f.readText())
+        o.keys().forEach { u -> val m = o.getJSONObject(u); val p = m.optString("p").ifEmpty { null }; byUrl.putIfAbsent(u, Hit(m.optString("t"), m.optString("a"), p, "yt", m.getString("id")) to m.getString("id")) }
+    } }
+    /** The artist of a song of the kept queue (the list file has room for its name only). */
+    fun named(t: Track): Track = byUrl[Chapters.real(t.path)]?.first?.let { h -> t.copy(artist = t.artist ?: h.artist) } ?: t
+    /** The queue came back with an online song in it: once it plays, new songs go on joining it as before. */
+    fun goOn(c: Context, engine: MusicPlayerEngine) { val app = c.applicationContext
+        playScope.launch {
+            if (engine.state.value.queue.none { ofUrl(it.path) != null }) return@launch
+            val st = engine.state.first { it.isPlaying && it.current != null }
+            val id = ofUrl(st.current!!.path)?.second ?: return@launch
+            if (radioJob?.isActive == true || startJob?.isActive == true) return@launch
+            ytInit(app); startRadio(app, engine, id)
+        }
+    }
+
     private fun track(h: Hit, url: String, id: String): Track { OnlineArt.put(url, h.thumb); byUrl[url] = h to id; return Track(path = url, title = h.title, artist = h.artist) }
 
     private fun hitOf(v: com.umutk.pulse.extras.ytx.VideoItem) = Hit(v.title, v.channel.replace(" - Topic", "", true).trim(), v.thumbnail, "yt", v.id)
@@ -161,6 +187,8 @@ object OnlineMusic {
             pick.forEachIndexed { i, (hit, id) ->
                 val url = urls[i] ?: return@forEachIndexed
                 withContext(Dispatchers.Main) {
+                    // another list was started meanwhile (songs of the phone): these belong to the old one
+                    if (engine.player.currentMediaItem?.mediaId?.let { ofUrl(it) } == null) return@withContext
                     val t = track(hit, url, id)
                     val p = engine.player
                     if (next && p.mediaItemCount > 0) { val at = (p.currentMediaItemIndex + 1 + put).coerceAtMost(p.mediaItemCount); p.addMediaItem(at, engine.itemOf(t)); put++ }
@@ -254,7 +282,7 @@ object OnlineMusic {
         ytInit(ctx)
         radioJob?.cancel()
         loading.value = h.title.ifBlank { "…" }; failed.value = null
-        val seedId = try { withContext(Dispatchers.IO) { idOf(ctx, h) } ?: idOf(ctx, h) } catch (e: Throwable) { null }
+        val seedId = try { withContext(Dispatchers.IO) { idOf(ctx, h) } ?: idOf(ctx, h) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { null }
         if (seedId == null) { loading.value = null; failed.value = h.title; return false }
         // a song kept on the phone starts from there
         val first = kept(ctx, seedId) ?: ready ?: streamUrlRetry(seedId)
@@ -278,7 +306,15 @@ object OnlineMusic {
         val found = kotlinx.coroutines.coroutineScope {
             rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> (kept(ctx, id) ?: streamUrl(id))?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
         }
-        for (f in found) { val (n, u, id) = f ?: continue; withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) } }
+        withContext(Dispatchers.Main) {
+            if (engine.player.currentMediaItem?.mediaId?.let { ofUrl(it) } == null) return@withContext
+            // the list's own songs come right behind the one that plays, before what the radio has put there meanwhile
+            val p = engine.player; val have = HashSet<String>(); for (i in 0 until p.mediaItemCount) ofUrl(p.getMediaItemAt(i).mediaId)?.second?.let { have += it }
+            val mine = found.filterNotNull()
+            val twice = mine.map { it.third }.toHashSet()
+            for (i in p.mediaItemCount - 1 downTo p.currentMediaItemIndex + 1) if (ofUrl(p.getMediaItemAt(i).mediaId)?.second in twice) { ofUrl(p.getMediaItemAt(i).mediaId)?.second?.let { have -= it }; p.removeMediaItem(i) }
+            engine.playNext(mine.filter { it.third !in have }.map { (n, u, id) -> track(n, u, id) })
+        }
         return true
     }
 
@@ -323,11 +359,14 @@ object OnlineMusic {
 
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
     private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+    private var startJob: kotlinx.coroutines.Job? = null
     /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
     fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false, ready: String? = null, fromMs: Int = 0, begun: () -> Unit = {}) {
         val app = ctx.applicationContext
-        playScope.launch {
-            val ok = runCatching { playHere(app, list, index, max, similar, ready, fromMs) }.getOrDefault(false)
+        // one start at a time: a song tapped while another was still being opened kept the first one's list and radio running, and both filled the queue
+        startJob?.cancel()
+        startJob = playScope.launch {
+            val ok = try { playHere(app, list, index, max, similar, ready, fromMs) } catch (e: kotlinx.coroutines.CancellationException) { begun(); throw e } catch (e: Throwable) { false }
             loading.value = null
             begun()
             if (!ok) list.getOrNull(index)?.let { runCatching { play(app, it) } }

@@ -38,11 +38,15 @@ class InstallActivity : ComponentActivity() {
             android.widget.Toast.makeText(this, com.umutk.pulse.tr("This version cannot install apps", "Bu sürüm uygulama kuramaz"), android.widget.Toast.LENGTH_LONG).show()
             finish(); return
         }
-        Cfg.load(this); Opt.load(this); Installer.load(this); InstallShow.load(this)
+        // opened over a page of Pulse's own (Downloads, Files): that page shows behind and keeps its look; this window used to put its black one on the shared look,
+        // and the Windows page behind it turned Material
+        val over = com.umutk.pulse.AppLookGuard.behind(this)
+        if (!over) { Cfg.load(this); Opt.load(this) }
+        Installer.load(this); InstallShow.load(this)
         // several APKs from Files: one floating window for all of them
         val many = intent.getStringArrayListExtra("apks")
         if (many != null && many.isNotEmpty()) {
-            setContent { LookHost(transparent = true) { Box(Modifier.fillMaxSize()) { InstallMultiWindow(many, intent.getStringExtra("look")) { finish() } } } }
+            setContent { LookHost(transparent = true, keep = over) { Box(Modifier.fillMaxSize()) { InstallMultiWindow(many, intent.getStringExtra("look")) { finish() } } } }
             return
         }
         val uri = intent.data
@@ -50,7 +54,7 @@ class InstallActivity : ComponentActivity() {
         setContent {
             val lookId = androidx.compose.runtime.remember { runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(this@InstallActivity); com.umutk.pulse.extras.launcher.LauncherPrefs.look }.getOrDefault("")
                 .let { if (it in com.umutk.pulse.extras.launcher.WINDOWS_LOOKS) it.removeSuffix("black") else "amoled" } }
-            LookHost(transparent = true, lookId = lookId) {
+            LookHost(transparent = true, lookId = lookId, keep = over) {
                 Box(Modifier.fillMaxSize()) {
                     val f = file
                     if (f != null) InstallWindow(f, intent.getStringExtra("look")) { finish() } else ApkCopying(copied) { finish() }

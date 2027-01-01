@@ -174,14 +174,14 @@ object LiveLyrics {
         if (Lyrics.isHidden(ctx, title) || Lyrics.isHidden(ctx, t.title.orEmpty())) { slot = t.path to null; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev; return null }
         val r = withContext(Dispatchers.IO) {
             // the same lookup as the player's (an edit or a picked find first, then the song's own), so the notification and the lock screen never show other lyrics
-            Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)
+            Lyrics.forTrack(ctx, title, artist, t.album, com.umutk.pulse.extras.music.SongFacts.lengthMs(t), t.path)
                 ?: Lyrics.localRecord(t.path, title, artist)?.let { Lyrics.toResult(it, "local") }
         }
         // plain lyrics: the lines are spread over the sounding part of the song (the silences are left out)
         // a track with fewer than three lines (an instrumental, or an .lrc with a stub) shows no lyrics in the notification, the lock screen or the widget
         val timed = r?.let {
             if (it.synced) it
-            else if (LiveLyrics.spreadPlain(ctx)) spread(it, t.durationSec * 1000L, withContext(Dispatchers.IO) { ActiveSound.of(t.path) })
+            else if (LiveLyrics.spreadPlain(ctx)) spread(it, com.umutk.pulse.extras.music.SongFacts.lengthMs(t), withContext(Dispatchers.IO) { ActiveSound.of(t.path) })
             else null
         }
             ?.takeIf { res -> res.lines.count { it.text.isNotBlank() } >= LiveLyrics.minLines(ctx) }

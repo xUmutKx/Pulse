@@ -104,7 +104,9 @@ internal fun TrackSheet(
     var pane by remember { mutableStateOf<String?>(null) }
     val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("music")
     val format = track.path.substringAfterLast('.', "").uppercase().takeIf { !track.path.contains("://") && it.length <= 5 }.orEmpty()
-    val duration = track.durationSec.takeIf { it >= 0 }?.let { formatMs(it * 1000) }.orEmpty()
+    // length, kind and year: the queue's copy of a song has none of them
+    val song = com.umutk.pulse.extras.music.SongFacts.remembered(track)
+    val duration = song.durationSec.takeIf { it >= 0 }?.let { formatMs(it * 1000) }.orEmpty()
     val close = onDismiss
     // the sub windows (delete, lyrics, playlist, canvas, value lists): blurred and see-through like the menu itself
     val paneBg = remember(art) { com.umutk.pulse.extras.music.blurPanel(art) }
@@ -146,11 +148,11 @@ internal fun TrackSheet(
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(track.displayName(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(track.artistTag(), track.album?.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { track.folderName() },
+                            listOfNotNull(song.artistTag(), song.album?.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { track.folderName() },
                             color = SheetSub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        val year = track.year.takeIf { it > 0 }?.toString().orEmpty()
-                        Text(listOf(year, duration, format).filter { it.isNotEmpty() }.joinToString(" · "), color = SheetSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val year = song.year.takeIf { it > 0 }?.toString().orEmpty()
+                        Text(listOf(year, song.genre?.takeIf { !com.umutk.pulse.extras.music.isVagueGenre(it) }.orEmpty(), duration, format).filter { it.isNotEmpty() }.joinToString(" · "), color = SheetSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

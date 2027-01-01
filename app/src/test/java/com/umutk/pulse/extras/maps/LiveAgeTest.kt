@@ -31,6 +31,14 @@ class LiveAgeTest {
         assertEquals(LiveAge.Is.LIVE, LiveAge.of(v, t0 + 2 * min)); assertEquals(LiveAge.Is.OLD, LiveAge.of(v, t0 + 3 * min))
         assertEquals("17:00", LiveAge.clock(LiveAge.seen(v), t0 + 3 * min))
     }
+    @Test fun oneWrongClockDoesNotTurnTheOthersRound() {
+        // the service writes UTC; a bus whose own clock runs three hours ahead is read alone by Turkey's
+        val k = LiveTrack(StampClock(false)); k.see(listOf(raw(turkey(t0), plate = "59 X 9")), t0)
+        assertEquals(LiveAge.Is.LIVE, LiveAge.of(k.see(listOf(raw(utc(t0))), t0)[0], t0))
+        // three of them: the service itself has gone over to Turkey's clock
+        k.see(listOf("59 X 1", "59 X 2").map { raw(turkey(t0), plate = it) }, t0)
+        assertEquals(t0 - 180 * min, k.see(listOf(raw(turkey(t0 - 180 * min), plate = "59 N 1")), t0)[0].at)
+    }
     @Test fun turkeysClockIsProvenAtOnce() {
         val v = LiveTrack(StampClock()).see(listOf(raw(turkey(t0 - 20_000))), t0)[0]
         assertEquals(t0 - 20_000, v.at); assertEquals(LiveAge.Is.LIVE, LiveAge.of(v, t0))

@@ -71,7 +71,10 @@ class StampClock(@Volatile var local: Boolean? = null, private val fixed: Boolea
         // still ahead of now: a broken clock tells nothing
         return if (t > now + 5 * 60_000L) 0L to false else minOf(t, now) to (l != null)
     }
-    private fun prove(plate: String, l: Boolean) { if (plate.isNotBlank()) { if (own.size > 2000) own.clear(); own[plate] = l }; local = l }
+    /** A bus proves its own reading at once; what is taken for all turns round only when three buses in a row say the opposite (one bus with a wrong clock made every other one three hours old). */
+    private fun prove(plate: String, l: Boolean) { if (plate.isNotBlank()) { if (own.size > 2000) own.clear(); own[plate] = l }
+        if (local == null || local == l) { local = l; against.clear() } else { against += plate; if (against.size >= 3) { local = l; against.clear() } } }
+    private val against = HashSet<String>()
 
     companion object {
         private const val TURKEY = 3 * 3600_000L

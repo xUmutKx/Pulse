@@ -41,6 +41,8 @@ internal fun LiveRowAt(buses: List<Tekulas.Vehicle>, how: LiveFeed.State?, who: 
     val main = when {
         c.live > 0 -> listOfNotNull(tr("${c.live} live", "${c.live} araç canlı"), if (c.still > 0) tr("${c.still} standing", "${c.still} duruyor") else null, if (c.old > 0) tr("${c.old} not live", "${c.old} canlı değil") else null).joinToString("  ·  ")
         c.still > 0 -> listOfNotNull(tr("${c.still} standing in one place", "${c.still} araç yerinde duruyor"), if (c.old > 0) tr("${c.old} not live", "${c.old} canlı değil") else null).joinToString("  ·  ")
+        // the operator keeps telling of buses it last heard of days ago: that is no bus on the line
+        c.old > 0 && c.last > 0 && now - c.last > 12 * 3600_000L -> tr("$who shares no live bus of this line", "$who bu hattın canlı konumunu vermiyor")
         c.old > 0 && c.last > 0 -> tr("Not live  ·  last seen ", "Canlı değil  ·  son görülme ") + LiveAge.clock(c.last, now)
         c.old > 0 -> tr("Checking how new the place is", "Konum yeni mi, bakılıyor")
         how == null -> "…"
@@ -53,7 +55,7 @@ internal fun LiveRowAt(buses: List<Tekulas.Vehicle>, how: LiveFeed.State?, who: 
         LiveFeed.Why.DOWN -> tr("$who does not answer", "$who yanıt vermiyor") + again
         LiveFeed.Why.ODD -> tr("$who sent an answer without places", "$who konumsuz bir yanıt verdi") + again
         LiveFeed.Why.OFFLINE -> tr("No connection", "Bağlantı yok")
-        else -> if (c.live + c.still == 0 && c.old > 0 && c.last > 0) tr("$who sends nothing newer", "$who daha yenisini göndermiyor") else null
+        else -> if (c.live + c.still == 0 && c.old > 0 && c.last > 0) (if (now - c.last > 12 * 3600_000L) tr("last place ", "son konum ") + LiveAge.clock(c.last, now) else tr("$who sends nothing newer", "$who daha yenisini göndermiyor")) else null
     }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

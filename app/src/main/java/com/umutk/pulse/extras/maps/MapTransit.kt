@@ -231,9 +231,10 @@ object Tekulas {
 
     /** The operator refreshes its buses about every 30 s: a line is asked for at most every 8 s, all lines together at most 40 times a minute. */
     val feed = LiveFeed(share = 8_000L, perMinute = 40, parallel = 3)
-    private val track = LiveTrack(StampClock())
+    /** The service writes UTC behind its Z (seen on 54 lines at once, every running bus seconds old): the first answer is read so at once, instead of "checking" until the second. */
+    private val track = LiveTrack(StampClock(false))
     /** Which clock the operator writes is kept from the last time, so that the first answer can be read at once. */
-    private fun clockFile() = dir?.let { File(it, "clock.txt") }
+    private fun clockFile() = dir?.let { File(it, "clock2.txt") }
     @Volatile private var clockRead = false
 
     /**

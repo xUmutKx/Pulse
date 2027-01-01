@@ -99,7 +99,7 @@ object Lyrics {
             }
             val key = "t|${artist.trim().lowercase()}|${title.trim().lowercase()}"
             // a song that had no lyrics online is not asked again for three days; a song whose lyrics were deleted twice waits for a search by hand
-            if (missed(app, "2$key") || manualOnly(app, title, artist)) return@withContext null
+            if (missed(app, "3$key") || manualOnly(app, title, artist)) return@withContext null
             val client = LrclibClient(LyricsCache(null))
             val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
             val asked = runCatching { smartFind(client, title, artist, album, sec)?.let { it to (if (it.second) "ovh" else "lrclib") }?.let { it.first.first to it.second } }
@@ -143,7 +143,7 @@ object Lyrics {
             if (found != null && fingerprint(found.first) in rejectedSet(app, key)) found = candidates(app, title, artist, album, durationMs).firstOrNull { LyricsFit.fits(title, artist, durationMs, it) }?.let { it to "lrclib" }
             // with auto-pick off nothing is taken from the net on its own: the finds are offered, and what is chosen is kept beside the song (found above next time)
             if (found != null && !autoPick(app)) return@withContext null
-            val rec = found ?: return@withContext null.also { if (asked.isSuccess) markMiss(app, "2$key") }
+            val rec = found ?: return@withContext null.also { if (asked.isSuccess) markMiss(app, "3$key") }
             val r = toResult(rec.first, rec.second) ?: return@withContext null
             // the found lyrics are kept with the song, not in the app's data or cache
             val kept = localPath?.takeIf { !it.contains("://") }?.let { keep(it, r) || File(it.substringBeforeLast('.') + ".lrc").exists() } == true

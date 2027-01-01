@@ -315,7 +315,7 @@ fun NowPlayingScreen(
                 com.umutk.pulse.extras.lyrics.Lyrics.localRecord(t.path, title, artist) != null ||
                     com.umutk.pulse.extras.lyrics.LyricsStore(ctx).load(t.path, artist, title) != null ||
                     // found online before (or now, once): the button belongs to every song that has lyrics somewhere
-                    runCatching { com.umutk.pulse.extras.lyrics.Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path.takeIf { !it.contains("://") }) }.getOrNull() != null
+                    runCatching { com.umutk.pulse.extras.lyrics.Lyrics.forTrack(ctx, title, artist, t.album, com.umutk.pulse.extras.music.SongFacts.lengthMs(t), t.path) }.getOrNull() != null
             }
         } ?: false
     }
@@ -1128,7 +1128,10 @@ private fun TrackAction(icon: ImageVector, label: String, style: PowerampStyle, 
 
 /** Poweramp's Audio Info: the tags, length, folder, file name and size of the track. */
 @Composable
-private fun AudioInfoDialog(track: Track, style: PowerampStyle, onEdit: (() -> Unit)? = null, onClose: () -> Unit) {
+private fun AudioInfoDialog(track0: Track, style: PowerampStyle, onEdit: (() -> Unit)? = null, onClose: () -> Unit) {
+    // the queue's copy has no length, kind or year: they come from the library, for an online song from its page and the music search
+    val track = com.umutk.pulse.extras.music.SongFacts.remembered(track0)
+    val stream = track.path.contains("://")
     val size = remember(track.path) { if (track.path.contains("://")) -1L else File(track.path).length() }
     val rows = listOfNotNull(
         tr("Title", "Başlık") to track.displayName(),
@@ -1138,8 +1141,9 @@ private fun AudioInfoDialog(track: Track, style: PowerampStyle, onEdit: (() -> U
         track.composer?.takeIf { it.isNotBlank() }?.let { tr("Composer", "Besteci") to it },
         track.year.takeIf { it > 0 }?.let { tr("Year", "Yıl") to it.toString() },
         track.durationSec.takeIf { it >= 0 }?.let { tr("Length", "Süre") to formatMs(it * 1000) },
-        tr("Folder", "Klasör") to track.folderName(),
-        tr("File", "Dosya") to track.path.substringAfterLast('/'),
+        if (stream) null else tr("Folder", "Klasör") to track.folderName(),
+        // a stream's address says nothing to a person
+        if (stream) tr("Source", "Kaynak") to (if (com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path) != null) "YouTube" else android.net.Uri.parse(track.path).host.orEmpty()) else tr("File", "Dosya") to track.path.substringAfterLast('/'),
         size.takeIf { it >= 0 }?.let { tr("Size", "Boyut") to "%.1f MB".format(it / 1048576.0) },
     )
     Dialog(onDismissRequest = onClose) {
