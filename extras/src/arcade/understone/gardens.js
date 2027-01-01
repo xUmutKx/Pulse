@@ -25,7 +25,7 @@ const LEVELS=[
   {n:gt('By lamp light','Lamba ışığında'),seed:301,foe:0,food:7,aph:2,pits:4,goal:'pop',need:300,rain:0,pal:3,hole:1},
   {n:gt('Clay pots','Toprak saksılar'),seed:313,foe:1,food:8,beasts:[['centi',1]],goal:'sugar',need:220,rain:0,pal:3,hole:1,sweet:1},
   {n:gt('The dripping pipe','Damlayan boru'),seed:327,foe:1,food:9,aph:2,goal:'nest',rain:45,pal:3,hole:1},
-  {n:gt('Night watch','Gece nöbeti'),seed:334,foe:2,food:9,beasts:[['centi',1],['wasp',2]],goal:'time',need:360,rain:0,pal:3,hole:1},
+  {n:gt('Night watch','Gece nöbeti'),seed:334,foe:1,food:9,beasts:[['centi',1],['wasp',2]],goal:'time',need:360,rain:0,pal:3,hole:1},
   {n:gt('Three crowns','Üç taç'),seed:348,foe:3,food:12,aph:3,goal:'nest',rain:120,pal:3,hole:1},
   {n:gt('She who prays','Dua eden'),seed:352,foe:0,food:11,aph:3,goal:'beast',beasts:[['mantis',1,1],['beetle',1]],rain:90,pal:3,hole:1},
   {n:gt('Long summer','Uzun yaz'),seed:0,foe:2,food:12,goal:'none',rain:100,aph:2,hole:1,bird:80}];
