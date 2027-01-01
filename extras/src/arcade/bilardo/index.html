@@ -23,10 +23,10 @@
 <script src="../_table.js"></script><script src="../_hall.js"></script>
 <script src="../_flat.js"></script>
 <script src="rules.js"></script>
-<script src="balls.js"></script>
+<script src="balls.js"></script><script src="player.js"></script>
 <script>
 'use strict';
-const{L,W,R:BR}=Rules,RISE=8,at=(u,v)=>T.tall?{x:v,z:-u}:{x:u,z:v},un=(x,z)=>T.tall?[-z,x]:[x,z],who=j=>Link.who(j)||(S&&S.two?t('Player ','Oyuncu ')+(j+1):j?FOLK[3].name:t('You','Sen'));
+const{L,W,R:BR}=Rules,RISE=6.45,at=(u,v)=>T.tall?{x:v,z:-u}:{x:u,z:v},un=(x,z)=>T.tall?[-z,x]:[x,z],who=j=>Link.who(j)||(S&&S.two?t('Player ','Oyuncu ')+(j+1):j?FOLK[3].name:t('You','Sen'));
 let S=null,ask=null,A={a:0,f:0,s:[0,0],p:null,back:0},film=null,low=0,base=null,fin=null,pos=[],turnM=[],shake=0;
 const pic=()=>{for(let i=0;i<16;i++){const p=S?S.on[i]:null;pos[i]=p&&!(S.kind===9&&i>9)?{x:p[0],y:p[1],h:0}:null;turnM[i]=turnM[i]||fresh9(i)}};
 /** A ball lies any which way. */
@@ -63,7 +63,7 @@ function play(dt){if(!film)return;T.calm=0;const F=film;if(F.wait>0){F.wait-=dt;
   F.t+=dt*60*(T.speed||1);const n=Math.min(F.l.length-1,F.t|0);while(F.e<F.ev.length&&F.ev[F.e][0]<=n){const[,k,v]=F.ev[F.e++],p=Math.min(1,v/26);if(F.said>n-2&&k==='hit'&&p<.5)continue;F.said=n;if(k==='hit'){Kit.tone(any(1750,2050),.028,'triangle',.03+p*.16,900);Kit.hiss(.018,4200,.03+p*.1,1500,'bandpass')}else if(k==='rail'){Kit.tone(any(120,150),.07,'sine',.04+p*.12,70)}else{Kit.tone(210,.12,'triangle',.14,90);Kit.hiss(.09,700,.14,200);if(navigator.vibrate)navigator.vibrate(18)}}
   const a=F.l[n];for(let i=0;i<16;i++){const p=pos[i];if(!p)continue;const x=a[i*2],y=a[i*2+1];if(x!==x){/* it drops into its hole */const H=F.holes[i];p.fall=(p.fall||0)+dt;p.x=ease(p.x,H.x,14,dt);p.y=ease(p.y,H.y,14,dt);p.h=-22*p.fall*p.fall;if(p.h<-1.3)pos[i]=null;continue}const w=at(x-p.x,y-p.y);if(w.x||w.z)Balls.roll(turnM[i],w.x,w.z,BR);p.x=x;p.y=y}
   if(n>=F.l.length-1&&!pos.some(p=>p&&p.fall)){film=null;F.ok()}}
-function shot(j,v){const l=[],o=Rules.shoot(S,j,v,b=>{const a=new Float32Array(32);for(let i=0;i<16;i++){a[i*2]=b[i]?b[i].x:NaN;a[i*2+1]=b[i]?b[i].y:NaN}l.push(a)});if(v.p&&pos[0]){pos[0].x=v.p[0];pos[0].y=v.p[1]}const holes={};for(const[i,h]of o.pots)holes[i]=Rules.HOLES[h];return new Promise(ok=>{film={l,ev:o.ev,e:0,t:0,f:v.f,wait:.42,holes,said:-9,ok:()=>ok(o)};T.stir()})}
+function shot(j,v){const l=[],o=Rules.shoot(S,j,v,b=>{const a=new Float32Array(32);for(let i=0;i<16;i++){a[i*2]=b[i]?b[i].x:NaN;a[i*2+1]=b[i]?b[i].y:NaN}l.push(a)});if(v.p&&pos[0]){pos[0].x=v.p[0];pos[0].y=v.p[1]}const holes={};for(const[i,h]of o.pots)holes[i]=Rules.HOLES[h];return new Promise(ok=>{film={j,l,ev:o.ev,e:0,t:0,f:v.f,wait:.42,holes,said:-9,ok:()=>ok(o)};T.stir()})}
 /** The cue turns to where another player aims. */
 async function swing(v){const a=Math.atan2(v.d[1],v.d[0]),from=A.a+0,n=turn(a-from);if(v.p){A.p=v.p.slice();if(pos[0]){pos[0].x=v.p[0];pos[0].y=v.p[1]}}for(let k=1;k<=24;k++){const u=k/24,s=u*u*(3-2*u);A.a=from+n*s+Math.sin(u*9)*.012*(1-u);A.f=0;T.stir();await T.wait(.028)}}
 const WHY=f=>f==='sunk'?t('Cue ball down','Beyaz düştü'):f==='miss'?t('Nothing hit','Hiçbirine değmedi'):f==='wrong'?t('Wrong ball first','Önce yanlış top'):t('No cushion','Banda değmedi');
@@ -74,12 +74,15 @@ async function run(){if(!S.dealt){const k=S.kind,w=S.two,m=S.mode;await Link.dea
   if(S)end()}
 function end(){const w=S.win;A.show=0;tools();const won=w===0;if(!S.two){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1]}save();Kit.tune(won||S.two?[523,659,784,1047]:[440,392,330],.11);const h=won&&!S.two?t('You win','Kazandın'):who(w)+t(' wins',' kazandı'),m=S.mode;if(Link.room){T.sheet(h,[who(0),who(1)],[],w===0?[1,0]:[0,1],{last:1});return}Kit.over(h,S.foul?WHY(S.foul):(S.kind===9?Balls.icon(9,34):Balls.icon(8,34)),()=>{T.begin();fresh(m)})}
 function fresh(m){S=Rules.make(m&1?9:8,m>1,Math.random);S.mode=m;S.dealt=0;go()}
-function go(){T.people=[];film=null;ask=null;fin=null;T.laid=()=>{tools()};pic();words();run()}
+function go(){seat();T.people=[];film=null;ask=null;fin=null;T.laid=()=>{tools()};pic();words();run()}
+/** Who stands at the table: you, and the one across. */
+function seat(){const k=Kit.keep,me=CAST[k.me]||CAST.find(p=>p.name==='Mert'),you=FOLK[3];Player.set([{...me,pants:0x2a3448,shoes:0xe8e4dc},{...you,pants:0x3a3028,shoes:0x3a241a}])}
+function men(st,dt){if(!Player.men.length)seat();const on=S&&T.playing,j=on?S.turn:0,aim=pos[0]&&(A.show||film&&film.wait>0||film&&film.t<26||!on),c=aim&&[film&&film.t>0?film.l[0][0]:pos[0].x,film&&film.t>0?film.l[0][1]:pos[0].y],who1=film?film.j:j,d=dir(),low=lowOn()&&(ask||film||A.show),n=Player.len();Player.men.forEach((m,i)=>{const act=aim&&i===who1;/* the one who waits keeps away from the eye and from the other */let side=null;if(!act){const o=Player.men[1-i].s,l=T.tall?[n*.34,n*.66,n*.2,n*.8]:[n*.56,n*.72,n*.4,n*.88],far=q=>Math.abs(((q-o)%n+n*1.5)%n-n/2);side=l.find(q=>far(q)>17)??l[0];if(m.side!=null&&far(m.side)>14)side=m.side;m.side=side}if(low&&!act&&Math.hypot(...[0,1].map(q=>Player.to(m.s)[q]-(T.tall?[-T.eye.z,T.eye.x]:[T.eye.x,T.eye.z])[q]))<6)return;if(low&&film&&i===who1)return;Player.one(st,m,act?{cue:c,d,b:film?(film.wait>0?A.back:-1):on?.22+A.f*1.9:.5,near:low}:null,dt,side)})}
 T.pose=null;
 T.kit({link:{far:()=>1,skip:[2,3]},bird:()=>({}),id:'bilardo',name:t('Eight-Ball','8 Top Bilardo'),about:t('Your seven, then the black one.','Önce yedi topun, sonra siyah.'),accent:'#35c98e',dark:'#02281c',back:'#0b100e',levels:[t('Easy','Kolay'),t('Normal','Orta'),t('Hard','Zor')],
   table:()=>({cols:1,rows:1,cw:8,ch:8,back:-1,atlas(){},id:27,people:[],bare:1,rise:RISE,felt:0x14795a,line:0xe0b060,rim:0x5a2c16,wall:0x3f5a52,dado:0x4a2a1a,floor:0x5a4030,rugA:0x5a1f26,rugB:0xe0b060,rugC:0x1f3a46,dusk:0x3c4a8a,tea:[],
-    size:tall=>tall?[6.8,11.8]:[11.8,6.8],round:()=>1.2,seats:()=>[null],eye:(tall,as,k)=>tall?{x:.85,y:22.4*k,z:7.6*k,pitch:-1.235,fov:.94}:{x:.9,y:17.2*k,z:13.6*k,pitch:-.92,fov:.84},
-    models(M){for(let i=0;i<16;i++)M['b'+i]=Balls.solid(new Mesh(),i,BR).done();M.tbl=poolTable(new Mesh(),{down:14.95-RISE}).done();M.cue=cueStick(new Mesh()).done();
+    size:tall=>tall?[6.8,11.8]:[11.8,6.8],round:()=>1.2,seats:()=>[null],eye:(tall,as,k)=>tall?{x:.85,y:22.4*k,z:7.6*k,pitch:-1.235,fov:.94}:{x:.9,y:14.9*k,z:16.4*k,pitch:-.765,fov:.84},
+    models(M){for(let i=0;i<16;i++)M['b'+i]=Balls.solid(new Mesh(),i,BR).done();M.tbl=poolTable(new Mesh(),{down:14.95-RISE}).done();M.cue=cueStick(new Mesh()).done();Player.build(M);
       const dot=new Mesh().ink(0xffffff,GLOW).push().move(0,.01,0).post(.045,.045,.006,8).pop();M.dot=dot.done({shade:false});const ring=new Mesh().ink(0xffffff,GLOW),U=[0,1,0];for(let i=0;i<30;i++){const a=i/30*TAU,b=(i+1)/30*TAU,P=(t,r)=>[Math.cos(t)*r,0,Math.sin(t)*r];ring.quad(P(b,BR-.05),P(a,BR-.05),P(a,BR),P(b,BR),[U,U,U,U])}M.ring=ring.done({shade:false});const sh=new Mesh().ink(0xffffff,GLOW);for(let i=0;i<30;i++){const a=i/30*TAU,b=(i+1)/30*TAU,P=(t,r)=>[Math.cos(t)*r,0,Math.sin(t)*r];sh.quad(P(b,BR*1.25),P(a,BR*1.25),P(a,BR*1.42),P(b,BR*1.42),[U,U,U,U])}M.halo=sh.done({shade:false})}}),
   light:{power:1.25,sunC:0xfff4e0},
   show(){S=null;film=null;ask=null;T.hold=null;T.people=[];tools();const r=Rules.make(8,0,(()=>{let a=7;return()=>{a=a*16807%2147483647;return a/2147483647}})());pos=r.on.map(p=>p&&{x:p[0],y:p[1],h:0});[[0,-3.1,1.2],[3,1.4,-2.6],[11,-.6,2.9],[9,5.9,2.1],[6,2.9,1.7],[14,-5.8,-2.4]].forEach(([i,x,y])=>pos[i]={x,y,h:0});for(let i=0;i<16;i++)turnM[i]=fresh9(i);A={a:.42,f:0,s:[0,0],p:null,back:.5,show:0}},
@@ -94,7 +97,7 @@ T.more=(st,dt)=>{const M=T.M,on=S&&T.playing;keys(dt);play(Math.min(dt,.05));loo
   if(on&&A.show&&pos[0]){const c=[pos[0].x,pos[0].y],d=dir(),g=Rules.sight(S,c,d),n=Math.hypot(g.g[0]-c[0],g.g[1]-c[1]),can=g.hit>0&&Rules.aims(S,S.turn).includes(g.hit),bad=g.hit>0&&!can&&!S.brk,ink=bad?0xff6a5a:0xffffff,lv=S.two?1:Kit.keep.lv??1,line=(x,y,e,l,c)=>{for(let k=BR+.1;k<l;k+=.24){st.push().move(x+e[0]*k,0,y+e[1]*k);G3.draw(M.dot,c);st.pop()}};
     if(ask&&Kit.keep.aid){line(c[0],c[1],d,n-BR*.6,ink);st.push().move(g.g[0],.012,g.g[1]);G3.draw(M.ring,ink);st.pop();if(g.hit>0&&g.k>0){line(S.on[g.hit][0],S.on[g.hit][1],g.o,BR+([4.2,2.4,1][lv])*g.k+.3,0xffe27a);const s=Math.hypot(...g.c);if(s>.08&&lv<2)line(g.g[0],g.g[1],[g.c[0]/s,g.c[1]/s],BR+1.5*s,0x9ad8ff)}}if(ask){if(S.hand){st.push().move(c[0],.014,c[1]).size(1+.06*Math.sin(T.time*5));G3.draw(M.halo,0xffe27a);st.pop()}else if(S.grp>=0||S.kind===9)for(const i of Rules.aims(S,S.turn)){const p=pos[i];if(p){st.push().move(p.x,.013,p.y);G3.draw(M.halo,0xffffff);st.pop()}}}}
   if(pos[0]&&(A.show||film&&film.wait>0||!on)){const d=dir(),b=on?(film?A.back:.22+A.f*1.9):.5;if(b>-1){const x=pos[0].x-d[0]*(BR+b),y=pos[0].y-d[1]*(BR+b);st.push().move(x,BR+.06+(A.s[1]||0)*BR*.6,y).ry(-A.a).rz(-.085);if(A.s[0])st.move(0,0,A.s[0]*BR*.6);G3.draw(M.cue);st.pop()}}
-  for(let i=0;i<16;i++){const p=pos[i];if(!p)continue;const q=turnM[i];st.push().move(p.x,BR+p.h,p.y);/* the balls were turned in the measures of the room */if(T.tall)st.ry(-PI/2);st.m=mul(st.m,[q[0],q[1],q[2],0,q[3],q[4],q[5],0,q[6],q[7],q[8],0]);G3.draw(M['b'+i]);st.pop()}st.pop()};
+  men(st,dt);for(let i=0;i<16;i++){const p=pos[i];if(!p)continue;const q=turnM[i];st.push().move(p.x,BR+p.h,p.y);/* the balls were turned in the measures of the room */if(T.tall)st.ry(-PI/2);st.m=mul(st.m,[q[0],q[1],q[2],0,q[3],q[4],q[5],0,q[6],q[7],q[8],0]);G3.draw(M['b'+i]);st.pop()}st.pop()};
 </script>
 <script src="flat.js"></script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
