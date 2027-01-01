@@ -8,7 +8,7 @@ if(typeof require!=='undefined'&&typeof FOODS==='undefined')require('./food.js')
 const MODES={calm:{every:25,wait:1.5,burn:1.9,lean:34,chop:1.3,stars:[80,200,340]},normal:{every:19,wait:1.15,burn:1.15,lean:26,chop:1.6,stars:[100,220,360]},rush:{every:11.5,wait:.8,burn:.72,lean:17,chop:2.1,stars:[140,300,460]}};
 /** Where up to eight cooks start: left and right of the trolley in turn. */
 /** Where the kitchen stands. [lean]: the floor tips and the trolley slides; [grip]: how fast a cook gets going and stops. */
-const PLACES={ferry:{lean:1,grip:16},train:{lean:.7,grip:16},snow:{lean:0,grip:3.6},tropic:{lean:0,grip:16},volcano:{lean:.45,grip:16}};
+const PLACES={ferry:{lean:1,grip:16},train:{lean:.7,grip:16},snow:{lean:0,grip:3.6},tropic:{lean:0,grip:16},volcano:{lean:.45,grip:16},farm:{lean:0,grip:16},market:{lean:0,grip:16}};
 const GROW=3.5,STOCK=4,CELL=.25,GX=Math.round((KW-2.72)/CELL)+1,GZ=Math.round((KH-1.72)/CELL)+1;
 const SPOTS=[[3,3.4],[9,3.4],[3,1.8],[9,1.8],[3,5],[9,5],[2,3.4],[10,3.4]];
 const ROUND=180,COOK_POT=4,COOK_PAN=7,LATE=6.5,FIRE=11;
@@ -30,7 +30,7 @@ class Sim{
   constructor(o={}){this.mode=o.mode||'normal';this.M=MODES[this.mode];this.lesson=!!o.lesson;this.r=(o.seed??(Math.random()*1e9))|0;this.ev=o.say||(()=>{});this.time=0;this.left=ROUND;this.coins=0;this.tips=0;this.combo=0;this.bestCombo=0;this.served=0;this.missed=0;this.over=false;this.orders=[];this.nextOrder=this.lesson?1e9:0;this.made=0;this.uid=1;this.floor=[];this.air=[];this.back=[];
     this.place=PLACES[o.place]&&!this.lesson?o.place:'ferry';const K=KITCHENS[this.place];this.cat=this.place==='tropic'?{x:1.5,z:6,a:0,t:9,go:null}:null;this.lava=this.place==='volcano'?24:1e9;
     this.st=[];const put=(t,x,z,tr)=>{const no=/^\d+$/.test(t),box=no?K.pantry[+t]||null:null;if(no)t=box?'B':'#';const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box,grow:!!box&&GROWS(box)};if(s.grow)s.n=STOCK;if(t==='M')s.item={k:'mix',on:[],heat:0,id:this.uid++};if(t==='V')s.item={k:'oven',on:[],heat:0,id:this.uid++};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
-    DECK.top.forEach((t,i)=>put(t,i+1,0));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,KH-1));
+    const flip=!this.lesson&&['train','tropic','market'].includes(this.place),row=top=>top!==flip?0:KH-1;DECK.top.forEach((t,i)=>put(t,i+1,row(true)));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,row(false)));
     this.isles=this.lesson?[]:ISLANDS[this.place];const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
     const n=Math.max(2,Math.min(8,o.cooks|0||2));/* a bigger crew gets more guests, and has to feed more of them for a star */this.crowd=1+(n-2)*.17;this.goals=this.M.stars.map(v=>Math.round(v*(1+(n-2)*.13)/10)*10);
     this.gift=null;this.giftT=16;this.fx={boots:0,knife:0,frost:0,coin:0};

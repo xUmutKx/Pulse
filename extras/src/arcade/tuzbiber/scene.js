@@ -56,7 +56,7 @@ const Scene={t:0,cam:{x:0,y:30,z:20,yaw:0,pitch:-1,roll:0,fov:.5,near:3},shake:0
     G3.put(this.ferry,0,0,0);G3.put(this.still,0,0,0);
     // smoke of the funnel
     if(P==='ferry')for(let i=0;i<6;i++){const k=(T*.22+i/6)%1;G3.put(MX.puff,WX(-1.75)-k*7,4.3+k*3.4,WZ(1.1)+Math.sin(k*5+i)*.4,0,(.35+k*1.1)*(k>.75?(1-k)*4:1),0xf2f0ea)}
-    G3.put(MX.car,WX(TX),0,WZ(2.5+sim.car.at));
+    G3.put(MX['car.'+(this.place||'ferry')],WX(TX),0,WZ(2.5+sim.car.at));
     for(const s of sim.st){const x=WX(s.x),z=WZ(sim.z(s)),r=s.tr>=0?0:s.z===0?0:s.z===KH-1?PI:s.x===0?PI/2:-PI/2;
       if(s.t==='K')G3.put(MX.board,x,TOP,z,r);if(s.box){const m=MX[s.box+'.raw'],k=SOURCE[s.box],n=s.grow?(s.item?0:s.n):k==='well'||s.item?0:3;for(let i=0;i<n;i++){let a=i*1.65+.7,d=.4,y=.22,q=.6;if(k==='tree'){const p=[[-.08,-.1,1.36],[-.66,.16,1.14],[.2,-.6,1.16],[-.34,-.24,1.76]][i];G3.put(m,x+p[0],TOP+p[2],z+p[1],a,.56);continue}if(k==='pond'){a=this.t*.9+i*1.6;y=.22+Math.max(0,Math.sin(this.t*2.4+i*2))*.07}else if(k==='log'){G3.put(m,x-.5+i*.34,TOP+(i%2?.4:.54),z+(i%2?.34:-.28),i,.56);continue}else if(k==='nest')d=.24,y=.14,q=.5;else if(k==='sack'||k==='shelf')d=.34,y=k==='sack'?.06:.2,a=i*1.2+5.2;G3.put(m,x+Math.sin(a)*d,TOP+y,z+Math.cos(a)*d,k==='pond'?a+1.6:a*1.7,q)}}
       if(s.t==='R')for(let i=0;i<s.n;i++)G3.put(MX.plate,x,TOP+.06+i*.11,z,i*.4);if(s.t==='D'&&s.n)this.item({k:'dirty',n:s.n},x,TOP+.08,z);if(s.t==='S')for(let i=0;i<Math.min(3,s.n);i++)G3.put(MX.dirty,x+i*.14-.1,TOP-.22+i*.1,z+.06,i,.86);

@@ -81,7 +81,8 @@ function buildMeshes(){
   MX.mark=(()=>{const m=new Fig();for(let i=0;i<8;i++){const a=i/8*TAU;for(let j=0;j<4;j++){const p=a+j*.13,q=p+.13,P=(t,r)=>[Math.sin(t)*r,0,Math.cos(t)*r];m.ink(0xffffff,GLOW).quad(P(p,.78),P(p,.92),P(q,.92),P(q,.78))}}m.ink(0xffffff,GLOW).tri([-.2,0,1],[.2,0,1],[0,0,1.28]);return m.done({shade:false})})();
   MX.point=(()=>{const m=new Fig();m.ink(0xffc928,GLOW).push().rx(PI).post(.34,.01,.5,4).pop();m.ink(0xffffff,GLOW).push().move(0,.42,0).box(.2,.36,.2).pop();return m.done({shade:false})})();
   // ---- the trolley on its rails: four squares of end-grain on a red cart
-  MX.car=F(m=>{const L=TLEN*U;m.X(0xa8652f,0,TOP-.1,0,1.96,.2,L-.04,PLAIN);for(let i=0;i<4;i++)for(let j=0;j<16;j++)m.X([0xc98a4c,0xbd7c40,0xd39a5c,0xb87438][(i*3+j*7+(i*j%3))%4],-.735+i*.49,TOP+.005,-L/2+.25+j*.5,.475,.02,.485,PLAIN);m.X(0xb2331f,0,.92,0,1.7,1.2,L-.3,GLOSS);m.X(0x8c2415,0,.34,0,1.5,.2,L-.5,PLAIN);for(const s of[-1,1]){for(let i=0;i<4;i++){const z=-L/2+1+i*2;m.X(0xd6492f,s*.86,1,z,.04,.95,1.5,GLOSS);m.X(CREAM,s*.885,1,z,.03,.6,1.1,GLOSS);m.X(0xd6492f,s*.9,1,z,.03,.46,.94,GLOSS);m.P(BRASS,s*.95,1.2,z,.03,.03,.5,METAL,8,PI/2)}m.P(BRASS,s*1.02,TOP-.12,0,.05,.05,L-.3,METAL,8,PI/2);for(const z of[-3.2,-1.1,1.1,3.2]){m.P(0x2a2c34,s*.62,.2,z,.2,.2,.14,METAL,16,0,PI/2);m.P(BRASS,s*.7,.2,z,.07,.07,.04,METAL,10,0,PI/2)}}for(const s of[-1,1])m.X(MUST,0,.55,s*(L/2-.13),1.5,.26,.06,PLAIN)});
+  const car=(frame,woods)=>F(m=>{const L=TLEN*U;m.X(frame,0,TOP-.1,0,1.96,.2,L-.04,PLAIN);for(let i=0;i<4;i++)for(let j=0;j<16;j++)m.X(woods[(i*3+j*7+(i*j%3))%4],-.735+i*.49,TOP+.005,-L/2+.25+j*.5,.475,.02,.485,PLAIN);m.X(0xb2331f,0,.92,0,1.7,1.2,L-.3,GLOSS);m.X(0x8c2415,0,.34,0,1.5,.2,L-.5,PLAIN);for(const s of[-1,1]){for(let i=0;i<4;i++){const z=-L/2+1+i*2;m.X(0xd6492f,s*.86,1,z,.04,.95,1.5,GLOSS);m.X(CREAM,s*.885,1,z,.03,.6,1.1,GLOSS);m.X(0xd6492f,s*.9,1,z,.03,.46,.94,GLOSS);m.P(BRASS,s*.95,1.2,z,.03,.03,.5,METAL,8,PI/2)}m.P(BRASS,s*1.02,TOP-.12,0,.05,.05,L-.3,METAL,8,PI/2);for(const z of[-3.2,-1.1,1.1,3.2]){m.P(0x2a2c34,s*.62,.2,z,.2,.2,.14,METAL,16,0,PI/2);m.P(BRASS,s*.7,.2,z,.07,.07,.04,METAL,10,0,PI/2)}}for(const s of[-1,1])m.X(MUST,0,.55,s*(L/2-.13),1.5,.26,.06,PLAIN)});
+  for(const k in STYLE){const[f,...w]=STYLE[k][1];MX['car.'+k]=car(f,w)}MX.car=MX['car.ferry'];
   MX.gull=F(m=>{m.B(0xfdfdfb,0,0,0,.26,.24,.5,PLAIN,12,8);m.B(0xffffff,0,.2,.42,.19,.19,.2,PLAIN,10,8);m.P(0xf2a324,0,.17,.68,.06,.015,.24,PLAIN,7,PI/2);for(const s of[-1,1])m.B(0x16161c,s*.13,.25,.53,.03,.04,.03,GLOSS,6,5);m.petal(0xc9d2da,0,.02,-.4,PI,.4,.16);m.ink(TOM,GLOSS);m.X(TOM,-.08,.06,.56,.13,.11,.05,GLOSS);m.X(TOM,.08,.06,.56,.13,.11,.05,GLOSS);m.B(0x8f2414,0,.06,.58,.035,.04,.03)});
   MX.wing=F(m=>{m.ink(0xe8edf1);const P=[[0,0,.22],[.55,.07,.2],[1.15,0,-.12],[.55,.04,-.22],[0,0,-.24]];m.quad(P[0],P[1],P[3],P[4]).tri(P[1],P[2],P[3]);m.ink(0x3c424c);m.tri([.9,.035,.03],[1.25,0,-.16],[.85,.02,-.18])});
   MX.foam=(()=>{const m=new Fig();for(let i=0;i<7;i++)m.disc(0xffffff,Math.sin(i*2.3)*.7*(i/7+.3),.0+i*.002,Math.cos(i*1.7)*.35,.22+.2*((i*37%10)/10),9,PLAIN,.6);return m.done({shade:false})})();
@@ -90,32 +91,43 @@ function buildMeshes(){
 }
 
 /** The floor, the counters that stay where they are, and the ferry round them. Returns the two meshes that never move. */
+/* The counters of each place: [sides, the dark panel, the door, the foot, the edge of the top, the top] and the middle table [frame, four woods] */
+const STYLE={ferry:[[0x2b7f93,0x1f6678,0x3a97a8,NAVY,0x9a5a2a,0xd89e5c],[0xa8652f,0xc98a4c,0xbd7c40,0xd39a5c,0xb87438]],
+  train:[[0x6a2028,0x4a141c,0x8a3038,0x1c1014,0x3a2014,0x7a4a2c],[0xc8a050,0x6a4028,0x5a3420,0x7a4c30,0x543020]],
+  snow:[[0x8a5a34,0x6a4226,0xa87446,0x3a281a,0xb8c8d4,0xeaf4fa],[0x4a6a8a,0xdfeef6,0xcfe4f0,0xeef8fc,0xc4dcea]],
+  tropic:[[0xc8a24a,0x9a7a2e,0xe0c06a,0x6a5020,0x2f8a5a,0xf0d890],[0x8a6a2a,0xd8b458,0xc8a246,0xe6c46c,0xbc943c]],
+  volcano:[[0x3a3236,0x262024,0x52464a,0x140e10,0x6a2a1a,0x8a7a74],[0x5a2a1a,0x6a5c5a,0x584a48,0x7a6a66,0x4e4240]],
+  farm:[[0xb8402e,0x8a2a1e,0xf4ead8,0x4a2a1a,0x8a6a3a,0xe8c888],[0x6a4a2a,0xd8b070,0xc8a060,0xe4bc80,0xbc9050]],
+  market:[[0x2a2446,0x1a1530,0x8a2a5a,0x0e0c18,0xc8963a,0x5a4060],[0xc8963a,0x5a3a50,0x4a2e42,0x6a465e,0x422838]]};
 function buildShip(sim){
   const f=new Fig(),P=sim.place||'ferry';
   // the floor's colours: tiles on the ferry, dark boards on the train, blue ice in the snow
-  const FL={tropic:[0xb08850,0xf4dca0,0xecd090,0x5fb89a,0x3f9c6a,0xffffff],volcano:[0x120c0c,0x3a3030,0x322828,0x8a3018,0x5a2016,0xff7a2a],ferry:[0x8fa3b0,0xdfe4de,0xd2dcdc,0x7fa6d6,0x6fbdb6,0xdc8468],train:[0x2a1a14,0x7a4a2c,0x6c4026,0xd8a850,0x8a2430,0xe8c878],snow:[0x8fb8d0,0xe4f4fb,0xcfeaf6,0xffffff,0xbfe4f4,0xffffff]}[P];
+  const FL={farm:[0x6a4a2a,0xc89a64,0xbc8c58,0x7a9a3a,0x5a7a2a,0xf0d890],market:[0x1a1826,0x4a4660,0x403c56,0xe8a83a,0xc84a5a,0xffd87a],tropic:[0xb08850,0xf4dca0,0xecd090,0x5fb89a,0x3f9c6a,0xffffff],volcano:[0x120c0c,0x3a3030,0x322828,0x8a3018,0x5a2016,0xff7a2a],ferry:[0x8fa3b0,0xdfe4de,0xd2dcdc,0x7fa6d6,0x6fbdb6,0xdc8468],train:[0x2a1a14,0x7a4a2c,0x6c4026,0xd8a850,0x8a2430,0xe8c878],snow:[0x8fb8d0,0xe4f4fb,0xcfeaf6,0xffffff,0xbfe4f4,0xffffff]}[P];
   // the tiled floor: a flower in every square, a quarter of a rosette in every corner, so that four squares make one
   for(let x=1;x<KW-1;x++)for(let z=1;z<KH-1;z++){const X=WX(x),Z=WZ(z);f.X(FL[0],X,-.06,Z,2,.1,2,PLAIN);f.X((x+z)%2?FL[1]:FL[2],X,-.02,Z,1.94,.06,1.94,MATTE,.995);const y=.0125;
     for(let i=0;i<8;i++)f.petal(i%2?FL[3]:FL[4],X,y+(i%2)*.002,Z,i/8*TAU,i%2?.38:.46,i%2?.1:.085,PLAIN);f.disc(FL[5],X,y+.006,Z,.1,10);
     for(const a of[-1,1])for(const b of[-1,1]){const A=Math.atan2(-a,-b);for(const d of[-.52,0,.52])f.petal(FL[3],X+a*.95,y,Z+b*.95,A+d,.4,.09,PLAIN);f.petal(FL[5],X+a*.95,y+.003,Z+b*.95,A,.2,.05,PLAIN)}}
   f.X(0x7d94a3,0,-.07,0,22.6,.1,12.6,PLAIN);
-  // the rails of the trolley
-  for(const s of[-1,1]){f.X(BRASS,WX(TX)+s*.62,.03,0,.12,.06,12,METAL);f.X(0x8b98a3,WX(TX)+s*.62,.014,0,.3,.02,12,PLAIN)}
-  for(let z=1;z<KH-1;z++)for(const d of[-.5,.5])f.X(0xbcc7cf,WX(TX),.016,WZ(z)+d,1.3,.02,.14,PLAIN);
+  // the rails of the trolley, where the floor moves
+  const rails=!!PLACES[P].lean;
+  if(rails)for(const s of[-1,1]){f.X(BRASS,WX(TX)+s*.62,.03,0,.12,.06,12,METAL);f.X(0x8b98a3,WX(TX)+s*.62,.014,0,.3,.02,12,PLAIN)}
+  if(rails)for(let z=1;z<KH-1;z++)for(const d of[-.5,.5])f.X(0xbcc7cf,WX(TX),.016,WZ(z)+d,1.3,.02,.14,PLAIN);
   // ---- what stands in the middle: a stream, crevices of lava, frozen ponds, stacks of luggage
   for(const[a,b,c,d]of sim.isles||[]){const X=(WX(a)+WX(c))/2,Z=(WZ(b)+WZ(d))/2,w=WX(c)-WX(a),h=WZ(d)-WZ(b);
     if(P==='train'){f.X(0x3a2418,X,.1,Z,w,.2,h,PLAIN);for(let i=0;i<Math.floor(w/1.1);i++){const u=X-w/2+.6+i*1.1;f.X([0x9a4a30,0x2f6a5a,0x6a4a8a,0xc8963a][i%4],u,.5,Z,1,.6,h*.8,GLOSS,.94);f.X(0xe8c878,u,.82,Z,.5,.06,.14,METAL);if(i%2===0)f.X([0x2f6a5a,0x9a4a30][i%4?1:0],u,1.05,Z,.8,.4,h*.6,GLOSS,.94)}continue}
+    if(P==='farm'){for(let u=X-w/2+.5;u<X+w/2;u+=1){f.P(0xe0bc54,u,.42,Z,.44,.44,h-.1,PLAIN,12,PI/2);for(const s of[-.3,.3])f.torus(0x9a7a2a,u,.42,Z+s*(h/2),.43,.025,{up:0})}f.X(0xc8a444,X,.08,Z,w,.14,h,PLAIN);continue}
+    if(P==='market'){f.X(0x6a4a30,X,.4,Z,w,.8,h,OAK);f.X(0x8a5a32,X,.84,Z,w+.12,.1,h+.12,OAK);f.X(0x2a2430,X,1.4,Z,.1,1,.1,PLAIN);f.B(0xffb840,X,2,Z,.32,.4,.32,GLOW,12,8);f.X(0xc8402e,X,2.44,Z,.4,.1,.4,PLAIN);for(let i=0;i<5;i++)f.B([0xe23a22,0x6cb54a,0xf4c430,0x5a2a72,0xf08a6a][i],X+Math.sin(i*1.3)*w*.3,.98,Z+Math.cos(i*2.1)*h*.32,.18,.15,.18,GLOSS,8,6);continue}
     const[edge,fill,kind]=P==='tropic'?[0xc89a5a,0x2fb0c8,LAKE]:P==='volcano'?[0x1c1414,0xff6a14,GLOW]:[0xffffff,0x5aa8d8,LAKE];
     f.X(edge,X,.06,Z,w+.16,.1,h+.16,MATTE);f.X(fill,X,.12,Z,w-.14,.04,h-.14,kind);
     for(let i=0;i<Math.round(w*h/1.3);i++){const u=X+Math.sin(i*2.4)*(w/2-.3),v=Z+Math.cos(i*1.7)*(h/2-.3);if(P==='tropic'){if(i%2)f.petal(0x3c9a44,u,.15,v,i,.3,.22,PLAIN);else f.torus(0xd8f6fc,u,.145,v,.18,.014,{up:1})}else if(P==='volcano')f.B(i%2?0xffc040:0x3a201a,u,.14,v,.2,.07,.2,i%2?GLOW:PLAIN,8,5);else f.B(0xeefaff,u,.13,v,.26,.05,.2,GLOSS,8,5)}
     for(let i=0;i<14;i++){const t=i/14,L=2*(w+h),q=t*L,[u,v]=q<w?[X-w/2+q,Z-h/2]:q<w+h?[X+w/2,Z-h/2+q-w]:q<2*w+h?[X+w/2-(q-w-h),Z+h/2]:[X-w/2,Z+h/2-(q-2*w-h)];f.B(P==='tropic'?0x9a9488:P==='volcano'?0x342624:0xdcecf4,u,.14,v,.16+(i%3)*.04,.12,.16,MATTE,7,5)}}
   // ---- counters
-  const base=(x,z,rot,t)=>{const X=WX(x),Z=WZ(z);if(t==='V'){f.push().move(X,TOP,Z).ry(rot);for(const s of[-1,1])f.X(0xb8603a,s*.86,.5,-.1,.26,1,1.5,MATTE);f.X(0x2a1a14,0,.55,-.82,1.6,1.1,.14,PLAIN);f.X(0xffa030,0,.3,-.72,1.1,.34,.04,GLOW);f.B(0xc87048,0,1.02,-.16,1.02,.46,.86,MATTE,18,9);f.P(0x8a4a2c,.4,1.6,-.4,.14,.17,.5,MATTE,10);f.pop()}f.push().move(X,0,Z).ry(rot);const hot=t==='P'||t==='N',bod=hot?0xd9dee2:t==='S'?0xe9ede9:0x2b7f93;
-    f.X(NAVY,0,.12,-.08,1.96,.24,1.76,PLAIN);f.X(bod,0,.86,0,1.98,1.3,1.9,GLOSS);if(!hot){f.X(0x1f6678,0,.88,.955,1.66,1.02,.03,PLAIN);f.X(t==='S'?0xcfe0e4:0x3a97a8,0,.88,.97,1.5,.86,.04,GLOSS);for(let i=0;i<8;i++){f.push().move(0,.92,.995).rx(PI/2);f.petal(i%2?CREAM:0x9fdad6,0,0,0,i/8*TAU,i%2?.2:.28,.055);f.pop()}f.P(BRASS,.56,.92,1.03,.05,.05,.07,METAL,10,PI/2)}
+  const base=(x,z,rot,t)=>{const X=WX(x),Z=WZ(z);if(t==='V'){f.push().move(X,TOP,Z).ry(rot);for(const s of[-1,1])f.X(0xb8603a,s*.86,.5,-.1,.26,1,1.5,MATTE);f.X(0x2a1a14,0,.55,-.82,1.6,1.1,.14,PLAIN);f.X(0xffa030,0,.3,-.72,1.1,.34,.04,GLOW);f.B(0xc87048,0,1.02,-.16,1.02,.46,.86,MATTE,18,9);f.P(0x8a4a2c,.4,1.6,-.4,.14,.17,.5,MATTE,10);f.pop()}f.push().move(X,0,Z).ry(rot);const hot=t==='P'||t==='N',bod=hot?0xd9dee2:t==='S'?0xe9ede9:STYLE[P][0][0];
+    const C=STYLE[P][0];f.X(C[3],0,.12,-.08,1.96,.24,1.76,PLAIN);f.X(bod,0,.86,0,1.98,1.3,1.9,GLOSS);if(!hot){f.X(C[1],0,.88,.955,1.66,1.02,.03,PLAIN);f.X(t==='S'?0xcfe0e4:C[2],0,.88,.97,1.5,.86,.04,GLOSS);for(let i=0;i<8;i++){f.push().move(0,.92,.995).rx(PI/2);f.petal(i%2?CREAM:0x9fdad6,0,0,0,i/8*TAU,i%2?.2:.28,.055);f.pop()}f.P(BRASS,.56,.92,1.03,.05,.05,.07,METAL,10,PI/2)}
     else{f.X(0x2a2e37,0,.72,.955,1.5,.72,.04,GLOSS);f.X(0xffa63c,0,.7,.975,1.15,.34,.02,GLOW);f.P(STEEL,0,1.16,1.05,.035,.035,1.4,METAL,8,0,PI/2);for(const s of[-.6,-.2,.2,.6])f.P(s<0?TOM:CREAM,s,1.4,.98,.085,.07,.1,GLOSS,12,PI/2)}
     if(hot){f.X(0xb9c2c9,0,TOP-.1,0,2,.18,2,METAL);f.X(0x23262e,0,TOP-.005,0,1.6,.03,1.6,GLOSS);f.torus(0x3a3e49,0,TOP+.02,0,.55,.045,{k:GLOSS,m:6});f.torus(0xff7a2a,0,TOP+.012,0,.4,.03,{k:GLOW,m:5});for(let i=0;i<4;i++)f.X(0x3a3e49,Math.sin(i*PI/2)*.5,TOP+.035,Math.cos(i*PI/2)*.5,i%2?.5:.08,.05,i%2?.08:.5,GLOSS)}
     else if(t==='S'){f.X(0xe2e6e6,0,TOP-.1,.86,2,.2,.28,GLOSS);f.X(0xe2e6e6,0,TOP-.1,-.8,2,.2,.4,GLOSS);for(const s of[-1,1])f.X(0xe2e6e6,s*.88,TOP-.1,0,.24,.2,1.6,GLOSS);f.X(0x8fa4ae,0,1.2,.06,1.54,.05,1.4,METAL);f.X(0x57b7c9,0,1.5,.06,1.54,.03,1.4,LAKE);f.V(BRASS,[[0,TOP,-.78],[0,TOP+.75,-.78],[0,TOP+.9,-.55],[0,TOP+.78,-.3]],.07,METAL,8);for(const s of[-1,1])f.X(s<0?TOM:COB2,s*.3,TOP+.1,-.78,.22,.14,.14,GLOSS)}
-    else{f.X(0x9a5a2a,0,TOP-.12,0,2,.2,2,OAK);f.X(0xd89e5c,0,TOP-.015,0,1.9,.03,1.9,OAK)}
+    else{f.X(C[4],0,TOP-.12,0,2,.2,2,OAK);f.X(C[5],0,TOP-.015,0,1.9,.03,1.9,OAK)}
     f.pop()};
   const side=s=>s.z===0?0:s.z===KH-1?PI:s.x===0?PI/2:-PI/2;
   for(const s of sim.st)if(s.tr<0){const r=side(s);base(s.x,s.z,r,s.t);const X=WX(s.x),Z=WZ(s.z);f.push().move(X,TOP,Z).ry(r);
@@ -174,6 +186,20 @@ function round(P){
     for(const[x,z,k]of[[x0-2,-zz-2,1.3],[x0-3.6,1,1],[x0-2.2,zz+1.6,.9],[x1+2,-zz-2,1.2],[x1+3.6,1,1.35],[x1+2,zz+2,1],[0,-zz-3.4,1.1],[-7,-zz-2.6,.9],[8,-zz-3,1]])palm(x,z,k);
     for(let i=0;i<40;i++)h.B([0xffffff,0xf0a0b0,0x8fd0c0][i%3],x0-4+((i*7.7)%(x1-x0+8)),.05,(i%2?1:-1)*(zz+1.2+(i%5)*.5),.14,.06,.18,PLAIN,6,4);
     w.land(170,44,()=>0,(x,z)=>Math.abs(z)<13&&Math.abs(x)<19?0xe8cc8c:Math.hypot(x/1.6,z)<20?0x3fc8c0:0x1f97a8,WATER);
+  }else if(P==='farm'){
+    h.X(0x8a6a3a,(x0+x1)/2,-.35,0,x1-x0+2,.4,zz*2+2,PLAIN);
+    for(let x=x0-1.5;x<=x1+1.5;x+=1.6)for(const z of[-zz-1.4,zz+1.4]){h.X(0xf4ead8,x,.5,z,.14,1,.14,OAK);h.X(0xf4ead8,x+.8,.7,z,1.6,.1,.06,OAK);h.X(0xf4ead8,x+.8,.4,z,1.6,.1,.06,OAK)}
+    h.push().move(0,0,-zz-7);h.X(0xb8402e,0,1.9,0,8,3.8,4,MATTE);for(const s of[-1,1]){h.push().move(s*2.1,4.5,0).rz(-s*.55);h.X(0x5a3a2a,0,0,0,5,.28,4.4,MATTE);h.pop()}h.X(0xfff3dc,0,1.3,2.02,2.2,2.6,.06,PLAIN);h.X(0x8a2a1e,0,1.3,2.06,1.8,2.3,.06,MATTE);h.pop();
+    const tree=(x,z,k)=>{h.P(0x7a4e2c,x,.9*k,z,.22*k,.34*k,1.8*k,WOOD,8);for(const[a,y,b,r]of[[0,2.5,0,1.3],[.7,2,.3,.8],[-.7,2.1,-.2,.85]])h.B(0x4c9a3c,x+a*k,y*k,z+b*k,r*k,r*.85*k,r*k,PLAIN,12,8);for(let i=0;i<6;i++)h.B(0xd8342c,x+Math.sin(i*2.4)*1.1*k,(2.2+(i%3)*.4)*k,z+Math.cos(i*2.4)*1.1*k,.16,.16,.16,GLOSS,7,5)};
+    for(const[x,z,k]of[[x0-3,-zz-1,1],[x0-3.4,zz,1.2],[x1+3,-zz-2,1.1],[x1+3.4,zz-1,.95],[-9,-zz-5,1.2],[9,-zz-5,1]])tree(x,z,k);
+    for(let i=0;i<24;i++){const x=x0-4+((i*5.7)%(x1-x0+8)),z=(i%2?1:-1)*(zz+2.4+(i%4)*.7);h.B(i%3?0xffffff:0xffd84a,x,.08,z,.14,.09,.14,PLAIN,6,4)}
+    w.land(170,44,()=>0,(x,z)=>((Math.sin(x*.23)+Math.cos(z*.31))>.4?0x6aa83c:0x5c9834),PLAIN);
+  }else if(P==='market'){
+    h.X(0x2a2638,(x0+x1)/2,-.35,0,x1-x0+2,.4,zz*2+2,PLAIN);
+    const stall=(x,z,c)=>{for(const s of[-1,1])h.X(0x6a4a30,x+s*1.4,1.1,z,.14,2.2,.14,OAK);h.X(0x8a5a32,x,.6,z,3,1.2,1.2,OAK);for(let i=0;i<7;i++)h.X(i%2?0xfff3dc:c,x-1.32+i*.44,2.3,z+.1,.44,.16,1.6,PLAIN);for(const s of[-1,0,1])h.B(0xffc850,x+s*.9,1.9,z+.8,.22,.28,.22,GLOW,10,7)};
+    [[-9,-zz-2.4,0xd8402e],[-3,-zz-2.8,0x2a8a7a],[3,-zz-2.4,0xe8a020],[9,-zz-2.8,0x8a3a9a],[x0-3,-2,0x2a6ab8],[x0-3,3,0xd8402e],[x1+3,-2,0xe8a020],[x1+3,3,0x2a8a7a],[-5,zz+3,0x8a3a9a],[5,zz+3,0x2a6ab8]].forEach(a=>stall(...a));
+    for(let i=0;i<26;i++){const x=x0-2+(i%13)*((x1-x0+4)/12),z=(i<13?-1:1)*(zz+1.3);h.B([0xff5a3a,0xffc850,0xff8a4a][i%3],x,3.1-(i%2)*.2,z,.2,.26,.2,GLOW,10,7);h.X(0x14121c,x,3.5,z,.9,.03,.03,PLAIN)}
+    w.land(170,44,()=>0,(x,z)=>(((x*.8|0)+(z*.8|0))%2?0x2e2a3c:0x262234),PLAIN);
   }else if(P==='volcano'){
     h.X(0x2a2020,(x0+x1)/2,-.35,0,x1-x0+2,.4,zz*2+2,PLAIN);
     for(let i=0;i<60;i++){const x=x0-5+((i*9.3)%(x1-x0+10)),z=(i%2?1:-1)*(zz+1+(i%7)*.7);h.B(i%4?0x2c2422:0x453430,x,.1,z,.3+(i%3)*.2,.24+(i%5)*.07,.34,PLAIN,7,5);if(i%5===0)h.disc(0xff6a18,x+.7,.02,z,.4,10,GLOW)}

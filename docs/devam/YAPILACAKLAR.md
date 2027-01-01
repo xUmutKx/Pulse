@@ -99,3 +99,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Hatta Kalın: harita siyah (derlenmedi).
 
 - Tuz Biber: 25 malzeme, 50 yemek (12 içecek), 5 mutfak (tropik kıyı ve yanardağ), karıştırıcı, toplanan ağaçlar, kedi, dağınık malzeme kutuları (derlenmedi; telefonda denenmedi).
+- Tuz Biber: 8 aşçı, güç eşyaları, fırın ve şekerleme, çiftlik ve gece pazarı, her mutfağa kendi görünümü, "yapım aşamasında" kaldırıldı (derlenmedi; telefonda denenmedi).
