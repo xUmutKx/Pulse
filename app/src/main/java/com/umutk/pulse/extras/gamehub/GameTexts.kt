@@ -5,6 +5,7 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+kirkyama|Two armies of wobbly rag dolls fight on a quilt until the stuffing flies.|Sallanan bez bebeklerden iki ordu, yorganın üstünde pamukları uçuşana dek savaşır.
 avuc|Make a world in your palm, let twenty-four peoples build realms and go to war, then walk it as any one of them|Avucunda bir dünya kur, yirmi dört halk ülke kursun, savaşsın; sonra içinden birinin arkasına geçip yürü
 aksamcani|Ride out, build, and ring the bell before the Hush comes. Nine lands, from a campfire to a city of light.|Sür, kur ve suskunlar gelmeden çanı çal. Ocakbaşından ışık şehrine dokuz ülke.
 sayim|A prison break planned between two counts.|İki sayım arasına sığan bir hapisten kaçış.
