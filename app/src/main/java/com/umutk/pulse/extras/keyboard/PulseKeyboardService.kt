@@ -1712,6 +1712,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.hardware = hardwareAttached()
         st.hwOpen = false
         inlineAll = emptyList(); st.inline = emptyList(); st.emojiQuery = null
+        if (!restarting) KbVault.forgetBar()
+        if (!st.incognito && KeyboardPrefs.inlineAutofill && KbVault.box(info).let { it == KbVault.USER || it == KbVault.PASS }) info.packageName?.let { pk -> scope.launch(Dispatchers.IO) { runCatching { if (KbVault.isBrowser(this@PulseKeyboardService, pk)) { kotlinx.coroutines.delay(80); KbVault.lookAtBar(this@PulseKeyboardService, pk) } } } }
         st.forceLayout = null; st.panel = "keys"
         st.clipItems = ClipStore.load(this)
         // the settings may have changed the language since the last field
@@ -4532,7 +4534,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (currentInputConnection == null || !KeyboardPrefs.otpOn || st.incognito) return false
         val otp = KbOtp.fresh() ?: return false
         val typed = typedDigits()
-        if (typed == otp || emailField || (typed.isNotEmpty() && word.isEmpty() && !otp.startsWith(typed))) return false
+        if (typed == otp || emailField && KbVault.box(currentInputEditorInfo) != KbVault.CODE || (typed.isNotEmpty() && word.isEmpty() && !otp.startsWith(typed))) return false
         val n = maxOf(3, slotWords.size)
         val w = Array(n) { slotWords.getOrElse(it) { "" } }
         val sl = MutableList(n) { st.slots.getOrElse(it) { "" } }
@@ -4549,9 +4551,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun maySms() = checkSelfPermission(android.Manifest.permission.READ_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
     /** A box for a code while Pulse may not read SMS (Android hides codes in notifications from other apps): a chip that asks for it, until it was turned away twice. */
     private fun showCodeAsk(): Boolean {
-        if (!st.numpad || !KeyboardPrefs.otpOn || st.incognito || !smsDeclared || maySms()) return false
+        if (!KeyboardPrefs.otpOn || st.incognito || !smsDeclared || maySms()) return false
         if (getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).getInt("smsAsked", 0) >= 2 || typedDigits().isNotEmpty()) return false
         val info = currentInputEditorInfo ?: return false
+        // (many sites ask for the code in an ordinary text box that says what it is for)
+        if (!st.numpad && KbVault.box(info) != KbVault.CODE) return false
         val label = (info.hintText?.toString().orEmpty() + " " + info.label?.toString().orEmpty() + " " + info.privateImeOptions.orEmpty() + " " + currentInputConnection?.getTextBeforeCursor(4, 0)?.toString().orEmpty()).lowercase()
         val bare = label.isBlank() && info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
         if (!bare && KbVault.box(info) != KbVault.CODE && listOf("code", "kod", "otp", "sms", "verif", "doğrulama", "dogrulama", "onay", "one-time", "g-").none { it in label }) return false
