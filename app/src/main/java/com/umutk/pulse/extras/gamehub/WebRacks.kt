@@ -43,7 +43,7 @@ internal object WebRacks {
         ACTION to ids("acikisik nar damdan moloz kutualay komurkemik heybe ocak erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
         PUZZLE to ids("dizgi yuzyil gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
         SPORT to ids("nightrush ridgerun dustwake cotacero patika backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
-        STRATEGY to ids("tenekeay sahte zemheri kirkgece hatta brinewell gecegunduz kirkyama avuc aksamcani sayim dikentepe buyurun aktarma hileli tabya karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
+        STRATEGY to ids("leke tenekeay sahte zemheri kirkgece hatta brinewell gecegunduz kirkyama avuc aksamcani sayim dikentepe buyurun aktarma hileli tabya karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
         ADVENTURE to ids("kilim tuzbulteni kabukada sisalti yedikat koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
         WORDS to ids("tricktype mathtricks stitchandscript"),
         KIDS to ids("barncount critterpuzzles glowtrace minipainters paintgarage pizzashop popquiz unicornmeadow"),
