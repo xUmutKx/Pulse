@@ -1,0 +1,4 @@
+/* The plain view of flat.js, played by the bot to a size: node flat.js out.png r */
+const L=require('./lab.js'),req=require('module').createRequire((process.env.TOOLS||'/home/claude/tools')+'/x.js'),fs=require('fs'),B=require('./bot.js'),vm=require('vm');const X=L.load(['gl','mesh','flat','house','game']),C=req('@napi-rs/canvas').createCanvas(960,540);
+const src=fs.readFileSync(__dirname+'/../flat.js','utf8'),Flat=new Function('M4','V',src+';return Flat')(X.M4,X.V),P=Flat(C);for(const k of[...X.KINDS.map(k=>k.id),'cat','curl','eye',...X.ROOMK]){const K=X.KINDS.find(q=>q.id===k);P.add(k,X.shape(k),K?K.s:({cat:15,curl:13,eye:1})[k]||26)}
+const{S}=B.play(1,{until:+process.argv[3]||5,max:400});const o={w:960,h:540,time:3,dt:1};let t0=Date.now();for(let i=0;i<4;i++)X.viewOf(S,P,o);console.log((Date.now()-t0)/4+'ms');fs.writeFileSync(process.argv[2],C.toBuffer('image/png'));
