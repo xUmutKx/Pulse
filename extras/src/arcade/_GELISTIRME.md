@@ -77,7 +77,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `gridkeeper` | Gridkeeper | 2 | `_guide.js` | içerik az |
 | `hileli` | Loaded Dice | 26 | – | kayıt dışa aktarma yok |
 | `hokey` | Air Hockey | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` |  |
-| `hollowkeep` | Hollow Keep | 2 | `_g3.js` `_guide.js` | içerik az |
+| `hollowkeep` | Hollow Keep | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `hookline` | Hookline | 2 | `_guide.js` | içerik az |
 | `iksir` | Potion House | 14 | `_pics.js` `_guide.js` |  |
 | `incehava` | Thin Air | 36 | `_guide.js` |  |
