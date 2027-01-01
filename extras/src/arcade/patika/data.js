@@ -30,7 +30,7 @@ const TRAILS=[
  [['Shepherd’s Bend','Çoban Dönemeci'],['The shepherd hangs a bell on every goat so that fog cannot steal one. Clever man.','Çoban, sis çalmasın diye her keçiye bir çan asıyor. Akıllı adam.']],
  [['Bee Line','Arı Hattı'],['I hung my bell on a post where two paths part. Somebody rang it by evening.','Çanımı iki yolun ayrıldığı direğe astım. Akşama kalmadan biri çaldı.']],
  [['Warm Stones','Ilık Taşlar'],['A girl came down on a bike with no brakes. She said brakes were for people with time.','Freni olmayan bir bisikletle bir kız indi. Fren, vakti olanlar içinmiş.']],
- [['Three Pines','Üç Çamlar'],['Gave her my old brake blocks. Her name is Defne. She paid me in plums.','Ona eski fren pabuçlarımı verdim. Adı Defne. Erikle ödedi.']],
+ [['Three Pines','Üç Çam'],['Gave her my old brake blocks. Her name is Defne. She paid me in plums.','Ona eski fren pabuçlarımı verdim. Adı Defne. Erikle ödedi.']],
  [['Cloud Shade','Bulut Gölgesi'],['Three bells on every trail from now on, off the easy line. The easy line needs no bell.','Bundan sonra her patikaya üç çan, kolay yolun dışına. Kolay yola çan gerekmez.']],
  [['Old Terrace','Eski Seki'],['Found a wall nobody remembers building. I swept it anyway.','Kimsenin yaptığını hatırlamadığı bir duvar buldum. Yine de süpürdüm.']],
  [['Evening Milk','Akşam Sütü'],['Defne rides down before the milk goes warm. I open the gate and count to forty.','Defne süt ılımadan iniyor. Kapıyı açıp kırka kadar sayıyorum.']],
