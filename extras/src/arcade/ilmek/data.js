@@ -21,6 +21,15 @@ const t=K.t,CARD={
   button:{kind:'coin',t:t('Button','Düğme'),d:t('Money, here. Lay it on a pocket to buy.','Burada para bu. Almak için cebe bırak.')},
   moth:{kind:'foe',t:t('Moth','Güve'),hp:6,d:t('Eats cloth, bites people. Lay a Stitcher beside it.','Kumaş yer, insan ısırır. Yanına bir nakışçı koy.')},
   square:{kind:'gold',t:t('First square','İlk kare'),d:t('3 cloth, 2 thread and a Stitcher finish it.','3 kumaş, 2 iplik ve bir nakışçı bitirir.')},
+  spool:{kind:'home',t:t('Spool','Makara'),sell:2,d:t('Lay one on a working pile and one on another: what the first makes runs down the thread to the second.','Birini çalışan bir yığına, birini başka bir yığına koy: ilkinin yaptığı iplikten ikinciye akar.')},
+  sea:{kind:'plant',t:t('Shallows','Sığlık'),u:5,sell:1,d:t('Fish for a pair of hands. With a pan: salt.','Bir çift ele balık. Tavayla: tuz.')},
+  fish:{kind:'food',t:t('Fish','Balık'),f:2,sell:2,d:t('Food: 2.','Yemek: 2.')},
+  smoked:{kind:'food',t:t('Smoked fish','Tütsü balık'),f:6,sell:5,d:t('Food: 6.','Yemek: 6.')},
+  net:{kind:'home',t:t('Net','Ağ'),sell:4,d:t('Net, Shallows and a Stitcher bring two fish.','Ağ, sığlık ve nakışçı iki balık getirir.')},
+  pan:{kind:'home',t:t('Salt pan','Tuz tavası'),sell:3,d:t('Pan, Shallows and a Stitcher: salt.','Tava, sığlık ve nakışçı: tuz.')},
+  salt:{kind:'thing',t:t('Salt','Tuz'),sell:3,d:t('The harbour trades in it.','Liman bununla ticaret yapar.')},
+  boat:{kind:'home',t:t('Boat','Kayık'),sell:12,d:t('The harbour square wants one.','Liman karesi bir tane ister.')},
+  harbour:{kind:'gold',t:t('Harbour square','Liman karesi'),d:t('A boat, 2 salt, 2 cloth and a Stitcher finish it.','Bir kayık, 2 tuz, 2 kumaş ve bir nakışçı bitirir.')},
   bundle:{kind:'gold',t:t('Bundle','Bohça'),d:t('Tap it to take things out.','Dokun, içinden bir şey çıkar.')}};
 const NAMES=['Elif','Nuri','Zehra','Kaya','Defne','Ozan','Suna','Yaman','Ipek','Cemre','Duru','Tuna'];
 /* '@' is any Stitcher. keep: what stays; out: what comes. */
@@ -28,8 +37,11 @@ const MAKE=[
   {id:'pick',n:{'@':1,bush:1},use:'bush',out:['berry'],s:5},{id:'chop',n:{'@':1,tree:1},use:'tree',out:['wood'],s:6},{id:'mine',n:{'@':1,rock:1},use:'rock',out:['stone'],s:7},{id:'pull',n:{'@':1,flax:1},use:'flax',out:['fibre'],s:5},
   {id:'spin',n:{'@':1,fibre:1},out:['thread'],s:5},{id:'card',n:{'@':1,wool:1},out:['thread','thread'],s:7},{id:'fire',n:{'@':1,wood:2,stone:1},out:['fire'],s:8},{id:'jam',n:{'@':1,fire:1,berry:2},keep:['fire'],out:['jam'],s:8},
   {id:'loom',n:{'@':1,wood:3,thread:1},out:['loom'],s:12},{id:'weave',n:{'@':1,loom:1,thread:2},keep:['loom'],out:['cloth'],s:10},{id:'needle',n:{'@':1,wood:1,stone:1},arm:1,out:[],s:8},{id:'house',n:{'@':1,wood:2,stone:2,cloth:1},out:['house'],s:14},
-  {id:'child',n:{'@':2,house:1},keep:['house'],out:['soul'],s:26},{id:'bed',n:{soil:1,berry:1},keep:['soil'],out:['berry','berry','berry'],s:28},{id:'shear',n:{sheep:1},keep:['sheep'],out:['wool'],s:28},{id:'sew',n:{'@':1,square:1,cloth:3,thread:2},end:1,out:[],s:15}];
-const PACK=[{t:t('Meadow','Çayır'),c:3,n:5,col:'#7f9a55',l:['bush','bush','tree','tree','rock','flax','flax','berry','wood','stone']},{t:t('Pasture','Otlak'),c:6,n:3,col:'#9a7fa8',l:['sheep','sheep','soil','soil','bush','flax','wool']},{t:t('Workshop','Atölye'),c:9,n:4,col:'#4f7f8b',l:['thread','thread','wool','wood','stone','cloth','fibre','wood']}];
+  {id:'child',n:{'@':2,house:1},keep:['house'],out:['soul'],s:26},{id:'bed',n:{soil:1,berry:1},keep:['soil'],out:['berry','berry','berry'],s:28},{id:'shear',n:{sheep:1},keep:['sheep'],out:['wool'],s:28},{id:'sew',n:{'@':1,square:1,cloth:3,thread:2},end:1,out:[],s:15},
+  {id:'spool',n:{'@':1,thread:2,wood:1},out:['spool'],s:8},{id:'fish',n:{'@':1,sea:1},use:'sea',out:['fish'],s:6},{id:'netfish',n:{'@':1,net:1,sea:1},keep:['net'],use:'sea',out:['fish','fish'],s:8},{id:'smoke',n:{'@':1,fire:1,fish:2},keep:['fire'],out:['smoked'],s:9},
+  {id:'net',n:{'@':1,thread:3,wood:1},out:['net'],s:10},{id:'pan',n:{'@':1,stone:3},out:['pan'],s:8},{id:'salt',n:{'@':1,pan:1,sea:1},keep:['pan'],use:'sea',out:['salt'],s:9},{id:'boat',n:{'@':1,wood:4,cloth:1,net:1},out:['boat'],s:16},
+  {id:'sew2',n:{'@':1,harbour:1,boat:1,salt:2,cloth:2},end:2,out:[],s:16}];
+const PACK=[{t:t('Meadow','Çayır'),c:3,n:5,col:'#7f9a55',l:['bush','bush','tree','tree','rock','flax','flax','berry','wood','stone']},{t:t('Pasture','Otlak'),c:6,n:3,col:'#9a7fa8',l:['sheep','sheep','soil','soil','bush','flax','wool']},{t:t('Workshop','Atölye'),c:9,n:4,col:'#4f7f8b',l:['thread','thread','wool','wood','stone','cloth','fibre','wood']},{t:t('Harbour','Liman'),c:12,n:4,col:'#3f6f9a',l:['sea','sea','sea','fish','fish','salt','wood','stone','thread'],late:1}];
 /* The first hour explains itself: one wish at a time, with a ring of thread round what it speaks of. */
 const WISH=[
   {t:t('Tap the bundle until it is empty.','Bohçaya boşalana kadar dokun.'),at:['bundle'],ok:S=>S.f.open},
