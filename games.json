@@ -39,6 +39,22 @@
 "size": 1197628
 },
 "adres": {
+"a": {
+"c": "#c9985e",
+"d": [
+"Three winter days on the street, a brush, and a card with an empty line.",
+"Sokakta üç kış günü, bir fırça ve adres satırı boş bir kimlik."
+],
+"d2": "#1c1a3a",
+"g": "big",
+"k": "calm",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"An Address",
+"Bir Adres"
+]
+},
 "f": {
 "art.js": "43d8f724b4113d6b8ea506cdd92f10f79023cb9f51e9c97cf404c60e4b15362d",
 "city.js": "4f46f9549e8fdae785f9de7e81cffa0e584c29a508d1470f7e234c06cf56a723",
@@ -198,6 +214,22 @@
 "size": 1187302
 },
 "bardak": {
+"a": {
+"c": "#dfa43a",
+"d": [
+"Pour tea, hold the perfect red, and let a table with one glass grow into ferries, hills and lighthouses.",
+"Çay doldur, tavşan kanını tuttur; tek bardaklık masa vapurlara, yamaçlara, fenerlere büyüsün."
+],
+"d2": "#12262b",
+"g": "big",
+"k": "calm",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"One More Glass",
+"Bir Bardak Daha"
+]
+},
 "f": {
 "art.js": "21b200baaba58c4e16b4cfee820b126a89544eb36f46c1073d1454f632a1083c",
 "core.js": "2a8e0e98000e048fa55e48b17b7b9bb6d58f6fd886c36fcfcb9a2cf3f0e164b4",
@@ -434,7 +466,7 @@
 "cover.jpg": "c3fb88a1d6c4037f84f7a53ae1424c3aad2b54c9f62c0f2813261ef5ecbafb25",
 "fonts/OFL.txt": "caddda91eee93f1d775e3a2d8c4915bbf040988bac65756d66fcf5510bb40773",
 "fonts/antonio.woff2": "25a439f6e70ac024c22a50c20bbd7f9d81ed2c0c582c9b3a0f22e2df40ee24cd",
-"game.js": "5c0e4c9ece02f980d6510cfe42a5fd6284bf721fc13d65ae2665b701e154fd22",
+"game.js": "4bfa99be5d9401c65d4d64cdddb3f326e9f69e6537816e7e70270be563f2ab74",
 "index.html": "cdef195404e92c039b0b1c5cb77f9cbb40233f5ad94a7bd8ba42990f9da771ad",
 "promo/1.jpg": "5ec808a2b3c6bbee30c01c474450db810b7e127710185600eb813f79373af2e2",
 "promo/2.jpg": "e9cf7e34cdbacea6f26b900162cca4b51388efa3bdad8f8d50150d00807ae652",
@@ -445,8 +477,8 @@
 },
 "k": "arcade",
 "n": "Off the Roof",
-"sha": "17c9f3683ec1abd757a6daa8c14681717a102ae41da32e29105e003ba0d146c2",
-"size": 1113076
+"sha": "2cd523cd7d753f5a895030f6b66fa7f6637773c57897e7f00b3e0565f0cfccfe",
+"size": 1113077
 },
 "deeplantern": {
 "a": {
@@ -2047,6 +2079,22 @@
 "size": 269219
 },
 "maya": {
+"a": {
+"c": "#dd8a2a",
+"d": [
+"A pinch of dough swallows whatever is smaller, keeps warm and outgrows the kitchen.",
+"Bir tutam hamur kendinden küçüğü yutar, ısınır, mutfağa sığmaz olur."
+],
+"d2": "#2a150c",
+"g": "arcade",
+"k": "calm",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"What If It Rises",
+"Ya Tutarsa"
+]
+},
 "f": {
 "audio.js": "21879eff1e38cffbcb09ee099daeb1b57cbad657eeb694b5c03fadc97aaf91c0",
 "cover-tr.jpg": "7ad8781464f64a0720ddf4e6a6f6f72ab646c74fa2b971860e613669408c50b8",
@@ -2469,6 +2517,22 @@
 "size": 284200
 },
 "parsel": {
+"a": {
+"c": "#4a53c4",
+"d": [
+"Draw the plan, colour the plots, and a city stands up out of the paper.",
+"Planı çiz, parselleri boya; şehir kâğıttan ayağa kalksın."
+],
+"d2": "#14173f",
+"g": "big",
+"k": "strat",
+"p": "70% 50%",
+"soon": 1,
+"t": [
+"Block & Parcel",
+"Ada Parsel"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "8cc786015539a3ee43d981a97abc9e01c9c4a7ae62f99a7a53ff22e3d515e05a",
 "atlas.js": "6ecc697a2cf1fdda97456c8e9332f00698bebc63b4ead84683709f764faaafaa",
@@ -2562,11 +2626,27 @@
 "size": 812856
 },
 "pelte": {
+"a": {
+"c": "#f2a51c",
+"d": [
+"A slime farm you walk: pull jellies in, feed them, sell their beads.",
+"İçinde gezdiğin slime çiftliği: pelteleri topla, besle, boncuklarını sat."
+],
+"d2": "#1c2b24",
+"g": "big",
+"k": "calm",
+"p": "50% 58%",
+"soon": 1,
+"t": [
+"Jelly Pasture",
+"Pelte Yaylası"
+]
+},
 "f": {
 "audio.js": "b530ee04b87168b06dea16e98369e209e276a8408af25c4d08e5e9b3546a6553",
 "core.js": "0d516be79e0e3909fc6a3b8f1bb37b5512bbd7772a204cce8cb20b3011ce4b0f",
 "cover.jpg": "308da8aa75933de84b743a03deed093da2b53b6d9031a6d5611a9be62c3bb2bd",
-"data.js": "b3e7b973ede617fb0ad1bca44fbdcf607aae7720fc7b248231c116f2a4ae2731",
+"data.js": "a1edbde2cc201859ca2992b331dba03c203137d9979e15c1631f363ff21fdd7b",
 "fonts/OFL.txt": "c98642ce049ee94f1868c47db44dbdc69e1800e2cf3edb539f030ac4abc22ceb",
 "fonts/g600-ext.woff2": "76d0713362f21e7d073f92503fde79eeea54cd2357591a6ffce0ac0ae084f859",
 "fonts/g600.woff2": "6637447749a3b8d6efe7e3053a9352500e378448fc273190eebbd7aa8d64d9c4",
@@ -2583,15 +2663,31 @@
 "promo/3.jpg": "aa7d39c5dc6e912d6d40f659918a8030de6218c7a24d8b9b3ea34e477bd5f5c3",
 "promo/4.jpg": "8ee90c8b358c214b369b2b9af12f73b0f1ee9be3a17ba3b185354c0b8a3ef09c",
 "promo/5.jpg": "a8724557d76b7982f779e7b1f540d737d882e653bbabb8a2f0e08f1040283a45",
-"ui.js": "e7e3042e90c7428fdaa17c79bfa78b8e3b67c9c71c53d8f269e546f2c11d5213",
+"ui.js": "76920281c018fa10771aca94415af7c8c3944df3ce9af60aefc545ff426f57da",
 "world.js": "9293f7df5f71eaf04547fb0d32866896077b8cf5d2b5b67c690617ccfe4a9cb8"
 },
 "k": "arcade",
 "n": "Jelly Pasture",
-"sha": "73243bbdbec0475f81a0f8d4da035b37279f8129ca201b80ea30633c722d0efe",
-"size": 1163706
+"sha": "34cde0013a4cbfaa075bb51db0f0e3bea990788a34ca5020208fdfc1bfadb37a",
+"size": 1163721
 },
 "pijama": {
+"a": {
+"c": "#4b9a9b",
+"d": [
+"Empty pyjamas blown across the rooftops. Hold on, climb, swing.",
+"Rüzgârın çatılara savurduğu içi boş bir pijama. Tutun, tırman, sallan."
+],
+"d2": "#1c2430",
+"g": "big",
+"k": "puz",
+"p": "52% 50%",
+"soon": 1,
+"t": [
+"Nobody's Pyjamas",
+"Sahipsiz Pijama"
+]
+},
 "f": {
 "cover-tr.jpg": "c74dfba1c2d526c437d7f128b2e90d00cdde41e564eedbfed3c0a2aa1bb3e335",
 "cover.jpg": "9af4e926178d9a05ec942100df6665ee8f175814c5ddfdbc57ae0c5b4709d16c",
