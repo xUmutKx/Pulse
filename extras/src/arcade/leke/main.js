@@ -74,7 +74,7 @@ const up=e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);if(p&&e.type==='po
 cv.addEventListener('wheel',e=>{e.preventDefault();if(!open)zoom(Math.exp(-e.deltaY*.0014),e.clientX,e.clientY)},{passive:false});
 const held={};addEventListener('keyup',e=>{held[e.code]=0});addEventListener('blur',()=>{for(const k in held)held[k]=0;P.clear()});
 addEventListener('keydown',e=>{if(Plus.shown||e.ctrlKey||e.metaKey)return;const c=e.code;if(c==='Escape'){if(open==='book'||open==='menu')act('shut');else if(open==='sure')page('title');else if(sel>=0)act('uncard');else if(MODE==='play')page('menu');return}if(MODE!=='play'&&MODE!=='pick')return;
-  if(open){if(c==='KeyE'&&open==='book')act('shut');return}if(c==='Space'){e.preventDefault();$('#bPause').click()}if(c==='Digit1')setSp(1);if(c==='Digit2')setSp(2);if(c==='KeyE')openBook();if(c==='Equal'||c==='NumpadAdd')zoom(1.25,View.vw/2,View.vh/2);if(c==='Minus'||c==='NumpadSubtract')zoom(.8,View.vw/2,View.vh/2);if(c.startsWith('Arrow')){e.preventDefault();held[c]=1}});
+  if(open){if(c==='KeyE'&&open==='book')act('shut');return}if(c==='Space'){e.preventDefault();$('#bPause').click()}if(c==='Enter'&&document.activeElement.tagName!=='BUTTON'){if(MODE==='pick'&&sel>=0)begin(sel);else tap(View.vw/2,View.vh/2)}if(c==='Digit1')setSp(1);if(c==='Digit2')setSp(2);if(c==='KeyE')openBook();if(c==='Equal'||c==='NumpadAdd')zoom(1.25,View.vw/2,View.vh/2);if(c==='Minus'||c==='NumpadSubtract')zoom(.8,View.vw/2,View.vh/2);if(c.startsWith('Arrow')){e.preventDefault();held[c]=1}});
 /* ---------- the clock ---------- */
 let was=0,hT=0;const run=()=>MODE==='play'&&!open&&!hold&&speed>0&&!Plus.shown;
 const DAY=700;const frame=now=>{const dt=Math.min(100,now-was||16);was=now;if(document.hidden){requestAnimationFrame(frame);return}
@@ -89,4 +89,5 @@ const DAY=700;const frame=now=>{const dt=Math.min(100,now-was||16);was=now;if(do
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();Snd.hush(1)}else Snd.hush(0)});addEventListener('pagehide',save);
 $('#news b').textContent=PAPER;$('#b1 span').textContent=t('Stained','Lekelenen');$('#b2 span').textContent=t('Blotting powder','Kurutma tozu');$('#well i').textContent=t('drops','damla');$('#day i').textContent=t('day','gün');$('#well span').innerHTML=IC.drop;$('#bMenu').innerHTML=IC.menu;$('#bFast').innerHTML=IC.fast;document.title=t('Blot: The Spoiled Atlas','Leke: Bozulan Atlas');document.documentElement.lang=t('en','tr');
 for(const[i,a]of[['#bMenu',t('Menu','Menü')],['#bPause',t('Pause','Durdur')],['#bFast',t('Faster','Hızlı')],['#well',t('The book of changes','Değişimler defteri')]])$(i).setAttribute('aria-label',a);
+if(document.fonts)Promise.all(['italic 500 16px Aleg','400 26px Fond'].map(f=>document.fonts.load(f,'Aağşı'))).then(()=>View.touch()).catch(()=>{});
 View.size();View.cover();show();page('title');hud();requestAnimationFrame(frame);
