@@ -27,8 +27,8 @@ const Art=(()=>{
     /* the sheet lies on the desk, with a white edge and a neat line round it */
     c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=22*dpr;c.shadowOffsetY=7*dpr;c.fillStyle=PAPER;c.fillRect(X0-m,Y0-m,X1-X0+2*m,Y1-Y0+2*m);c.restore();
     c.save();c.beginPath();c.rect(X0,Y0,X1-X0,Y1-Y0);c.clip();c.fillStyle=LAND;c.fillRect(0,0,w,h);
-    const fillIn=(P,col,t)=>{M();c.fillStyle=col;c.fill(P,'evenodd');c.save();c.clip(P,'evenodd');S();c.fillStyle=tex[t];c.fillRect(0,0,w,h);c.restore()};
-    fillIn(city.green,'#b9bf85','park');fillIn(city.water,'#86b0ab','sea');M();c.strokeStyle='#3f6e70';c.lineWidth=1.2/z;c.stroke(city.water);
+    const fillIn=(P,col,t)=>{M();c.fillStyle=col;c.fill(P,city.rule);c.save();c.clip(P,city.rule);S();c.fillStyle=tex[t];c.fillRect(0,0,w,h);c.restore()};
+    fillIn(city.green,'#b9bf85','park');fillIn(city.water,'#86b0ab','sea');M();c.strokeStyle='#3f6e70';c.lineWidth=1.2/z;c.stroke(city.shore);
     const see=city.cells.filter(q=>q.x1>x&&q.y1>y&&q.x0<x+w/z&&q.y0<y+h/z);M();c.lineCap='round';c.lineJoin='round';
     c.setLineDash([7,7]);for(const q of see)if(q.tun){c.strokeStyle='rgba(120,90,50,.5)';c.lineWidth=Math.max(5,1/z);c.stroke(q.tun)}c.setLineDash([]);
     for(const q of see)if(q.rail){c.strokeStyle='#6d5a48';c.lineWidth=Math.max(1.5,.9/z);c.stroke(q.rail)}
@@ -36,7 +36,7 @@ const Art=(()=>{
     const top=z<.11?3:z<.2?4:6;for(let k=top;k>=0;k--)for(const q of see)if(q.road[k]){c.strokeStyle=k<2?'#8f6a3a':'#ae8e5d';c.lineWidth=wd(k)+1.5/z;c.stroke(q.road[k])}
     for(let k=top;k>=0;k--)for(const q of see)if(q.road[k]){c.strokeStyle=k===0?'#f3b766':k===1?'#f8d896':k===2?'#fbe9be':k===6?'#efdcb4':'#fdf6e3';c.lineWidth=wd(k);c.stroke(q.road[k])}
     /* houses: a shadow, then the roof, a little above it */
-    const big=z>.17;for(const[k,hh,a,b]of[['low',3.4,'#d2b184','#9c7546'],['tall',8,'#c4996a','#82592f']]){if(big){c.fillStyle='rgba(74,44,18,.38)';c.translate(hh*.62,hh*.8);for(const q of see)if(q[k])c.fill(q[k],'evenodd');M()}c.fillStyle=a;for(const q of see)if(q[k])c.fill(q[k],'evenodd');if(z>.28){c.strokeStyle=b;c.lineWidth=.9/z;for(const q of see)if(q[k])c.stroke(q[k])}}
+    const big=z>.17;for(const[k,hh,a,b]of[['low',3.4,'#d2b184','#9c7546'],['tall',8,'#c4996a','#82592f']]){if(big){c.fillStyle='rgba(74,44,18,.38)';c.translate(hh*.62,hh*.8);for(const q of see)if(q[k])c.fill(q[k],city.rule);M()}c.fillStyle=a;for(const q of see)if(q[k])c.fill(q[k],city.rule);if(z>.28){c.strokeStyle=b;c.lineWidth=.9/z;for(const q of see)if(q[k])c.stroke(q[k])}}
     S();
     /* names, as many as there is room for */
     const used=[],free=(a,b,l,r)=>{const n=Math.ceil(l/16),q=[];for(let i=0;i<=n;i++){const t=(i/n-.5)*l;q.push([a+Math.cos(r)*t,b+Math.sin(r)*t])}for(const[u,v]of q)for(const e of used)if(Math.abs(e[0]-u)<15&&Math.abs(e[1]-v)<13)return false;used.push(...q);return true};
