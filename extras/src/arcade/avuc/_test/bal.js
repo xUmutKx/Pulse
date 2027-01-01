@@ -1,0 +1,7 @@
+// how all 24 peoples fare together: node bal.js seed years size [each] ; prints one json line
+require('./load.js');const[,,seed='1',yrs='120',size='224',each='10',shape='lands']=process.argv;global.__o={seed:+seed,yrs:+yrs,size:+size,each:+each,shape};
+load(['core','data','world','life','realm','acts','save','meta'],`var checkFeats=()=>{};var V={walk:0,dist:50,cx:0,cy:0};const O=__o;const P24=K.filter(k=>k.civ&&!k.w).map(k=>k.k);
+const ps=P24.slice();/* who settles first changes with the seed */for(let i=0;i<O.seed*7%24;i++)ps.push(ps.shift());if(O.seed%2)ps.reverse();
+startWorld({shape:O.shape,size:O.size,seed:O.seed*991,wonders:1,folk:ps,each:O.each});const dth={};die=(f=>function(u,how,by){const was=u.dead;f(u,how,by);if(u.dead&&!was&&isCiv(u)){const d=dth[S(u).k]=dth[S(u).k]||{};const h=how==='hit'&&by?(isCiv(by)?'war':S(by).k):how;d[h]=(d[h]||0)+1}})(die);const brn={};
+const at_=[];const t0=Date.now();let mx=0;for(let n=1;n<=O.yrs*YEAR;n++){const a=Date.now();tickWorld();mx=Math.max(mx,Date.now()-a);if(typeof fxStep==='function')fxStep();else FX.length=0;SND.length=0;if(n%(YEAR*20)===0){const c={};for(const u of U)if(isCiv(u)&&!u.dead)c[S(u).k]=(c[S(u).k]||0)+1;c._t=Math.max(...CU.filter(Boolean).map(c=>c.tech));at_.push(c)}}
+console.log(JSON.stringify({seed:O.seed,ms:+((Date.now()-t0)/(O.yrs*YEAR)).toFixed(2),mx,units:U.length,cities:live(CT).length,realms:live(KD).length,wars:WD.st.wars,dead:WD.st.dead,dth,techs:at_.map(a=>a._t),tech:Math.max(...CU.filter(Boolean).map(c=>c.tech)),at:at_}))`);

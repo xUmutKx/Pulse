@@ -1,0 +1,16 @@
+/* Handful of World: the first minutes under the hand, and the first steps on foot. */
+Guide.page({id:'pulse.avuc',look:{z:60,bg:'#1b1436',ink:'#f8ecd0',edge:'#120c26',accent:'#f0b23e',on:'#2a1606',head:'#ffd470',radius:0,line:3,size:19,font:'Avuc,monospace'},
+ hold:v=>{GAME.hold=v},key:()=>WALK.on?'foot':'hand',when:()=>GAME.on&&$('#win').hidden&&(WALK.on?WALK.k>=1:V.walk<=0),shown:()=>GAME.on&&$('#win').hidden,leave:()=>!GAME.on,wait:1900,
+ first:()=>WALK.on?[
+  {h:t('You are one of them','Sen onlardan birisin'),p:document.body.classList.contains('keys')?t('W A S D to walk, the mouse to look, Shift to run, Space to jump. Click the picture to hold the mouse.','W A S D yürür, fare bakar, Shift koşar, Space zıplar. Fareyi tutmak için görüntüye tıkla.'):t('Left thumb walks, right thumb looks around. Push further to run.','Sol parmak yürür, sağ parmak çevreye bakar. Daha çok itersen koşar.')},
+  {h:t('Strike and magic','Vuruş ve büyü'),p:t('The big button strikes. The one beside it is the magic of your people.','Büyük düğme vurur. Yanındaki, halkının kendi büyüsüdür.'),at:()=>[...document.querySelectorAll('#fbtn [data-f=atk],#fbtn [data-f=sp]')]},
+  {h:t('Talk, chop, enter','Konuş, kes, gir'),p:t('Near someone, a tree or a house, a button with its name appears. Villagers give you work.','Birine, ağaca ya da eve yaklaşınca adı yazan bir düğme çıkar. Köylüler sana iş verir.'),at:'#fbtn .act'},
+  {h:t('Back to the hand','Ele dön'),p:t('Rise back into the sky whenever you like.','İstediğin an yeniden göğe çıkarsın.'),at:'#ftop [data-a=rise]'}]
+ :WD.trial&&TRIALS[WD.trial.i].foot?null:[
+  {h:t('This world is in your palm','Bu dünya avucunun içinde'),p:document.body.classList.contains('keys')?t('Drag with the right button to move, wheel to come closer. People live, build and quarrel by themselves.','Sağ düğmeyle sürükleyip gez, tekerlekle yaklaş. İnsanlar kendi kendine yaşar, yapar, kavga eder.'):t('Two fingers move it and bring it closer. People live, build and quarrel by themselves.','İki parmakla gezdir, yaklaştır. İnsanlar kendi kendine yaşar, yapar, kavga eder.')},
+  {h:t('Your powers','Güçlerin'),p:t('Nine shelves: land, nature, peoples, creatures, sky, ruin, miracles. Pick one and touch the world.','Dokuz raf: toprak, doğa, halklar, yaratıklar, gök, yıkım, mucizeler. Birini seç, dünyaya dokun.'),at:'#tabs'},
+  {h:t('How wide','Ne kadar geniş'),p:t('The size of your touch. Under it: the map of realms, and the tilt of the eye.','Dokunuşunun genişliği. Altında ülke haritası ve bakış eğimi.'),at:'#side'},
+  {h:t('Time','Zaman'),p:t('Stop it, or let years run by.','Durdur ya da yılları akıt.'),at:'#top .sp'},
+  {h:t('Walk among them','Aralarında yürü'),p:t('Under Hand, touch anyone with Look, then Walk as: you stand behind them and live on as them.','El rafında Bak ile birine dokun, sonra Onunla yürü: arkasına geçer, o olarak yaşarsın.'),at:'#tabs [data-tab=hand]'}],
+ later:[{k:'pray',when:()=>GAME.on&&!WALK.on&&!!$('#news .pray'),s:{h:t('Someone is praying','Biri dua ediyor'),p:t('Touch it to fly there. Give what they ask and the village will be devoted to you.','Dokun, oraya uç. İstediğini verirsen köy sana bağlanır.'),at:'#news .pray'}}],
+ menu:[{in:'#ghow',cls:'btn',go:'#win [data-a=shut]'}]});
