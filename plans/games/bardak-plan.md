@@ -13,8 +13,11 @@ Asked: a clicker in the manner of Cookie Clicker with its own theme, producing w
 8 helpers, 51 upgrades (32 helper, 6 hand, 3 brew, 3 guest, 3 away, 4 links), 6 guests with 3 visits of lines each, 30 goals of which 5 secret, 27 newspaper lines, away production (8 h at half speed, upgrades to 48 h at full), lesson, EN + TR, touch, mouse, keyboard (space, 1-8, U, B, G, M, Esc), save export/import through _plus.js.
 Measured with tools/sim.js (greedy buyer): helpers 1..8 first bought at about 0, 1, 3, 9, 18, 29, 49, 80 minutes of active play; 1 trillion glasses at about 4 h.
 
-## Stage 2
-- "A new tin" (starting over for lasting leaves): a shelf of tins with their own label art, a tree of about 40 leaves that change rules (not only numbers), 8 further helpers (moon kettle, yesterday's tea, a library that only lends glasses, a volcano on low heat ...).
+## Stage 2, done 2027-01-01 (off the "Under construction" shelf)
+16 helpers, 90 upgrades, 10 guests, 45 goals, 39 newspaper lines. New tin (starting over): leaves = (glasses of this tin / 2e10)^0.4, each ever gathered +3% for good; 16 leaves that change rules (LEAF in data2.js). Guests ask for a colour of tea: right on the gauge = twice the gift. New files: data2.js, art2.js. Save fields run, tins, leaf, got, lf; an old save opens (its glasses count for the first tin).
+sim.js, one tin, greedy buyer: library 2h13, yesterday's kettle 3h40, first leaf at 2e10 glasses (about 1h50). Later tins were not simulated.
+
+## Ideas left
 - Small games inside helpers from level 10: ferry timetable puzzle, picking order on the hill, switching yard for the trains, wringing clouds in rhythm.
 - 12 more guests, stories of 8 to 10 visits that end somewhere (the letter for the hill, the second spoon, the station), guests who ask for a certain colour of tea.
 - 150+ upgrades, 120+ goals, 20 secrets, seasons by the calendar, music.

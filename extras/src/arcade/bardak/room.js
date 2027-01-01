@@ -1,7 +1,7 @@
 /* One More Glass: the room as it is seen. Lays the baked print, then what moves, then the glass. Thirty pictures a second, none while the page is hidden. */
 const Room=(()=>{
   const cv=document.getElementById('cv'),c=cv.getContext('2d'),W0=900,H0=760;let W=1,H=1,D=1,s=1,ox=0,oy=0,lay=null,key='',t=0,night=0,day=40;
-  const R={lvl:.3,wob:0,pour:0,pot:0,float:[],drops:[],cat:0,moon:0,who:null,whoIn:0,puff:[],calm:matchMedia('(prefers-reduced-motion:reduce)').matches};
+  const R={lvl:.3,wob:0,pour:0,pot:0,float:[],drops:[],leaf:[],cat:0,moon:0,who:null,whoIn:0,puff:[],calm:matchMedia('(prefers-reduced-motion:reduce)').matches};
   const mk=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;return e};
   function size(){const b=cv.getBoundingClientRect();W=Math.max(1,b.width);H=Math.max(1,b.height);D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*D);cv.height=Math.round(H*D);s=Math.max(W/W0,H/H0);ox=(W-W0*s)/2;oy=H-H0*s;
     /* a low wide room: the glass must still fit under the plate */if(W/H>W0/H0){const need=430;if(H/s<need){s=Math.max(H/need,W/1500);ox=(W-W0*s)/2;oy=H-H0*s}}/* room for the gauge under the saucer */oy-=Math.min(46,H*.07);key=''}
@@ -12,6 +12,9 @@ const Room=(()=>{
   const puff=(x,y,r,col,a)=>{c.globalAlpha=a;Art.circ(x,y,r,col,{lw:1.800,st:'#2b141088'});c.globalAlpha=1};
   function far(){/* sky, sea, rails */
     if(night>.02){c.globalAlpha=night;at(318,122+(1-night)*60,1.250,()=>Art.moon(R.moon>0));c.globalAlpha=1}
+    /* the far helpers: a volcano over the sea, a whale that comes up, the kettle on the Moon, the valley and the town on the shore */
+    if(S.h[10])at(520,374,.8,Art.THING[10]);if(S.h[13]&&night>.02){c.globalAlpha=night;at(318,92+(1-night)*60,.5,()=>Art.pot('#8f9a9c'));c.globalAlpha=1}if(S.h[15]&&night<.9){c.globalAlpha=1-night;at(250,292,.72,()=>Art.pot());c.globalAlpha=1}
+    if(S.h[11]){const u=(t*.07)%1,k=Math.min(1,Math.sin(u*Math.PI)*3);c.save();c.beginPath();c.rect(0,300,900,152);c.clip();at(196+Math.sin(Math.floor(t*.07)*2.4)*70,452+(1-k)*70,.78,Art.THING[11]);c.restore()}
     const nc=Math.min(4,S.h[6]),CP=[[574,178,1.150],[706,150,.95],[214,196,.95],[404,236,.8]];for(let i=0;i<nc;i++){const[x,y,k]=CP[i],b=Math.sin(t*.6+i*2)*4;at(x,y+b,k,()=>Art.cloud(t*2.200+i));for(let d=0;d<3;d++){const u=(t*.9+d*.33+i*.2)%1;c.globalAlpha=1-u;at(x+(d-1)*15*k,y+b+4+u*u*90,k*.9,()=>Art.ink('M0 -6c4 5 4 8 0 8.500c-4 -.500 -4 -3.500 0 -8.500Z','#3c8c89',{lw:1.300}));c.globalAlpha=1}}
     const nl=Math.min(3,S.h[7]),LP=[[284,402,1.480],[172,398,1.200],[66,410,1.550]];for(let i=0;i<nl;i++){const[x,y,k]=LP[i];if(night>.3){const a=t*.5+i*2,w=Math.cos(a);c.globalAlpha=.28*night;c.fillStyle='#ffe9a8';c.beginPath();c.moveTo(x,y-67*k);c.lineTo(x+w*420,y-67*k-60);c.lineTo(x+w*420,y-67*k+46);c.closePath();c.fill();c.globalAlpha=1}at(x,y,k,()=>Art.light(t));for(let d=0;d<3;d++){const u=(t*.22+d/3+i*.17)%1;puff(x+u*26+Math.sin(u*6+i)*4,y-92*k-u*56,4+u*11,'#fff6de',.75*(1-u))}}
     const nf=Math.min(3,S.h[3]);if(nf){c.save();c.beginPath();c.moveTo(-400,180);c.lineTo(600,180);c.lineTo(560,310);c.bezierCurveTo(520,380,490,400,462,428);c.lineTo(S.h[5]?386:446,S.h[5]?428:470);if(S.h[5]){c.lineTo(386,398);c.lineTo(347,366);c.lineTo(318,390);c.lineTo(318,490)}else c.lineTo(430,484);c.lineTo(-400,500);c.closePath();c.clip();
@@ -29,13 +32,14 @@ const Room=(()=>{
     if(S.laid){c.save();c.translate(376,376);c.rotate(1.620);c.scale(1.650,1.650);Art.spoon();c.restore()}
     if(q>=.5)pot();
     for(const d of R.drops){c.globalAlpha=Math.min(1,d.l*3);Art.circ(d.x,d.y,d.r,col,{lw:1.600,ox:0,oy:0})}c.globalAlpha=1;
+    for(const l of R.leaf){c.globalAlpha=Math.min(1,l.l);at(l.x,l.y,.55,()=>Art.leaf(l.k),l.a)}c.globalAlpha=1;
     c.textAlign='center';for(const f of R.float){c.globalAlpha=Math.min(1,f.l*2);c.font='900 '+f.z+'px Cay, Besley, serif';c.lineJoin='round';c.strokeStyle=Art.INK;c.lineWidth=7;c.strokeText(f.s,f.x,f.y);c.fillStyle=f.c;c.fillText(f.s,f.x,f.y)}c.globalAlpha=1}
   const t_=(e,r)=>TR?r:e;
   function step(d){t+=d;day=(day+d)%360;const k=day/360;night=k<.5?0:k<.56?(k-.5)/.06:k<.94?1:(1-k)/.06;R.wob=Math.max(0,R.wob-d*2.600);R.pour=Math.max(0,R.pour-d);R.pot+=((R.hold>0?1:0)-R.pot)*Math.min(1,d*9);R.hold=Math.max(0,(R.hold||0)-d);R.cat=Math.max(0,R.cat-d);R.moon=Math.max(0,R.moon-d);const a=R.who?1:0;R.whoIn+=(a-R.whoIn)*Math.min(1,d*5);if(R.who)R.last=R.who;
-    for(const f of R.float){f.l-=d;f.y-=d*78}R.float=R.float.filter(f=>f.l>0);for(const p of R.drops){p.l-=d;p.x+=p.vx*d;p.y+=p.vy*d;p.vy+=900*d}R.drops=R.drops.filter(p=>p.l>0)}
+    for(const f of R.float){f.l-=d;f.y-=d*78}R.float=R.float.filter(f=>f.l>0);for(const l of R.leaf){l.l-=d;l.y+=l.v*d;l.x+=Math.sin(l.y*.03+l.p)*40*d;l.a+=d*l.s}R.leaf=R.leaf.filter(l=>l.l>0);for(const p of R.drops){p.l-=d;p.x+=p.vx*d;p.y+=p.vy*d;p.vy+=900*d}R.drops=R.drops.filter(p=>p.l>0)}
   function draw(){bake();Art.use(c);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(night<1)c.drawImage(lay[0],0,0);if(night>0){c.globalAlpha=night;c.drawImage(lay[1],0,0);c.globalAlpha=1}view();far();
     if(R.whoIn>.02&&R.last)at(700,652+(1-R.whoIn)*280+Math.sin(t*1.600)*1.800,1.320,Art.WHO[R.last]);
     c.setTransform(1,0,0,1,0,0);c.drawImage(lay[2],0,0);if(night>0){c.globalAlpha=night;c.drawImage(lay[3],0,0);c.globalAlpha=1}view();near();c.setTransform(1,0,0,1,0,0);c.drawImage(lay[4],0,0)}
   Object.defineProperties(R,{night:{get:()=>night},day:{set(v){day=v}},t:{get:()=>t}});
-  return Object.assign(R,{cv,size,step,draw,toS,toW,
+  return Object.assign(R,{cv,sparkle(){for(let i=0;i<(R.calm?8:34);i++)R.leaf.push({x:Math.random()*900,y:-Math.random()*500,v:170+Math.random()*120,l:5,a:Math.random()*6,s:Math.random()*3-1.5,p:i,k:i%2})},size,step,draw,toS,toW,
     tap(txt,big){R.lvl+=.085;if(R.lvl>.97){R.lvl=.16;R.wob=1.300;for(let i=0;i<9;i++)R.drops.push({x:450+Math.random()*80-40,y:376,r:3+Math.random()*4,vx:Math.random()*260-130,vy:-180-Math.random()*160,l:.8})}R.wob=Math.min(1.400,R.wob+.35);R.pour=.24;R.hold=.55;if(R.float.length<14)R.float.push({s:txt,x:450+Math.random()*130-65,y:352+Math.random()*34,l:1,z:big?40:31,c:big?'#ffd873':Art.CREAM})}})})();

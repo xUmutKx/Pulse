@@ -32,7 +32,6 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
 | `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni leke türleri: küf, güve, don, uğultu, ayna, pas |
-| `bardak` | One More Glass / Bir Bardak Daha | Cookie Clicker | bardak-plan.md | 8 yardımcı, 51 geliştirme, 6 misafir, kapalıyken üretim | yeni teneke ile baştan başlama, 8 yardımcı daha, iç oyunlar |
 | `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |
 | `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 48x48 harita, yol, 3 bölge, elektrik, su, vergi, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
 | `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |
@@ -44,7 +43,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
 
 ## Biten, rafta işaretsiz duranlar
-- `komurkemik` (kendi oyunumuz, plan komurkemik-plan.md; 2027-01-01’de bitti, kalan: telefonda hız), `patika` (kendi oyunumuz, plan patika-plan.md), `dustwake`, `cotacero`, `ridgerun`, `nightrush` (başkalarının açık kaynak oyunları, lisansları klasörlerinde).
+- `bardak` (kendi oyunumuz, plan bardak-plan.md; 2027-01-01’de bitti), `komurkemik` (kendi oyunumuz, plan komurkemik-plan.md; 2027-01-01’de bitti, kalan: telefonda hız), `patika` (kendi oyunumuz, plan patika-plan.md), `dustwake`, `cotacero`, `ridgerun`, `nightrush` (başkalarının açık kaynak oyunları, lisansları klasörlerinde).
 
 ## Öbür işlerin planları
 - Eski küçük oyunları derinleştirme: arcade-plan.md

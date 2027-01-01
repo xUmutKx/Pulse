@@ -1,7 +1,7 @@
 /* How long does it take? node tools/sim.js [pours a second in the first ten minutes] [later]. Buys whatever pays itself back soonest. */
 const fs=require('fs'),path=require('path'),rd=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const A=+process.argv[2]||4,B=+(process.argv[3]??1);
-new Function('A','B','console',rd('data.js')+rd('core.js')+`
+new Function('A','B','console',rd('data.js')+rd('data2.js')+rd('core.js')+`
 const T=s=>Math.floor(s/3600)+'h'+String(Math.floor(s/60)%60).padStart(2,'0')+'m'+String(Math.floor(s%60)).padStart(2,'0');
 let s=0,ta=0,ng=45,wait=0,long=0,lastBuy=0,first=S.h.map(()=>0),seen={};const dt=.25;
 for(;s<6*3600;s+=dt){const r=s<600?A:B;ta+=r*dt;S.cps=base();while(ta>=1){ta--;gain(perTap());S.taps++;Brew.tap()}Brew.tick(dt);Luck.tick(dt);gain(now()*dt);
