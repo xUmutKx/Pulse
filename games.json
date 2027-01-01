@@ -1,6 +1,22 @@
 {
 "games": {
 "acikisik": {
+"a": {
+"c": "#ffa838",
+"d": [
+"Night work orders: switch off the lights somebody left on, and mind what lives on them.",
+"Gece iş emirleri: birinin açık bıraktığı ışıkları söndür, ışıkla beslenene dikkat et."
+],
+"d2": "#0a090c",
+"g": "big",
+"k": "act",
+"p": "50% 55%",
+"soon": 1,
+"t": [
+"Left Burning",
+"Açık Kalan Işık"
+]
+},
 "f": {
 "cover-tr.jpg": "b9b7215a0549ead065d34ec10c6a6c1020eb369dac62d6c7b84ac6c9da92c184",
 "cover.jpg": "3f2425049ece7aea37a845b7e935a991e33475eace1cce2906f4505888979784",
@@ -167,13 +183,18 @@
 "fonts/besley.woff2": "38058ede013ab239c7563409052fd2ee39e0c1aa2c9ebcee89be4a931dca2d5f",
 "game.js": "bb5d337ecd4efc29e333684b71b964d13c4e01ea73fe867078ebcab68ae06914",
 "guide.js": "d65ae56a66307a438ab03929b2450fd905f1e2caa38d8917dbba790393452a19",
-"index.html": "27082a83a736bdef8b420435debb4084ac3bd1874f64d21d6d81e7efe2f86fae",
+"index.html": "145f7ceabc686a43132a26ff631425d99a7547cf6df73554eb6b4b354c8c383e",
+"promo/1.jpg": "1cef418abf0c85a64c9c7264ec9c744150cd6b1e9eed296b236f5ef44704b095",
+"promo/2.jpg": "1dacf5ca8fbc22bca712b3cb12ccb1907d10fa7eb56e1b64bc91e9ec35276f24",
+"promo/3.jpg": "07fb4d63e98afb354a65420a77da28520fef4f1976f22e16e13325cc606c6cde",
+"promo/4.jpg": "5c72c5e3f4837364a10fcafe8e2eca399faa0263adcb03f59538585d40826239",
+"promo/5.jpg": "b30fb1f636c1786a0ec5e296cf69d793ce5560b06cf82dda45ba40ef56d1912f",
 "room.js": "d28c6712d87996c5b99bd24a773a616b3b051b53265ca97646930af0a46df332"
 },
 "k": "arcade",
 "n": "One More Glass",
-"sha": "44163c1704437df798705a707cd107f12de3d6dea0ba6c59cd8a2dd329eeeb37",
-"size": 388112
+"sha": "05ab6f2c814d1cf8563995d4fc0da4e44e4a36a8ad808a4fdec7dc87557f5fbb",
+"size": 1226147
 },
 "batak": {
 "a": {
@@ -1827,13 +1848,13 @@
 "promo/3.jpg": "018d9a13883b0529f4a13ab23e4893f156f237cf64b6c153572d72aed2449123",
 "promo/4.jpg": "060354dec31af18377c861ce3521b47f55d2c2bece64ec54128f31c5f52f37bb",
 "promo/5.jpg": "404928b5777979165b80957d4718a472f0f27471d369a159e36da6234f9b6889",
-"rules.js": "ca069242b1340f6d60d25101ce10d2e1933fbf2a7dce7a41c3e9be26812c00e5",
+"rules.js": "8ac7fbd7fc3398ac2231515a169023718eac81b7d719b86de8ac4151d0e9476d",
 "toys.js": "e90ba6b3b6fb413d634b69bca6dbbbf8d6044a94adfd9f61d6f61251ae2b096b"
 },
 "k": "arcade",
 "n": "Shoebox Brigade",
-"sha": "a6f3c933b03b16eb6da7aa9165964f2fe3e1e7067720b43ddb922922601258d5",
-"size": 922162
+"sha": "09adbb5293cd9a4dcbd3f4db376f9d1dfd3c3f4ce9a5dc6dde1df1ec8e0af2ce",
+"size": 922161
 },
 "langirt": {
 "a": {
@@ -1894,6 +1915,22 @@
 "size": 272469
 },
 "leke": {
+"a": {
+"c": "#4a58c0",
+"d": [
+"One drop of living ink. Stain every land before they blot it dry.",
+"Bir damla canlı mürekkep. Kurutulmadan her yeri lekele."
+],
+"d2": "#14173f",
+"g": "big",
+"k": "strat",
+"p": "50% 40%",
+"soon": 1,
+"t": [
+"Blot: The Spoiled Atlas",
+"Leke: Bozulan Atlas"
+]
+},
 "f": {
 "CREDITS.txt": "3d1af675f2f06ee57778493fd04547a9710002c2032a1360b89bb952025b13a0",
 "aleg500-ext.woff2": "cfafdee657b85a631c277f7d54386994f3487e6f9814ffa9db61175ea1506272",
@@ -2383,6 +2420,50 @@
 "sha": "b2f4a1cdf615e5d6a65a3036bdcb75ca6541fe9dedbe90adb55f533a6bb7a818",
 "size": 284200
 },
+"parsel": {
+"f": {
+"FONT-LICENSE.txt": "8cc786015539a3ee43d981a97abc9e01c9c4a7ae62f99a7a53ff22e3d515e05a",
+"atlas.js": "6ecc697a2cf1fdda97456c8e9332f00698bebc63b4ead84683709f764faaafaa",
+"audio.js": "80151d97d3eb995d9d2042f7f3a83e637719319b7e04dcbf5ca64c98d324c340",
+"city.png": "fa234ca3fde47277eac0e32d3f0beba632daa9a3b033c216a479f51dbe527a24",
+"cover.jpg": "2d3e8e439c7fa6c95f02ac60d23cac9a3f9672dd4c7a114be0ca60de840e0eb3",
+"data.js": "2c2dcb6d606134d4d6feba17cd69429996f34e651e705d3e2a4c720139975130",
+"demo.js": "eb460a568206ea19e2a1907795161ffbbde52814c199ca9f0dd8b5c86fb752cc",
+"draw.js": "1007d8fb969cb9fc3fd05cb8c8feaaa50f0f106814d533cc7435bbb00c018d29",
+"guide.js": "db40183e11b648bd196de23d8eac6b4e2929ac0ae934be05b971710966619ae6",
+"index.html": "96969695f8bb336da3c36eb7de602cb56ccdfef2b850cf860d0d7ea26d42d976",
+"look.css": "f5608f8eb954567fc002de8010f5b5f4f0850a08c6aa100e5b8949ae15f49765",
+"main.js": "08f72f49c0d386a8bd639e6673e7f85d5812212865d7603c63d73b966aecd00a",
+"night.png": "c6d0421450d231ff5d78ef00b49dedfe8f6a2c3a5e2d563e9b6885a603034b4f",
+"osifont.woff2": "54f5a7f99b05271ffe3ae82af8800dd63e69d5e298e29365255ce7de4326c664",
+"pad.js": "23baece62b798b87588def7719fd2dd593d78cf80f92d0a5a8d4403666059425",
+"plug.js": "a3def311b979772ca9a0c8976048782dca3a22284b1952364daf4729200e79d0",
+"plug/CREDITS.txt": "85b054e64df2044381d1b8c8d0ae3156c9bbcda7ac855a49cec5b10b3aa80da5",
+"plug/blueflowers.png": "3ec28035807ef89f165e0771d22afce0e2ded2382f02e0623a67bf448d971ad2",
+"plug/castleruins.png": "2de5eb7fe69753cca2301c749418b1e7e5069e2376d30e8d8d8546a3fe488ff7",
+"plug/dam.png": "9acbe2d28b3458f5ffe577fc6b32ac466284a462de48641ad0c499fc4d87baf6",
+"plug/horses.png": "2a421b95dd30bf7d12ff576799b375906332503287ab828d78caaa470fff8066",
+"plug/horses2.png": "3df3e0f4dde698037daa28984e2c8b2aedd138d9a276cd90ba0f6f40d901330a",
+"plug/picnicsml.png": "5b83e17a45995695802556822f3d3d3c2abe056c6b19bb9eea5713f6cf75aea3",
+"plug/pond.png": "c60c7637c106c93c5874709f46b0845dcb0422975271dbcccc4fece203bd2a50",
+"plug/purpleflowers.png": "3ef2e57233f14e5b01bb30309e5f4052fe7b6408842b1828e9004107c522ae08",
+"plug/redflowers.png": "e8631b3bed4c21a4b3986cb855805553470861961e2d6d00685f9ec211647d53",
+"plug/village.png": "3fd2c522e0d2d64df1754e8958c5b55ebdd64272ab4615dabaefc7ce63327ea8",
+"plug/well.png": "83f232313a8bec2ad1f4b452cc7f28514be58a439c52cf703b8b46809c22d708",
+"plug/yellowflowers.png": "4d59300648d1686b99fe324c53089458c8d80352312791ed15667b677df6649f",
+"promo/1.jpg": "61834ecbbd1b15095b2ea3ce82556ab5c450e07b7723f6ae02ae2d76abd7f6e0",
+"promo/2.jpg": "ed9e4d2eb10685e32ad4247250587a33a9d0c9fa6a35a7b9a4c5f58e22cbff68",
+"promo/3.jpg": "6ef37b0a8fa1fedeb15c721f1928ae841a3fde53ec536ced892adfb154064162",
+"promo/4.jpg": "1bea84ba2516a8625df06a656ac72ad01aef7190d4e49c75d77372518eea51dc",
+"promo/5.jpg": "05ff50b1d76f9e69c99f8af8c0bed2482efead50ab0ed32030f48ea7bb23e201",
+"shelf.js": "4bf2434ed03f870c971d2e11674bfed54d7ac01ba5e9af3ea2998ee6a01cadae",
+"sim.js": "780d439ac20dee12909efbade72187bde7aca1eec35ce9859cad29ed34a8798d"
+},
+"k": "arcade",
+"n": "Block &amp; Parcel",
+"sha": "6103bcea22cb6a5958785fcd7cb1241d46dc0f02b893e72f32b2ff8a7873b575",
+"size": 1369491
+},
 "patika": {
 "a": {
 "c": "#d8593a",
@@ -2589,6 +2670,21 @@
 "size": 7375073
 },
 "sahte": {
+"a": {
+"c": "#e0a92c",
+"d": [
+"The exhibits walk at night, and one of them is a fake.",
+"Eserler gece yürür; içlerinden biri sahte."
+],
+"d2": "#0d2b2b",
+"g": "big",
+"k": "strat",
+"soon": 1,
+"t": [
+"The Forgery",
+"Sahte Eser"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "256629c9e47312831ac191082a06ab9ab81f805365f009c077951b22f1066a33",
 "alegreya-sans-latin-500-normal.woff2": "3641edd8cc8ab69b47f4a93e56deb03d0351dc142a0ef59b2931708836e1d413",
@@ -2640,7 +2736,7 @@
 "deck3.tr.jpg": "b7c38ca6ec4eb55e3a972696eba930cf79468babf942cb431f474a728eff140b",
 "deck4.jpg": "485e86f84d20526f69c2f13d7eb353f9eab357abccde22a58578e97ed2eef273",
 "deck4.tr.jpg": "f62015eeb2773e417344a690057668968df418dd7573b80126797e91ac4bb6fd",
-"index.html": "20ba7f25eb5aad4db5dd95a607cdf11cbb85e8a5a0cccc376f827155cdb8f8b0",
+"index.html": "5a9c4ff55d825b4fa314188cdfca52bafa538e4560a1fba0cb12905e9411a8e9",
 "inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
 "library.js": "a98f409667a7fbd2dc929aeb7c3f3e8c9b0e7c2fe466dadb7d6303e0a13e64c2",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
@@ -2652,8 +2748,8 @@
 },
 "k": "table",
 "n": "Games Room",
-"sha": "bef35f14513750cf5b2a1cc8698cb95b1f5f53499bf3031f054bd2a65c91e0b3",
-"size": 4079757
+"sha": "bc100de3c7d531093b6c8ab3d6885a31bb255171475c447bace28c5c7d3eb842",
+"size": 4079778
 },
 "satranc": {
 "a": {
@@ -3139,12 +3235,28 @@
 "size": 272812
 },
 "tenekeay": {
+"a": {
+"c": "#e9a92c",
+"d": [
+"A wind-up toy builds a yard on a moon of tin, deck by deck.",
+"Kurmalı bir oyuncak, teneke bir ayda güverte güverte büyüyen bir avlu kurar."
+],
+"d2": "#1a1038",
+"g": "big",
+"k": "strat",
+"p": "60% 50%",
+"soon": 1,
+"t": [
+"Tin Moon",
+"Teneke Ay"
+]
+},
 "f": {
 "cover.jpg": "1dd75b745d68efddbd2eb0972303e418b72e829123145d1af71e8c112fb4a623",
 "data.js": "aa58be26c98a8c840855a7098bee1493f4c6e88f08043dff1cdb3a13e356bbef",
 "game.js": "7ace2944b0efe0be71c177120be931f965971f23f961db263ecf97dc2d69f6a9",
 "guide.js": "777a61ca72e10c86e22463e814a30de9f7930113eec87238b38442d7cbc3f146",
-"index.html": "b5087e0ec0018af28a82bf6b7c2d12538dccc1cca75cd9e56f172baa7e2fd65e",
+"index.html": "1208b64bdb7071eb0454811499e1ee8d80354b3f9d9eee942026a97c2e17fd57",
 "models.js": "7871f8c516621b931a7265dd8456f56b3aa8970daeed0b244b168947cf7afa19",
 "promo/1.jpg": "9f361d5cefad34b8f2518a68189fd2cd0b9744bb91258f1babf6e9d611926834",
 "promo/2.jpg": "9a26b97950f54e35b42cc7dc490bf45a7db54ceb5969749da4c66c07cb9f178a",
@@ -3154,8 +3266,8 @@
 },
 "k": "arcade",
 "n": "Tin Moon",
-"sha": "1fcd2230af712bae368060050e35366383a779cb911af3c5fddc6c9d89129717",
-"size": 1046760
+"sha": "76385bcfb263958565549a2e16a33fc88c900ccfff2b83dc6eefecec79880d8b",
+"size": 1046783
 },
 "tepsi": {
 "a": {
@@ -3605,9 +3717,9 @@
 "fonts/v500.woff2": "526a83a1d1ae717376bde912b88d9d78dfd3427fbc62b1f4efc164b05ca61d08",
 "fonts/v900-ext.woff2": "5d5c2f577bbc65ecb4a012a6debee7c0eb9b7d6bb4c5d752deae7102f0e1b76d",
 "fonts/v900.woff2": "b337d7e49e027928c57433d55848ffba5d7de07330435ed871c2b4bc35c08657",
-"game.js": "eb7f56a7fd7a19c5c3e4d059289223f8074632d0af54d17fc008e44974212361",
+"game.js": "2d7cc1615e9933ff62cabeae5be7e4a3af4771eb3d6d0c9e75c7b343b3c3e4a2",
 "guide.js": "bb31005f90af6592f0218eb552f54732f2d9f1e9a4ddd7dfed38407c5e8a5f79",
-"index.html": "b3e812a8725d44f5ee3dd95bb1dacc4375c910dae77edaa7672f280547c64f5b",
+"index.html": "7300df43b5fff663ac383ad93d0e52d723a43220694cac80f269c8da6f9adf62",
 "promo/1.jpg": "07d45a1ffcd9e70a073cf2b48c73a456ad4f53b4d39d13e7c67585557c9b4cc3",
 "promo/2.jpg": "b7921b60c2527c8b6df0eaddca29903eac3e7827f6855f733396d70a46e2982f",
 "promo/3.jpg": "c073d697da6b4f8e234d0681686d3383728e7c0d280c220a48197199b9b5efd5",
@@ -3619,8 +3731,8 @@
 },
 "k": "arcade",
 "n": "Zemheri",
-"sha": "cbf932d45ad6576273833a0b73b74a7bd5269e7a8c2db1eb3e79f8a5303c0db8",
-"size": 1118790
+"sha": "19abce5e6eac3aae50cb0fa77504c18184aeb6dba09d1111f3bb55f2b6c76fc5",
+"size": 1118883
 }
 }
 }
