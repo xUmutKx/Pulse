@@ -255,7 +255,8 @@ class FileOpService : Service() {
         val more = FileJobs.running().size - 1
         val cancel = PendingIntent.getService(this, job.id, Intent(this, FileOpService::class.java).setAction(FJ_ACT_CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pause = PendingIntent.getService(this, job.id + 5000, Intent(this, FileOpService::class.java).setAction(FJ_ACT_PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return b.setContentTitle(job.title).setContentText((if (job.paused) tr("Paused", "Duraklatıldı") + " · " else "") + "$pct%" + job.left().let { if (it.isEmpty()) "" else " · $it" } + (if (more > 0) " · +$more" else ""))
+        // (the line beside the app's name shows in the folded notification too)
+        return b.setSubText("$pct%").setContentTitle(job.title).setContentText((if (job.paused) tr("Paused", "Duraklatıldı") + " · " else "") + "$pct%" + job.left().let { if (it.isEmpty()) "" else " · $it" } + (if (more > 0) " · +$more" else ""))
             .setProgress(100, pct, false).setOngoing(true).addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") }).apply { if (job.canPause) addAction(0, if (job.paused) tr("Resume", "Devam") else tr("Pause", "Duraklat"), pause); job.open?.let { setContentIntent(PendingIntent.getActivity(this@FileOpService, job.id + 9000, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } }.addAction(0, tr("Cancel", "İptal"), cancel).build()
     }
 }
