@@ -47,6 +47,7 @@ const ROOMS={
     put:[['globe',0,0,0],['board2',2.3,0,0,1.15],['pcdesk',3,0,0],['bookc',4.7,0,0,.95],['skel',2,0,0],['desk2',1,2,2],['desk2',3,2,2],['bookc',5,3.4,3,.95],['palm',0,4,0],['chart',0,2,1]]},
   // things that stand in the hall
   lift:{n:t('Lift','Asansör'),i:t('Joins all floors at this spot.','Bu noktada bütün katları bağlar.'),c:1200,rows:['.'],thing:1,lift:1,put:[['lift',0,0,0]]},
+  stair:{n:t('Stairs','Merdiven'),i:t('Cheap way up. Slower than a lift, but never full.','Yukarının ucuz yolu. Asansörden yavaş.'),c:500,rows:['##','##','..'],thing:1,lift:1,stair:1,put:[]},
   bench:{n:t('Bench','Bank'),i:t('Waiting hurts less sitting down.','Oturunca beklemek kolay.'),c:80,rows:['#'],thing:1,put:[['bench',0,0,0]]},
   plant:{n:t('Plant','Saksı'),i:t('Cheers up whoever waits near it.','Yanında bekleyeni neşelendirir.'),c:60,rows:['#'],thing:1,put:[['plant',0,0,0]]},
   kettle:{n:t('Tea Stand','Çay Tezgâhı'),i:t('Visitors buy tea and grow patient.','Ziyaretçi çay alır, sabrı artar.'),c:350,rows:['#'],thing:1,put:[['samovar',0,0,0]]},
