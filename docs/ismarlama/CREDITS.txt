@@ -1,0 +1,11 @@
+Made to Measure (Ismarlama): what was not made for this game
+
+Bodies, faces and hands of the people (folk.bin, baked by tools/folk.py)
+  Source:   MakeHuman base mesh, targets, eyes and default rig weights
+            https://github.com/makehumancommunity/makehuman (makehuman/data)
+  Makers:   the MakeHuman team and community
+  Licence:  CC0 1.0 Universal (LICENSE.ASSETS.md in that repository)
+  Changes:  new shapes and poses, 17 bones, fewer triangles. No program code was taken. All clothes and hair were made for this game.
+Fonts: Jost and Italiana, SIL Open Font License, see FONT-LICENSE.txt
+
+Everything else, the house, the stuffs, light, pictures, sound, music and words, was made for this game.
