@@ -16,8 +16,8 @@ export default async (p, name, shot) => {
     await p.keyboard.press('Digit3'); s = await st(); need(s.bike === 'bull', 'key 3', s);
     const pad = (b = {}, ax = [0, 0]) => p.evaluate(([b, ax]) => { const g = { connected: true, timestamp: performance.now(), axes: [...ax, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!b[i], value: b[i] || 0 })) }; navigator.getGamepads = () => [g]; }, [b, ax]);
     await p.evaluate(() => startRide(0, false)); await until(s => s.m === 'ride' && s.i < 4); await pad({ 7: 1 }, [-.9, 0]); s = await until(s => s.s > .2 && s.v > 2); need(s.s > .2 && s.v > 2, 'controller steers and pedals', s);
-    await pad({ 9: 1 }); s = await until(s => s.m === 'pause'); need(s.m === 'pause', 'controller pauses', s); await pad(); await p.waitForTimeout(400); await pad({ 1: 1 }); s = await until(s => s.m === 'ride'); need(s.m === 'ride', 'controller goes on', s); await pad(); await p.waitForTimeout(300);
-    await p.evaluate(() => { pauseRide(); quitRide(); }); await p.waitForTimeout(300); await pad({ 5: 1 }); await p.waitForTimeout(500); const m = await p.evaluate(() => UI.m); need(m === 1, 'controller turns the mountain', { m });
+    await pad({ 9: 1 }); s = await until(s => s.m === 'pause'); need(s.m === 'pause', 'controller pauses', s); await p.waitForTimeout(900); s = await st(); need(s.m === 'pause', 'and it stays paused', s); await pad(); await p.waitForTimeout(900); await pad({ 1: 1 }); s = await until(s => s.m === 'ride'); need(s.m === 'ride', 'controller goes on', s); await pad(); await p.waitForTimeout(300);
+    await p.evaluate(() => { pauseRide(); quitRide(); }); await p.waitForTimeout(300); await pad({ 5: 1 }); let m = 0; for (let i = 0; i < 40 && !m; i++) { await p.waitForTimeout(200); m = await p.evaluate(() => UI.m); } need(m === 1, 'controller turns the mountain', { m });
   }
   return bad;
 };
