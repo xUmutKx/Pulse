@@ -957,6 +957,21 @@
 "size": 72343
 },
 "hane": {
+"a": {
+"c": "#e8704a",
+"d": [
+"Lift the roof off a house and look after the life inside.",
+"Evin çatısını kaldır, içindeki hayata göz kulak ol."
+],
+"d2": "#1c2440",
+"g": "big",
+"k": "calm",
+"soon": 1,
+"t": [
+"Hane: Under One Roof",
+"Hane: Bir Çatı Altında"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "19c6498405b3cc9260fa7320d88d4d9e87daddbc464237e18d2c55bf25d4b153",
 "bricolage-latin-ext.woff2": "cd2ff35e0421005b46ab0bedf3cf3e007cb90186e0bb1bdc157bb8373285c2dd",
@@ -1017,7 +1032,7 @@
 "guide.js": "08cc82ae9f38b6a1a984e7a0173dbc42fd24738c8cf15ab83faa19df697b37d7",
 "helsinki.js": "cc6d0b9177909548afbde2b0c8c92f26ab1f89a9136643f0c53a0769402ed77c",
 "index.html": "9bd63ed791bbf228183fcf12004a82261f2099d3ba3c00740a1ca588c1f792cf",
-"map.js": "5040ddea4171f6007713f23ef4adaa8f07fe80f70113a8cdeeeb7de4b2d48698",
+"map.js": "bd04054a74fdbd65a78201ed6ef140bb6bc7a3946176642b6b6c634c0de57efd",
 "promo/1.jpg": "efcd7e91d19bdf98c51c0fa9b034363a7751753de3d7366f35d660324abecb67",
 "promo/2.jpg": "947b2e6430ae1921209d86aed6ae622e3f6a3322adc0071ebf3ad696c18e72f5",
 "promo/3.jpg": "35b1100ce2a3505a32d1126827c440644e7243f49d8495f478ab4452cc00a18f",
@@ -1026,7 +1041,7 @@
 },
 "k": "arcade",
 "n": "Stay on the Line",
-"sha": "f0cdfdd755a21635aea2fc5a5bc4b21e3e4981c9c2743704647d6308126203a1",
+"sha": "af3bd28fbec5c15e46cdbfdb451f34e59c109fa789b447b4ef259782b8ebe1e9",
 "size": 1230239
 },
 "heybe": {
@@ -3547,6 +3562,21 @@
 "size": 242229
 },
 "tuzbiber": {
+"a": {
+"c": "#3a8a8a",
+"d": [
+"A salt shaker and a pepper shaker run the galley of a ferry.",
+"Bir tuzluk ile bir biberlik vapurun mutfağını çekip çevirir."
+],
+"d2": "#141c2c",
+"g": "big",
+"k": "act",
+"soon": 1,
+"t": [
+"Pinch & Dash",
+"Tuz Biber"
+]
+},
 "f": {
 "FONT-LICENSE.txt": "c98642ce049ee94f1868c47db44dbdc69e1800e2cf3edb539f030ac4abc22ceb",
 "grandstander-latin-ext.woff2": "d8e9e648d54bf48ee7ebce9c284a88256a0bbf9ee943b69ccbd610b06a214e94",
