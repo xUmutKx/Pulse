@@ -11,6 +11,7 @@
 <script src="../_g3.js"></script>
 <script src="../_pics.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Last Spoon, a shedding game of our own. Four jams of 22 cards each (1..8 twice, two naps, two stirs, two toasts), four mixed jars and four spills: 96 cards.
    A card's face is jam*11 + kind (0..7 the numbers 1..8, 8 nap, 9 stir, 10 toast), 44 the mixed jar, 45 the spill.
@@ -218,6 +219,7 @@ T.kit({bird:true,link:{far:()=>2},levels:[t('Easy','Kolay'),t('Normal','Orta'),t
 /** The way the round turns, and the jam that counts, lie round the pile. */
 T.more=(st,dt)=>{if(!S||S.over||!T.playing)return;const m=mid(),k=stock(),x=S.alt?0:(m.x+k.x)/2,w=S.alt?1.5:1.06;spin+=dt*T.life*S.dir*-.35;const c=S.alt?0xfff0cc:parseInt(jams()[S.jam][0].slice(1),16);st.push().move(x,.02,m.z).ry(spin).size(BIG()*w,1,(S.dir>0?-1:1)*BIG()*w);G3.draw(T.M.ring,c,.0);st.pop()};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>

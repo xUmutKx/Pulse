@@ -10,6 +10,7 @@
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script src="../_coach.js"></script>
 <script id="rules">
 /* Chess. B[64] from a8 to h1: 1 pawn, 2 knight, 3 bishop, 4 rook, 5 queen, 6 king, black below nought. A move is one number: from | to<<6 | what a pawn becomes<<12 | kind<<15 (1 in passing, 2 castling, 3 two steps).
@@ -232,7 +233,7 @@ const ZC=()=>T.tall?-.9:-.5,xz=i=>({x:((i&7)-3.5)*Q,z:((i>>3)-3.5)*Q}),side=v=>v
 const out=(x,z)=>[x*Math.cos(spin)+z*Math.sin(spin),-x*Math.sin(spin)+z*Math.cos(spin)+ZC()],into=(x,z)=>{z-=ZC();return[x*Math.cos(spin)-z*Math.sin(spin),x*Math.sin(spin)+z*Math.cos(spin)]};
 const under=(x,y,h=TOP)=>{const w=into(...T.on(x,y,h)),c=Math.floor(w[0]/Q+4),r=Math.floor(w[1]/Q+4);return r<0||c<0||r>7||c>7?-1:r*8+c};
 /** The piece a finger means: the nearest one its ray goes through. */
-function meant(px,py,ok){return T.aim(()=>{const d=G3.ray(px,py),c=G3.cam;let b=null,bt=1e9;for(const m of men){if(!ok(m))continue;const[X,Z]=out(m.i.x,m.i.z),h=TALL[m.v];for(let k=0;k<5;k++){const y=TOP+h*(k+.5)/5,x=X-c.x,w=y-c.y,z=Z-c.z,t=x*d[0]+w*d[1]+z*d[2],e=Math.hypot(x-d[0]*t,w-d[1]*t,z-d[2]*t);if(e<.56&&t<bt){bt=t;b=m}}}return b})}
+function meant(px,py,ok){if(T.flat){const q=under(px,py);return men.find(m=>m.q===q&&ok(m))||null}return T.aim(()=>{const d=G3.ray(px,py),c=G3.cam;let b=null,bt=1e9;for(const m of men){if(!ok(m))continue;const[X,Z]=out(m.i.x,m.i.z),h=TALL[m.v];for(let k=0;k<5;k++){const y=TOP+h*(k+.5)/5,x=X-c.x,w=y-c.y,z=Z-c.z,t=x*d[0]+w*d[1]+z*d[2],e=Math.hypot(x-d[0]*t,w-d[1]*t,z-d[2]*t);if(e<.56&&t<bt){bt=t;b=m}}}return b})}
 const beside=(c,k)=>{const s=c?1:-1;return T.tall?{x:s*(7.4-(k%8)*1.0),z:s*(9.75+(k>>3)*1.05),y:.08,s:.56}:{x:s*(9.9+(k>>3)*1.15),z:s*(7.3-(k%8)*1.1),y:.08,s:.62}};
 const base=()=>{if(!S)return 0;const j=pass()?S.turn:0;return j===S.white?0:PI};
 const manOf=(v,o)=>({v:Math.abs(v),c:side(v),i:T.add(0,{hide:1,rz:0,...o}),t0:Math.random()*9,face:Math.random()<.5?1:-1});
@@ -251,7 +252,7 @@ function choose(q){sel=q;ends=new Map();for(const m of legal())if((m&63)===q){co
 function sendTo(q){const l=ends.get(q);tip=null;drop0();if(l.length===1){ask(l[0]);return}pickQ=k=>ask(l.find(m=>(m>>12&7)===k));words()}
 let ghost=null;
 function touch(k,e){const x=e.clientX,y=e.clientY;if(!S||!T.playing)return;if(tapped&&k==='tap'){const m=meant(x,y,()=>true),q=m?m.q:under(x,y);drag=null;if(q!=null&&q>=0)tapped(q);return}if(k==='down'){const own=ask&&!pickQ?meant(x,y,m=>side(mine())===m.c):null;drag={x,y,own,mv:0,far:0,at:performance.now(),s0:want,off:into(...T.on(x,y,TOP)).some(v=>Math.abs(v)>8.9)};T.stir();return}if(!drag)return;const g=drag;
-  if(k==='move'){g.far=Math.max(g.far,Math.hypot(x-g.x,y-g.y));if(g.far<14)return;if(g.own&&from().has(g.own.q)){if(!g.mv){g.mv=1;choose(g.own.q);T.hold=g.own.i}const w=into(...T.on(x,y-14,1.4));Object.assign(g.own.i,{x:w[0],z:w[1],y:1.35,go:null,end:null})}else{g.sp=1;want=spin=g.s0+(x-g.x)*.0065}T.stir();return}
+  if(k==='move'){g.far=Math.max(g.far,Math.hypot(x-g.x,y-g.y));if(g.far<14)return;if(g.own&&from().has(g.own.q)){if(!g.mv){g.mv=1;choose(g.own.q);T.hold=g.own.i}const w=into(...T.on(x,y-14,1.4));Object.assign(g.own.i,{x:w[0],z:w[1],y:1.35,go:null,end:null})}else{g.sp=1;if(!T.flat)want=spin=g.s0+(x-g.x)*.0065}T.stir();return}
   drag=null;T.hold=null;if(g.sp||!ask||pickQ)return;if(g.mv){const q=under(x,y-10);g.own.i.end={};if(ends.has(q)){sendTo(q);return}lay(.15);if(g.far>40)drop0();return}
   if(sel>=0){const m=meant(x,y,m=>ends.has(m.q)&&side(mine())!==m.c),q=m?m.q:under(x,y);if(ends.has(q)&&!(g.own&&g.own.q!==q&&!m)){sendTo(q);return}if(ends.has(q)&&!g.own){sendTo(q);return}}
   if(g.own){if(sel===g.own.q){drop0();return}if(from().has(g.own.q)){choose(g.own.q);T.tick(3);return}T.shake(g.own.i);Kit.tone(150,.1,'square',.04,110)}drop0()}
@@ -280,7 +281,7 @@ async function run(cont){for(;;){want=Math.round((want-base())/TAU)*TAU+base();w
     if(S.rounds.length&&!S.shown){S.shown=1;save();T.bar([]);Usta.hush();Koc.arrows=[];const w=S.win,me=pass()?w>=0:w===0,end=Rules.done(S),WHY={mate:t('Checkmate','Şah mat'),stale:t('Stalemate','Pat'),three:t('Same position three times','Aynı konum üç kez'),fifty:t('Fifty moves','Elli hamle'),few:t('Not enough pieces','Yetersiz taş'),quit:t('Given up','Pes etti')}[S.why]||'';
       if(w>=0){const c=w===S.white?1:0,k=men.find(m=>m.v===6&&m.c===c);if(k){await T.wait(.35);T.to(k.i,{rz:PI/2*.98,y:TOP+.32},.8,0,.25);await T.wait(.75);Kit.tone(120,.35,'triangle',.16,60)}}Kit.tune(me?[523,659,784,1047]:w<0?[440,440]:[440,392,330],.11);if(me){const[x,z]=out(0,0);Bits.burst(70,x,1.4,z,{c:0xffd060,f:1,v:9,s:.12,l:1.4,g:12})}await T.wait(1.7);const lead=S.total[0]-S.total[1],WN=j=>pass()?name(j)+t(' wins',' kazandı'):j?name(1)+t(' wins',' kazandı'):t('You win','Kazandın');
       if(end&&!pass()&&!S.drill){const q=(K().st=K().st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(lead>0?1:0),v[1]+1]}if(end&&!S.drill)K().g=null;Kit.save();const shut=T.sheet(w<0?t('A draw','Berabere'):WN(w),pass()?[t('Player 1','1. oyuncu'),t('Player 2','2. oyuncu')]:[0,1].map(name),S.rounds,S.total,{last:end,p:WHY});if(!T.robot)Koc.sheet();const go=await shut;if(end){if(go){if(S.drill){drill();return}const m=S.mode;T.begin();fresh(m)}return}}
-    S.shown=0;hist=[];await Link.deal(S,()=>Rules.deal(S),c=>c.white=1-c.white);S.moves0=null;S.rev=[];save();T.clear();table();want=base();spin=want+(cont?0:.6);men.forEach((m,k)=>{const p=xz(m.q);Object.assign(m.i,{x:p.x*1.2,z:p.z*1.6,y:5});T.to(m.i,{...p,y:TOP},.42,k*.022,.5)});for(let i=0;i<10;i++)setTimeout(()=>T.tick(1),200+i*75);words();await T.wait(1.25)}}
+    S.shown=0;hist=[];await Link.deal(S,()=>Rules.deal(S),c=>c.white=1-c.white);S.moves0=null;S.rev=[];save();T.clear();table();want=base();spin=want+(cont||T.flat?0:.6);men.forEach((m,k)=>{const p=xz(m.q);Object.assign(m.i,{x:p.x*1.2,z:p.z*1.6,y:5});T.to(m.i,{...p,y:TOP},.42,k*.022,.5)});for(let i=0;i<10;i++)setTimeout(()=>T.tick(1),200+i*75);words();await T.wait(1.25)}}
 function fresh(m){const[p,g]=MD()[m];S=Rules.begin(g,K().lv??2);S.first=p?1:Math.random()<.5?0:1;S.pass=p;S.mode=m;hist=[];go()}
 function go(){const two=S.pass&&!Link.on;T.people=[null,null,two?null:{who:0}];T.low=74;Bar.l=null;stars=[];tapped=null;Koc.arrows=[];Koc.pre=null;ask=null;drag=null;pickQ=null;tip=null;sel=-1;ends=new Map();T.thinking=0;if(!S.B){S.B=new Array(64).fill(0);S.took=[];S.log=[];S.white=0}S.level=S.drill?0:K().lv??2;T.clear();table();want=spin=base();T.laid=()=>{if(S){lay(.01);words()}};words();run()}
 // ---------------------------------------------------------------- what stands there
@@ -488,12 +489,13 @@ T.kit({bird:true,hides:1,link:{far:()=>1,skip:[1,3,4]},id:'satranc',name:t('Ches
   modes:()=>{const s=K().st||{},g=K().g,N=[t('Against the machine','Makineye karşı'),t('Pass the phone','Telefonu elden ele')],l=MD().map(([p,n],i)=>[N[p],(n>1?t('to '+n+' wins',n+' galibiyet'):t('One game','Tek el'))+(s[i]?'  ·  '+s[i][0]+' / '+s[i][1]:''),!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),N[g.pass|0]+'  ·  '+g.log.length,2]);const n=Course.count();l.push([t('Learn','Öğren'),n?n+' / '+Course.list.length:t('From the first move on','İlk hamleden başla'),!g&&!n&&!Object.keys(s).length?2:1]);return l},
   start(i){if(i===Kit.cfg.modes().length-1){Course.menu();return'stay'}Course.stop();T.begin();if(K().g){if(i===0){S=K().g;hist=[];go();return}i--}fresh(i)},leave(){ask=null;S=null;T.thinking=0;Course.stop();Bar.l=null;stars=[];tapped=null;Koc.arrows=[];tip=null;T.over()},touch:(k,e)=>touch(k,e)});
 Usta.top(()=>{if(S&&ask)Koc.turn();if(S&&!Koc.lv())Usta.hush();words()});
-T.more=(st,dt)=>{if(S&&T.playing){if(S.log&&S.ckn!==S.log.length&&S.B[0]!==undefined&&S.log.length){S.ckn=S.log.length;S.chk=Rules.inCheck(S)}else if(S.log&&!S.log.length)S.chk=false}if(shake>0)shake-=dt;const d=want-spin;if(Math.abs(d)>.002){spin+=d*(1-Math.exp(-4*dt));T.calm=0}else spin=want;if(E().mo||E().k===BOLT||styI()===5||styI()===6||styI()===2||E().k===LAVA)T.calm=Math.min(T.calm,.4);
+T.more=(st,dt)=>{if(S&&T.playing){if(S.log&&S.ckn!==S.log.length&&S.B[0]!==undefined&&S.log.length){S.ckn=S.log.length;S.chk=Rules.inCheck(S)}else if(S.log&&!S.log.length)S.chk=false}if(shake>0)shake-=dt;if(T.flat&&!T.hold)want=base()+Math.round((want-base())/PI)*PI;const d=want-spin;if(Math.abs(d)>.002){spin+=d*(1-Math.exp(-4*dt));T.calm=0}else spin=want;if(E().mo||E().k===BOLT||styI()===5||styI()===6||styI()===2||E().k===LAVA)T.calm=Math.min(T.calm,.4);
   st.push().move(0,0,ZC()).ry(spin);G3.draw(T.M.brd);const flat=(m,q,c,g,y=.452)=>{const p=xz(q);st.push().move(p.x,y,p.z);G3.draw(m,c,g);st.pop()};
   if(S&&T.playing){const l=S.log[S.log.length-1];if(l)for(const q of[l[0]&63,l[0]>>6&63])flat(T.M.sq,q,0xc8a840,.3);if(tip)for(const q of tip)flat(T.M.sq,q,0x40c8a0,.8,.456);for(const q of stars){const p=xz(q);st.push().move(p.x,TOP+.55+Math.sin(T.time*3+q)*.12,p.z).ry(T.time*1.4).rx(PI/2).size(.55);G3.draw(T.M.star,0xffd050,.55);st.pop();flat(T.M.ring,q,0xffd050,.8,.47)}if(stars.length)T.calm=Math.min(T.calm,.4);if(sel>=0)flat(T.M.ring,sel,0xffe070,1,.47);for(const[q]of ends)S.B[q]?flat(T.M.ring,q,0xff6a4a,1,.47):flat(T.M.dot,q,0xffd050,.9,.47)}
   if(S&&T.playing)Koc.arrows.forEach((w,i)=>{const a=xz(w.a),b=xz(w.b),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,y=.5+i*.012;st.push().move(a.x,y,a.z).ry(Math.atan2(dx,dz));st.push().size(1,1,Math.max(.2,l-.75));G3.draw(T.M.shaft,w.c,.4);st.pop();st.push().move(0,.01,l);G3.draw(T.M.head,w.c,.4);st.pop();st.pop()});for(const m of men)piece(st,m,dt);for(const c of took)for(const m of c)piece(st,m,dt);if(wreck.length)ruins(st,dt);st.pop();
   if(T.zap){T.zap.t-=dt;if(T.zap.t<=0)T.zap=null;else{st.push().move(T.zap.x,TOP,T.zap.z).size(1+T.zap.t*3,1,1+T.zap.t*3);G3.draw(T.M.beam,0xd8ecff,1);st.pop();T.calm=0}}};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
 </body>

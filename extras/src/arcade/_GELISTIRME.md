@@ -45,6 +45,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `_fig.js` | Kodla yapılan figürler, düşen ve çarpan parçalar (`_g3.js` ister) |
 | `_pics.js` | Tuvali geri okumadan resim gösterme |
 | `_plus.js` | Zorluk seçimi, kalıcı hedefler, kaydı yazı olarak taşıma (hiçbir şey istemez) |
+| `_flat.js` | Masa oyunlarının gerçek 2D çizimi: kameranın yerine 2D tuval (`_table.js` ister); oyunun kendi parçaları `flat.js` dosyasında |
 | `_coach.js` | Hamleyi açıklayan öğretmen (`_table.js` ister) |
 | `_net.js`, `_online.js` | Kodla girilen çevrimiçi oda. Masanın kuralı değişirse sürümü (`WIRE`) de artırılır |
 

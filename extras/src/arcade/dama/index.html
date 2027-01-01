@@ -10,6 +10,7 @@
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Dama. B[64] from the far left corner; 1 a man of player 0 (near side, walks to row 0), 2 their king, -1 and -2 the other's.
    Kinds: 0 Turkish (straight and sideways, a king runs any way along a line, the most pieces must be taken), 1 diagonal (men forward, kings one step, taking is a must), 2 Turkish where one who has nothing left wins. */
@@ -90,6 +91,7 @@ T.more=(st,dt)=>{st.push().move(0,0,ZC());G3.draw(T.M.brd);st.pop();if(!S||!T.pl
   if(ask&&!(drag&&drag.mv))for(const q of from()){const p=xz(q);st.push().move(p.x,.47,p.z);G3.draw(T.M.ring,q===sel?0xffe070:G.must>0?0xff8a5a:0x9fdc8a,q===sel||G.must>0?1:.5);st.pop()}
   for(const[q,m]of ends){flat(T.M.dot,q,0xffd050,.9,.47);for(const x of m.x)flat(T.M.ring,x,0xff6a4a,.9,.47)}};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>

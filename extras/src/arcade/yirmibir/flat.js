@@ -1,0 +1,4 @@
+/* Twenty-One, drawn flat. */
+{const F=Flat,P=F.P;
+P.chip={w:1.56,h:1.56,sh:[.74],on:.1,ob:.5,d(x,c){F.ci(x,0,0,.73,3);F.fs(x,F.css(c),0);x.save();x.clip();for(let k=0;k<8;k++){x.save();x.rotate(k/8*TAU);x.fillStyle=k&1?F.sh(c,.62):'#fff3da';x.fillRect(-.13,-.8,.26,.3);x.restore()}x.restore();F.ci(x,0,0,.73,3);F.fs(x,null,.07);F.ci(x,0,0,.5,1);F.fs(x,F.sh(c,1.3),.05);F.ci(x,0,0,.38,2);F.fs(x,null,.035,F.sh(c,.55));F.flower(x,0,.02,-PI/2,.2,F.sh(c,.5))}};
+P.shoe={w:3.5,h:5.4,cy:-1,sh:[3,4.6,-1.2,.3],on:0,d(x){F.rr(x,0,-1.2,3,4.6,.32);F.fs(x,'#3a211b',0);x.save();x.clip();x.rotate(PI/2);F.wood(x,-1.2,0,4.6,3,0x4a2c22,4,22);x.restore();F.rr(x,0,-1.2,3,4.6,.32);F.fs(x,null,.1);F.rr(x,0,-1.45,2.2,3.2,.2);F.fs(x,'#c99c45',.07);F.rr(x,0,-1.45,1.8,2.8,.14);F.fs(x,null,.05,'#7a5518');F.flower(x,0,-1.35,-PI/2,.62,'#7a5518');F.rr(x,0,.9,2.5,1.1,.12);F.fs(x,'#fbf6ea',.08);for(const y of[.62,.78])F.line(x,[[-1.1,y],[1.1,y]],.03,'#b7a88c')}}}

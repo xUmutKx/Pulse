@@ -1,0 +1,12 @@
+/* Air hockey, drawn flat. */
+{const F=Flat,P=F.P;F.view=tall=>({mid:1,...(tall?{w:T.hw+.2,h:T.hd+.7,low:12,top:52}:{w:T.hw+1,h:T.hd+.9,top:44})});F.plain=1;
+P.rink={w:2*L+3,h:2*W+2,y:-.01,sh:0,d(x){const cA='#2f8cff',cB='#ff4a5a',bar=(X,Y,w,h,c)=>{F.rr(x,X,Y,w,h,.16);F.fs(x,c,.08)};for(const s of[-1,1]){F.rr(x,s*(L+.6),0,1.2,GOAL*2,.1);F.fs(x,'#0d1116',.08)}
+  F.rr(x,0,0,2*L,2*W,.05);F.fs(x,'#e8f2f5',0);x.save();x.clip();for(const s of[-1,1]){x.fillStyle=s<0?'rgba(47,140,255,.10)':'rgba(255,74,90,.10)';x.fillRect(s<0?-L:L*.45,-W,L*.55,2*W)}x.fillStyle='#b3c8d1';for(let i=-16;i<=16;i++)for(let j=-9;j<=9;j++){x.beginPath();x.arc(i*.61,j*.63,.045,0,TAU);x.fill()}
+  // scratches the puck has left
+  const r=F.rnd(9);x.lineWidth=.025;for(let i=0;i<46;i++){const X=r(-L,L),Y=r(-W,W),a=r(0,3);x.strokeStyle=i&1?'rgba(255,255,255,.9)':'rgba(120,150,165,.35)';x.beginPath();x.moveTo(X,Y);x.lineTo(X+Math.cos(a)*r(.5,2),Y+Math.sin(a)*r(.5,2));x.stroke()}
+  const arc=(X,R,a,b,c,w=.17)=>{x.beginPath();x.arc(X,0,R,a,b);x.lineWidth=w;x.strokeStyle=c;x.stroke()};F.line(x,[[0,-W],[0,W]],.2,'#e0404a');arc(0,1.95,0,TAU,'#e0404a');F.ci(x,0,0,.26,1);F.fs(x,'#e0404a',0);arc(-L,2.85,-PI/2,PI/2,cA);arc(L,2.85,PI/2,PI*1.5,cB);F.line(x,[[-L*.45,-W],[-L*.45,W]],.13,cA);F.line(x,[[L*.45,-W],[L*.45,W]],.13,cB);x.restore();
+  for(const s of[-1,1])for(const w of[-1,1]){const c=s<0?cA:cB;bar(s*(L/2+.1),w*(W+.24),L+.62,.5,'#3b434d');F.line(x,[[s*.25,w*(W+.24)],[s*(L+.1),w*(W+.24)]],.13,c);bar(s*(L+.24),w*(W+GOAL)/2,.5,W-GOAL+.5,'#3b434d');F.line(x,[[s*(L+.24),w*(GOAL+.2)],[s*(L+.24),w*W]],.13,c)}}};
+P.mal={w:2*MR+.2,h:2*MR+.2,sh:[MR],on:0,d(x,c){F.ci(x,0,0,MR-.02,1);F.fs(x,F.css(c),0);x.save();x.clip();x.fillStyle=F.sh(c,.55,.55);x.beginPath();x.arc(0,0,MR*1.05,0,TAU);x.arc(-MR*.12,-MR*.14,MR*.93,0,TAU,true);x.fill();x.restore();F.ci(x,0,0,MR-.02,1);F.fs(x,null,.085);F.ci(x,0,0,MR*.72,3);F.fs(x,F.sh(c,.74),.05);F.ci(x,-.03,-.05,MR*.44,2);F.fs(x,F.sh(c,1.28),.08);x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=.07;x.beginPath();x.arc(-.03,-.05,MR*.3,3.4,4.8);x.stroke();x.beginPath();x.arc(0,0,MR*.86,3.4,4.5);x.stroke()}};
+P.puck={w:2*PR+.16,h:2*PR+.16,sh:[PR],on:.1,d(x){F.ci(x,0,0,PR-.01,1);F.fs(x,'#262c35',.07);F.ci(x,0,0,PR*.62,2);F.fs(x,'#ffd23a',.05);F.ci(x,0,0,PR*.3,2);F.fs(x,'#ffe98a',.03)}};
+P.dot={live(x,c){x.globalAlpha=.55;x.fillStyle='#ffc21a';x.beginPath();x.arc(0,0,1,0,TAU);x.fill()}};
+if(T.cam)T.shape()}
