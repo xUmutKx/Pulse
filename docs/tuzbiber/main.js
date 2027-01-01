@@ -49,7 +49,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(g==='load')UI.settings(Save.in($('save').value)?t('Loaded','Yüklendi'):t('That is not a save','Bu bir kayıt değil'))});
 
 // ------------------------------------------------ the camera's place on the page
-function fit(){const w=innerWidth,h=innerHeight,tall=h>w*1.05,touch=document.body.classList.contains('touch');if(state==='title'&&!Q.has('shot')){Scene.fit(w,h,tall?[w*.02,h*.2,w*.96,h*.6]:[w*.04,h*.16,w*.92,h*.8],{pitch:tall?-1:-.9})}else if(tall)Scene.fit(w,h,[6,226,w-12,h-226-(touch?206:26)]);else{const low=h<520;Scene.fit(w,h,[touch?w*.1:w*.02,low?h*.2:h*.155,touch?w*.8:w*.96,low?h*.8:h*.825])}if(shot&&shot.cam)Object.assign(Scene.base,shot.cam);still=2}
+function fit(){const w=innerWidth,h=innerHeight,tall=h>w*1.05,touch=document.body.classList.contains('touch');if(state==='title'&&!Q.has('shot')){Scene.fit(w,h,tall?[w*.02,h*.2,w*.96,h*.6]:[w*.04,h*.16,w*.92,h*.8],{pitch:tall?-1:-.9})}else if(tall)Scene.fit(w,h,[6,226,w-12,h-226-(touch?206:26)]);else if(h<520)Scene.fit(w,h,[88,14,w-88-(touch?204:12),h-22]);else Scene.fit(w,h,[touch?w*.06:w*.02,h*.155,touch?w*.88:w*.96,h*.825]);if(shot&&shot.cam)Object.assign(Scene.base,shot.cam);still=2}
 let still=2;addEventListener('resize',()=>{fit();wakeUp()});
 
 // ------------------------------------------------ time
@@ -58,7 +58,7 @@ let fps=60,slow=0;
 function frame(now){raf=0;if(document.hidden)return;const real=Math.min(.25,(now-last)/1000||0);last=now;const go=state!=='pause'&&!(shot&&shot.done),dt=Math.min(.05,real);if(go){acc+=dt;let n=0;while(acc>=1/60&&n++<4){step(1/60);acc-=1/60}if(acc>.1)acc=0}
   let point=null;if(state==='lesson'){UI.tick(sim);point=UI.teach(sim,on);if(point===null&&UI.washed){Save.d.lesson=1;Save.put();state='end';UI.tell('');UI.learned()}}else if(state==='play'){UI.tick(sim);Snd.fast=sim.left<30?1.28:1}
   if(busy()&&Snd.siz)Snd.siz.gain.value=Snd.on&&sim.st.some(s=>s.item&&s.item.hot)?.035:0;
-  Scene.draw(sim,go?dt:0,{play:busy()||!!(shot&&shot.play),on,point:point||null});UI.signs(sim,go?dt:0,busy(),on);if(state!=='title'&&go)Snd.tick();
+  Scene.draw(sim,go?dt:0,{play:shot?shot.play:busy(),on,point:point||null});if(!shot||shot.play)UI.signs(sim,go?dt:0,busy(),on);if(state!=='title'&&go)Snd.tick();
   // a phone that falls behind gets a smaller picture, then simpler shadows
   if(go&&real<.2){fps+=(1/Math.max(real,.004)-fps)*.04;slow+=real;if(slow>1.4){slow=0;if(fps<46){if(G3.q>.6){G3.q=Math.max(.6,G3.q*.87);G3.size()}else if(G3.lite<2){G3.lite++;G3.size()}}else if(fps>57&&G3.q<1&&(frame.up=(frame.up||0)+1)>8){frame.up=0;G3.q=Math.min(1,G3.q*1.08);G3.size()}}}
   if(go||still-->0)raf=requestAnimationFrame(frame)}
