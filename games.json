@@ -40,13 +40,14 @@
 "deeplantern": {
 "f": {
 "cover.jpg": "ca90276ec05fa600c405de286c1e8352605357eb41b805c79f440da4141dd58b",
-"guide.js": "81076f80912ab50bd21aa93be4dd03cff4594a42ade97f5e6148ac9565bfb3c2",
-"index.html": "8ff89c4b8fcb0b5549e70928797b7874e394e51d1bcfc8d8431f6d1b2dd085d5"
+"guide.js": "ae22e2990bcc45142fc0f0502bb7ea8ea9f4d8faad67e019d6da600ae4912a5e",
+"index.html": "348719c237b2a5aa26a1700cdc3f8b524424b2f26f12f5ab2b693d17bd72ba58",
+"seas.js": "ae0436eade125f598a6b7bdf6304ab0dd77ab4002af6e7d302b92cf92f403eb1"
 },
 "k": "arcade",
 "n": "Deep Lantern",
-"sha": "1f7a1da068329625a033641e67d031831e5156c621dd7ef684850920156bde57",
-"size": 100278
+"sha": "f0dc71c4049ba1042603d6ffe2ac3bcfcff201a9be1b5a161d709327134aa168",
+"size": 119823
 },
 "dosyalar": {
 "f": {
