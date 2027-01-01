@@ -86,6 +86,6 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Ekran görüntüsü: CTS sayfasında "Ekran görüntüleri" bölümü; düzenleyicide metne dokunup aynı görünümle yeniden yazma; CTS yapay zeka cevabında gönderilen soru artık cevap diye gösterilmiyor; araç çubuğu daha hızlı geliyor (derlenmedi)
 
 ## Oyunlar: eksikler (mutfak oyunundan başlayarak)
-- Tuz Biber: 1-8 aşçı (tek telefonda köşe kumandaları, oda koduyla çok telefon), bot yardımcı eklendi (derlenmedi; gerçek telefonlarda denenmedi, odada misafir tarafında parçacık ve bazı sesler yok).
-- Tuz Biber eksik: ikinci/üçüncü mutfak (liman), 3'ten fazla yemek, açılıp kapanan engeller, bölüm sırası ve yıldızla açılan mutfaklar, 5+ kişide daha geniş mutfak.
+- Tuz Biber: 1-4 aşçı (köşe kumandaları, oda koduyla çok telefon), bot yardımcı, gece treni ve kar kampı eklendi (derlenmedi; gerçek telefonlarda denenmedi, odada misafir tarafında parçacık ve bazı sesler yok).
+- Tuz Biber eksik: yeni mekânların farklı tezgâh dizilişi, 3'ten fazla yemek, açılıp kapanan engeller, bölüm sırası ve yıldızla açılan mutfaklar.
 - Oyun Odası: alt kat kapak ve halıyla açılır, korku kapısı alt katta, yeni oyunlar bilgisayarın üstünde (telefonda denenmedi).

@@ -60,11 +60,13 @@ function buildMeshes(){
 
 /** The floor, the counters that stay where they are, and the ferry round them. Returns the two meshes that never move. */
 function buildShip(sim){
-  const f=new Fig();
+  const f=new Fig(),P=sim.place||'ferry';
+  // the floor's colours: tiles on the ferry, dark boards on the train, blue ice in the snow
+  const FL={ferry:[0x8fa3b0,0xdfe4de,0xd2dcdc,0x7fa6d6,0x6fbdb6,0xdc8468],train:[0x2a1a14,0x7a4a2c,0x6c4026,0xd8a850,0x8a2430,0xe8c878],snow:[0x8fb8d0,0xe4f4fb,0xcfeaf6,0xffffff,0xbfe4f4,0xffffff]}[P];
   // the tiled floor: a flower in every square, a quarter of a rosette in every corner, so that four squares make one
-  for(let x=1;x<KW-1;x++)for(let z=1;z<KH-1;z++){const X=WX(x),Z=WZ(z);f.X(0x8fa3b0,X,-.06,Z,2,.1,2,PLAIN);f.X((x+z)%2?0xdfe4de:0xd2dcdc,X,-.02,Z,1.94,.06,1.94,MATTE,.995);const y=.0125;
-    for(let i=0;i<8;i++)f.petal(i%2?0x7fa6d6:0x6fbdb6,X,y+(i%2)*.002,Z,i/8*TAU,i%2?.38:.46,i%2?.1:.085,PLAIN);f.disc(0xdc8468,X,y+.006,Z,.1,10);
-    for(const a of[-1,1])for(const b of[-1,1]){const A=Math.atan2(-a,-b);for(const d of[-.52,0,.52])f.petal(0x7d9fd2,X+a*.95,y,Z+b*.95,A+d,.4,.09,PLAIN);f.petal(0xdb9078,X+a*.95,y+.003,Z+b*.95,A,.2,.05,PLAIN)}}
+  for(let x=1;x<KW-1;x++)for(let z=1;z<KH-1;z++){const X=WX(x),Z=WZ(z);f.X(FL[0],X,-.06,Z,2,.1,2,PLAIN);f.X((x+z)%2?FL[1]:FL[2],X,-.02,Z,1.94,.06,1.94,MATTE,.995);const y=.0125;
+    for(let i=0;i<8;i++)f.petal(i%2?FL[3]:FL[4],X,y+(i%2)*.002,Z,i/8*TAU,i%2?.38:.46,i%2?.1:.085,PLAIN);f.disc(FL[5],X,y+.006,Z,.1,10);
+    for(const a of[-1,1])for(const b of[-1,1]){const A=Math.atan2(-a,-b);for(const d of[-.52,0,.52])f.petal(FL[3],X+a*.95,y,Z+b*.95,A+d,.4,.09,PLAIN);f.petal(FL[5],X+a*.95,y+.003,Z+b*.95,A,.2,.05,PLAIN)}}
   f.X(0x7d94a3,0,-.07,0,22.6,.1,12.6,PLAIN);
   // the rails of the trolley
   for(const s of[-1,1]){f.X(BRASS,WX(TX)+s*.62,.03,0,.12,.06,12,METAL);f.X(0x8b98a3,WX(TX)+s*.62,.014,0,.3,.02,12,PLAIN)}
@@ -95,6 +97,7 @@ function buildShip(sim){
   // the hatch: a brass bell, a striped cloth outside
   {const X=WX(KW-1)+1,Z=WZ(2.5);for(let i=0;i<10;i++)f.X(i%2?CREAM:TOM,X+.5,1.5-.1,Z-1.8+i*.4,1.1,.06,.4,PLAIN,1,0,-.35);for(let i=0;i<10;i++)f.petal(i%2?CREAM:TOM,X+1.02,1.2,Z-1.8+i*.4,PI/2,.34,.2);f.push().move(X-1.0,TOP+.03,WZ(2));for(const z of[0,2])for(let i=0;i<3;i++){f.X(0xfff6df,-.3+i*.35,0,z-.2,.5,.03,.1,GLOSS,1,-.75);f.X(0xfff6df,-.3+i*.35,0,z+.13,.5,.03,.1,GLOSS,1,.75)}f.pop();f.push().move(X-.35,TOP,Z);f.P(0x7a2a18,0,.05,0,.3,.34,.1,GLOSS,16);f.B(BRASS,0,.12,0,.27,.27,.27,METAL,16,8,.5);f.B(BRASS,0,.42,0,.05,.05,.05,METAL,8,6);f.pop()}
   const still=f.done();
+  if(P!=='ferry')return{still,...round(P)};
   // ---- the ferry
   const h=new Fig(),x0=WX(-2.4),x1=WX(KW+1.6),zz=WZ(KH+.35),l=[];const nose=8;for(let i=0;i<=nose;i++){const a=i/nose*PI;l.push([x1+Math.sin(a)*5.5,-zz*Math.cos(a)])}l.push([x0,zz]);for(let i=1;i<5;i++){const a=i/5*PI;l.push([x0-Math.sin(a)*1.8,zz*Math.cos(a)])}l.push([x0,-zz]);
   const wall=(c,k,a,b,s0,s1)=>{h.ink(c,k);for(let i=0;i<l.length;i++){const p=l[i],q=l[(i+1)%l.length];h.quad([q[0]*s0,a,q[1]*s0],[p[0]*s0,a,p[1]*s0],[p[0]*s1,b,p[1]*s1],[q[0]*s1,b,q[1]*s1])}};
@@ -115,3 +118,28 @@ function buildShip(sim){
   const ferry=h.done();
   const w=new Mesh();w.land(170,44,()=>0,(x,z)=>{const d=Math.hypot(x/1.6,z);return d<30?0x2aa7b4:d<48?0x1f97a8:0x198498},WATER);const sea=w.done({shade:false});
   return{still,ferry,sea}}
+
+/** What stands round the kitchen where it is not a ferry: a carriage of a night train, or a camp in the snow. [sea] is the ground that lies under all of it. */
+function round(P){
+  const h=new Fig(),x0=WX(-2.4),x1=WX(KW+1.4),zz=WZ(KH+.5),w=new Mesh();
+  if(P==='train'){
+    // the carriage: a dark floor, panelled walls low on the near side, windows lit from inside, brass lamps; buffers and wheels
+    h.X(0x3a2418,(x0+x1)/2,-.25,0,x1-x0,.2,zz*2,OAK);h.X(0x6a1f28,(x0+x1)/2,-1.1,0,x1-x0+.3,1.5,zz*2+.3,GLOSS);h.X(0xd8a850,(x0+x1)/2,-.42,0,x1-x0+.45,.12,zz*2+.45,METAL);h.X(0xd8a850,(x0+x1)/2,-1.75,0,x1-x0+.45,.12,zz*2+.45,METAL);
+    for(let x=x0+1;x<x1-.5;x+=2.4)for(const s of[-1,1]){h.X(0xffd890,x,-1.05,s*(zz+.17),1.5,.8,.04,GLOW);h.X(0x2a1610,x,-1.05,s*(zz+.19),.1,.8,.03,PLAIN)}
+    for(const x of[x0+1.6,x0+3.4,x1-3.4,x1-1.6])for(const s of[-1,1]){h.P(0x23262e,x,-2.15,s*(zz-.4),.55,.55,.25,METAL,16,PI/2);h.P(0xd8a850,x,-2.15,s*(zz-.24),.16,.16,.06,METAL,10,PI/2)}
+    for(let x=x0+.5;x<x1;x+=1.2)h.X(0x4a2c1c,x,.5,-zz-.05,.14,1.4,.14,OAK);h.X(0x6b4024,(x0+x1)/2,1.2,-zz-.05,x1-x0,.18,.2,OAK);
+    for(const x of[x0+.5,(x0+x1)/2,x1-.5]){h.X(0xd8a850,x,1.45,-zz-.05,.12,.4,.12,METAL);h.B(0xffe0a0,x,1.8,-zz-.05,.26,.3,.26,GLOW,10,8)}
+    for(const s of[-1,1])for(const x of[x0-.5,x1+.5]){h.P(0x23262e,x,-.9,s*2.4,.2,.2,1,METAL,12,0,PI/2);h.P(0x59636f,x+(x>0?.55:-.55),-.9,s*2.4,.38,.38,.12,METAL,14,0,PI/2)}
+    // the ground: dark fields, the bed of the line
+    w.land(170,44,()=>0,(x,z)=>Math.abs(z)<11?0x3a342e:Math.abs(z)<14?0x2c2a26:0x14241c,PLAIN);
+  }else{
+    // the camp: trodden snow, a log fence, pines, tents and a fire with its pot
+    h.X(0xeaf4fb,(x0+x1)/2,-.35,0,x1-x0+2,.4,zz*2+2,PLAIN);
+    for(let x=x0;x<=x1;x+=1.1){h.P(0x7a5230,x,.35,-zz-.5,.14,.14,1,WOOD,10);h.B(0xffffff,x,.9,-zz-.5,.19,.1,.19,PLAIN,8,5)}h.X(0x6b4522,(x0+x1)/2,.55,-zz-.5,x1-x0,.16,.12,WOOD);
+    const pine=(x,z,k)=>{h.P(0x6b4522,x,.4*k,z,.22*k,.26*k,1*k,WOOD,8);for(let i=0;i<3;i++){h.P(0x2f6a48,x,(1.4+i*.95)*k,z,.06,(1.6-i*.38)*k,1.4*k,PLAIN,10);h.P(0xf4fbff,x,(1.86+i*.95)*k,z,.04,(.95-i*.24)*k,.46*k,PLAIN,10)}};
+    for(const[x,z,k]of[[x0-2,-zz-2,1.3],[x0-3.6,-2,1],[x0-2.4,zz+1.6,.8],[x1+2,-zz-2,1.1],[x1+4,1,1.4],[x1+2.4,zz+2,.9],[0,-zz-3.4,1.2],[-6,-zz-3,.9],[7,-zz-3.2,1],[x0-5.5,4,1.2]])pine(x,z,k);
+    for(const[x,c]of[[x0-2.6,0xd6402a],[x1+2.4,0x1f4fa3]]){for(const s of[-1,1]){h.ink(c);h.quad([x-1.5,0,3+s*1.6],[x+1.5,0,3+s*1.6],[x+1.5,1.9,3],[x-1.5,1.9,3])}h.ink(0x2a1c14).tri([x+1.5,0,1.4],[x+1.5,0,4.6],[x+1.5,1.9,3])}
+    for(let i=0;i<6;i++)h.X(0x6b4522,x1+2.2+Math.cos(i)*.5,.15,-3+Math.sin(i)*.5,1,.18,.2,WOOD,1,i);h.B(0xff8a2a,x1+2.2,.55,-3,.4,.6,.4,GLOW,8,6);h.B(0xffd060,x1+2.2,.5,-3,.24,.4,.24,GLOW,8,6);
+    w.land(170,44,()=>0,(x,z)=>((x*x*.01+z*z*.02)|0)%2?0xdcecf6:0xe6f2fa,PLAIN);
+  }
+  return{ferry:h.done(),sea:w.done({shade:false})}}

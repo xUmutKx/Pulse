@@ -40,7 +40,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `kirinti` | Crumbs / Kırıntı | Forager | kirinti-plan.md | 5 ada, 15 kaynak, 17 eşya, 4 yapı, 11 tarif, 18 hedef | yaratıklar ve gece, 4 köşe ada ve zindan, otomasyon |
 | `hane` | Hane: Under One Roof / Hane: Bir Çatı Altında | The Sims | hane-plan.md | 1 ev ve bahçe, Defne, 6 ihtiyaç, 23 iş | kişi yaratma ve aile, ilişkiler, sonra ev kurma |
 | `kose` | Corner Clash / Köşe Kapışması | kendi oyunumuz | - | 18 mini oyun, 1-8 kişi (tek telefon ya da oda), botlar | yeni mini oyunlar, turnuva kupası, gerçek telefonda deneme |
-| `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 1 mutfak (vapur), 1-8 aşçı (tek telefonda ya da oda koduyla), bot yardımcı, 3 yemek, 3 dakika | yeni limanlar, yeni yemekler, açılıp kapanan engeller |
+| `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 3 mekân (vapur, gece treni, kar kampı), 1-4 aşçı (tek telefonda ya da oda koduyla), bot yardımcı, 3 yemek, 3 dakika | yeni limanlar, yeni yemekler, açılıp kapanan engeller |
 | `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
 
 ## Biten, rafta işaretsiz duranlar

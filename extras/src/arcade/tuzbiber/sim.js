@@ -10,6 +10,8 @@ const BOX={T:'tomato',C:'cuke',O:'onion',F:'fish',B:'bread'};
 const DISHES={salad:{need:['tomato.cut','cuke.cut'],pay:20,wait:62},wrap:{need:['bread.raw','fish.fried','onion.cut'],pay:40,wait:88},soup:{need:['soup.done'],pot:['tomato.cut','tomato.cut','onion.cut'],pay:40,wait:95}};
 const MODES={calm:{every:25,wait:1.5,burn:1.9,lean:34,chop:1.3,stars:[80,200,340]},normal:{every:19,wait:1.15,burn:1.15,lean:26,chop:1.6,stars:[100,220,360]},rush:{every:11.5,wait:.8,burn:.72,lean:17,chop:2.1,stars:[140,300,460]}};
 /** Where up to eight cooks start: left and right of the trolley in turn. */
+/** Where the kitchen stands. [lean]: the floor tips and the trolley slides; [grip]: how fast a cook gets going and stops. */
+const PLACES={ferry:{lean:1,grip:16},train:{lean:.7,grip:16},snow:{lean:0,grip:3.6}};
 const SPOTS=[[3,3.4],[9,3.4],[3,1.8],[9,1.8],[3,5],[9,5],[2,3.4],[10,3.4]];
 const ROUND=180,COOK_POT=4,COOK_PAN=7,LATE=6.5,FIRE=11;
 const keyOf=f=>f.k+'.'+f.s,isFood=i=>!!i&&(!!FOODS[i.k]||i.k==='soup');
@@ -22,7 +24,7 @@ class Sim{
   constructor(o={}){this.mode=o.mode||'normal';this.M=MODES[this.mode];this.lesson=!!o.lesson;this.r=(o.seed??(Math.random()*1e9))|0;this.ev=o.say||(()=>{});this.time=0;this.left=ROUND;this.coins=0;this.tips=0;this.combo=0;this.bestCombo=0;this.served=0;this.missed=0;this.over=false;this.orders=[];this.nextOrder=this.lesson?1e9:0;this.made=0;this.uid=1;this.floor=[];this.air=[];this.back=[];
     this.st=[];const put=(t,x,z,tr)=>{const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box:BOX[t]||null};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
     DECK.top.forEach((t,i)=>put(t,i+1,0));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,KH-1));
-    this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson?1e9:this.M.lean*.9,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
+    this.place=PLACES[o.place]&&!this.lesson?o.place:'ferry';const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
     const n=Math.max(2,Math.min(8,o.cooks|0||2));/* a bigger crew gets more guests, and has to feed more of them for a star */this.crowd=1+(n-2)*.17;this.goals=this.M.stars.map(v=>Math.round(v*(1+(n-2)*.13)/10)*10);
     this.cooks=SPOTS.slice(0,n).map(([x,z],i)=>({i,x,z,a:0,fx:0,fz:1,mx:0,mz:0,hold:null,dash:0,cool:0,work:null,st:null,spray:false,step:0,go:null,vx:0,vz:0,hop:0,chop:0,stun:0}))}
   rnd(){this.r=(this.r+0x6D2B79F5)|0;let x=Math.imul(this.r^this.r>>>15,1|this.r);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}
@@ -98,12 +100,12 @@ class Sim{
   /** The ferry leans: a bell first, then everything that is loose slides across, the trolley on its rails before all. */
   sway(dt){const r=this.car;r.v=0;if(r.ph==='rest'){r.n-=dt;r.lean*=Math.exp(-dt*1.2);if(r.n<=0){r.ph='warn';r.t=0;r.to=r.at>1?0:2;r.from=r.at;this.say('lean',r.to)}}
     else if(r.ph==='warn'){r.t+=dt;r.lean+=((r.to?1:-1)*.55-r.lean)*(1-Math.exp(-dt*2));if(r.t>2.2){r.ph='slide';r.t=0;this.say('slide')}}
-    else{r.t+=dt;r.lean+=((r.to?1:-1)-r.lean)*(1-Math.exp(-dt*3));const k=Math.min(1,r.t/1.5),e=k*k*(3-2*k),was=r.at;r.at=r.from+(r.to-r.from)*e;r.v=(r.at-was)/dt;for(const f of this.floor)this.nudge(f,(r.to?1:-1)*1.5*dt);for(const c of this.cooks)c.z+=(r.to?1:-1)*.55*dt;if(k>=1){r.ph='rest';r.n=this.M.lean*(.85+this.rnd()*.3);this.say('bump')}}}
+    else{r.t+=dt;r.lean+=((r.to?1:-1)-r.lean)*(1-Math.exp(-dt*3));const k=Math.min(1,r.t/1.5),e=k*k*(3-2*k),was=r.at;r.at=r.from+(r.to-r.from)*e;r.v=(r.at-was)/dt;for(const f of this.floor)this.nudge(f,(r.to?1:-1)*1.5*dt);for(const c of this.cooks)c.z+=(r.to?1:-1)*.55*dt;if(k>=1){r.ph='rest';r.n=this.M.lean*PLACES[this.place].lean*(.85+this.rnd()*.3);this.say('bump')}}}
   nudge(f,d){f.z=Math.max(.95,Math.min(KH-1.95,f.z+d))}
 
   move(c,dt){let mx=c.mx,mz=c.mz;if(c.go)[mx,mz]=this.steer(c,dt);const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}c.cool-=dt;c.hop=Math.max(0,c.hop-dt);const free=l>.12;
     if(free){const a=Math.atan2(mx,mz);let d=Math.atan2(Math.sin(a-c.a),Math.cos(a-c.a));c.a+=d*(1-Math.exp(-dt*18));c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(c.work&&l>.3){c.work=null}}
-    let sp=c.spray?1.6:4.5;if(c.dash>0){c.dash-=dt;const k=12.5;c.vx=c.fx*k;c.vz=c.fz*k}else{const k=1-Math.exp(-dt*16);c.vx+=(mx*sp-c.vx)*k;c.vz+=(mz*sp-c.vz)*k}
+    let sp=c.spray?1.6:4.5;if(c.dash>0){c.dash-=dt;const k=12.5;c.vx=c.fx*k;c.vz=c.fz*k}else{const k=1-Math.exp(-dt*this.grip);c.vx+=(mx*sp-c.vx)*k;c.vz+=(mz*sp-c.vz)*k}
     c.x+=c.vx*dt;c.z+=c.vz*dt;c.step+=Math.hypot(c.vx,c.vz)*dt;this.walls(c)}
   dash(c){if(c.cool>0||this.over)return;c.dash=.15;c.cool=.5;c.work=null;this.say('dash',c)}
   walls(c){const r=.36;c.x=Math.max(.5+r,Math.min(KW-1.5-r,c.x));c.z=Math.max(.5+r,Math.min(KH-1.5-r,c.z));const z0=.5+this.car.at,z1=z0+TLEN,x0=TX-.5,x1=TX+.5,px=Math.max(x0,Math.min(x1,c.x)),pz=Math.max(z0,Math.min(z1,c.z));const dx=c.x-px,dz=c.z-pz,d=Math.hypot(dx,dz);
@@ -149,4 +151,4 @@ class Helper{constructor(sim,i){this.s=sim;this.c=sim.cooks[i];this.i=i;this.wai
     const near=o.r==='soup'?S.st.some(s=>s.item&&s.item.k==='pot'&&s.item.on.length===3&&s.item.heat>S.need(s.item)-2):o.r==='wrap'?S.st.some(s=>s.item&&s.item.k==='pan'&&s.item.on.length&&s.item.heat>COOK_PAN-3):on(i=>isFood(i)&&keyOf(i)==='tomato.cut'||isFood(i)&&keyOf(i)==='cuke.cut');const R=S.find('R');
     const half=on(i=>i.k==='plate'&&i.on.length&&within(i.on.map(keyOf),DISHES[o.r].need));if(near&&half)return this.go(half,use);if(near&&R.n)return this.go(R,use);
     const k=S.find('S'),d=S.find('D');if(k.n)return this.go(k,act);if(d.n)return this.go(d,use)}}
-if(typeof module!=='undefined')module.exports={Sim,Helper,MODES,DISHES,ROUND};
+if(typeof module!=='undefined')module.exports={PLACES,Sim,Helper,MODES,DISHES,ROUND};
