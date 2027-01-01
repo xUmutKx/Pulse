@@ -127,7 +127,7 @@ lava lamp #ff7a24 #d84c10 #ffb648 9 2.5 YLP
 boom hazard #c8281e #2a2624 #e8c43c 1 .8 X
 gas hazard2 #d8dcd8 #b0302a #eef0ee 5 .6 MX
 fuel hazard #b5502a #33231a #d98a3a 2 .7 BX
-server server #22262b #15181b #3ce08a 5 2 M
+server server #22262b #15181b #3ce08a 2 2
 target target #e8b23a #b0251e #fff0c0 6 3 MP
 safe safe #4a5a52 #37453e #6f8478 9 5 MP
 alarmbox lamp #ff3020 #c01810 #ff7060 5 1 Y
