@@ -18,7 +18,9 @@ City builder between SimCity and TheoTown, with its own look: the city is also i
 - 25 new pictures baked (_build/models.py, bake.py): 7 more houses (15), 5 more apartments (12), 4 more shops (10), 3 more office blocks (8), and the six new buildings.
 - _test/mayor.js knows the new advice. Pictures taken without a browser (node stand-in page): city, sewer sheet, services sheet, phone and computer size.
 - For variety (owner's reference picture of a dense pixel town): people walking on the pavements (as many as the town is big), crop fields on the empty edge of the sheet, a Town square (paving, fountain, benches) and a Pier on water with a moored boat.
-Left, in order: ring and wide roads (avenue road kind), walking in 3D through one's own city, seasons and weather, loans and a yearly budget.
+- Seasons and weather: a month counter (30 days), winter in Dec-Feb draws the town paler; each day rolls clear, rain or snow (snow mostly in winter, rain in spring and autumn) and it falls over the screen. Snow clearing costs 35 % of road upkeep in winter; homes without gas are a little less happy in winter.
+- Loans: the purse page has Loan +10.000 / -10.000, up to 60.000; 1 % of what is owed each month as interest, shown as its own row, with road and service rows.
+Left, in order: ring and wide roads (avenue road kind), walking in 3D through one's own city, a yearly budget page, a season line on the top bar.
 
 ## Files
 data.js (what can be built, words), sim.js (the city, no drawing), plug.js + shelf.js + plug/ (plugins), draw.js, main.js (page, hand, clock), guide.js, audio.js, look.css, demo.js (title city).
