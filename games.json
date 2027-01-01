@@ -343,6 +343,22 @@
 "size": 232259
 },
 "damdan": {
+"a": {
+"c": "#ff4a3c",
+"d": [
+"Everyone puts one thing on the rooftops. Then everyone has to run across them.",
+"Herkes dama bir şey koyar, sonra herkes oradan koşarak geçer."
+],
+"d2": "#2b2050",
+"g": "big",
+"k": "act",
+"p": "50% 60%",
+"soon": 1,
+"t": [
+"Off the Roof",
+"Damdan Düşen"
+]
+},
 "f": {
 "art.js": "4c12b15893744f1445943906c5463f099e99017c9e6e4c87ff237d79636f62a8",
 "core.js": "fda9d5edd77dbd4a18fd7431f5d6224d8d2535ea86bf899174012456f29ad742",
@@ -836,6 +852,22 @@
 "size": 60051
 },
 "hatta": {
+"a": {
+"c": "#c5482c",
+"d": [
+"Take the emergency calls of a real city and send help in time. First stage.",
+"Gerçek bir şehrin acil çağrılarını aç, yardımı vaktinde gönder. İlk aşama."
+],
+"d2": "#1c110a",
+"g": "big",
+"k": "strat",
+"p": "70% 45%",
+"soon": 1,
+"t": [
+"Stay on the Line",
+"Hatta Kalın"
+]
+},
 "f": {
 "art.js": "847d6238de81421103bf51db4b7cf0ee9569a25d268f6c8fe68b87ec10e353d1",
 "calls.js": "d1a63ebaaedce0d4e8fd4c8d83b0cce91ff55877317a1415e4106fb3f9081112",
@@ -1350,6 +1382,22 @@
 "size": 831564
 },
 "kilim": {
+"a": {
+"c": "#a93428",
+"d": [
+"A walker goes round a loop of road by themselves. You weave the world beside it, and a village between walks.",
+"Yolcu halka yolda kendi yürür, kendi dövüşür. Sen yolun çevresini ve aradaki köyü dokursun."
+],
+"d2": "#1c0e0b",
+"g": "big",
+"k": "rpg",
+"p": "50% 50%",
+"soon": 1,
+"t": [
+"Woven Road",
+"Kilim Yolu"
+]
+},
 "f": {
 "a.woff2": "9ec10a39d64638bd864f0b07d8fee587365b4ec641d72474da2a01b45f68cc18",
 "art.js": "32d46ebe23d6f07deefe680663dad1826343b8cdd8b5c7887ac2645e01c16214",
@@ -1373,6 +1421,22 @@
 "size": 1246741
 },
 "kirkgece": {
+"a": {
+"c": "#c2602e",
+"d": [
+"Post your crews, take any of them by hand, and hold the gate for forty nights.",
+"Erlerini yerleştir, istediğini kendin yönet, kapıyı kırk gece tut."
+],
+"d2": "#14161c",
+"g": "big",
+"k": "strat",
+"p": "50% 55%",
+"soon": 1,
+"t": [
+"Forty Nights",
+"Kırk Gece"
+]
+},
 "f": {
 "arms.js": "af67e0c0d819d782306b4bdaac167771348ad920e0059fec9ee40f9bbf8cc5c9",
 "body.js": "a1e9ccd88d16d2f284ac9efe1b96c7714a9d7036e8e1863e3fdd54e6e4f2555f",
@@ -1396,10 +1460,10 @@
 "main.js": "a5c30af5839e7954be2ff6245cbe5aa90e9a2eb9555e9a3527102438e942e480",
 "map1.js": "18459f4fc0bc0aa0a082640546f7f79b8923ea61154d53a038142f328ac8997b",
 "men.js": "31739d1d195abf2a9b43d61c93f30026789882385b94940f7d848e6c066fb56a",
-"promo1.jpg": "e044120af08256744a7c70701c6b4014879f9fce55a244271247d8cac9f2f888",
-"promo2.jpg": "d4a482a1d94700f8c32d42537833ce2ee272da74feea4ad537d24ced48ab16c1",
-"promo3.jpg": "904a60b138a5dbca72137168bc2f2f342984d38b1d5771631aa0ec3f1bda8b4e",
-"promo4.jpg": "72bfd7ce1754f1d0201d0c0f56d0c3fa2572689a37298214c30768012311ce4a",
+"promo/1.jpg": "caeda573fe5dffdf9456d6f42aa45c2658e40dfd4660b5f085afc7c9efb1b3da",
+"promo/2.jpg": "e65c73854dd2edd542ddd00fce90740229305dc547c6a5c01f35a440f2187b50",
+"promo/3.jpg": "b13bbcf5905577e93a35e440b85f62c5d2aa3dd5d2be595106e8d3a66be7de61",
+"promo/4.jpg": "42de9da597be41bcc50963c1c53c33884d655e43ca02e97cbcfe3023e839bfbd",
 "props.js": "5a360a0fa6ed63b2f198380a99bac6aebbfd62ef3842a662adf6ddd66b1110ae",
 "rig.js": "4f5cee27de5da8f7ef0adf214b300c9105e3570b2fc3060795718586c8e8d1f8",
 "sculpt.js": "d2c06c16b85b5bbe951505d1ef7d1507b1a28eb654a4749ecdd231ab166533e1",
@@ -1410,8 +1474,8 @@
 },
 "k": "arcade",
 "n": "Forty Nights",
-"sha": "e1270e05fe92143f839454e3a288143c8e5ce99ff65d948fe1d416b4b1b605ec",
-"size": 866003
+"sha": "956e2f4684effff45a1b0a65e67fece3b4f5b1be4dc67cbfef50598a977d12dc",
+"size": 856071
 },
 "kirkyama": {
 "a": {
@@ -1982,6 +2046,22 @@
 "size": 1197633
 },
 "nar": {
+"a": {
+"c": "#e8304c",
+"d": [
+"Cross the same roofs in two nights, three hundred years apart.",
+"Aynı çatıları üç yüz yıl arayla iki gecede aş."
+],
+"d2": "#170c38",
+"g": "big",
+"k": "act",
+"p": "50% 45%",
+"soon": 1,
+"t": [
+"Nar: Two Nights",
+"Nar: İki Gece"
+]
+},
 "f": {
 "art.js": "bafa06c5be66f6b8d6e2841c4359b3474ce54728d929dbd0edf5408f764ae4e8",
 "audio.js": "4a257e186ac3c9f3a85efda2387e090a032bf12406a41b4c9075661db8941de3",
@@ -2299,6 +2379,36 @@
 "sha": "b197bb56227005b34297cdebd4e3bd30b4c2eae60daf223f0e99daca1beb7050",
 "size": 810637
 },
+"pelte": {
+"f": {
+"audio.js": "b530ee04b87168b06dea16e98369e209e276a8408af25c4d08e5e9b3546a6553",
+"core.js": "0d516be79e0e3909fc6a3b8f1bb37b5512bbd7772a204cce8cb20b3011ce4b0f",
+"cover.jpg": "308da8aa75933de84b743a03deed093da2b53b6d9031a6d5611a9be62c3bb2bd",
+"data.js": "b3e7b973ede617fb0ad1bca44fbdcf607aae7720fc7b248231c116f2a4ae2731",
+"fonts/OFL.txt": "c98642ce049ee94f1868c47db44dbdc69e1800e2cf3edb539f030ac4abc22ceb",
+"fonts/g600-ext.woff2": "76d0713362f21e7d073f92503fde79eeea54cd2357591a6ffce0ac0ae084f859",
+"fonts/g600.woff2": "6637447749a3b8d6efe7e3053a9352500e378448fc273190eebbd7aa8d64d9c4",
+"fonts/g800-ext.woff2": "25ec0ac04d702ad25e1e6b117f65bc3d0c8c8149341e67abf3f3fdaf23222be9",
+"fonts/g800.woff2": "5e7c0c7ae8193f4187dc04dc4f5908df674844646610180c26c77e00b29f3473",
+"gl.js": "97400e56e045a7f51c15049b709c77dfc95f7d009d2e3f0021bb70f6b75f929d",
+"guide.js": "81cb5c6363d9f5cbcc3fd523b4ce82dd6480cffae22084ba267e80836c9b2ddf",
+"index.html": "5ba97d2a5ba7deda5a74709a907e8250ef4316e2a73e20af01c1656133c524f3",
+"main.js": "95ab1961cc92151ba6924259fb7b88c0f71da43e73f4e2aac077388aa57ee2be",
+"models.js": "af7603c618431674c435757f1a22460197c941fe23233f3cac0184ed4bb4a38b",
+"play.js": "3ac0cf3c695b9902d276a9265ad91bcb94cf0276ec34c430d61def06806ecf01",
+"promo/1.jpg": "951359a61dd24dbdcf44e22131372ae27078e77038fc83ea400a84fb1591ca8d",
+"promo/2.jpg": "40cc2b5ecbeaf9faf6a69da58559c6132eb3472a0e3b6bdf003ca9a488c7e949",
+"promo/3.jpg": "aa7d39c5dc6e912d6d40f659918a8030de6218c7a24d8b9b3ea34e477bd5f5c3",
+"promo/4.jpg": "8ee90c8b358c214b369b2b9af12f73b0f1ee9be3a17ba3b185354c0b8a3ef09c",
+"promo/5.jpg": "a8724557d76b7982f779e7b1f540d737d882e653bbabb8a2f0e08f1040283a45",
+"ui.js": "f913a321fcb254536dfed8fb7d23550493bb8eeb74be489a4df17aa6257524f6",
+"world.js": "9293f7df5f71eaf04547fb0d32866896077b8cf5d2b5b67c690617ccfe4a9cb8"
+},
+"k": "arcade",
+"n": "Jelly Pasture",
+"sha": "5099295c055b686e668d8f7425fa14fc29f5a26be538e1297b2e25cd694d6450",
+"size": 1163473
+},
 "pisti": {
 "a": {
 "c": "#e5702a",
@@ -2492,18 +2602,18 @@
 "guide.js": "e79a6126aa7f337a2a82a81cad9c0346bc06248ba7783de7c4ed6960a1d9ef1b",
 "index.html": "2c58d04bbf9f6fc40f8a0bb08fdaefb0371f5743a481efd67e17e05a73dd204d",
 "promo/1.jpg": "09136bc9470a2c9c5be01c8b7d03376a27434507087a18eb293f1ea7efe4a7ff",
-"promo/2.jpg": "b352c805b056a17b554401987a346c9f9f9bac62a2da934c22d511de4cc1b4e7",
-"promo/3.jpg": "2e0ccd0e8e628fd843fd8e6a65f9d9a5ba71083d3cca01b7557b391a5b97eebd",
-"promo/4.jpg": "4d8940b1370e93ac41102d91a3c523096c1a20d56570c6c20ad7a7cce1434ce5",
-"promo/5.jpg": "5fa7dddf0a7bef925bb60bbf005cb15ae13b023d7829262582d3fb2e7a8834a9",
+"promo/2.jpg": "d5b565aac6bd4bba6cd84f889ab317f425f97504da55c4f00b2987b5eff5bf3d",
+"promo/3.jpg": "92289e78f816ef764d8174b4fd1990259031fa63d6f97cf0f8cd04dcacba3842",
+"promo/4.jpg": "60c8b7bbfc5aeca046dd80604c007701de8f48c3ebf211ca5b62457b0fc318b5",
+"promo/5.jpg": "2af4b516c624231f9772b21dbade4c745de32211e28383c0a329c36734e89690",
 "ui.js": "074577b874df8f902947439c07fb148282d76af92190615c8a507b1e3dbcae2a",
 "view.js": "2649b660067a6f5875af9e853d9f0a943cb8bc3ef58c87380bdb96565fb1e7c3",
-"world.js": "e1250fd286fb7955fb97129c8b138c896fdb741cd13170a643782d36f7625adf"
+"world.js": "387d41c14b43a03819952087c2530bb080e4c39b061b5e15da39a651510853a5"
 },
 "k": "arcade",
 "n": "Headcount",
-"sha": "62bd020b50577dca30db5e3c4a21f89d6db94b194e2ae3fa1cd934f146cf32e5",
-"size": 732979
+"sha": "f85f42399d277f2cd266635ed459deb3209057968836606a117251737c5857b7",
+"size": 734604
 },
 "sisalti": {
 "a": {
@@ -3366,6 +3476,22 @@
 "size": 4561048
 },
 "zemheri": {
+"a": {
+"c": "#e8963c",
+"d": [
+"Keep a town warm round one great samovar, then walk its streets.",
+"Dev bir semaverin çevresinde şehri sıcak tut, sonra sokaklarında yürü."
+],
+"d2": "#171d4a",
+"g": "big",
+"k": "strat",
+"p": "50% 45%",
+"soon": 1,
+"t": [
+"Zemheri",
+"Zemheri"
+]
+},
 "f": {
 "art.js": "b8b9276bcb2dad1a1cf35074e24fc8e59c69b300731c3a0cf026a6ade75ee828",
 "cover.jpg": "8683a3d8f10155318b4a3a6e7095c3ef11fb0bb65f4f0f5d900a0156b2e11e59",
