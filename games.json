@@ -61,8 +61,8 @@
 "avucb.woff": "4e207de9bfc0fb0d771494bb79fccaff2d6b95c4ef5964df52117a3fa555a796",
 "core.js": "19ae7e0c24974731369451e2482ae52470895df684ce17d6f77b6fcd952c09f6",
 "cover.jpg": "d68e3f117907c248b8576df3e8696dbf152679ee1ec1ef1fb7cdfbd286e36a72",
-"data.js": "fe215aa9b2321adbf47e6640fe4801ef758f5348495de2d2bfbe9ccaa82787fc",
-"gl.js": "7bbca168894bfe2fc23cbc7c71a7a7dd866c2a0994722e7297afec804e7c9def",
+"data.js": "d6da474c5d7f14af5f36308f6c758c37aafc76ecfb4037fefc4e9b54df93db15",
+"gl.js": "1ca850821e151314dd55d27d87ae5d7ee66c195fff63ed3b1aaf25acdef99c8f",
 "guide.js": "e2563aedf70924292055ab7098ab74be2683d16ff57f9962478a5c3805bcf88c",
 "icon.js": "4f4845e7e6f34e0a008af0171193a13e17daf949370a5b5962cafa84e5f3a4a1",
 "index.html": "17299126abeffb86f25ef74d204d6b388095ba28149ccd170ac6a6de199b6dd1",
@@ -83,8 +83,8 @@
 },
 "k": "arcade",
 "n": "Handful of World",
-"sha": "2451a894cfce5c4126370afb6e51dc9d3fb46249288f71fb2753297a0d7e11f0",
-"size": 1187085
+"sha": "1c0d4ebda8208fb8c1dbe74dd006eee9d307e91698aca663fe319d7dab67dfa6",
+"size": 1187112
 },
 "batak": {
 "a": {
@@ -1204,8 +1204,9 @@
 "f": {
 "cover-tr.jpg": "3f4ef84af7450910a0affd54f1cdd44a6e7bf95ead69548a8a75e31654a32582",
 "cover.jpg": "3338bbcb2b21517a41c1f7a519ca684bd2dc84fe989ac1646e0673839d2c88a8",
+"flat.js": "809962562042a908e8a75b469b6c78beae421f14e457b35a98ecf312a3d7718d",
 "guide.js": "14b2bdc04981918b23bdf8f124da0e8a7d95c4e82e0938cb37a61be766c50e9f",
-"index.html": "7c8dd4ea93540e2ef0d79d9415e1a57bfb0e18cf40c19733d2bd68298c4100f8",
+"index.html": "b5615c852bf43d9f628dda18176b2d39408de2361ae0db8e6935614cb80d31d2",
 "promo/1.jpg": "11e6ef3ef336776df5b3ad6fee2fe092cc5745cdd05837486d73e8a39051a37b",
 "promo/2.jpg": "1a6ce10791de8212f6563b454b5e4929b71d67797e8c5be169ebb348a81665e8",
 "promo/3.jpg": "018d9a13883b0529f4a13ab23e4893f156f237cf64b6c153572d72aed2449123",
@@ -1216,8 +1217,8 @@
 },
 "k": "arcade",
 "n": "Shoebox Brigade",
-"sha": "296ac6581dd06e9c3e6f76abcedd86e49d8483f8d6b506e91a20251fbad84f19",
-"size": 919087
+"sha": "f3a448e693084a3bcdabda0893e11548c8af7ca4ea200a0851aa7cbeaa4f8519",
+"size": 922043
 },
 "langirt": {
 "a": {
