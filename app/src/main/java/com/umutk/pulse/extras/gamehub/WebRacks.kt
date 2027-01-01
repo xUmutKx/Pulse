@@ -41,8 +41,8 @@ internal object WebRacks {
     private val WEB: Map<Int, Set<String>> = mapOf(
         TABLE to ids("mumpayi gamenight dicebag"),
         ACTION to ids("ocak erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
-        PUZZLE to ids("gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
-        SPORT to ids("backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
+        PUZZLE to ids("yuzyil gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
+        SPORT to ids("ridgerun dustwake cotacero patika backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
         STRATEGY to ids("hileli tabya karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
         ADVENTURE to ids("sisalti yedikat koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
         WORDS to ids("tricktype mathtricks stitchandscript"),

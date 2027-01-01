@@ -44,6 +44,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `_table.js` | Kart ve taş oyunlarının masası, oyuncular, kartlar (`_g3.js` ister) |
 | `_fig.js` | Kodla yapılan figürler, düşen ve çarpan parçalar (`_g3.js` ister) |
 | `_pics.js` | Tuvali geri okumadan resim gösterme |
+| `_plus.js` | Zorluk seçimi, kalıcı hedefler, kaydı yazı olarak taşıma (hiçbir şey istemez) |
 | `_coach.js` | Hamleyi açıklayan öğretmen (`_table.js` ister) |
 | `_net.js`, `_online.js` | Kodla girilen çevrimiçi oda. Masanın kuralı değişirse sürümü (`WIRE`) de artırılır |
 
@@ -65,7 +66,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `batak` | Batak | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `bughunt` | Bug Hunt: Night Shift | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
 | `dama` | Dama | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
-| `deeplantern` | Deep Lantern | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
+| `deeplantern` | Deep Lantern | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `dosyalar` | Cold Files | 20 | `_pics.js` `_guide.js` |  |
 | `dusk` | Ten Thousand Wings | 2 | `_guide.js` | içerik az |
 | `dustrally` | Dust Rally | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok, ilerleme kaydı yok |
@@ -76,7 +77,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `gridkeeper` | Gridkeeper | 2 | `_guide.js` | içerik az |
 | `hileli` | Loaded Dice | 26 | – | kayıt dışa aktarma yok |
 | `hokey` | Air Hockey | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` |  |
-| `hollowkeep` | Hollow Keep | 2 | `_g3.js` `_guide.js` | içerik az |
+| `hollowkeep` | Hollow Keep | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `hookline` | Hookline | 2 | `_guide.js` | içerik az |
 | `iksir` | Potion House | 14 | `_pics.js` `_guide.js` |  |
 | `incehava` | Thin Air | 36 | `_guide.js` |  |
@@ -94,8 +95,9 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `oba` | Oba: From Tent to Throne | 2 | `_pics.js` `_g3.js` `_guide.js` |  |
 | `ocak` | The Last Hearth | 26 | `_guide.js` |  |
 | `okey101` | 101 Okey | 1 | `_g3.js` `_table.js` `_coach.js` `_net.js` `_online.js` | zorluk seçimi yok |
+| `patika` | Patika: Seven Mountains | 16 | `_lang.js` `_guide.js` | gerçek telefonda denenmedi |
 | `pisti` | Pişti | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
-| `reddome` | Red Dome | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
+| `reddome` | Red Dome | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `salon` | Games Room | 6 | `_g3.js` `_table.js` `_guide.js` `_net.js` `_online.js` |  |
 | `satranc` | Chess | 1 | `_g3.js` `_table.js` `_coach.js` `_net.js` `_online.js` |  |
 | `sisalti` | Under the Fog | 22 | `_guide.js` |  |
@@ -113,3 +115,4 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `yedikat` | Seven Deep | 36 | `_guide.js` |  |
 | `yirmibir` | Twenty-One | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `yumurcak` | Imp Hunt | 2 | `_pics.js` `_g3.js` `_guide.js` | kayıt dışa aktarma yok, çevrimiçi savaş yok |
+| `yuzyil` | A Century Apart | 14 | `_net.js` | bölümler ekleniyor |

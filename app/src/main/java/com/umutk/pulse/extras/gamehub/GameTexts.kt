@@ -5,6 +5,9 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+ridgerun|Race one rival down a grass ridge between sea cliffs.|Deniz yarlarının arasındaki çimenli sırttan bir rakiple aşağı yarış.
+dustwake|First-person freeride down a desert mesa: three lines, tricks, replays.|Çöl dağından aşağı, kendi gözünden serbest iniş: üç yol, hareketler, tekrar.
+cotacero|First-person city downhill through the stairs, roofs and alleys of Valparaíso.|Valparaíso’nun merdivenlerinden, çatılarından, dar sokaklarından şehir inişi.
 batak|The Turkish card game of tricks round a 3D table. Bid for the round, name the trump and take what you promised.|3B masada klasik batak: ihaleye gir, kozu söyle, dediğin kadar el al.
 bughunt|A 3D shooter in an old greenhouse farm. The grow lamps made more than the crops big.|Eski bir sera çiftliğinde 3B nişancı oyunu. Lambalar yalnız ekini büyütmemiş.
 dama|Turkish draughts on a carved 3D board, with a diagonal game too.|Oyma 3B tahtada Türk daması; çapraz kurallı oyun da var.
@@ -22,6 +25,7 @@ hokey|A fast puck on a cushion of air, against the house or a friend on the same
 hollowkeep|A dungeon seen from above, with new halls on every floor.|Yukarıdan görünen bir zindan; her katta yeni salonlar.
 hookline|Swing a courier over a city at dusk on a single rope.|Tek bir halatla akşam vakti şehrin üstünde sallanan kurye.
 iksir|Run a potion house in a small town: grind herbs, stir the cauldron and find what each customer needs.|Küçük bir kasabada iksirhane işlet: ot öğüt, kazanı karıştır, müşterinin aradığını bul.
+yuzyil|A co-op riddle game: the same rooms in 2027 and 2127, two players and a radio.|İki kişilik bulmaca oyunu: aynı odalar 2027’de ve 2127’de, iki oyuncu ve bir telsiz.
 incehava|A precise climb of a high mountain in detailed pixel art.|Ayrıntılı piksel çizimle, yüksek bir dağa titiz bir tırmanış.
 kandil|Climb a tower of Anatolian tales with a lamp and a deck that grows.|Elinde kandil ve büyüyen bir desteyle Anadolu masallarının kulesine tırman.
 karakoc|Run a camp of paper animals by day, take the bell back from old spirits by night.|Gündüz kâğıt hayvanların kampını yönet, gece çanı eski ruhlardan geri al.
@@ -58,6 +62,7 @@ yirmibir|The card game of 21 at a 3D table, for points only.|3B masada 21; yaln�
 yumurcak|120 creatures of our own to find, catch, raise and lead into battle.|Bul, yakala, büyüt ve savaştır: 120 özgün yaratık.
 alleyknights|A raccoon with a bin lid runs the pests out of the alley, night after night.|Çöp kapağını kalkan yapan bir rakun her gece sokağını haşerelerden temizler.
 anteater|Drag a sticky tongue along the ant trails. Every ant in one lick counts for more.|Yapışkan dilini karınca yollarında gezdir. Tek yalayışta ne çok karınca, o çok puan.
+patika|Ride a mountain bike down seven mountains: 56 trails, five bikes, bells and night rides.|Dağ bisikletiyle yedi dağdan aşağı: 56 patika, beş bisiklet, çanlar ve gece sürüşü.
 appalachianeagle|Fly as an eagle over wide mountains, riding the morning thermals.|Sabahın sıcak havasına binip geniş dağların üstünde kartal gibi uç.
 aquarium|Look after axolotls in a 3D tank and watch them from every side.|3B bir akvaryumda aksolotllara bak, onları her yandan izle.
 ashgrove|A first-person horror campaign of seven nights in a vampire's graveyard.|Bir vampirin mezarlığında yedi gecelik birinci şahıs korku oyunu.

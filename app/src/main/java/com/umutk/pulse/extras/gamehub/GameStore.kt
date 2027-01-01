@@ -266,6 +266,8 @@ internal fun WebGamePage(pkg: String, pal: Pal, known: String, onBack: () -> Uni
     val e by produceState<GameStore.Entry?>(null, pkg, rev, ShelfSync.rev.intValue) { value = withContext(Dispatchers.IO) { runCatching { GameStore.all(ctx) }.getOrDefault(emptyList()).firstOrNull { it.pkg == pkg } } }
     val about by produceState("", pkg, rev) { value = withContext(Dispatchers.IO) { GameStore.about(ctx, pkg) } }
     val cost by produceState(0L, pkg, rev) { value = withContext(Dispatchers.IO) { GameStore.packCost(ctx, pkg) } }
+    val wip by produceState(false, pkg, rev) { value = withContext(Dispatchers.IO) { underConstruction(ctx, pkg) } }
+    val shots by produceState<List<File>>(emptyList(), pkg, rev) { value = withContext(Dispatchers.IO) { promo(ctx, pkg) } }
     val from = remember(pkg, rev) { HtmlGames.source(ctx, pkg) }
     var ask by remember { mutableStateOf(false) }; var fav by remember(pkg) { mutableStateOf(pkg in favSet(ctx)) }
     val here = e?.here ?: true; val name = e?.name ?: known; val own = !GameStore.returns(pkg)
@@ -282,6 +284,7 @@ internal fun WebGamePage(pkg: String, pal: Pal, known: String, onBack: () -> Uni
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(name, color = pal.text, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 Text(WebRacks.name(WebRacks.of(pkg)), color = pal.sub, fontSize = 13.sp)
+                if (wip) WipMark(13.sp)
                 val ink = if (pal.accent.luminance() > .5f) Color.Black else Color.White
                 Row(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.accent).clickable(enabled = e != null && at == null) { if (here) onPlay() else GameStore.get(ctx, pkg) }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                     FluentIcon(if (here && at == null) "play" else if (pkg in bad && at == null) "refresh" else "download", ink, 18.dp); Spacer(Modifier.width(8.dp))
@@ -289,6 +292,7 @@ internal fun WebGamePage(pkg: String, pal: Pal, known: String, onBack: () -> Uni
                 }
             }
         }
+        if (shots.isNotEmpty()) PromoStrip(shots)
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text(about.ifBlank { if (own) tr("A web game of your own.", "Kendi eklediğin bir web oyunu.") else "" }, color = pal.text, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 14.dp, bottom = 16.dp))
             val size = GameStore.mb(e?.size ?: 0L)
@@ -303,6 +307,17 @@ internal fun WebGamePage(pkg: String, pal: Pal, known: String, onBack: () -> Uni
     }
     if (ask) DeleteAsk(pkg, name, { ask = false }) { if (own) onBack() }
 }
+
+/** The promo pictures of a game side by side; a tap shows one over the whole screen, a swipe the next. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PromoStrip(shots: List<File>) { var open by remember(shots) { mutableIntStateOf(-1) }
+    @Composable fun picture(f: File, px: Int, modifier: Modifier, whole: Boolean) { val b by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path, px) { value = withContext(Dispatchers.IO) { readArt(f, px) } }
+        b?.let { androidx.compose.foundation.Image(it, null, if (whole) modifier else modifier.aspectRatio(it.width.toFloat() / it.height), contentScale = androidx.compose.ui.layout.ContentScale.Fit) } ?: Box(modifier.then(if (whole) Modifier else Modifier.aspectRatio(16f / 9f)).background(Color(0xFF1A1A1C))) }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        shots.forEachIndexed { i, f -> picture(f, 640, Modifier.height(124.dp).clip(RoundedCornerShape(10.dp)).clickable { open = i }.semantics { contentDescription = tr("Picture", "Resim") + " ${i + 1}" }, false) } }
+    if (open >= 0) androidx.compose.ui.window.Dialog({ open = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.foundation.pager.HorizontalPager(androidx.compose.foundation.pager.rememberPagerState(open) { shots.size }, Modifier.fillMaxSize().background(Color.Black)) { i -> picture(shots[i], 1280, Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { open = -1 }, true) } } }
 
 /** What the search button opens when it is held: the hall with every game and the room with the shelves (both in 3D), and the store. [below] hangs them under the button, else they stand beside it. */
 @Composable

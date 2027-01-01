@@ -1,0 +1,27 @@
+/* Patika: all sound is made here, there are no sound files. */
+'use strict';
+const Snd={on:true,vol:.8,mus:.6,c:null,
+  wake(){if(this.c){if(this.c.state==='suspended')this.c.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{const c=this.c=new A(),m=this.m=c.createGain(),l=c.createDynamicsCompressor();m.gain.value=this.on?this.vol:0;m.connect(l);l.connect(c.destination);this.mg=c.createGain();this.mg.gain.value=this.mus;this.mg.connect(m);
+      const n=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=n.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=b*.97+w*.03;d[i]=w*.35+b*2.2}this.n=n;
+      const loop=(ty,f,q)=>{const s=c.createBufferSource(),F=c.createBiquadFilter(),g=c.createGain();s.buffer=n;s.loop=true;F.type=ty;F.frequency.value=f;F.Q.value=q;g.gain.value=0;s.connect(F);F.connect(g);g.connect(m);s.start();return{F,g}};
+      this.tyre=loop('bandpass',500,.7);this.air=loop('bandpass',700,.5);this.skid=loop('bandpass',1900,1.4);this.stream=loop('highpass',900,.3);this.amb=loop('lowpass',380,.4);this.next=0}catch(e){this.c=null}},
+  set(){if(this.m)this.m.gain.setTargetAtTime(this.on&&!document.hidden?this.vol:0,this.c.currentTime,.05);if(this.mg)this.mg.gain.setTargetAtTime(this.mus,this.c.currentTime,.1)},
+  tone(f,d=.2,o={}){const c=this.c;if(!c||!this.on)return;const t=c.currentTime+(o.at||0),g=c.createGain(),s=c.createOscillator();s.type=o.type||'sine';s.frequency.setValueAtTime(f,t);if(o.to)s.frequency.exponentialRampToValueAtTime(o.to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.v??.2,t+(o.a??.005));g.gain.exponentialRampToValueAtTime(.0004,t+d);s.connect(g);g.connect(o.music?this.mg:this.m);s.start(t);s.stop(t+d+.05)},
+  puff(f,d,v,ty='lowpass',q=.8,at=0){const c=this.c;if(!c||!this.on)return;const t=c.currentTime+at,s=c.createBufferSource(),F=c.createBiquadFilter(),g=c.createGain();s.buffer=this.n;s.loop=true;F.type=ty;F.frequency.value=f;F.Q.value=q;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+d);s.connect(F);F.connect(g);g.connect(this.m);s.start(t,Math.random());s.stop(t+d)},
+  bell(v=1,k=1){for(const[r,a,d]of[[1,.3,2.6],[2.02,.16,1.7],[2.74,.12,1.2],[5.4,.06,.6]])this.tone(880*k*r,d,{v:a*v})},
+  gate(){this.tone(587,.25,{v:.16,type:'triangle'});this.tone(880,.4,{v:.16,type:'triangle',at:.09})},
+  done(){[523,659,784,1047].forEach((f,i)=>this.tone(f,.9,{v:.17,type:'triangle',at:i*.11}));this.bell(.5,.5)},
+  land(h){this.puff(190+h*12,.16+h*.012,Math.min(.9,.12+h*.06));if(h>5)this.tone(85,.16,{v:.35,to:45})},
+  bump(h){this.puff(420,.08,Math.min(.5,.08+h*.03));this.tone(140,.06,{v:.1,type:'square',to:80})},
+  crash(w){this.puff(260,.4,.9);this.tone(95,.3,{v:.5,to:38});for(let i=0;i<4;i++)this.tone(900+Math.random()*900,.12,{v:.07,type:'square',at:.05+i*.09+Math.random()*.04});if(w==='water')this.puff(1200,.7,.7,'bandpass',.5);if(w==='lava')this.puff(3600,1.1,.4,'highpass')},
+  splash(){this.puff(1500,.18,.16,'bandpass',.5)},hop(){this.puff(600,.09,.14);this.tone(260,.1,{v:.08,to:420,type:'triangle'})},tap(){this.tone(430,.05,{v:.09,type:'triangle'})},turn(){this.puff(1300,.1,.14,'bandpass',.7)},
+  /** Every picture while riding. */
+  ride(r,W,dt,near){const c=this.c;if(!c)return;const t=c.currentTime,v=r.down?0:Math.abs(r.u),S=(g,x)=>g.gain.setTargetAtTime(x,t,.05),rough=r.surf==='rough'?1.5:r.surf==='wood'?1.2:1;S(this.tyre.g,r.ground&&!r.down?Math.min(.5,v*.021*rough):0);this.tyre.F.frequency.setTargetAtTime((r.surf==='wood'?240:r.surf==='ice'?1700:330)+v*38,t,.08);S(this.air.g,Math.min(.35,v*v*.0011)+(r.ground?0:.05));this.air.F.frequency.setTargetAtTime(500+v*55,t,.1);S(this.skid.g,r.ground?r.skid*.15:0);S(this.stream.g,near*.11);S(this.amb.g,W.M.air==='rain'?.5:W.M.k==='ember'?.45:.2);
+    // the freewheel ticks when nobody pedals
+    if(!r.down&&v>1.5&&!r.pedalling){this.clk=(this.clk||0)+v*dt*3.2;if(this.clk>1){this.clk%=1;this.tone(2600,.018,{v:.035,type:'square'})}}
+    this.birds(dt,W)},
+  birds(dt,W){this.bt=(this.bt??2)-dt;if(this.bt>0)return;this.bt=2.5+Math.random()*6;const k=W.M.k;if(k==='ember'){if(Math.random()<.5)for(let i=0;i<2;i++)this.tone(520,.16,{v:.05,type:'sawtooth',to:380,at:i*.24})}else if(k==='white'||k==='salt'){if(Math.random()<.3)this.tone(1500,.6,{v:.02,to:900})}else if(k==='moss'){for(let i=0;i<3;i++)this.tone(700+i*40,.07,{v:.03,at:i*.13})}else{const f=2200+Math.random()*1400,n=2+Math.random()*4|0;for(let i=0;i<n;i++)this.tone(f*(1+.12*(i%2)),.08,{v:.032,to:f*.8,at:i*.11})}},
+  quiet(){if(this.c)for(const k of['tyre','air','skid','stream','amb'])this[k].g.gain.setTargetAtTime(0,this.c.currentTime,.12)},
+  /** Plucked notes, few and far between: each mountain has its own five. */
+  music(mi,calm){const c=this.c;if(!c||!this.on||this.mus<.02)return;const now=c.currentTime;if(this.next<now-.5)this.next=now+.2;while(this.next<now+.3){const S=[[0,2,4,7,9],[0,3,5,7,10],[0,1,5,7,8],[0,2,3,7,9],[0,1,3,7,8],[0,2,5,7,11],[0,4,6,7,11]][mi]||[0,2,4,7,9],b=[196,174.6,164.8,185,146.8,207.6,174.6][mi]||196,st=this.stp=(this.stp||0)+1,at=this.next-now;if(!calm||st%2===0){const r=Math.random();if(st%8===1)this.pluck(b/2,at,1.1);if(r<(calm?.62:.5))this.pluck(b*Math.pow(2,(S[Math.random()*5|0]+(Math.random()<.35?12:0))/12),at,.8);if(st%16===9)this.pluck(b*Math.pow(2,7/12)/2,at,.9)}this.next+=.29}},
+  pluck(f,at,v){this.tone(f,1.6,{v:.1*v,at,music:1,type:'triangle'});this.tone(f*2.01,.5,{v:.035*v,at,music:1});this.tone(f*3.98,.12,{v:.02*v,at,music:1})}};

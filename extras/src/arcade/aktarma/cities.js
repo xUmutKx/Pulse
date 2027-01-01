@@ -1,0 +1,22 @@
+/* Interchange: the cities and the looks. A city is its shore lines on a grid of cells (x to the east, y to the south), drawn by hand, with the names that stand on it.
+   More cities go into CITY as further entries; nothing else has to change for them. */
+const CITY={ist:{n:['Istanbul','İstanbul'],w:28,h:18,
+  // where the first streets stand, and how far the town reaches in the end
+  from:[5.2,2.8,17.2,12.4],to:[.2,.2,27.8,17.4],
+  water:[[[15.6,-6],[15.9,0],[15.2,2.5],[16.2,4.5],[15.4,6.5],[15,8.2],[14.2,8.9],[12.3,8],[10.6,6.4],[9.9,4.6],[9.3,3.1],[8.6,2.9],[8.7,4.2],[9.3,6],[10.6,8],[12.2,9.5],[13.6,10.6],[14.3,11.6],[13.6,13],[11.5,14],[8.5,14.3],[5,14.1],[2.5,14.9],[0,14.6],[-6,15.2],[-6,24],[34,24],[34,19.6],[28,18],[25,16.6],[22.5,15.2],[20,14.2],[18.2,13],[17.3,11.2],[17.5,9.6],[17.6,8],[18.3,6.2],[18.6,4.2],[17.7,2.2],[18.2,0],[18,-6]]],
+  isle:[[19.2,16.4,.62,.4],[20.7,17.2,.8,.46],[17.6,17.1,.4,.28]],
+  wood:[[[-6,-6],[13.4,-6],[13.2,.6],[10.4,1.5],[7,.7],[3.4,1.5],[-6,1]],[[20.6,-6],[34,-6],[34,2.2],[26.5,2.6],[23.4,1.2],[20.4,1.4]],[[2.2,5.2],[4.2,4.8],[4.9,6.2],[3.6,7.3],[2,6.7]],[[22.2,7],[24.4,6.5],[25.3,8],[23.9,9.1],[22.3,8.5]]],
+  names:[['Fatih',10.3,11.4],['Eyüp',6.9,5.2],['Şişli',12.6,4.1],['Beşiktaş',14,6.4],['Üsküdar',20,9.4],['Kadıköy',20.9,12.6],['Bakırköy',4.3,12.6],['Beykoz',20.9,3.4],['Ümraniye',24.2,11.2]],
+  seas:[['Bosphorus','Boğaz',16.7,1.2],['Sea of Marmara','Marmara Denizi',9.5,16.3],['Golden Horn','Haliç',11.1,7.5]],
+  /* the town on the title page */
+  show:{homes:[[4,8,0],[5,10,0],[7,8,1],[11,2,1],[21,6,0],[25,13,0],[20,11,1],[22,11,2],[3,11,2],[13,3,2],[12,5,0],[6,4,2],[24,6,1],[26,10,2]],places:[[11,11,0],[19,7,1],[8,10,2],[22,13,0],[12,1,1]],stns:[[3,9],[7,7],[10,10],[14,7],[12,4],[19,10],[21,8],[24,11],[6,12],[18,4]],lines:[[0,1,2,5,7],[4,3,6],[8,2,3,9]]}}};
+/* land, its edge, water, deep, wood, tree, road and its edge, ink, faint ink, roofs and how the ground is made. The last three are the looks of Pulse Maps (MapThemes). */
+const LOOK={
+  paper:{n:['Paper model','Kâğıt maket'],land:'#efe5d0',lip:'#fbf5e6',water:'#86bcc6',deep:'#6ba6b3',wood:'#bccb9c',tree:'#93ab74',road:'#fffdf7',edge:'#cdbf9f',dash:'#d9c9a4',ink:'#3c342a',faint:'#8c7d63',home:'#f9f2e2',wall:'#fffaf0',pane:'#fffaf0f2',tex:1,cut:1},
+  story:{n:['Storybook map','Masal haritası'],land:'#f6eedb',lip:'#6fa9c4',water:'#a8d8ea',deep:'#8cc7de',wood:'#c9e6a8',tree:'#a9d18e',road:'#ffe29a',edge:'#b98a5e',dash:'#fffdf6',ink:'#5b4632',faint:'#a08660',home:'#f2c9a0',wall:'#fff8e8',pane:'#fff8e8f2',tex:.6,flora:1},
+  game:{n:['Game map','Oyun haritası'],land:'#b9e08a',lip:'#0e7fc0',water:'#38bdf8',deep:'#22a6e4',wood:'#6fd060',tree:'#3fa34d',road:'#4a5060',edge:'#dcd3c3',dash:'#ffc83d',ink:'#1f2a44',faint:'#4d6a3a',home:'#e9f5d6',wall:'#ffffff',pane:'#fffffff2',tex:0,kerb:'#8d8478'},
+  night:{n:['Night map','Gece haritası'],land:'#000000',lip:'#0f3352',water:'#05101f',deep:'#030b16',wood:'#0b1f11',tree:'#143a20',road:'#3a3a40',edge:'#1c1c20',dash:'#6a6a74',ink:'#e6e6e6',faint:'#74748a',home:'#16161a',wall:'#202026',pane:'#0c0c0ef2',tex:0,dark:1}};
+/* The name, laid as metro lines: every letter is a cord along the eight directions. [path, width] in a field four high. */
+const ABC={I:['M0 0V4',0],N:['M0 4V0L2 2M2 0V4',2],T:['M0 0H2M1 0V4',2],E:['M2 0H0V4H2M0 2H1.5',2],R:['M0 4V0H1.4L2 .6V1.4L1.4 2H0M1 2L2 3V4',2],C:['M2 0H.8L0 .8V3.2L.8 4H2',2],H:['M0 0V4M2 0V4M0 2H2',2],A:['M0 4V1L1 0L2 1V4M0 2.4H2',2],G:['M2 0H.8L0 .8V3.2L.8 4H2V2.200H1.2',2],K:['M0 0V4M2 0L0 2L2 4',2],M:['M0 4V0L1.2 1.2L2.4 0V4',2.4]};
+const INKS=['#b3205f','#00838f','#ef6c00','#283593'],STOPS={I:[[0,4]],T:[[1,4]],C:[[2,0]],G:[[1.2,2.2]],K:[[2,0]],M:[[2.4,4]],A:[[0,4]]};
+function logo(w){let x=.55,o='';const at=[];for(const[i,c]of[...w].entries()){const[d,n]=ABC[c],k=INKS[i%4],m='transform="translate('+x.toFixed(2)+' .6)"';o+='<g '+m+' fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'" stroke="#0003" stroke-width=".72" transform="translate(.06 .13)"/><path d="'+d+'" stroke="'+k+'" stroke-width=".7"/><path d="'+d+'" stroke="#ffffffd0" stroke-width=".1" stroke-dasharray=".26 .3" stroke-linecap="butt"/></g>';for(const s of STOPS[c]||[])at.push('<circle cx="'+(x+s[0]).toFixed(2)+'" cy="'+(s[1]+.6)+'" r=".42" fill="#fffef9" stroke="'+k+'" stroke-width=".17"/><circle cx="'+(x+s[0]).toFixed(2)+'" cy="'+(s[1]+.6)+'" r=".12" fill="#3c342a"/>');x+=n+1.15}return'<svg viewBox="0 0 '+(x-.6).toFixed(2)+' 5.300" aria-hidden="true">'+o+at.join('')+'</svg>'}

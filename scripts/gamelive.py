@@ -60,6 +60,11 @@ for i in list(l):
     with zipfile.ZipFile(os.path.join(dev, i + '.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in sorted(r):
             q = zipfile.ZipInfo(f, date_time=(2026, 1, 1, 0, 0, 0)); q.compress_type = zipfile.ZIP_DEFLATED; z.writestr(q, r[f])
+# what the site says of each (docs/site/games.json): the names in both languages, the shelf, the colours and whether it is still being made, so that Game Hub knows a game that is newer than the APK
+say = json.load(open(os.path.join(ap.root, 'docs', 'site', 'games.json'), encoding='utf-8'))['games']
+for i in l:
+    l[i].pop('a', None)
+    if i in say: l[i]['a'] = say[i]
 add('megagames', read(os.path.join(src, 'megagames'), lambda f: True), 'pack', 'Built-in games')
 add('voxelcraft', read(os.path.join(src, 'voxelcraft'), lambda f: f.endswith('.js')), 'pack', 'VoxelCraft')
 for f in os.listdir(out):

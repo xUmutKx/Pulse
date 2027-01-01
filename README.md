@@ -77,10 +77,11 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 <p align="center">
 <a href="https://xumutkx.github.io/Pulse/sisalti/"><img src="docs/media/games/c/sisalti.webp" width="32%" alt="Under the Fog"></a>
 <a href="https://xumutkx.github.io/Pulse/karakoc/"><img src="docs/media/games/c/karakoc.webp" width="32%" alt="Black Ram"></a>
+<a href="https://xumutkx.github.io/Pulse/yuzyil/"><img src="docs/media/games/c/yuzyil.webp" width="32%" alt="A Century Apart"></a>
 <a href="https://xumutkx.github.io/Pulse/incehava/"><img src="docs/media/games/c/incehava.webp" width="32%" alt="Thin Air"></a>
 </p>
 
-<details><summary><b>20 more</b></summary>
+<details><summary><b>21 more</b></summary>
 
 <p align="center">
 <a href="https://xumutkx.github.io/Pulse/ocak/"><img src="docs/media/games/c/ocak.webp" width="32%" alt="The Last Hearth"></a>
@@ -88,6 +89,7 @@ Around it: a task manager and system monitor; a music player with Winamp, Powera
 <a href="https://xumutkx.github.io/Pulse/tabya/"><img src="docs/media/games/c/tabya.webp" width="32%" alt="Redoubt"></a>
 <a href="https://xumutkx.github.io/Pulse/koliler/"><img src="docs/media/games/c/koliler.webp" width="32%" alt="Every Box"></a>
 <a href="https://xumutkx.github.io/Pulse/gecit/"><img src="docs/media/games/c/gecit.webp" width="32%" alt="The Pass"></a>
+<a href="https://xumutkx.github.io/Pulse/patika/"><img src="docs/media/games/c/patika.webp" width="32%" alt="Patika: Seven Mountains"></a>
 <a href="https://xumutkx.github.io/Pulse/hileli/"><img src="docs/media/games/c/hileli.webp" width="32%" alt="Loaded Dice"></a>
 <a href="https://xumutkx.github.io/Pulse/koztac/"><img src="docs/media/games/c/koztac.webp" width="32%" alt="Ember Crown"></a>
 <a href="https://xumutkx.github.io/Pulse/voxelcraft/"><img src="docs/media/games/c/voxelcraft.webp" width="32%" alt="VoxelCraft"></a>

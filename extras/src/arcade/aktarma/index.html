@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Interchange</title>
+<meta name="description" content="Interchange: one town, two nets. Lay streets for the cars and lines for the metro on the same paper map, and let people change from one to the other.">
+<style>
+:root{--ink:#3c342a;--faint:#8c7d63;--pane:#fffaf0f2;--a:#c8452f;--f:"Avenir Next","Century Gothic",Futura,"Segoe UI",Roboto,system-ui,sans-serif}
+[hidden]{display:none!important}*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#86bcc6;color:var(--ink);font:600 14px/1.3 var(--f);font-variant-numeric:tabular-nums}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.p{background:var(--pane);border-radius:4px;box-shadow:0 1px 0 #ffffff50 inset,0 2px 0 #0000001c,0 5px 14px #00000030}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));display:flex;gap:8px;align-items:stretch;pointer-events:none}#top>*{pointer-events:auto}
+#sum{padding:6px 13px;display:flex;flex-direction:column;justify-content:center}#sum b{font-size:22px;line-height:1}#sum small,#wk small{font-size:11.5px;color:var(--faint);white-space:nowrap}
+#wk{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 8px}#wk svg{width:34px;height:34px}#wk b{display:block;line-height:1.1}
+#run{display:flex;margin-left:auto}#run button{width:46px;min-height:48px;display:grid;place-items:center}#run button.on{color:var(--a)}#run svg,.t svg{width:24px;height:24px;display:block}
+#low{position:absolute;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}#low>*{pointer-events:auto}
+#tools,#rail{display:flex}.t{width:74px;min-height:60px;padding:7px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;position:relative}.t.on{box-shadow:inset 0 -4px 0 var(--a);color:var(--a)}.t small{font-size:12px;color:var(--faint)}.t small.z{color:var(--a)}
+#rail button{width:48px;height:48px;display:grid;place-items:center;position:relative}#rail i{width:30px;height:30px;border-radius:50%;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;box-shadow:0 0 0 2px var(--pane),0 0 0 2px #0000}#rail .on i{box-shadow:0 0 0 2px var(--pane),0 0 0 5px var(--ink)}#rail .no{opacity:.3}#rail u{position:absolute;right:1px;bottom:1px;min-width:17px;height:17px;border-radius:9px;background:var(--ink);color:var(--pane);font-size:11px;line-height:17px;text-decoration:none}
+#rail .tr{width:auto;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:13px}#rail .tr svg{width:22px;height:22px}
+#say{position:absolute;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));padding:8px 15px;max-width:86vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}#say.s{opacity:1}
+#veil{position:absolute;inset:0;display:grid;place-items:center;padding:calc(56px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;background:#1d150a55}
+#veil.title{background:linear-gradient(#1d150a30,#1d150a10 40%,#1d150a55)}
+.sheet{width:min(430px,100%);padding:20px 20px 18px;border-radius:5px;position:relative}.sheet h1{font-size:clamp(34px,10vw,46px);letter-spacing:-1.5px;line-height:1;font-weight:800}.sheet h2{font-size:25px;letter-spacing:-.5px;line-height:1.1}.sheet p{font-weight:500;margin:9px 0 0;font-size:15px}
+.sheet h1 svg{display:block;width:100%;max-height:104px}.tape{display:inline-block;background:#e9b93a;color:#3a2a06;font-size:12.5px;font-weight:800;padding:5px 13px;margin:0 0 12px -28px;box-shadow:0 2px 4px #0004;clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,0 0)}
+.go{display:block;width:100%;min-height:52px;margin-top:10px;border-radius:4px;background:var(--a);color:#fff;font-size:17px;font-weight:800;box-shadow:0 3px 0 #00000038}.go.b{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 2px var(--faint);font-size:15px;min-height:46px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1;margin:0}.lk{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}.lk button{font-size:11.5px;line-height:1.15;padding-bottom:5px;border-radius:4px;min-height:74px;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-start}.lk svg{width:100%;height:42px;border-radius:3px}.lk .on{box-shadow:0 0 0 3px var(--a)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.two button{padding:14px 10px;min-height:170px;display:flex;flex-direction:column;gap:9px;border-radius:4px;box-shadow:inset 0 0 0 2px var(--faint);text-align:left}.two button:active{background:#0000000c}.two b{font-size:16px}.two span{display:flex;gap:8px;align-items:center}.two svg{width:24px;height:24px;flex:none}
+.plv{max-width:none!important}.plv button{background:#0000000d!important;border-color:var(--faint)!important}.plv button.on{border-color:var(--a)!important;background:#0000!important;color:var(--a)!important}
+@media(max-width:430px){#wk svg{display:none}#wk{padding-left:12px}#run button{width:42px}#sum{padding:6px 11px}}
+@media(max-height:520px){#low{top:0;right:auto;padding:0 0 0 calc(8px + env(safe-area-inset-left));flex-direction:row;justify-content:center;align-items:center}#tools,#rail{flex-direction:column}.t{min-height:56px;width:66px}#top{left:auto;flex-direction:column;align-items:flex-end}#run{margin:0;order:-1}#run button{width:40px}#wk svg{display:none}#say{top:10px}#rail .tr{padding:0;justify-content:center;width:48px}.sheet{width:min(620px,100%)}#veil{padding-top:12px}.two button{min-height:0}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" hidden><div class="p" id="sum"><b></b><small></small></div><div class="p" id="wk"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="5"/><circle id="arc" cx="18" cy="18" r="14" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="0 88" transform="rotate(-90 18 18)"/></svg><div><b></b><small></small></div></div><div class="p" id="run"></div></div>
+<div id="low" hidden><div class="p" id="rail" hidden></div><div class="p" id="tools"></div></div>
+<div id="say" class="p" role="status"></div>
+<div id="veil" class="title"></div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="cities.js"></script>
+<script src="town.js"></script>
+<script src="draw.js"></script>
+<script src="play.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

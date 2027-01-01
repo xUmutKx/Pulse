@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="../_lang.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Ridge Run</title><link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Race a mountain bike down a grass ridge between sea cliffs. By Tito Mitto, MIT licence.">
+<meta name="theme-color" content="#101a20">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;background:#101a20;color:#fff;font:500 16px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud>*{position:fixed;text-shadow:0 1px 6px #0009}#clock{top:calc(22px + env(safe-area-inset-top));left:calc(28px + env(safe-area-inset-left))}#time{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}#gap{opacity:.9}
+#velo{right:28px;top:22px;text-align:right}#speed{font-size:46px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#bar{top:32px;left:50%;width:min(34vw,420px);transform:translateX(-50%);height:4px;border-radius:2px;background:#fff5}#bar i{position:absolute;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid #fff}#me{background:#1c2b22}#foe{background:#d3202c}
+#big{inset:0;display:grid;place-items:center;font-size:150px;font-weight:800;pointer-events:none}#toast{top:22%;left:0;right:0;text-align:center;font-size:32px;font-weight:700;opacity:0;transition:opacity .25s}#toast.on{opacity:1}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6vw;background:linear-gradient(90deg,#0a1418d9,#0a141866 45%,#0a141800 75%)}
+h1{font-size:clamp(52px,9vw,120px);line-height:.95;margin:0 0 14px;font-weight:800;letter-spacing:-.03em}h2{font-size:clamp(38px,5vw,64px);line-height:1;margin:0 0 20px;letter-spacing:-.02em}p{margin:0 0 24px;max-width:34ch;font-size:18px}
+button{font:700 18px system-ui;color:#fff;background:#c71a26;border:0;border-radius:8px;padding:14px 30px;cursor:pointer}button:hover{background:#dd2632}button:focus-visible{outline:3px solid #fff;outline-offset:3px}button:disabled{background:#555}button.plain{background:#fff3}.row{display:flex;gap:12px}
+dl{display:grid;grid-template-columns:auto auto;gap:6px 28px;margin:0 0 28px;font-variant-numeric:tabular-nums}dt{opacity:.8}dd{margin:0;font-weight:700}
+#pads button{position:fixed;bottom:26px;width:74px;height:74px;padding:0;border-radius:50%;background:#0006;font-size:15px}
+#pads .small{bottom:auto;top:58px;left:50%;margin-left:-37px;height:40px;border-radius:20px}
+#credit{position:absolute;left:6vw;bottom:calc(64px + env(safe-area-inset-bottom));font-size:14px;opacity:.85}a{color:inherit}a:focus-visible{outline:2px solid #fff;outline-offset:2px}#problem{max-width:44ch;font-weight:700}
+@media (max-width:640px){#bar{top:12px;width:86vw}#pads .small{top:26px}}
+@media (max-height:520px){h1{font-size:44px;margin-bottom:8px}.panel{padding:16px 6vw 40px}#title p{font-size:15px;margin-bottom:12px}#title dl{font-size:14px;gap:2px 20px;margin-bottom:14px}button{padding:10px 24px}#credit{bottom:10px;font-size:12px}}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="hud" hidden><div id="clock"><div id="time"></div><div id="gap"></div></div><div id="bar"><i id="foe"></i><i id="me"></i></div><div id="velo"><div id="speed">0</div>km/h</div><div id="big"></div><div id="toast"></div>
+<div id="pads" hidden><button data-pause class="small">Pause</button><button data-pad="left" style="left:20px">Left</button><button data-pad="right" style="left:108px">Right</button><button data-pad="brake" style="right:108px">Brake</button><button data-pad="hop" style="right:20px">Jump</button></div></div>
+<section id="title" class="panel"><h1>Ridge Run</h1><p>Race the rider in red down the ridge. Stay on the trail, and don't go over the edge.</p>
+<dl id="keys"><dt>Pedal, brake</dt><dd>W, S or up, down</dd><dt>Steer</dt><dd>A, D or left, right</dd><dt>Jump</dt><dd>Space</dd><dt>Back to the trail</dt><dd>R</dd><dt>Pause, sound</dt><dd>Esc, M</dd></dl><dl id="taps" hidden><dt>Pedal</dt><dd>Automatic</dd><dt>Steer, brake, jump</dt><dd>On-screen buttons</dd></dl><p id="problem" role="alert" hidden></p><button id="go" disabled>Loading</button>
+<div id="credit"><a href="https://github.com/titomitto/ridge-run">Source code</a>. Rider based on <a href="https://sketchfab.com/3d-models/3af196cfa5254227ba169c04bea427f9">Man</a> by thejagstudio, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></section>
+<section id="paused" class="panel" hidden><h2>Paused</h2><div class="row"><button id="resume">Resume</button><button id="restart" class="plain">Restart</button></div></section>
+<section id="done" class="panel" hidden><h2 id="verdict"></h2><dl id="stats"></dl><button id="again">Race again</button></section>
+<script>/* Pulse: the same words in Turkish when Turkish is chosen. */const RT=(a,b)=>window.Lang&&Lang.now==='tr'?b:a;if(window.Lang&&Lang.now==='tr'){document.documentElement.lang='tr';const W={"Pedal, brake": "Pedal, fren", "W, S or up, down": "W, S ya da yukarı, aşağı", "Steer": "Yön", "A, D or left, right": "A, D ya da sol, sağ", "Jump": "Sıçra", "Space": "Boşluk", "Back to the trail": "Patikaya dön", "Pause, sound": "Duraklat, ses", "Pedal": "Pedal", "Automatic": "Kendiliğinden", "Steer, brake, jump": "Yön, fren, sıçrama", "On-screen buttons": "Ekrandaki düğmeler", "Loading": "Yükleniyor", "Paused": "Duraklatıldı", "Resume": "Devam", "Restart": "Baştan", "Race again": "Bir daha yarış", "Pause": "Dur", "Left": "Sol", "Right": "Sağ", "Brake": "Fren", "Race the rider in red down the ridge. Stay on the trail, and don't go over the edge.": "Kırmızılı sürücüyle sırttan aşağı yarış. Patikada kal, kenardan düşme.", "Ridge Run needs WebGL 2, which this browser does not support or has turned off. Update the browser, or turn on hardware acceleration in its settings.": "Bu oyuna WebGL 2 gerekiyor. Tarayıcın desteklemiyor ya da kapalı. Tarayıcıyı güncelle ya da ayarlarından donanım hızlandırmayı aç.", "Ridge Run could not load. Check your connection and reload the page.": "Ridge Run yüklenemedi. Bağlantına bak ve sayfayı yenile.", "Source code": "Kaynak kod"};const go=n=>{for(const c of n.childNodes){if(c.nodeType===3){const k=c.data.trim();if(W[k])c.data=c.data.replace(k,W[k])}else if(c.nodeType===1&&c.tagName!=='SCRIPT')go(c)}};go(document.body);window.RW=W}</script>
+<script>
+// Say what went wrong if the game cannot start, instead of loading forever
+{ const fail = m => { if (window.game) return; const p = document.getElementById('problem'), b = document.getElementById('go'); p.textContent = window.RW && RW[m] || m; p.hidden = false; b.hidden = true; };
+  if (matchMedia('(pointer: coarse)').matches) { document.getElementById('keys').hidden = true; document.getElementById('taps').hidden = false; }
+  if (!document.createElement('canvas').getContext('webgl2')) fail('Ridge Run needs WebGL 2, which this browser does not support or has turned off. Update the browser, or turn on hardware acceleration in its settings.');
+  else { const stop = e => { console.error(e.reason || e.error || e); fail('Ridge Run could not load. Check your connection and reload the page.'); }; addEventListener('error', stop, true); addEventListener('unhandledrejection', stop); } }
+</script>
+<script type="module" src="src/main.js"></script></body></html>
