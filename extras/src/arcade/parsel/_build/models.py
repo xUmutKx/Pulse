@@ -86,7 +86,7 @@ def house(i, wall, roof, kind, seed):
     v.tree(13, 1, 'bush'); v.tree(5, 14, 'bush')
     if seed % 2: fence(v)
     add(f'r1{i}', v)
-for i, a in enumerate([('#f0e6cf', '#b5553d', 'gable'), ('#e3c9a0', '#9a4a38', 'hip'), ('#b87f55', '#7f3f30', 'bay'), ('#efece4', '#888888', 'flat'), ('#e8b95e', '#7fb0a8', 'row'), ('#a9c3cc', '#4f5f72', 'gable'), ('#d99a86', '#5c6470', 'hip'), ('#7f9f95', '#8f4636', 'bay')]): house(i, a[0], a[1], a[2], 100+i)
+for i, a in enumerate([('#f0e6cf', '#b5553d', 'gable'), ('#e3c9a0', '#9a4a38', 'hip'), ('#b87f55', '#7f3f30', 'bay'), ('#efece4', '#888888', 'flat'), ('#e8b95e', '#7fb0a8', 'row'), ('#a9c3cc', '#4f5f72', 'gable'), ('#d99a86', '#5c6470', 'hip'), ('#7f9f95', '#8f4636', 'bay'), ('#f2dcc2', '#3f6f8a', 'gable'), ('#cfd6c4', '#7a4a38', 'hip'), ('#e6e0f0', '#5a4a78', 'flat'), ('#c9a27a', '#4f5f72', 'row'), ('#f0f0ea', '#c25a3a', 'bay'), ('#b8c9d9', '#8f4636', 'gable'), ('#e9d29a', '#58705f', 'hip')]): house(i, a[0], a[1], a[2], 100+i)
 def flats(i, floors, wall, trim, style, seed):
     v = V(1, 70, seed, '#b9b3a3'); z1 = 2+floors*5; x0, y0, x1, y1 = 2, 2, 14, 14; v.lay(GR, 0, 15, 16, 16); v.lay(GR, 15, 0, 16, 16)
     v.box(x0, y0, 1, x1, y1, z1, wall); v.box(x0, y0, 1, x1, y1, 6, trim); v.win('l', x0, x1, 2, 5, y1, w=3, gap=4, h=3, lit=.8, glass='#6f8fa0'); v.win('r', y0, y1, 2, 5, x1, w=3, gap=4, h=3, lit=.6, glass='#6f8fa0')
@@ -111,7 +111,7 @@ def flats(i, floors, wall, trim, style, seed):
     v.put(5, 10, z1+1, '#888888'); v.box(5, 9, z1+2, 6, 12, z1+4, '#eeeeee')
     if style == 0: v.tree(0, 14, 'bush')
     add(f'r2{i}', v)
-for i, a in enumerate([(4, '#ead9b5', '#b46a4a', 0), (5, '#d7dfe0', '#5d8299', 1), (4, '#d98f6c', '#8c4b3a', 2), (6, '#e6e1d4', '#7b8a6a', 3), (5, '#e9c884', '#8a6a46', 0), (6, '#b9c9b8', '#58705f', 2), (5, '#dcb7ab', '#8b5a66', 1)]): flats(i, *a, 200+i)
+for i, a in enumerate([(4, '#ead9b5', '#b46a4a', 0), (5, '#d7dfe0', '#5d8299', 1), (4, '#d98f6c', '#8c4b3a', 2), (6, '#e6e1d4', '#7b8a6a', 3), (5, '#e9c884', '#8a6a46', 0), (6, '#b9c9b8', '#58705f', 2), (5, '#dcb7ab', '#8b5a66', 1), (4, '#c9d2dc', '#44607a', 3), (6, '#efe0c4', '#9a5a3a', 1), (5, '#a9b8a0', '#4f6248', 0), (6, '#e2c2b8', '#6a4a5a', 2), (4, '#f0ece0', '#c25a3a', 3)]): flats(i, *a, 200+i)
 def big(i, kind, seed):
     v = V(2, 120, seed, '#bab4a5'); v.lay(GR, 0, 0, 32, 4); v.lay(GR, 0, 0, 4, 32); v.lay(GR, 0, 28, 32, 32, ); v.lay(PAVE, 12, 26, 20, 32)
     if kind == 'twin':
@@ -161,7 +161,7 @@ def shop(i, wall, col, kind, seed):
             for p in ((x, y), (x+5, y), (x, y+4), (x+5, y+4)): v.box(p[0], p[1], 1, p[0]+1, p[1]+1, 7, '#dddddd')
             for a in range(6): v.box(x+a, y, 7, x+a+1, y+5, 8, c if a % 2 else '#f4efe2')
     add(f'c1{i}', v)
-for i, a in enumerate([('#eadfc8', '#3f8f63', 'grocer'), ('#d9b98f', '#b5483a', 'tea'), ('#e7e4da', '#35507c', 'corner'), ('#e9e4d8', '#d9542f', 'fuel'), ('#eadfc8', '#b5483a', 'market'), ('#c98a72', '#7a2f4a', 'grocer')]): shop(i, *a, 400+i)
+for i, a in enumerate([('#eadfc8', '#3f8f63', 'grocer'), ('#d9b98f', '#b5483a', 'tea'), ('#e7e4da', '#35507c', 'corner'), ('#e9e4d8', '#d9542f', 'fuel'), ('#eadfc8', '#b5483a', 'market'), ('#c98a72', '#7a2f4a', 'grocer'), ('#dfe7e0', '#2f7f7a', 'tea'), ('#f0e2c0', '#8a4a9a', 'corner'), ('#c9d2dc', '#c25a3a', 'market'), ('#e8d0b0', '#3f6f3a', 'grocer')]): shop(i, *a, 400+i)
 def office(i, floors, wall, glass, style, seed):
     v = V(1, 70, seed, PAVE); z1 = 2+floors*5; v.box(1, 1, 1, 14, 14, z1, wall)
     v.win('l', 1, 14, 2, 6, 14, w=5, gap=6, h=4, lit=1, glass='#9cc3cc'); v.win('r', 1, 14, 2, 6, 14, w=5, gap=6, h=4, lit=1, glass='#9cc3cc')
@@ -176,7 +176,7 @@ def office(i, floors, wall, glass, style, seed):
         for z in range(12, z1-4, 3): v.put(14, 6, z, '#ffe6b0', (255, 230, 176)); v.put(14, 6, z+1, '#ffe6b0', (255, 230, 176))
     if style == 2: v.box(6, 10, z1+1, 7, 11, z1+10, '#c9c9c9'); v.put(6, 10, z1+10, '#ff5a4a', (255, 90, 74))
     add(f'c2{i}', v)
-for i, a in enumerate([(5, '#dcd8cc', '#5b8ea8', 0), (6, '#ead6b0', '#4a6f86', 1), (7, '#8fa3ad', '#6fb0c4', 2), (4, '#b56a52', '#567f8f', 1), (6, '#f0eee8', '#3f6f8a', 0)]): office(i, *a, 450+i)
+for i, a in enumerate([(5, '#dcd8cc', '#5b8ea8', 0), (6, '#ead6b0', '#4a6f86', 1), (7, '#8fa3ad', '#6fb0c4', 2), (4, '#b56a52', '#567f8f', 1), (6, '#f0eee8', '#3f6f8a', 0), (7, '#c9c2b2', '#4f8f9f', 2), (5, '#e6d2c0', '#5b7f98', 1), (8, '#9aa8b2', '#8fc0d0', 0)]): office(i, *a, 450+i)
 def tower(i, kind, seed):
     v = V(2, 136, seed, PAVE)
     if kind == 'glass':
@@ -311,3 +311,25 @@ def car(name, col, L, H, roof=None, wd=3):
         day, night = v.draw(); S[f'{name}{d}'] = (1, day, night)
 for i, c in enumerate(('#c8402f', '#3f6fae', '#e9e6dc', '#4a4f58', '#e2b33c', '#5f9a72')): car(f'car{i}_', c, 6, 3, c)
 car('van_', '#f2efe6', 7, 5); car('bus_', '#2f7fa8', 12, 6)
+
+# ---- sewers, gas and the services (stage 2)
+v = V(2, 40, 810, DIRT); v.lay(PAVE, 0, 24, 32, 32)
+for cx, cy in ((9, 9), (23, 9)): v.cyl(cx, cy, 7, 1, 5, '#8a9094'); v.cyl(cx, cy, 6, 4, 5, '#5f8a6a'); v.box(cx-6, cy, 5, cx+6, cy+1, 6, '#c9c2b2')
+v.box(4, 18, 1, 16, 27, 10, '#b7ad9a'); v.gable(4, 18, 16, 27, 10, '#6b7378', 'x', '#b7ad9a'); v.win('l', 4, 16, 3, 8, 27, w=2, gap=3, h=3, lit=.5); v.box(20, 19, 1, 29, 27, 6, '#9aa3a8'); v.cyl(25, 23, 2, 6, 14, '#c9c2b2')
+v.tree(30, 2, 'bush'); v.tree(1, 30, 'round'); add('sewage', v)
+v = V(2, 60, 820, DIRT); v.lay(PAVE, 0, 26, 32, 32)
+v.cyl(11, 11, 9, 1, 30, '#7f8f9a'); v.rows(2, 2, 1, 20, 20, 30, '#5f6f7a', 6); v.cyl(11, 11, 9, 30, 32, '#c9d2d8', r2=6); v.box(10, 1, 1, 12, 2, 32, '#5f6a72')
+v.box(22, 16, 1, 30, 26, 9, '#dfe2df'); v.box(22, 16, 9, 30, 26, 10, '#c25a3a'); v.win('l', 22, 30, 3, 7, 26, w=2, gap=3, h=3, lit=.6); v.cyl(26, 8, 2, 1, 22, '#9aa3a8'); v.put(26, 8, 22, '#4fa8ff', (120, 180, 255)); add('gasw', v)
+v = V(2, 44, 830, PAVE); v.lay(GR, 0, 0, 32, 4)
+v.box(4, 6, 1, 28, 24, 13, '#b5483a'); v.rows(4, 6, 1, 28, 24, 13, '#8e3a2e', 3); v.box(4, 6, 13, 28, 24, 14, '#e8e0cf')
+for x in (6, 14, 22): v.box(x, 23, 1, x+6, 24, 9, '#e8e0cf'); v.box(x+1, 23, 1, x+5, 24, 8, '#c8303a')
+v.box(20, 8, 14, 26, 14, 30, '#b5483a'); v.box(20, 8, 30, 26, 14, 31, '#e8e0cf'); v.put(23, 14, 24, '#ffe08a', (255, 220, 140)); v.box(6, 27, 1, 13, 30, 5, '#c8303a'); add('fire', v)
+v = V(1, 36, 840, PAVE); v.lay(GR, 0, 0, 16, 3)
+v.box(2, 3, 1, 14, 13, 14, '#3f5f8a'); v.box(2, 3, 14, 14, 13, 15, '#e8e6e0'); v.win('l', 2, 14, 3, 13, 13, w=2, gap=3, h=3, glass='#cfe3f0', lit=.7); v.win('r', 3, 13, 3, 13, 14, w=2, gap=3, h=3, glass='#cfe3f0', lit=.7)
+v.box(7, 12, 1, 9, 13, 6, '#22324a'); v.box(7, 7, 15, 9, 9, 18, '#e8e6e0'); v.put(8, 8, 18, '#5fa8ff', (90, 160, 255)); add('police', v)
+v = V(2, 44, 850, PAVE); v.lay(GR, 0, 0, 32, 5); v.lay(GR, 0, 0, 5, 32)
+v.box(5, 5, 1, 28, 20, 18, '#f4f4f0'); v.win('l', 5, 28, 3, 17, 20, w=3, gap=4, h=3, floor=5, glass='#8fc0d0', lit=.8); v.win('r', 5, 20, 3, 17, 28, w=3, gap=4, h=3, floor=5, glass='#8fc0d0', lit=.8); v.box(5, 5, 18, 28, 20, 19, '#c9d2d8')
+v.box(13, 9, 19, 19, 11, 25, '#c8303a'); v.box(15, 7, 19, 17, 13, 25, '#c8303a'); v.box(10, 20, 1, 22, 27, 6, '#e0e4e0'); v.box(14, 26, 1, 18, 27, 5, '#8fc0d0'); v.tree(28, 28, 'round'); add('clinic', v)
+v = V(2, 44, 860, GR); v.lay('#c9a27a', 18, 4, 30, 28)
+v.box(3, 4, 1, 16, 28, 12, '#e6c58a'); v.rows(3, 4, 1, 16, 28, 12, '#c9a06a', 4); v.gable(3, 4, 16, 28, 12, '#a24f3b', 'y', '#e6c58a'); v.win('l', 3, 16, 3, 10, 28, w=2, gap=3, h=3, frame='#f4efe2', lit=.6); v.win('r', 4, 28, 3, 10, 16, w=2, gap=3, h=3, frame='#f4efe2', lit=.6)
+v.box(8, 14, 12, 11, 17, 20, '#e6c58a'); v.put(9, 17, 18, '#ffe08a', (255, 220, 140)); v.box(24, 14, 1, 25, 15, 8, '#f4efe2'); v.box(24, 18, 1, 25, 19, 8, '#f4efe2'); v.box(24, 14, 8, 25, 19, 9, '#f4efe2'); v.tree(30, 2, 'round'); v.tree(30, 30, 'pine'); add('school', v)

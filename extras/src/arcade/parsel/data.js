@@ -2,8 +2,8 @@
 const TR=(navigator.language||'').toLowerCase().startsWith('tr'),t=(e,r)=>TR?r:e;
 /* Zones. cap: who lives or works there at each level; pw: power (water is the same); v: how many pictures. */
 const ZONE={
-  r:{n:t('Homes','Konut'),col:'#e3b23c',ink:'#8a5e14',cost:10,cap:[0,6,34,260],pw:[0,1,4,22],v:[0,8,7,3],lv:[t('Empty plot','Boş parsel'),t('House','Ev'),t('Apartments','Apartman'),t('Tower block','Kule blok')]},
-  c:{n:t('Shops','Ticaret'),col:'#d8604f',ink:'#8c2420',cost:12,cap:[0,6,28,190],pw:[0,1,5,26],v:[0,6,5,3],lv:[t('Empty plot','Boş parsel'),t('Shop','Dükkân'),t('Offices','İş hanı'),t('Business tower','Plaza')]},
+  r:{n:t('Homes','Konut'),col:'#e3b23c',ink:'#8a5e14',cost:10,cap:[0,6,34,260],pw:[0,1,4,22],v:[0,15,12,3],lv:[t('Empty plot','Boş parsel'),t('House','Ev'),t('Apartments','Apartman'),t('Tower block','Kule blok')]},
+  c:{n:t('Shops','Ticaret'),col:'#d8604f',ink:'#8c2420',cost:12,cap:[0,6,28,190],pw:[0,1,5,26],v:[0,10,8,3],lv:[t('Empty plot','Boş parsel'),t('Shop','Dükkân'),t('Offices','İş hanı'),t('Business tower','Plaza')]},
   i:{n:t('Works','Sanayi'),col:'#9675bd',ink:'#54397c',cost:12,cap:[0,10,90],pw:[0,3,16],v:[0,4,3],lv:[t('Empty plot','Boş parsel'),t('Workshop','Atölye'),t('Factory','Fabrika')]}};
 /* What the town hall builds. pw and wt: what it gives; nice: how much it lifts the land around it, r how far; dirt: what it does to the air. at: people needed first. */
 const THING={
@@ -12,6 +12,12 @@ const THING={
   coal:{n:t('Coal plant','Termik santral'),s:2,cost:8500,keep:110,pw:280,pic:'coal',g:'pw',at:250,dirt:30,r:9,d:t('A lot of power, and smoke for blocks around.','Bol elektrik, çevresine duman.')},
   pump:{n:t('Water pump','Su pompası'),s:1,cost:800,keep:8,wt:50,shore:1,pic:'pump',g:'wt',d:t('Must stand beside water.','Su kenarında durmalı.')},
   tank:{n:t('Water tower','Su kulesi'),s:1,cost:900,keep:12,wt:22,pic:'tank',g:'wt',d:t('Less water, but stands anywhere.','Daha az su verir, her yere kurulur.')},
+  sewage:{n:t('Sewage works','Arıtma tesisi'),s:2,cost:2600,keep:26,sw:140,dirt:10,r:5,pic:'sewage',g:'sw',at:60,d:t('Takes what the drains carry. Apartments and works need it.','Kanalizasyonun getirdiğini arıtır. Apartman ve sanayi ister.')},
+  gasw:{n:t('Gas works','Doğalgaz istasyonu'),s:2,cost:4200,keep:34,gs:160,dirt:6,r:4,pic:'gasw',g:'gs',at:250,d:t('Gas for heating. Tower blocks and factories need it.','Isınma için gaz. Kule blok ve fabrika ister.')},
+  fire:{n:t('Fire station','İtfaiye'),s:2,cost:2400,keep:28,care:'fire',r:11,pic:'fire',g:'sv',at:100,d:t('Puts out fires within its reach. Without it, fires spread.','Menzilindeki yangını söndürür. Yoksa yangın çıkar.')},
+  police:{n:t('Police post','Karakol'),s:1,cost:1500,keep:20,care:'police',r:9,pic:'police',g:'sv',at:150,d:t('Within its reach shops do better and people feel safe.','Menzilinde dükkânlar iyi iş yapar, halk güvende hisseder.')},
+  clinic:{n:t('Clinic','Sağlık ocağı'),s:2,cost:3000,keep:30,care:'health',r:10,pic:'clinic',g:'sv',at:200,d:t('Tower blocks want one nearby. People are happier.','Kule bloklar yakınında ister. Halk daha mutlu.')},
+  school:{n:t('School','Okul'),s:2,cost:2800,keep:26,care:'edu',r:10,nice:6,pic:'school',g:'sv',at:180,d:t('Lifts land value; tower blocks and offices want one nearby.','Arsa değerini artırır; kule blok ve plaza yakınında ister.')},
   park0:{n:t('Fountain garden','Havuzlu bahçe'),s:1,cost:220,keep:3,nice:13,r:4,pic:'park0',g:'pk',d:t('Lifts the value of the land around it.','Çevresindeki arsanın değerini artırır.')},
   park1:{n:t('Playground','Çocuk parkı'),s:1,cost:180,keep:2,nice:10,r:4,pic:'park1',g:'pk',d:t('Lifts the value of the land around it.','Çevresindeki arsanın değerini artırır.')},
   park2:{n:t('Grove','Koruluk'),s:1,cost:120,keep:1,nice:8,r:3,pic:'park2',g:'pk',d:t('Trees and a bench. Cleans the air a little.','Ağaç ve bir bank. Havayı biraz temizler.')},

@@ -12,10 +12,12 @@ City builder between SimCity and TheoTown, with its own look: the city is also i
 - Money tighter: start 30,000/18,000/11,000; taxes bring about a third less; roads cost 0.7 a plot; every zone building costs upkeep (level squared times size, x0.6 calm, x1.4 hard); town hall things 1.4x. An empty purse warns each month, and six months in the red ends with "the province stepped in".
 - The lazy test mayor (_test/mayor.js) got 93,000 in 2400 days before; now it stays near zero with 350-570 people, so the city has to be planned. Balance by a real player still to check.
 
-## Owner's ask 2027-01-01 (next, not started): deeper like a TheoTown-kind city builder, our own game
-Asked (voice, garbled, as read): roads with a ring road; utilities: sewers (canalization), solar and wind (there), power lines, street lights, natural gas, water; more building kinds (houses, apartments, parks and so on); and walking about inside one's own city in 3D, like the 3D street game made before.
-Order to do it in: 1. ring and wide roads, street lights along roads (night view), 2. sewer and gas as two more networks beside power and water, with their own sheets, plants and needs for levels, 3. more buildings per level (at least 15 pictures each), 4. walking in 3D: a first-person view built from the sim's map (plots, roads, buildings as boxes with the atlas colours), entered from a button, on phone and computer.
-Nothing of TheoTown is copied (no art, names, numbers); the plugin shelf stays as it is.
+## Stage 2, done 2027-01-01 (owner: "like a TheoTown-kind builder, deep, not on the surface"; our own game)
+- Two more networks beside power and water, carried the same way along roads: sewers (Sewage works, 140) and gas (Gas works, 160). Apartments, shops of level 2 and all works use the drains; tower blocks, business towers and factories use gas. Without them: no level up, emptier buildings, unhappier people. Sheets 6 Sewers and 7 Gas; advice says which is short.
+- Services with reach: fire station, police post, clinic, school (new tool "Services", sheet 8 shows their reach). Where no station reaches, buildings can burn down (smoke and glow stay a while, the plot goes back to zoned land); without police shops do worse once the town is past 250; tower blocks want a clinic and a school near, business towers police and a school.
+- 25 new pictures baked (_build/models.py, bake.py): 7 more houses (15), 5 more apartments (12), 4 more shops (10), 3 more office blocks (8), and the six new buildings.
+- _test/mayor.js knows the new advice. Pictures taken without a browser (node stand-in page): city, sewer sheet, services sheet, phone and computer size.
+Left, in order: ring and wide roads (avenue road kind), walking in 3D through one's own city, seasons and weather, loans and a yearly budget.
 
 ## Files
 data.js (what can be built, words), sim.js (the city, no drawing), plug.js + shelf.js + plug/ (plugins), draw.js, main.js (page, hand, clock), guide.js, audio.js, look.css, demo.js (title city).
