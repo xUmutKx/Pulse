@@ -1,0 +1,65 @@
+'use strict';
+/* Lays the picture of a moment: the ferry on its sea, the kitchen, the cooks and all that lies about. Needs mesh.js and a Sim. */
+const LOOK=[{body:'salt',cap:'capS',skin:0xfbf8f0,mitt:0x3f74c4,scarf:0x2f62b8,ring:0x7fc4ff},{body:'pepper',cap:'capP',skin:0x45343c,mitt:0xf0ae2c,scarf:0xe0542f,ring:0xffc44a}];
+const CS=1.24;
+const Scene={t:0,cam:{x:0,y:30,z:20,yaw:0,pitch:-1,roll:0,fov:.5,near:3},shake:0,knife:{},gulls:[],base:null,
+  init(sim){buildMeshes();Object.assign(this,buildShip(sim));this.w=Array.from({length:26},(_,i)=>({x:any(-46,46),z:any(-34,30),s:any(.7,2.2),p:any(0,6)}))},
+  // ---- the camera stands so that the whole kitchen is seen in the free part of the page (a rectangle in CSS pixels)
+  toPage(p,c,w,h){const as=w/h,fv=c.fov*(as<1?1.18:1),ty=Math.tan(fv/2),tx=ty*as,f=[-Math.sin(c.yaw)*Math.cos(c.pitch),Math.sin(c.pitch),-Math.cos(c.yaw)*Math.cos(c.pitch)],r=[Math.cos(c.yaw),0,-Math.sin(c.yaw)],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],d=[p[0]-c.x,p[1]-c.y,p[2]-c.z],D=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],z=D(d,f);return[(D(d,r)/z/tx*.5+.5)*w,(.5-D(d,u)/z/ty*.5)*h,z]},
+  fit(w,h,box,o={}){const yaw=o.yaw??(h>w*1.05?PI/2:0),c=this.cam;c.yaw=yaw;c.pitch=o.pitch??-1.0;c.fov=.46;const m=o.edge??1.08,X=WX(0)-m,Y=WX(KW-1)+m,Z=WZ(KH-1)+m,P=[[X,TOP,-Z],[Y,TOP,-Z],[X,TOP,Z],[Y,TOP,Z],[X,0,Z],[Y,0,Z],[Y,0,-Z],[X,3,-Z],[Y,2.6,-Z]];
+    const f=()=>[-Math.sin(yaw)*Math.cos(c.pitch),Math.sin(c.pitch),-Math.cos(yaw)*Math.cos(c.pitch)];let a=[0,1,0],lo=12,hi=160;const see=d=>{const F=f();c.x=a[0]-F[0]*d;c.y=a[1]-F[1]*d;c.z=a[2]-F[2]*d;const q=P.map(p=>this.toPage(p,c,w,h));return[Math.min(...q.map(v=>v[0])),Math.max(...q.map(v=>v[0])),Math.min(...q.map(v=>v[1])),Math.max(...q.map(v=>v[1]))]};
+    let D=40;for(let k=0;k<7;k++){lo=12;hi=160;for(let i=0;i<22;i++){D=(lo+hi)/2;const b=see(D);if(b[1]-b[0]>box[2]||b[3]-b[2]>box[3])lo=D;else hi=D}const b=see(D),dx=(b[0]+b[1])/2-(box[0]+box[2]/2),dy=(b[2]+b[3])/2-(box[1]+box[3]/2),k2=2*Math.tan(c.fov*(w<h?1.18:1)/2)*D/h,r=[Math.cos(yaw),0,-Math.sin(yaw)],F=f(),u=[r[1]*F[2]-r[2]*F[1],r[2]*F[0]-r[0]*F[2],r[0]*F[1]-r[1]*F[0]];for(let i=0;i<3;i++)a[i]+=(r[i]*dx-u[i]*dy)*k2}
+    see(D);this.base={...c};this.dist=D},
+  /** A way on the page as a way on the floor: the camera may have been turned. */
+  way(sx,sy){const y=this.cam.yaw;return[Math.cos(y)*sx+Math.sin(y)*sy,-Math.sin(y)*sx+Math.cos(y)*sy]},
+  spot(x,y,z){return G3.spot(WX(x),y,WZ(z))},
+
+  item(i,x,y,z,a=0,s=1){if(!i)return;const M=(m,X=0,Y=0,Z=0,r=0,k=1,t,g)=>{const c=Math.cos(a),q=Math.sin(a);G3.put(m,x+(X*c+Z*q)*s,y+Y*s,z+(Z*c-X*q)*s,a+r,s*k,t,g)};
+    if(i.k==='plate'){M(MX.plate);const on=i.on,has=k=>on.some(f=>keyOf(f)===k);if(has('soup.done'))return M(MX.bowl,0,.05,0,0,1);if(has('bread.raw'))M(MX['bread.raw'],0,.04,0,.2,.92);const br=has('bread.raw')?.4:0;if(has('fish.fried'))M(MX['fish.fried'],0,.06+br,0,.1,.8);if(has('onion.cut'))M(MX['onion.cut'],br?.1:.1,.06+(br?.55:has('fish.fried')?.2:0),0,0,.62);if(has('tomato.cut'))M(MX['tomato.cut'],has('cuke.cut')?-.06:0,.06,has('cuke.cut')?-.2:0,.3,.78);if(has('cuke.cut'))M(MX['cuke.cut'],.04,.08,.2,-.2,.78);return}
+    if(i.k==='dirty'){for(let j=0;j<i.n;j++)M(MX.dirty,Math.sin(j*2)*.03,j*.11,0,j*1.3);return}
+    if(i.k==='pot'){M(MX.pot);if(i.on.length||i.burnt){const n=i.on.length,h=.26+n*.09,k=clamp(i.heat/Math.max(1,n*COOK_POT),0,1),late=clamp((i.heat-n*COOK_POT-3)/7,0,1),c=i.burnt?0x1b1512:blend(blend(0xd9c9a0,0xe2582a,k),0x5a2a16,late);M(MX.liq,0,h,0,0,1,c);if(!i.burnt){i.on.forEach((f,j)=>{if(k<.9){const q=j*2.1+this.t*.25;M(MX[keyOf(f)],Math.sin(q)*.27,h-.04-k*.1,Math.cos(q)*.27,q,.5)}});if(i.hot)for(let j=0;j<5;j++){const q=(this.t*1.3+j*.37)%1,r=j*2.4;M(MX.bub,Math.sin(r)*.36,h,Math.cos(r)*.36,0,.04+q*.07,0xffb27a)}}}return}
+    if(i.k==='pan'){M(MX.pan);if(i.on.length){const f=i.on[0],d=i.heat/COOK_PAN;M(MX[d<.6?'fish.cut':'fish.fried'],0,.1,0,.3,.82,d<.6?blend(0xffffff,0xf0c890,d*1.6):blend(0xffffff,0x4a2c1c,clamp((i.heat-COOK_PAN-3)/7,0,1)))}else if(i.burnt)M(MX['fish.fried'],0,.08,0,.3,.7,0x1a1210);return}
+    if(i.k==='ext')return M(MX.ext);
+    M(MX[keyOf(i)],0,0,0,0,keyOf(i)==='fish.raw'?.95:1)},
+
+  limb(a,b,tint){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)||1;G3.st.push().move(...a).ry(Math.atan2(d[0],d[2])).rx(Math.acos(clamp(d[1]/l,-1,1))).size(1,l,1);G3.draw(MX.arm,tint);G3.st.pop()},
+  cook(c,sim,on){const L=LOOK[c.i],st=G3.st,sp=clamp(Math.hypot(c.vx,c.vz)/4.5,0,1),w=c.step*4.2,s=Math.sin(w),busy=c.work,h=c.hold,bl=this.t*.37+c.i*.5,blink=bl%1<.035;if(on)G3.put(MX.mark,WX(c.x),.06,WZ(c.z),c.a,1.25,L.ring);
+    st.push().move(WX(c.x),c.hop?Math.sin(c.hop/.18*PI)*.25:0,WZ(c.z)).ry(c.a).size(CS);const y=Math.abs(Math.cos(w))*.09*sp+Math.sin(this.t*2.3+c.i*2)*.012;for(const q of[-1,1]){const f=q*s*sp;st.push().move(q*.26,Math.max(0,f)*.2,Math.cos(w)*q*.22*sp).rx(-Math.max(0,f)*.6);G3.draw(MX.foot);st.pop()}
+    st.push().move(0,.06+y,0).rz(s*.075*sp).rx(c.dash>0?.38:sp*.1+(busy?.12:0));if(c.dash>0)st.size(.94,.94,1.1);else{const b=1+Math.sin(this.t*2.3+c.i*2)*.012;st.size(1,b,1)}
+    G3.draw(MX[L.body]);G3.draw(MX.apron);G3.draw(MX.scarf,L.scarf);G3.draw(MX.face);if(blink)G3.draw(MX.lids,L.skin);G3.draw(c.i?MX.mous:MX.smile);st.push().move(0,1.42,0).rz(Math.sin(w*2)*.03*sp);G3.draw(MX[L.cap]);st.pop();
+    const sh=q=>[q*.5,.92,.08];let hands;if(h){const r=h.k==='pot'||h.k==='plate'||h.k==='pan'||h.k==='dirty'?.56:h.k==='ext'?.26:.34;hands=[[-r,.86,.72],[r,.86,.72]]}else if(busy){const k=busy.t==='K'?Math.abs(Math.sin(c.chop/.19*PI)):0,z=busy.t==='K'?0:Math.sin(c.chop*11)*.14;hands=busy.t==='K'?[[-.34,1.36,1.16],[.3,1.5+k*.42,1.0]]:[[-.22+z,1.45,1.12],[.24+z,1.45,1.12]]}else{const a=s*.3*sp;hands=[[-.74,.5+sp*.1,.1-a],[.74,.5+sp*.1,.1+a]]}
+    hands.forEach((p,j)=>{const q=j?1:-1;this.limb(sh(q),p,L.skin);st.push().move(...p);G3.draw(MX.hand,L.mitt);st.pop()});
+    if(busy&&busy.t==='K'){const k=Math.abs(Math.sin(c.chop/.19*PI));st.push().move(.28,1.52+k*.42,1.02).ry(-PI/2).rz(-k*.35).size(.95);G3.draw(MX.knife);st.pop()}
+    st.pop();st.pop();if(h){const k=h.k==='pot'||h.k==='pan'?.92:1,f=(h.k==='ext'?.66:.84)*CS;this.item(h,WX(c.x)+Math.sin(c.a)*f,((h.k==='ext'?.5:.84)+y)*CS,WZ(c.z)+Math.cos(c.a)*f,c.a+(h.k==='pan'?PI/4:h.k==='ext'?PI/2:0),k)}},
+  gull(x,y,z,a,f,s=1,plate=0){const st=G3.st;st.push().move(x,y,z).ry(a).size(s);G3.draw(MX.gull);for(const q of[-1,1]){st.push().move(q*.18,.08,0);if(q<0)st.ry(PI);st.rz(f).size(1,1,q);G3.draw(MX.wing);st.pop()}if(plate){st.push().move(0,-.62,.1).size(.9);G3.draw(MX.plate);st.pop()}st.pop()},
+
+  draw(sim,dt,o={}){this.t+=dt;const c=this.cam,b=this.base,lean=sim.car.lean,T=this.t;this.shake=Math.max(0,this.shake-dt*2.2);const q=this.shake*this.shake*.4,cs=Math.cos(b.yaw),sn=Math.sin(b.yaw);Object.assign(c,b);c.x+=Math.sin(T*47)*q;c.y+=Math.sin(T*53)*q;c.roll=(Math.sin(T*.5)*.004+lean*.035)*sn;c.pitch=b.pitch+(Math.sin(T*.6)*.0025+lean*.012)*cs;
+    const fires=sim.st.filter(s=>s.fire>0),lights=fires.slice(0,8).map(s=>[WX(s.x),3.2,WZ(sim.z(s)),9,0xff7a2a,(2.2+Math.sin(T*17+s.x*3)*.5)*s.fire]);
+    G3.begin(c,{time:T,sun:[-.62,1,.42],sunC:0xfff0d2,power:1.7,sky:[0x58aee6,0xd6edf4,0x2b8fa4],amb:[0xdfeefc,0xb9a98c],ambK:.62,fog:[0xbfe3ee,0],at:[0,0,0],shade:21,lights,far:260,cloud:.35});
+    // the sea, its foam, what floats by
+    const st=G3.st;st.push().move(0,-3.1+Math.sin(T*.7)*.12,0).rx(lean*.045+Math.sin(T*.6)*.006);G3.draw(this.sea);for(const f of this.w){let x=f.x-((T*3.2+50)%100)+50;x=((x+50)%100+100)%100-50;const in_=Math.abs(f.z)<11&&x>-22&&x<26;if(in_)continue;st.push().move(x,.16,f.z).ry(.1*Math.sin(f.p)).size(f.s*(1+.15*Math.sin(T*1.3+f.p)),1,f.s*.5);G3.draw(MX.foam,0xe9fbff);st.pop()}
+    for(let i=0;i<22;i++){const k=((T*.42+i/22)%1),s=i&1?1:-1;st.push().move(26-k*60,.17,s*(6.6+Math.sin(k*3.1)*5.3+k*3.4)).size(1.5+k*1.6,1,(.5+k*.7)*(1+.2*Math.sin(T*3+i)));G3.draw(MX.foam,0xf4ffff);st.pop()}
+    {const x=((60-T*3.2)%130+130)%130-65;st.push().move(x,-.1+Math.sin(T*1.5)*.12,-17).rz(Math.sin(T*1.2)*.12);G3.draw(MX.buoy);st.pop();const u=((20-T*2.1)%150+150)%150-75;st.push().move(u,-.25+Math.sin(T*1.1)*.1,20.5).ry(PI).rz(Math.sin(T*.9)*.04);G3.draw(MX.boat);st.pop();st.push().move(((90-T*2.4)%170+170)%170-85,-.25+Math.sin(T*1.3+2)*.1,-24).rx(Math.sin(T*.8)*.05);G3.draw(MX.boat);st.pop()}st.pop();
+    G3.put(this.ferry,0,0,0);G3.put(this.still,0,0,0);
+    // smoke of the funnel
+    for(let i=0;i<6;i++){const k=(T*.22+i/6)%1;G3.put(MX.puff,WX(-1.75)-k*7,4.3+k*3.4,WZ(1.1)+Math.sin(k*5+i)*.4,0,(.35+k*1.1)*(k>.75?(1-k)*4:1),0xf2f0ea)}
+    G3.put(MX.car,WX(TX),0,WZ(2.5+sim.car.at));
+    for(const s of sim.st){const x=WX(s.x),z=WZ(sim.z(s)),r=s.tr>=0?0:s.z===0?0:s.z===KH-1?PI:s.x===0?PI/2:-PI/2;
+      if(s.t==='K')G3.put(MX.board,x,TOP,z,r);if(s.box){const m=MX[s.box+'.raw'];for(let i=0;i<(s.item?4:7);i++){const a=i*2.4,d=i?.36:0;G3.put(m,x+Math.sin(a)*d,TOP+.1+(i>3||!i?.24:.06),z+Math.cos(a)*d,a*1.7,s.box==='bread'||s.box==='fish'||s.box==='cuke'?.72:.68)}}
+      if(s.t==='R')for(let i=0;i<s.n;i++)G3.put(MX.plate,x,TOP+.06+i*.11,z,i*.4);if(s.t==='D'&&s.n)this.item({k:'dirty',n:s.n},x,TOP+.08,z);if(s.t==='S')for(let i=0;i<Math.min(3,s.n);i++)G3.put(MX.dirty,x+i*.14-.1,TOP-.22+i*.1,z+.06,i,.86);
+      if(s.item){s.item.hot=(s.t==='P'||s.t==='N')&&s.item.on&&s.item.on.length&&s.fire<=0;const v=s.item,y=TOP+(s.t==='K'?.12:s.t==='P'||s.t==='N'?.06:s.box?.5:.02),j=v.hot?Math.sin(T*31)*.012:0;const a=v.k==='pan'?r+.5:s.t==='K'?r+.25:v.k==='ext'?.6:r;this.item(v,x+j,y,z,a);if(s.t==='K'&&!sim.cooks.some(c=>c.work===s))G3.put(MX.knife,x+Math.cos(r)*.5,TOP+.11,z+.1,r+1.9,.8);
+        if(v.hot&&v.heat>1){const late=sim.ready(v)&&v.heat-sim.need(v)>LATE-3;for(let i=0;i<3;i++){const k=(T*.6+i/3)%1;G3.put(MX.puff,x+Math.sin(k*4+i*2)*.2,y+.7+k*1.5,z,0,(.1+k*.22)*(k>.6?(1-k)*2.5:1),late?0x4a4440:0xffffff)}}}
+      else if(s.t==='K')G3.put(MX.knife,x,TOP+.11,z,r+.35,.95);
+      if(s.soot>0)for(let i=0;i<2;i++){const k=(T*.4+i/2)%1;G3.put(MX.puff,x,TOP+.2+k*2,z,0,(.16+k*.3)*(1-k),0x55504c)}
+      if(s.fire>0)for(let i=0;i<6;i++){const a=i*1.05,d=i?.5:0,f=.8+.3*Math.sin(T*(11+i)+i*3);G3.st.push().move(x+Math.sin(a)*d,TOP+.03,z+Math.cos(a)*d).ry(T*3+i).size(1.05*s.fire,1.35*s.fire*f,1.05*s.fire);G3.draw(MX.flame,0xffffff,.25);G3.st.pop();if(i<3){const k=(T*.7+i/3)%1;G3.put(MX.puff,x+Math.sin(k*4+i)*.4,TOP+1.3+k*2.6,z,0,.18+k*.5,0x38322e)}}}
+    for(const f of sim.floor)this.item(f.item,WX(f.x),.06,WZ(f.z),f.item.id);
+    for(const a of sim.air)this.item(a.item,WX(a.x),a.y*1.1+.8,WZ(a.z),T*13,1);
+    for(const k of sim.cooks)this.cook(k,sim,o.play&&k.i===o.on);
+    if(o.point){const s=o.point,y=3+Math.sin(T*5)*.22;G3.put(MX.point,WX(s.x),y,WZ(s.tr===undefined?s.z:sim.z(s)),T*1.5,1.5)}
+    // gulls: one waits at the hatch in a bow tie, each dish served is flown to its guest
+    if(!this.gulls.some(g=>g.t<.9))this.gull(WX(KW-1)+2.1,1.55+Math.abs(Math.sin(T*2))*.05,WZ(2.5),-PI/2+Math.sin(T*.7)*.4,-.9,1.15);
+    for(const g of this.gulls){g.t+=dt;const k=g.t;this.gull(WX(KW-1)+1.4+k*k*5+k*2,2+k*3.4,g.z-k*2.6,PI/2+.45,Math.sin(k*17)*.7,1.15,1)}this.gulls=this.gulls.filter(g=>g.t<2.2);
+    for(let i=0;i<2;i++){const a=T*.22+i*2.6;this.gull(Math.cos(a)*(23+i*3),4.4+i,Math.sin(a)*(15+i*2),-a-(0),Math.sin(T*6+i)*.35,.95)}
+    Bits.step(dt,()=>0);Bits.draw();G3.end({bloom:.5,dark:.38,light:1.02})}};
+/** Between two colours. */
+function blend(a,b,k){const f=s=>Math.round((a>>s&255)+((b>>s&255)-(a>>s&255))*k)<<s;return f(16)|f(8)|f(0)}
