@@ -108,9 +108,15 @@ const CREW={
   up:[{nm:['Bigger cell','Büyük hücre'],cost:1500,d:140},{nm:['Three in a row','Üç arka arkaya'],cost:3400,n:3,c:1.9,see:1},{nm:['Pink core','Pembe çekirdek'],cost:7000,d:240,r:13.5},
    {nm:['Green star','Yeşil yıldız'],cost:13000,d:330,n:5,c:1.9},{nm:['Last light','Son ışık'],cost:30000,d:950,n:6,c:1.7,r:17},
    {nm:['Burst ball','Patlayan top'],cost:12000,d:260,n:3,sp:2.6},{nm:['New sun','Yeni güneş'],cost:28000,d:760,n:4,sp:3.8,c:1.8,stun:.3,r:16}]}};
-const ORDER=['picket','scatter','lobber','chiller','archer','baker','longshot','torch','bruiser','sapper','hounds','sparks','medic','captain','rotary','mortar','pilot','tinker','motor','falconer','rocket','drummer','beam','ringer','rail','plasma'];
+CREW.barracks={n:['Barracks','Kışla'],d:['Sends soldiers out along the road. They march against the dead, stop and fire.','Yola asker çıkarır. Ölülerin üstüne yürür, durur, ateş ederler.'],cost:600,max:5,f:'squad',s:{r:0,c:7,sq:['rifle','rifle','rifle'],th:60,td:5,tv:1.5},
+  up:[{nm:['Drill','Talim'],cost:300,th:100,td:8},{nm:['Rocket soldier','Roketli asker'],cost:900,sq:['rifle','rifle','rifle','rocket'],c:6},{nm:['Shield bearer','Kalkancı'],cost:2100,sq:['shield','rifle','rifle','rocket'],th:230,td:17},
+   {nm:['Rocket squad','Roket mangası'],cost:5600,sq:['shield','rifle','rocket','rocket','rocket'],th:480,td:42,c:5},{nm:['Iron company','Demir bölük'],cost:14500,sq:['shield','shield','rifle','rifle','rocket','rocket','rocket'],th:1500,td:130,c:4},
+   {nm:['Storm troop','Hücum takımı'],cost:5200,sq:['shield','rifle','rifle','rifle','rifle','medic'],th:620,td:40,tv:2.3,c:4},{nm:['Night guard','Gece muhafızı'],cost:13500,sq:['shield','shield','rifle','rifle','rifle','rifle','rocket','medic'],th:2100,td:120,c:3}]};
+/* What marches out of a barracks: what it looks like (crew, step), reach, rate, harm and health beside its company's, burst. */
+const TROOP={rifle:{w:['picket',2],r:8.5,c:.7,d:1,h:1},rocket:{w:['rocket',1],r:11,c:2.8,d:5,h:.9,sp:2},shield:{w:['barracks',2],r:2.1,c:.8,d:1.6,h:3.2,hit:1},medic:{w:['medic',1],r:7,c:1.2,d:.7,h:.9,heal:.05}};
+const ORDER=['picket','scatter','lobber','chiller','archer','baker','barracks','longshot','torch','bruiser','sapper','hounds','sparks','medic','captain','rotary','mortar','pilot','tinker','motor','falconer','rocket','drummer','beam','ringer','rail','plasma'];
 /* medals it costs to call a crew for the first time; the first ones are free */
-const PRICE={picket:0,scatter:0,lobber:0,chiller:0,baker:0,longshot:0,archer:40,torch:60,bruiser:70,sapper:80,hounds:100,sparks:130,medic:110,captain:150,rotary:260,mortar:190,pilot:210,tinker:230,motor:240,falconer:170,rocket:300,drummer:280,beam:420,ringer:400,rail:520,plasma:700};
+const PRICE={picket:0,barracks:0,scatter:0,lobber:0,chiller:0,baker:0,longshot:0,archer:40,torch:60,bruiser:70,sapper:80,hounds:100,sparks:130,medic:110,captain:150,rotary:260,mortar:190,pilot:210,tinker:230,motor:240,falconer:170,rocket:300,drummer:280,beam:420,ringer:400,rail:520,plasma:700};
 function crewAt(id,lv){const C=CREW[id],o={...C.s};const road=lv<4?[1,2,3].slice(0,lv):lv<6?[1,2,3,4,5].slice(0,lv):[1,2,3,6,7].slice(0,lv-2);for(const k of road)for(const q in C.up[k-1])if(q!=='nm'&&q!=='cost')o[q]=C.up[k-1][q];return o}
 const NEXT=lv=>lv<3?[lv+1]:lv===3?[4,6]:lv===4?[5]:lv===6?[7]:[];
 /* heroes: walk, shoot and two skills each. d grows with what was paid for the training (x per step). */

@@ -35,3 +35,11 @@ One siege, "Hasat Yolu": 40 nights, 50 kinds of dead, 7 of them bosses (nights 8
 
 ## Rules
 Owner's: straight to main, fetch and rebase first, never force push, commits as xUmutKx with no extra lines (repo CLAUDE.md), no release build unless asked, no emoji, no toDataURL/getImageData/toBlob, nothing personal in the repo, nothing taken from other games.
+
+## Added 2027-01-01
+- Starts on foot: the hero led in third person (`go('foot')`), crews chosen from the bar and set down where one looks (or where one taps), a crew beside the hero opens its card. From above is still there (button, F). Small map, health line.
+- Plain block bodies are the default (`BODY.blk`, `BLOCK`, `BHAIR` in body.js; `Sculpt.blk` turns every loft and ball of clothes, hats and beasts into blocks). Title button goes back to the detailed bodies (`SAVE.body`). Triangles fall to about a third.
+- All 27 crews in the bar. New crew Barracks / Kışla (`f:'squad'`, `troopStep`, `TROOP`): riflemen, rocket soldiers, shield bearers and a medic march out on the road, hold and fire. Balance looked at in the rig beside pickets and rocketeers: a little better for the money, at most 5.
+- The same crew is never the same man: six faces (`KIN`), the dead in six tones (`HUES`).
+- Card pictures are drawn one a frame and have a ground colour. Buttons are only made again when they change, so a press is not lost.
+- Looked at in headless Chromium 860x400 and 390x800, touch. Not on a phone.
