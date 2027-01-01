@@ -1,4 +1,4 @@
-/* Tin March: the first steps, taught while the column is on its way. */
+/* Shoebox Brigade: the first steps, taught while the column is on its way. */
 Guide.kit({look:{bg:'#f4e8c8',ink:'#2a1712',edge:'#8a171266',accent:'#c4231c',on:'#fff6df',head:'#8a1712',radius:6,line:2},
  first:()=>{let x0=null;const nx=()=>G&&G.rows.find(r=>r.k==='g'&&r.done<0);return[
   {h:t('Your column','Alayın'),p:t('They march by themselves. Slide a finger left and right, and all of them go with it.','Kendileri yürür. Parmağını sağa sola kaydır, hepsi seninle gelir.')+(Kit.touch?'':t(' (A, D or hold the mouse and slide)',' (A, D ya da fareyi basılı tutup kaydır)')),block:0,hold:0,side:'top',at:()=>Kit.touch?{x:innerWidth/2-45,y:innerHeight*.72,w:90,h:90}:null,drag:Kit.touch?{x:64,y:0}:null,until:()=>{if(!G)return false;if(x0==null)x0=G.tx;return Math.abs(G.tx-x0)>.7}},

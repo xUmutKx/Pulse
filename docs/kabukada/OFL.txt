@@ -1,0 +1,3 @@
+Alegreya (alegreya-latin-400.woff2, alegreya-latin-ext-400.woff2)
+Copyright The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+SIL Open Font License, Version 1.1: https://openfontlicense.org
