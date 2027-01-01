@@ -108,7 +108,7 @@ const scroller=()=>{let e=under(C.x,C.y);for(;e&&e!==document.documentElement;e=
 let free=0,mode='',rep=0,rx0='',idle=0,last=0,run=false,pads=0,kb=null;
 const dz=v=>Math.abs(v||0)<.16?0:v;
 function read(){let g=null;for(const p of real())if(p&&p.connected!==false&&(!g||p.timestamp>g.timestamp))g=p;const s={lx:0,ly:0,rx:0,ry:0,b:{},any:0};if(g){s.lx=dz(g.axes[0]);s.ly=dz(g.axes[1]);s.rx=dz(g.axes[2]);s.ry=dz(g.axes[3]);B.forEach((k,i)=>{const q=g.buttons[i];s.b[k]=!!q&&(q.pressed||q.value>.35)})}
-  if(kb)for(const k in kb)if(kb[k])s.b[k]=true;s.any=s.lx||s.ly||s.rx||s.ry||B.some(k=>s.b[k]);return s}
+  if(kb)for(const k in kb)if(kb[k]){s.b[k]=true;kb[k]=kb[k]===3?0:2}/* 1 just pressed, 2 seen, 3 let go before it was seen */s.any=s.lx||s.ly||s.rx||s.ry||B.some(k=>s.b[k]);return s}
 /** One step of it; called on every frame while there is a controller (or an arrow key is down). */
 A.step=(now,dt)=>{const s=read(),hit=k=>s.b[k]&&!was[k],off=k=>!s.b[k]&&was[k],f=front(now);
   if(theirs()&&!M.n||M.n&&!f&&!sheet){if(mode){letGo();show(false);mode=''}if(M.n||!sheet){for(const k of B)was[k]=s.b[k];return}}
@@ -123,7 +123,7 @@ A.step=(now,dt)=>{const s=read(),hit=k=>s.b[k]&&!was[k],off=k=>!s.b[k]&&was[k],f
     if(M.w==='kit'&&K){const l=Math.hypot(x,y)||1,q=l>1?1/l:1;K.stick.x=x*q;K.stick.y=y*q}else four(M.w||'wasd',x,y);
     if(M.r==='kit'&&K){const v=(M.v||620)*dt;K.look.x+=s.rx*Math.abs(s.rx)*v;K.look.y+=s.ry*Math.abs(s.ry)*v*.8}else if(M.r==='drag')look(s.rx*Math.abs(s.rx),s.ry*Math.abs(s.ry)*.85,dt);else if(SETS[M.r])four(M.r,s.rx,s.ry);
     for(const k of B){if(cross&&/^(up|down|left|right)$/.test(k)||k==='view')continue;if(hit(k)){const q=fn(k)||(k==='start'?M.s||'Escape':null);if(q){fire[k]=q;act(q,true)}}else if(off(k)&&fire[k]){act(fire[k],false);fire[k]=null}}}
-  else{if(s.any&&!C.on)show(true);if(!C.on){for(const k of B)was[k]=s.b[k];return}if(s.any&&!C.set)first();
+  else{if(s.any&&!C.on){show(true);/* the first press only brings it out */if(C.set&&!s.lx&&!s.ly){rx0=((s.b.right?1:0)-(s.b.left?1:0))+','+((s.b.right?1:0)-(s.b.left?1:0)?0:(s.b.down?1:0)-(s.b.up?1:0));rep=now+500;A.slow=false}}if(!C.on){for(const k of B)was[k]=s.b[k];return}if(s.any&&!C.set)first();
     const busy=f||sheet,z=Math.max(.62,Math.min(innerWidth,innerHeight)/760),l=Math.hypot(s.lx,s.ly);if(s.any&&K&&K.wake)K.wake();
     let grab=M.g&&K&&K.on&&!busy;if(l){C.set=true;const v=(M.cv||(grab?1500:1050))*z*Math.pow(Math.min(1,l),1.7)/l*dt;move(C.x+s.lx*v,C.y+s.ly*v);at=null;if(grab&&!C.d)down();paint()}
     const dx=(s.b.right?1:0)-(s.b.left?1:0),dy=dx?0:(s.b.down?1:0)-(s.b.up?1:0),dk=dx+','+dy;
@@ -144,7 +144,7 @@ for(const n of['pointermove','pointerdown','touchstart'])addEventListener(n,e=>{
 addEventListener('blur',()=>{letGo();up(1);if(kb)kb={}});
 // the arrow keys, Enter and Space as a controller, where the game has no keys of its own
 const KB={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'a',Space:'a',NumpadEnter:'a'};
-for(const n of['keydown','keyup'])addEventListener(n,e=>{if(!M.k||!e.isTrusted||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement,k=KB[e.code];if(!k||a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||k==='a'&&(!C.on||a&&/^(BUTTON|A|SUMMARY)$/.test(a.tagName)&&a.matches(':focus-visible')&&!C.set))return;if(M.p&&!front(performance.now()))return;e.preventDefault();e.stopImmediatePropagation();if(n==='keydown'&&e.repeat)return;kb=kb||{};kb[k]=n==='keydown';go_()},true);
+for(const n of['keydown','keyup'])addEventListener(n,e=>{if(!M.k||!e.isTrusted||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement,k=KB[e.code];if(!k||a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||k==='a'&&(!C.on||a&&/^(BUTTON|A|SUMMARY)$/.test(a.tagName)&&a.matches(':focus-visible')&&!C.set))return;if(M.p&&!front(performance.now()))return;e.preventDefault();e.stopImmediatePropagation();if(n==='keydown'&&e.repeat)return;kb=kb||{};kb[k]=n==='keydown'?1:kb[k]===1?3:0;go_()},true);
 window.Pad=A;
 // ---- walked, driven, flown
 MAPS.deeplantern={p:1,w:'kit',r:'kit',ws:['Swim','Yüz'],b:{a:'K:up|Rise|Yüksel',b:'K:down|Dive|Dal',rt:'K:fast|Fast|Hızlan',x:'K:ping|Listen|Dinle',y:'K:cam|Photo|Fotoğraf',lb:'K:flare|Flare|İşaret fişeği'}};
