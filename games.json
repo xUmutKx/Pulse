@@ -1914,14 +1914,18 @@
 "map.js": "06bb19720e52675e0ef1348a4efb595f8d58d09dc17a402ad0b873b259e08c41",
 "map.webp": "63a902f295fb844feb55ac03006edb576bfa36bdfa13dbf2a3c115eae9f5581d",
 "paper.webp": "91b593d39cd46801f1f9feb20d3965b3c3202c50b443ebdea915e241a10c868f",
+"promo/1.jpg": "4b07d2782660e5deebfac602863e88ac7d4b5758d66c2dba24b5e6fd3bd2d0bf",
+"promo/2.jpg": "2294d9eeed0cdaf9b84999f3e8877e5c7c30ae1bd78b256cdbe64b94ea04541b",
+"promo/3.jpg": "1f28ea0f2e78c18183e8adc022f46a8b3adefdfc6f5720073a42b172c525ae59",
+"promo/4.jpg": "9fe84ab9d88ad3818010f67b429df1ce62cc07e71c99abecab248987b167694f",
 "sound.js": "8f0a5724d9d80d9ad0c6d57a55aa1985ca5ec296ea5b2c275a856c6b6cf85e00",
 "style.css": "f147a76338f4cb3b3cd9745923e9b529906873f11c20b59f8c2f3f4f02e78811",
 "view.js": "922f68b0aa60b9ce550b62bc71d6de0465a2cbe40639b3b6378a229831dac5f1"
 },
 "k": "arcade",
 "n": "Blot: The Spoiled Atlas",
-"sha": "6bd479af6d1d68bc654e98fbfa909f5be516774b091c6f0300b994acd484f549",
-"size": 604902
+"sha": "a1b7985f412c9feea801fef7e0e7d2b2f117690068e37c2cca3dfeba4972dac0",
+"size": 1251341
 },
 "lufer": {
 "a": {
@@ -2120,7 +2124,7 @@
 "game.js": "18285f4bb1aedbdefd65062e475e892ac1e7cadaf78e23b26f31ddc446fe0338",
 "index.html": "092b101ba685b0b2904aa0ba0c85c2df9e2299902eb733a45f9d6974bf6a95ff",
 "level.js": "c50669506cd0ecbe222a6e50484be36cdcf72f7726a54dbe968960ea07050c96",
-"main.js": "355db577c40e9c251fda7447a740a31682af9e88497c4f80c771d499ad57b2d8",
+"main.js": "5d5baefadbb2313de17330f68cfe8947036bf64bdfd926ffd3fcba96cda8fd9f",
 "pix.js": "413f6f1fcf2cd2ebc39211c5e9936b528afe19ec47562a866a8e859e88d3e990",
 "promo/1.jpg": "e3ac8be2e8d408a8f8440b82215891d13d9fd71c6e00b5d862722d2f0f0791c6",
 "promo/2.jpg": "33ae3a694f73485dec266f2e3d650e1a911994c73771595a0dfb98f873e1c517",
@@ -2130,8 +2134,8 @@
 },
 "k": "arcade",
 "n": "Nar: Two Nights",
-"sha": "d3776168a7d71d4d97372d0f2f8100c9d2c21aaa6c5552af36aade7c12bd075f",
-"size": 719915
+"sha": "172092811467226bc9d53f698dec9e86332d51d16b1b03fa5ce65ead886d41d3",
+"size": 720029
 },
 "nightrush": {
 "a": {
@@ -2457,6 +2461,31 @@
 "n": "Jelly Pasture",
 "sha": "5099295c055b686e668d8f7425fa14fc29f5a26be538e1297b2e25cd694d6450",
 "size": 1163473
+},
+"pijama": {
+"f": {
+"cover-tr.jpg": "c74dfba1c2d526c437d7f128b2e90d00cdde41e564eedbfed3c0a2aa1bb3e335",
+"cover.jpg": "9af4e926178d9a05ec942100df6665ee8f175814c5ddfdbc57ae0c5b4709d16c",
+"game.js": "38a9580e548ce85d9f5e901c48459da71136d66cc433f4fccbd0c3e211302c63",
+"index.html": "f9d5c36da0b28b4ab1f2bbcdc1448e8757790cbeb4f6fe960ae79fa590e03aec",
+"lib.js": "c5e61134cf5d9f53e43e95ce46942ce6a3186c37732fa8a466ed79c3eb94a026",
+"logo-en.webp": "cebe33090120b797e0baffa0f3032716c1375e51d057f632468b660d9f32529d",
+"logo-tr.webp": "809081377de56937a9d9b7a0a08d6ec98cbb6f44eb78f73a1b20e278ee7581db",
+"look.js": "a0011ed7468c2a16cf9006ab297f4fc29cdbd63f543a31e303e4f7ab0e45c319",
+"main.js": "e0fdd20219b4cd45c8cd482bdb24571983253596afbe3f72b85c192844bfce6a",
+"map1.js": "456f76a4c3c1ba90b98488d56ed77dfcd90322269ad5e4877618ae3fd000ec32",
+"phys.js": "dfc44b71d4ffee90d61ceda73a661bcd6a15241620970b601b57a772de031d99",
+"promo/1.jpg": "0f81417e407ef0f57f4d816ada36c51d387c48fa6e6619237712926cdc1f97bc",
+"promo/2.jpg": "296cbcbd2c4b3d0aaed3a6603291f97c0b90dbc72662b9bc9adb40cc8b132c2f",
+"promo/3.jpg": "51878058ceb4061d3d6aa8222f878e21ee8602dca1e000d614eea2fdfbad7574",
+"promo/4.jpg": "b4cba4df8142bdae091295edbb6751f67fd7a124885a3b8c312e90a58bdd0d49",
+"promo/5.jpg": "a87f05a0f6406a84d72ecb3aa041d143263ac94ceb730a4029244003f86655e3",
+"tex.js": "073628011aea2bc6244b868fc90ef37d6d301d2f6cc7184a81f441a64bc62ace"
+},
+"k": "arcade",
+"n": "Nobody's Pyjamas",
+"sha": "b023395fab78ba615d3d646aa1dc71f37e9ba04c7c64b6f1ad3e09368c9cfe7f",
+"size": 1438826
 },
 "pisti": {
 "a": {
