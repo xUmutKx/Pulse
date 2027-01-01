@@ -44,6 +44,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `_table.js` | Kart ve taş oyunlarının masası, oyuncular, kartlar (`_g3.js` ister) |
 | `_fig.js` | Kodla yapılan figürler, düşen ve çarpan parçalar (`_g3.js` ister) |
 | `_pics.js` | Tuvali geri okumadan resim gösterme |
+| `_plus.js` | Zorluk seçimi, kalıcı hedefler, kaydı yazı olarak taşıma (hiçbir şey istemez) |
 | `_coach.js` | Hamleyi açıklayan öğretmen (`_table.js` ister) |
 | `_net.js`, `_online.js` | Kodla girilen çevrimiçi oda. Masanın kuralı değişirse sürümü (`WIRE`) de artırılır |
 
@@ -95,7 +96,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `ocak` | The Last Hearth | 26 | `_guide.js` |  |
 | `okey101` | 101 Okey | 1 | `_g3.js` `_table.js` `_coach.js` `_net.js` `_online.js` | zorluk seçimi yok |
 | `pisti` | Pişti | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
-| `reddome` | Red Dome | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
+| `reddome` | Red Dome | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `salon` | Games Room | 6 | `_g3.js` `_table.js` `_guide.js` `_net.js` `_online.js` |  |
 | `satranc` | Chess | 1 | `_g3.js` `_table.js` `_coach.js` `_net.js` `_online.js` |  |
 | `sisalti` | Under the Fog | 22 | `_guide.js` |  |
