@@ -110,7 +110,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `tepsi` | Steady Tray | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `tidelands` | Tidelands | 2 | `_guide.js` | içerik az |
 | `tombala` | Tombala | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
-| `understone` | Under the Stone | 2 | `_guide.js` | içerik az |
+| `understone` | Under the Stone | 5 | `_plus.js` `_guide.js` |  |
 | `yasak` | Hush Word | 2 | `_net.js` `_online.js` `_guide.js` |  |
 | `yedikat` | Seven Deep | 36 | `_guide.js` |  |
 | `yirmibir` | Twenty-One | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
