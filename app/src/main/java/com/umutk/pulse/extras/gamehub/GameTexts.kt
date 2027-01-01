@@ -5,6 +5,10 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+zemheri|Keep a town warm round one great samovar, then walk its streets.|Dev bir semaverin çevresinde şehri sıcak tut, sonra sokaklarında yürü.
+kirkgece|Post your crews, take any of them by hand, and hold the gate for forty nights.|Erlerini yerleştir, istediğini kendin yönet, kapıyı kırk gece tut.
+hatta|Take the emergency calls of a real city and send help in time. First stage.|Gerçek bir şehrin acil çağrılarını aç, yardımı vaktinde gönder. İlk aşama.
+damdan|Everyone puts one thing on the rooftops. Then everyone has to run across them.|Herkes dama bir şey koyar, sonra herkes oradan koşarak geçer.
 brinewell|Read the rock, steer the drill, bring the oil home by ship.|Kayayı oku, matkabı yönet, petrolü gemiyle eve getir.
 tuzbulteni|A radio with no plug says what comes tonight. You have twelve hours.|Fişi çekili radyo bu akşam ne geleceğini söylüyor. On iki saatin var.
 moloz|Everything breaks. Find what carries the building and take it away.|Her şey kırılır. Binayı taşıyanı bul, onu çek al.
