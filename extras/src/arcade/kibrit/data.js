@@ -1,4 +1,4 @@
-/* The labels, the streets, the rivals. c price in matches, p light, w carried by the wind. */
+/* The labels, the streets, the rivals, the town. c price in matches, p light, w carried by the wind. */
 const t=K.t,CARD={
   match:{c:1,p:2,t:t('Safety match','Kibrit'),d:t('Plain and honest.','Sade ve dürüst.')},
   moth:{c:1,p:1,w:1,t:t('Moth','Pervane'),d:t('Drifts. +2 each time the wind carries it.','Sürüklenir. Rüzgâr her taşıdığında +2.')},
@@ -23,14 +23,65 @@ const t=K.t,CARD={
   fireworks:{c:5,p:4,t:t('Fireworks','Havai fişek'),d:t('When lit: yours in the other streets get +1.','Yanınca: öbür sokaklardaki kartların +1 alır.')},
   elephant:{c:6,p:13,t:t('Elephant','Fil'),d:t('The largest label in the box.','Kutudaki en büyük etiket.')},
   comet:{c:6,p:7,t:t('Comet','Kuyruklu yıldız'),d:t('When lit: every rival card loses 1.','Yanınca: rakibin bütün kartları 1 kaybeder.')},
+  mouse:{c:1,p:2,t:t('Church mouse','Kilise faresi'),d:t('When lit: +3 if no other label of yours is here.','Yanınca: burada senin başka etiketin yoksa +3.')},
+  firefly:{c:1,p:1,w:1,t:t('Firefly','Ateş böceği'),d:t('Drifts. Grows by 1 after every round.','Sürüklenir. Her elin sonunda 1 artar.')},
+  frog:{c:1,p:2,t:t('Tree frog','Ağaç kurbağası'),d:t('When lit: +3 if this round has no wind.','Yanınca: bu elde rüzgâr yoksa +3.')},
+  sparrow:{c:1,p:1,w:1,t:t('Sparrow','Serçe'),d:t('Drifts. When lit: +2 in the right-hand street.','Sürüklenir. Yanınca: sağdaki sokaktaysa +2.')},
+  clover:{c:1,p:1,t:t('Four-leaf clover','Dört yapraklı yonca'),d:t('When lit: +1 for every other label in this street.','Yanınca: bu sokaktaki her öbür etiket için +1.')},
+  cricket:{c:1,p:1,t:t('Cricket','Cırcır böceği'),d:t('After a round with wind: +1.','Rüzgârlı her elin sonunda +1.')},
+  snail:{c:2,p:2,t:t('Snail','Salyangoz'),d:t('Grows by 1 after every round.','Her elin sonunda 1 artar.')},
+  fox:{c:2,p:3,t:t('Red fox','Kızıl tilki'),d:t('When lit: the rival\u2019s newest label here loses 2.','Yanınca: rakibin buradaki en yeni etiketi 2 kaybeder.')},
+  clock:{c:2,p:1,t:t('Alarm clock','Çalar saat'),d:t('When lit in round 5 or 6: +3.','5. ya da 6. elde yanınca +3.')},
+  horse:{c:2,p:3,t:t('Rocking horse','Sallanan at'),d:t('When lit: +4 if the rival is ahead in this street.','Yanınca: rakip bu sokakta öndeyse +4.')},
+  bell:{c:2,p:3,t:t('Bicycle bell','Zil'),d:t('When lit: your others played here this round get +1.','Yanınca: bu el buraya koyduğun öbür kartlar +1 alır.')},
+  key:{c:2,p:2,t:t('Iron key','Demir anahtar'),d:t('While lit: the rival can put no more labels here.','Yandıkça: rakip buraya yeni etiket koyamaz.')},
+  parrot:{c:2,p:2,t:t('Parrot','Papağan'),d:t('When lit: as bright as the rival\u2019s brightest here.','Yanınca: rakibin buradaki en parlağı kadar parlar.')},
+  hedgehog:{c:2,p:3,t:t('Hedgehog','Kirpi'),d:t('Cannot be dimmed.','Söndürülemez.')},
+  pigeon:{c:2,p:2,w:1,t:t('Carrier pigeon','Posta güvercini'),d:t('Drifts. Each time the wind carries it: one more match next round.','Sürüklenir. Rüzgâr her taşıdığında gelecek el bir kibrit fazla.')},
+  mirror:{c:3,p:1,t:t('Hand mirror','El aynası'),d:t('When lit: as bright as your brightest other label here.','Yanınca: buradaki en parlak öbür kartın kadar parlar.')},
+  gramophone:{c:3,p:4,t:t('Gramophone','Gramofon'),d:t('When lit: +2 for every street you are ahead in.','Yanınca: önde olduğun her sokak için +2.')},
+  tram:{c:3,p:5,t:t('Tram','Tramvay'),d:t('When lit: rides to the street beside where you are further behind.','Yanınca: yandaki sokaklardan daha geride olduğuna gider.')},
+  stork:{c:3,p:4,w:1,t:t('Stork','Leylek'),d:t('Drifts. +3 each time the wind carries it.','Sürüklenir. Rüzgâr her taşıdığında +3.')},
+  cuckoo:{c:3,p:3,t:t('Cuckoo clock','Guguklu saat'),d:t('After the last round: +5.','Son elin sonunda +5.')},
+  foghorn:{c:3,p:3,t:t('Foghorn','Sis düdüğü'),d:t('When lit: no wind at the end of this round.','Yanınca: bu elin sonunda rüzgâr esmez.')},
+  gull:{c:3,p:4,w:1,t:t('Gull','Martı'),d:t('Drifts. Where the wind drops it, the rival\u2019s brightest loses 2.','Sürüklenir. Rüzgâr onu nereye bırakırsa rakibin oradaki en parlağı 2 kaybeder.')},
+  bicycle:{c:3,p:4,t:t('Bicycle','Bisiklet'),d:t('When lit: +3 if the rival has no label here.','Yanınca: rakibin burada etiketi yoksa +3.')},
+  bear:{c:4,p:5,t:t('Brown bear','Boz ayı'),d:t('While lit: the rival\u2019s labels here give 1 less.','Yandıkça: rakibin buradaki etiketleri 1 eksik verir.')},
+  zeppelin:{c:4,p:5,w:1,t:t('Zeppelin','Zeplin'),d:t('Drifts, even past an anchor or an umbrella.','Sürüklenir; çapa da şemsiye de onu tutamaz.')},
+  tent:{c:4,p:5,t:t('Circus tent','Sirk çadırı'),d:t('When lit: +1 for each rival label in play, up to +5.','Yanınca: oyundaki her rakip etiketi için +1, en çok +5.')},
+  grinder:{c:4,p:4,t:t('Barrel organ','Laterna'),d:t('When lit: yours that the wind has carried get +1.','Yanınca: rüzgârın taşıdığı kartların +1 alır.')},
+  piano:{c:4,p:5,t:t('Upright piano','Piyano'),d:t('When lit: your others played this round get +1.','Yanınca: bu el koyduğun öbür kartlar +1 alır.')},
+  ferris:{c:5,p:6,t:t('Ferris wheel','Dönme dolap'),d:t('When lit: +1 for each other label of yours in play.','Yanınca: oyundaki her öbür kartın için +1.')},
+  bus:{c:5,p:7,t:t('Double-decker','Çift katlı otobüs'),d:t('When lit: your others here get +2.','Yanınca: buradaki öbür kartların +2 alır.')},
+  rhino:{c:5,p:9,t:t('Rhinoceros','Gergedan'),d:t('Cannot be dimmed.','Söndürülemez.')},
+  thunder:{c:5,p:4,t:t('Thunderbolt','Yıldırım'),d:t('When lit: the rival\u2019s labels here lose 2.','Yanınca: rakibin buradaki etiketleri 2 kaybeder.')},
+  carousel:{c:5,p:3,t:t('Carousel','Atlıkarınca'),d:t('When lit: +1 for every time the wind carried a label, anyone\u2019s.','Yanınca: rüzgâr kimin olursa olsun her etiket taşıdığında +1.')},
+  dragon:{c:6,p:11,t:t('Paper dragon','Kâğıt ejderha'),d:t('When lit: your others here lose 1.','Yanınca: buradaki öbür kartların 1 kaybeder.')},
+  moon:{c:6,p:6,t:t('Full moon','Dolunay'),d:t('While lit: your others in every street give +1.','Yandıkça: her sokaktaki öbür kartların +1 verir.')},
+  liner:{c:6,p:12,w:1,t:t('Ocean liner','Transatlantik'),d:t('Drifts.','Sürüklenir.')},
+  tiger:{c:6,p:8,t:t('Tiger','Kaplan'),d:t('When lit: the rival\u2019s two brightest here lose 2.','Yanınca: rakibin buradaki en parlak ikisi 2 kaybeder.')},
   spark:{c:0,p:2,t:t('Spark','Kıvılcım'),d:t('It jumped off the rails.','Raylardan sıçradı.')}};
 const PLACE={
   square:{t:t('Old square','Eski meydan'),d:t('An ordinary street.','Sıradan bir sokak.')},bakery:{t:t('Bakery lane','Fırın sokağı'),d:t('Cards of 1 or 2 matches give +1.','1 ve 2 kibritlik kartlar +1 verir.')},bridge:{t:t('Windy bridge','Rüzgârlı köprü'),d:t('What drifts in gets +2.','Sürüklenip gelen +2 alır.')},
   arcade:{t:t('Arcade','Pasaj'),d:t('No wind in here.','İçeride rüzgâr yok.')},tannery:{t:t('Tannery','Tabakhane'),d:t('Every card gives 1 less.','Her kart 1 eksik verir.')},theatre:{t:t('Theatre','Tiyatro'),d:t('\u201cWhen lit\u201d happens twice.','\u201cYanınca\u201d iki kez olur.')},
-  tower:{t:t('Clock tower','Saat kulesi'),d:t('Cards of 5 or 6 matches give +3.','5 ve 6 kibritlik kartlar +3 verir.')},market:{t:t('Fish market','Balık pazarı'),d:t('Room for three each.','Kişi başı üç kartlık yer.')},station:{t:t('Station','İstasyon'),d:t('After round 4 a spark joins both sides.','4. elden sonra iki yana birer kıvılcım.')},well:{t:t('Well street','Kuyu sokağı'),d:t('After a round the newest card here gets +1.','Her elden sonra buradaki en yeni kart +1 alır.')}};
+  tower:{t:t('Clock tower','Saat kulesi'),d:t('Cards of 5 or 6 matches give +3.','5 ve 6 kibritlik kartlar +3 verir.')},market:{t:t('Fish market','Balık pazarı'),d:t('Room for three each.','Kişi başı üç kartlık yer.')},station:{t:t('Station','İstasyon'),d:t('After round 4 a spark joins both sides.','4. elden sonra iki yana birer kıvılcım.')},well:{t:t('Well street','Kuyu sokağı'),d:t('After a round the newest card here gets +1.','Her elden sonra buradaki en yeni kart +1 alır.')},
+  pier:{t:t('Pier','İskele'),d:t('Labels that drift give +1.','Sürüklenen etiketler +1 verir.')},fair:{t:t('Fairground','Lunapark'),d:t('Cards of 3 or 4 matches give +2.','3 ve 4 kibritlik kartlar +2 verir.')},library:{t:t('Library','Kütüphane'),d:t('Hush: \u201cwhen lit\u201d does not happen.','Sessizlik: \u201cyanınca\u201d olmaz.')},
+  chimney:{t:t('Chimney row','Bacalar'),d:t('After a round each side\u2019s brightest here loses 1.','Her elden sonra iki yanın buradaki en parlağı 1 kaybeder.')},park:{t:t('Little park','Küçük park'),d:t('Room for two each.','Kişi başı iki kartlık yer.')},mill:{t:t('Windmill lane','Değirmen sokağı'),d:t('The wind carries every label out of here, not only the light ones.','Rüzgâr buradan yalnız hafifleri değil, her etiketi taşır.')}};
 const START=['match','boat','moth','cat','candle','kite','lantern','teapot','train','rooster','whale','elephant'];
 const RIVAL=[
-  {id:'lamp',t:t('The Lamplighter','Fenerci'),d:t('Lights the same streets every night, in the same order.','Her gece aynı sokakları aynı sırayla yakar.'),pic:'lantern',noise:.5,col:'#e0a029',deck:['match','boat','cat','candle','owl','lantern','teapot','swallow','train','rooster','whale','elephant'],place:['square','bakery','tower']},
-  {id:'moths',t:t('The Moth Collector','Pervaneci'),d:t('Lets the wind do the work. Watch the arrows.','İşi rüzgâra bırakır. Oklara bak.'),pic:'moth',noise:.42,col:'#e58a78',deck:['moth','boat','owl','kite','vane','umbrella','swallow','lantern','balloon','lighthouse','accordion','comet'],place:['bridge','square','theatre']},
-  {id:'watch',t:t('The Night Watchman','Gece Bekçisi'),d:t('Carries a bucket, and no patience for bright things.','Elinde kova var, parlak şeylere sabrı yok.'),pic:'bucket',noise:.3,col:'#7fb0a6',deck:['match','cat','candle','umbrella','vane','bucket','anchor','teapot','train','rooster','fireworks','comet'],place:null}];
-const GAIN=['owl','umbrella','vane','bucket','swallow','anchor','lighthouse','balloon','accordion','fireworks','comet'];
+  {id:'lamp',t:t('The Lamplighter','Fenerci'),d:t('Lights the same streets every night, in the same order.','Her gece aynı sokakları aynı sırayla yakar.'),pic:'lantern',noise:.5,col:'#e0a029',deck:['match','boat','cat','candle','owl','lantern','teapot','swallow','train','rooster','whale','elephant'],place:['square','bakery','tower'],at:'old'},
+  {id:'moths',t:t('The Moth Collector','Pervaneci'),d:t('Lets the wind do the work. Watch the arrows.','İşi rüzgâra bırakır. Oklara bak.'),pic:'moth',noise:.42,col:'#e58a78',deck:['moth','boat','owl','kite','vane','umbrella','swallow','lantern','balloon','lighthouse','accordion','comet'],place:['bridge','square','theatre'],at:'old'},
+  {id:'watch',t:t('The Night Watchman','Gece Bekçisi'),d:t('Carries a bucket, and no patience for bright things.','Elinde kova var, parlak şeylere sabrı yok.'),pic:'bucket',noise:.3,col:'#7fb0a6',deck:['match','cat','candle','umbrella','vane','bucket','anchor','teapot','train','rooster','fireworks','comet'],place:null,at:'old'},
+  {id:'ferry',t:t('The Ferryman','Vapurcu'),d:t('Works where the wind never rests. Every round it blows.','Rüzgârın hiç durmadığı yerde çalışır. Her el eser.'),pic:'anchor',noise:.4,col:'#7fb0a6',gale:1,deck:['boat','anchor','swallow','gull','stork','whale','liner','pigeon','frog','sparrow','lighthouse','umbrella'],place:['pier','bridge','market'],at:'port'},
+  {id:'gulls',t:t('The Gull Keeper','Martıcı'),d:t('Everything in her box has wings.','Kutusundaki her şeyin kanadı var.'),pic:'gull',noise:.6,col:'#fbf0cf',deck:['gull','sparrow','firefly','moth','kite','balloon','zeppelin','pigeon','stork','accordion','grinder','carousel'],place:['mill','pier','square'],at:'port'},
+  {id:'diver',t:t('The Diver','Dalgıç'),d:t('Heavy boots, heavy labels. Nothing of his drifts.','Ağır çizme, ağır etiket. Onun hiçbir şeyi sürüklenmez.'),pic:'whale',noise:.3,col:'#1f6f6b',deck:['mouse','hedgehog','anchor','bear','rhino','whale','train','elephant','bicycle','tiger','snail','umbrella'],place:null,at:'port'},
+  {id:'ring',t:t('The Ringmaster','Sirk müdürü'),d:t('Everything big, everything bright, everything at once.','Her şey büyük, her şey parlak, her şey aynı anda.'),pic:'tent',noise:.32,col:'#c8321f',deck:['tent','clover','bell','horse','piano','bus','ferris','fireworks','elephant','tiger','teapot','rooster'],place:['fair','theatre','square'],at:'fair'},
+  {id:'organ',t:t('The Organ Grinder','Laternacı'),d:t('Plays other people\u2019s tunes: copies, mirrors, parrots.','Başkalarının şarkısını çalar: kopyalar, aynalar, papağanlar.'),pic:'grinder',noise:.3,col:'#e58a78',deck:['grinder','parrot','mirror','gramophone','carousel','accordion','cat','mouse','frog','bell','clock','cuckoo'],place:['library','fair','well'],at:'fair'},
+  {id:'seer',t:t('The Fortune Teller','Falcı'),d:t('Knows how the night ends, and saves her light for it.','Gecenin nasıl biteceğini bilir, ışığını ona saklar.'),pic:'moon',noise:.2,col:'#e0a029',deck:['cuckoo','clock','owl','candle','mirror','moon','comet','vane','foghorn','key','snail','cricket'],place:null,at:'fair'},
+  {id:'sweep',t:t('The Chimney Sweep','Baca temizleyicisi'),d:t('Soot on everything he touches. Your bright ones grow dim.','Dokunduğu her şey isli. Parlakların söner.'),pic:'fox',noise:.26,col:'#8c8a86',deck:['fox','bucket','thunder','tiger','key','hedgehog','cat','bear','comet','dragon','train','match'],place:['chimney','tannery','station'],at:'hill'},
+  {id:'keeper',t:t('The Lighthouse Keeper','Fenerci Kadın'),d:t('Keeps a light in every street at once.','Her sokakta aynı anda bir ışık tutar.'),pic:'lighthouse',noise:.22,col:'#e0a029',deck:['lighthouse','lantern','moon','firefly','snail','umbrella','foghorn','bear','whale','bus','teapot','owl'],place:['pier','tower','well'],at:'hill'},
+  {id:'mayor',t:t('The Mayor','Belediye Başkanı'),d:t('Owns the match factory. Starts every night with a match to spare.','Kibrit fabrikası onun. Her geceye bir kibrit fazlayla başlar.'),pic:'dragon',noise:.06,col:'#c8321f',more:1,gale:0,deck:['owl','cat','fox','hedgehog','key','snail','gramophone','bear','piano','rhino','moon','elephant'],place:null,at:'hill'}];
+/** The town map: four districts, three rivals each, opened one after another. */
+const DIST=[{id:'old',t:t('Old Town','Eski Şehir'),col:'#e0a029'},{id:'port',t:t('Harbour','Liman'),col:'#7fb0a6'},{id:'fair',t:t('Fairground','Lunapark'),col:'#e58a78'},{id:'hill',t:t('Chimney Hill','Baca Tepesi'),col:'#c8321f'}];
+/** Labels that can be won: every one that is not in the first box. */
+const GAIN=Object.keys(CARD).filter(k=>k!=='spark'&&!START.includes(k));
