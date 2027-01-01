@@ -8,6 +8,10 @@ Name, look: harbour town Brinewell (Tuzkuyu). Printed geology poster: ink outlin
 - draw.js the picture, ui.js plates and hands, guide.js the lesson, sound.js. Save: localStorage pulse.brinewell (running season, best, seed). Never rename.
 - Balance: a player who knows every trap sells 35 to 64 thousand on seeds 7 to 18, so 25 thousand leaves room for searching.
 
+## Stage 1b (2027-01-01): gas and the workshop
+- Natural gas is its own goods now. A hole that ends in a gas cap is a gas well: without a pipe its gas burns off in a flare and earns nothing; "Lay a gas pipe" ($900 land, $2,200 sea) sends it to town as it comes, at its own price (about $20, falls as you sell, wanders back). Gas empties the trap's cap.
+- Workshop between seasons: each season leaves 10 % of its sales, plus $3,000 when the bank is paid, as company money. Nine tools, three levels each ($1,500 / $4,000 / $9,000): hard bits, cheap pipe, better ears (wider echo, one echo enough at level 2), big tanks, fast trucks, compressors (gas), heavy mud (slower kicks), credit line (+$2,000 start), water flood (old wells give more before water). Saved in K.funds, K.up.
+
 ## Next stages
 2. The whole first region: map of a coast with 6 to 8 fields, each bought at a sealed bid against three rival companies with a face and a habit; money and upgrades carry over. Town that grows from what you sell (workshop, bit maker, shipyard, lab, harbour office). About 30 upgrades in 5 branches: bits, pipes, listening, trucks and rail, ships. Export and import of the save, difficulty choice, goals.
 3. Deep sea: anchored floating rig to 400 m, drill ship beyond, pipes on the sea bed laid by hand, underwater valves, diving bell, storms with warning (pull the rig or stay), ice field, mooring. Ship kinds: coaster, tanker, big tanker, pipe layer, survey ship, supply boat, tug, fire boat. Routes set by the player, more ports.

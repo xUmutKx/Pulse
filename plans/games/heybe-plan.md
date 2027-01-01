@@ -25,3 +25,6 @@ One pedlar, 11 weapons, 6 charms, 5 pests, 8 waves with the Mother Moth on the 8
 
 ## Files (extras/src/arcade/heybe/)
 index.html page and overlays; art.js felt painter, letters, sprites; data.js goods, pests, waves; bag.js grid, touch, balance, merge; game.js the fight; ui.js bag screen, HUD, input; guide.js lesson. Save key `heybe`.
+
+## 2027-01-01: 10 new weapons and a charm
+Ladle (arc), Copper tray (boomerang), Pins (fast shot), Skewer (lunge), Chili flakes (burning cloud), Sparkler rocket (lob), Hand mirror (beam), Broom (slow drill), Finger cymbals (ring), Spinning top (orbit); charm Thimble (+damage, a little speed). 21 weapons, 7 charms. Shots of the boomerang and drill kinds draw their own ware (sk), shot kinds their own ammo.

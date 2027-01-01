@@ -84,9 +84,12 @@ function kite(g,k,px,veil){const K=KIND[k],r=K.r,c=K.c,o={sh:0,px,tex:.45},tail=
 
 // ---------------------------------------------------------------- the field
 const sm=(a,b,c,d,k)=>.5*((2*b)+(c-a)*k+(2*a-5*b+4*c-d)*k*k+(3*b-a-3*c+d)*k*k*k);
-const WAYP=(()=>{const p=[];for(let i=0;i<ROAD.length-1;i++){const a=ROAD[Math.max(0,i-1)],b=ROAD[i],c=ROAD[i+1],d=ROAD[Math.min(ROAD.length-1,i+2)];for(let k=0;k<12;k++)p.push([sm(a[0],b[0],c[0],d[0],k/12),sm(a[1],b[1],c[1],d[1],k/12)])}p.push(ROAD[ROAD.length-1]);return p})();
-const LEN=(()=>{const l=[0];for(let i=1;i<WAYP.length;i++)l.push(l[i-1]+Math.hypot(WAYP[i][0]-WAYP[i-1][0],WAYP[i][1]-WAYP[i-1][1]));return l})(),END=LEN[LEN.length-1];
+let WAYP=(()=>{const p=[];for(let i=0;i<ROAD.length-1;i++){const a=ROAD[Math.max(0,i-1)],b=ROAD[i],c=ROAD[i+1],d=ROAD[Math.min(ROAD.length-1,i+2)];for(let k=0;k<12;k++)p.push([sm(a[0],b[0],c[0],d[0],k/12),sm(a[1],b[1],c[1],d[1],k/12)])}p.push(ROAD[ROAD.length-1]);return p})();
+let LEN=(()=>{const l=[0];for(let i=1;i<WAYP.length;i++)l.push(l[i-1]+Math.hypot(WAYP[i][0]-WAYP[i-1][0],WAYP[i][1]-WAYP[i-1][1]));return l})();let END=LEN[LEN.length-1];
 function along(d,o){if(d<=0){o.x=WAYP[0][0];o.y=WAYP[0][1];return o}let a=0,b=LEN.length-1;while(b-a>1){const m=a+b>>1;LEN[m]<=d?a=m:b=m}const k=Math.min(1,(d-LEN[a])/(LEN[b]-LEN[a]));o.x=WAYP[a][0]+(WAYP[b][0]-WAYP[a][0])*k;o.y=WAYP[a][1]+(WAYP[b][1]-WAYP[a][1])*k;return o}
+/** Lays out field i: its road, then what stands on it, dropping anything the road would run through. */
+function setMap(i){const M=MAPS[i]||MAPS[0];ROAD=M.road;WAYP=[];for(let j=0;j<ROAD.length-1;j++){const a=ROAD[Math.max(0,j-1)],b=ROAD[j],c=ROAD[j+1],d=ROAD[Math.min(ROAD.length-1,j+2)];for(let k=0;k<12;k++)WAYP.push([sm(a[0],b[0],c[0],d[0],k/12),sm(a[1],b[1],c[1],d[1],k/12)])}WAYP.push(ROAD[ROAD.length-1]);
+  LEN=[0];for(let j=1;j<WAYP.length;j++)LEN.push(LEN[j-1]+Math.hypot(WAYP[j][0]-WAYP[j-1][0],WAYP[j][1]-WAYP[j-1][1]));END=LEN[LEN.length-1];STAND=M.stand.filter(s=>offRoad(s[1],s[2])>PW+s[3]*(s[0]==='pond'?.9:.6))}
 const offRoad=(x,y)=>{let m=1e9;for(const p of WAYP){const d=(p[0]-x)**2+(p[1]-y)**2;if(d<m)m=d}return Math.sqrt(m)};
 function standArt(g,k,r,px,rn){const o={sh:6,px};
   if(k==='tree'){ball(g,0,2,r*.5,'#7d4a2a',{b:r*.3,...o});lump(g,rr(-r*.17,-r*.5,r*.34,r*.6,3),'#8a5a34',3);const c=mix('#3f8a3a','#6da53c',rn());ball(g,0,-r*.9,r*.95,c,{b:r*.82,...o});for(let i=0;i<9;i++){const a=i/9*TAU+rn(),q=r*.55;ball(g,Math.cos(a)*q,-r*.95+Math.sin(a)*q*.8,r*(.34+rn()*.14),mix(c,i%2?'#2f6f34':'#a8cc4a',.25+rn()*.2),{d:r*.2})}ball(g,-r*.15,-r*1.15,r*.42,lt(c,.22),{d:r*.2});for(let i=0;i<4;i++){const a=rn()*TAU;ball(g,Math.cos(a)*r*.55,-r*.9+Math.sin(a)*r*.45,r*.14,'#d8402f',{d:1.3,gl:.7,tex:0})}}

@@ -2,9 +2,9 @@
 /* Quill Hill: the evening itself. Steps of 1/60 s; knows nothing of the screen. */
 let G=null;const LV=()=>LEVEL[G.lv],HOOK={snd(){},ring(){},end(){},keep(){}};
 const fx=[],FXM=420;function bit(k,x,y,vx,vy,life,a,b){let p=null;for(const q of fx)if(q.t<=0){p=q;break}if(!p){if(fx.length>=FXM)return;p={};fx.push(p)}p.k=k;p.x=x;p.y=y;p.vx=vx;p.vy=vy;p.t=p.life=life;p.a=a;p.b=b}
-function fresh(lv){const L=LEVEL[lv];G={lv,n:1,m:L.m,a:L.a,run:false,won:false,over:false,B:[],C:[],Q:[],q:[],T:0,pops:0,lost:0,id:1,got:0};for(const p of fx)p.t=0}
-function pack(){return{v:1,lv:G.lv,n:G.n,m:Math.round(G.m),a:G.a,won:G.won,pops:G.pops,lost:G.lost,c:G.C.map(c=>[c.k,Math.round(c.x),Math.round(c.y),c.up,c.aim,c.paid,Math.round(c.hx),Math.round(c.hy)])}}
-function unpack(o){fresh(LEVEL[o.lv]?o.lv:1);G.n=o.n||1;G.m=o.m||0;G.a=o.a||1;G.won=!!o.won;G.pops=o.pops||0;G.lost=o.lost||0;for(const c of o.c||[])if(CREW[c[0]])G.C.push(mate(c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]));tune()}
+function fresh(lv,map=0){const L=LEVEL[lv];setMap(map);G={lv,map,n:1,m:L.m,a:L.a,run:false,won:false,over:false,B:[],C:[],Q:[],q:[],T:0,pops:0,lost:0,id:1,got:0};for(const p of fx)p.t=0}
+function pack(){return{v:1,map:G.map||0,lv:G.lv,n:G.n,m:Math.round(G.m),a:G.a,won:G.won,pops:G.pops,lost:G.lost,c:G.C.map(c=>[c.k,Math.round(c.x),Math.round(c.y),c.up,c.aim,c.paid,Math.round(c.hx),Math.round(c.hy)])}}
+function unpack(o){fresh(LEVEL[o.lv]?o.lv:1,MAPS[o.map]?o.map:0);G.n=o.n||1;G.m=o.m||0;G.a=o.a||1;G.won=!!o.won;G.pops=o.pops||0;G.lost=o.lost||0;for(const c of o.c||[])if(CREW[c[0]])G.C.push(mate(c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]));tune()}
 const mate=(k,x,y,up,aim,paid,hx,hy)=>({k,x,y,up:up||[0,0,0],aim:aim||0,paid:paid||0,cd:.2,f:x<W/2?1:-1,hop:0,an:0,fx:x,fy:y,hx:hx??x,hy:hy??y,pops:0,s:null});
 /** What each one can do now, with the steps it took and the villages around it. */
 function tune(){for(const c of G.C){const b=CREW[c.k],s={r:b.r,cd:b.cd,hit:b.hit,go:b.go,q:b.q||1,blast:b.blast||0,frz:b.frz||0,sp:b.sp||0,see:0,hot:0,goo:0,thaw:0,big:0,drum:1,look:0,forge:0,shop:1,pays:0};b.up.forEach((w,i)=>{for(let j=0;j<c.up[i];j++)w[j][3](s)});c.s=s}
