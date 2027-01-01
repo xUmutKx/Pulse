@@ -13,7 +13,7 @@ import java.nio.ByteOrder
 
 /** The sound of any music or video file the phone can play, as a plain WAV (16 bit). */
 internal object Sound {
-    fun toWav(src: File, out: File) {
+    fun toWav(src: File, out: File, w: Work? = null) {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -24,6 +24,7 @@ internal object Sound {
             var rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var float = false
+            val long = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L
             val dec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
             codec = dec
             dec.configure(fmt, null, null, 0)
@@ -40,7 +41,7 @@ internal object Sound {
                         if (i >= 0) {
                             val n = ex.readSampleData(dec.getInputBuffer(i)!!, 0)
                             if (n < 0) { dec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
-                            else { dec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
+                            else { dec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); w?.at(if (long > 0) ex.sampleTime.toFloat() / long else 0f); ex.advance() }
                         }
                     }
                     val i = dec.dequeueOutputBuffer(info, 10_000)

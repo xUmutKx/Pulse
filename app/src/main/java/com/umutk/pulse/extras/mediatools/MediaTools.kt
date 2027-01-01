@@ -133,22 +133,33 @@ internal suspend fun saveFile(ctx: Context, name: String, mime: String, out: Fil
  * Runs one Media3 transformer export of [input] into [out]: [height] > 0 scales a video down to that height, [audioOnly] drops the picture.
  * Returns null when it worked, else the reason. Runs on the main thread, as Transformer wants.
  */
-internal suspend fun transform(ctx: Context, input: Uri, out: File, height: Int, videoBps: Int, @Suppress("UNUSED_PARAMETER") audioBps: Int, audioOnly: Boolean): String? = withContext(Dispatchers.Main) {
+internal suspend fun transform(ctx: Context, input: Uri, out: File, height: Int, videoBps: Int, @Suppress("UNUSED_PARAMETER") audioBps: Int, audioOnly: Boolean, mute: Boolean = false, onPart: ((Float) -> Unit)? = null): String? = withContext(Dispatchers.Main) {
     out.delete()
     suspendCancellableCoroutine { k ->
+        val hand = android.os.Handler(android.os.Looper.getMainLooper())
         val enc = DefaultEncoderFactory.Builder(ctx)
             .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBps).build())
             .build()
-        val t = Transformer.Builder(ctx).setEncoderFactory(enc).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+        // a slow phone may need longer than the usual ten seconds between two pictures of a large film
+        val t = Transformer.Builder(ctx).setMaxDelayBetweenMuxerSamplesMs(60_000).setEncoderFactory(enc).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (k.isActive) k.resume(null) }
-                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { if (k.isActive) k.resume(exportException.message ?: "export failed") }
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) { hand.removeCallbacksAndMessages(null); if (k.isActive) k.resume(null) }
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { hand.removeCallbacksAndMessages(null); if (k.isActive) k.resume(exportException.errorCodeName.removePrefix("ERROR_CODE_").replace('_', ' ').lowercase()) }
             }).build()
         val item = EditedMediaItem.Builder(MediaItem.fromUri(input))
+        if (mute) item.setRemoveAudio(true)
         if (audioOnly) item.setRemoveVideo(true)
         else if (height > 0) item.setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(height))))
         runCatching { t.start(item.build(), out.path) }.onFailure { if (k.isActive) k.resume(it.message ?: "export failed") }
-        k.invokeOnCancellation { runCatching { t.cancel() } }
+        if (onPart != null) hand.post(object : Runnable {
+            private val held = androidx.media3.transformer.ProgressHolder()
+            override fun run() {
+                if (!k.isActive) return
+                if (t.getProgress(held) == Transformer.PROGRESS_STATE_AVAILABLE) onPart(held.progress / 100f)
+                hand.postDelayed(this, 300)
+            }
+        })
+        k.invokeOnCancellation { hand.removeCallbacksAndMessages(null); hand.post { runCatching { t.cancel() } } }
     }
 }
 

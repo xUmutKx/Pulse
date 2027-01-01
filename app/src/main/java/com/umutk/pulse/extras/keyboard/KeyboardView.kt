@@ -1810,7 +1810,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var due = android.os.SystemClock.uptimeMillis() + longNow
                     val asCtrl = ctrlStrip > 0f && d.position.y > size.height * (1f - ctrlStrip)
                     // the number pad's 7, 8 and 9 move the cursor: 7 slid left goes left, 9 slid right goes right, 8 slid up or down goes up or down
-                    // only when the text has a line there (otherwise the slide types 8); held out there it repeats
+                    // only when the text has a line there (otherwise the slide types 8); the cursor follows the finger
                     var arrowCode = 0
                     val arrowKey = key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && key.label in setOf("7", "8", "9")
                     var glide = false
@@ -1832,7 +1832,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         if (ev == null) {
                             // the long press (or the next repeat of the delete key)
                             val now = android.os.SystemClock.uptimeMillis()
-                            if (arrowCode != 0) { a.arrow(arrowCode); view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); due = now + 70L; continue }
+                            if (arrowCode != 0) { due = Long.MAX_VALUE / 2; continue }
                             when (key.kind) {
                                 KeyKind.DELETE -> {
                                     // held long enough: a whole word per repeat instead of a letter, with a tick under the finger each time
@@ -1879,15 +1879,25 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         curRoot = Offset(rect.left + c.position.x, rect.top + c.position.y)
                         if (arrowKey) {
                             val dv = curRoot - startRoot
-                            val far = 22.dp.toPx()
-                            val code = when (key.label) {
-                                "7" -> if (dv.x < -far) 21 else 0
-                                "9" -> if (dv.x > far) 22 else 0
-                                else -> if (dv.y < -far) 19 else if (dv.y > far) 20 else 0
-                            }.let { cd -> if ((cd == 19 || cd == 20) && arrowCode != cd && !a.hasLine(cd == 20)) 0 else cd }
-                            if (code != 0 && arrowCode == 0) { long = true; held = true; st.preview = null; a.arrow(code); a.feedback(); due = android.os.SystemClock.uptimeMillis() + 380L }
-                            else if (code == 0 && arrowCode != 0) due = Long.MAX_VALUE / 2
-                            arrowCode = code
+                            // the slide itself moves the cursor, like the one on the space key: a step for every bit of way, back again when the finger goes back; held still, nothing moves
+                            if (arrowCode == 0) {
+                                val far = 16.dp.toPx()
+                                arrowCode = when (key.label) {
+                                    "7" -> if (dv.x < -far && abs(dv.x) > abs(dv.y)) 21 else 0
+                                    "9" -> if (dv.x > far && abs(dv.x) > abs(dv.y)) 22 else 0
+                                    else -> if (abs(dv.y) > far && abs(dv.y) > abs(dv.x) && a.hasLine(dv.y > 0)) (if (dv.y > 0) 20 else 19) else 0
+                                }
+                                if (arrowCode != 0) { long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2; startX = curX; startY = curY; lastStep = if (arrowCode == 21) -1 else if (arrowCode == 22) 1 else 0; lastLine = if (arrowCode == 19) -1 else if (arrowCode == 20) 1 else 0; a.arrow(arrowCode) }
+                            } else if (arrowCode == 21 || arrowCode == 22) {
+                                val n = (curX - startX) / (10.dp.toPx() * 100f / KeyboardPrefs.cursorSens)
+                                val to = (kotlin.math.sign(n) * (abs(n) + n * n / 18f)).toInt() + (if (arrowCode == 21) -1 else 1)
+                                val by = (to - lastStep).coerceIn(-20, 20)
+                                if (by != 0) { a.moveCursor(by); lastStep += by; view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                            } else {
+                                val to = ((curY - startY) / (16.dp.toPx() * 100f / KeyboardPrefs.cursorSens)).toInt() + (if (arrowCode == 19) -1 else 1)
+                                val by = (to - lastLine).coerceIn(-6, 6)
+                                if (by != 0) { repeat(abs(by)) { if (a.hasLine(by > 0)) a.arrow(if (by < 0) 19 else 20) }; lastLine += by; view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                            }
                             if ((arrowCode != 0 || long) && c.pressed) continue
                         }
                         // the finger moved away before the hold fired (a swipe down to close the keyboard, most of all on the number row and the number pad):

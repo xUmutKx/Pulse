@@ -73,32 +73,62 @@ object Converter {
         else -> emptyList()
     }.filter { it != type }.let { if (isArchive(type)) it else it + "zip" }
 
-    /** Converts [src] into [target] in [dir] and returns what was written: one file, or one for every page or sheet. Throws when it cannot. */
-    suspend fun run(c: Context, src: File, target: String, dir: File): List<File> {
+    /** Converts [src] into [target] in [dir] and returns what was written: one file, or one for every page or sheet. Throws when it cannot. [w] hears how far it is and can stop it. */
+    suspend fun run(c: Context, src: File, target: String, dir: File, w: Work = Work()): List<File> {
         val from = typeOf(src.name)
         require(target in targetsOf(from)) { "unsupported" }
         dir.mkdirs()
         if ((from in videos || from in sounds) && target != "zip") {
             val out = free(dir, base(src), target)
-            if (target == "wav") withContext(Dispatchers.IO) { cleaned(out) { Sound.toWav(src, out) } }
-            else {
-                // a video to M4A keeps only its sound; a sound file has no picture to drop
-                val err = transform(c, android.net.Uri.fromFile(src), out, 0, 6_000_000, 0, audioOnly = target == "m4a" && from in videos)
-                if (err != null || out.length() == 0L) { out.delete(); throw IllegalStateException(err ?: "empty") }
-            }
+            try { media(c, src, from, target, out, w) } catch (e: Throwable) { out.delete(); throw e }
             return listOf(out)
         }
-        return withContext(Dispatchers.IO) { convert(c, src, from, target, dir) }
+        return withContext(Dispatchers.IO) { convert(c, src, from, target, dir, w) }
     }
 
-    private fun convert(c: Context, src: File, from: String, target: String, dir: File): List<File> {
+    private suspend fun media(c: Context, src: File, from: String, target: String, out: File, w: Work) {
+        // the pictures of most AVI films need a decoder that newer phones no longer have: they are decoded in Pulse
+        if (from == "avi" && withContext(Dispatchers.IO) { Film.knows(src) }) {
+            val own = withContext(Dispatchers.IO) { runCatching { cleaned(out) { if (target == "mp4") Film.toMp4(src, out, File(c.cacheDir, "convert"), w) else Film.toSound(src, out, target, w) } } }
+            val e = own.exceptionOrNull() ?: return
+            if (e is java.util.concurrent.CancellationException) throw e
+            android.util.Log.w("Converter", "own AVI decoder", e)
+            w.part = 0f; w.mute = false
+        }
+        if (target == "wav") { withContext(Dispatchers.IO) { cleaned(out) { Sound.toWav(src, out, w) } }; return }
+        // a video to M4A keeps only its sound; a sound file has no picture to drop
+        val only = target == "m4a" && from in videos
+        val lack = withContext(Dispatchers.IO) { missing(src) }
+        lack.firstOrNull { it.startsWith("video/") }?.let { if (!only) throw IllegalStateException(lacks(it)) }
+        val noSound = lack.any { it.startsWith("audio/") }
+        if (noSound && (only || from in sounds)) throw IllegalStateException(lacks(lack.first { it.startsWith("audio/") }))
+        w.mute = noSound
+        val err = transform(c, android.net.Uri.fromFile(src), out, 0, 6_000_000, 0, audioOnly = only, mute = noSound) { w.part = it }
+        if (err != null || out.length() == 0L) throw IllegalStateException(err ?: "empty")
+    }
+
+    private fun lacks(mime: String) = com.umutk.pulse.tr("This phone has no decoder for ${mime.substringAfter('/')}", "Bu telefonda ${mime.substringAfter('/')} çözücüsü yok")
+
+    /** The tracks of a film or a song for which the phone has no decoder. Empty when the file cannot be looked into here: then the conversion itself says what is wrong. */
+    private fun missing(src: File): List<String> = runCatching {
+        val ex = android.media.MediaExtractor()
+        try {
+            ex.setDataSource(src.path)
+            val list = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }.flatMap { it.supportedTypes.toList() }.map { it.lowercase(java.util.Locale.ROOT) }.toSet()
+            (0 until ex.trackCount).mapNotNull { ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.lowercase(java.util.Locale.ROOT) }
+                .filter { m -> (m.startsWith("video/") || m.startsWith("audio/")) && m != "audio/raw" && m != "audio/eac3-joc" && m != "video/dolby-vision" && m !in list }
+        } finally { ex.release() }
+    }.getOrDefault(emptyList())
+
+    private fun convert(c: Context, src: File, from: String, target: String, dir: File, w: Work): List<File> {
+        w.at(0f)
         val name = base(src)
         fun one(write: (File) -> Unit): List<File> { val out = free(dir, name, target); cleaned(out) { write(out) }; return listOf(out) }
         return when {
             from in archives || from == "zip" -> one { repack(c, src, it, target) }
             target == "zip" -> one { out -> ZipOutputStream(out.outputStream().buffered()).use { z -> z.putNextEntry(ZipEntry(src.name)); src.inputStream().use { it.copyTo(z) }; z.closeEntry() } }
             from in pics -> one { if (target == "pdf") picturesToPdf(listOf(src), it) else picture(src, it, target) }
-            from == "pdf" && (target == "jpg" || target == "png") -> pages(src, name, target, dir)
+            from == "pdf" && (target == "jpg" || target == "png") -> pages(src, name, target, dir, w)
             from == "ppt" || from == "pptx" -> {
                 val pptx = if (from == "ppt") com.umutk.pulse.OfPptBin.toPptx(src) else src
                 when (target) {
@@ -106,7 +136,7 @@ object Converter {
                     "pdf" -> one { out -> out.outputStream().use { com.umutk.pulse.PptPdf.write(pptx, it) } }
                     else -> {
                         val mid = File(c.cacheDir, "convert/slides_${System.nanoTime()}.pdf").apply { parentFile?.mkdirs() }
-                        try { mid.outputStream().use { com.umutk.pulse.PptPdf.write(pptx, it) }; pages(mid, name, target, dir) } finally { mid.delete() }
+                        try { mid.outputStream().use { com.umutk.pulse.PptPdf.write(pptx, it) }; pages(mid, name, target, dir, w) } finally { mid.delete() }
                     }
                 }
             }
@@ -249,10 +279,11 @@ object Converter {
     }
 
     /** One page for each picture: as wide as an A4 and as tall as the picture needs. */
-    fun picturesToPdf(files: List<File>, out: File) {
+    fun picturesToPdf(files: List<File>, out: File, w: Work? = null) {
         val doc = PdfDocument()
         try {
             files.forEachIndexed { i, f ->
+                w?.at(i / files.size.toFloat())
                 val b = decode(f) ?: throw IllegalStateException(f.name)
                 // 2000 pixels across a page are more than a printer uses, and the page keeps a pixel copy of the picture
                 val k = minOf(1f, 2000f / max(b.width, b.height))
@@ -270,13 +301,14 @@ object Converter {
     }
 
     /** Every page of a PDF as a picture of its own. */
-    private fun pages(src: File, name: String, target: String, dir: File): List<File> {
+    private fun pages(src: File, name: String, target: String, dir: File, w: Work): List<File> {
         val made = ArrayList<File>()
         try {
             android.os.ParcelFileDescriptor.open(src, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 val r = android.graphics.pdf.PdfRenderer(fd)
                 try {
                     for (i in 0 until r.pageCount) {
+                        w.at(i / r.pageCount.toFloat())
                         val p = r.openPage(i)
                         val k = minOf(2.5f, 3000f / max(p.width, p.height))
                         val b = Bitmap.createBitmap((p.width * k).toInt().coerceAtLeast(1), (p.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)

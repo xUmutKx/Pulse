@@ -5,10 +5,13 @@ on:
     inputs:
       tag:
         description: "Release tag of the APK, e.g. v2.8.55"
-        required: true
+        default: ""
       run:
         description: "Build APK run the patches are made for"
-        required: true
+        default: ""
+      conv:
+        description: "Try the converter instead: the Build APK run whose lite APK is used (scripts/convtest.sh)"
+        default: ""
       plp:
         description: "Patch from a Live run's artifacts (live-RUN-VARIANT) instead of the branch live: its Live run id, or empty"
         default: ""
@@ -17,6 +20,7 @@ permissions:
   actions: read
 jobs:
   test:
+    if: inputs.conv == ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -52,4 +56,30 @@ jobs:
         if: always()
         with:
           name: livetest-${{ matrix.variant }}
+          path: out/
+  conv:
+    if: inputs.conv != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: APK, ffmpeg, KVM
+        run: |
+          gh run download "${{ inputs.conv }}" -n pulse-lite -D base; cp "$(find base -name '*.apk' | head -1)" base.apk
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/convtest.sh base.apk
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: convtest
           path: out/
