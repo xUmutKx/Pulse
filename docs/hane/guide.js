@@ -10,4 +10,4 @@ Guide.page({id:KEY,look:{bg:'#1c3a46',ink:'#f3e6cb',edge:'#f3e6cb66',accent:'#db
     {h:t('Time','Zaman'),p:t('Stop it, or let it run faster. She sleeps the night in a moment.','Durdur ya da hızlandır. Gece uykusu göz açıp kapayana kadar geçer.'),at:'#pace'},
     {h:t('One house, two looks','Tek ev, iki görünüm'),p:t('Change between modern 3D and pixel whenever you like. The life inside goes on.','Modern 3B ile piksel arasında istediğin an geç. İçerideki hayat sürer.'),at:'#bLook'}
   ],
-  menu:[{in:'#page .two',go:'#page [data-m=go]'}]});
+  menu:[{in:'#page .two.m',go:'#page [data-m=go]'}]});
