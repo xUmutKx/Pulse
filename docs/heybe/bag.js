@@ -24,7 +24,7 @@ class Bag{
   /** 1 even, 0 as usual, -1 lopsided. */
   get poise(){const[a,b]=this.weigh(),d=Math.abs(a-b);return a+b<2?0:d<=1?1:d<=3?0:-1}
   stats(it){const w=WARE[it.id],s={it,w,d:w.d*GR.d[it.g],cd:w.cd*GR.cd[it.g],r:w.r,crit:.04,pierce:w.pierce||0,kin:0};let m=1,h=1;
-    for(const q of this.near(it)){const v=WARE[q.id].v/100*GR.m[q.g];if(q.id==='whet')m+=v;else if(q.id==='oil')h+=v;else if(q.id==='shoe')s.crit+=v;else if(q.id==='spool'){s.r*=1+v;s.pierce+=1+(q.g>1)}else if(this.helps(q,it)){m+=.1;s.kin++}}
+    for(const q of this.near(it)){const v=WARE[q.id].v/100*GR.m[q.g];if(q.id==='whet')m+=v;else if(q.id==='oil')h+=v;else if(q.id==='thimble'){m+=v;h+=v*.6}else if(q.id==='shoe')s.crit+=v;else if(q.id==='spool'){s.r*=1+v;s.pierce+=1+(q.g>1)}else if(this.helps(q,it)){m+=.1;s.kin++}}
     s.d*=m;s.cd/=h;return s}
   arms(){return this.items.filter(i=>!WARE[i.id].ch).map(i=>this.stats(i))}
   heal(){return this.items.filter(i=>i.id==='tea').reduce((n,i)=>n+Math.round(WARE.tea.v*GR.m[i.g]),0)}
