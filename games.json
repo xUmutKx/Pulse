@@ -738,13 +738,14 @@
 "reddome": {
 "f": {
 "cover.jpg": "b162a2e97362e46f22d17c553e58c7084440d09955dd9c07172de0319007e622",
-"guide.js": "9a5312e1873c087023a56d82e59cef4b9a316db135bbc49b6c1f775051199150",
-"index.html": "f87a70ebfd9e30273e43ae32d6389d98be6a95c3b81096d807b36b19c071f437"
+"guide.js": "2cca3f3fbe8a3affc3b4078477e093f2f4e20630405748b9cd99ca62d5b1f5b2",
+"index.html": "33f10b459fbcc3e3c0936a5a276a57aa6f8d2880dee19c0a3f719fb85d604c2e",
+"sites.js": "d426dba9f7f585e30c05f0bc7c96c20e87a8e3f7e45b2158971bd026befa2c92"
 },
 "k": "arcade",
 "n": "Red Dome",
-"sha": "86759c9452d96ed8d05ab58efe83cb44b83df2d2ad63f75889e6f136acf20a98",
-"size": 109376
+"sha": "5c43a82359a13f20c8d3bfc030ce18dea9da4ee3aa201870ddc8efb104198985",
+"size": 130429
 },
 "salon": {
 "f": {
