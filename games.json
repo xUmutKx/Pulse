@@ -1,5 +1,25 @@
 {
 "games": {
+"aktarma": {
+"f": {
+"cities.js": "afa76089bdbe8ed5982807153a6d28f9fe01c0a0a3658ea6be3f970a4840757c",
+"cover.jpg": "5b3fc22f5a83a94714dba1af88b9864064162c75523b2b7cd280983b49ec0c5b",
+"draw.js": "9fd54266f11e66edaa5b49c9559c57f5af3dc110d6727e48a3f26cca717dde61",
+"guide.js": "2d9b1a2a7f0acf22a24d994b5e6834cf4a8f2273122fadec8c4c74d091cea32b",
+"index.html": "82c1e7e400151b9c20c5006fc67f9bd7d35075196efc13c74d917cbb76d7bed2",
+"play.js": "dc28875817afd955a5a533649b3a4cfcca06cdc4c7f0171b7f7aa5c792d43f4a",
+"promo/1.jpg": "a6f62d154314d6fe5b9f128afae5699406866fdbab0182551c5d24ddc94572ba",
+"promo/2.jpg": "8311cf130a658dafb5f5a8697bc31d8e26ac2d080b9a8bc56ca9379a295f8eba",
+"promo/3.jpg": "8befe100f0dcb94e3aff9055c6d3abd1e101beb77e53d58ee6e76598c6e9f58f",
+"promo/4.jpg": "a05b5bf6d2f13a2027fe9ccb85ae51f5686faea087873c7f559fa774fc3ac676",
+"promo/5.jpg": "1481dd0b6c7af5f5160b7daec9c2450e3ca75110e7566a067c2e8237af6f975c",
+"town.js": "f3b5d212a798d832418928439fa7a9a96a4a958c810a206b200263b34483f364"
+},
+"k": "arcade",
+"n": "Interchange",
+"sha": "2546087db211adcd6b4b0c1a4eed7a7bf26541e2659804c8066f1eb9ce4852cf",
+"size": 797681
+},
 "batak": {
 "a": {
 "c": "#24418f",
