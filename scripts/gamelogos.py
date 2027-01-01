@@ -198,7 +198,15 @@ def L_imp(tr):
 def L_yasak(tr):
     a, b = ('YASAK', 'KELİME') if tr else ('HUSH', 'WORD')
     return svg([(at(0, -10, hush()), [-122, -78, 122, 82]), lay(word(a, 'rubik-mono-one', 400, 112), 0, 178, ('#fff', '#ffd0f0'), '#2a0838', 14, 10, '#b81a8a'), lay(word(b, 'rubik-mono-one', 400, 112), 0, 288, ('#ffe07a', '#ff8a3a', '#f0408a'), '#2a0838', 14, 12, '#7a0e5a', shine=.25)])
-G = dict(satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey=L_plain_okey, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
+def L_bilardo(tr):
+    b8 = C(0, 0, 62, '#16161c', '#04140e', 10) + C(-18, -22, 15, '#ffffff38') + C(0, -2, 30, '#fbf6ea')
+    d, q = word('8', 'abril-fatface', 400, 54); b8 += f'<path transform="translate({-(q[0]+q[2])/2:.1f} {-(q[1]+q[3])/2-2:.1f})" d="{d}" fill="#16161c"/>'
+    cue = R(-250, -9, 400, 15, 6, '#e6c184', '#04140e', 7) + R(-250, -11, 120, 19, 6, '#7a2a24', '#04140e', 7) + R(150, -7, 16, 11, 3, '#5aa0e0', '#04140e', 6)
+    return svg([(at(-20, -52, cue, 1, -12) + at(186, -92, b8), [-262, -160, 254, 6]), lay(word('8 TOP' if tr else 'EIGHT-BALL', 'abril-fatface', 400, 170 if tr else 104), 0, 132, ('#ffffff', '#b8ffe0', '#2ab88a'), '#04140e', 14, 12, '#0a5a44', shine=.25)] + ([lay(word('BİLARDO', 'abril-fatface', 400, 84, track=8), 0, 226, ('#fff2b0', '#e0a038'), '#04140e', 11, 8, '#6a4010')] if tr else []))
+def L_minigolf(tr):
+    f = R(-5, -150, 10, 176, 4, '#fffaf0', '#0c2a12', 8) + P('M6 -148L104 -112L6 -76Z', '#ff4a3a', '#0c2a12', 8) + f'<ellipse cx="0" cy="28" rx="44" ry="11" fill="#0c2a12"/>'
+    return svg([(at(150, -30, f) + C(-150, -22, 24, '#ffffff', '#0c2a12', 8) + P('M-112 -22Q-40 -60 90 -8', 'none', '#ffffff90', 6), [-184, -184, 262, 12]), lay(word('Mini Golf', 'lobster', 400, 176), 0, 164, ('#ffffff', '#d8ff9a', '#5ac83a'), '#0c2a12', 15, 13, '#1c6a2c', shine=.25)])
+G = dict(bilardo=L_bilardo, minigolf=L_minigolf, satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey=L_plain_okey, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
 for g, f in G.items():
     if len(sys.argv) > 2 and g not in sys.argv[2:]: continue
     for tr in (0, 1):

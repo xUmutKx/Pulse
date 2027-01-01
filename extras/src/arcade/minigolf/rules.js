@@ -51,8 +51,8 @@ const Rules=(()=>{const R=.24,CUP=.4,MAX=25,TOP=9,root=Math.sqrt,SIN=Array.from(
   /** Player [j] strikes: v={d:[u,v], f:0..1, c: the picture the clock of the hole shows}. */
   function shoot(S,j,v,see){if(S.phase!=='play'||S.turn!==j||S.done[j])throw Error('turn');if(!v||!Array.isArray(v.d)||![v.d[0],v.d[1],v.f,v.c].every(ok)||v.f<0||v.f>1||v.c<0||v.c>1e9||v.c%1)throw Error('kind');const n=root(v.d[0]**2+v.d[1]**2);if(!(n>.5&&n<2))throw Error('kind');
     const p=S.pos[j],s=1+(MAX-1)*v.f*(.35+.65*v.f),b={x:p[0],y:p[1],a:v.d[0]/n*s,b:v.d[1]/n*s},o=run(hole(S),b,v.c,see);S.st[j]++;S.shots++;if(o.water)S.st[j]++;else S.pos[j]=[b.x,b.y];if(o.cup)S.done[j]=1;else if(S.st[j]>=TOP){S.st[j]=TOP+1;S.done[j]=2;o.lost=1}
-    if(S.done.every(Boolean)){S.card.push(S.st.slice());S.phase=S.card.length>=9?'end':'next'}else do S.turn=(S.turn+1)%S.n;while(S.done[S.turn]);return o}
-  const next=S=>{S.h++;return tee(S)},sum=(S,j)=>S.card.reduce((a,l)=>a+l[j],0),par=S=>COURSES[S.c].slice(0,S.card.length).reduce((a,h)=>a+h.par,0);
+    if(S.done.every(Boolean)){o.over=1;S.card.push(S.st.slice());if(S.card.length>=9)S.phase='end';else{S.h++;tee(S)}}else do S.turn=(S.turn+1)%S.n;while(S.done[S.turn]);return o}
+  const sum=(S,j)=>S.card.reduce((a,l)=>a+l[j],0),par=S=>COURSES[S.c].slice(0,S.card.length).reduce((a,h)=>a+h.par,0);
 
   // ---------------------------------------------------------------- the house: how far it still is from everywhere, and the stroke that ends nearest
   const Q=.3,GW=66,GH=34,far=new Map(),gi=(x,y)=>Math.max(0,Math.min(GW-1,Math.round((x+9.75)/Q)))+GW*Math.max(0,Math.min(GH-1,Math.round((y+4.95)/Q)));
@@ -62,4 +62,4 @@ const Rules=(()=>{const R=.24,CUP=.4,MAX=25,TOP=9,root=Math.sqrt,SIN=Array.from(
   function choose(S,lv=1,c=0,r=Math.random){const j=S.turn,H=hole(S),p=S.pos[j],cost=(d,f)=>{const s=1+(MAX-1)*f*(.35+.65*f),b={x:p[0],y:p[1],a:d[0]*s,b:d[1]*s},o=run(H,b,c);if(o.cup)return-20+o.n*.002+f;if(o.water)return 40;const t=dist(H,b.x,b.y);return t+(at(H.w,b.x,b.y)?3:0)+(t>.9?1.4:0)};let best=null;const look=(a,f)=>{const d=[Math.cos(a),Math.sin(a)],v=cost(d,f);if(!best||v<best.v)best={a,f,d,v}},N=[28,54,84][lv],dx=H.cup[0]-p[0],dy=H.cup[1]-p[1],a0=Math.atan2(dy,dx);
     for(let k=0;k<N;k++)for(const f of lv?[.18,.34,.5,.7,.95]:[.25,.5,.8])look(a0+k/N*6.2832,f);{const d=root(dx*dx+dy*dy);for(const g of[.8,1,1.25,1.6])look(a0,Math.min(1,root(d/34)*g))}if(lv){const b=best;for(const a of[-.05,-.025,.025,.05])for(const q of[.85,1,1.15])look(b.a+a,Math.min(1,b.f*q))}
     const bell=()=>r()+r()+r()-1.5,a=best.a+bell()*[.1,.035,.01][lv];return{d:[Math.cos(a),Math.sin(a)],f:Math.max(.04,Math.min(1,best.f*(1+bell()*[.2,.08,.03][lv]))),c}}
-  return{R,CUP,MAX,TOP,COURSES,hole,run,make,tee,next,shoot,choose,slide,sum,par,dist,sn,cs}})();
+  return{R,CUP,MAX,TOP,COURSES,hole,run,make,tee,shoot,choose,slide,sum,par,dist,sn,cs}})();
