@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>An Address</title>
+<meta name="description" content="An Address: a sign painter without a door of their own, three winter days, and a street cut out of cardboard. First stage, under construction.">
+<style>
+@font-face{font-family:Sh;font-weight:500;src:url(fonts/s500.woff2);unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:Sh;font-weight:500;src:url(fonts/s500-ext.woff2);unicode-range:U+0100-0130,U+0132-02AF,U+20A0-20C0}
+@font-face{font-family:Sh;font-weight:800;src:url(fonts/s800.woff2);unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:Sh;font-weight:800;src:url(fonts/s800-ext.woff2);unicode-range:U+0100-0130,U+0132-02AF,U+20A0-20C0}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#2b2430;color:#f1e4c6;font:500 16px/1.35 Sh,"Segoe UI",sans-serif;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#sf{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#ld{position:fixed;inset:0;display:grid;place-items:center}
+#lngc,#lngx{background:#f1e4c6!important;color:#2c1c14!important;border-radius:3px!important;box-shadow:0 2px 5px #0008!important;font-family:Sh,"Segoe UI",sans-serif!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="sf"></div><div id="live" role="status" aria-live="polite"></div><div id="ld">…</div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="art.js"></script>
+<script src="people.js"></script>
+<script src="city.js"></script>
+<script src="town.js"></script>
+<script src="game.js"></script>
+<script src="guide.js"></script>
+<script>
+(async()=>{try{await Promise.race([Promise.all([document.fonts.load('500 16px Sh','aşğİ₺'),document.fonts.load('800 16px Sh','aşğİ₺')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}start()})();
+</script>
+</body>
+</html>
