@@ -1,8 +1,8 @@
 /* Patika: keeping. One record for everything and a small one for the best ride of each trail. Nothing is ever thrown away: what cannot be read is put aside. */
 'use strict';
 const KEY='patika.v1',LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
-const fresh=()=>({v:1,got:{},bike:'goat',paint:{},shirt:0,m:0,falls:0,bells:0,km:0,runs:0,opt:{diff:1,auto:-1,steer:'slide',sens:1,vol:.8,mus:.6,sound:1,ghost:1,gfx:'auto',open:0,map:1,cam:1,km:1}});
-const fill=s=>{const f=fresh(),o=Object.assign(f,s);o.opt=Object.assign(fresh().opt,s.opt||{});for(const k in o.got)if(!(+k>=0&&+k<TOTAL))delete o.got[k];if(!BIKES.some(b=>b.k===o.bike))o.bike='goat';return o};
+const fresh=()=>({v:1,got:{},bike:'goat',paint:{},shirt:0,m:0,falls:0,bells:0,km:0,runs:0,opt:{diff:1,auto:-1,steer:'stick',js:1,sens:1,vol:.8,mus:.6,sound:1,ghost:1,gfx:'auto',open:0,map:1,cam:1,km:1}});
+const fill=s=>{const f=fresh(),o=Object.assign(f,s);o.opt=Object.assign(fresh().opt,s.opt||{});if(s.opt&&!s.opt.js)o.opt.steer='stick';for(const k in o.got)if(!(+k>=0&&+k<TOTAL))delete o.got[k];if(!BIKES.some(b=>b.k===o.bike))o.bike='goat';return o};
 let SV=fresh();{const s=LS.get(KEY);if(s){try{const o=JSON.parse(s);if(!o||o.v!==1||typeof o.got!=='object')throw 0;SV=fill(o)}catch(e){LS.set(KEY+'.old',s)}}}
 const keep=()=>LS.set(KEY,JSON.stringify(SV)),OPT=SV.opt;
 /** got[id]: f finished, t best time in hundredths, c fewest falls, b bells as bits, n night. */

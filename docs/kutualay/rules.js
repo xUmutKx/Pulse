@@ -9,7 +9,7 @@
    [on](what, ...) tells the page what has just happened. */
 const LANE=3.6,RUN=6,CAP=600;
 const MARCHES=[
-  {id:'boards',n:8,rug:0,medal:[25,60,110],rows:['g +6 +12','g +8 -10','b C 8','g +12 x2','b L 16','t C','g -18 +10','b W 22','g x2 drum','B R 2','t L','g +25 x2','b W 34','>18']},
+  {id:'boards',n:8,rug:0,medal:[25,60,110],rows:['g +6 +12','g +8 -10','b C 6','g +12 x2','b L 12','t C','g -18 +10','b W 22','g x2 drum','B R 2','t L','g +25 x2','b W 34','>18']},
   {id:'rug',n:16,rug:1,medal:[35,80,130],rows:['g +16 drum','b L 11','m 1','g x2 +18','b R 16','B C 1','g -24 glue','t R','b W 24','g can +20','m 2','b L 22','B R 2','g x2 +30','t C','b W 34','g -50 x2','B W 4','>18']},
   {id:'grandfather',n:22,rug:0,medal:[30,80,150],rows:['g +16 can','b R 13','g x2 glue','t L','b W 22','g drum +26','m 2','B L 3','g -40 x2','b W 36','t C','g +30 x2','>20','boss 1900']}];
 
