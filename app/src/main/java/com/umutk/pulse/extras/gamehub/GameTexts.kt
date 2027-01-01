@@ -5,6 +5,8 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+nar|Cross the same roofs in two nights, three hundred years apart.|Aynı çatıları üç yüz yıl arayla iki gecede aş.
+kilim|A walker goes round a loop of road by themselves. You weave the world beside it, and a village between walks.|Yolcu halka yolda kendi yürür, kendi dövüşür. Sen yolun çevresini ve aradaki köyü dokursun.
 zemheri|Keep a town warm round one great samovar, then walk its streets.|Dev bir semaverin çevresinde şehri sıcak tut, sonra sokaklarında yürü.
 kirkgece|Post your crews, take any of them by hand, and hold the gate for forty nights.|Erlerini yerleştir, istediğini kendin yönet, kapıyı kırk gece tut.
 hatta|Take the emergency calls of a real city and send help in time. First stage.|Gerçek bir şehrin acil çağrılarını aç, yardımı vaktinde gönder. İlk aşama.
