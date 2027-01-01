@@ -5,6 +5,11 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+pijama|Empty pyjamas blown across the rooftops. Hold on, climb, swing.|Rüzgârın çatılara savurduğu içi boş bir pijama. Tutun, tırman, sallan.
+pelte|A slime farm you walk: pull jellies in, feed them, sell their beads.|İçinde gezdiğin slime çiftliği: pelteleri topla, besle, boncuklarını sat.
+parsel|Draw the plan, colour the plots, and a city stands up out of the paper.|Planı çiz, parselleri boya; şehir kâğıttan ayağa kalksın.
+maya|A pinch of dough swallows whatever is smaller, keeps warm and outgrows the kitchen.|Bir tutam hamur kendinden küçüğü yutar, ısınır, mutfağa sığmaz olur.
+bardak|Pour tea, hold the perfect red, and let a table with one glass grow into ferries, hills and lighthouses.|Çay doldur, tavşan kanını tuttur; tek bardaklık masa vapurlara, yamaçlara, fenerlere büyüsün.
 leke|One drop of living ink. Stain every land before they blot it dry.|Bir damla canlı mürekkep. Kurutulmadan her yeri lekele.
 tenekeay|A wind-up toy builds a yard on a moon of tin, deck by deck.|Kurmalı bir oyuncak, teneke bir ayda güverte güverte büyüyen bir avlu kurar.
 sahte|The exhibits walk at night, and one of them is a fake.|Eserler gece yürür; içlerinden biri sahte.
