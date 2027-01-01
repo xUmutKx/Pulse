@@ -84,3 +84,8 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Sokak oyunu: gün ışığı ve pozlama, kirli/eskimiş cepheler, cumbalı eski mahalle evleri, çeşitli çatılar, yalı renkleri, ağaç çeşitliliği, eski oyun görünümü; yakında büyük köprü olmayan yerlerde yolların kaybolması düzeldi (derlenmedi)
 
 - Ekran görüntüsü: CTS sayfasında "Ekran görüntüleri" bölümü; düzenleyicide metne dokunup aynı görünümle yeniden yazma; CTS yapay zeka cevabında gönderilen soru artık cevap diye gösterilmiyor; araç çubuğu daha hızlı geliyor (derlenmedi)
+
+## Oyunlar: eksikler (mutfak oyunundan başlayarak)
+- Tuz Biber: 1-8 aşçı (tek telefonda köşe kumandaları, oda koduyla çok telefon), bot yardımcı eklendi (derlenmedi; gerçek telefonlarda denenmedi, odada misafir tarafında parçacık ve bazı sesler yok).
+- Tuz Biber eksik: ikinci/üçüncü mutfak (liman), 3'ten fazla yemek, açılıp kapanan engeller, bölüm sırası ve yıldızla açılan mutfaklar, 5+ kişide daha geniş mutfak.
+- Oyun Odası: alt kat kapak ve halıyla açılır, korku kapısı alt katta, yeni oyunlar bilgisayarın üstünde (telefonda denenmedi).
