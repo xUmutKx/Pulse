@@ -66,7 +66,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `batak` | Batak | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `bughunt` | Bug Hunt: Night Shift | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
 | `dama` | Dama | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
-| `deeplantern` | Deep Lantern | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok |
+| `deeplantern` | Deep Lantern | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `dosyalar` | Cold Files | 20 | `_pics.js` `_guide.js` |  |
 | `dusk` | Ten Thousand Wings | 2 | `_guide.js` | içerik az |
 | `dustrally` | Dust Rally | 2 | `_g3.js` `_guide.js` | içerik az, zorluk seçimi yok, ilerleme kaydı yok |
