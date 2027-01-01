@@ -95,6 +95,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `oba` | Oba: From Tent to Throne | 2 | `_pics.js` `_g3.js` `_guide.js` |  |
 | `ocak` | The Last Hearth | 26 | `_guide.js` |  |
 | `okey101` | 101 Okey | 1 | `_g3.js` `_table.js` `_coach.js` `_net.js` `_online.js` | zorluk seçimi yok |
+| `patika` | Patika: Seven Mountains | 16 | `_lang.js` `_guide.js` | gerçek telefonda denenmedi |
 | `pisti` | Pişti | 2 | `_g3.js` `_table.js` `_net.js` `_online.js` `_guide.js` | zorluk seçimi yok |
 | `reddome` | Red Dome | 3 | `_g3.js` `_plus.js` `_guide.js` |  |
 | `salon` | Games Room | 6 | `_g3.js` `_table.js` `_guide.js` `_net.js` `_online.js` |  |

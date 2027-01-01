@@ -58,6 +58,7 @@ yirmibir|The card game of 21 at a 3D table, for points only.|3B masada 21; yaln�
 yumurcak|120 creatures of our own to find, catch, raise and lead into battle.|Bul, yakala, büyüt ve savaştır: 120 özgün yaratık.
 alleyknights|A raccoon with a bin lid runs the pests out of the alley, night after night.|Çöp kapağını kalkan yapan bir rakun her gece sokağını haşerelerden temizler.
 anteater|Drag a sticky tongue along the ant trails. Every ant in one lick counts for more.|Yapışkan dilini karınca yollarında gezdir. Tek yalayışta ne çok karınca, o çok puan.
+patika|Ride a mountain bike down seven mountains: 56 trails, five bikes, bells and night rides.|Dağ bisikletiyle yedi dağdan aşağı: 56 patika, beş bisiklet, çanlar ve gece sürüşü.
 appalachianeagle|Fly as an eagle over wide mountains, riding the morning thermals.|Sabahın sıcak havasına binip geniş dağların üstünde kartal gibi uç.
 aquarium|Look after axolotls in a 3D tank and watch them from every side.|3B bir akvaryumda aksolotllara bak, onları her yandan izle.
 ashgrove|A first-person horror campaign of seven nights in a vampire's graveyard.|Bir vampirin mezarlığında yedi gecelik birinci şahıs korku oyunu.

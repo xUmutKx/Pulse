@@ -1,0 +1,4 @@
+/* Puts the game's scripts that need no page into one place, for Node. */
+const fs=require('fs'),vm=require('vm'),path=require('path');
+module.exports=(files=['core','data','bake','world','ride'],extra={})=>{const c=vm.createContext({console,Math,navigator:{language:'en'},performance,...extra});const src=files.filter(f=>fs.existsSync(path.join(__dirname,'..',f+'.js'))).map(f=>fs.readFileSync(path.join(__dirname,'..',f+'.js'),'utf8').replace(/^'use strict';$/m,'')).join('\n;\n');
+  vm.runInContext(src+'\n;globalThis.X_={M4,V3,MOUNTS,BIKES,TRAILS,makeTrail,makeRider,pilot,keyed,help,rng,fbm,clamp,TOTAL,BAKE:typeof BAKE==="undefined"?[]:BAKE'+(files.includes('mesh')?',Mesh,buildModels,groundMesh,farMesh,waterMesh,drawRider':'')+(files.includes('gl')?',Draw,skyOf,stillMesh,campFire,toyMesh,bikeParts,riderParts,drawFall,makeCam,hex,lerp':'')+'};',c,{filename:'patika.js'});return c.X_};

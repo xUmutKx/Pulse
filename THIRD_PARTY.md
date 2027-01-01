@@ -248,3 +248,7 @@ Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https:
 
 - **Space station photograph** (`app/src/main/assets/space/station.webp`): cut out of NASA photo S130E012188 (public domain; NASA does not endorse Pulse).
 - **Rivet** (`app/src/main/assets/rivet`): Pulse's own model, made with Blender by `scripts/rivet_model.py`.
+
+## Fonts and games in the web games
+
+- **National Park** by The National Park Project Authors (https://github.com/benhoepner/National-Park), SIL Open Font License 1.1: the lettering of Patika; the licence lies beside it (`extras/src/arcade/patika/FONT-LICENSE.txt`).

@@ -25,6 +25,7 @@
 "kandil": {"g":"big","t":["Kandil","Kandil"],"d":["Climb a tower of Anatolian tales with a lamp and a growing deck.","Elinde kandil, büyüyen bir desteyle Anadolu masallarının kulesine tırman."],"k":"card","c":"#e39a2d","d2":"#23113a"},
 "katmer": {"g":"big","t":["Katmer","Katmer"],"d":["Poker hands folded over and over: 120 charms, 15 decks.","Üst üste katlanan poker elleri: 120 uğur, 15 deste."],"k":"card","c":"#1f8a83","d2":"#08211f"},
 "dosyalar": {"g":"big","wip":1,"t":["Cold Files","Kapanmamış Dosyalar"],"d":["Old cases, real evidence, and suspects who do not like your questions.","Eski davalar, sahici deliller ve sorularından hoşlanmayan şüpheliler."],"k":"puz","c":"#a8743c","d2":"#1c120a"},
+"patika": {"g":"big","t":["Patika: Seven Mountains","Patika: Yedi Dağ"],"d":["Seven mountains, 56 trails and five bikes. Every way down is yours.","Yedi dağ, 56 patika, beş bisiklet. Aşağı inen her yol senin."],"k":"race","c":"#d8593a","d2":"#2a1a24"},
 "salon": {"g":"table","t":["Games Room","Oyun Odası"],"d":["Walk in, take a box off the shelf, sit down.","İçeri gir, raftan bir kutu al, otur."],"k":"table","c":"#2c7a4a","d2":"#0f2522"},
 "okey101": {"g":"table","t":["101 Okey","101 Okey"],"d":["Open with 101 or with pairs. Mind the okey.","101'le ya da çiftle aç. Okeye dikkat."],"k":"table","c":"#157a53","d2":"#092524"},
 "tavla": {"g":"table","t":["Tavla","Tavla"],"d":["Backgammon, with Hapis and Gül Bahar too.","Klasik, Hapis ve Gül Bahar."],"k":"table","c":"#8a4a1c","d2":"#271916"},

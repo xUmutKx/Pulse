@@ -1,0 +1,13 @@
+/* Draws the game's own renderer into a picture file, without a page:
+   node shot.js <trail> <metre> <out.jpg> [w] [h] [bike] [night] [toy]. Needs the npm packages gl and @napi-rs/canvas (TOOLS=their folder). */
+const T=process.env.TOOLS||'/home/claude/tools',req=require('module').createRequire(T+'/x.js'),createGL=req('gl'),C2=req('@napi-rs/canvas'),fs=require('fs');
+const P=require('./load.js')(['core','data','bake','world','ride','mesh','gl','cam']);
+const a=process.argv,id=+a[2]||0,at=+a[3]||60,out=a[4]||'/tmp/s.jpg',w=+a[5]||960,h=+a[6]||540,bike=+a[7]||0,night=+a[8]||0,toy=a[9]==='toy';
+const gl=createGL(w,h,{antialias:true},{contextType:'webgl2'}),D=P.Draw(gl);D.q.shadow=1536;
+const save=()=>{const b=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b);const c=C2.createCanvas(w,h),x=c.getContext('2d'),im=x.createImageData(w,h);for(let y=0;y<h;y++)im.data.set(b.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);for(let i=3;i<im.data.length;i+=4)im.data[i]=255;x.putImageData(im,0,0);fs.writeFileSync(out,c.toBuffer('image/jpeg',90))};
+const B=P.BIKES[bike],M=P.MOUNTS[id>>3];D.parts(P.bikeParts(B));D.parts(P.riderParts({shirt:0xe2592b,pants:0x2f3c52,helm:0xf2e3c2,bag:0x3f7d4a}));
+if(toy){D.toy(0,P.toyMesh(M,id>>3,[1,1,0]));D.frame({w,h,eye:[0,2.9,6.4],at:[0,.9,0],fov:.72,time:3,focus:[0,0,0],reach:3.4,sky:P.skyOf(M,night),night,toys:[[0,P.M4.trs([0,0,0],+a[3]/100)]]});console.log('err',gl.getError());save();process.exit()}
+const W=P.makeTrail(id,P.BAKE[id]),t0=Date.now();D.load(W,P.buildModels(M),P.stillMesh(W));const r=P.makeRider(W,B,1),c=P.makeCam(W);let t=0;r.place(Math.max(2,at-45),5);while(r.i<at&&t<30){r.step(P.pilot(r),1/60);t+=1/60;c.step(r,1/60,w/h);if(r.down){console.log('fell',r.why);r.place(r.i+3,5)}}
+const parts=[];P.drawRider({...r,pedal:1,stand:r.ground?.2:.8,crouch:r.ground?0:.3},(k,m)=>parts.push([k,m]));
+for(const b of W.bells)parts.push(['bell',P.M4.trs([b.x,b.y+1.95,b.z],0)]);for(const g of W.gates){const w2=W.B[g]+.5;const m=P.M4.trs([W.X[g],W.height(W.X[g],W.Z[g]),W.Z[g]],W.T[g]);for(let i=0;i<3;i++)m[i]*=w2;parts.push(['gate',m])}for(const b of W.beasts)parts.push([M.beast,P.M4.trs([b.x,b.y,b.z],b.yaw,0,0,b.s)]);parts.push(['flame',P.M4.trs(P.campFire(W))]);
+const f=()=>D.frame({w,h,eye:c.eye,at:c.at,fov:c.fov,time:5,focus:[r.x+Math.sin(c.yaw)*12,r.y,r.z+Math.cos(c.yaw)*12],sky:P.skyOf(M,night),night,lamp:[r.x,r.y+1.3,r.z],lampD:P.V3.norm([Math.sin(r.yaw),-.16,Math.cos(r.yaw)]),parts,player:[r.x,r.y+.8,r.z],push:[r.x,r.y,r.z]});f();console.log('err',gl.getError(),'tris',D.stat.tris|0,'calls',D.stat.calls,'off',W.off(r.x,r.z).toFixed(1),'v',r.u.toFixed(1));save();
