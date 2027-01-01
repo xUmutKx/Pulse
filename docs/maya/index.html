@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="maya">/* Put in front of every game's page by the site's build. All the games share one address here, so each gets a storage of its own: what a game writes
+   goes under "pulse:<game>:", it sees only its own keys, and clear() empties only those. Nothing the site does ever removes a save. */
+(function(){
+var id=document.currentScript.getAttribute('data-game'),P='pulse:'+id+':',S;
+try{S=window.localStorage;S.getItem('')}catch(e){S=null}
+var mem={},base=S||{getItem:function(k){return k in mem?mem[k]:null},setItem:function(k,v){mem[k]=''+v},removeItem:function(k){delete mem[k]},key:function(i){return Object.keys(mem)[i]},get length(){return Object.keys(mem).length}};
+function keys(){var r=[];for(var i=0;i<base.length;i++){var k=base.key(i);if(k&&k.indexOf(P)===0)r.push(k.slice(P.length))}return r}
+var api={getItem:function(k){return base.getItem(P+k)},setItem:function(k,v){base.setItem(P+k,''+v)},removeItem:function(k){base.removeItem(P+k)},clear:function(){keys().forEach(function(k){base.removeItem(P+k)})},key:function(i){var k=keys()[i];return k===undefined?null:k}};
+var box=new Proxy(api,{get:function(t,k){if(k==='length')return keys().length;if(k in t)return t[k];if(typeof k!=='string')return undefined;var v=base.getItem(P+k);return v===null?undefined:v},
+ set:function(t,k,v){base.setItem(P+String(k),''+v);return true},deleteProperty:function(t,k){base.removeItem(P+String(k));return true},has:function(t,k){return k in t||base.getItem(P+String(k))!==null},
+ ownKeys:function(){return keys()},getOwnPropertyDescriptor:function(t,k){var v=base.getItem(P+String(k));return v===null?undefined:{value:v,writable:true,enumerable:true,configurable:true}}});
+try{Object.defineProperty(window,'localStorage',{value:box,configurable:true})}catch(e){}
+/* the language chosen on the site is the one the game sees as the browser's */
+try{/* none chosen: Turkish where the clock is Turkey's, English elsewhere */var l=S&&S.getItem('pulse-site:lang')||(function(){try{return/^(Europe|Asia)\/Istanbul$|^Turkey$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'tr':'en'}catch(e){return'en'}})();{l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
+/* the browser is asked not to throw the saves away when the disk is short */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}
+/* the way back to every game, for those who came by the game's own link: shown on the start screen and while the game is paused, in a corner where the game has no button of its own */
+if(window.top===window&&id!=='mega'){var tr=l==='tr-TR',B,seen=false,till=0,Q='#veil,#menu,#title,#intro,#ttl,#home,#hm,#st,#cur,[id*=pause i],[class*=pause i],[id*=menu i]',root=(document.currentScript.getAttribute('data-root')||'../');
+var big=function(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width*r.height>innerWidth*innerHeight*.45&&s.visibility!=='hidden'&&+s.opacity>.3&&s.display!=='none'&&s.pointerEvents!=='none'};
+var free=function(x,y,w,h){for(var i=0;i<15;i++){var e=[].filter.call(document.elementsFromPoint(x+w*(i%5)/4,y+h*(i/5|0)/2),function(q){return q!==B&&!B.contains(q)})[0];for(;e&&e!==document.body;e=e.parentElement)if(e.offsetWidth*e.offsetHeight<innerWidth*innerHeight*.45&&(/^(BUTTON|A|INPUT|SELECT|LABEL)$/.test(e.tagName)||e.onclick||e.getAttribute('role')==='button'))return false}return true};
+var look=function(){if(window.PulseApp&&PulseApp.alone){B.style.display='none';return}var on=Date.now()<till||!seen;if(!on)on=[].some.call(document.querySelectorAll(Q),big);if(!on){B.style.display='none';return}if(B.style.display==='none')B.t0=Date.now();if(B.style.display==='none'||!B.at||Date.now()-B.t0<2200&&!free(B.offsetLeft,B.offsetTop,B.offsetWidth,B.offsetHeight)){B.style.display='flex';var w=B.offsetWidth,h=B.offsetHeight,P=[[innerWidth-w-10,innerHeight-h-10],[(innerWidth-w)/2,innerHeight-h-10],[10,innerHeight-h-10],[innerWidth-w-10,10],[10,10],[innerWidth-w-10,innerHeight*.62],[10,innerHeight*.62]],k=0;while(k<P.length-1&&!free(P[k][0],P[k][1],w,h))k++;B.at=1;B.style.left=P[k][0]+'px';B.style.top=P[k][1]+'px'}};
+var go=function(e){e.preventDefault();e.stopPropagation();var run=false;try{run=typeof Online!=='undefined'&&!!Online.on}catch(x){}if(run&&!confirm(tr?'Online oyun sürüyor. Masadan kalkılsın mı?':'The online game is still running. Leave the table?'))return;location.href=root+'games/'};
+var full=function(){return document.fullscreenElement||document.webkitFullscreenElement};
+var add=function(){var btn='all:initial;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;padding:0 13px;border-radius:20px;background:rgba(12,14,22,.72);color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.22);cursor:pointer;box-sizing:border-box',D=document.documentElement,ask=D.requestFullscreen||D.webkitRequestFullscreen,A=document.createElement('a'),F=document.createElement('button');
+B=document.createElement('div');B.id='pulse-bar';B.setAttribute('style','all:initial;position:fixed;z-index:2147483000;display:none;gap:8px');A.href=root+'games/';A.setAttribute('style',btn);A.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'+(innerWidth<600?'':tr?'Tüm oyunlar':'All games');A.setAttribute('aria-label',tr?'Tüm oyunlar':'All games');A.addEventListener('click',go);B.appendChild(A);
+/* the whole screen for the game: every game on the site has the button, where the browser knows how */
+if(ask&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){F.type='button';F.setAttribute('style',btn+';padding:0');var draw=function(){var on=!!full();F.setAttribute('aria-label',on?(tr?'Tam ekrandan çık':'Leave full screen'):(tr?'Tam ekran':'Full screen'));F.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')+'"/></svg>';if(B)B.at=0};draw();
+F.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var r=full()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):ask.call(D,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})});document.addEventListener('fullscreenchange',draw);document.addEventListener('webkitfullscreenchange',draw);B.appendChild(F)}
+/* the game as an app of its own (app.js) */
+if(window.PulseApp){var I=document.createElement('button');I.type='button';I.setAttribute('style',btn+';padding:0');I.setAttribute('aria-label',tr?'İndir':'Install');PulseApp.draw=function(){I.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="'+(PulseApp.have?'#7fd0a0':'currentColor')+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(PulseApp.have?'M5 12.5l4.5 4.5L19 7.500M4 21h16':'M12 3.500v12M7 11l5 5 5-5M4 20.500h16')+'"/></svg>'};PulseApp.draw();I.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();PulseApp.open()});B.appendChild(I)}
+['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend'].forEach(function(n){B.addEventListener(n,function(e){e.stopPropagation()})});document.body.appendChild(B);look();setInterval(look,500)};
+addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
+})();
+</script><script src="../_site/app.js" data-id="maya" data-at="./" data-mb="5.1" data-icon="../_site/icon.png" data-name="[&quot;What If It Rises&quot;, &quot;What If It Rises&quot;]"></script><link rel="icon" href="../_site/icon.png">
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>What If It Rises</title>
+<meta name="description" content="What If It Rises: a pinch of sourdough falls under the kitchen cupboard and starts to swallow. Poppy seeds first, then walnuts, teapots, chairs. Keep warm, mind the cat, outgrow the room. Under construction: the first place, the kitchen, can be played.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+:root{--f:"Rockwell","Roboto Slab","Bookman Old Style",Georgia,"Noto Serif",serif;--c:#f1e4c8;--i:#3a1f14;--r:#b5392a;--t:#235b58;--o:#dd8a2a;--sack:repeating-linear-gradient(0deg,#0000 0 2px,#7a521e14 2px 3px),repeating-linear-gradient(90deg,#0000 0 2px,#7a521e12 2px 3px),linear-gradient(#f5ead0,#ead9b4)}
+html,body{height:100%;overflow:hidden;background:#3a2318;color:var(--i);font:600 16px/1.35 var(--f);touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+/* a tag cut from a flour sack: woven cloth, two red stripes, a stitched hem */
+.sk{background:var(--sack);border-radius:5px;box-shadow:0 2px 0 #b89a63,0 7px 18px #1a0c0680}
+#hud{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:min(236px,56vw);padding:8px 13px 10px 20px;pointer-events:none}
+#hud::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:7px;background:linear-gradient(90deg,var(--r) 0 3px,#0000 3px 5px,var(--r) 5px 7px);opacity:.85}
+#sz{font-size:31px;font-weight:800;line-height:1;letter-spacing:-.5px;color:var(--r)}#sz small{font-size:16px;margin-left:3px}
+#nx{font-size:13.5px;margin-top:5px;min-height:18px}
+.bar{height:9px;margin-top:4px;border-radius:5px;background:#3a1f1426;overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--t)}
+#bl{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:13px}#bl .bar{flex:1;margin:0;height:12px;border-radius:7px}#bl .bar i{background:repeating-linear-gradient(115deg,#d7b06a 0 6px,#c89b50 6px 12px)}#bl span{min-width:74px}
+#hud.w #bl .bar i{background:repeating-linear-gradient(115deg,#f0a63a 0 6px,#dd7f22 6px 12px);animation:go .5s linear infinite}#hud.w #bl span{color:#b8560c}#hud.k #bl span{color:#2d6c93}@keyframes go{to{background-position:13.200px 0}}
+#tr{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px}#tr button{width:48px;height:48px;display:grid;place-items:center}
+#st{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:800;background:var(--sack);box-shadow:0 3px 0 #b89a63,0 8px 20px #1a0c0680,inset 0 0 0 4px #fff3,inset 0 0 0 7px var(--r)}#st svg{display:block;margin:0 auto 1px}#st.off{opacity:.5}
+#jo{position:fixed;width:118px;height:118px;margin:-59px;border-radius:50%;border:3px solid #f5ead0aa;background:#3a1f1433;pointer-events:none}#jo i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:var(--sack);box-shadow:0 2px 0 #b89a63,0 4px 10px #0006}
+#say{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 18px;max-width:min(430px,calc(100vw - 250px));text-align:center;pointer-events:none;transition:opacity .3s;font-size:15px}#say b{color:var(--r)}
+@media(orientation:portrait){#say{bottom:calc(136px + env(safe-area-inset-bottom));max-width:88vw}}
+/* first page */
+#title{position:fixed;inset:0;pointer-events:none}#title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#menu{position:absolute;pointer-events:auto;left:calc(28px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:min(330px,calc(100vw - 32px));padding:14px 16px 16px}
+#menu::after,.pn::after{content:"";position:absolute;inset:5px;border:1.5px dashed #8a5a2a66;border-radius:3px;pointer-events:none}
+#menu>*{position:relative;z-index:1}#menu p{font-size:14px;line-height:1.35;margin-bottom:8px}
+.wip{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.4px;color:#fff3d8;background:repeating-linear-gradient(115deg,#b5392a 0 12px,#9c2e22 12px 24px);padding:4px 10px;border-radius:3px;margin-bottom:8px}
+.b{display:block;min-height:48px;padding:11px 16px;text-align:center;font-weight:800;border-radius:5px;background:#3a1f1418;box-shadow:inset 0 0 0 1.5px #3a1f1438}.b.y{background:linear-gradient(#c8452f,#a5301f);color:#fff3d8;box-shadow:inset 0 2px #e67a5a,0 3px 0 #6f1d12;font-size:19px}.b:active{transform:translateY(2px)}.b small{display:block;font-weight:600;font-size:13px;opacity:.85}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+.plv{max-width:none!important;margin:9px 0 0!important}.plv button{background:#3a1f1414!important;color:var(--i)}.plv button.on{background:#235b58!important;border-color:#235b58!important;color:#fff3d8}
+@media(max-height:470px){#menu{bottom:calc(8px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left));padding:10px 14px 12px;width:300px}#menu p{display:none}.b{min-height:44px;padding:9px 12px}}
+@media(orientation:portrait){#menu{left:50%;transform:translateX(-50%)}}
+/* pages */
+#pg{position:fixed;inset:0;display:grid;place-items:center;background:#2a150c8c;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));z-index:30}
+.pn{position:relative;width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;padding:20px 20px 18px}.pn>*{position:relative;z-index:1}.pn h2{font-size:25px;line-height:1.1;color:var(--r);margin-bottom:8px}.pn p{margin-bottom:10px}.pn .in{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;flex:0 1 auto;min-height:0}
+.ls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 14px}.ls div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #3a1f1422;font-size:14.5px}.ls .n{opacity:.42}.ls b{color:var(--t)}
+.fc{display:flex;gap:8px;margin:4px 0 12px}.fc div{flex:1;text-align:center;font-size:13px}.fc b{display:block;font-size:24px;line-height:1.15;color:var(--t)}
+#no{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--c)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="sk" hidden><div id="sz"></div><div id="nx"></div><div class="bar"><i id="nb"></i></div><div id="bl"><span id="bt"></span><div class="bar"><i id="bb"></i></div></div></div>
+<div id="tr" hidden><button id="bp" class="sk"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><rect x="4" y="3" width="5" height="16" rx="1.500"/><rect x="13" y="3" width="5" height="16" rx="1.500"/></svg></button></div>
+<div id="jo" hidden><i></i></div>
+<button id="st" hidden></button>
+<div id="say" class="sk" style="opacity:0"></div>
+<div id="title"><h1>What If It Rises</h1><div id="menu" class="sk"></div></div>
+<div id="pg" hidden></div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="gl.js"></script>
+<script src="mesh.js"></script>
+<script src="house.js"></script>
+<script src="game.js"></script>
+<script src="audio.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
