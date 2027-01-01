@@ -1,6 +1,6 @@
 /* Load Bearing: dust, chips, sparks, flames and smoke, and which sound belongs to what. */
 'use strict';
-const CUBN=1100,PUFN=620;
+const CUBN=1900,PUFN=700;
 class Fx{
   constructor(w,snd){this.w=w;this.snd=snd||NOFX;this.c=new Float32Array(CUBN*16);this.ci=0;this.p=new Float32Array(PUFN*18);this.pi=0;this.shake=0;this.flash=[];this.lines=[];this.amount=1;this.lastS={};this.eye=[0,0,0];this.time=0}
   say(n,x,y,z,v=1,p=1,gap=.05){const t=this.time;if(t-(this.lastS[n]||-9)<gap)return;this.lastS[n]=t;this.snd.at(n,x,y,z,v,p)}
@@ -24,12 +24,12 @@ class Fx{
   giveWay(x,y,z,N){this.say('giveway',x,y,z,1,rr(.8,1),.3);this.shake=Math.min(1.5,this.shake+.5);this.dust(x,y,z,9,8)}
   groan(x,y,z,k){this.say('groan',x,y,z,k,rr(.7,1.1),1.4);for(let i=0;i<4;i++)this.chip(x+rr(-20,20),y+rr(4,20),z+rr(-20,20),MAT.plaster,2)}
   thud(x,y,z,E,b,m){const k=clamp(Math.log10(E/900)*.28,.05,1),d=this.far(x,y,z);if(d>420)return;const t=b&&b.flags&F_METAL&&b.n<9000?'clang':b&&b.flags&F_BURN?'knock':'thud';this.say(t,x,y,z,k,rr(.8,1.2)*clamp(1.5-Math.log10((b?b.n:100)+10)*.18,.45,1.4),.05);if(E>3e4)this.dust(x,y,z,clamp(Math.cbrt(E)*.05,1,7),2,m);if(t==='clang'&&E>8e3)this.sparks(x,y,z,4)}
-  tick(dt){this.time+=dt;const c=this.c,w=this.w,v=w.v,W=w.W,H=w.H,D=w.D,WD=w.WD;for(let o=0;o<c.length;o+=16){if(c[o+12]<=0)continue;c[o+12]-=dt;if(c[o+15]>.5)continue;c[o+4]-=GRAV*dt;const dr=c[o+13]===MAT.paper?.9:.995;c[o+3]*=dr;c[o+5]*=dr;if(dr<.95)c[o+4]*=.92;let nx=c[o]+c[o+3]*dt,ny=c[o+1]+c[o+4]*dt,nz=c[o+2]+c[o+5]*dt;const ix=Math.floor(nx),iy=Math.floor(ny-c[o+11]*.4),iz=Math.floor(nz);if(iy<0){c[o+12]=0;continue}
+  tick(dt){this.time+=dt;this.beat=(this.beat||0)+1;const c=this.c,w=this.w,v=w.v,W=w.W,H=w.H,D=w.D,WD=w.WD;for(let o=0;o<c.length;o+=16){if(c[o+12]<=0)continue;if(c[o+15]>.5){/* crumbs lie about for a good while */c[o+12]-=dt*.07;if((o>>4)%30===this.beat%30&&!v[Math.floor(c[o])+Math.floor(c[o+2])*W+Math.max(0,Math.floor(c[o+1]-c[o+11]*.5-.4))*WD])c[o+15]=0;continue}c[o+12]-=dt;c[o+4]-=GRAV*dt;const dr=c[o+13]===MAT.paper?.9:.995;c[o+3]*=dr;c[o+5]*=dr;if(dr<.95)c[o+4]*=.92;let nx=c[o]+c[o+3]*dt,ny=c[o+1]+c[o+4]*dt,nz=c[o+2]+c[o+5]*dt;const ix=Math.floor(nx),iy=Math.floor(ny-c[o+11]*.4),iz=Math.floor(nz);if(iy<0){c[o+12]=0;continue}
         if(ix>=0&&iz>=0&&ix<W&&iz<D&&iy<H&&v[ix+iz*W+iy*WD]){const oy=Math.floor(c[o+1]-c[o+11]*.4),f=oy!==iy;if(f){c[o+4]*=-.3;c[o+3]*=.6;c[o+5]*=.6;ny=c[o+1];c[o+9]*=.5;c[o+10]*=.5;if(Math.abs(c[o+4])<4){c[o+15]=1;c[o+6]=c[o+8]=0;c[o+1]=iy+1+c[o+11]*.5;continue}}else{c[o+3]*=-.35;c[o+5]*=-.35;nx=c[o];nz=c[o+2]}}
         c[o]=nx;c[o+1]=ny;c[o+2]=nz;c[o+6]+=c[o+9]*dt;c[o+7]+=c[o+10]*dt}
     const p=this.p;for(let o=0;o<p.length;o+=18){if(p[o+8]<=0)continue;p[o+8]-=dt;const d=Math.exp(-p[o+16]*dt);p[o+3]*=d;p[o+4]=p[o+4]*d+p[o+17]*dt;p[o+5]*=d;p[o]+=p[o+3]*dt;p[o+1]+=p[o+4]*dt;p[o+2]+=p[o+5]*dt;p[o+6]=Math.max(.05,p[o+6]+p[o+7]*dt)}
     for(const l of[this.flash,this.lines])for(let i=l.length-1;i>=0;i--)if((l[i].t-=dt)<=0)l.splice(i,1);this.shake=Math.max(0,this.shake-dt*2.4*(1+this.shake))}
-  draw(g){const c=this.c;for(let o=0;o<c.length;o+=16){if(c[o+12]<=0)continue;const m=c[o+13],q=ML[m].c[c[o+14]<.3?1:c[o+14]<.75?0:2],s=c[o+11]*Math.min(1,c[o+12]*2);g.cube(c[o],c[o+1],c[o+2],s,q[0]/255,q[1]/255,q[2]/255,GLOW[m]/255,c[o+6],c[o+7],c[o+8])}
+  draw(g){const c=this.c;for(let o=0;o<c.length;o+=16){if(c[o+12]<=0)continue;const m=c[o+13],q=ML[m].c[c[o+14]<.3?1:c[o+14]<.75?0:2],s=c[o+11]*Math.min(1,c[o+12]*(c[o+15]>.5?8:2));g.cube(c[o],c[o+1],c[o+2],s,q[0]/255,q[1]/255,q[2]/255,GLOW[m]/255,c[o+6],c[o+7],c[o+8])}
     const e=this.eye,p=this.p,L=ORD;L.length=0;for(let o=0;o<p.length;o+=18)if(p[o+8]>0){p[o+15]=p[o+15];L.push(o)}const d=o=>(p[o]-e[0])**2+(p[o+1]-e[1])**2+(p[o+2]-e[2])**2;L.sort((a,b)=>d(b)-d(a));for(const o of L){const k=p[o+14],q=p[o+8]/p[o+9],a=p[o+13]*(k===0?Math.min(1,q*1.6)*Math.min(1,(1-q)*9+.25):Math.min(1,q*2));if(k===2)g.puff(p[o],p[o+1],p[o+2],p[o+6],p[o+10],p[o+11],p[o+12],a,2,p[o+3]*.03,p[o+4]*.03,p[o+5]*.03);else g.puff(p[o],p[o+1],p[o+2],p[o+6],p[o+10],p[o+11],p[o+12],a,k,p[o+15]*6.3+this.time*(p[o+15]-.5)*.5,p[o+15],0)}
     for(const l of this.lines){const q=l.t/l.l;g.puff(l.a[0],l.a[1],l.a[2],l.w*(l.keep?1:q),l.c[0],l.c[1],l.c[2],q,2,l.b[0]-l.a[0],l.b[1]-l.a[1],l.b[2]-l.a[2])}}
   lights(){return this.flash.map(f=>({x:f.x,y:f.y,z:f.z,r:f.r,c:f.c.map(v=>v*f.t/f.l)}))}

@@ -1,7 +1,7 @@
 'use strict';
 /* Shapes made in code. A Sculpt holds the corners of one body; every shape takes the colour, surface and bone that are set at that moment. bake() darkens what lies in folds and corners. */
 const hex=c=>typeof c==='number'?[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]:c,shadeC=(c,k)=>{c=hex(c);return c.map(v=>clamp(v*k,0,1))},mixC=(a,b,k)=>{a=hex(a);b=hex(b);return a.map((v,i)=>mix(v,b[i],k))};
-class Sculpt{constructor(q=1){this.q=q;this.P=[];this.N=[];this.C=[];this.M=[];this.B=[];this.I=[];this.m=[1,0,0,0,0,1,0,0,0,0,1,0];this.st=[];this.c=[.7,.7,.7];this.l=0;this.g=.1;this.e=0;this.t=0;this.a=0;this.b=0;this.w=0;this.sw=0;this.R=rng(9)}
+class Sculpt{constructor(q=1){this.q=q;this.P=[];this.N=[];this.C=[];this.M=[];this.B=[];this.I=[];this.m=[1,0,0,0,0,1,0,0,0,0,1,0];this.st=[];this.c=[.7,.7,.7];this.l=0;this.g=.1;this.e=0;this.t=0;this.a=0;this.b=0;this.w=0;this.sw=0;this.blk=0;this.R=rng(9)}
   n(k,min=3){return Math.max(min,Math.round(k*this.q))}
   /** colour, surface, gloss, own light */
   ink(c,l='plain',g=.1,e=0){this.c=hex(c);this.l=LY[l]??0;this.g=g;this.e=e;return this}
@@ -31,7 +31,7 @@ class Sculpt{constructor(q=1){this.q=q;this.P=[];this.N=[];this.C=[];this.M=[];t
     for(const[a,b,c]of T){const A=g[a],B=g[b],C=g[c];if((A[0]===B[0]&&A[1]===B[1]&&A[2]===B[2])||(C[0]===B[0]&&C[1]===B[1]&&C[2]===B[2])||(A[0]===C[0]&&A[1]===C[1]&&A[2]===C[2]))continue;this.tri(b0+a,b0+b,b0+c)}
     if(o.two){const b1=this.P.length/3;g.forEach((v,i)=>{const x=N[i*3],y=N[i*3+1],z=N[i*3+2],l=Math.hypot(x,y,z)||1;this.vert(v[0],v[1],v[2],-x/l,-y/l,-z/l,v[3])});for(const[a,b,c]of T)this.tri(b1+a,b1+c,b1+b)}return this}
   /** A skin drawn over rings: [x,y,z, side radius, front radius, {c,a,b,w,...}]. sq 1 round .. 3 boxy; the ends are closed. */
-  loft(r,o={}){const nu=this.n(o.n||10,o.min||4),sq=o.sq||1,L=r.length,T=r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(L-1,i+1)],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)||1;return d.map(v=>v/l)});
+  loft(r,o={}){if(this.blk)o={...o,n:4,min:4,rot:PI/4,sq:99,flat:1,soft:0};const nu=this.blk?4:this.n(o.n||10,o.min||4),sq=o.sq||1,L=r.length,T=r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(L-1,i+1)],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)||1;return d.map(v=>v/l)});
     // side and front of each ring, carried along without a twist
     let s=o.side||(Math.abs(T[0][0])>.9?[0,0,1]:[1,0,0]);const fr=T.map(t=>{const k=s[0]*t[0]+s[1]*t[1]+s[2]*t[2];s=[s[0]-t[0]*k,s[1]-t[1]*k,s[2]-t[2]*k];const l=Math.hypot(...s)||1;s=s.map(v=>v/l);return[s,[s[1]*t[2]-s[2]*t[1],s[2]*t[0]-s[0]*t[2],s[0]*t[1]-s[1]*t[0]]]});
     const pw=v=>Math.sign(v)*Math.pow(Math.abs(v),1/sq),rot=o.rot||0,R=[...r];if(o.cap!==0){R.unshift([...r[0]]);R[0][3]=R[0][4]=0;R.push([...r[L-1]]);R[R.length-1][3]=R[R.length-1][4]=0}const ix=i=>o.cap!==0?clamp(i-1,0,L-1):i;
@@ -39,7 +39,7 @@ class Sculpt{constructor(q=1){this.q=q;this.P=[];this.N=[];this.C=[];this.M=[];t
       this.sheet(nu,L-1,(i,j)=>ring(r[j],j,i),{wrap:1,flat:o.flat});for(const e of[0,L-1]){const c=r[e];if(c[3]<.004&&c[4]<.004)continue;const t=T[e],k=e?1:-1,b=this.P.length/3,q=c[5];this.vert(c[0],c[1],c[2],t[0]*k,t[1]*k,t[2]*k,q);for(let i=0;i<nu;i++){const p=ring(c,e,i);this.vert(p[0],p[1],p[2],t[0]*k,t[1]*k,t[2]*k,q)}for(let i=0;i<nu;i++){const a=b+1+i,d=b+1+(i+1)%nu;e?this.tri(b,a,d):this.tri(b,d,a)}}return this}
     const self=this;function ring(c,j,i){const a=i/nu*TAU+rot,[S,F]=fr[j],u=pw(Math.cos(a))*c[3],v=-pw(Math.sin(a))*(c[4]??c[3]);return[c[0]+S[0]*u+F[0]*v,c[1]+S[1]*u+F[1]*v,c[2]+S[2]*u+F[2]*v,c[5]]}
     return this.sheet(nu,R.length-1,(i,j)=>ring(R[j],ix(j),i),{wrap:1,flat:o.flat})}
-  ball(x,y=x,z=x,o={}){const nu=this.n(o.n||10,5),nv=this.n(o.m||7,3),a0=o.from??0,a1=o.to??1;return this.sheet(nu,nv,(i,j)=>{const a=-i/nu*TAU,b=PI*(1-mix(a0,a1,j/nv)),s=Math.sin(b);let k=1;if(o.bump)k+=o.bump*Math.sin(i%nu*5.3+j*7.1);return[Math.cos(a)*s*x*k,Math.cos(b)*y*k,Math.sin(a)*s*z*k,o.o]},{wrap:1,flat:o.flat,two:o.two})}
+  ball(x,y=x,z=x,o={}){if(this.blk){const u=-Math.cos(PI*(o.from??0))*y,v=-Math.cos(PI*(o.to??1))*y,k=.94;return this.in(()=>{this.at(0,(u+v)/2,0);this.box(x*2*k,(v-u)*(o.from||o.to?1:k),z*2*k,Math.min(x,y,z)>.05?.008:0)})}const nu=this.n(o.n||10,5),nv=this.n(o.m||7,3),a0=o.from??0,a1=o.to??1;return this.sheet(nu,nv,(i,j)=>{const a=-i/nu*TAU,b=PI*(1-mix(a0,a1,j/nv)),s=Math.sin(b);let k=1;if(o.bump)k+=o.bump*Math.sin(i%nu*5.3+j*7.1);return[Math.cos(a)*s*x*k,Math.cos(b)*y*k,Math.sin(a)*s*z*k,o.o]},{wrap:1,flat:o.flat,two:o.two})}
   /** A box about its middle with its edges cut by e; tx,tz narrow its top. */
   box(w,h,d,e=.0,tx=1,tz=tx){const x=w/2,y=h/2,z=d/2;if(this.q<.62)e=0;const F=(a,b,c,d)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,q=[a,b,c,d].filter(Boolean).map(p=>this.vert(p[0],p[1],p[2],n[0]/l,n[1]/l,n[2]/l));this.tri(q[0],q[1],q[2]);if(q[3]!=null)this.tri(q[0],q[2],q[3])};
     const p=(sx,sy,sz,k)=>{const X=sy>0?x*tx:x,Z=sy>0?z*tz:z;return[sx*(X-(k===0?0:e)),sy*(y-(k===1?0:e)),sz*(Z-(k===2?0:e))]},S=[-1,1];

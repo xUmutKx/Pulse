@@ -127,7 +127,7 @@ lava lamp #ff7a24 #d84c10 #ffb648 9 2.5 YLP
 boom hazard #c8281e #2a2624 #e8c43c 1 .8 X
 gas hazard2 #d8dcd8 #b0302a #eef0ee 5 .6 MX
 fuel hazard #b5502a #33231a #d98a3a 2 .7 BX
-server server #22262b #15181b #3ce08a 5 2 M
+server server #22262b #15181b #3ce08a 2 2
 target target #e8b23a #b0251e #fff0c0 6 3 MP
 safe safe #4a5a52 #37453e #6f8478 9 5 MP
 alarmbox lamp #ff3020 #c01810 #ff7060 5 1 Y
@@ -151,6 +151,7 @@ circuit circuit #1f5a3c #143f2a #c8a84a 2 1
 dye lamp #ff4f9a #e83a84 #ff8cc0 3 1.9 
 dyehard lamp #ff4f9a #e83a84 #ff8cc0 4 2.4 
 mesh mesh #8a9196 #5a6166 #a8afb4 5 1.2 M
+frost land #b9dcec #9cc8de #daf0f8 1 .9
 `;
 for(const l of DEFS.trim().split('\n')){const[n,p,a,b,c,h,d,f='']=l.trim().split(/\s+/),i=ML.length;MAT[n]=i;ML.push({n,p,c:[hex(a),hex(b),hex(c)]});HARD[i]=+h;DENS[i]=+d;
   let q=0;if(f.includes('G'))q|=F_GLASS;if(f.includes('B'))q|=F_BURN;if(f.includes('L'))q|=F_LAND;if(f.includes('M'))q|=F_METAL;if(f.includes('X'))q|=F_BOOM;if(f.includes('Y'))q|=F_LAMP;if(f.includes('P'))q|=F_PROOF;if(f.includes('S'))q|=F_SOFT;FLAG[i]=q;

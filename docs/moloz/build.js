@@ -52,17 +52,17 @@ const FUR={
  core:[[4,7,4],[[0,0,0,4,7,4,'badconc'],[0,3,0,4,4,4,'target']],[]],
  ledger:[[5,2,6],[[0,0,0,5,2,6,'books'],[0,2,0,5,2,6,'target']],[]],
  caseT:[[8,5,3],[[0,0,0,8,4,3,'target'],[3,4,1,5,5,2,'steel']],[]],
- drum:[[6,9,6],[[1,0,0,5,9,6,'target'],[0,0,1,6,9,5,'target']],[]]};
+ drum:[[6,9,6],[[1,0,0,5,9,6,'sheetyel'],[0,0,1,6,9,5,'sheetyel'],[1,3,0,5,5,6,'plasblack'],[0,3,1,6,5,5,'plasblack']],[]]};
 /** A grid {v,sx,sy,sz,n} of a piece of furniture; stuff: what '1' and '2' are. rot 0..3 quarter turns. */
 function model(name,stuff=[],rot=0){const[[w,h,d],b,def]=typeof name==='string'?FUR[name]:name,s=rot&1?[d,h,w]:[w,h,d],v=new Uint8Array(s[0]*s[1]*s[2]);for(const q of b)stamp(q,w,d,rot,(x,y,z,m)=>{if(x>=0&&y>=0&&z>=0&&x<s[0]&&y<s[1]&&z<s[2])v[x+z*s[0]+y*s[0]*s[2]]=m},stuff,def);let n=0;for(const m of v)if(m)n++;return{v,sx:s[0],sy:s[1],sz:s[2],n,x:0,y:0,z:0}}
 function stamp([x0,y0,z0,x1,y1,z1,m],w,d,rot,put,stuff,def){if(y1===y0)y1++;if(z1===z0)z1++;const M=m==='0'?0:m==='1'?MAT[stuff[0]||def[0]]:m==='2'?MAT[stuff[1]||def[1]||def[0]]:MAT[m];for(let y=y0;y<y1;y++)for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){const[a,b]=rot===0?[x,z]:rot===1?[z,w-1-x]:rot===2?[w-1-x,d-1-z]:[d-1-z,x];put(a,y,b,M)}}
 class Build{
   constructor(W,H,D,seed=1){this.w=new World(W,H,D);this.W=W;this.H=H;this.D=D;this.r=RNG(seed);this.things=[];this.cars=[];this.spots={};this.w.rim=GL;this.marks=[];this.bots=[];this.signs=[]}
   box(x,y,z,X,Y,Z,m){const{W,H,D}=this,w=this.w,M=m===0?0:typeof m==='string'?MAT[m]:m;if(M===undefined)throw Error('no stuff '+m);x=Math.max(0,x|0);y=Math.max(0,y|0);z=Math.max(0,z|0);X=Math.min(W,X|0);Y=Math.min(H,Y|0);Z=Math.min(D,Z|0);if(X<=x)return this;for(let b=y;b<Y;b++)for(let c=z;c<Z;c++){const r=c*W+b*w.WD;w.v.fill(M,r+x,r+X)}return this}
-  set(x,y,z,m){x|=0;y|=0;z|=0;if(x<0||y<0||z<0||x>=this.W||y>=this.H||z>=this.D)return;this.w.v[this.w.i(x,y,z)]=typeof m==='string'?MAT[m]:m}
+  set(x,y,z,m){x|=0;y|=0;z|=0;if(x<0||y<0||z<0||x>=this.W||y>=this.H||z>=this.D)return this;this.w.v[this.w.i(x,y,z)]=typeof m==='string'?MAT[m]:m;return this}
   get(x,y,z){return this.w.get(x|0,y|0,z|0)}
   /** Only where nothing is yet. */
-  soft(x,y,z,m){if(!this.get(x,y,z))this.set(x,y,z,m)}
+  soft(x,y,z,m){if(!this.get(x,y,z))this.set(x,y,z,m);return this}
   ground(m='grass',under='dirt',h=GL){this.box(0,0,0,this.W,2,this.D,'bedrock').box(0,2,0,this.W,h-1,this.D,under).box(0,h-1,0,this.W,h,this.D,m);return this}
   path(x,z,X,Z,m){return this.box(x,GL-1,z,X,GL,Z,m)}
   /** A street along x or z with pavement and a broken line. */
