@@ -123,7 +123,7 @@ A.step=(now,dt)=>{const s=read(),hit=k=>s.b[k]&&!was[k],off=k=>!s.b[k]&&was[k],f
     if(M.w==='kit'&&K){const l=Math.hypot(x,y)||1,q=l>1?1/l:1;K.stick.x=x*q;K.stick.y=y*q}else four(M.w||'wasd',x,y);
     if(M.r==='kit'&&K){const v=(M.v||620)*dt;K.look.x+=s.rx*Math.abs(s.rx)*v;K.look.y+=s.ry*Math.abs(s.ry)*v*.8}else if(M.r==='drag')look(s.rx*Math.abs(s.rx),s.ry*Math.abs(s.ry)*.85,dt);else if(SETS[M.r])four(M.r,s.rx,s.ry);
     for(const k of B){if(cross&&/^(up|down|left|right)$/.test(k)||k==='view')continue;if(hit(k)){const q=fn(k)||(k==='start'?M.s||'Escape':null);if(q){fire[k]=q;act(q,true)}}else if(off(k)&&fire[k]){act(fire[k],false);fire[k]=null}}}
-  else{if(s.any&&!C.on)show(true);if(!C.on){for(const k of B)was[k]=s.b[k];return}if(s.any&&!C.set)first();
+  else{if(s.any&&!C.on){show(true);/* the first press only brings it out */if(C.set&&!s.lx&&!s.ly){rx0=((s.b.right?1:0)-(s.b.left?1:0))+','+((s.b.right?1:0)-(s.b.left?1:0)?0:(s.b.down?1:0)-(s.b.up?1:0));rep=now+500;A.slow=false}}if(!C.on){for(const k of B)was[k]=s.b[k];return}if(s.any&&!C.set)first();
     const busy=f||sheet,z=Math.max(.62,Math.min(innerWidth,innerHeight)/760),l=Math.hypot(s.lx,s.ly);if(s.any&&K&&K.wake)K.wake();
     let grab=M.g&&K&&K.on&&!busy;if(l){C.set=true;const v=(M.cv||(grab?1500:1050))*z*Math.pow(Math.min(1,l),1.7)/l*dt;move(C.x+s.lx*v,C.y+s.ly*v);at=null;if(grab&&!C.d)down();paint()}
     const dx=(s.b.right?1:0)-(s.b.left?1:0),dy=dx?0:(s.b.down?1:0)-(s.b.up?1:0),dk=dx+','+dy;
