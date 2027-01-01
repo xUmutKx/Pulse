@@ -1,0 +1,5 @@
+/* runs the game's scripts in node with a real WebGL2 (software) context. usage: const R=require('./rig.cjs')(W,H,files) */
+const vm=require('vm'),fs=require('fs'),{PNG}=require('pngjs');const D='/home/claude/pulse/extras/src/arcade/moloz/';
+module.exports=(W,H,files,extra='')=>{const m=require('gl');const gl=(m.default||m)(W,H,{antialias:true,preserveDrawingBuffer:true},{contextType:'webgl2'});const c=vm.createContext({console,performance,Math,setTimeout,GLX:gl,RW:W,RH:H,process});
+ vm.runInContext(files.map(f=>fs.readFileSync(f.includes('/')?f:D+f+'.js','utf8').replace(/^'use strict';/m,'')).join('\n')+'\n'+extra,c,{filename:'all.js'});
+ return{c,gl,run:s=>vm.runInContext(s,c),shot(file){const b=new Uint8Array(W*H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,b);const p=new PNG({width:W,height:H});for(let y=0;y<H;y++)Buffer.from(b.buffer,(H-1-y)*W*4,W*4).copy(p.data,y*W*4);for(let i=3;i<b.length;i+=4)p.data[i]=255;fs.writeFileSync(file,PNG.sync.write(p));}}};

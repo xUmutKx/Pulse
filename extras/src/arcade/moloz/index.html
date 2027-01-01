@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Load Bearing</title>
+<meta name="description" content="Load Bearing: a 3D demolition game where everything breaks and buildings fall once nothing carries them. Under construction.">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#23221f;color:#2a2620;font:600 16px/1.35 sans-serif-condensed,"Roboto Condensed","Arial Narrow",Arial,sans-serif;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;padding:10px 14px;background:#e9dfc4;border:2px solid #3b342a;box-shadow:3px 3px 0 #3b342a55;text-align:center}button:active{transform:translate(2px,2px);box-shadow:none}button:focus-visible,button.on{outline:3px solid #d99a1e}
+#page{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;touch-action:pan-y;padding:calc(14px + env(safe-area-inset-top)) 12px 24px;background:repeating-linear-gradient(90deg,#0000 0 31px,#0002 31px 32px),repeating-linear-gradient(0deg,#0000 0 31px,#0002 31px 32px),#57534bd0}
+.card{position:relative;margin:auto;width:min(620px,100%);background:repeating-linear-gradient(0deg,#0000 0 27px,#7c93a833 27px 28px),linear-gradient(#f6efdc,#eadfc3);padding:26px 20px 18px;box-shadow:0 10px 30px #000a,0 0 0 8px #7b5a37,0 0 0 10px #4e3820}.card.wide{width:min(980px,100%)}
+.tape{position:absolute;left:0;right:0;top:0;height:12px;background:repeating-linear-gradient(135deg,#e8b023 0 14px,#26231e 14px 28px)}
+h1{font-size:38px;line-height:1;text-transform:uppercase;letter-spacing:.5px}h2{font-size:18px;margin:16px 0 8px;text-transform:uppercase;border-bottom:2px solid #3b342a}.uc{display:inline-block;margin:8px 0;padding:3px 10px;border:3px solid #b8321f;color:#b8321f;transform:rotate(-2deg);text-transform:uppercase}
+.row{display:block;width:100%;text-align:left;margin-bottom:9px}.row small,.grid small{display:block;font-weight:400;font-size:14px}.row u{float:right;color:#2c7a3c;text-decoration:none;border:2px solid;padding:0 6px;transform:rotate(-4deg)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}.grid canvas{display:block;margin:0 auto 4px}
+textarea{width:100%;height:120px;font:12px monospace;user-select:text;-webkit-user-select:text}.bar{height:16px;border:2px solid #3b342a;margin-top:10px}.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(135deg,#e8b023 0 10px,#26231e 10px 20px)}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000}#hud button{pointer-events:auto;color:#2a2620;text-shadow:none}
+#x{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#fff;box-shadow:0 0 0 1px #0009}
+#tl{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:150px}#tl s{display:block;height:10px;background:#0008;border:2px solid #fff}#hp{display:block;height:100%;background:#d8402c}#goal{font-size:22px;margin-top:4px}
+#alarm{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);font-size:40px;color:#ff5a3c}#van{position:absolute;left:50%;top:64px;width:0;height:0;border:10px solid #0000;border-bottom:20px solid #ffcf3a;border-top:0}
+#menu{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:46px;padding:0;display:grid;place-items:center}#menu::before{content:"";width:14px;height:16px;border:solid #2a2620;border-width:0 5px}
+#say{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:86vw;background:#26231eda;padding:8px 14px;text-align:center;opacity:0;transition:opacity .4s;border-left:6px solid #e8b023}
+#bar{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:5px;align-items:stretch}#bar button{padding:4px 10px;display:grid;place-items:center}#tool canvas{display:block}#tool span{font-size:12px}#use{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);background:#e8b023}
+#stick{position:absolute;width:112px;height:112px;margin:-56px;border:3px solid #fff8;border-radius:50%}#stick i{position:absolute;left:33px;top:33px;width:40px;height:40px;background:#fffb;border-radius:50%}
+.tb{display:none!important}.touch .tb{display:grid!important;position:absolute;place-items:center;border-radius:50%;padding:0;opacity:.85}#fire{right:22px;bottom:104px;width:84px;height:84px;background:#e8b023}#alt{right:118px;bottom:84px;width:56px;height:56px}#jump{right:20px;bottom:202px;width:60px;height:60px}#duck{right:96px;bottom:200px;width:52px;height:52px}
+.tb svg{width:54%;height:54%;fill:none;stroke:#2a2620;stroke-width:2.6;stroke-linecap:square}@media(max-height:440px){h1{font-size:28px}#use{bottom:84px}#fire{bottom:70px}#alt{bottom:60px}#jump{bottom:164px}#duck{bottom:160px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden><div id="x"></div><div id="tl"><s><i id="hp"></i></s><div id="goal"></div></div><div id="alarm" hidden></div><div id="van" hidden></div><button id="menu" aria-label="Menu"></button><div id="say"></div><div id="stick" hidden><i></i></div>
+<button id="use" hidden></button><div id="bar"><button id="pv"><svg width="16" height="22" viewBox="0 0 16 22"><path d="M12 3L4 11l8 8" fill="none" stroke="#2a2620" stroke-width="3"/></svg></button><button id="tool"><canvas id="ti" width="72" height="34"></canvas><span><i id="tn"></i> <b id="am"></b></span></button><button id="nx"><svg width="16" height="22" viewBox="0 0 16 22"><path d="M4 3l8 8-8 8" fill="none" stroke="#2a2620" stroke-width="3"/></svg></button></div>
+<button class="tb" id="fire"><svg viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M9 9l6 6M15 9l-6 6"/></svg></button><button class="tb" id="alt"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM12 9v6M9 12h6"/></svg></button><button class="tb" id="jump"><svg viewBox="0 0 24 24"><path d="M4 14l8-8 8 8M12 6v14"/></svg></button><button class="tb" id="duck"><svg viewBox="0 0 24 24"><path d="M4 9l8 8 8-8"/></svg></button></div>
+<div id="page" hidden></div>
+<script src="core.js"></script><script src="mats.js"></script><script src="vox.js"></script><script src="mesh.js"></script><script src="phys.js"></script><script src="sim.js"></script><script src="gl.js"></script><script src="view.js"></script><script src="fx.js"></script><script src="build.js"></script><script src="tools.js"></script><script src="cars.js"></script><script src="hero.js"></script><script src="bots.js"></script><script src="maps.js"></script><script src="game.js"></script><script src="app.js"></script>
+</body>
+</html>

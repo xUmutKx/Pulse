@@ -1,0 +1,5 @@
+const R=require('./rig.cjs')(960,540,['core','mats','vox','mesh','phys','sim','gl','view','fx','build','tools','cars','hero','bots','maps','game']);const map=process.argv[2],out=process.argv[3];
+R.run(`const gfx=new Gfx(null,{gl:GLX});gfx.size(RW,RH);const G=new Game(gfx,NOFX,{map:'${map}',mission:JOBS.find(j=>j.id==='${process.argv[4]||''}')||null,tools:TOOLS.map(q=>q.id)});let t0=performance.now();for(const q of G.load());console.log('load',(performance.now()-t0).toFixed(0),'bodies',G.sim.p.list.length);G.tool=TOOL.rocket;
+const C={x:0,y:0,run:false,jump:false,crouch:false,fire:false,fireHit:false,alt:false,altHit:false};const go=(n,c={})=>{let m=0,s=0;for(let i=0;i<n;i++){const a=performance.now();G.tick(1/60,{...C,...c,fireHit:c.fire&&i===0});const d=performance.now()-a;m=Math.max(m,d);s+=d}return 'avg '+(s/n).toFixed(1)+' max '+m.toFixed(0)};
+console.log('idle',go(60),'y',G.hero.y,'awake',G.sim.p.awake);G.frame(.016);console.log(gfx.draws,gfx.tris,GLX.getError());`);R.shot(out+'1.png');
+const ext=process.argv[5];if(ext)R.run(ext);if(ext)R.shot(out+'2.png');

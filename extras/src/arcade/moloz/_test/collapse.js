@@ -1,0 +1,6 @@
+{const w=new World(256,256,256);const box=(x,y,z,X,Y,Z,m)=>{for(let b=y;b<Y;b++)for(let c=z;c<Z;c++)for(let a=x;a<X;a++)w.v[w.i(a,b,c)]=m?MAT[m]:0};
+box(0,0,0,256,8,256,'dirt');w.rim=8;const X=70,Z=70,S=110;for(let f=0;f<7;f++){const y=8+f*28;box(X,y,Z,X+S,y+28,Z+S,'brick');box(X+2,y,Z+2,X+S-2,y+26,Z+S-2,0);for(let k=0;k<5;k++)box(X,y+8,Z+8+k*20,X+2,y+20,Z+18+k*20,'glass');box(X+54,y,Z+2,X+56,y+26,Z+S-2,'plaster')}
+w.count();w.calibrate();w.daylight();const s=new Sim(w);const log=(i,d)=>console.log('t',(i/60).toFixed(2),'ms',d.toFixed(1),'bodies',s.p.list.length,'awake',s.p.awake,'cn',CN,'stress',s.stress.toFixed(2),'biggest',Math.max(0,...s.p.list.map(b=>b.n)),'broke',s.broke);
+// charges along one side and the middle
+let T=0,worst=0;const spots=[];for(let k=0;k<5;k++){spots.push([X+1,16,Z+12+k*22]);spots.push([X+55,16,Z+12+k*22])}for(let k=0;k<4;k++){spots.push([X+12+k*26,16,Z+1]);spots.push([X+12+k*26,16,Z+S-1])}
+for(let i=0;i<720;i++){if(i%12===0&&spots.length){const p=spots.shift();s.blast(p[0],p[1],p[2],1)}const a=performance.now();s.step();runLate(s);w.relight();const d=performance.now()-a;T+=d;worst=Math.max(worst,d);if(d>25||i%60===0)log(i,d)}console.log('avg',(T/720).toFixed(1),'worst',worst.toFixed(0))}
