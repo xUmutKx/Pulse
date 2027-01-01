@@ -23,12 +23,12 @@ h . HARE > ME . .
 . . . . . . .`,id:'home'};let homeS=null;
 function home(){const s=(homeS=homeS||R.read(HOME)),L=R.laws(s),land=W>H,w=cv.width,h=cv.height,word=t('MISPRINT','DİZGİ HATASI');
   if(land){const q=w*.64;View.title(c,w,h,[w*.03,h*.15,q-w*.03,h*.34],word,t(2,6));View.sheet(c,View.place(s,[w*.03,h*.5,q-w*.03,h*.46]),{S:s,L,tint:0})}
-  else{View.title(c,w,h,[w*.05,h*.1,w*.9,h*.24],W<700&&!isTr()?'MIS PRINT':word,t(2,6));const top=h*.36;View.sheet(c,View.place(s,[w*.05,top,w*.9,Math.max(80,h-top-330*D)]),{S:s,L,tint:0})}}
+  else{View.title(c,w,h,[w*.05,h*.1,w*.9,h*.24],W<700&&!isTr()?'MIS PRINT':word,t(2,6));const top=h*.36;View.sheet(c,View.place(s,[w*.05,top,w*.9,Math.max(80,h-top-382*D)]),{S:s,L,tint:0})}}
 function fit(){D=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;cv.width=Math.round(W*D);cv.height=Math.round(H*D);const q=getComputedStyle($('#safe')),s=['Top','Right','Bottom','Left'].map(k=>parseFloat(q['padding'+k])||0),land=W>H*1.05,pad=K.pad===1||K.pad===0&&touch,small=H<430,T=$('#tools').style,P=$('#pad').style;
   $('#page').classList.toggle('land',land);$('#pad').hidden=!pad||page!=='play';const pw=small?150:164,n=$('#bWait').hidden?3:4,sh=small?50:70;
   for(const k of['left','right','top','bottom','width'])T[k]=P[k]='';T.gridTemplateColumns='';
   if(land){const col=Math.max(176,Math.min(290,W*.2)),pl=pad?pw+22:0,left=s[3]+8+pl,right=W-s[1]-col-14,top=s[0]+sh,tw=Math.ceil(n/2),th=tw*58;box=[left,top,right-left-8,H-top-s[2]-8,150];T.right=s[1]+12+'px';T.bottom=s[2]+14+'px';T.width=col+'px';T.gridTemplateColumns='1fr 1fr';P.left=s[3]+12+'px';P.bottom=s[2]+16+'px';pbox=[right+2,top+4,col-2,H-top-s[2]-th-30]}
-  else{const top=s[0]+84,tb=62,pb=pad?pw+14:0,hh=H-top-s[2]-tb-pb-8,lines=G?G.L.lines.length:3,st=Math.min(150,Math.max(74,hh*.27));box=[6,top,W-12,hh-st-10,150];const g=G&&View.place(G.S,box),used=g?g.y+g.cell*(G.S.h+1.240)+14:top+hh-st;if(g){const lift=Math.min(g.y-top,Math.max(0,(g.y-top)*.6));box[3]-=lift}pbox=[14,Math.min(used,top+hh-st),W-28,st];if(g){const g2=View.place(G.S,box);pbox[1]=g2.y+g2.cell*(G.S.h+1.240)+14;pbox[3]=Math.min(210,top+hh-pbox[1]-4)}
+  else{const top=s[0]+84,tb=62,pb=pad?pw+14:0,hh=H-top-s[2]-tb-pb-8,lines=G?G.L.lines.length:3,st=Math.min(150,Math.max(74,hh*.27));box=[6,top,W-12,hh-st-10,150];const g=G&&View.place(G.S,box),used=g?g.y+g.cell*(G.S.h+1.240)+14:top+hh-st;if(g){const lift=Math.min(g.y-top,Math.max(0,(g.y-top)*.6));box[3]-=lift}pbox=[14,Math.min(used,top+hh-st),W-28,st];if(g){const g2=View.place(G.S,box);pbox[1]=g2.y+g2.cell*(G.S.h+1.240)+14;pbox[3]=Math.min(168,top+hh-pbox[1]-4)}
    T.left='12px';T.right='12px';T.bottom=s[2]+12+pb+'px';T.gridTemplateColumns='repeat('+n+',1fr)';P.left=(W-pw)/2+'px';P.bottom=s[2]+12+'px'}
   $('#say').style.bottom=(land?18:tbSay(pad,pw)+s[2])+'px';paint()}
 const tbSay=(pad,pw)=>78+(pad?pw+14:0);
