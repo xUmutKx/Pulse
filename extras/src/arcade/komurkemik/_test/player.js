@@ -25,7 +25,7 @@ function need(){const q={};const add=(c,w)=>{for(const[i,n]of c){const s=n-hv(i)
 let path=null,pt=0;
 function search(){const t0=px(),y0=Math.max(0,py()),N=need().slice(0,9),set=new Set(N);const full=bagN()>=bagMax()*.85;const pk1=kit('pick').s;const dist=new Map(),q=[[0,cell(t0,y0)]],from=new Map();dist.set(cell(t0,y0),0);let best=null,bv=1e9,ex=0;const low=CAMP.lift.v[G.b.lift-1];
   const buckets=[];const push=(d,i)=>{const b=Math.floor(d);(buckets[b]=buckets[b]||[]).push(i)};push(0,cell(t0,y0));
-  for(let b=0;b<buckets.length&&b<(full?1500:220);b++){const L=buckets[b];if(!L)continue;for(let qi=0;qi<L.length;qi++){const i=L[qi],d=dist.get(i);if(Math.floor(d)!==b)continue;ex++;const x=i%WW,y=i/WW|0;
+  for(let b=0;b<buckets.length&&b<(full?1500:900);b++){const L=buckets[b];if(!L)continue;for(let qi=0;qi<L.length;qi++){const i=L[qi],d=dist.get(i);if(Math.floor(d)!==b)continue;ex++;const x=i%WW,y=i/WW|0;
     const sh=Math.abs(x-MID)<2&&y<=W.shaft;if(full&&sh)return trace(i,from);if(!full){const o=W.o[i];if(o&&set.has(o-1)){const v=d+N.indexOf(o-1)*1.5;if(v<bv){bv=v;best=i}}const ob=W.objAt.get(i);if(ob&&!G.done['o'+ob.id]&&(ob.k!=='seal'||pk1>=8)&&d-4<bv){bv=d-4;best=i}if(b>bv)return trace(best,from)}
     for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+c;if(!inW(X,Y))continue;const j=cell(X,Y),k=W.t[j];if(k===BED||k===LAVA&&!has('apron'))continue;if(k===LAVA&&1)continue;let w;const B_=BIO[W.b[j]],hz=HAZ[B_.hz];if(SOLID[k]){const h=hard(X,Y);if(h>pk1)continue;w=1+toil(X,Y)/kit('pick').v*1.6}else w=Math.abs(X-MID)<2&&Y<=W.shaft?.12:k===WATER&&!has('helm')?2:.55;if(hz&&!has(hz[1])&&hz[2])w+=3;const nd=d+w;if(nd<(dist.get(j)??1e9)){dist.set(j,nd);from.set(j,i);push(nd,j)}}}}
   if(best)return trace(best,from);
