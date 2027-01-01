@@ -5,6 +5,8 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+tuzbiber|A salt shaker and a pepper shaker run the galley of a ferry.|Bir tuzluk ile bir biberlik vapurun mutfağını çekip çevirir.
+hane|Lift the roof off a house and look after the life inside.|Evin çatısını kaldır, içindeki hayata göz kulak ol.
 kirinti|Start on a scrap of land, gather, make, and raise new islands from the sea.|Bir avuç toprakta başla, topla, yap, denizden yeni adalar kaldır.
 adres|Three winter days on the street, a brush, and a card with an empty line.|Sokakta üç kış günü, bir fırça ve adres satırı boş bir kimlik.
 pijama|Empty pyjamas blown across the rooftops. Hold on, climb, swing.|Rüzgârın çatılara savurduğu içi boş bir pijama. Tutun, tırman, sallan.
