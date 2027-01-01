@@ -47,6 +47,7 @@ Yepyeni bir oyunun Game Hub'da görünmesi için uygulamaya da eklenmesi gerekir
 | `_plus.js` | Zorluk seçimi, kalıcı hedefler, kaydı yazı olarak taşıma (hiçbir şey istemez) |
 | `_flat.js` | Masa oyunlarının gerçek 2D çizimi: kameranın yerine 2D tuval (`_table.js` ister); oyunun kendi parçaları `flat.js` dosyasında |
 | `_coach.js` | Hamleyi açıklayan öğretmen (`_table.js` ister) |
+| `_pad.js` | Oyun kontrolcüsü ve tuşu olmayan oyunlarda ok tuşlarıyla imleç. Sayfaya `_lang.js` satırından hemen sonra konur; düğmeler dosyanın içindeki `MAPS` tablosunda ya da oyunda `Pad.map({...})` ile. Kontrolcüyü kendi okuyan oyunda durur |
 | `_net.js`, `_online.js` | Kodla girilen çevrimiçi oda. Masanın kuralı değişirse sürümü (`WIRE`) de artırılır |
 
 `Kit` kısaca: `Kit.setup({id,name,about,accent,frame,start,leave,buttons,keys})` başlatır, `Kit.keep` kayıttır, `Kit.save()` yazar,
