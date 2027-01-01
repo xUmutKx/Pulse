@@ -34,6 +34,10 @@ private const val FJ_ACT_PAUSE = "com.umutk.pulse.FILEOPS_PAUSE"
 class FileJob(val id: Int, val title: String, val total: Long) {
     val done = AtomicLong(0)
     @Volatile var cancelled = false
+    /** What a tap on the notification opens (null: nothing while it runs, Pulse when it is done). */
+    @Volatile var open: Intent? = null
+    /** A conversion cannot wait in the middle: it has no pause button. */
+    @Volatile var canPause = true
     @Volatile var finalizing = false
     /** Held while the copy waits between two blocks; the notification button (or the file manager) switches it. */
     @Volatile var paused = false
@@ -75,18 +79,18 @@ object FileJobs {
     fun cancelAll() { list.forEach { it.cancelled = true } }
 
     /** Pauses every running job, or lets them go on when they were paused. */
-    fun togglePause() { val on = list.none { it.paused }; list.forEach { it.paused = on } }
+    fun togglePause() { val can = list.filter { it.canPause }; val on = can.none { it.paused }; can.forEach { it.paused = on } }
 
     /** Ends the job: its progress goes away and a short result is posted. */
-    fun end(ctx: Context, job: FileJob, text: String) {
+    fun end(ctx: Context, job: FileJob, text: String, stay: Boolean = false) {
         list -= job
         if (list.isEmpty()) runCatching { wake?.takeIf { it.isHeld }?.release(); wake = null }
         val c = ctx.applicationContext
         val nm = c.getSystemService(NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(FJ_CH_END, tr("Finished file operations", "Biten dosya işlemleri"), NotificationManager.IMPORTANCE_DEFAULT)) else Unit
-        val open = PendingIntent.getActivity(c, job.id, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(c, job.id, job.open ?: Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(FJ_ID_END + job.id, NotificationCompat.Builder(c, FJ_CH_END).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
-            .setContentTitle(job.title).setContentText(text).setAutoCancel(true).setSilent(true).setTimeoutAfter(4000L).setContentIntent(open).build())
+            .setContentTitle(job.title).setContentText(text).setAutoCancel(true).setSilent(true).apply { if (!stay) setTimeoutAfter(4000L) }.setContentIntent(open).build())
     }
 
     /** The bytes of a file or of everything under a folder. */
@@ -252,6 +256,6 @@ class FileOpService : Service() {
         val cancel = PendingIntent.getService(this, job.id, Intent(this, FileOpService::class.java).setAction(FJ_ACT_CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pause = PendingIntent.getService(this, job.id + 5000, Intent(this, FileOpService::class.java).setAction(FJ_ACT_PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return b.setContentTitle(job.title).setContentText((if (job.paused) tr("Paused", "Duraklatıldı") + " · " else "") + "$pct%" + job.left().let { if (it.isEmpty()) "" else " · $it" } + (if (more > 0) " · +$more" else ""))
-            .setProgress(100, pct, false).setOngoing(true).addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") }).addAction(0, if (job.paused) tr("Resume", "Devam") else tr("Pause", "Duraklat"), pause).addAction(0, tr("Cancel", "İptal"), cancel).build()
+            .setProgress(100, pct, false).setOngoing(true).addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") }).apply { if (job.canPause) addAction(0, if (job.paused) tr("Resume", "Devam") else tr("Pause", "Duraklat"), pause); job.open?.let { setContentIntent(PendingIntent.getActivity(this@FileOpService, job.id + 9000, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } }.addAction(0, tr("Cancel", "İptal"), cancel).build()
     }
 }
