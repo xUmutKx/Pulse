@@ -1,0 +1,11 @@
+A Century Apart (Yuzyil Arayla): what was not made for this game
+
+three.js r128 (three.js)     Copyright 2010-2021 Three.js Authors, MIT licence, https://threejs.org
+Barlow Condensed (font/bc*)  Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1
+Caveat (font/cv*)            Copyright 2014 The Caveat Project Authors, SIL Open Font License 1.1
+Courier Prime (font/cp*)     Copyright 2015 The Courier Prime Project Authors, SIL Open Font License 1.1
+Licence texts: https://opensource.org/license/mit and https://openfontlicense.org
+
+Licence of the fonts: font/OFL.txt
+
+Everything else (surfaces, things, rooms, riddles, signs, sounds, music, story) was made for this game: tools/textures.py draws the surfaces.
