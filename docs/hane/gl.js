@@ -23,14 +23,14 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec4 x=texture(uT,vec3(
  vec3 v=normalize(uEye-vP);float g=vK.y;vec3 h=normalize(v+uSun);float pw=8.+g*g*220.;c+=uSunC*s*pow(max(0.,dot(n,h)),pw)*g*g*(.25+g*1.1);c+=(uSky*.8+L*.25)*g*g*(.05+.75*pow(1.-max(0.,dot(n,v)),4.));
  c+=a*vK.z*(.35+uWarm*2.1);c+=a*uGlow+uGlow*vec3(.1,.07,.02);
  o=vec4(film(haze(c,vP)),1.);o1=vec4(n*.5+.5,uId);}`),
-  glass:prog('glass',VERT,LIGHT+`in vec3 vP,vN,vC;in vec2 vU;flat in vec3 vK;uniform float uA;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec3 n=normalize(vN),v=normalize(uEye-vP);float f=pow(1.-abs(dot(n,v)),3.);vec3 c=mix(uSky*.9,vec3(1.,.62,.26)*1.6,uWarm*step(1.5,uA));float a=uA>1.5?mix(.22+f*.5,.5,uWarm):uA+f*.25;if(uA<1.5)c=vC*(uSky+uSunC*.25);o=vec4(film(c),a);o1=vec4(0.);}`),
+  glass:prog('glass',VERT,LIGHT+`in vec3 vP,vN,vC;in vec2 vU;flat in vec3 vK;uniform float uA;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec3 n=normalize(vN),v=normalize(uEye-vP);float f=pow(1.-abs(dot(n,v)),3.);vec3 c=mix(uSky*.9,vec3(1.,.55,.2)*2.1,uWarm*step(1.5,uA));float a=uA>1.5?mix(.22+f*.5,.66,uWarm):uA+f*.25;if(uA<1.5)c=vC*(uSky+uSunC*.25);o=vec4(film(c),a);o1=vec4(0.);}`),
   dark:prog('dark',`layout(location=0)in vec2 aQ;uniform mat4 uVP;uniform vec4 uR;uniform vec4 uF;out vec2 vQ;void main(){vec2 h=uR.zw*.5+.3;vQ=aQ*h;float c=cos(uF.x),s=sin(uF.x);vec2 p=vec2(vQ.x*c+vQ.y*s,vQ.y*c-vQ.x*s)+uR.xy;gl_Position=uVP*vec4(p.x,uF.y,p.y,1.);}`,`in vec2 vQ;uniform vec4 uR,uF;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec2 d=abs(vQ)-uR.zw*.5+.06;float q=length(max(d,0.))+min(max(d.x,d.y),0.);o=vec4(.05,.03,.06,uF.z*(1.-smoothstep(-.1,.3,q)));o1=vec4(0.);}`),
   back:prog('back',`out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(vQ*2.-1.,1.,1.);}`,`in vec2 vQ;uniform vec3 uA,uB;uniform float uN;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec3 c=mix(uA,uB,smoothstep(.25,1.,vQ.y));vec2 g=floor(gl_FragCoord.xy/2.);float r=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);c+=step(.9991,r)*uN*smoothstep(.5,.8,vQ.y)*.6;o=vec4(c,1.);o1=vec4(.5,1.,.5,0.);}`),
   dots:prog('dots',`layout(location=0)in vec4 aP;layout(location=1)in vec4 aC;uniform mat4 uVP;uniform float uS;out vec4 vC;void main(){gl_Position=uVP*vec4(aP.xyz,1.);gl_PointSize=max(1.,aP.w*uS/gl_Position.w);vC=aC;}`,`in vec4 vC;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(vC.rgb,vC.a*(1.-smoothstep(.2,1.,d)));o1=vec4(0.);}`),
   pix:prog('pix',`void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}`,`uniform sampler2D uC,uI;uniform vec3 uPal[40];out vec4 o;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uC,0)-1;vec3 c=texelFetch(uC,p,0).rgb;vec4 i=texelFetch(uI,p,0);float e=0.,hi=0.;for(int k=0;k<4;k++){ivec2 d=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);vec4 j=texelFetch(uI,clamp(p+d,ivec2(0),m),0);if(j.a>i.a+.002)e=1.;else if(abs(j.a-i.a)<.002&&distance(j.xyz,i.xyz)>.32&&i.y>j.y+.1)hi=1.;}
  c=c*c*(1.16-.16*c)*.3+c*.7;if(e>.5)c*=.42;else if(hi>.5)c=c*1.16+.03;
- int b=((p.x&1)^(p.y&1))*2+(p.y&1);c+=(float(b)-1.5)*.028;
+ int b=((p.x&1)^(p.y&1))*2+(p.y&1);c+=(float(b)-1.5)*.017;
  float q=9.;vec3 r=c;for(int k=0;k<40;k++){vec3 d=(c-uPal[k])*vec3(.9,1.15,.8);float l=dot(d,d);if(l<q){q=l;r=uPal[k];}}o=vec4(r,1.);}`),
   lay:prog('lay',`out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(vQ*2.-1.,0.,1.);}`,`in vec2 vQ;uniform sampler2D uC;out vec4 o;void main(){o=vec4(texture(uC,vQ).rgb,1.);}`)};
   const PAL=new Float32Array(('#120f17 #241b2b #3a2a3a #54363c #7a4438 #9c5238 #c4693f #e08f4f #f2b866 #fbdc96 #fff3d2 #e8d3ae #cdb08a #a98864 #846549 #5f4736 #41332e #7d2b31 #a83c33 #cf5540 #ee8a6b #f6c3a4 #182338 #22405a #2f6076 #468795 #74b0ae #b3d8cc #e6f2e6 #1e3a33 #2f5a3c #4c7d42 #76a04c #a8c464 #d6dd90 #5b5a68 #86879a #b4b8c4 #6a4a78 #b46e92').split(' ').flatMap(hex));
@@ -62,8 +62,10 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uC,0)-1;vec3 c=texelFet
         gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,lw*ps,lh*ps);gl.useProgram(P.lay.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.t[2]);gl.uniform1i(P.lay.u.uC,0);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,null)}
       gl.bindVertexArray(null)}}}
 const ID=M4.id(),Z2=[0,0],ONE=[1,1,1];
+/* what light gives a colour of the page: the film curve, read backwards */
+const unfilm=v=>{const w=Math.pow(v,2.2);let a=0,b=12;for(let i=0;i<26;i++){const m=(a+b)/2,c=m*.92;if(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14)<w)a=m;else b=m}return a};
 /* the light of an hour */
 function envAt(h){const k=(h-6)/14,el=Math.sin(PI*clamp(k,-.12,1.12)),d=smooth(-.02,.28,el),low=1-smooth(.1,.62,el),mix=(a,b,q)=>a.map((v,i)=>lerp(v,b[i],q));let s=d>.03?[Math.cos(PI*clamp(k,.07,.93))*.95,.34+el*.95,.62]:[.35,1,.5];const l=Math.hypot(...s);s=s.map(v=>v/l);
-  const sunC=mix(mix([2.5,1.95,1.5],[2.7,1.22,.55],low),[.16,.23,.44],1-d).map(v=>v*lerp(1,.92,low)),sky=mix([.105,.135,.27],mix([.55,.63,.74],[.52,.43,.5],low),d),gnd=mix([.05,.05,.1],mix([.42,.36,.29],[.38,.25,.22],low),d);
+  const sunC=mix(mix([1.82,1.55,1.22],[2.7,1.22,.55],low),[.16,.23,.44],1-d).map(v=>v*lerp(1,.92,low)),sky=mix([.105,.135,.27],mix([.47,.54,.64],[.52,.43,.5],low),d),gnd=mix([.05,.05,.1],mix([.4,.34,.27],[.38,.25,.22],low),d);
   const bgS=mix([.075,.105,.2],mix([.80,.89,.875],[.96,.76,.62],low),d),topS=mix([.03,.045,.115],mix([.55,.76,.82],[.55,.55,.68],low),d);
-  return{sun:s,sunC,sky,gnd,bgS,topS,bg:bgS.map(v=>Math.pow(v,2.2)*1.25),night:1-d,warm:1-smooth(.05,.55,el)}}
+  return{sun:s,sunC,sky,gnd,bgS,topS,bg:bgS.map(unfilm),night:1-d,warm:1-smooth(.05,.55,el)}}
