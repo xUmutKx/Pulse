@@ -11,6 +11,7 @@ svg{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-widt
 /* while riding */
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #0009,0 0 12px #0005}#hud button{pointer-events:auto}
 #tl{position:absolute;left:calc(18px + var(--sl));top:calc(12px + var(--st));line-height:1.05}#time{font-weight:800;font-size:34px;font-variant-numeric:tabular-nums;display:block}#aim{font-style:normal;font-size:15px;opacity:.92}#gates{display:flex;gap:5px;margin-top:7px}#gates i{width:15px;height:6px;border-radius:2px;background:#fff6;box-shadow:0 1px 2px #0006}#gates i.on{background:#7fe08f}
+#map{display:block;width:92px;height:138px;margin-top:9px;border-radius:5px;background:#f3e8cdd9;box-shadow:0 0 0 2px #6f4a2e,0 3px 9px #0006}@media (max-height:430px){#map{width:78px;height:112px}}
 #bells{position:absolute;right:calc(76px + var(--sr));top:calc(18px + var(--st));display:flex;gap:9px;align-items:center;font-size:25px}#bells svg{opacity:.45}#bells .on{opacity:1;color:#ffd24a;fill:#ffd24a55}#bells b{font-size:17px;display:flex;gap:4px;align-items:center;margin-left:5px}
 #bPause{position:absolute;right:calc(14px + var(--sr));top:calc(8px + var(--st));width:50px;height:50px;font-size:25px;display:grid;place-items:center}
 #speed{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);display:flex;align-items:baseline;gap:5px}#speed b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}#speed i{font-style:normal;font-size:13px;opacity:.85}
@@ -22,6 +23,7 @@ svg{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-widt
 #arrows button{bottom:calc(26px + var(--sb));width:82px;height:82px;font-size:38px}#arrows [data-h=l]{left:calc(18px + var(--sl))}#arrows [data-h=r]{left:calc(114px + var(--sl))}
 body:not(.touch) #pad,body:not(.touch) #acts,body:not(.touch) #arrows{display:none}body.arrows #pad,body:not(.arrows) #arrows{display:none}body.auto #acts [data-h=pedal]{display:none}
 #dark{position:fixed;inset:0;background:#141812;opacity:0;pointer-events:none}
+.five{display:flex}.five button{flex:1;min-width:0;min-height:50px}.five small{display:block;font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis}.five button:disabled{opacity:.4}
 /* pages: paper on wood */
 #page{position:fixed;inset:0;pointer-events:none}#page>*{pointer-events:auto}
 .sheet{position:absolute;right:0;top:0;bottom:0;width:min(47vw,560px);display:flex;flex-direction:column;background:var(--paper) url(paper.svg) 0 0/520px;box-shadow:-3px 0 0 var(--wood2),-16px 0 0 var(--wood),-22px 0 26px #0006;padding:calc(14px + var(--st)) calc(20px + var(--sr)) calc(12px + var(--sb)) 20px;min-height:0}
