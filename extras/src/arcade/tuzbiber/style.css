@@ -90,3 +90,5 @@ body.mate [data-k=swap]{display:none}
 #crew .mini.fan{display:block}#crew .mini.fan button{position:absolute}#crew .mini.fan button:nth-child(1){right:0;bottom:0}#crew .mini.fan button:nth-child(2){left:0;bottom:calc(var(--b)*.28)}#crew .mini.fan button:nth-child(3){right:calc(var(--b)*.1);top:0}#crew .mini.over{transform:rotate(180deg)}
 
 .tk.net{background:radial-gradient(120% 90% at 30% 0,#fff,#e6faf4 40%,#bfe8dc)}.tk u{position:absolute;top:-6px;right:-6px;text-decoration:none;z-index:2}.tk u svg{width:26px;height:26px;display:block;filter:drop-shadow(0 2px 2px #0006)}
+
+#crew .ctl i{display:grid;place-items:center}#crew .ctl i svg{width:82%;height:82%}
