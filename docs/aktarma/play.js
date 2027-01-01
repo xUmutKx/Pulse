@@ -18,7 +18,7 @@ const WHY={road:t('No street tiles left. Rub out a street or wait for the new we
 const no=r=>{if(r&&WHY[r]){say(WHY[r]);bad()}return!r};
 
 on={score(p,rail){if(S.show)return;const n=performance.now();if(n-lastTone>70){lastTone=n;tone((rail?196:392)*Math.pow(2,SC[(p.c*2+S.n%3)%8]/12),rail?.4:.22,.045,rail?'sine':'triangle')}puffs.push({x:p.x+1,y:p.y+1,a:0,c:PINK[p.c]});if(S.n===100)Plus.hit('n100');if(rail)Plus.most('rail',S.rail);ui()},
-  change(){if(!S.show)Plus.hit('change')},built(){dirtyB=true;if(!S.show)tick()},new(k,o){stir=true;setTimeout(()=>{dirtyB=true;stir=true},900);if(k==='place'&&page==='play')tone(330,.5,.05,'sine')},
+  change(){if(!S.show)Plus.hit('change')},built(){dirtyB=true;if(!S.show)tick()},new(k,o){stir=true;if(k==='place'&&page==='play')tone(330,.5,.05,'sine')},
   week(){fit();if(S.week>=7)Plus.hit('w6');if(S.week>=11)Plus.hit('w10');week()},fail(p){end(p)}};
 
 // ---------------------------------------------------------------- the bars

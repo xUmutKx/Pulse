@@ -1,0 +1,13 @@
+/* Coal & Bone: keeping. One game lies in localStorage under komurkemik.save; the one before it stays as .old. Nothing is ever cleared without being asked. */
+'use strict';
+const KEY='komurkemik.save',LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+function pack(){const g={...G,men:G.men.map(m=>({id:m.id,n:m.n,lk:m.lk,lv:m.lv,xp:Math.round(m.xp),hp:Math.round(m.hp),wep:m.wep,arm:m.arm,cha:m.cha,side:m.side,q:m.q,out:Math.round(m.out),k:m.k})),tw:G.tw.map(q=>q&&{k:q.k,l:q.l}),work:G.work.map(w=>({e:w.e,a:0}))};g.m={x:Math.round(G.m.x),y:Math.round(G.m.y),hp:Math.round(G.m.hp),bag:G.m.bag,f:G.m.f};if(G.phase==='night'){g.phase='day';g.tod=DAYLEN-12;g.hpL=Math.max(G.hpL,wallMax()*.5);g.hpR=Math.max(G.hpR,wallMax()*.5);g.core=Math.max(G.core,coreMax()*.5)}return{game:'komurkemik',v:SAVEV,t:Date.now(),g,w:packWorld()}}
+let svT=0;
+function save(){if(!G||G.demo)return false;try{const s=JSON.stringify(pack());const o=LS.get(KEY);if(o&&Date.now()-svT>6e4){LS.set(KEY+'.old',o);svT=Date.now()}return LS.set(KEY,s)}catch(e){return false}}
+/** Puts a kept game on the table. What an older one does not know gets what a new one has. */
+function open_(q){if(!q||q.game!=='komurkemik'||!q.g||!q.w)throw Error('not ours');const w=q.w,o=q.g;newGame(o.seed,o.diff);const base=G;openWorld(w);G=Object.assign({},base,o);for(const k of['b','kit','stats','look','m'])G[k]=Object.assign({},base[k],o[k]);for(const k in G.b)if(!CAMP[k])delete G.b[k];for(const k in G.stock)if(!MK[k])delete G.stock[k];for(const s in G.kit)if(!MK[G.kit[s]])G.kit[s]=base.kit[s];G.men=(o.men||[]).map(m=>{for(const s of['wep','arm','cha'])if(m[s]&&!MK[m[s]])m[s]=null;return m});G.tw=[0,1,2,3,4,5].map(i=>{const t_=(o.tw||[])[i];return t_&&TOW[t_.k]?t_:null});if(!MK[G.use])G.use='cracker';if(!MK[G.sh])G.sh='stoneshell';delete G.demo;cutShaft(CAMP.lift.v[G.b.lift-1]+2);tally();resetMine();resetBattle();return G}
+const kept=()=>{for(const k of[KEY,KEY+'.old']){try{const q=JSON.parse(LS.get(k)||'null');if(q&&q.game==='komurkemik')return q}catch(e){}}return null};
+const saveText=()=>'KK1:'+btoa(unescape(encodeURIComponent(JSON.stringify(G&&!G.demo?pack():kept()))));
+const readText=s=>{s=s.trim();return JSON.parse(s.startsWith('KK1:')?decodeURIComponent(escape(atob(s.slice(4).replace(/\s+/g,'')))):s)};
+const keepOpt=()=>LS.set('komurkemik.opt',JSON.stringify({...OPT,split}));
+(()=>{try{const o=JSON.parse(LS.get('komurkemik.opt')||'{}');for(const k in OPT)if(typeof o[k]==='number')OPT[k]=o[k];if(o.split)split=clamp(o.split,.2,.62)}catch(e){}})();

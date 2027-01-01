@@ -25,7 +25,7 @@ const LEVEL=()=>typeof Plus==='undefined'?1:Plus.level;
 function fresh(id,seed){ground(id);S={v:1,city:id,seed,t:0,week:1,n:0,rail:0,own:{road:24,station:4,train:2,line:2,cross:2},links:[],homes:[],places:[],stns:[],lines:[],id:1,nh:5,np:20,rs:seed,lv:LEVEL()};sd=seed;
   while(S.lines.length<LINES)S.lines.push({st:[],loop:false,n:0});wake();
   const m=[(C.from[0]+C.from[2])/2,(C.from[1]+C.from[3])/2];let p=null;for(let i=0;i<400&&!p;i++){const x=Math.round(m[0]-1+(rnd()-.5)*4),y=Math.round(m[1]-1+(rnd()-.5)*3);if(free2(x,y))p=put('place',x,y,0)}
-  for(let i=0;i<2;i++)home(0,p);S.rs=sd}
+  for(let i=0;i<2;i++)home(0,p);p.pins=2;for(const o of[...S.homes,...S.places])o.born=-9;S.rs=sd}
 /** Everything that follows from S, made again. */
 function wake(){ground(S.city);sd=S.rs;Q=new Map;cars=[];trains=[];walkers=[];J=new Float64Array(N);links();stations();for(const h of S.homes)h.out=0;for(const p of S.places)p.come=0;for(const s of S.stns)s.hall=[];S.lines.forEach((l,i)=>{const n=l.n;l.n=0;l.dep=null;shape(l);for(let j=0;j<n;j++)addTrain(i)})}
 function links(){roadV++;adj=Array.from({length:N},()=>[]);for(const e of S.links){const a=e/N|0,b=e%N;adj[a].push(b);adj[b].push(a)}bld=new Array(N).fill(null);for(const h of S.homes)bld[cell(h.x,h.y)]=h;for(const p of S.places)for(let i=0;i<4;i++)bld[cell(p.x+(i&1),p.y+(i>>1))]=p;field.clear()}
@@ -84,7 +84,7 @@ function put(k,x,y,c){const o=k==='home'?{id:S.id++,x,y,c,out:0,born:S.t}:{id:S.
 /** How far the town reaches now. */
 function bound(w=S.week+S.t%WEEK/WEEK-1){const u=clamp(w/6.5,0,1),f=C.from,g=C.to;return f.map((v,i)=>v+(g[i]-v)*u)}
 function spot(f,n=60,sc){const b=bound(Math.floor(S.t/WEEK));let best=null,m=-1e9;for(let i=0;i<n;i++){const x=Math.ceil(b[0]+rnd()*(b[2]-b[0]-1.6)),y=Math.ceil(b[1]+rnd()*(b[3]-b[1]-1.6));if(!f(x,y))continue;const v=sc(x,y);if(v>m){m=v;best=[x,y]}}return best}
-function home(c,near0){const same=S.homes.filter(h=>h.c===c),pl=S.places.filter(p=>p.c===c);const at=spot(free1,70,(x,y)=>{let v=rnd()*2;for(const p of pl){const d=Math.hypot(p.x+1-x-.5,p.y+1-y-.5);if(d<3.2)v-=9;if(near0&&d>5)v-=d;if(near0&&far(x+.5,y+.5,p.x+1,p.y+1))v-=S.t<WEEK*1.5?30:3}let d=9;for(const h of same)d=Math.min(d,Math.hypot(h.x-x,h.y-y));if(same.length&&!near0)v-=d*.45;for(const q of S.homes)if(Math.abs(q.x-x)+Math.abs(q.y-y)===1&&q.c!==c)v-=1;
+function home(c,near0){const same=S.homes.filter(h=>h.c===c),pl=S.places.filter(p=>p.c===c);const at=spot(free1,70,(x,y)=>{let v=rnd()*2;for(const p of pl){const d=Math.hypot(p.x+1-x-.5,p.y+1-y-.5);if(d<3.2)v-=9;if(near0&&d>5)v-=d;if((near0||S.t<45)&&far(x+.5,y+.5,p.x+1,p.y+1))v-=S.t<WEEK*1.5?30:3}let d=9;for(const h of same)d=Math.min(d,Math.hypot(h.x-x,h.y-y));if(same.length&&!near0)v-=d*.45;for(const q of S.homes)if(Math.abs(q.x-x)+Math.abs(q.y-y)===1&&q.c!==c)v-=1;
   let o=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if((i||j)&&x+i>=0&&y+j>=0&&x+i<GW&&y+j<GH&&!bld[cell(x+i,y+j)]&&!wet[cell(x+i,y+j)])o++;if(o<4)v-=8;return v});if(at)put('home',at[0],at[1],c);return at}
 function place(){const have=[...new Set(S.places.map(p=>p.c))],lim=[1,2,3,3,4,5][Math.min(5,Math.floor(S.t/WEEK+.75))];let c=have.length<lim?have.length:pick(have);if(S.places.length>=15)return;const hs=S.homes.filter(h=>h.c===c);
   const at=spot(free2,90,(x,y)=>{let v=rnd()*3;for(const p of S.places){const d=Math.hypot(p.x-x,p.y-y);if(d<4)v-=(4-d)*2}let d=12;for(const h of hs)d=Math.min(d,Math.hypot(h.x-x,h.y-y));if(d<3.4)v-=9;return v});if(!at)return;const p=put('place',at[0],at[1],c);p.next=hs.length?8:14;if(hs.length<2){home(c,p);home(c,p)}}
