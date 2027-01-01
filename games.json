@@ -149,7 +149,7 @@
 "cover.jpg": "5b3fc22f5a83a94714dba1af88b9864064162c75523b2b7cd280983b49ec0c5b",
 "draw.js": "bf932488f35fc9ac2109117e67fd170117e420c24c3f9d418c1fdd91a9afce7d",
 "guide.js": "be10d0b27598b39fa15cd5ea7cd66a6e9e56b50f84efab457b154fb43ac09903",
-"index.html": "b1dd430f4524ce8785e312ea063e7c12f0d190a5edffe0d7c7abdbc7e270ee36",
+"index.html": "82cc06c7908c10aa3a6391ffa4cead9e4e9635e7e95633d7ed5cfd0abb4f46d7",
 "play.js": "ffcd3c7380d0b729a3d7a1e7bd6108a5fe244787e9f344b2a1a9cd98f14d9cb1",
 "promo/1.jpg": "7d4296ff4f1cd69694a6938ed03b061903734b69873a2eff19c552787a5f2b56",
 "promo/2.jpg": "bdf604b24c0ebc6ee8d81c0258eadcb8616d100e8ef61af9cb3901a130dca903",
@@ -160,8 +160,8 @@
 },
 "k": "arcade",
 "n": "Interchange",
-"sha": "12f44a4b9742b447bd5c47fb76091dc6ebdfa2560a808ccbf5ee0c00d9ab9cdb",
-"size": 833293
+"sha": "531f85083215c9cf68f3c89c417bfe6c98e67a1646b4ccc7fca3179c2484062c",
+"size": 833297
 },
 "avuc": {
 "a": {
