@@ -5,6 +5,7 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+brinewell|Read the rock, steer the drill, bring the oil home by ship.|Kayayı oku, matkabı yönet, petrolü gemiyle eve getir.
 tuzbulteni|A radio with no plug says what comes tonight. You have twelve hours.|Fişi çekili radyo bu akşam ne geleceğini söylüyor. On iki saatin var.
 moloz|Everything breaks. Find what carries the building and take it away.|Her şey kırılır. Binayı taşıyanı bul, onu çek al.
 kibrit|Matchbox labels duel over three dark streets, and the wind moves the light ones.|Kibrit kutusu etiketleri üç karanlık sokakta düello eder, hafifleri rüzgâr taşır.
