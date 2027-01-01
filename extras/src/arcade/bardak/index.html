@@ -81,12 +81,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(58px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(#14080666,#1408060a 36%,#14080600 55%,#140806b0)}
 #title canvas{width:min(620px,94vw,calc(74vh));pointer-events:none}
 #title .bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;width:min(560px,100%)}
-#title .bt .go{min-width:130px}#title #play{font-size:20px;min-height:56px;min-width:210px;flex-basis:100%;max-width:280px}
+#title .bt .go{min-width:130px}#title #play{font-size:20px;min-height:56px;width:280px;margin:0 calc(50% - 140px)}
 #wip{display:inline-flex;gap:8px;align-items:center;margin-top:10px;background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:5px 13px;font-weight:800;font-size:14px;transform:rotate(-1.500deg);box-shadow:1.500px 2px 0 var(--ink);text-align:center}
 #wip::before{content:"";width:20px;height:12px;flex:none;border:1.500px solid var(--ink);background:repeating-linear-gradient(-45deg,var(--ink) 0 4px,var(--cream) 4px 8px)}
 body.t #sign,body.t #news,body.t #brew,body.t .rb,body.t #luck,body.t #guest{display:none}body.t #app{grid-template-rows:1fr 0;grid-template-columns:1fr}body.t #shop{display:none}
 @media (orientation:landscape) and (min-width:640px){#app{grid-template-rows:none;grid-template-columns:minmax(0,1fr) clamp(300px,37vw,430px)}#shop{border-top:0;border-left:3.500px solid var(--ink);box-shadow:inset 4px 0 0 var(--gold),inset 7px 0 0 var(--ink);padding:calc(10px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 7px}#sign b{font-size:clamp(20px,3vw,34px)}#bm{right:9px}}
-@media (max-height:460px) and (orientation:landscape){#sign{padding:5px 16px 6px}#news{top:calc(62px + env(safe-area-inset-top));font-size:12px}#title{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:10px}#title canvas{width:min(430px,92vh)}#title #play{flex-basis:auto}#title .bt{width:100%;flex-wrap:nowrap}#brew{padding:3px 10px 6px}#luck{bottom:56px}}
+@media (max-height:460px) and (orientation:landscape){#sign{padding:5px 16px 6px}#news{top:calc(62px + env(safe-area-inset-top));font-size:12px}#title{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:10px}#title canvas{width:min(430px,92vh)}#title #play{width:auto;margin:0}#title .bt{width:100%;flex-wrap:nowrap}#brew{padding:3px 10px 6px}#luck{bottom:56px}}
 @media (max-width:400px){#tabs button{padding:8px 10px;font-size:14px}}
 </style>
 </head>
