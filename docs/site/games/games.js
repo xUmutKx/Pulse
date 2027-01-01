@@ -59,5 +59,5 @@ setInterval(function(){if(auto&&phone()&&!document.hidden&&scrollY<innerHeight*.
 var was=phone();addEventListener('resize',function(){if(phone()!==was){was=phone();var id=cur.id;for(var k in sw)sw[k].destroy(true,true);sw={};build();pick(id,{first:1})}});
 /* how much room the buttons at the right take, for the shelves' names beside them */
 function room(){document.documentElement.style.setProperty('--rw',Math.ceil($('.r').offsetWidth+24)+'px')}new ResizeObserver(room).observe($('.r'));
-build();var h=location.hash.slice(1);pick(G.some(function(g){return g.id===h})?h:G[0].id,{first:1});
+build();var h=location.hash.slice(1);if(G.some(function(g){return g.id===h})){auto=false;pick(h,{first:1})}else pick(G[0].id,{first:1});
 })();

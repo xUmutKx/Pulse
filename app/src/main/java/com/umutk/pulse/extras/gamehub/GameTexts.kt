@@ -5,6 +5,17 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+avuc|Make a world in your palm, let twenty-four peoples build realms and go to war, then walk it as any one of them|Avucunda bir dünya kur, yirmi dört halk ülke kursun, savaşsın; sonra içinden birinin arkasına geçip yürü
+aksamcani|Ride out, build, and ring the bell before the Hush comes. Nine lands, from a campfire to a city of light.|Sür, kur ve suskunlar gelmeden çanı çal. Ocakbaşından ışık şehrine dokuz ülke.
+sayim|A prison break planned between two counts.|İki sayım arasına sığan bir hapisten kaçış.
+nightrush|3D night street racing: nine cars, five tracks, a grand prix, a garage, nitro and a cockpit view.|3B gece sokak yarışı: dokuz araba, beş pist, şampiyona, garaj, nitro ve kokpit görünüşü.
+kutualay|Lead wind-up tin soldiers under the bed: pick one of two cards, close ranks, blow Grandfather Dust away.|Kurmalı teneke askerleri yatağın altından geçir: iki karttan birini seç, safları sıklaştır, Toz Dede'yi dağıt.
+komurkemik|Dig below while your men hold the camp above. 64 elements, 13 lands, 50 nights.|Sen aşağıda kaz, adamların yukarıda kampı tutsun. 64 element, 13 bölge, 50 gece.
+kabukada|Wash up on an island and teach the crabs to run it with you.|Bir adaya vur, yengeçlere iş öğret, adayı birlikte kur.
+heybe|A felt pedlar, waves of moths, and a bag where the layout is the weapon.|Keçeden bir çerçi, dalga dalga güve ve yerleşimi silah olan bir heybe.
+dikentepe|Hedgehogs, jam and a copter against the runaway balloons of the fair.|Kaçan panayır balonlarına karşı kirpiler, reçel ve bir kopter.
+buyurun|A model hospital on an architect's desk: build rooms, hire people, cure butterflies in the stomach and heads in the clouds. Campus, museum, ship and hotel come later.|Mimar masasında maket bir hastane: oda kur, ekip al, karındaki kelebekleri, buluttaki başları iyileştir. Kampüs, müze, gemi ve otel sonra gelecek.
+aktarma|Streets for the cars, lines for the metro, one town on paper.|Arabalara sokak, metroya hat, kâğıt üstünde tek şehir.
 ridgerun|Race one rival down a grass ridge between sea cliffs.|Deniz yarlarının arasındaki çimenli sırttan bir rakiple aşağı yarış.
 dustwake|First-person freeride down a desert mesa: three lines, tricks, replays.|Çöl dağından aşağı, kendi gözünden serbest iniş: üç yol, hareketler, tekrar.
 cotacero|First-person city downhill through the stairs, roofs and alleys of Valparaíso.|Valparaíso’nun merdivenlerinden, çatılarından, dar sokaklarından şehir inişi.
