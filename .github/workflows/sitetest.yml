@@ -17,14 +17,13 @@ jobs:
       - run: |
           npm i -s playwright@1.49 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           (cd /tmp/site && python3 -m http.server 8080 >/dev/null 2>&1 &) ; sleep 2
-          case "$GAMES" in '') node scripts/sitetest.mjs http://127.0.0.1:8080/ ;; all) node scripts/gamestest.mjs http://127.0.0.1:8080/ ;; *) node scripts/gamestest.mjs http://127.0.0.1:8080/ "$GAMES" ;; esac
+          node scripts/hane-shots.mjs
         env:
           GAMES: ${{ inputs.games }}
       - name: Pictures on the branch site-shots
         if: always()
         run: |
-          git fetch -q --depth 1 origin site-shots && git worktree add -q /tmp/sh FETCH_HEAD || { git worktree add -q --detach /tmp/sh && cd /tmp/sh && git checkout -q --orphan site-shots && git rm -rfq . ; cd - >/dev/null; }
-          rm -f /tmp/sh/*.png /tmp/sh/*.jpg; cp shots/*.* /tmp/sh/ 2>/dev/null || true; cd /tmp/sh && git add -A && git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm shots && git push -q origin HEAD:refs/heads/site-shots || true
+          git checkout -q --orphan hane-pics && git rm -rfq --cached . && git add -f shots && git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm shots && git push -qf origin HEAD:refs/heads/hane-pics
       - uses: actions/upload-artifact@v5
         if: always()
         with:
