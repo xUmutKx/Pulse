@@ -5,6 +5,7 @@ const GR=9.81,EASY=[{land:1.35,hit:1.6,t:1.3},{land:1,hit:1,t:1},{land:.82,hit:.
 function makeRider(W,bike,diff=1){
   const r={W,bike,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,steer:0,lean:0,pitch:0,roll:0,ground:true,air:0,u:0,wind:1,crank:0,wheel:0,sus:0,susV:0,slide:0,i:0,down:0,why:'',landed:0,skid:0,hopT:0,ev:[],surf:'trail',bump:0};
   const E=EASY[diff];
+  r.swap=b=>{bike=b;r.bike=b};
   r.place=(i,go=0)=>{const x=W.X[i],z=W.Z[i];Object.assign(r,{x,z,y:W.floor(x,z,1e9),yaw:W.T[i],vy:0,ground:true,air:0,steer:0,lean:0,pitch:0,roll:0,u:go,down:0,slide:0,i,landed:0,sus:0,susV:0,hopT:0,skid:0});r.vx=Math.sin(r.yaw)*go;r.vz=Math.cos(r.yaw)*go;r.prevGV=0;r.wind=1};
   const fall=w=>{if(r.down)return;r.down=1e-6;r.why=w;r.ev.push(['crash',w]);r.fv=[r.vx,Math.max(r.vy,1.2),r.vz]};
   r.fall=fall;

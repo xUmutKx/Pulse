@@ -30,7 +30,7 @@ function turn(o,dx,dy){if(Math.abs(dx)>Math.abs(dy)*.9)o.dir=dx>0?1:3;else o.dir
 function follow(o,sp,dt){if(!o.path.length)return false;let l=sp*dt;while(l>0&&o.path.length){const[x,y]=o.path[0],d=Math.hypot(x-o.x,y-o.y);if(d<=l){o.x=x;o.y=y;l-=d;o.path.shift()}else{const a=(x-o.x)/d,b=(y-o.y)/d;o.x+=a*l;o.y+=b*l;turn(o,a,b);if(o.a!==undefined)aim(o,Math.atan2(b,a),dt*6);l=0}}o.f+=sp*dt*2.200;return true}
 const aim=(o,a,k)=>{let d=a-o.a;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;o.a+=d*Math.min(1,k)};
 /* ---- the others ---- */
-const SPOT={count:i=>[8.500+i*4+(i>1?4:0),12.500],meal:i=>[[7.500,18.500],[9.500,18.500],[13.500,18.500],[15.500,18.500],[8.500,16.800]][i],work:i=>[[31.500,16.500],[35,16.500],[27,17.500],[37.500,18.300],[30,18.500]][i],yard:i=>[[11,24.500],[24.500,25.500],[18.500,25.300],[26.500,25.500],[13.500,25.500]][i],wash:i=>[[19.500,16.500],[20.500,16.500],[22.500,16.500],[20.500,18.500],[22.500,18.500]][i]};
+const SPOT={count:i=>[8.500+i*4+(i>1?4:0),12.500],meal:i=>[[7.500,18.500],[9.500,18.500],[13.500,18.500],[15.500,18.500],[8.500,16.800]][i],work:i=>[[33.500,15.500],[36.500,15.500],[28.500,18.500],[36.500,18.300],[30.500,19.500]][i],yard:i=>[[11,24.500],[24.500,25.500],[18.500,25.300],[26.500,25.500],[13.500,25.500]][i],wash:i=>[[19.500,16.500],[20.500,16.500],[22.500,16.500],[20.500,18.500],[22.500,18.500]][i]};
 const IDLE=[[8,12],[14,11],[20,12],[26,11],[10,16.500],[16,20],[24,24],[32,24],[12,26],[20,24],[38,23],[21,18]];
 function plan(){const p=period();for(const m of G.men){const i=m.i,to=p[1]==='night'||G.min<420?[CELLX[FOLK[i].cell]+1.500,7.500]:p[1]==='free'?pick(IDLE):SPOT[p[1]](i);m.path=way(m.x,m.y,to[0],to[1],true);m.at=p[1];m.wait=3+rnd()*9}}
 /* ---- what is seen ---- */
@@ -48,7 +48,7 @@ const has=(k,n=1)=>G.inv.filter(i=>i===k).length>=n,nm=k=>tt(ITEMS[k].n);
 function give(k){if(G.inv.length>=CAP){ON.say(t('Your pockets are full','Ceplerin dolu'));return false}G.inv.push(k);ON.snd('pick');return true}
 const lose=k=>{const i=G.inv.indexOf(k);if(i>=0)G.inv.splice(i,1);return i>=0};
 /** two or three things bound together */
-function bind(l){const k=[...l].sort().join();const r=RECIPES.find(q=>[...q[1]].sort().join()===k);if(!r){ON.snd('no');return null}for(const i of r[1])lose(i);G.inv.push(r[0]);ON.snd('bind');ON.save();return r[0]}
+function bind(l){const k=[...l].sort().join();const r=RECIPES.find(q=>[...q[1]].sort().join()===k);if(!r||l.some(i=>!has(i,l.filter(q=>q===i).length))){ON.snd('no');return null}for(const i of r[1])lose(i);G.inv.push(r[0]);ON.snd('bind');ON.save();return r[0]}
 /* ---- what stands before him ---- */
 const WALLW=()=>{const p=G.p,[dx,dy]=[[0,1],[1,0],[0,-1],[-1,0]][p.dir],x=(p.x+dx*.8)|0,y=(p.y+dy*.8)|0;return[x,y,at(x,y)]};
 /** want: what was touched goes before what is only near */
