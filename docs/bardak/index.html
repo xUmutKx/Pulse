@@ -85,13 +85,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .go:active{transform:translate(1px,2px);box-shadow:inset 0 0 0 2px var(--gold),0 1px 0 var(--ink)}
 .go.a{background:var(--sp),var(--cream);color:var(--ink);box-shadow:inset 0 0 0 2px var(--red),2px 3px 0 var(--ink)}
 /* the cupboard */
-#shop{position:relative;background:var(--dt),var(--teal);border-top:3.500px solid var(--ink);box-shadow:inset 0 4px 0 var(--gold),inset 0 7px 0 var(--ink);display:flex;flex-direction:column;min-height:0;padding:12px 0 0}
+#shop{position:relative;background:var(--dt),var(--teal);border-top:3.500px solid var(--ink);box-shadow:inset 0 4px 0 var(--gold),inset 0 7px 0 var(--ink);display:flex;flex-direction:column;min-height:0;min-width:0;padding:12px 0 0}
 #tabs{display:flex;gap:6px;padding:0 10px 8px;align-items:center}
 #tabs button{min-height:44px;padding:8px 13px;border-radius:10px;font-weight:800;color:var(--cream);border:2px solid #0000;position:relative;white-space:nowrap}
 #tabs button.on{background:var(--sp),var(--cream);color:var(--ink);border-color:var(--ink)}
 #tabs button em{font-style:normal;font-size:12px;background:var(--red);color:var(--cream);border-radius:9px;padding:1px 7px;margin-left:5px;border:1.500px solid var(--ink)}
 #tabs #amt{margin-left:auto;background:#0e363b;border-color:var(--ink);min-width:62px;text-align:center}
-#list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px calc(68px + env(safe-area-inset-bottom));display:grid;gap:7px;align-content:start;scrollbar-width:none}
+#t2 canvas{width:30px;height:30px;vertical-align:middle;margin:-6px 0}#tabs #t2{padding:8px 9px}#tabs #t2 em{margin-left:3px}
+#tin{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px 8px 7px;background:var(--sp),var(--gold);border:2.500px solid var(--ink);border-radius:11px;box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 3px var(--deep),2px 3px 0 #0b2b30}
+#tin b{display:block;font-weight:900;font-size:16px;line-height:1.15}#tin span{display:block;font-size:12.500px;line-height:1.25;font-weight:600}#tin i{display:block;height:8px;margin-top:5px;border:2px solid var(--ink);border-radius:5px;background:var(--cream);overflow:hidden}#tin i u{display:block;height:100%;background:#4d7a3a}#tin .go:disabled{filter:saturate(.3);opacity:.6}
+.it.own{background:var(--sp),#c9d3a0}.it.own .pr{color:#33551f}
+#guest .wt{display:flex;gap:7px;justify-content:center;align-items:center;font-weight:700}#guest .wt em{width:15px;height:15px;border-radius:50%;border:2px solid var(--ink);flex:none}
+#list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px calc(68px + env(safe-area-inset-bottom));display:grid;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr);gap:7px;align-content:start;scrollbar-width:none}
 #list::-webkit-scrollbar{display:none}
 .it{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px 6px 7px;min-height:70px;background:var(--sp),var(--cream);border:2.500px solid var(--ink);border-radius:11px;box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3px #b3261b66,2px 3px 0 #0b2b30}
 .it:active{transform:translate(1px,2px);box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3px #b3261b66,0 1px 0 #0b2b30}
@@ -116,12 +121,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #title canvas{width:min(620px,94vw,calc(74vh));pointer-events:none}
 #title .bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;width:min(560px,100%)}
 #title .bt .go{min-width:130px}#title #play{font-size:20px;min-height:56px;width:280px;margin:0 calc(50% - 140px)}
-#wip{display:inline-flex;gap:8px;align-items:center;margin-top:10px;background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:5px 13px;font-weight:800;font-size:14px;transform:rotate(-1.500deg);box-shadow:1.500px 2px 0 var(--ink);text-align:center}
-#wip::before{content:"";width:20px;height:12px;flex:none;border:1.500px solid var(--ink);background:repeating-linear-gradient(-45deg,var(--ink) 0 4px,var(--cream) 4px 8px)}
 body.t #sign,body.t #news,body.t #brew,body.t .rb,body.t #luck,body.t #guest{display:none}body.t #app{grid-template-rows:1fr 0;grid-template-columns:1fr}body.t #shop{display:none}
 @media (orientation:landscape) and (min-width:640px){#app{grid-template-rows:none;grid-template-columns:minmax(0,1fr) clamp(300px,37vw,430px)}#shop{border-top:0;border-left:3.500px solid var(--ink);box-shadow:inset 4px 0 0 var(--gold),inset 7px 0 0 var(--ink);padding:calc(10px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 7px}#sign b{font-size:clamp(20px,3vw,34px)}#bm{right:9px}}
 @media (max-height:460px) and (orientation:landscape){#sign{padding:5px 16px 6px}#news{top:calc(62px + env(safe-area-inset-top));font-size:12px}#title{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:10px}#title canvas{width:min(430px,92vh)}#title #play{width:auto;margin:0}#title .bt{width:100%;flex-wrap:nowrap}#brew{padding:3px 10px 6px}#luck{bottom:56px}}
-@media (max-width:400px){#tabs button{padding:8px 10px;font-size:14px}}
+@media (max-width:440px){#tabs{gap:3px;padding:0 8px 8px}#tabs button{padding:8px 8px;font-size:14px}#tabs button em{margin-left:3px;padding:1px 5px}#tabs #t2{padding:8px 5px}#tabs #amt{min-width:48px}}
 </style>
 </head>
 <body class="t">
@@ -134,17 +137,19 @@ body.t #sign,body.t #news,body.t #brew,body.t .rb,body.t #luck,body.t #guest{dis
   <div id="brew" class="plate"><div class="l"><span id="bt"></span><b id="bx"></b></div><div id="bar"><u id="ned"></u></div></div>
   <div id="guest" class="plate" hidden></div>
  </div>
- <div id="shop"><div id="tabs"><button id="t0"></button><button id="t1"></button><button id="amt"></button></div><div id="list"></div></div>
+ <div id="shop"><div id="tabs"><button id="t0"></button><button id="t1"></button><button id="t2" hidden></button><button id="amt"></button></div><div id="list"></div></div>
 </div>
 <div id="veil" class="veil" hidden></div>
-<div id="title"><div style="text-align:center"><canvas id="logo"></canvas><br><span id="wip"></span></div><div class="bt"><button id="play" class="go"></button><button id="goals" class="go a"></button><button id="how" class="go a"></button></div></div>
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="art.js"></script>
+<div id="title"><div style="text-align:center"><canvas id="logo"></canvas></div><div class="bt"><button id="play" class="go"></button><button id="goals" class="go a"></button><button id="how" class="go a"></button></div></div>
+<script src="data.js?v=2"></script>
+<script src="data2.js?v=2"></script>
+<script src="core.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="art2.js?v=2"></script>
 <script src="../_plus.js"></script>
 <script src="../_guide.js"></script>
-<script src="room.js"></script>
-<script src="game.js"></script>
-<script src="guide.js"></script>
+<script src="room.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="guide.js?v=2"></script>
 </body>
 </html>
