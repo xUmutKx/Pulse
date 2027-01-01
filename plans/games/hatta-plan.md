@@ -9,6 +9,11 @@ Own look: a folded paper map under a desk lamp at night, painted steel console, 
 - Play: 3 lines ring; ask place / state, give advice (right buys time, wrong costs), send from 8 vehicles (2 ambulances, medic bike, 2 cars, police bike, engine, ladder). Events get worse, then are lost. Ambulance takes the patient to hospital. Report of 14 events, 5 stamps, best per city, 6 goals, 3 levels, save text (Plus).
 - Save: localStorage 'hatta' {v:1,n,best{city},city,mute}, hatta.plus, hatta.guide. Keep these names.
 
+## Added after stage 1 (deeper play)
+- Switchboard: a caller can be put on hold (button or another line, key H) and loses patience there; second callers about an event already on the board (merge them, never promise a crew that has not set out).
+- Crews tire and rest; weather per shift (rain, match night, storm) slows roads and brings three reports at once.
+- Station garage: the night's pay buys a third ambulance, fourth patrol, second engine, fourth line, workshop, rest room, two courses. Save adds money and own{}.
+
 ## Next stages
 2. 911 as a game of its own: US cities (grid streets), separate look of the desk and phone, separate services (city police, sheriff, fire with paramedics), own call list and rules; 112 keeps one number for all (add gendarmerie, coast guard, forest fire crew by city).
 3. Fleet screen: 25+ vehicles with crews, equipment, buying, garages on the map, helicopters and boats where there is water.

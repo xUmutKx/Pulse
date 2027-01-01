@@ -89,3 +89,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Tuz Biber: 1-4 aşçı (köşe kumandaları, oda koduyla çok telefon), bot yardımcı, gece treni ve kar kampı eklendi (derlenmedi; gerçek telefonlarda denenmedi, odada misafir tarafında parçacık ve bazı sesler yok).
 - Tuz Biber eksik: yeni mekânların farklı tezgâh dizilişi, 3'ten fazla yemek, açılıp kapanan engeller, bölüm sırası ve yıldızla açılan mutfaklar.
 - Oyun Odası: alt kat kapak ve halıyla açılır, korku kapısı alt katta, yeni oyunlar bilgisayarın üstünde (telefonda denenmedi).
+
+- Hatta Kalın derinleşti: bekletmeli santral, ikinci arayanlar, yorulan ekipler, hava ve toplu ihbar, istasyon garajı (derlenmedi; telefonda denenmedi).
