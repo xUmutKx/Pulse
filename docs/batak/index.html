@@ -34,7 +34,7 @@ if(window.PulseApp){var I=document.createElement('button');I.type='button';I.set
 addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
 })();
-</script><script src="../_site/app.js" data-id="batak" data-at="./" data-mb="5.0" data-icon="../_site/icons/batak.png" data-name="[&quot;Batak&quot;, &quot;Batak&quot;]"></script><link rel="icon" href="../_site/icons/batak.png">
+</script><script src="../_site/app.js" data-id="batak" data-at="./" data-mb="5.2" data-icon="../_site/icons/batak.png" data-name="[&quot;Batak&quot;, &quot;Batak&quot;]"></script><link rel="icon" href="../_site/icons/batak.png">
 <meta charset="utf-8">
 <script src="../_lang.js"></script><script src="../_pad.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -43,8 +43,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </head>
 <body>
 <script src="../_g3.js"></script>
-<script src="../_table.js"></script>
-<script src="../_flat.js"></script>
+<script src="../_table.js"></script><script src="../_hall.js"></script>
+<script src="../_flat.js"></script><script src="../_coach.js"></script>
 <script id="rules">
 /* Batak with bidding. Cards 0..51 are suit*13+rank: suits spade, heart, diamond, club; rank 0 is the ace, which is the highest. */
 const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,FORCED=4;
@@ -91,7 +91,7 @@ const Rules=(()=>{const su=c=>c/13|0,rk=c=>c%13,pw=c=>rk(c)===0?13:rk(c),MIN=5,F
   function measure(V,r=Math.random,N=40){const un=unseen(V),o=[];for(let s=0;s<4;s++){const n=V.hand.filter(c=>su(c)===s).length;if(n<3&&o.length){o.push({s,avg:-1,got:[]});continue}const got=[];for(let k=0;k<N;k++){const g=guess(V,un,r);got.push(rollout(g.map((x,j)=>j===V.me?V.hand.slice():x),[],s,false,V.me,[0,0,0,0],r,null)[V.me])}got.sort((a,b)=>a-b);o.push({s,n,avg:got.reduce((a,b)=>a+b,0)/N,got})}return o}
   function thinkBid(V,r=Math.random,N=40){let m=0;for(const o of measure(V,r,N)){if(o.avg<0)continue;let k=0;for(let n=MIN;n<=13;n++)if(o.got.filter(g=>g>=n).length>=N*.56)k=n;m=Math.max(m,k)}const next=Math.max(MIN,V.high+1);return m>=next?next:0}
   function thinkTrump(V,r=Math.random,N=40){let b=null;for(const o of measure(V,r,N)){const q=o.avg<0?-1:o.got.filter(g=>g>=V.high).length/N*3+o.avg*.5+o.n*.02;if(!b||q>b.q)b={q,s:o.s}}return b.s}
-  return{make,deal,bid,name,play,legal,best,view,think,thinkBid,thinkTrump,done,quick,su,rk,pw,MIN}})();
+  return{make,deal,bid,name,play,legal,best,view,think,thinkBid,thinkTrump,measure,done,quick,su,rk,pw,MIN}})();
 </script>
 <script>
 'use strict';
@@ -105,28 +105,29 @@ function words(){const bidp=S.phase==='bid',on=j=>S.phase!=='end'&&S.turn===j;fo
   if(S.trump>=0){const p=T.tall?[-3.9,4.8]:[-8.6,2.2];T.tag('koz',suitIcon(S.trump,26)+'<small>'+S.high+'</small>',p[0],.2,p[1])}else T.tag('koz',null);
   Kit.hud([...S.total.map((v,j)=>[v,name(j)]),[Math.min(S.n,S.rounds.length+(S.phase==='end'?0:1))+'/'+S.n,t('Round','El')]])}
 function table(){IT={};for(let c=0;c<52;c++)IT[c]=T.add(c,{x:0,y:1,z:mid().z,rz:PI})}
-const save=()=>{Kit.keep.g=S;Kit.save()},by=()=>document.documentElement.style.setProperty('--by',(T.reach+8)+'px');
+const save=()=>{if(S.lesson||S.drill)return;Kit.keep.g=S;Kit.save()},by=()=>document.documentElement.style.setProperty('--by',(T.reach+8)+'px');
 async function play(j,c){await Link.go(j,c);const k=S.trick.length,e=Rules.play(S,j,c),i=IT[c];save();i.hot=0;T.to(i,onTable(j,k,c),.28,0,j?1.3:.4);T.tick();if(j===0)lay(.25);words();if(e.broke)Kit.tune([330,440],.08,.08);await T.wait(.34);
   if(e.won>=0){for(const[,x]of e.trick)IT[x].hot=x===c&&e.won===j||e.trick.some(q=>q[0]===e.won&&q[1]===x)?.8:0;T.stir();await T.wait(.62);for(const[,x]of e.trick)IT[x].hot=0;lay(.4);Kit.hiss(.14,1500,.1,500,'bandpass');if(e.won===0)Kit.tone(660,.12,'triangle',.06);await T.wait(.3)}else lay(.3)}
-async function doTurn(){const j=S.turn;if(S.phase==='bid'){let n;if(j===0&&!T.robot){by();n=await new Promise(ok=>{bidding=1;words();const l=[{n:t('Pass','Pas'),f:()=>ok(0)}],a=Math.max(Rules.MIN,S.high+1);for(let k=a;k<=Math.min(13,a+3);k++)l.push({n:''+k,go:k===a,f:()=>ok(k)});T.bar(l)});bidding=null;T.bar([])}else{if(Link.hear(j))n=await Link.next();else{const v=Rules.view(S,j);await T.wait(.5+Math.random()*.4);n=Rules.thinkBid(v,Math.random,T.speed>4?12:40)}T.speak(j,n?''+n:t('Pass','Pas'))}await Link.go(j,n);Rules.bid(S,j,n);T.tick(2);save();words();await T.wait(.4);return}
+async function doTurn(){const j=S.turn;if(S.drill&&!Link.on){if(j===0)Ogret.tip();else if(S.phase!=='play')Usta.hush()}if(S.phase==='bid'){let n;if(j===0&&!T.robot){by();n=await new Promise(ok=>{bidding=1;words();const l=[{n:t('Pass','Pas'),f:()=>ok(0)}],a=Math.max(Rules.MIN,S.high+1);for(let k=a;k<=Math.min(13,a+3);k++)l.push({n:''+k,go:k===a,f:()=>ok(k)});T.bar(l)});bidding=null;T.bar([])}else{if(Link.hear(j))n=await Link.next();else{const v=Rules.view(S,j);await T.wait(.5+Math.random()*.4);n=Rules.thinkBid(v,Math.random,T.speed>4?12:40)}T.speak(j,n?''+n:t('Pass','Pas'))}await Link.go(j,n);Rules.bid(S,j,n);T.tick(2);save();words();await T.wait(.4);return}
   if(S.phase==='trump'){let s;if(j===0&&!T.robot){by();s=await new Promise(ok=>{bidding=1;words();T.bar([0,1,3,2].map(k=>({n:suitIcon(k,28),l:['♠','♥','♦','♣'][k],f:()=>ok(k)})))});bidding=null;T.bar([])}else if(Link.hear(j))s=await Link.next();else{await T.wait(.7);s=Rules.thinkTrump(Rules.view(S,j),Math.random,T.speed>4?10:40)}await Link.go(j,s);Rules.name(S,j,s);save();words();Kit.tune([392,523,659],.09,.09);const m=mid();T.tag('big',suitIcon(s,64)+'<small>'+name(j)+' · '+S.high+'</small>',m.x,.2,m.z);await T.wait(1.2);T.tag('big',null);words();return}
   if(j===0&&!T.robot){const l=Rules.legal(S.hands[0],S.trick,S.trump,S.broken),h=S.hands[0].map(c=>IT[c]);lit(h,i=>l.includes(i.face));const c=await new Promise(ok=>ask=ok);ask=null;lit(h);await play(0,c)}
   else if(Link.hear(j))await play(j,await Link.next());
   else{const a=performance.now(),c=Rules.think(Rules.view(S,j),Math.random,T.speed>4?6:45);await T.wait(Math.max(.05,.55+Math.random()*.25-(performance.now()-a)/1000));await play(j,c)}}
 async function run(){for(;;){words();if(S.phase!=='end'){await doTurn();continue}
-    if(S.rounds.length&&!S.shown){await T.wait(.6);S.shown=1;save();const end=Rules.done(S),x=S.rounds[S.rounds.length-1],won=S.total[0]===Math.max(...S.total),k=x.won[x.by]>=x.high;if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}Kit.tune((end?won:x.v[0]>0)?[523,659,784,1047]:[440,392,330],.12);
-      const go=await T.sheet(end?(won?t('You win','Kazandın'):name(S.total.indexOf(Math.max(...S.total)))+t(' wins',' kazandı')):name(x.by)+'  '+x.won[x.by]+' / '+x.high,[0,1,2,3].map(name),S.rounds.map(r=>({v:r.v.map((v,j)=>(j===r.by?'<b'+(v<0?'':' class="w"')+'>':'<span>')+(v>0?'+':'')+v+(j===r.by?'</b>':'</span>'))})),S.total,{last:end,ok:k});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
+    if(S.rounds.length&&!S.shown){await T.wait(.6);S.shown=1;save();const end=Rules.done(S),x=S.rounds[S.rounds.length-1],won=S.total[0]===Math.max(...S.total),k=x.won[x.by]>=x.high;if(S.drill)Usta.hush();else if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}Kit.tune((end?won:x.v[0]>0)?[523,659,784,1047]:[440,392,330],.12);
+      const go=await T.sheet(end?(won?t('You win','Kazandın'):name(S.total.indexOf(Math.max(...S.total)))+t(' wins',' kazandı')):name(x.by)+'  '+x.won[x.by]+' / '+x.high,[0,1,2,3].map(name),S.rounds.map(r=>({v:r.v.map((v,j)=>(j===r.by?'<b'+(v<0?'':' class="w"')+'>':'<span>')+(v>0?'+':'')+v+(j===r.by?'</b>':'</span>'))})),S.total,{last:end,ok:k});if(end){if(S.drill){if(go)Ogret.drill();return}if(go){const m=S.mode;T.begin();fresh(m)}return}}
     S.shown=0;await Link.deal(S,()=>Rules.deal(S));save();T.clear();table();await T.wait(.2);lay(.4,{wait:.045});for(let i=0;i<9;i++)setTimeout(()=>T.tick(),i*75);words();await T.wait(1.1)}}
 function fresh(m){S=Rules.make(LEN[m]);S.mode=m;go()}
 function go(){T.people=[null,{who:0},{who:1},{who:2}];table();T.laid=()=>{lay(.01);words();by()};if(S.phase!=='end')lay(.01);words();run()}
-const may=i=>S.phase==='play'&&S.turn===0&&Rules.legal(S.hands[0],S.trick,S.trump,S.broken).includes(i.face);
+const may=i=>S.lesson?true:S.phase==='play'&&S.turn===0&&Rules.legal(S.hands[0],S.trick,S.trump,S.broken).includes(i.face);
 const touch=holder({cards:()=>ask&&S.hands[0].map(c=>IT[c]),may,no:()=>Kit.tone(150,.1,'square',.04,110),play:i=>ask(i.face),back:()=>lay(.2)});
-T.kit({bird:true,link:{far:()=>2},id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
+T.kit({bird:true,link:{far:()=>2,skip:[LEN.length]},id:'batak',name:'Batak',about:t('Bid. Name the trump. Take what you promised.','İhaleye gir. Kozu söyle. Sözünü tut.'),accent:'#7fd0ff',dark:'#06202e',back:'#0c1016',
   table:()=>({...Deck.sheet(),id:11,people:FOLK.slice(2,5),felt:0x1f4a7a,line:0xd8c48a,rim:0x5a3018,wall:0x7f8a86,dado:0x3a2a20,rugA:0x24344e,rugC:0x6e2a30,backA:'#24507a',backB:'#122a48',shadeC:0x2a5a4a,tea:[[10.4,4.4,6.6,5.8,0],[-10.4,-5.2,-6.2,-7.4,1]]}),
   show(){T.people=[null,{who:0},{who:1},{who:2}];for(let j=1;j<4;j++)held(Array.from({length:9},()=>T.add(52)),j,{d:.01});[[13,1],[24,2],[21,3],[14,0]].forEach(([c,j],k)=>T.add(c,onTable(j,k,c)));[0,12,11,10,9,8].forEach((c,i)=>T.add(c,{x:-3.2+i*1.15+(T.tall?0:2),y:.06+i*.036,z:(T.tall?6:4.4)+Math.abs(i-2.5)**2*.09,ry:-.12*(i-2.5),rz:0}))},
-  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.total.join(' · '),2]);return l},
-  start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;bidding=null;T.over()},touch:(k,e)=>touch(k,e)});
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.total.join(' · '),2]);const n=Course.count();l.push([t('Learn','Öğren'),n?n+' / '+Course.list.length:t('From the first card on','İlk kâğıttan başla'),!g&&!n&&!Object.keys(s).length?2:1]);return l},
+  start(i){if(i===Kit.cfg.modes().length-1){Course.menu();return'stay'}Course.stop();T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;bidding=null;Course.stop();T.over()},touch:(k,e)=>touch(k,e)});
 </script>
+<script src="lessons.js"></script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
