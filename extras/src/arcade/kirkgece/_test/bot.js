@@ -1,0 +1,15 @@
+// a player made of rules: node bot.js siege grade [seeds] [verbose]
+const X=require('./node.js')();const[,,sg='harvest',grade='normal',n='2',v='']=process.argv;
+function play(sg,grade,seed,o={}){const M=X.SIEGES[sg],L=o.L||new X.Land(M),s=new X.Sim(M,L,{grade,seed,hero:o.hero||'h_deniz',load:o.load});let R=seed*97+5;const rnd=()=>{R=(R*16807)%2147483647;return R/2147483647};
+ const load=o.load||['picket','lobber','chiller','sparks','rotary','baker','longshot','captain'];
+ // the best of many spots: how much of the road lies within reach
+ const cover=(x,z,r)=>{let c=0;for(const rd of L.roads)for(let i=0;i<rd.n;i+=4)if((rd.x[i]-x)**2+(rd.z[i]-z)**2<r*r)c++;return c};const spot=id=>{const C=X.CREW[id];let b=null,bv=-1;for(let k=0;k<90;k++){const x=(rnd()-.5)*(L.W-4),z=(rnd()-.5)*(L.H-4);if(s.canPlace(id,x,z))continue;const r=C.f==='farm'?0:(C.s.r||6);let v=C.f==='farm'?10-cover(x,z,8):cover(x,z,r)+rnd()*3;if(C.f==='aura')v=s.crews.filter(c=>Math.hypot(c.x-x,c.z-z)<r).length*10;if(v>bv){bv=v;b=[x,z]}}return b};
+ const log=[];let guard=0;while(!s.over&&guard++<2e6){if(!s.on){// spend
+   for(let k=0;k<60;k++){let best=null,bv=0;const late=s.night;for(const c of s.crews)for(const l of X.NEXT(c.lv)){const p=s.price(c,l),a=X.crewAt(c.id,c.lv),b=X.crewAt(c.id,l),q=S=>{const f=c.C.f;if(f==='farm')return S.pay*(s.night<26?1.1:0.02);if(f==='aura')return (S.haste||0)*140*(1+late*.5)+(S.reach||0)*60;let d=(S.d||0)*(S.n&&f!=='chain'?S.n:1)/(S.c||1)*(f==='chain'?Math.sqrt(S.n):1)*(S.sp?2.2:1)*(f==='cone'?2:1);if(f==='beam')d=S.d*S.ramp*.7;d+=(S.burn||0)*1.5+(S.slow||0)*40*(1+late*.12);return d};const g=(q(b)-q(a))/p;if(p<=s.cash&&g>bv){bv=g;best=()=>s.train(c,l)}}
+    for(const id of load){const C=X.CREW[id];if(C.cost>s.cash)continue;const have=s.crews.filter(c=>c.id===id).length;if(id==='baker'&&(have>=5||s.night>20||s.night<1))continue;if(C.f==='aura'&&(have>=1||s.crews.length<7))continue;if(id==='chiller'&&have>=2)continue;const a=X.crewAt(id,0);let d=C.f==='farm'?a.pay*1.1:C.f==='aura'?30:(a.d||0)*(a.n&&C.f!=='chain'?a.n:1)/(a.c||1)*(C.f==='chain'?1.7:1)*(a.sp?2.2:1)*(C.f==='cone'?2:1)+(a.slow||0)*40;const g=d/C.cost*(s.crews.length<5?2.5:s.crews.length<14?1.1:.5);if(g>bv){const q=spot(id);if(q){bv=g;best=()=>s.add(id,q[0],q[1])}}}
+    if(s.hero&&s.hero.lv<5&&s.cash>X.HUP[s.hero.lv+1]*2.5)best=()=>s.heroUp();if(!best||!best())break}
+   log.push([s.night,Math.round(s.cash),s.gate,s.crews.length]);s.start()}
+  for(const c of s.crews)if(c.S.ab)s.volley(c);if(s.hero&&s.foes.length>8)s.skill(0);s.step();s.out.length=0}
+ return{s,log}}
+if(require.main===module){const L=new X.Land(X.SIEGES[sg]);for(let i=1;i<=+n;i++){const t=Date.now(),{s,log}=play(sg,grade,i,{L});console.log(sg,grade,'seed',i,s.over>0?'WON':'lost at '+s.night,'gate',s.gate+'/'+s.gateMax,'time',(s.time/60).toFixed(1)+'min','earned',Math.round(s.earned),'kills',s.kills,(Date.now()-t)+'ms');if(v)console.log(log.map(l=>l.join(':')).join(' '),'\n',s.crews.map(c=>c.id+c.lv+':'+Math.round(c.dealt/1000)+'k').join(' '),s.hero&&Math.round(s.hero.dealt))}}
+module.exports=play;

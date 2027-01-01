@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script src="../gl.js"></script><script src="../tex.js"></script><script src="../sculpt.js"></script><script src="../rig.js"></script><script src="../body.js"></script><script src="../arms.js"></script><script src="../men.js"></script><script src="../dead.js" onerror="0"></script>
+<script>
+const ENV={day:{sunD:[.45,.72,.53],sunC:[2.6,2.3,1.9],ambU:[.55,.66,.85],ambD:[.32,.28,.24],fog:[.62,.70,.80,.004],wind:[.3,.2],bounds:[-36,-24,36,24],skyA:[.20,.38,.70],skyB:[.68,.76,.84],exp:.62,night:0}};
+{const l=Math.hypot(...ENV.day.sunD);ENV.day.sunD=ENV.day.sunD.map(v=>v/l)}
+async function boot(){GX.Q.msaa=4;if(!GX.init(document.getElementById('c')))throw Error('no gl');GX.bounds=ENV.day.bounds;for(let i=0;i<GX.gridBase.length;i+=4)GX.gridBase[i+3]=255;GX.gridDirty=true;GX.link();await TEX.make();GX.size();
+ const S=new Sculpt(1);S.ink(0x8a8a86,'concrete',.1);S.sheet(1,1,(i,j)=>[i*80-40,0,40-j*80]);window.floor=GX.still(GX.mesh(S.done()),[0,0,0,0,1,1,1,0,1,1,1,0]);}
+/** list of {data,build,clip,t,x,z,yaw,s} */
+function show(list,cam){const ms=list.map(o=>{const m=GX.crowd(GX.mesh(o.data),1);const c=RIG.clip(o.build,o.clip||'rifle.idle'),f=c.r+((o.t||0)*c.n|0)%c.n;m.a.set([o.x,o.y||0,o.z,o.yaw||0,o.s||1,f,f,0,1,1,1,0,0,0,0,1]);m.count=1;return m});
+ const g=GX.gl,e=ENV.day;GX.frame({eye:cam.eye,at:cam.at,fov:cam.fov||.5,far:200},e,1);GX.gridSend();ms.forEach(m=>GX.send(m));
+ GX.shadowStatic(e,10,LM=>{});
+ GX.shadowDyn(e,cam.at,cam.r||6,LM=>{const u=GX.use('dunit');g.uniformMatrix4fv(u.LM,false,LM);GX.units();ms.forEach(m=>GX.drawM(m))});
+ GX.frame({eye:cam.eye,at:cam.at,fov:cam.fov||.5,far:200},e,1);
+ GX.open();GX.use('props');GX.drawM(floor);GX.use('units');ms.forEach(m=>GX.drawM(m));GX.sky();GX.close({});const er=g.getError();ms.forEach(m=>GX.drop(m));return{er,tris:GX.tris}}
+</script>
