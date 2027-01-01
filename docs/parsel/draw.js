@@ -20,6 +20,9 @@ function ground(){GW.clearRect(0,0,GD.width,GD.height);for(let d=0;d<2*N-1;d++)f
 const cars=[],burn=[],VX=[1,0,-1,0],VY=[0,1,0,-1];
 /** A city that is opened is awake already. */
 const fill=()=>{for(let q=0;q<400;q++)traffic(.05)};
+/** Rain or snow over the screen, by the day's weather. */
+const drops=[];function sky(t){const w=Sim.G.wx||0;if(!w){drops.length=0;return}const want=w===2?160:220;while(drops.length<want)drops.push({x:Math.random(),y:Math.random(),v:.6+Math.random()*.6,s:Math.random()});c.save();c.setTransform(1,0,0,1,0,0);if(w===1){c.strokeStyle='rgba(200,215,235,.55)';c.lineWidth=1.2*dpr;c.beginPath()}else c.fillStyle='rgba(250,252,255,.9)';
+  for(const d of drops){d.y+=(w===1?.018:.004)*d.v;d.x+=w===2?Math.sin(t+d.s*9)*.0008:-.003*d.v;if(d.y>1){d.y=0;d.x=Math.random()}if(d.x<0)d.x+=1;const X=d.x*W,Y=d.y*H;if(w===1){c.moveTo(X,Y);c.lineTo(X-3*dpr,Y+12*dpr)}else c.fillRect(X,Y,(1.5+d.s*1.5)*dpr,(1.5+d.s*1.5)*dpr)}if(w===1)c.stroke();c.restore()}
 /** Little people on the pavements: as many as the town is big, drawn after the plots. */
 const folk=[],FC=['#c8322b','#2c6f9c','#e6c766','#4f8a55','#f0ece0','#7a4a9a'];
 function walkers(t){const want=Math.min(160,(Sim.S.pop||0)/12)|0;while(folk.length<want){for(let q=0;q<20;q++){const a=Math.random()*N|0,b=Math.random()*N|0;if(rd(a,b)){folk.push({x:a,y:b,d:Math.random()*4|0,f:Math.random(),s:Math.random()<.5?.2:.8,c:FC[Math.random()*6|0],v:.15+Math.random()*.15});break}}if(folk.length<want&&Math.random()<.9)break}folk.length=Math.min(folk.length,want);
@@ -44,7 +47,7 @@ function city(t,G=Sim.G){fit();if(stale)ground();c.setTransform(1,0,0,1,0,0);c.f
   const warn=[];each((x,y)=>{const i=I(x,y),X=wx(x,y),Y=wy(x,y),k=G.kind[i];if(G.ter[i]===1&&!k){const h=hs(x,y);if(h%5===0){const p=Math.sin(t*1.3+h%17);if(p>.1)spr(c,'glint'+h%3,X+(p*3|0),Y,Math.min(.8,p))}}
     if(k===1){if(lamp(x,y))spr(c,'lamp',X,Y)}else if(k===3){const b=G.list[G.b[i]];if(b&&b.x===x&&b.y+b.n-1===y)thing(b,t,warn)}else if(k===0&&G.tree[i])spr(c,'tree'+(G.tree[i]-1),X,Y);const l=by.get(i);if(l)for(const v of l)car(c,v)});
   for(let k=burn.length-1;k>=0;k--){const f=burn[k];f.t-=1/60;if(f.t<=0){burn.splice(k,1);continue}const X=wx(f.x,f.y),Y=wy(f.x,f.y)+8*f.n;smoke(c,X,Y-6,t+k,6,1);if(f.t>6){c.globalCompositeOperation='lighter';c.globalAlpha=.5+.3*Math.sin(t*20+k);c.drawImage(glow,X-34,Y-24);c.globalAlpha=1;c.globalCompositeOperation='source-over'}}
-  walkers(t);
+  walkers(t);if(Sim.winter()){c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle='rgba(236,243,252,.26)';c.fillRect(0,0,W,H);c.restore()}sky(t);
   const blink=t%1.6<1.1;if(blink)for(const[b,w]of warn)sign(wx(b.x,b.y),wy(b.x,b.y)+8*b.n-tall(b)-4,w)}
 const tall=b=>{const q=AT[pic(b)];return q?q[3]-8*b.n:20};
 const pic=b=>b.z?b.z+b.lv+b.v:b.t==='wind'?'wind0':THING[b.t]?THING[b.t].pic:'';
