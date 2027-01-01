@@ -34,7 +34,7 @@ POSE.read_=T=>({chest:[.02],head:[.3],armL:[-.62,0,.1],armR:[-.62,0,-.1],foreL:[
 for(const k in ACT)if(ACT[k].same){const a=ACT[k];ACT[k]={...ACT[a.same],on:a.on,key:a.same}}else ACT[k].key=k;
 const WISH={cook:['Cook a proper meal','Güzel bir yemek pişir'],paint:['Spend time at the easel','Şövalenin başına geç'],read:['Read something','Bir şeyler oku'],dance:['Dance to a record','Plakla dans et'],stars:['See the stars','Yıldızlara bak'],call:['Hear a friend\'s voice','Bir dostun sesini duy'],tend:['Get hands into the soil','Ellerini toprağa sok'],work:['Earn a little','Biraz para kazan'],game:['Beat that level','Şu bölümü geç'],wear:['Wear something else','Başka bir şey giy'],apple:['Taste an apple','Bir elma tat']};
 const Life={S:null,on(){},pace:[0,1,3,9],
-  fresh:()=>({v:1,day:1,min:8*60+10,cash:340,x:5.05,z:6.6,ry:0,need:{food:58,sleep:88,clean:62,loo:54,joy:56,talk:48},skill:{cook:0,paint:0,work:0,green:0},art:0,pic:0,sold:0,apples:3,letter:1,free:1,wish:['cook','dance','read'],mem:0,wear:0,lamp:{},paid:1}),
+  fresh:()=>({v:1,day:1,min:8*60+10,cash:340,x:4.55,z:4.7,ry:.5,need:{food:58,sleep:88,clean:62,loo:54,joy:56,talk:48},skill:{cook:0,paint:0,work:0,green:0},art:0,pic:0,sold:0,apples:3,letter:1,free:1,wish:['cook','dance','read'],mem:0,wear:0,lamp:{},paid:1}),
   load(d){const f=Life.fresh();Life.S=d&&d.v===1?{...f,...d,need:{...f.need,...d.need},skill:{...f.skill,...d.skill}}:f;Life.q=[];Life.now=null;Life.idle=0;Life.A={k:'stand',T:0,q:0,y:0,sit:0};return Life.S},
   q:[],now:null,idle:0,A:{k:'stand',T:0,q:0,y:0,sit:0},
   get hour(){return Life.S.min/60},get asleep(){return!!(Life.now&&Life.step&&Life.step.bed&&Life.A.sit>.9)},
