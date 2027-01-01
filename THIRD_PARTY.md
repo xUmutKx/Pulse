@@ -253,6 +253,8 @@ Shaped from the base mesh, targets and rig weights of [MPFB2 / MakeHuman](https:
 ## Fonts and games in the web games
 
 - **Jost** by The Jost Project Authors (https://github.com/indestructible-type), SIL Open Font License 1.1: the lettering of All Hours (Gece Gündüz); the licence lies beside it (`extras/src/arcade/gecegunduz/FONT-LICENSE.txt`).
+- **TheoTown plugins by Kingtut 101** (https://github.com/KINGTUT10101/TheoTownPlugins), GPL-3.0: eight things on the plugin shelf of Block & Parcel, as the author made them (`extras/src/arcade/parsel/plug/CREDITS.txt`). Pulse is not connected with TheoTown or its makers.
+- **osifont** (https://github.com/hikikomori82/osifont), GPL-3.0 with font exception: the lettering of Block & Parcel, a subset (`extras/src/arcade/parsel/FONT-LICENSE.txt`).
 - **National Park** by The National Park Project Authors (https://github.com/benhoepner/National-Park), SIL Open Font License 1.1: the lettering of Patika; the licence lies beside it (`extras/src/arcade/patika/FONT-LICENSE.txt`).
 - **Dustwake** and **Cota Cero** by ammosu (https://github.com/ammosu/dustwake, https://github.com/ammosu/cota-cero), MIT; the licences lie in `extras/src/arcade/dustwake/` and `extras/src/arcade/cotacero/`. three.js inside them: MIT. Cota Cero's streets and houses: © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), ODbL; its heights: Mapzen/AWS Terrain Tiles. Changed for Pulse: Turkish in the place of Chinese, one language choice with our other games.
 - **Ridge Run** by Tito Mitto (https://github.com/titomitto/ridge-run), MIT; the rider is based on "Man" by thejagstudio, CC BY 4.0, the textures are from Poly Haven, CC0 (`extras/src/arcade/ridgerun/CREDITS.txt`). Changed for Pulse: Turkish, km/h.

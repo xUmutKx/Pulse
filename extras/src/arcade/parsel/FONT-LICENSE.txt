@@ -1,0 +1,4 @@
+osifont.woff2 is a subset of osifont (https://github.com/hikikomori82/osifont), lettering after ISO 3098.
+Copyright its contributors. GNU General Public License, version 3, with the GPL font exception:
+"As a special exception, if you create a document which uses this font, and embed this font or unaltered portions of this font
+into the document, this font does not by itself cause the resulting document to be covered by the GNU General Public License."

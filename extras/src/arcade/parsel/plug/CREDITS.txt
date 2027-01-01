@@ -1,0 +1,5 @@
+The pictures in this folder and the items in ../shelf.js are plugins for TheoTown made by Kingtut 101.
+Source: https://github.com/KINGTUT10101/TheoTownPlugins
+Licence: GNU General Public License, version 3 (the same as Pulse; see LICENSE at the top of this repository).
+Taken as they are from: Nature Pack 1.4, Picnic Pavilions 1.0, Dams 1.1, Flowers, Horses.
+Block & Parcel is not made, sponsored or endorsed by Kingtut 101 or by the makers of TheoTown.
