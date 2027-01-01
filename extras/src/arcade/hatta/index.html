@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Stay on the Line</title>
+<meta name="description" content="Stay on the Line: a night at the 112 desk over the map of a real city. Pick up, find out where, tell them what to do, and send the right crew. Under construction: its first stage.">
+<style>
+@font-face{font-family:"Hatta Plate";font-weight:600;src:url(fonts/barlow-condensed-latin-ext-600-normal.woff2)format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+@font-face{font-family:"Hatta Plate";font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2)format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+2000-206F,U+20AC}
+@font-face{font-family:"Hatta Type";font-weight:400;src:url(fonts/courier-prime-latin-ext-400-normal.woff2)format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+@font-face{font-family:"Hatta Type";font-weight:400;src:url(fonts/courier-prime-latin-400-normal.woff2)format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+2000-206F,U+20AC}
+@font-face{font-family:"Hatta Type";font-weight:700;src:url(fonts/courier-prime-latin-ext-700-normal.woff2)format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+@font-face{font-family:"Hatta Type";font-weight:700;src:url(fonts/courier-prime-latin-700-normal.woff2)format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+2000-206F,U+20AC}
+@font-face{font-family:"Hatta Hand";font-weight:600;src:url(fonts/caveat-latin-ext-600-normal.woff2)format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+@font-face{font-family:"Hatta Hand";font-weight:600;src:url(fonts/caveat-latin-600-normal.woff2)format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+2000-206F,U+20AC}
+:root{--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#1c110a;color:#f6eed8;font:600 16px/1.35 "Hatta Plate","Arial Narrow",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="helsinki.js"></script>
+<script src="map.js"></script>
+<script src="art.js"></script>
+<script src="calls.js"></script>
+<script src="game.js"></script>
+<script src="guide.js"></script>
+<script>boot()</script>
+</body>
+</html>
