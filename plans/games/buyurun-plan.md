@@ -20,11 +20,19 @@ An architect's desk. Each house is a model of card and balsa on a green cutting 
 - tune.js: a written tune per country, made with WebAudio (never listened to by a person yet).
 - Not there: the other four houses, several floors.
 
+## Stage 3: what stands now (this part wins over anything older above)
+- English name Front Desk; id, folder and save key stay `buyurun`. The pixel look is gone: everything is 3D.
+- Rooms are drawn by the player: a rectangle pulled over the floor (least size `MINI`, at most 14), corner handle, door button. `HEART` holds the machine of a room and its must-have things; a room without them does not work (`r.lack`). Things give points, five stars (`STEP5`, `starR`). Walls: paint, glass, wood, tiles in ten colours; eight floors.
+- Blocks (`BLK`, works.js): main, north, west, east, each up to five floors (`S.bf`), joined by passages (`LINK`). Blocks, floors and rooms take time to build (`S.bw`, `r.mk`). Lift with a moving cabin, stairs with two flights.
+- Eight places, each with its own ground (land.js) and rules (`mech` in REGS, code in works.js): Old Town; Harbour: medicine, infection; Snow Plateau: power, storms; Film City: press, suites; Mine: blood, field team, power; Desert: sandstorm, medicine, blood; Festival: line-up, field team, infection; Coral Island: sun and batteries, medicine, storms, suites.
+- Emergency room with an ambulance, calls from the country flown by hand (helicopter; seaplane on the island), pharmacy that serves through its front wall, upkeep board with service of machines.
+- The interface is made of things from a ward, flat: wristband, clipboard, door plates, chart paper, lift panel. Each next house gets its own set (the hotel: keys and brass).
+
 ## How it is built
-data.js (rooms as letter plans, DECO, REGS, complaints, roles) - sim.js (floor, ways, queues, people; draws nothing) - models.js, models2.js (all meshes, _g3.js) - thumbs.js/webp (pictures of the strip; run th.js again after adding a thing, the order is Object.keys(ROOMS)) - main.js (camera, drawing, page, hands). Visitors follow nextWant().
+data.js (rooms, HEART, things, REGS) - sim.js (floor, ways, queues, people) - life.js (events, jobs, inspector) - works.js (blocks, power, stock, infection, weather, press, stages, team, walls) - models*.js - thumbs.js/webp (pictures of the strip, in the order of ROOMS; made again after adding a thing) - land.js (ground, flight) - scene.js (drawing) - main.js (page, hands).
 
 ## Next stages
-2d. Hospital, left over: things inside by need, warmth shown, picking a worker up with the finger. Snow is still hard for a bot (59 cured in 16 days, good name 29).
+2d. Hospital, left over: warmth shown, picking a worker up with the finger, skybridges with a look of their own. A bot reaches one to three stars in 16 days; Snow, Festival and Coral Island are the hard ones (good name near 0 to 50).
 3. Campus: a school year in three terms; courses, lecture rooms by level, pupils with needs (friends, sleep, love, clubs), dormitories, marks, exam week, a feast, open-air grounds.
 4. Museum: expeditions from a map bring pieces in crates, pieces want air, damp, light; buzz by neighbours and decoration, guided tours, gift shop, donation boxes, thieves at night, analysis room.
 5. Cruise ship: decks, a route with ports and weather, trim, coal and stores, cabins by class, captain's dinner, lifeboat drill; things slide in a storm.
@@ -32,7 +40,7 @@ data.js (rooms as letter plans, DECO, REGS, complaints, roles) - sim.js (floor, 
 Before 3: put ROOMS, ROLES, ILLS and nextWant() behind one entry per kind of house; REGS already carries the rest.
 7. The town: money and people move between houses; a shared star map; sandbox.
 8. Music of our own, sounds per room, speed on a weak phone, both languages read once more.
-Promo pictures are of stage 2c; the cover still shows stage 1.
+Cover and promo pictures are of stage 3.
 
 ## Testing
-A real Chromium with Playwright works (software drawing): serve `extras/src/arcade` and open buyurun/index.html. Tried that way on 2027-01-01: both looks, all four turns, tapping, placing, 16 days by a bot in three countries without an error. Never tried on a real phone: speed, touch feel, sound.
+Chromium with Playwright, software drawing: all eight places, 16 days by a bot in each without an error; drawing, furnishing, moving a room, flight, blocks, stairs, lift; screens 390x800, 800x360, 900x420, 1100x640. Never tried on a real phone (about 600 thousand triangles in a full view: speed must be looked at), with a gamepad, or by ear.
