@@ -58,8 +58,9 @@ function drawStn(c,s){const x=px(s.x+.5,s.y+.5),y=py(s.x+.5,s.y+.5),on=S.lines.m
 
 // ---------------------------------------------------------------- what moves
 const pins=(c,x,y,n,k,o)=>{const m=Math.min(6,n);for(let i=0;i<n;i++){const a=x+((i%6)-(m-1)/2)*.27,b=y-(i/6|0)*.3;c.fillStyle='rgba(30,20,5,.3)';c.beginPath();c.arc(a+.03,b+.05,.12,0,TAU);c.fill();c.fillStyle=i<o?mix(k,'#ffffff',.55):k;c.beginPath();c.arc(a,b,.12,0,TAU);c.fill();c.strokeStyle='#fffdf6';c.lineWidth=.035;c.stroke()}};
-let puffs=[];const PT={x:0,y:0,dx:0,dy:0};
+let puffs=[],settled=0;const PT={x:0,y:0,dx:0,dy:0};
 function paint(dt,live){clock+=dt;if(!cam.free){const k=1-Math.exp(-dt*2.2);cam.x+=(aim.x-cam.x)*k;cam.y+=(aim.y-cam.y)*k;cam.z+=(aim.z-cam.z)*k}
+  let n=0;for(const h of S.homes)if(S.t-h.born>.7)n++;for(const p of S.places)if(S.t-p.born>.7)n++;if(n!==settled&&!S.show){settled=n;dirtyB=true}
   if(dirtyA)layGround();if(dirtyB)layNets();g.setTransform(1,0,0,1,0,0);g.fillStyle=L.land;g.fillRect(0,0,cv.width,cv.height);const z=cam.z*dpr,ox=cv.width/2-cam.x*z,oy=cv.height/2-cam.y*z,k=z/B;
   for(const s of[sheetA,sheetB])g.drawImage(s,ox-anchor*z,oy-anchor*z,s.width*k,s.height*k);g.setTransform(z,0,0,z,ox,oy);g.lineCap=g.lineJoin='round';
   const d=.15;
