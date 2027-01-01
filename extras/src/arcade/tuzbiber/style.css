@@ -77,7 +77,7 @@ body.crew #tix{left:50%;transform:translateX(-50%) scale(.7);transform-origin:50
 .btn:disabled{opacity:.45}
 body.mate [data-k=swap]{display:none}
 
-.btn.chefs{display:flex;align-items:center;gap:8px}.btn.chefs svg{width:30px;height:30px}.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.crew button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:14px;padding:8px 2px;background:#dfeaf5;color:#16264c;font:inherit;line-height:1.1}.crew button[aria-pressed=true]{background:#ffd24a}.crew svg{width:44px;height:44px}.crew small{font-size:11px}
+.btn.chefs{display:flex;align-items:center;gap:8px}.btn.chefs svg{width:30px;height:30px}.chefgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.chefgrid button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:14px;padding:8px 2px;background:#dfeaf5;color:#16264c;font:inherit;line-height:1.1}.chefgrid button[aria-pressed=true]{background:#ffd24a}.chefgrid svg{width:44px;height:44px}.chefgrid small{font-size:11px}
 .seg.places{flex-wrap:wrap;justify-content:center;max-width:420px}.seg.places button{min-height:38px;padding:3px 12px 0;font-size:15px}
 
 .tk .n:has(span:nth-child(4)){gap:0;transform:scale(.8)}
