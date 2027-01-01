@@ -1204,6 +1204,7 @@ fun GameHubHub(onBack: () -> Unit) {
                             }
                         }
                     }
+                    SteamRow(pal) { go(3) }
                     val top = games.map { it to (week[it.pkg] ?: 0L) }.filter { it.second > 0 }.sortedByDescending { it.second }.take(7)
                     Text(tr("Most played this week", "Bu hafta en çok oynanan"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
                     if (top.isNotEmpty()) {
