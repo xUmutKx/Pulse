@@ -9,14 +9,16 @@ Files: data.js (all content and numbers), world.js (the hill), camp.js, mine.js,
 ## Measured
 - Bot, normal, seeds 77 / 5 / 9: night 50 after 149 / 260 / 166 minutes of game time, with 0 / 37 / 2 nights lost; all or nearly all 64 elements seen. A bot wastes no time in the pages, so a person needs longer (a guess).
 - After the men were set further apart (battle.js post()), 45 s runs: seed 9 night 51 after 148 min, 0 lost; seed 5 night 51 after 165 min, 1 lost; seed 1 night 51 after 179 min, 2 lost; seed 4 night 48 after 151 min, 0 lost; seed 2 night 48 after 276 min, 54 lost (stood still at forge 7, pick 6 with 50,000 coins).
-- SEED 77 STALLS in _test/play.js: pick 1, depth 107, 15 elements, over 200 nights lost. Not explained yet. Twice it ran to night 50 or did not stall, twice it did. Known so far: the bot steps at 1/30 s and the lift then carries it past the row it aims for, so it swings up and down; the game itself steps at 1/60 s. Whether a person could get stuck at copper, tin and iron with the first pick on that hill is NOT shown either way: look at it first.
+- The stall of seeds 77 and 2 is explained and fixed. Three causes, the first two in the game and not only in the bot: (1) loose stone that fell behind the digger was as hard as the land round it, so with the first pick he could be shut in for good (on seed 77 he was seen at 106 m in a closed pocket of four cells, all round it too hard for the first pick; that loose stone had closed it is inferred); loose stone without ore now goes with any pick. (2) At full lift speed one step was longer than a short way under the shaft, and he stood still there; a step is now at most four points. (3) The lift kept its speed when turned round, so the bot swung past its row for ever; turning round now starts slow. Also fixed: a rare error when a creature died in the same moment as the digger fainted.
+- New in the pause page when he is away from the shaft: "Shut in? Be pulled up (half of the bag stays there)", for glass made by lava and water, which the first picks do not cut.
+- After the fix, 48 s runs (cut off by the clock, all still going): normal seed 77 night 44 after 128 min, 0 nights lost; seed 2 night 41 after 116 min, 0 lost; seed 5 night 47 after 146 min, 1 lost; easy seed 11 night 45 after 127 min, 0 lost; hard seed 12 night 34 after 107 min, 1 lost. The bot asked to be pulled up once on seed 77 and once on seed 11 (counted as "rope").
 - Browser (Chromium, software drawing): upright, sideways and 1440x810; lessons, save and reload, text out and in, divider, both endings, new shaft, Turkish, WebGL switched off. No page errors after the last fixes.
 
 ## Not tried
 A real phone (speed, heat, touch feel, Brave), real sound, easy and hard to the end, nights past 50, the second shaft to the end, the file button for the save.
 
 ## Left to do, in order
-1. Find out why seed 77 stalls and seed 2 stands still at forge 7 (above): a fault of the bot or of the hill. Let the bot step at 1/60 near the lift. Then difficulty 0 and 2. Coins pile up late (up to 50,000): give them a use.
+1. Coins pile up late (up to 50,000): give them a use. Run easy and hard to night 50 (only to 45 and 34 so far).
 2. Look at an upright night once more after the last changes (bigger spacing, merged damage numbers, notes at the right); sideways was looked at and is fine.
 3. First ending: the old shift should be seen walking through the camp at dusk. The sky is day now (ui.js parade()), and in the upright test no walkers were in view yet when the picture was taken.
 4. Frame time on a real phone; OPT.low is switched on by itself when it is slow (main.js frame()).

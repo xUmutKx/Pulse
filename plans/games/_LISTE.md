@@ -10,7 +10,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 1 alan, 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
 | `heybe` | Saddlebag / Heybe | Brotato + çanta düzeni | heybe-plan.md | 1 çerçi, 11 silah, 6 tılsım, 8 dalga, Ana Güve | 10 çerçi, 45+ silah, 5 kilim, kilim başına 2 boss |
 | `kabukada` | Shellwreck / Kabuk Adası | The Survivalists | kabukada-plan.md | 1 ada, 3 yengeç, işi göstererek öğretme, 5 yapı | tezgâh ve mutfak, sal ile ikinci ada, ilk mağara |
-| `komurkemik` | Coal & Bone / Kömür ve Kemik | Digaway | komurkemik-plan.md | maden ile kamp aynı ekranda: 64 element, 13 bölge, 50 gece, 10 boss, iki son | tohum 77 ve 2’deki takılma, zorluk 0 ve 2, geç oyunda biriken paraya iş |
+| `komurkemik` | Coal & Bone / Kömür ve Kemik | Digaway | komurkemik-plan.md | maden ile kamp aynı ekranda: 64 element, 13 bölge, 50 gece, 10 boss, iki son | takılma düzeldi; geç oyunda biriken paraya iş, kolay ve zoru 50. geceye kadar dene, ilk sonda alacakaranlık yürüyüşü |
 | `kutualay` | Shoebox Brigade / Kutu Alayı | kapı seçmeli koşu oyunları | kutualay-plan.md | 3 yürüyüş, kartlar, Toz Dede | evin katları: her birinde 8 yürüyüş, kendi tehlikesi ve bossu |
 | `sayim` | Headcount / Sayım | The Escapists 1 ve 2 | sayim-plan.md | 1 kamp, tam gün düzeni, 5 gardiyan, 5 mahkûm, sayımlar | kampı katmanlı yap (alt, üst, çatı), sonra yeni kamplar |
 | `aksamcani` | Evenbell / Akşam Çanı | Kingdom Two Crowns | aksamcani-plan.md | 9 diyar x 3 çağ, 63 bina, 20 düşman, kazanma ve sonlar | gerçek tarayıcı ve telefonda ışık/gölge denemesi, denge, 8. diyar çok yavaş |

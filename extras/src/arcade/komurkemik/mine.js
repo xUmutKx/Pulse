@@ -1,11 +1,11 @@
 /* Coal & Bone: below. The digger, what flies out of the rock, who crawls in it, what is thrown. */
 'use strict';
 const IN={x:0,y:0,use:false};
-let M={dig:null,swing:0,hurt:0,calm:9,air:6,stuck:0,walk:0,act:'idle',dropT:0,lift:0,open:0,shock:5,bio:-1,cl:0},DROP=[],CR=[],BOMB=[],crT=3;
+let M={dig:null,swing:0,hurt:0,calm:9,air:6,stuck:0,walk:0,act:'idle',dropT:0,lift:0,ld:0,open:0,shock:5,bio:-1,cl:0},DROP=[],CR=[],BOMB=[],crT=3;
 const px=()=>Math.floor(G.m.x/TS),py=()=>Math.floor(G.m.y/TS);
 const bioAt=(x,y)=>inW(x,y)?W.b[cell(x,y)]:0;
 const inShaft=()=>Math.abs(G.m.x-(MID*TS+8))<TS*1.6&&py()<=W.shaft;
-function resetMine(){DROP=[];CR=[];BOMB=[];M={dig:null,swing:0,hurt:0,calm:9,air:6,stuck:0,walk:0,act:'idle',dropT:0,lift:0,open:0,shock:5,bio:-1,cl:0}}
+function resetMine(){DROP=[];CR=[];BOMB=[];M={dig:null,swing:0,hurt:0,calm:9,air:6,stuck:0,walk:0,act:'idle',dropT:0,lift:0,ld:0,open:0,shock:5,bio:-1,cl:0}}
 const free=(x,y)=>{const a=4.4,b=6;return!solid(Math.floor((x-a)/TS),Math.floor((y-b)/TS))&&!solid(Math.floor((x+a)/TS),Math.floor((y-b)/TS))&&!solid(Math.floor((x-a)/TS),Math.floor((y+b)/TS))&&!solid(Math.floor((x+a)/TS),Math.floor((y+b)/TS))&&y>b-1};
 function hurtMe(d,why){if(G.fl.god||d<=0)return;if(P.dodge&&d>3&&chance(P.dodge/100))return;G.m.hp-=d*DIFF[G.diff].m;M.calm=0;if(d>2){M.hurt=.25;tell('ouch',d,why)}if(G.m.hp<=0)faint(why)}
 /** He is carried up; half of the bag stays where he fell. */
@@ -22,17 +22,18 @@ function stepMine(dt){const m=G.m,sh=inShaft();M.swing=Math.max(0,M.swing-dt);M.
   if(cy>G.stats.deep)G.stats.deep=cy;
   // the lift carries him fast along the shaft
   let sp=66*kit('boot').v*(1+((P.move||0)+(P.all||0))/100);if(wet)sp*=has('helm')?.85:.62;if(B.k==='candy'&&!has('soles')&&!sh)sp*=.58;if(has('soles')&&B.k==='candy')sp*=1.05;
+  if(sh&&iy&&sgn(iy)!==M.ld){M.ld=sgn(iy);M.lift=0}/* turned round: slow again, so that a row can be met */
   if(sh&&Math.abs(iy)>.5){M.lift=Math.min(1,M.lift+dt*2.2);sp*=1+M.lift*(3.2+G.b.lift*.55)}else M.lift=Math.max(0,M.lift-dt*3);
   if(sh&&Math.abs(iy)<.2){const c=cy*TS+8;m.y+=clamp(c-m.y,-60*dt,60*dt)}
   let moved=false;M.act=go?'walk':'idle';
   if(go){if(Math.abs(ix)>.2)m.f=sgn(ix);
-    const main=Math.abs(ix)>=Math.abs(iy)?0:1;let tx=null;
-    const tryAxis=ax=>{const v=ax?iy:ix;if(Math.abs(v)<.25)return false;const s=sgn(v)*Math.min(Math.abs(v)*1.15,1)*sp*dt,nx=ax?m.x:m.x+s,ny=ax?m.y+s:m.y;
+    const main=Math.abs(ix)>=Math.abs(iy)?0:1,go_=sp*dt*(sp>360?2:1);let tx=null;
+    const tryAxis=ax=>{const v=ax?iy:ix;if(Math.abs(v)<.25)return false;const s=sgn(v)*Math.min(Math.abs(v)*1.15,1)*go_/steps,nx=ax?m.x:m.x+s,ny=ax?m.y+s:m.y;
       if(free(nx,ny)){m.x=nx;m.y=ny;return true}
       // slide round a corner when the way straight on is open
-      const gx=ax?cx:cx+sgn(v),gy=ax?cy+sgn(v):cy;if(!solid(gx,gy)){const c=(ax?cx:cy)*TS+8,p=ax?m.x:m.y,d=clamp(c-p,-sp*dt,sp*dt);if(ax)m.x+=d;else m.y+=d;if(free(m.x+(ax?0:s),m.y+(ax?s:0))){if(ax)m.y+=s;else m.x+=s}return true}
+      const gx=ax?cx:cx+sgn(v),gy=ax?cy+sgn(v):cy;if(!solid(gx,gy)){const c=(ax?cx:cy)*TS+8,p=ax?m.x:m.y,d=clamp(c-p,-go_/steps,go_/steps);if(ax)m.x+=d;else m.y+=d;if(free(m.x+(ax?0:s),m.y+(ax?s:0))){if(ax)m.y+=s;else m.x+=s}return true}
       if(!tx)tx=[gx,gy,ax];return false};
-    const steps=sp*dt>6?2:1;for(let q=0;q<steps;q++){moved=tryAxis(main)||moved;if(!moved||Math.abs(main?ix:iy)>.38)moved=tryAxis(1-main)||moved}
+    /* fast in the lift, but never more than four points at once: a longer jump would stand still above a short way */const steps=Math.ceil(go_/4)||1;for(let q=0;q<steps;q++){moved=tryAxis(main)||moved;if(!moved||Math.abs(main?ix:iy)>.38)moved=tryAxis(1-main)||moved}
     if(!free(m.x,m.y)){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,-1],[0,1]])if(!solid(cx+a,cy+b)){m.x=(cx+a)*TS+8;m.y=(cy+b)*TS+8;break}}
     const want=main?[cx,cy+sgn(iy),1]:[cx+sgn(ix),cy,0];if(solid(want[0],want[1]))tx=want;else if(tx&&moved)tx=null;
     if(tx&&solid(tx[0],tx[1])){// dig
@@ -81,7 +82,7 @@ function stepCrit(dt,cx,cy){crT-=dt;if(crT<0){crT=rr(2.6,5.5)/DIFF[G.diff].m;con
     c.f=sgn(ax||c.vx||1);if(l<14&&c.cd<.2&&!sh){c.cd=1;hurtMe(D.d,c.k);tell('bite',c)}
     // his pick answers by itself
     if(l<25&&M.cl<=0){M.cl=.36;M.swing=Math.max(M.swing,.18);m.f=-sgn(c.x<m.x?1:-1);const d=5.5*kit('pick').v*rr(.85,1.2);c.hp-=d;c.hit=.12;c.vx=-dx/l*70;c.x-=dx/l*5;tell('whack',c,d);if(c.hp<=0)killCrit(i)}}}
-function killCrit(i){const c=CR[i];CR.splice(i,1);G.stats.crit++;const q=Math.round((1+CRIT[c.k].hp*.09)*pc('coin'));G.coin+=q;tell('critdie',c,q);if(chance(.3)){const B=bioAt(Math.floor(c.x/TS),Math.floor(c.y/TS)),L=EL.filter(e=>e.b[0]===B);if(L.length)drop(c.x,c.y,pick(L).i,1)}}
+function killCrit(i){const c=CR[i];if(!c)return;CR.splice(i,1);G.stats.crit++;const q=Math.round((1+CRIT[c.k].hp*.09)*pc('coin'));G.coin+=q;tell('critdie',c,q);if(chance(.3)){const B=bioAt(Math.floor(c.x/TS),Math.floor(c.y/TS)),L=EL.filter(e=>e.b[0]===B);if(L.length)drop(c.x,c.y,pick(L).i,1)}}
 /* ---- thrown things ---- */
 function useBomb(k){k=k||G.use;const q=MK[k];if(!q||q.g!=='bomb'||!(G.stock[k]>0))return false;if(k==='jelly'&&G.m.hp>=hpMax()-1)return false;if(k==='hopper'&&(inShaft()||G.hop.length>=4&&!G.hop.shift()))return false;G.stock[k]--;const m=G.m;
   if(k==='jelly'){m.hp=Math.min(hpMax(),m.hp+hpMax()*.6);tell('heal')}

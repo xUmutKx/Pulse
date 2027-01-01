@@ -48,7 +48,7 @@ function cutShaft(d){for(let y=0;y<=Math.min(d,WH-5);y++)for(let x=MID-1;x<MID+2
 const touch=(x,y)=>{W.ver++;tell('cell',x,y);for(const[a,b]of[[0,0],[1,0],[-1,0],[0,-1],[0,1]]){const q=tAt(x+a,y+b);if(q===LAVA||q===WATER||q===LOOSE||q===GAS)W.active.add(cell(x+a,y+b))}};
 const setT=(x,y,v)=>{if(!inW(x,y))return;W.t[cell(x,y)]=v;touch(x,y)};
 /** Hardness of a cell: 1..9, 99 never. */
-function hard(x,y){const k=tAt(x,y);if(k===BED)return 99;const i=cell(x,y),B=BIO[W.b[i]].t,o=W.o[i];return o?Math.max(EL[o-1].t,k===HARD?B:0):k===GLASS?3:B}
+function hard(x,y){const k=tAt(x,y);if(k===BED)return 99;const i=cell(x,y),B=BIO[W.b[i]].t,o=W.o[i];if(k===LOOSE&&!o)return 1;/* what fell behind him can always be cleared, with any pick */return o?Math.max(EL[o-1].t,k===HARD?B:0):k===GLASS?3:B}
 /** How much work a cell is. */
 function toil(x,y){const k=tAt(x,y),h=hard(x,y);return(k===HARD?2.1:k===LOOSE?.5:k===BRICK?1.5:1)*Math.pow(1.42,h-1)*(W.o[cell(x,y)]?1.35:1)}
 /** Loose stone, lava and water move, a few cells at a time. */
