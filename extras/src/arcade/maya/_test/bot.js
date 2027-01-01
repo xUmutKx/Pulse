@@ -1,0 +1,8 @@
+/* Plays the kitchen without a picture: node bot.js [level] [greedy 0..1]. Says when each size was reached. */
+const L=require('./lab.js'),X=L.load(['gl','mesh','house','game']);exports.X=X;
+exports.play=(lv=1,o={})=>{const S=X.Game({level:lv});let next=0,T=1,tg=null,stuck=0,lx=0,lz=0,sl=0;const log=[];let side=0;
+ while(!S.done&&S.t<(o.max||1500)&&!(o.until&&S.r>=o.until)){if(S.t>=next){next=S.t+.35;/* full and a warm place not too far: go there */let goal=null;const r=S.r;if(S.full>.55||goal&&S.full>.1){let b=1e9;for(const q of X.HOUSE.warm){const d=Math.hypot(q.x-S.x,q.z-S.z);if(q.r>r*.6&&d<b&&d<r*(o.heat??18)){b=d;goal=q}}}if(goal){tg=goal}else{let b=1e9;tg=null;for(const q of S.things){if(q.gone||q.k.s*1.1>r||q.skip>S.t)continue;const d=Math.hypot(q.x-S.x,q.z-S.z)+r*.6,c=d/Math.pow(Math.min(1,q.k.s/r)+.04,1.6);if(c<b){b=c;tg=q}}}
+   if(Math.hypot(S.x-lx,S.z-lz)<S.r*.25&&tg&&!S.heatAt(S.x,S.z)){sl++;if(sl>3){if(tg.k&&tg.n!=null)tg.skip=S.t+12;side=1.2;sl=0}}else sl=0;lx=S.x;lz=S.z}
+  let ix=0,iz=0;if(tg){ix=tg.x-S.x;iz=tg.z-S.z;const d=Math.hypot(ix,iz)||1;ix/=d;iz/=d;if(side>0){side-=1/60;[ix,iz]=[-iz*.9+ix*.1,ix*.9]}if(tg.r&&d<tg.r*.3)ix=iz=0}
+  S.step(1/60,ix*(o.skill??.8),iz*(o.skill??.8),false);while(S.r>=T){log.push([T,+S.t.toFixed(0),S.eaten]);T=T<4?T*2:T+(T<16?4:8)}S.ev.length=0}return{S,log}};
+if(require.main===module){for(const lv of[0,1,2]){const t0=Date.now(),{S,log}=exports.play(lv);console.log('level',lv,'r',S.r.toFixed(1),'t',S.t.toFixed(0),'ate',S.eaten,'/',S.things.length,'lost',S.lost.toFixed(2),Object.keys(S.riders).join(),JSON.stringify(log),Date.now()-t0+'ms')}}

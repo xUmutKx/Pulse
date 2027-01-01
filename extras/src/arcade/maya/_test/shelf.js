@@ -1,0 +1,4 @@
+/* every shape side by side: xvfb-run -a node shelf.js out.png [names...] */
+const L=require('./lab.js'),X=L.load(['gl','mesh']),w=1600,h=1000,gl=L.gl(w,h),P=X.Painter(gl);const names=process.argv.slice(3).length?process.argv.slice(3):Object.keys(X.SHAPES);
+const n=Math.ceil(Math.sqrt(names.length*1.6)),rows=Math.ceil(names.length/n);names.forEach((k,i)=>{const m=X.shape(k);let s=0,top=0;for(let j=0;j<m.p.length;j+=3){s=Math.max(s,Math.hypot(m.p[j],m.p[j+2]));top=Math.max(top,m.p[j+1])}s=Math.max(s,top*.6);P.add(k,m,s);P.put(k,(i%n-(n-1)/2)*26,0,(Math.floor(i/n)-(rows-1)/2)*30-20,10/s,X.Q.yaw(.45))});
+const t0=Date.now();P.frame({w,h,eye:[0,150*n/9,170*n/9],at:[0,0,-16],fov:.62,sun:X.V.norm([-.35,.75,-.5]),win:[-400,400,-400,800],sunK:.5,t:1,reach:200,zoom:10,rays:0,warm:[],body:null});console.log('err',gl.getError(),Date.now()-t0);L.save(gl,w,h,process.argv[2]||'/tmp/shelf.png');process.exit(0);

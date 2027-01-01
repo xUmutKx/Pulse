@@ -1,0 +1,4 @@
+/* The bot plays to a size, then a picture: xvfb-run -a node shot.js out.png r [w] [h] [seconds more] */
+const L=require('./lab.js'),B=require('./bot.js'),X=B.X;const jobs=JSON.parse(process.argv[2]);let gl=null,P=null,gw=0;
+for(const j of jobs){const w=j.w||1280,h=j.h||720;if(!gl||gw!==w+'x'+h){gl=L.gl(w,h);gw=w+'x'+h;P=X.Painter(gl);for(const k of[...X.KINDS.map(k=>k.id),'cat','curl','eye','nest',...X.ROOMK]){const m=X.shape(k);const K=X.KINDS.find(q=>q.id===k);P.add(k,m,K?K.s:({cat:15,curl:13,eye:1,nest:2})[k]||26)}}
+ const{S}=B.play(1,{until:j.r,max:900});for(let i=0;i<(j.more||0)*60;i++)S.step(1/60,...(j.go||[0,0]),j.dash&&i===0);if(j.set)Object.assign(S,j.set);const o={w,h,time:j.time||3,dt:1,...(j.o||{})};for(let i=0;i<4;i++)X.viewOf(S,P,o);console.log(j.out,'r',S.r.toFixed(2),'at',S.x.toFixed(0),S.z.toFixed(0),'err',gl.getError());L.save(gl,w,h,j.out)}process.exit(0);

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>What If It Rises</title>
+<meta name="description" content="What If It Rises: a pinch of sourdough falls under the kitchen cupboard and starts to swallow. Poppy seeds first, then walnuts, teapots, chairs. Keep warm, mind the cat, outgrow the room. Under construction: the first place, the kitchen, can be played.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+:root{--f:"Rockwell","Roboto Slab","Bookman Old Style",Georgia,"Noto Serif",serif;--c:#f1e4c8;--i:#3a1f14;--r:#b5392a;--t:#235b58;--o:#dd8a2a;--sack:repeating-linear-gradient(0deg,#0000 0 2px,#7a521e14 2px 3px),repeating-linear-gradient(90deg,#0000 0 2px,#7a521e12 2px 3px),linear-gradient(#f5ead0,#ead9b4)}
+html,body{height:100%;overflow:hidden;background:#3a2318;color:var(--i);font:600 16px/1.35 var(--f);touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+/* a tag cut from a flour sack: woven cloth, two red stripes, a stitched hem */
+.sk{background:var(--sack);border-radius:5px;box-shadow:0 2px 0 #b89a63,0 7px 18px #1a0c0680}
+#hud{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:min(236px,56vw);padding:8px 13px 10px 20px;pointer-events:none}
+#hud::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:7px;background:linear-gradient(90deg,var(--r) 0 3px,#0000 3px 5px,var(--r) 5px 7px);opacity:.85}
+#sz{font-size:31px;font-weight:800;line-height:1;letter-spacing:-.5px;color:var(--r)}#sz small{font-size:16px;margin-left:3px}
+#nx{font-size:13.5px;margin-top:5px;min-height:18px}
+.bar{height:9px;margin-top:4px;border-radius:5px;background:#3a1f1426;overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--t)}
+#bl{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:13px}#bl .bar{flex:1;margin:0;height:12px;border-radius:7px}#bl .bar i{background:repeating-linear-gradient(115deg,#d7b06a 0 6px,#c89b50 6px 12px)}#bl span{min-width:74px}
+#hud.w #bl .bar i{background:repeating-linear-gradient(115deg,#f0a63a 0 6px,#dd7f22 6px 12px);animation:go .5s linear infinite}#hud.w #bl span{color:#b8560c}#hud.k #bl span{color:#2d6c93}@keyframes go{to{background-position:13.200px 0}}
+#tr{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px}#tr button{width:48px;height:48px;display:grid;place-items:center}
+#st{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:800;background:var(--sack);box-shadow:0 3px 0 #b89a63,0 8px 20px #1a0c0680,inset 0 0 0 4px #fff3,inset 0 0 0 7px var(--r)}#st svg{display:block;margin:0 auto 1px}#st.off{opacity:.5}
+#jo{position:fixed;width:118px;height:118px;margin:-59px;border-radius:50%;border:3px solid #f5ead0aa;background:#3a1f1433;pointer-events:none}#jo i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:var(--sack);box-shadow:0 2px 0 #b89a63,0 4px 10px #0006}
+#say{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 18px;max-width:min(430px,calc(100vw - 250px));text-align:center;pointer-events:none;transition:opacity .3s;font-size:15px}#say b{color:var(--r)}
+@media(orientation:portrait){#say{bottom:calc(136px + env(safe-area-inset-bottom));max-width:88vw}}
+/* first page */
+#title{position:fixed;inset:0;pointer-events:none}#title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#menu{position:absolute;pointer-events:auto;left:calc(28px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:min(330px,calc(100vw - 32px));padding:14px 16px 16px}
+#menu::after,.pn::after{content:"";position:absolute;inset:5px;border:1.5px dashed #8a5a2a66;border-radius:3px;pointer-events:none}
+#menu>*{position:relative;z-index:1}#menu p{font-size:14px;line-height:1.35;margin-bottom:8px}
+.wip{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.4px;color:#fff3d8;background:repeating-linear-gradient(115deg,#b5392a 0 12px,#9c2e22 12px 24px);padding:4px 10px;border-radius:3px;margin-bottom:8px}
+.b{display:block;min-height:48px;padding:11px 16px;text-align:center;font-weight:800;border-radius:5px;background:#3a1f1418;box-shadow:inset 0 0 0 1.5px #3a1f1438}.b.y{background:linear-gradient(#c8452f,#a5301f);color:#fff3d8;box-shadow:inset 0 2px #e67a5a,0 3px 0 #6f1d12;font-size:19px}.b:active{transform:translateY(2px)}.b small{display:block;font-weight:600;font-size:13px;opacity:.85}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+.plv{max-width:none!important;margin:9px 0 0!important}.plv button{background:#3a1f1414!important;color:var(--i)}.plv button.on{background:#235b58!important;border-color:#235b58!important;color:#fff3d8}
+@media(max-height:470px){#menu{bottom:calc(8px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left));padding:10px 14px 12px;width:300px}#menu p{display:none}.b{min-height:44px;padding:9px 12px}}
+@media(orientation:portrait){#menu{left:50%;transform:translateX(-50%)}}
+/* pages */
+#pg{position:fixed;inset:0;display:grid;place-items:center;background:#2a150c8c;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));z-index:30}
+.pn{position:relative;width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;padding:20px 20px 18px}.pn>*{position:relative;z-index:1}.pn h2{font-size:25px;line-height:1.1;color:var(--r);margin-bottom:8px}.pn p{margin-bottom:10px}.pn .in{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;flex:0 1 auto;min-height:0}
+.ls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 14px}.ls div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #3a1f1422;font-size:14.5px}.ls .n{opacity:.42}.ls b{color:var(--t)}
+.fc{display:flex;gap:8px;margin:4px 0 12px}.fc div{flex:1;text-align:center;font-size:13px}.fc b{display:block;font-size:24px;line-height:1.15;color:var(--t)}
+#no{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--c)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="sk" hidden><div id="sz"></div><div id="nx"></div><div class="bar"><i id="nb"></i></div><div id="bl"><span id="bt"></span><div class="bar"><i id="bb"></i></div></div></div>
+<div id="tr" hidden><button id="bp" class="sk"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><rect x="4" y="3" width="5" height="16" rx="1.500"/><rect x="13" y="3" width="5" height="16" rx="1.500"/></svg></button></div>
+<div id="jo" hidden><i></i></div>
+<button id="st" hidden></button>
+<div id="say" class="sk" style="opacity:0"></div>
+<div id="title"><h1>What If It Rises</h1><div id="menu" class="sk"></div></div>
+<div id="pg" hidden></div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="gl.js"></script>
+<script src="mesh.js"></script>
+<script src="house.js"></script>
+<script src="game.js"></script>
+<script src="audio.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
