@@ -2,21 +2,20 @@
 /* The kitchen itself: cooks, counters, food, fire and orders. Knows nothing of the page or the picture, so it also runs in Node (_test) and later on the host of an online room.
    Places are in squares: x to the right 0..12, z towards the viewer 0..7. What happened is told through Sim.say(name, ...). */
 const KW=13,KH=8,TX=6,TLEN=4;
-// T C O F B boxes of food, K board, P pot stove, N pan stove, S sink, R clean plates, D dirty ones come back here, H hatch, X bin, E fire extinguisher, # counter
-const DECK={top:['B','#','K','K','#','#','#','N','N','P','#'],left:['T','C','O','F','X','#'],right:['#','H','H','D','#','#'],low:['#','#','#','#','#','#','#','S','R','#','E']};
-const FOODS={tomato:{cut:1},cuke:{cut:1},onion:{cut:1},fish:{cut:1},bread:{cut:0}};
-const BOX={T:'tomato',C:'cuke',O:'onion',F:'fish',B:'bread'};
-/** A dish: what lies on the plate as food.state, what it pays, how long its guest waits. */
-const DISHES={salad:{need:['tomato.cut','cuke.cut'],pay:20,wait:62},wrap:{need:['bread.raw','fish.fried','onion.cut'],pay:40,wait:88},soup:{need:['soup.done'],pot:['tomato.cut','tomato.cut','onion.cut'],pay:40,wait:95},sandwich:{need:['bread.raw','tomato.cut','cuke.cut'],pay:32,wait:80},supper:{need:['fish.fried','onion.cut'],pay:32,wait:80}};
-/** What the guests of each place ask for once they have tried the house's plates; [own] is the dish only this place cooks. */
-const MENU={ferry:{list:['salad','wrap','wrap','soup','soup']},train:{own:'sandwich',list:['salad','wrap','soup','sandwich','sandwich']},snow:{own:'supper',list:['soup','soup','wrap','supper','supper']}};
+// 0-7 the pantry's boxes (far apart), K board, P pot stove, N pan stove, M mixer, S sink, R clean plates, D dirty ones come back here, H hatch, X bin, E fire extinguisher, # counter
+const DECK={top:['7','#','K','K','M','#','#','N','N','P','#'],left:['0','1','2','#','X','3'],right:['#','H','H','D','4','#'],low:['5','#','6','#','#','#','#','S','R','#','E']};
+if(typeof require!=='undefined'&&typeof FOODS==='undefined')require('./food.js');
 const MODES={calm:{every:25,wait:1.5,burn:1.9,lean:34,chop:1.3,stars:[80,200,340]},normal:{every:19,wait:1.15,burn:1.15,lean:26,chop:1.6,stars:[100,220,360]},rush:{every:11.5,wait:.8,burn:.72,lean:17,chop:2.1,stars:[140,300,460]}};
 /** Where up to eight cooks start: left and right of the trolley in turn. */
 /** Where the kitchen stands. [lean]: the floor tips and the trolley slides; [grip]: how fast a cook gets going and stops. */
-const PLACES={ferry:{lean:1,grip:16},train:{lean:.7,grip:16},snow:{lean:0,grip:3.6}};
+const PLACES={ferry:{lean:1,grip:16},train:{lean:.7,grip:16},snow:{lean:0,grip:3.6},tropic:{lean:0,grip:16},volcano:{lean:.45,grip:16}};
+const GROW=5,STOCK=3;
 const SPOTS=[[3,3.4],[9,3.4],[3,1.8],[9,1.8],[3,5],[9,5],[2,3.4],[10,3.4]];
 const ROUND=180,COOK_POT=4,COOK_PAN=7,LATE=6.5,FIRE=11;
-const keyOf=f=>f.k+'.'+f.s,isFood=i=>!!i&&(!!FOODS[i.k]||i.k==='soup');
+const keyOf=f=>f.k+'.'+f.s,isFood=i=>!!i&&(!!FOODS[i.k]||!!DISHES[i.k]);
+const VES={pot:'P',pan:'N',mix:'M'},isVes=i=>!!i&&!!VES[i.k];
+/** The dish in the pot or the mixer, if what is in it makes one. */
+const brew=v=>{const l=v.on.map(keyOf);return Object.keys(DISHES).find(d=>{const r=DISHES[d][v.k];return r&&r.length===l.length&&within(l,r)})};
 /** Does the list [a] lie within the list [b]? */
 const within=(a,b)=>{const c=b.slice();return a.every(k=>{const i=c.indexOf(k);if(i<0)return false;c.splice(i,1);return true})};
 const fitsDish=l=>Object.values(DISHES).some(d=>within(l,d.need));
@@ -24,9 +23,10 @@ const dishOf=p=>{const l=p.on.map(keyOf);return Object.keys(DISHES).find(d=>DISH
 
 class Sim{
   constructor(o={}){this.mode=o.mode||'normal';this.M=MODES[this.mode];this.lesson=!!o.lesson;this.r=(o.seed??(Math.random()*1e9))|0;this.ev=o.say||(()=>{});this.time=0;this.left=ROUND;this.coins=0;this.tips=0;this.combo=0;this.bestCombo=0;this.served=0;this.missed=0;this.over=false;this.orders=[];this.nextOrder=this.lesson?1e9:0;this.made=0;this.uid=1;this.floor=[];this.air=[];this.back=[];
-    this.st=[];const put=(t,x,z,tr)=>{const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box:BOX[t]||null};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
+    this.place=PLACES[o.place]&&!this.lesson?o.place:'ferry';const K=KITCHENS[this.place];this.cat=this.place==='tropic'?{x:1.5,z:6,a:0,t:9,go:null}:null;this.lava=this.place==='volcano'?24:1e9;
+    this.st=[];const put=(t,x,z,tr)=>{const box=/\d/.test(t)?K.pantry[+t]:null;if(box)t='B';const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box,grow:K.grow.includes(box)};if(s.grow)s.n=STOCK;if(t==='M')s.item={k:'mix',on:[],heat:0,id:this.uid++};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
     DECK.top.forEach((t,i)=>put(t,i+1,0));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,KH-1));
-    this.place=PLACES[o.place]&&!this.lesson?o.place:'ferry';const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
+    const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
     const n=Math.max(2,Math.min(8,o.cooks|0||2));/* a bigger crew gets more guests, and has to feed more of them for a star */this.crowd=1+(n-2)*.17;this.goals=this.M.stars.map(v=>Math.round(v*(1+(n-2)*.13)/10)*10);
     this.cooks=SPOTS.slice(0,n).map(([x,z],i)=>({i,x,z,a:0,fx:0,fz:1,mx:0,mz:0,hold:null,dash:0,cool:0,work:null,st:null,spray:false,step:0,go:null,vx:0,vz:0,hop:0,chop:0,stun:0}))}
   rnd(){this.r=(this.r+0x6D2B79F5)|0;let x=Math.imul(this.r^this.r>>>15,1|this.r);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}
@@ -42,7 +42,7 @@ class Sim{
   // ------------------------------------------------ take and put
   use(c){const s=c.st,h=c.hold;if(this.over)return;c.work=null;if(s&&s.fire>0){this.say('no',c);return}
     if(!h){if(c.pick&&(!s||!this.holds(s))){c.hold=c.pick.item;this.floor.splice(this.floor.indexOf(c.pick),1);c.pick=null;this.say('take',c);return}
-      if(!s)return;let i=null;if(s.item){i=s.item;s.item=null}else if(s.box)i=this.food(s.box);else if(s.t==='R'&&s.n){s.n--;i={k:'plate',on:[],id:this.uid++}}else if(s.t==='D'&&s.n){i={k:'dirty',n:s.n,id:this.uid++};s.n=0}
+      if(!s)return;let i=null;if(s.item){i=s.item;s.item=null}else if(s.box){if(s.grow){if(s.n<1){this.say('no',c);return}s.n--}i=this.food(s.box)}else if(s.t==='R'&&s.n){s.n--;i={k:'plate',on:[],id:this.uid++}}else if(s.t==='D'&&s.n){i={k:'dirty',n:s.n,id:this.uid++};s.n=0}
       if(!i){this.say('no',c);return}c.hold=i;this.say('take',c,s);return}
     if(!s){this.lay(h,c.x+c.fx*.62,c.z+c.fz*.62);c.hold=null;this.say('put',c);return}
     if(s.t==='X'){if(isFood(h)){c.hold=null;this.say('bin',s);return}if(h.on&&(h.on.length||h.burnt)){h.on=[];h.heat=0;h.burnt=false;this.say('bin',s);return}this.say('no',c);return}
@@ -51,20 +51,23 @@ class Sim{
     if(s.t==='R'){if(h.k==='plate'&&!h.on.length){s.n++;c.hold=null;this.say('put',c,s)}else this.say('no',c);return}
     if(s.t==='D'){this.say('no',c);return}
     if(s.item){if(this.join(c,s))this.say('put',c,s);else this.say('no',c);return}
-    if(h.k==='plate'&&s.box&&this.adds(h,this.food(s.box))){h.on.push(this.food(s.box));this.say('put',c,s);return}
-    if((s.t==='P'||s.t==='N')&&!h.heat&&h.heat!==0){this.say('no',c);return}
+    if(h.k==='plate'&&s.box&&(!s.grow||s.n>0)&&this.adds(h,this.food(s.box))){if(s.grow)s.n--;h.on.push(this.food(s.box));this.say('put',c,s);return}
+    if((s.t==='P'||s.t==='N'||s.t==='M')&&!(isVes(h)&&(s.t===VES[h.k]||s.t!=='M'&&h.k!=='mix'))){this.say('no',c);return}
     s.item=h;c.hold=null;this.say('put',c,s)}
   holds(s){return!!(s.item||s.box||(s.n&&(s.t==='R'||s.t==='D')))}
   adds(plate,f){return isFood(f)&&fitsDish([...plate.on.map(keyOf),keyOf(f)])}
-  /** May the food go into this pot or pan? */
-  takes(v,f){if(v.burnt||!isFood(f))return false;if(v.k==='pan')return!v.on.length&&f.k==='fish'&&f.s==='cut';if(v.k!=='pot')return false;return within([...v.on.map(keyOf),keyOf(f)],DISHES.soup.pot)}
-  need(v){return v.k==='pan'?COOK_PAN:Math.max(1,v.on.length)*COOK_POT}
-  ready(v){return!!v&&!v.burnt&&(v.k==='pan'?v.on.length===1:v.k==='pot'&&v.on.length===3)&&v.heat>=this.need(v)}
-  pour(v,plate){if(!this.ready(v))return false;const f=v.k==='pot'?this.food('soup','done'):this.food('fish','fried');if(!this.adds(plate,f))return false;plate.on.push(f);v.on=[];v.heat=0;this.say('pour',plate);return true}
+  /** May the food go into this pot, pan or mixer? */
+  takes(v,f){if(v.burnt||!isFood(f)||!FOODS[f.k])return false;if(v.k==='pan')return!v.on.length&&!!FOODS[f.k].fry&&f.s===(FOODS[f.k].cut?'cut':'raw');if(v.k!=='pot'&&v.k!=='mix')return false;const l=[...v.on.map(keyOf),keyOf(f)],here=KITCHENS[this.place].menu;return here.some(d=>DISHES[d][v.k]&&within(l,DISHES[d][v.k]))}
+  need(v){return v.k==='pan'?COOK_PAN:Math.max(1,v.on.length)*(v.k==='mix'?1.1:COOK_POT)}
+  /** Is there a whole dish in it? */
+  full(v){return v.k==='pan'?v.on.length===1:!!brew(v)}
+  ready(v){return!!v&&!v.burnt&&!!v.on&&this.full(v)&&v.heat>=this.need(v)}
+  makes(v){return v.k==='pan'?v.on[0].k+'.fried':brew(v)+'.done'}
+  pour(v,plate){if(!this.ready(v))return false;const[k,s]=this.makes(v).split('.'),f=this.food(k,s);if(!this.adds(plate,f))return false;plate.on.push(f);v.on=[];v.heat=0;this.say('pour',plate);return true}
   join(c,s){const h=c.hold,o=s.item;
-    if(o.k==='plate'){if(isFood(h)){if(!this.adds(o,h))return false;o.on.push(h);c.hold=null;return true}if(h.k==='pot'||h.k==='pan')return this.pour(h,o);if(h.k==='plate'&&fitsDish([...o.on,...h.on].map(keyOf))){h.on.push(...o.on);o.on=[];return true}return false}
-    if(h.k==='plate'){if(isFood(o)){if(!this.adds(h,o))return false;h.on.push(o);s.item=null;return true}if(o.k==='pot'||o.k==='pan')return this.pour(o,h);return false}
-    if((o.k==='pot'||o.k==='pan')&&this.takes(o,h)){this.drop(o,h);c.hold=null;return true}
+    if(o.k==='plate'){if(isFood(h)){if(!this.adds(o,h))return false;o.on.push(h);c.hold=null;return true}if(isVes(h))return this.pour(h,o);if(h.k==='plate'&&fitsDish([...o.on,...h.on].map(keyOf))){h.on.push(...o.on);o.on=[];return true}return false}
+    if(h.k==='plate'){if(isFood(o)){if(!this.adds(h,o))return false;h.on.push(o);s.item=null;return true}if(isVes(o))return this.pour(o,h);return false}
+    if(isVes(o)&&this.takes(o,h)){this.drop(o,h);c.hold=null;return true}
     return false}
   /** Cold food in a warm pot: what was cooked stays cooked. */
   drop(v,f){v.heat=Math.min(v.heat,this.need(v)*(v.on.length?1:0));v.on.push(f);this.say('sizzle',v)}
@@ -77,11 +80,11 @@ class Sim{
   job(s){return s.fire<=0&&(s.t==='K'&&s.item&&FOODS[s.item.k]?.cut&&s.item.s==='raw'||s.t==='S'&&s.n>0)}
   toss(c){const f=c.hold,A=Math.atan2(c.fx,c.fz);let best=null,bs=.5;const look=(x,z,o,w)=>{const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz);if(d<1.35||d>8)return;const a=Math.abs(Math.atan2(Math.sin(Math.atan2(dx,dz)-A),Math.cos(Math.atan2(dx,dz)-A))),q=a*w+d*.012;if(q<bs){bs=q;best={x,z,...o}}};
     for(const o of this.cooks)if(o!==c&&!o.hold)look(o.x,o.z,{cook:o},.8);
-    for(const s of this.st){if(s.fire>0)continue;const z=this.z(s),v=s.item;if(v&&(v.k==='pot'||v.k==='pan')&&this.takes(v,f)||v&&v.k==='plate'&&this.adds(v,f))look(s.x,z,{s},.9);else if(s.t==='K'&&!v&&f.s==='raw'&&FOODS[f.k]?.cut)look(s.x,z,{s},1);else if(s.t==='#'&&!v)look(s.x,z,{s},1.25)}
+    for(const s of this.st){if(s.fire>0)continue;const z=this.z(s),v=s.item;if(isVes(v)&&this.takes(v,f)||v&&v.k==='plate'&&this.adds(v,f))look(s.x,z,{s},.9);else if(s.t==='K'&&!v&&f.s==='raw'&&FOODS[f.k]?.cut)look(s.x,z,{s},1);else if(s.t==='#'&&!v)look(s.x,z,{s},1.25)}
     if(!best)best={x:Math.max(1,Math.min(KW-2,c.x+c.fx*3.6)),z:Math.max(1,Math.min(KH-2,c.z+c.fz*3.6))};
     const d=Math.hypot(best.x-c.x,best.z-c.z);this.air.push({item:f,x0:c.x+c.fx*.4,z0:c.z+c.fz*.4,x:c.x,z:c.z,y:1,to:best,t:0,T:Math.max(.22,d/10.5),by:c,d});c.hold=null;c.hop=.18;this.say('toss',c)}
   land(a){const o=a.to,f=a.item;if(o.cook&&!o.cook.hold&&Math.hypot(o.cook.x-a.x,o.cook.z-a.z)<1.3){o.cook.hold=f;this.say('catch',o.cook);return}
-    const s=o.s;if(s&&s.fire<=0){const v=s.item;if(!v&&(s.t==='#'||s.t==='K')){s.item=f;this.say('put',null,s);return}if(v&&(v.k==='pot'||v.k==='pan')&&this.takes(v,f)){this.drop(v,f);return}if(v&&v.k==='plate'&&this.adds(v,f)){v.on.push(f);this.say('put',null,s);return}}
+    const s=o.s;if(s&&s.fire<=0){const v=s.item;if(!v&&(s.t==='#'||s.t==='K')){s.item=f;this.say('put',null,s);return}if(isVes(v)&&this.takes(v,f)){this.drop(v,f);return}if(v&&v.k==='plate'&&this.adds(v,f)){v.on.push(f);this.say('put',null,s);return}}
     this.lay(f,a.x,a.z);this.say('thud',a)}
 
   // ------------------------------------------------ guests
@@ -92,12 +95,18 @@ class Sim{
   // ------------------------------------------------ a moment passes
   step(dt){if(this.over)return;this.time+=dt;
     if(!this.lesson){const was=this.left;this.left-=dt;if(was>30&&this.left<=30)this.say('hurry');if(this.left<10&&Math.ceil(was)!==Math.ceil(this.left)&&this.left>0)this.say('tick');if(this.left<=0){this.left=0;this.over=true;this.say('over');return}
-      this.nextOrder-=dt;if(this.orders.length<5&&(this.nextOrder<=0||!this.orders.length&&this.nextOrder>1.5&&this.time>3&&(this.nextOrder=1.5)<0)){const own=MENU[this.place].own,l=this.made<2?['salad']:this.made===2?[own||'wrap']:this.made===3?['soup']:MENU[this.place].list;let r=l[this.rnd()*l.length|0];const q=this.orders;if(q.length>1&&q[q.length-1].r===r&&q[q.length-2].r===r)r=r==='salad'?'soup':'salad';this.order(r);this.nextOrder=this.made===1?7/this.crowd:this.M.every*(.85+this.rnd()*.3)/this.crowd}
+      this.nextOrder-=dt;if(this.orders.length<5&&(this.nextOrder<=0||!this.orders.length&&this.nextOrder>1.5&&this.time>3&&(this.nextOrder=1.5)<0)){const m=KITCHENS[this.place].menu,l=this.made<2?m.slice(0,1):this.made<4?m.slice(1,4):m;let r=l[this.rnd()*l.length|0];const q=this.orders;if(q.length&&q[q.length-1].r===r)r=l[(l.indexOf(r)+1)%l.length];this.order(r);this.nextOrder=this.made===1?7/this.crowd:this.M.every*(.85+this.rnd()*.3)/this.crowd}
       for(const o of this.orders.slice()){const w=o.t;o.t-=dt;if(w>10&&o.t<=10)this.say('soon',o);if(o.t<=0){this.orders.splice(this.orders.indexOf(o),1);this.coins=Math.max(0,this.coins-10);this.combo=0;this.missed++;this.say('missed',o)}}}
     this.sway(dt);for(const c of this.cooks)this.move(c,dt);this.cookies();for(const c of this.cooks){this.aim(c);this.toil(c,dt)}
-    for(const s of this.st)this.heat(s,dt);this.flames(dt);
+    for(const s of this.st){this.heat(s,dt);if(s.grow&&s.n<STOCK&&(s.p+=dt/GROW)>=1){s.p=0;s.n++}}this.flames(dt);this.troubles(dt);
     for(const a of this.air){a.t+=dt;const k=Math.min(1,a.t/a.T);if(a.to.cook){a.to.x=a.to.cook.x;a.to.z=a.to.cook.z}if(a.to.s)a.to.z=this.z(a.to.s);a.x=a.x0+(a.to.x-a.x0)*k;a.z=a.z0+(a.to.z-a.z0)*k;a.y=1+Math.sin(k*Math.PI)*(.35+a.d*.09);if(k>=1)this.land(a)}this.air=this.air.filter(a=>a.t<a.T);
     for(let i=0;i<this.back.length;i++)if((this.back[i]-=dt)<=0){this.back.splice(i--,1);const d=this.find('D');d.n++;this.say('dirty',d)}}
+
+  /** The volcano spits a coal on a counter; on the shore a cat makes off with whatever lies on the floor. */
+  troubles(dt){if((this.lava-=dt)<=0){this.lava=22+this.rnd()*16;const l=this.st.filter(s=>s.t==='#'&&s.tr<0&&s.fire<=0&&!s.item);if(l.length){const s=l[this.rnd()*l.length|0];s.fire=.5;s.ft=0;this.say('fire',s)}}
+    const c=this.cat;if(!c)return;c.t-=dt;if(!c.go){if(c.t>0)return;const f=this.floor[0];c.go=f?{f,x:f.x,z:f.z}:{x:1+this.rnd()*(KW-3),z:1+this.rnd()*(KH-3)}}
+    const g=c.go,dx=g.x-c.x,dz=g.z-c.z,d=Math.hypot(dx,dz);if(d>.15){c.a=Math.atan2(dx,dz);c.x+=dx/d*2.2*dt;c.z+=dz/d*2.2*dt;return}
+    if(g.f){const i=this.floor.indexOf(g.f);if(i>=0&&isFood(g.f.item)){this.floor.splice(i,1);this.say('thud',c)}}c.go=null;c.t=4+this.rnd()*5}
 
   /** The ferry leans: a bell first, then everything that is loose slides across, the trolley on its rails before all. */
   sway(dt){const r=this.car;r.v=0;if(r.ph==='rest'){r.n-=dt;r.lean*=Math.exp(-dt*1.2);if(r.n<=0){r.ph='warn';r.t=0;r.to=r.at>1?0:2;r.from=r.at;this.say('lean',r.to)}}
@@ -125,7 +134,7 @@ class Sim{
   toil(c,dt){if(c.spray){if(!c.hold||c.hold.k!=='ext'){c.spray=false;return}for(const s of this.st)if(s.fire>0){const dx=s.x-c.x,dz=this.z(s)-c.z,d=Math.hypot(dx,dz);if(d<3.1&&(dx*c.fx+dz*c.fz)/d>.72){s.fire-=dt*1.5;if(s.fire<=0){s.fire=0;s.soot=8;this.say('out',s)}}}this.say('spray',c);return}
     const s=c.work;if(!s)return;if(c.st!==s||!this.job(s)||c.hold){c.work=null;return}c.chop+=dt;if(s.t==='K'){const f=s.item;f.p+=dt/this.M.chop*(this.M.chop>2?1.1:1)/1.15;if(Math.floor(c.chop/.19)!==Math.floor((c.chop-dt)/.19))this.say('chop',s,f);if(f.p>=1){f.p=0;f.s='cut';c.work=null;this.say('cut',s,f)}}
     else{s.p+=dt/1.5;if(Math.floor(c.chop/.3)!==Math.floor((c.chop-dt)/.3))this.say('scrub',s);if(s.p>=1){s.p=0;s.n--;this.find('R').n++;this.say('clean',s);if(!s.n)c.work=null}}}
-  heat(s,dt){if(s.soot)s.soot=Math.max(0,s.soot-dt);if(s.t!=='P'&&s.t!=='N'||!s.item||s.fire>0)return;const v=s.item;if(!v.on||!v.on.length||v.burnt)return;const n=this.need(v),full=v.k==='pan'||v.on.length===3,was=v.heat;if(!full&&v.heat>=n)return;v.heat+=dt*(v.heat>=n?1/this.M.burn:1);if(was<n&&v.heat>=n&&full)this.say('done',s);const o=v.heat-n;if(full&&o>LATE-3&&Math.floor(o*2)!==Math.floor((was-n)*2))this.say('beep',s);if(full&&o>FIRE){v.burnt=true;v.on=[];v.heat=0;s.fire=1;s.ft=0;this.say('fire',s)}}
+  heat(s,dt){if(s.soot)s.soot=Math.max(0,s.soot-dt);const v=s.item;if(!isVes(v)||s.t!==VES[v.k]||s.fire>0)return;if(!v.on.length||v.burnt)return;const n=this.need(v),full=this.full(v),was=v.heat;if((!full||v.k==='mix')&&v.heat>=n)return;v.heat+=dt*(v.heat>=n?1/this.M.burn:1);if(was<n&&v.heat>=n&&full)this.say('done',s);const o=v.heat-n;if(v.k==='mix')return;if(full&&o>LATE-3&&Math.floor(o*2)!==Math.floor((was-n)*2))this.say('beep',s);if(full&&o>FIRE){v.burnt=true;v.on=[];v.heat=0;s.fire=1;s.ft=0;this.say('fire',s)}}
   flames(dt){for(const s of this.st)if(s.fire>0){s.fire=Math.min(1,s.fire+dt*.06);s.ft=(s.ft||0)+dt;if(s.ft>8*this.M.burn){s.ft=0;const z=this.z(s),l=this.st.filter(o=>o.fire<=0&&!(o.soot>4)&&o.t!=='H'&&o.t!=='E'&&Math.abs(o.x-s.x)+Math.abs(this.z(o)-z)<1.2);if(l.length){const o=l[this.rnd()*l.length|0];o.fire=.6;o.ft=0;if(isFood(o.item))o.item=null;this.say('fire',o)}}}}
   stars(){return this.goals.filter(v=>this.coins>=v).length}
 }
@@ -134,23 +143,35 @@ class Sim{
 /** Left one cuts and lays on the trolley, right one cooks, plates, serves and washes. */
 class Helper{constructor(sim,i){this.s=sim;this.c=sim.cooks[i];this.i=i;this.wait=0}
   go(s,f){if(!s)return;this.c.go={s,then:f,x:s.x,t:0}}
-  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,each=i=>{if(!i)return;if(isFood(i))add(i.k+(FOODS[i.k]&&FOODS[i.k].cut?'.cut':'.raw'));else if(i.on){if(i.k==='plate'||i.k==='pan')i.on.forEach(f=>f.k==='soup'?DISHES.soup.pot.forEach(add):add(f.k+(f.k==='bread'?'.raw':'.cut')));else i.on.forEach(f=>add(keyOf(f)))}};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
-  raw(o){return o.r==='soup'?DISHES.soup.pot:DISHES[o.r].need.map(k=>k.replace('fried','cut'))}
+  /** What is already about, by 'food.cut' or 'food.raw'. */
+  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,base=f=>{if(!FOODS[f.k]){const d=DISHES[f.k];(d.pot||d.mix).forEach(add)}else add(f.k+(FOODS[f.k].cut?'.cut':'.raw'))},each=i=>{if(!i)return;if(isFood(i))base(i);else if(i.on)i.on.forEach(base)};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
+  /** What has to come out of the boxes for a dish. */
+  raw(o){const d=DISHES[o.r];return d.pot||d.mix||d.need.map(k=>k.replace('.fried',FOODS[k.split('.')[0]].cut?'.cut':'.raw'))}
+  /** Into which vessel this food should go now, for the orders that wait. */
+  vesselFor(f){const S=this.s;for(const q of S.orders.slice(0,3)){const d=DISHES[q.r],k=keyOf(f),kind=d.pot?'pot':d.mix?'mix':null;
+      if(kind){if(!d[kind].includes(k))continue;const v=S.st.find(s=>s.item&&s.item.k===kind&&s.fire<=0&&!s.item.burnt&&within([...s.item.on.map(keyOf),k],d[kind]));if(v)return v}
+      else if(d.need.includes(f.k+'.fried')){const done=S.st.some(s=>s.item&&(s.item.k==='pan'&&s.item.on[0]&&s.item.on[0].k===f.k||s.item.k==='plate'&&s.item.on.some(x=>keyOf(x)===f.k+'.fried')));if(done)continue;const p=S.st.find(s=>s.item&&s.item.k==='pan'&&s.fire<=0&&S.takes(s.item,f));if(p)return p}}return null}
+  /** Where a part of a dish can be had: lying ready, or done in a vessel. */
+  part(k){const S=this.s;return S.st.find(s=>s.item&&isFood(s.item)&&keyOf(s.item)===k&&(s.tr>=0||s.x>0))||S.st.find(s=>isVes(s.item)&&S.ready(s.item)&&S.makes(s.item)===k)}
   think(dt){const S=this.s,c=this.c;if(c.go||c.work||(this.wait-=dt)>0)return;this.wait=.12;const use=s=>{S.use(c)},act=s=>{S.act(c)};
     if(this.i===0){const K=S.st.filter(s=>s.t==='K'),free=S.st.filter(s=>s.tr>=0&&!s.item);
-      if(c.hold){if(!isFood(c.hold)){const x=S.st.find(s=>s.t==='#'&&!s.item&&s.x<5);return this.go(x,use)}if(FOODS[c.hold.k].cut&&c.hold.s==='raw'){const k=K.find(s=>!s.item);return k?this.go(k,use):0}const t=free.sort((a,b)=>Math.abs(S.z(a)-c.z)-Math.abs(S.z(b)-c.z))[0];return t?this.go(t,use):0}
-      for(const k of K)if(k.item)return this.go(k,k.item.s==='raw'&&FOODS[k.item.k]?.cut?act:use);
-      if(!free.length)return;const have=this.counts();for(const o of S.orders.slice(0,3))for(const k of this.raw(o)){if(have[k]>0){have[k]--;continue}const b=S.st.find(s=>s.box===k.split('.')[0]);return this.go(b,use)}return}
-    const fire=S.st.find(s=>s.fire>0);if(fire){if(c.hold&&c.hold.k==='ext'){const z=Math.max(1,Math.min(KH-2,S.z(fire)+(fire.z===0?1.6:0)));c.go={x:Math.max(7,Math.min(KW-2,fire.x)),z,then:null,t:0};c.a=Math.atan2(fire.x-c.x,S.z(fire)-c.z);c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(Math.hypot(fire.x-c.x,S.z(fire)-c.z)<2.2){c.go=null;c.spray=true}return}if(!c.hold)return this.go(S.st.find(s=>s.item&&s.item.k==='ext'),use)}c.spray=false;
+      if(c.hold){if(!isFood(c.hold)){const x=S.st.find(s=>s.t==='#'&&!s.item&&s.x<5);return this.go(x,use)}const F=FOODS[c.hold.k];if(F&&F.cut&&c.hold.s==='raw'){const k=K.find(s=>!s.item);return k?this.go(k,use):0}const t=free.sort((a,b)=>Math.abs(S.z(a)-c.z)-Math.abs(S.z(b)-c.z))[0];return t?this.go(t,use):0}
+      for(const k of K)if(k.item)return this.go(k,k.item.s==='raw'&&FOODS[k.item.k]&&FOODS[k.item.k].cut?act:use);
+      if(!free.length)return;const have=this.counts();for(const o of S.orders.slice(0,3))for(const k of this.raw(o)){if(have[k]>0){have[k]--;continue}const b=S.st.find(s=>s.box===k.split('.')[0]);if(!b||b.grow&&b.n<1)continue;return this.go(b,use)}return}
+    const fire=S.st.find(s=>s.fire>0);if(fire){if(c.hold&&c.hold.k==='ext'){const z=Math.max(1,Math.min(KH-2,S.z(fire)+(fire.z===0?1.6:0)));c.go={x:Math.max(1,Math.min(KW-2,fire.x)),z,then:null,t:0};c.a=Math.atan2(fire.x-c.x,S.z(fire)-c.z);c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(Math.hypot(fire.x-c.x,S.z(fire)-c.z)<2.2){c.go=null;c.spray=true}return}if(!c.hold)return this.go(S.st.find(s=>s.item&&s.item.k==='ext'),use)}c.spray=false;
     if(c.hold&&c.hold.k==='ext')return this.go(S.st.find(s=>s.t==='E'&&!s.item)||S.st.find(s=>s.t==='#'&&!s.item&&s.x>7),use);
-    const o=S.orders[0],on=f=>S.st.find(s=>s.item&&f(s.item)&&(s.tr>=0||s.x>6)),park=()=>S.st.find(s=>s.t==='#'&&!s.item&&s.x>6&&s.tr<0);
+    const o=S.orders[0],park=()=>S.st.find(s=>s.t==='#'&&!s.item&&s.x>6&&s.tr<0)||S.st.find(s=>s.t==='#'&&!s.item&&s.tr<0);
     if(c.hold&&c.hold.k==='dirty')return this.go(S.find('S'),use);
-    if(isFood(c.hold)){const f=c.hold,v=S.st.find(s=>s.item&&(s.item.k==='pan'||s.item.k==='pot')&&S.takes(s.item,f));return this.go(v||park(),use)}
+    if(isFood(c.hold))return this.go(this.vesselFor(c.hold)||park(),use);
+    if(c.hold&&c.hold.k!=='plate')return this.go(park(),use);
     if(!o){if(c.hold)return;const d=S.find('D'),k=S.find('S');if(k.n)return this.go(k,act);if(d.n)return this.go(d,use);return}
-    if(c.hold&&c.hold.k==='plate'){const d=dishOf(c.hold);if(d&&S.orders.some(q=>q.r===d))return this.go(S.st.find(s=>s.t==='H'),use);const miss=DISHES[o.r].need.slice();c.hold.on.forEach(f=>{const i=miss.indexOf(keyOf(f));if(i>=0)miss.splice(i,1)});if(miss.length+c.hold.on.length!==DISHES[o.r].need.length)return this.go(park(),use);
-      for(const k of miss){const v=on(i=>isFood(i)&&keyOf(i)===k)||(k==='fish.fried'&&S.st.find(s=>s.item&&s.item.k==='pan'&&S.ready(s.item)))||(k==='soup.done'&&S.st.find(s=>s.item&&s.item.k==='pot'&&S.ready(s.item)));if(v)return this.go(v,use)}return}
-    for(const q of S.orders.slice(0,3)){if(DISHES[q.r].need.includes('fish.fried')){const f=on(i=>keyOf(i)==='fish.cut'),p=S.st.find(s=>s.item&&s.item.k==='pan'&&!s.item.on.length&&!s.item.burnt&&s.fire<=0);if(f&&p)return this.go(f,use)}if(q.r==='soup'){const p=S.st.find(s=>s.item&&s.item.k==='pot'&&!s.item.burnt&&s.fire<=0);if(p){const f=on(i=>isFood(i)&&S.takes(p.item,i)&&!(i.k==='tomato'&&o.r==='salad'&&S.st.filter(s=>s.item&&s.item.k==='tomato'&&s.item.s==='cut').length<2)&&!(i.k==='onion'&&o.r==='wrap'&&S.st.filter(s=>s.item&&s.item.k==='onion'&&s.item.s==='cut').length<2));if(f)return this.go(f,use)}}}
-    const near=o.r==='soup'?S.st.some(s=>s.item&&s.item.k==='pot'&&s.item.on.length===3&&s.item.heat>S.need(s.item)-2):DISHES[o.r].need.includes('fish.fried')?S.st.some(s=>s.item&&s.item.k==='pan'&&s.item.on.length&&s.item.heat>COOK_PAN-3):on(i=>isFood(i)&&keyOf(i)==='tomato.cut'||isFood(i)&&keyOf(i)==='cuke.cut');const R=S.find('R');
-    const half=on(i=>i.k==='plate'&&i.on.length&&within(i.on.map(keyOf),DISHES[o.r].need));if(near&&half)return this.go(half,use);if(near&&R.n)return this.go(R,use);
+    const need=DISHES[o.r].need;
+    if(c.hold){const d=dishOf(c.hold);if(d&&S.orders.some(q=>q.r===d))return this.go(S.st.find(s=>s.t==='H'),use);const miss=need.slice();for(const f of c.hold.on){const i=miss.indexOf(keyOf(f));if(i<0)return this.go(park(),use);miss.splice(i,1)}
+      for(const k of miss){const v=this.part(k);if(v)return this.go(v,use)}return}
+    for(const s of S.st)if(s.item&&isFood(s.item)&&this.vesselFor(s.item))return this.go(s,use);
+    // what the order still wants is all at hand: put it on a plate
+    const half=S.st.find(s=>s.item&&s.item.k==='plate'&&s.item.on.length&&within(s.item.on.map(keyOf),need)),miss=need.slice();if(half)for(const f of half.item.on){const i=miss.indexOf(keyOf(f));if(i>=0)miss.splice(i,1)}
+    const used=[],all=miss.every(k=>{const v=S.st.find(s=>!used.includes(s)&&s.item&&(isFood(s.item)&&keyOf(s.item)===k||isVes(s.item)&&S.ready(s.item)&&S.makes(s.item)===k));if(v)used.push(v);return v}),R=S.find('R');
+    if(all&&half)return this.go(half,use);if(all&&R.n)return this.go(R,use);
     const k=S.find('S'),d=S.find('D');if(k.n)return this.go(k,act);if(d.n)return this.go(d,use)}}
 if(typeof module!=='undefined')module.exports={PLACES,Sim,Helper,MODES,DISHES,ROUND};

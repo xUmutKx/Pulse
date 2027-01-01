@@ -97,3 +97,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Leke: 5 leke türü ve 6 senaryo (derlenmedi; telefonda denenmedi).
 
 - Hatta Kalın: harita siyah (derlenmedi).
+
+- Tuz Biber: 25 malzeme, 50 yemek (12 içecek), 5 mutfak (tropik kıyı ve yanardağ), karıştırıcı, toplanan ağaçlar, kedi, dağınık malzeme kutuları (derlenmedi; telefonda denenmedi).

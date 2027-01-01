@@ -27,6 +27,15 @@ const ICO={
   pause:P_('M14 9V39M34 9V39','','currentColor',8),play:P_('M13 7L39 24L13 41Z','currentColor'),check:P_('M8 25L20 37L41 11','','currentColor',7),bang:P_('M24 6V28','','currentColor',8)+C_(24,40,4.500,'currentColor'),
   sound:P_('M6 18H14L25 8V40L14 30H6Z','currentColor')+P_('M32 17C36 21 36 27 32 31M37 11C44 18 44 30 37 37','','currentColor',3.600),music:P_('M17 36V10L39 6V32','','currentColor',4)+E_(12,37,6,5,'currentColor')+E_(34,33,6,5,'currentColor'),
   plate:plateArt,flame:P_('M24 2C26 12 38 16 38 30C38 40 32 46 24 46C16 46 10 40 10 30C10 24 14 20 16 15C19 18 20 20 20 23C24 18 25 10 24 2Z','#ff6a1e')+P_('M24 24C26 30 31 31 31 37C31 42 28 44 24 44C20 44 17 41 17 37C17 32 23 30 24 24Z','#ffd24a')};
+/* the rest of the pantry and every dish, drawn from what they are */
+const HEX=c=>'#'+c.toString(16).padStart(6,'0');
+for(const k in FOODS){if(ICO[k])continue;const F=FOODS[k],a=HEX(F.c),b=HEX(F.c2),ink=' '.trim();
+  ICO[k]=F.sh==='ball'?E_(24,27,16,k==='egg'?19:15,a,0,INK,1.5)+E_(18,21,5,3.5,b,-30)+(k==='egg'?'':P_('M24 12C25 8 28 6 31 6','','#3d7f2c',3)):F.sh==='long'?P_('M8 36C12 22 24 12 40 10C38 26 26 36 8 36Z',a,INK,1.5)+P_('M14 31C20 24 27 18 34 15','',b,3):F.sh==='block'?P_('M7 20L30 12L42 20L42 34L19 42L7 34Z',a,INK,1.5)+P_('M7 20L19 27L42 20M19 27V42','',b,2):F.sh==='leaf'?E_(24,28,15,14,a)+E_(15,22,8,11,b,-35)+E_(33,22,8,11,b,35)+E_(24,20,7,12,a,0,b,2):F.sh==='cap'?P_('M8 24C8 12 40 12 40 24C40 30 28 44 24 44C20 44 8 30 8 24Z',a,INK,1.5)+P_('M16 13C20 8 28 8 32 13L24 17Z',k==='strawberry'?'#3d7f2c':b)+C_(18,26,2,b)+C_(28,30,2,b):F.sh==='curl'?P_('M36 14C18 6 6 22 12 34C18 44 34 40 34 32C26 36 18 32 20 24C22 18 30 18 36 14Z',a,INK,1.5)+P_('M16 26L24 28M18 18L25 24','',b,2):P_('M8 26H40C39 36 32 42 24 42C16 42 9 36 8 26Z','#d8c49a',INK,1.5)+E_(24,25,16,8,a,0,INK,1.5)+E_(18,23,3,2,b)+E_(27,21,3,2,b)+E_(30,27,3,2,b)}
+ICO.mixer=P_('M13 8H35L31 32H17Z','#d8f0f4',INK,2)+P_('M14 34H34L37 44H11Z','#3d4653',INK,2)+C_(24,39,2.5,'#f0ae2c')+P_('M18 16H30','','#3f74c4',2.5);
+for(const id in DISHES){if(ICO[id])continue;const d=DISHES[id];
+  ICO[id]=d.kind==='s'?E_(24,38,20,6,'#c9d3dc')+P_('M5 22H43C43 34 35 40 24 40C13 40 5 34 5 22Z','#fffdf6','#3f74c4',2)+E_(24,22,19,7.5,'#fffdf6',0,'#3f74c4',2)+E_(24,22.5,15.5,5.5,HEX(d.c))+P_('M16 11C14 8 18 7 16 3M30 11C28 8 32 7 30 3','','#8fa4ae',2.4)
+    :d.kind==='d'?P_('M12 10H36L32 43H16Z','#e4f6fa',INK,2)+P_('M13.5 19H34.5L31.5 41H16.5Z',HEX(d.c))+P_('M26 22L34 3H41','','#d6402a',3)+C_(20,27,2,'#ffffffaa')
+    :plateArt+d.base.map((f,i)=>{const n=d.base.length,x=n>1?24+(i-(n-1)/2)*(n>3?8:10.5):24,F=FOODS[f];return E_(x,27-(i%2)*4,7,6,HEX(d.fried[i]?blendC(F.c2,0xa85c1c,.55):F.c),(i-1)*18,INK,1)+E_(x,26-(i%2)*4,3.5,2.5,HEX(F.c2))}).join('')}
 const svg=(n,s='')=>`<svg viewBox="0 0 48 48" class="i ${s}" aria-hidden="true">${ICO[n]}</svg>`;
 /** The same as a picture for the layer over the kitchen. */
 const pic=(()=>{const m={};return n=>{if(!m[n]){const i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" color="#fff">${ICO[n]}</svg>`);m[n]=i}return m[n]}})();

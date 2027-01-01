@@ -8,7 +8,7 @@ const coarse=matchMedia('(pointer:coarse)').matches;document.body.classList.togg
 // ------------------------------------------------ what the kitchen tells, seen and heard
 function heard(n,a,b,c,d,e){const live=state==='play'||state==='lesson';if(live&&n!=='order'||live&&!sim.lesson){Snd.play(n);if(Crew.role==='host'&&Crew.evs.length<12)Crew.evs.push(n)}const at=s=>[WX(s.x),TOP+.3,WZ(s.tr===undefined?s.z:sim.z(s))];
   if(n==='order')live&&UI.order(a);else if(n==='served'){Scene.gulls.push({t:0,z:WZ(a==='x'?2:2.5)});if(live){UI.off(e,'gone');UI.pop(KW-1,3.2,2.5,'+'+b,'#ffd24a');if(c>1)UI.pop(KW-1.2,4.6,2.5,'x'+c,'#fff')}Bits.burst(16,WX(KW-1),TOP+.6,WZ(2.5),{v:5,vy:3,s:.13,c:0xffcf4d,f:.4,l:.8})}
-  else if(n==='missed'){if(live){UI.off(a,'bad');Scene.shake=.35}}else if(n==='chop'){const[x,y,z]=at(a),col={tomato:0xe2452c,cuke:0x8fd070,onion:0xe6c1d6,fish:0xf6c9b4}[b.k];Bits.burst(4,x,y+.1,z,{v:2.2,vy:2,s:.09,c:col,l:.5})}
+  else if(n==='missed'){if(live){UI.off(a,'bad');Scene.shake=.35}}else if(n==='chop'){const[x,y,z]=at(a),col=FOODS[b.k].c2;Bits.burst(4,x,y+.1,z,{v:2.2,vy:2,s:.09,c:col,l:.5})}
   else if(n==='cut'){const[x,y,z]=at(a);Bits.burst(8,x,y+.2,z,{v:2.6,vy:2,s:.08,c:0xffffff,l:.5,f:.6})}else if(n==='scrub'){const[x,y,z]=at(a);Bits.burst(4,x,y,z,{v:1.5,vy:1.6,s:.14,c:0xf4fdff,l:.8,g:3})}else if(n==='splash'){const[x,y,z]=at(a);Bits.burst(10,x,y,z,{v:2,vy:3,s:.11,c:0x9fe3ee,l:.6})}
   else if(n==='dash'){for(let i=0;i<9;i++)Bits.add(WX(a.x)-a.fx*any(0,.6),any(.1,1.4),WZ(a.z)-a.fz*any(0,.6),{v:1.2,vx:-a.fx*3,vz:-a.fz*3,s:.085,c:a.i?0x2a2024:0xffffff,l:.6,g:8})}
   else if(n==='spray'){for(let i=0;i<2;i++)Bits.add(WX(a.x)+a.fx*1.5,1.5,WZ(a.z)+a.fz*1.5,{v:1.1,vx:a.fx*10,vz:a.fz*10,s:.16,c:0xffffff,l:.42,g:2,grow:2.2})}

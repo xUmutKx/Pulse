@@ -76,3 +76,7 @@ body.crew #tix{left:50%;transform:translateX(-50%) scale(.7);transform-origin:50
 #nick,#code{width:100%;min-height:46px;font:inherit;font-size:20px;text-align:center;border:3px solid var(--cob);border-radius:14px;background:#fff;user-select:text;-webkit-user-select:text;margin-bottom:8px}
 .btn:disabled{opacity:.45}
 body.mate [data-k=swap]{display:none}
+
+.seg.places{flex-wrap:wrap;justify-content:center;max-width:420px}.seg.places button{min-height:38px;padding:3px 12px 0;font-size:15px}
+
+.tk .n:has(span:nth-child(4)){gap:0;transform:scale(.8)}
