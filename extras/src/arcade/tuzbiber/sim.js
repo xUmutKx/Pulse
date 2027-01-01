@@ -3,7 +3,7 @@
    Places are in squares: x to the right 0..12, z towards the viewer 0..7. What happened is told through Sim.say(name, ...). */
 const KW=13,KH=8,TX=6,TLEN=4;
 // 0-7 the pantry's boxes (far apart), K board, P pot stove, N pan stove, M mixer, S sink, R clean plates, D dirty ones come back here, H hatch, X bin, E fire extinguisher, # counter
-const DECK={top:['7','#','K','K','M','#','#','N','N','P','8'],left:['0','1','2','#','X','3'],right:['#','H','H','D','4','#'],low:['5','#','6','#','9','#','#','S','R','#','E']};
+const DECK={top:['7','#','K','K','M','#','V','N','N','P','8'],left:['0','1','2','#','X','3'],right:['#','H','H','D','4','#'],low:['5','10','6','11','9','#','#','S','R','#','E']};
 if(typeof require!=='undefined'&&typeof FOODS==='undefined')require('./food.js');
 const MODES={calm:{every:25,wait:1.5,burn:1.9,lean:34,chop:1.3,stars:[80,200,340]},normal:{every:19,wait:1.15,burn:1.15,lean:26,chop:1.6,stars:[100,220,360]},rush:{every:11.5,wait:.8,burn:.72,lean:17,chop:2.1,stars:[140,300,460]}};
 /** Where up to eight cooks start: left and right of the trolley in turn. */
@@ -13,7 +13,7 @@ const GROW=3.5,STOCK=4,CELL=.25,GX=Math.round((KW-2.72)/CELL)+1,GZ=Math.round((K
 const SPOTS=[[3,3.4],[9,3.4],[3,1.8],[9,1.8],[3,5],[9,5],[2,3.4],[10,3.4]];
 const ROUND=180,COOK_POT=4,COOK_PAN=7,LATE=6.5,FIRE=11;
 const keyOf=f=>f.k+'.'+f.s,isFood=i=>!!i&&(!!FOODS[i.k]||!!DISHES[i.k]);
-const VES={pot:'P',pan:'N',mix:'M'},isVes=i=>!!i&&!!VES[i.k];
+const VES={pot:'P',pan:'N',mix:'M',oven:'V'},isVes=i=>!!i&&!!VES[i.k];
 /** The dish in the pot or the mixer, if what is in it makes one. */
 const brew=v=>{const l=v.on.map(keyOf);return Object.keys(DISHES).find(d=>{const r=DISHES[d][v.k];return r&&r.length===l.length&&within(l,r)})};
 /** Does the list [a] lie within the list [b]? */
@@ -29,7 +29,7 @@ const dishOf=p=>{const l=p.on.map(keyOf);return Object.keys(DISHES).find(d=>DISH
 class Sim{
   constructor(o={}){this.mode=o.mode||'normal';this.M=MODES[this.mode];this.lesson=!!o.lesson;this.r=(o.seed??(Math.random()*1e9))|0;this.ev=o.say||(()=>{});this.time=0;this.left=ROUND;this.coins=0;this.tips=0;this.combo=0;this.bestCombo=0;this.served=0;this.missed=0;this.over=false;this.orders=[];this.nextOrder=this.lesson?1e9:0;this.made=0;this.uid=1;this.floor=[];this.air=[];this.back=[];
     this.place=PLACES[o.place]&&!this.lesson?o.place:'ferry';const K=KITCHENS[this.place];this.cat=this.place==='tropic'?{x:1.5,z:6,a:0,t:9,go:null}:null;this.lava=this.place==='volcano'?24:1e9;
-    this.st=[];const put=(t,x,z,tr)=>{const box=/\d/.test(t)?K.pantry[+t]:null;if(box)t='B';const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box,grow:!!box&&GROWS(box)};if(s.grow)s.n=STOCK;if(t==='M')s.item={k:'mix',on:[],heat:0,id:this.uid++};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
+    this.st=[];const put=(t,x,z,tr)=>{const no=/^\d+$/.test(t),box=no?K.pantry[+t]||null:null;if(no)t=box?'B':'#';const s={t,x,z,item:null,fire:0,n:0,p:0,tr:tr??-1,box,grow:!!box&&GROWS(box)};if(s.grow)s.n=STOCK;if(t==='M')s.item={k:'mix',on:[],heat:0,id:this.uid++};if(t==='V')s.item={k:'oven',on:[],heat:0,id:this.uid++};if(t==='P')s.item={k:'pot',on:[],heat:0,id:this.uid++};if(t==='N')s.item={k:'pan',on:[],heat:0,id:this.uid++};if(t==='E')s.item={k:'ext',id:this.uid++};if(t==='R')s.n=4;this.st.push(s);return s};
     DECK.top.forEach((t,i)=>put(t,i+1,0));DECK.left.forEach((t,i)=>put(t,0,i+1));DECK.right.forEach((t,i)=>put(t,KW-1,i+1));DECK.low.forEach((t,i)=>put(t,i+1,KH-1));
     this.isles=this.lesson?[]:ISLANDS[this.place];const P=PLACES[this.place];this.grip=P.grip;this.car={at:0,to:0,ph:'rest',t:0,n:this.lesson||!P.lean?1e9:this.M.lean*.9*P.lean,v:0,lean:0};for(let i=0;i<TLEN;i++)put('#',TX,1+i,i);
     const n=Math.max(2,Math.min(8,o.cooks|0||2));/* a bigger crew gets more guests, and has to feed more of them for a star */this.crowd=1+(n-2)*.17;this.goals=this.M.stars.map(v=>Math.round(v*(1+(n-2)*.13)/10)*10);
@@ -59,12 +59,12 @@ class Sim{
     if(s.t==='D'){this.say('no',c);return}
     if(s.item){if(this.join(c,s))this.say('put',c,s);else this.say('no',c);return}
     if(h.k==='plate'&&s.box&&(!s.grow||s.n>0)&&this.adds(h,this.food(s.box))){if(s.grow)s.n--;h.on.push(this.food(s.box));this.say('put',c,s);return}
-    if((s.t==='P'||s.t==='N'||s.t==='M')&&!(isVes(h)&&(s.t===VES[h.k]||s.t!=='M'&&h.k!=='mix'))){this.say('no',c);return}
+    if((s.t==='P'||s.t==='N'||s.t==='M'||s.t==='V')&&!(isVes(h)&&(s.t===VES[h.k]||(s.t==='P'||s.t==='N')&&(h.k==='pot'||h.k==='pan')))){this.say('no',c);return}
     s.item=h;c.hold=null;this.say('put',c,s)}
   holds(s){return!!(s.item||s.box||(s.n&&(s.t==='R'||s.t==='D')))}
   adds(plate,f){return isFood(f)&&fitsDish([...plate.on.map(keyOf),keyOf(f)])}
   /** May the food go into this pot, pan or mixer? */
-  takes(v,f){if(v.burnt||!isFood(f)||!FOODS[f.k])return false;if(v.k==='pan')return!v.on.length&&!!FOODS[f.k].fry&&f.s===(FOODS[f.k].cut?'cut':'raw');if(v.k!=='pot'&&v.k!=='mix')return false;const l=[...v.on.map(keyOf),keyOf(f)],here=KITCHENS[this.place].menu;return here.some(d=>DISHES[d][v.k]&&within(l,DISHES[d][v.k]))}
+  takes(v,f){if(v.burnt||!isFood(f)||!FOODS[f.k])return false;if(v.k==='pan')return!v.on.length&&!!FOODS[f.k].fry&&f.s===(FOODS[f.k].cut?'cut':'raw');if(v.k!=='pot'&&v.k!=='mix'&&v.k!=='oven')return false;const l=[...v.on.map(keyOf),keyOf(f)],here=KITCHENS[this.place].menu;return here.some(d=>DISHES[d][v.k]&&within(l,DISHES[d][v.k]))}
   need(v){return v.k==='pan'?COOK_PAN:Math.max(1,v.on.length)*(v.k==='mix'?1.1:COOK_POT)}
   /** Is there a whole dish in it? */
   full(v){return v.k==='pan'?v.on.length===1:!!brew(v)}
@@ -165,11 +165,11 @@ class Sim{
 class Helper{constructor(sim,i){this.s=sim;this.c=sim.cooks[i];this.i=i;this.wait=0}
   go(s,f){if(!s)return;this.c.go={s,then:f,x:s.x,t:0}}
   /** What is already about, by 'food.cut' or 'food.raw'. */
-  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,base=f=>{if(!FOODS[f.k]){const d=DISHES[f.k];(d.pot||d.mix).forEach(add)}else add(f.k+(f.s==='raw'?'.raw':'.cut'))},each=i=>{if(!i)return;if(isFood(i))base(i);else if(i.on)i.on.forEach(base)};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
+  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,base=f=>{if(!FOODS[f.k]){const d=DISHES[f.k];(d.pot||d.mix||d.oven).forEach(add)}else add(f.k+(f.s==='raw'?'.raw':'.cut'))},each=i=>{if(!i)return;if(isFood(i))base(i);else if(i.on)i.on.forEach(base)};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
   /** What has to come out of the boxes for a dish. */
-  raw(o){const d=DISHES[o.r];return d.pot||d.mix||d.need.map(k=>k.replace('.fried',FOODS[k.split('.')[0]].cut?'.cut':'.raw'))}
+  raw(o){const d=DISHES[o.r];return d.pot||d.mix||d.oven||d.need.map(k=>k.replace('.fried',FOODS[k.split('.')[0]].cut?'.cut':'.raw'))}
   /** Into which vessel this food should go now, for the orders that wait. */
-  vesselFor(f){const S=this.s;for(const q of S.orders.slice(0,3)){const d=DISHES[q.r],k=keyOf(f),kind=d.pot?'pot':d.mix?'mix':null;
+  vesselFor(f){const S=this.s;for(const q of S.orders.slice(0,3)){const d=DISHES[q.r],k=keyOf(f),kind=d.pot?'pot':d.mix?'mix':d.oven?'oven':null;
       if(kind){if(!d[kind].includes(k))continue;const v=S.st.find(s=>s.item&&s.item.k===kind&&s.t===VES[kind]&&s.fire<=0&&!s.item.burnt&&within([...s.item.on.map(keyOf),k],d[kind]));if(v)return v}
       else if(d.need.includes(f.k+'.fried')){const done=S.st.some(s=>s.item&&(s.item.k==='pan'&&s.item.on[0]&&s.item.on[0].k===f.k||s.item.k==='plate'&&s.item.on.some(x=>keyOf(x)===f.k+'.fried')));if(done)continue;const p=S.st.find(s=>s.item&&s.item.k==='pan'&&s.t==='N'&&s.fire<=0&&S.takes(s.item,f));if(p)return p}}return null}
   /** Where a part of a dish can be had: lying ready, or done in a vessel. */

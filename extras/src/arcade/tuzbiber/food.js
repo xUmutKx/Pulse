@@ -7,14 +7,14 @@ for(const[k,cut,fry,c,c2,sh,en,tr]of[
  ['lemon',1,0,0xf6d02f,0xfff3a8,'ball','Lemon','Limon'],['shrimp',0,1,0xf08a6a,0xffc2ac,'curl','Shrimp','Karides'],['potato',1,1,0xc89a5a,0xf4e0a8,'ball','Potato','Patates'],['cheese',1,0,0xf2bc3c,0xffd86a,'block','Cheese','Peynir'],['egg',0,1,0xf6eede,0xffc928,'ball','Egg','Yumurta'],
  ['meat',1,1,0xb8433a,0xd8756a,'block','Meat','Et'],['lettuce',1,0,0x6cb54a,0xbfe07a,'leaf','Lettuce','Marul'],['carrot',1,0,0xf08020,0xffac50,'long','Carrot','Havuç'],['mushroom',1,1,0xc8a888,0xf0e4d0,'cap','Mushroom','Mantar'],['corn',1,1,0xf4c430,0xffe27a,'long','Corn','Mısır'],
  ['cocoa',0,0,0x6a3a24,0x8a5230,'pile','Cocoa','Kakao'],['banana',1,1,0xf6d848,0xfff0b8,'long','Banana','Muz'],['mango',1,0,0xf08a2a,0xffc040,'ball','Mango','Mango'],['pineapple',1,0,0xd8a02a,0xffe060,'leaf','Pineapple','Ananas'],['coconut',1,0,0x7a4c2c,0xfaf6ec,'ball','Coconut','Hindistan cevizi'],
- ['rice',0,0,0xf4f0e4,0xffffff,'pile','Rice','Pirinç'],['avocado',1,0,0x3c5c28,0xc8dc68,'ball','Avocado','Avokado'],['chili',1,0,0xd8201c,0xf05038,'long','Chili','Acı biber'],['pepper',1,1,0x2f9a3c,0x8fd060,'ball','Green pepper','Yeşil biber'],['strawberry',1,0,0xe8304a,0xff8090,'cap','Strawberry','Çilek'],['eggplant',1,1,0x5a2a72,0xece4c4,'long','Aubergine','Patlıcan'],['water',0,0,0x58c0e8,0xd8f4ff,'drop','Water','Su']])
+ ['rice',0,0,0xf4f0e4,0xffffff,'pile','Rice','Pirinç'],['avocado',1,0,0x3c5c28,0xc8dc68,'ball','Avocado','Avokado'],['chili',1,0,0xd8201c,0xf05038,'long','Chili','Acı biber'],['pepper',1,1,0x2f9a3c,0x8fd060,'ball','Green pepper','Yeşil biber'],['strawberry',1,0,0xe8304a,0xff8090,'cap','Strawberry','Çilek'],['eggplant',1,1,0x5a2a72,0xece4c4,'long','Aubergine','Patlıcan'],['water',0,0,0x58c0e8,0xd8f4ff,'drop','Water','Su'],['flour',0,0,0xf6efdc,0xffffff,'pile','Flour','Un'],['sugar',0,0,0xf4f8ff,0xffb8d0,'pile','Sugar','Şeker']])
   FOODS[k]={cut,fry,c,c2,sh,n:[en,tr]};
 
-/** id: a dish: [English, Turkish], what goes in ('*' fried), 'p' a plate, 's' a soup from the pot, 'd' a drink from the mixer; [colour in the bowl or glass] */
+/** id: a dish: [English, Turkish], what goes in ('*' fried), 'p' a plate, 's' a soup from the pot, 'd' a drink from the mixer, 'o' baked in the oven; [colour in the bowl or glass] */
 const DISHES={};
 function dish(id,en,tr,list,kind='p',c=0){const raw=list.split(' '),base=raw.map(x=>x.replace('*','')),fried=raw.filter(x=>x[0]==='*').length,ing=base.map(k=>k+(FOODS[k].cut?'.cut':'.raw'));
-  const d={n:[en,tr],base,fried:raw.map(x=>x[0]==='*'),kind,c,need:raw.map((x,i)=>x[0]==='*'?base[i]+'.fried':ing[i]),pay:raw.length*10+fried*5+(kind==='s'?10:0),wait:55+raw.length*11+fried*6+(kind==='s'?14:0)};
-  if(kind!=='p'){d[kind==='s'?'pot':'mix']=ing;d.need=[id+'.done'];if(kind==='d'){d.pay=8+raw.length*8;d.wait=45+raw.length*10}}
+  const d={n:[en,tr],base,fried:raw.map(x=>x[0]==='*'),kind,c,need:raw.map((x,i)=>x[0]==='*'?base[i]+'.fried':ing[i]),pay:raw.length*10+fried*5+(kind==='s'?10:kind==='o'?15:0),wait:55+raw.length*11+fried*6+(kind==='s'?14:kind==='o'?20:0)};
+  if(kind!=='p'){d[{s:'pot',d:'mix',o:'oven'}[kind]]=ing;d.need=[id+'.done'];if(kind==='d'){d.pay=8+raw.length*8;d.wait=45+raw.length*10}}
   DISHES[id]=d}
 // the ferry
 dish('salad','Galley salad','Kamara salatası','tomato cuke');dish('wrap','Fish in bread','Balık ekmek','bread *fish onion');dish('soup','Tomato soup','Domates çorbası','tomato tomato onion','s',0xe2582a);
@@ -40,17 +40,22 @@ dish('strawjuice','Strawberry juice','Çilek suyu','strawberry strawberry','d',0
 // the aubergine
 dish('imam','Stuffed aubergine','İmam bayıldı','*eggplant onion tomato');dish('moussaka','Musakka','Musakka','*eggplant *meat tomato');dish('smoked','Smoked aubergine','Közde patlıcan','*eggplant *pepper');dish('ashsoup','Aubergine soup','Patlıcan çorbası','eggplant water chili','s',0x9a6a8a);
 
+// out of the oven: pizzas, cakes, pies and sweets
+dish('pizza','Harbour pizza','Liman pizzası','flour tomato cheese','o',0xe8a040);dish('shroompizza','Mushroom pizza','Mantarlı pizza','flour mushroom cheese','o',0xd8a860);dish('hotpizza','Volcano pizza','Yanardağ pizzası','flour chili meat','o',0xc8481c);
+dish('lemonpie','Lemon pie','Limonlu turta','flour sugar lemon','o',0xf2d850);dish('cocoacake','Cocoa cake','Kakaolu pasta','flour sugar cocoa','o',0x8a5232);dish('berrycake','Strawberry cake','Çilekli pasta','flour sugar strawberry','o',0xf08098);
+dish('bananabread','Banana bread','Muzlu kek','flour sugar banana','o',0xd8a84a);dish('candy','Berry drops','Çilek şekeri','sugar strawberry','o',0xe83868);dish('toffee','Coconut toffee','Cevizli karamela','sugar coconut','o',0xc89050);dish('fudge','Cocoa fudge','Kakaolu lokum','sugar cocoa','o',0x7a4028);dish('drops','Lemon drops','Limon şekeri','sugar lemon','o',0xf6e050);dish('carrotcake','Carrot cake','Havuçlu kek','flour sugar carrot','o',0xe89038);
+
 /** Where a thing comes from. What grows (a bed, a tree, a nest, a pond) is picked and has to grow again. */
-const SOURCE={};for(const[k,l]of Object.entries({bed:'tomato cuke onion potato carrot lettuce eggplant pepper chili strawberry corn',tree:'lemon banana mango pineapple coconut cocoa avocado',pond:'fish shrimp',nest:'egg',log:'mushroom',well:'water',sack:'bread rice',shelf:'cheese meat'}))for(const f of l.split(' '))SOURCE[f]=k;
+const SOURCE={};for(const[k,l]of Object.entries({bed:'tomato cuke onion potato carrot lettuce eggplant pepper chili strawberry corn',tree:'lemon banana mango pineapple coconut cocoa avocado',pond:'fish shrimp',nest:'egg',log:'mushroom',well:'water',sack:'bread rice flour sugar',shelf:'cheese meat'}))for(const f of l.split(' '))SOURCE[f]=k;
 const GROWS=k=>['bed','tree','pond','nest','log'].includes(SOURCE[k]);
 
-/** What each place keeps (ten sources), its dishes, the easiest first. */
+/** What each place keeps (up to twelve sources), its dishes, the easiest first. */
 const KITCHENS={
-  ferry:{n:['Ferry','Vapur'],pantry:['tomato','cuke','onion','fish','bread','lemon','shrimp','potato','water','eggplant'],menu:['salad','wrap','soup','supper','prawns','chips','roll','stew','lemonade','tomjuice','imam']},
-  train:{n:['Night train','Gece treni'],pantry:['bread','tomato','cuke','onion','cheese','egg','meat','lettuce','eggplant','water'],menu:['sandwich','toast','omelette','greens','steak','burger','breakfast','onionsoup','club','cooler','moussaka']},
-  snow:{n:['Snow camp','Kar kampı'],pantry:['potato','carrot','onion','meat','mushroom','cheese','corn','cocoa','water','bread'],menu:['slaw','hotcocoa','roast','raclette','skewer','cornmelt','cornsoup','carrotjuice','broth','mushsoup']},
-  tropic:{n:['Tropic shore','Tropik kıyı'],pantry:['banana','mango','pineapple','coconut','fish','rice','shrimp','avocado','water','lemon'],menu:['fruit','island','smoothie','grill','cocomilk','fritter','poke','cocorice','punch','curry']},
-  volcano:{n:['Volcano','Yanardağ'],pantry:['chili','tomato','meat','pepper','corn','rice','egg','strawberry','eggplant','water'],menu:['elote','strawjuice','salsa','taco','fajita','embers','lavashake','huevos','lavarice','chilipot','smoked','ashsoup']}};
+  ferry:{n:['Ferry','Vapur'],pantry:['tomato','cuke','onion','fish','bread','lemon','shrimp','potato','water','eggplant','flour','sugar'],menu:['salad','wrap','soup','supper','prawns','chips','roll','stew','lemonade','tomjuice','imam','lemonpie','drops']},
+  train:{n:['Night train','Gece treni'],pantry:['bread','tomato','cuke','onion','cheese','egg','meat','lettuce','eggplant','water','flour','sugar'],menu:['sandwich','toast','omelette','greens','steak','burger','breakfast','onionsoup','club','cooler','moussaka','pizza']},
+  snow:{n:['Snow camp','Kar kampı'],pantry:['potato','carrot','onion','meat','mushroom','cheese','corn','cocoa','water','bread','flour','sugar'],menu:['slaw','hotcocoa','roast','raclette','skewer','cornmelt','cornsoup','carrotjuice','broth','mushsoup','shroompizza','cocoacake','fudge','carrotcake']},
+  tropic:{n:['Tropic shore','Tropik kıyı'],pantry:['banana','mango','pineapple','coconut','fish','rice','shrimp','avocado','water','lemon','flour','sugar'],menu:['fruit','island','smoothie','grill','cocomilk','fritter','poke','cocorice','punch','curry','bananabread','toffee']},
+  volcano:{n:['Volcano','Yanardağ'],pantry:['chili','tomato','meat','pepper','corn','rice','egg','strawberry','eggplant','water','flour','sugar'],menu:['elote','strawjuice','salsa','taco','fajita','embers','lavashake','huevos','lavarice','chilipot','smoked','ashsoup','hotpizza','berrycake','candy']}};
 /** What stands in the middle of a kitchen and has to be walked round (food flies over it): [x0, z0, x1, z1]. */
 const ISLANDS={ferry:[],train:[[2,3.15,4,3.85],[8,3.15,10,3.85]],snow:[[2.4,2.2,4,3.4],[8,3.6,9.6,4.8]],tropic:[[2,3.15,4.4,3.85],[7.6,3.15,10,3.85]],volcano:[[2.6,2.1,3.4,4.3],[8.6,2.7,9.4,4.9]]};
 if(typeof module!=='undefined'){Object.assign(globalThis,{FOODS,DISHES,KITCHENS,SOURCE,GROWS,ISLANDS});module.exports={FOODS,DISHES,KITCHENS}}

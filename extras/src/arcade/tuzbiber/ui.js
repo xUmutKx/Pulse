@@ -2,7 +2,7 @@
 /* The page over the kitchen: tickets, coins, title, sheets, the teacher, and the small signs that stand over pots and counters. */
 const NAMES=Object.fromEntries(Object.entries(DISHES).map(([k,d])=>[k,t(d.n[0],d.n[1])])),MODEN={calm:t('Calm','Sakin'),normal:t('Normal','Normal'),rush:t('Rush','Telaşlı')};
 const LOGO=()=>TR?'<div class="logo"><b>Tuz</b><b>Biber</b></div>':'<div class="logo"><b>Pinch</b><b><u>&amp;</u>Dash</b></div>';
-const HOW={};for(const id in DISHES){const d=DISHES[id];HOW[id]=d.base.map((f,i)=>d.kind==='s'?[f,'pot']:d.kind==='d'?[f,'mixer']:d.fried[i]?[f,'pan']:FOODS[f].cut?[f,'knife']:[f])}
+const HOW={};for(const id in DISHES){const d=DISHES[id];HOW[id]=d.base.map((f,i)=>d.kind==='s'?[f,'pot']:d.kind==='d'?[f,'mixer']:d.kind==='o'?[f,'oven']:d.fried[i]?[f,'pan']:FOODS[f].cut?[f,'knife']:[f])}
 const UI={pops:[],tk:new Map(),say:'',
   init(){$('bPause').innerHTML=svg('pause');$('bPause').setAttribute('aria-label',t('Pause','Duraklat'));$('coins').firstElementChild.innerHTML=svg('coin');$('clock').firstElementChild.innerHTML=svg('clock');for(const[k,i,n]of[['use','hand',t('Take or put','Al, koy')],['act','knife',t('Chop, wash or throw','Doğra, yıka, fırlat')],['dash','dash',t('Dash','Atıl')],['swap','swap',t('Other cook','Öbür aşçı')]]){const b=document.querySelector(`[data-k=${k}]`);b.innerHTML=svg(i);b.setAttribute('aria-label',n)}for(const n of['tomato','cuke','onion','fish','bread','soup','bang','check','flame','hand','knife'])pic(n)},
   // ---- orders
@@ -18,7 +18,7 @@ const UI={pops:[],tk:new Map(),say:'',
     const bar=(p,q,col)=>{const W=58*k,H=13*k,x=p[0]-W/2,y=p[1];g.fillStyle='#16264c';g.beginPath();g.roundRect(x-3*k,y-3*k,W+6*k,H+6*k,9*k);g.fill();g.fillStyle='#fffdf6';g.beginPath();g.roundRect(x,y,W,H,6*k);g.fill();g.fillStyle=col;g.beginPath();g.roundRect(x+1.5*k,y+1.5*k,Math.max(4*k,(W-3*k)*q),H-3*k,5*k);g.fill()};
     const disc=(x,y,r,f,s)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=f;g.fill();if(s){g.lineWidth=3*k;g.strokeStyle=s;g.stroke()}},img=(n,x,y,s)=>{const i=pic(n);if(i.complete&&i.naturalWidth)g.drawImage(i,x-s/2,y-s/2,s,s)};
     for(const s of sim.st){const z=sim.z(s);if(s.fire>0)continue;if(s.t==='K'&&s.item&&s.item.p>0){const p=Scene.spot(s.x,TOP+1.1,z);if(p)bar(p,s.item.p,'#4ea13a')}if(s.t==='S'&&(s.p>0)){const p=Scene.spot(s.x,TOP+1.1,z);if(p)bar(p,s.p,'#1f9c98')}
-      if(isVes(s.item))this.vessel(s.item,Scene.spot(s.x,TOP+(s.item.k==='pan'?1:1.5),z),sim,{bar,disc,img,k,T},s.t==='P'||s.t==='N')}
+      if(isVes(s.item))this.vessel(s.item,Scene.spot(s.x,TOP+(s.item.k==='pan'?1:1.5),z),sim,{bar,disc,img,k,T},s.t==='P'||s.t==='N'||s.t==='V')}
     for(const c of sim.cooks)if(isVes(c.hold))this.vessel(c.hold,Scene.spot(c.x,3.3,c.z),sim,{bar,disc,img,k,T},false);
     for(const c of play?(Crew.n>1?sim.cooks:[sim.cooks[on]]):[]){const s=c.st;if(s&&s.fire<=0){const p=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>Scene.spot(s.x+u,TOP+.03,sim.z(s)+v));if(p.every(Boolean)){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.lineJoin='round';g.lineWidth=6*k;g.strokeStyle='#16264c66';g.stroke();g.lineWidth=3*k;g.strokeStyle=Crew.n>1?LOOK[c.i].css:'#fff';g.stroke()}}}
     const gf=sim.gift,gq=gf&&Scene.spot(gf.x,2.1,gf.z);if(gq){disc(gq[0],gq[1],18*k+3,'#'+GIFTC[gf.k].toString(16).padStart(6,'0'),'#fff');img(gf.k,gq[0],gq[1],24*k+4)}
