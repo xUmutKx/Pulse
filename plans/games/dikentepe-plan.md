@@ -19,3 +19,6 @@ Taken from the newer game's side: a hero who levels up by itself, five steps per
 data.js what there is; clay.js all drawing; sim.js rules, no screen, steps of 1/60 s; ui.js screen, hand, sound; guide.js lesson. Save keys `dikentepe`, `dikentepe.set`, `.plus`, `.guide`.
 Tools beside the notes of this task: env.js (runs the game without a browser on @napi-rs/canvas), bot.js (a simple player, for balance), tap.js (touch and key walk-through), promo.js (cover and pictures).
 Balance now: a simple robot loses around round 16 on Normal and reaches round 24 on Calm; real players not measured.
+
+## 2027-01-01: three fields
+Title page picks the field: The Hill, Plane Trees (long S road, pond), Creekside (zigzag, two ponds). Saved games keep their field (map in the save). Things standing where a road runs are dropped by setMap.
