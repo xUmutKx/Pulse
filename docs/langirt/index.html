@@ -34,7 +34,7 @@ if(window.PulseApp){var I=document.createElement('button');I.type='button';I.set
 addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
 })();
-</script><script src="../_site/app.js" data-id="langirt" data-at="./" data-mb="4.9" data-icon="../_site/icons/langirt.png" data-name="[&quot;Table Football&quot;, &quot;Langırt&quot;]"></script><link rel="icon" href="../_site/icons/langirt.png">
+</script><script src="../_site/app.js" data-id="langirt" data-at="./" data-mb="5.0" data-icon="../_site/icons/langirt.png" data-name="[&quot;Table Football&quot;, &quot;Langırt&quot;]"></script><link rel="icon" href="../_site/icons/langirt.png">
 <meta charset="utf-8">
 <script src="../_lang.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -44,6 +44,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Table football. u runs along the table (own goal at -L, theirs at +L), v across it. Side 0 plays towards +u. Steps of 1/240 s. */
 const Rules=(()=>{const L=10.2,W=5.4,BR=.33,FR=.3,GOAL=1.75,MAX=34,REACH=1.05,H=1.5;
@@ -113,6 +114,7 @@ const idle=Rules.make(5);T.more=(st,dt)=>{const M=T.M,on=S&&T.playing;if(on){T.c
   // each rod runs through the cabinet: the grip sticks out on the side of the one who holds it
   for(const q of G.r){const d=q.j?-1:1,w=W+1.5;st.push().move(q.u,H,q.s*.9).size(1,1,w+.6);G3.draw(M.rod);st.pop();st.push().move(q.u,H,q.s*.9+(q.j?-1:1)*(w+.4));if(q.j)st.ry(PI);G3.draw(M.grip,TWO[q.j]);st.pop();for(const p of q.base){st.push().move(q.u,H,p+q.s);if(q.j)st.ry(PI);st.rz(q.a);G3.draw(q.j?M.man1:M.man0);st.pop()}}st.pop()};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>

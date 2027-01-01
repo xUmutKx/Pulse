@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="darkreader-lock"><meta name="color-scheme" content="only light"><script data-game="tuzbulteni">/* Put in front of every game's page by the site's build. All the games share one address here, so each gets a storage of its own: what a game writes
+   goes under "pulse:<game>:", it sees only its own keys, and clear() empties only those. Nothing the site does ever removes a save. */
+(function(){
+var id=document.currentScript.getAttribute('data-game'),P='pulse:'+id+':',S;
+try{S=window.localStorage;S.getItem('')}catch(e){S=null}
+var mem={},base=S||{getItem:function(k){return k in mem?mem[k]:null},setItem:function(k,v){mem[k]=''+v},removeItem:function(k){delete mem[k]},key:function(i){return Object.keys(mem)[i]},get length(){return Object.keys(mem).length}};
+function keys(){var r=[];for(var i=0;i<base.length;i++){var k=base.key(i);if(k&&k.indexOf(P)===0)r.push(k.slice(P.length))}return r}
+var api={getItem:function(k){return base.getItem(P+k)},setItem:function(k,v){base.setItem(P+k,''+v)},removeItem:function(k){base.removeItem(P+k)},clear:function(){keys().forEach(function(k){base.removeItem(P+k)})},key:function(i){var k=keys()[i];return k===undefined?null:k}};
+var box=new Proxy(api,{get:function(t,k){if(k==='length')return keys().length;if(k in t)return t[k];if(typeof k!=='string')return undefined;var v=base.getItem(P+k);return v===null?undefined:v},
+ set:function(t,k,v){base.setItem(P+String(k),''+v);return true},deleteProperty:function(t,k){base.removeItem(P+String(k));return true},has:function(t,k){return k in t||base.getItem(P+String(k))!==null},
+ ownKeys:function(){return keys()},getOwnPropertyDescriptor:function(t,k){var v=base.getItem(P+String(k));return v===null?undefined:{value:v,writable:true,enumerable:true,configurable:true}}});
+try{Object.defineProperty(window,'localStorage',{value:box,configurable:true})}catch(e){}
+/* the language chosen on the site is the one the game sees as the browser's */
+try{/* none chosen: Turkish where the clock is Turkey's, English elsewhere */var l=S&&S.getItem('pulse-site:lang')||(function(){try{return/^(Europe|Asia)\/Istanbul$|^Turkey$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'tr':'en'}catch(e){return'en'}})();{l=l==='tr'?'tr-TR':'en-US';Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});Object.defineProperty(navigator,'languages',{get:function(){return [l]},configurable:true})}}catch(e){}
+/* the browser is asked not to throw the saves away when the disk is short */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}
+/* the way back to every game, for those who came by the game's own link: shown on the start screen and while the game is paused, in a corner where the game has no button of its own */
+if(window.top===window&&id!=='mega'){var tr=l==='tr-TR',B,seen=false,till=0,Q='#veil,#menu,#title,#intro,#ttl,#home,#hm,#st,#cur,[id*=pause i],[class*=pause i],[id*=menu i]',root=(document.currentScript.getAttribute('data-root')||'../');
+var big=function(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width*r.height>innerWidth*innerHeight*.45&&s.visibility!=='hidden'&&+s.opacity>.3&&s.display!=='none'&&s.pointerEvents!=='none'};
+var free=function(x,y,w,h){for(var i=0;i<15;i++){var e=[].filter.call(document.elementsFromPoint(x+w*(i%5)/4,y+h*(i/5|0)/2),function(q){return q!==B&&!B.contains(q)})[0];for(;e&&e!==document.body;e=e.parentElement)if(e.offsetWidth*e.offsetHeight<innerWidth*innerHeight*.45&&(/^(BUTTON|A|INPUT|SELECT|LABEL)$/.test(e.tagName)||e.onclick||e.getAttribute('role')==='button'))return false}return true};
+var look=function(){if(window.PulseApp&&PulseApp.alone){B.style.display='none';return}var on=Date.now()<till||!seen;if(!on)on=[].some.call(document.querySelectorAll(Q),big);if(!on){B.style.display='none';return}if(B.style.display==='none')B.t0=Date.now();if(B.style.display==='none'||!B.at||Date.now()-B.t0<2200&&!free(B.offsetLeft,B.offsetTop,B.offsetWidth,B.offsetHeight)){B.style.display='flex';var w=B.offsetWidth,h=B.offsetHeight,P=[[innerWidth-w-10,innerHeight-h-10],[(innerWidth-w)/2,innerHeight-h-10],[10,innerHeight-h-10],[innerWidth-w-10,10],[10,10],[innerWidth-w-10,innerHeight*.62],[10,innerHeight*.62]],k=0;while(k<P.length-1&&!free(P[k][0],P[k][1],w,h))k++;B.at=1;B.style.left=P[k][0]+'px';B.style.top=P[k][1]+'px'}};
+var go=function(e){e.preventDefault();e.stopPropagation();var run=false;try{run=typeof Online!=='undefined'&&!!Online.on}catch(x){}if(run&&!confirm(tr?'Online oyun sürüyor. Masadan kalkılsın mı?':'The online game is still running. Leave the table?'))return;location.href=root+'games/'};
+var full=function(){return document.fullscreenElement||document.webkitFullscreenElement};
+var add=function(){var btn='all:initial;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;padding:0 13px;border-radius:20px;background:rgba(12,14,22,.72);color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.22);cursor:pointer;box-sizing:border-box',D=document.documentElement,ask=D.requestFullscreen||D.webkitRequestFullscreen,A=document.createElement('a'),F=document.createElement('button');
+B=document.createElement('div');B.setAttribute('style','all:initial;position:fixed;z-index:2147483000;display:none;gap:8px');A.href=root+'games/';A.setAttribute('style',btn);A.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'+(innerWidth<600?'':tr?'Tüm oyunlar':'All games');A.setAttribute('aria-label',tr?'Tüm oyunlar':'All games');A.addEventListener('click',go);B.appendChild(A);
+/* the whole screen for the game: every game on the site has the button, where the browser knows how */
+if(ask&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){F.type='button';F.setAttribute('style',btn+';padding:0');var draw=function(){var on=!!full();F.setAttribute('aria-label',on?(tr?'Tam ekrandan çık':'Leave full screen'):(tr?'Tam ekran':'Full screen'));F.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')+'"/></svg>';if(B)B.at=0};draw();
+F.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var r=full()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):ask.call(D,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})});document.addEventListener('fullscreenchange',draw);document.addEventListener('webkitfullscreenchange',draw);B.appendChild(F)}
+/* the game as an app of its own (app.js) */
+if(window.PulseApp){var I=document.createElement('button');I.type='button';I.setAttribute('style',btn+';padding:0');I.setAttribute('aria-label',tr?'İndir':'Install');PulseApp.draw=function(){I.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="'+(PulseApp.have?'#7fd0a0':'currentColor')+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(PulseApp.have?'M5 12.5l4.5 4.5L19 7.500M4 21h16':'M12 3.500v12M7 11l5 5 5-5M4 20.500h16')+'"/></svg>'};PulseApp.draw();I.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();PulseApp.open()});B.appendChild(I)}
+['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend'].forEach(function(n){B.addEventListener(n,function(e){e.stopPropagation()})});document.body.appendChild(B);look();setInterval(look,500)};
+addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
+})();
+</script><script src="../_site/app.js" data-id="tuzbulteni" data-at="./" data-mb="5.1" data-icon="../_site/icon.png" data-name="[&quot;The Salt Bulletin&quot;, &quot;The Salt Bulletin&quot;]"></script><link rel="icon" href="../_site/icon.png">
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>The Salt Bulletin</title>
+<meta name="description" content="A radio with no plug tells you each morning what will come for you that evening. You have twelve hours to get ready. Under construction: the first two days.">
+<style>
+@font-face{font-family:Poster;src:url(fonts/league.woff2) format("woff2")}
+@font-face{font-family:Poster;src:url(fonts/league-ext.woff2) format("woff2");unicode-range:U+0100-024F}
+@font-face{font-family:Page;src:url(fonts/alegreya.woff2) format("woff2")}
+@font-face{font-family:Page;src:url(fonts/alegreya-ext.woff2) format("woff2");unicode-range:U+0100-024F}
+@font-face{font-family:Page;font-weight:700;src:url(fonts/alegreya-b.woff2) format("woff2")}
+@font-face{font-family:Page;font-weight:700;src:url(fonts/alegreya-b-ext.woff2) format("woff2");unicode-range:U+0100-024F}
+:root{--k:#1f2546;--r:#e05a3c;--y:#f3b63e;--t:#2f837d;--p:#f4e9d3;--w:#fdf8ec;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--k);color:var(--k);font:17px/1.36 Page,Georgia,serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+#app{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(320px,31vw)}
+#stage{position:relative;overflow:hidden;background:var(--k)}#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#side{position:relative;background:var(--w);display:flex;flex-direction:column;min-height:0;border-left:5px solid var(--k);padding-right:var(--sr)}
+#hud{position:absolute;left:calc(12px + var(--sl));right:12px;top:calc(10px + var(--st));display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+#clock{background:var(--w);border:3px solid var(--k);padding:5px 12px 7px;flex:0 1 420px;min-width:0}
+#clock b{font:400 23px/1.05 Poster;letter-spacing:.02em;display:flex;justify-content:space-between;gap:12px;white-space:nowrap}#clock b span{overflow:hidden;text-overflow:ellipsis}
+#sun{position:relative;height:12px;margin-top:5px;background:repeating-linear-gradient(90deg,var(--k) 0 2px,transparent 2px 8.333%);border-bottom:2px solid var(--k)}#sun u{position:absolute;left:0;top:3px;bottom:0;background:var(--y);opacity:.75}#sun i{position:absolute;top:-4px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--r);border:2.5px solid var(--k)}
+#warn{position:absolute;left:calc(12px + var(--sl));top:calc(74px + var(--st));max-width:min(420px,calc(100% - 24px));background:var(--r);color:#fff8ea;padding:6px 12px;font-weight:700;border:3px solid var(--k)}
+.sq{pointer-events:auto;width:48px;height:48px;background:var(--w);border:3px solid var(--k);display:grid;place-items:center;margin-left:auto;flex:none}
+#tabs{display:flex;border-bottom:4px solid var(--k);flex:none;padding-top:var(--st)}#tabs button{flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:400 16px/1 Poster;letter-spacing:.03em;position:relative;border-right:2px solid var(--k)}#tabs button:last-child{border:0}#tabs button.on{background:var(--y)}#tabs canvas{width:27px;height:27px}#tabs em{position:absolute;top:3px;right:4px;font:400 15px/18px Poster;background:var(--k);color:var(--w);padding:0 5px;min-width:18px;text-align:center}
+#body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:14px 16px calc(18px + var(--sb))}
+h1,h2,h3{font-family:Poster;font-weight:400;letter-spacing:.015em}h2{font-size:33px;line-height:1.02;margin-bottom:6px}h3{font-size:24px;line-height:1.05;margin:14px 0 6px}
+#body p{margin:0 0 10px}
+.row{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;padding:8px 4px;border-top:2px solid #1f254633;font-size:18px}.row:last-child{border-bottom:2px solid #1f254633}.row b{flex:1;font-weight:700;line-height:1.15}.row small{font-size:15px;opacity:.75;flex:none;max-width:48%;text-align:right}.row i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--r)}.row i.o{background:none;border:2.5px solid #1f254666}.row i.k{background:var(--t)}.row:active{background:#f3b63e55}.row canvas{width:42px;height:42px;flex:none}
+.act{width:100%;margin:0 0 11px;border:3px solid var(--k);background:var(--p);box-shadow:5px 5px 0 var(--t);padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;min-height:54px}.act b{font-weight:700;font-size:18px;line-height:1.18}.act u{text-decoration:none;font:400 22px/1 Poster;color:var(--k)}.act small{grid-column:1/-1;font-size:15.5px;line-height:1.25}.act small s{text-decoration:none;color:#b23a1e;font-weight:700}.act:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--t)}.act.no{background:none;box-shadow:none;border-style:dashed;cursor:default;transform:none}.act.no b,.act.no u{opacity:.66}
+.back{min-height:44px;display:inline-flex;align-items:center;gap:8px;font-weight:700;margin:-6px 0 2px -2px;padding:0 10px 0 2px}.back:before{content:"";width:11px;height:11px;border:solid var(--k);border-width:0 0 4px 4px;transform:rotate(45deg);margin-left:5px}
+.said{border-left:7px solid var(--r);padding:2px 0 2px 12px;font-size:18px}
+.job{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:2px solid #1f254633}.job i{width:26px;height:26px;border:3px solid var(--k)}.job.ok i{background:var(--t);box-shadow:inset 0 0 0 4px var(--w)}.job b{font-size:18px;line-height:1.15}.job u{text-decoration:none;font:400 21px/1 Poster;opacity:.8}
+.bar{height:24px;border:3px solid var(--k);background:radial-gradient(circle,var(--r) 2.4px,transparent 2.8px) 0 0/7px 7px,var(--p);margin:8px 0 12px;position:relative}.bar u{position:absolute;inset:0 auto 0 0;background:var(--t);transition:width .7s}
+.note{border-top:2px solid #1f254633;padding:10px 0}.note b{font:400 22px/1.1 Poster;display:block}
+.map{width:100%;border:3px solid var(--k);display:block;margin-bottom:12px}
+#veil{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#1f2546c4;overflow:auto}
+.card{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--w);border:4px solid var(--k);box-shadow:9px 9px 0 var(--r);padding:20px 22px 22px;touch-action:pan-y}.card h2{font-size:42px}.card p{font-size:19px;margin:0 0 12px}.card .bt{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.b{min-height:50px;border:3px solid var(--k);background:var(--y);box-shadow:5px 5px 0 var(--k);padding:9px 16px;font-weight:700;font-size:18px;line-height:1.2;width:100%}.b small{display:block;font-weight:400;font-size:16px}.b:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--k)}.b.q{background:var(--p);box-shadow:5px 5px 0 var(--t)}.b.q:active{box-shadow:2px 2px 0 var(--t)}
+.bul{background:var(--k);color:var(--p);box-shadow:9px 9px 0 var(--y);border-color:var(--p)}.bul h2{color:var(--y)}.bul p{transition:opacity .5s}.bul p.off{opacity:0}.bul .dial{height:30px;margin:0 0 14px;position:relative;background:repeating-linear-gradient(90deg,var(--p) 0 2px,transparent 2px 14px) 0 100%/100% 55% no-repeat;border-bottom:3px solid var(--p)}.bul .dial i{position:absolute;top:0;bottom:-3px;width:4px;background:var(--r);left:38%;animation:dial 5s ease-in-out infinite alternate}@keyframes dial{40%{left:41%}60%{left:39%}100%{left:44%}}.bul .b{border-color:var(--p);color:var(--k);box-shadow:5px 5px 0 var(--r)}
+.lv{display:flex;gap:8px;margin:12px 0 2px}.lv button{flex:1;min-height:50px;border:3px solid var(--k);text-align:center;font-weight:700;padding:4px}.lv button.on{background:var(--y)}
+textarea{width:100%;height:110px;border:3px solid var(--k);background:#fff;font:14px/1.3 monospace;padding:8px;user-select:text;-webkit-user-select:text;resize:none}
+#night{position:absolute;left:0;right:0;bottom:0;padding:12px calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));color:var(--w);background:linear-gradient(transparent,#141938 34%);padding-top:64px;z-index:12}#night>div{max-width:720px;margin:auto}#night h2{color:var(--y)}#night p{min-height:2.8em;font-size:20px;margin:0}#night .bar{border-color:var(--w);background-color:#2b3260}
+#title{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:space-between;padding:calc(20px + var(--st)) calc(26px + var(--sr)) calc(24px + var(--sb)) calc(26px + var(--sl));color:var(--k)}
+#title h1{font-size:min(21vw,25vh,190px);line-height:.84;text-transform:uppercase;color:var(--w);text-shadow:.035em .03em 0 var(--k);letter-spacing:0}
+#stamp{display:inline-block;font:400 23px/1 Poster;letter-spacing:.06em;text-transform:uppercase;color:var(--w);background:var(--r);border:3px solid var(--k);padding:8px 13px 7px;transform:rotate(-2.2deg);margin-top:14px}
+#title .bt{display:flex;flex-direction:column;gap:13px;width:min(350px,100%)}#title p{background:var(--w);border:3px solid var(--k);padding:8px 12px;max-width:430px;margin-bottom:14px}
+html[lang=tr] #title h1{line-height:1}
+body.ttl #side,body.ngt #side{display:none}body.ttl #app,body.ngt #app{grid-template:minmax(0,1fr)/minmax(0,1fr)}body.ttl #hud,body.ngt #hud,body.ttl #warn,body.ngt #warn{display:none}
+@media (orientation:portrait){#app{grid-template:minmax(0,47fr) minmax(0,53fr)/minmax(0,1fr)}#side{border-left:0;border-top:5px solid var(--k);padding-right:0}#tabs{padding-top:0}}
+@media (orientation:landscape) and (max-height:480px){body{font-size:16px}#title h1{font-size:22vh}#title{flex-direction:row;align-items:flex-end;gap:20px}#title>div:first-child{align-self:flex-start}#tabs button{min-height:48px}h2{font-size:27px}.card h2{font-size:32px}.card p{font-size:17px}#stamp{margin-top:8px;font-size:19px}#title p{font-size:15px}#night p{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.bul .dial i{animation:none}}
+</style>
+</head>
+<body class="ttl">
+<div id="app"><div id="stage"><canvas id="c"></canvas><div id="hud"><div id="clock"><b><span id="dn"></span><span id="tm"></span></b><div id="sun"><u></u><i></i></div></div><button class="sq" id="menu"><canvas data-i="menu" width="60" height="60" style="width:30px;height:30px"></canvas></button></div><div id="warn" hidden></div><div id="night" hidden><div><h2></h2><div class="bar"><u></u></div><p></p></div></div></div>
+<div id="side"><div id="tabs"></div><div id="body"></div></div></div>
+<div id="title"></div>
+<div id="veil" hidden></div>
+<script src="../_guide.js"></script>
+<script src="art.js"></script>
+<script src="story.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

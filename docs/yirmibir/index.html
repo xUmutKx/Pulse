@@ -44,6 +44,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Twenty-one for three players (five or seven at an online table) and a dealer, for points only: every round each puts 2, 4 or 6 wooden tokens by the cards and wins or loses as many.
    Cards are 0..207 (four packs); c % 52 is suit*13+rank, rank 0 the ace. */
@@ -129,6 +130,7 @@ T.kit({bird:true,id:'yirmibir',name:t('Twenty-One','Yirmi Bir'),about:t('Near en
   modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=LEN.map((n,i)=>[n+' '+t('rounds','el'),s[i]?ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:'',!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.score.join(' · '),2]);return l},
   start(i){T.begin();if(Kit.keep.g){if(i===0){S=Kit.keep.g;go();return}i--}fresh(i)},leave(){ask=null;T.over()}});
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>

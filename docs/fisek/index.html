@@ -34,7 +34,7 @@ if(window.PulseApp){var I=document.createElement('button');I.type='button';I.set
 addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
 })();
-</script><script src="../_site/app.js" data-id="fisek" data-at="./" data-mb="4.9" data-icon="../_site/icons/fisek.png" data-name="[&quot;Last Shell&quot;, &quot;Son Fişek&quot;]"></script><link rel="icon" href="../_site/icons/fisek.png">
+</script><script src="../_site/app.js" data-id="fisek" data-at="./" data-mb="5.0" data-icon="../_site/icons/fisek.png" data-name="[&quot;Last Shell&quot;, &quot;Son Fişek&quot;]"></script><link rel="icon" href="../_site/icons/fisek.png">
 <meta charset="utf-8">
 <script src="../_lang.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -44,6 +44,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script src="../_fig.js"></script>
 <script id="rules">
 /* Last Shell. Side 0 is you, 1 the one across. A shell is 1 (paint) or 0 (blank). Plain data, so a duel can be kept and played by a machine. */
@@ -183,10 +184,11 @@ T.more=(st,dt)=>{let mv=Rods.step(dt);for(const k in gun)mv=gun[k].step(dt)||mv;
   if(shake){const c=T.cam;c.yaw+=any(-1,1)*shake*.012;c.pitch+=any(-1,1)*shake*.012}
   const M=T.M;st.push().move(0,.03,0).size(T.tall?.95:1.05);G3.draw(M.mark);st.pop();if(T.playing)for(const s of[0,1])for(let i=0;i<8;i++){const p=slot(s,i);st.push().move(p.x,.02,p.z).size(T.tall?1.12:1.04);G3.draw(M.cell);st.pop()}st.push().move(gun.x.x,gun.y.x,gun.z.x).ry(gun.ry.x).rx(gun.rx.x).rz(gun.rz.x).size(T.tall?1.22:1.3);G3.draw(M.gun);st.pop();for(const b of Rods.l){Rods.pose(st,b).size(1.25);G3.draw(M['sh'+b.v]);st.pop()}
   for(const s of[0,1])ITM[s].forEach((q,i)=>{st.push().move(q.x.x,q.y.x,q.z.x).ry(q.k==='flip'?T.time*.6:(s?PI:0)+.15*Math.sin(q.a)).size(T.tall?.92:1.05);G3.draw(M[q.k],pick2!=null&&s===1&&q.k!=='pull'?0xffd080:0xffffff);st.pop()});
-  const f=S?(S.mode===1?S.wins%3:S.stage):2,c=T.chairs[2],h=Math.sin(foeHit*PI);st.push().move(c.x,(T.tall?3.4:2.7)+Math.sin(T.time*1.4)*.05,c.z-h*2.2+Math.sin(foeAct*PI)*.5).rx(-h*.42+Math.sin(foeAct*PI)*.07).size(T.tall?1:.88);G3.draw(M['foe'+f],h>.5?0xff9a80:0xffffff);for(const i of[-1,1]){st.push().move(i*1.7,-2.0+Math.sin(T.time*1.4+i)*.04,3.5).ry(PI-i*.22).rx(.1).size(1.5);G3.draw(M.hands[Math.sin(T.time*.9+i)>.93?'tap':'rest'][i>0?1:0],flatc([0xe8e4da,0x4a4048,0x8a1f1c][f]));st.pop()}st.push().move(0,3.1,0).ry(Math.sin(T.time*.4)*.09).rx(.12-h*.5).rz(Math.sin(T.time*.31)*.04+h*.25);G3.draw(M['head'+f],h>.5?0xffb0a0:0xffffff);G3.draw(M['ey'+f]);st.pop();if(S&&S.tied[1]){st.push().move(0,-.2,.2).size(3,4,2.4);G3.draw(M.rope);st.pop()}st.pop();
+  const f=S?(S.mode===1?S.wins%3:S.stage):2,c=T.chairs[2],h=Math.sin(foeHit*PI);st.push().move(c.x,(T.tall?3.4:2.7)+Math.sin(T.time*1.4)*.05,c.z+(T.flat?T.tall?1.5:1.7:0)-h*2.2+Math.sin(foeAct*PI)*.5).rx(-h*.42+Math.sin(foeAct*PI)*.07).size(T.flat?T.tall?.84:.68:T.tall?1:.88);G3.draw(M['foe'+f],h>.5?0xff9a80:0xffffff);for(const i of[-1,1]){st.push().move(i*1.7,-2.0+Math.sin(T.time*1.4+i)*.04,3.5).ry(PI-i*.22).rx(.1).size(1.5);G3.draw(M.hands[Math.sin(T.time*.9+i)>.93?'tap':'rest'][i>0?1:0],flatc([0xe8e4da,0x4a4048,0x8a1f1c][f]));st.pop()}st.push().move(0,3.1,0).ry(Math.sin(T.time*.4)*.09).rx(.12-h*.5).rz(Math.sin(T.time*.31)*.04+h*.25);G3.draw(M['head'+f],h>.5?0xffb0a0:0xffffff);G3.draw(M['ey'+f]);st.pop();if(S&&S.tied[1]){st.push().move(0,-.2,.2).size(3,4,2.4);G3.draw(M.rope);st.pop()}st.pop();
   // lamps: as many as there are lives
   if(S&&T.playing&&S.max)for(const s of[0,1])for(let i=0;i<S.max;i++){const a=(i-(S.max-1)/2)*1.15,x=T.tall?(s?-1:1)*5.4:(s?-1:1)*11.2,z=(T.tall?(s?-1:1)*.2:0)+a;st.push().move(x,0,z).size(1.1);G3.draw(M.bulb);st.push().move(0,.72,0);if(i<S.life[s])G3.draw(M.glow,s?0xff4020:0xffa028);else G3.draw(M.dead);st.pop();st.pop()}};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>

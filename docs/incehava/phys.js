@@ -9,7 +9,9 @@ const E0=n,{X,Y,RX,RY,VX,VY,FACE,STAM,DASH,DTM,DWU,DX,DY,DCD,COY,JB,DB,JVT,JVS,W
 const L=1,R=2,U=4,D=8,J=16,K=32,G=64;                     // keys: directions, jump, dash, grab
 const C={run:92,acc:1000,red:400,air:.65,g:900,half:42,fall:160,fast:240,jump:108,jh:40,jvt:12,wjh:132,wjt:10,dash:240,dt:9,de:160,cu:46,cd:80,st:110};
 // events of a step: what the picture and the sound listen to
-const V={jump:1,wall:2,dash:4,land:8,spring:16,refill:32,crumb:64,bell:128,ring:256,dream:512,note:1024,die:2048,cloud:4096,undream:8192,super:16384,basket:32768};
+const V={jump:1,wall:2,dash:4,land:8,spring:16,refill:32,crumb:64,bell:128,ring:256,dream:512,note:1024,die:2048,cloud:4096,undream:8192,super:16384,basket:32768,hit:65536,boom:131072,cue:262144,toll:524288,inh:1048576,down:2097152};
+// a guardian's own clockwork is laid in by boss.js
+const BH={step:null};
 /* things: c crumbling ledge, s drum (d: 0 up, 1 to the right, -1 to the left), o curl of breath, M moving ice, B basket, T toll block (g), b bell, z bronze (g), y bronze that is there until the bell,
    r rope, u rising air (P,on: a geyser), d dream veil, g ring (dx,dy), k cloud, i icicle, f thorns that breathe (P,on,ph), x thistle wheel (path), n note, others: only for the picture */
 const SOLIDK={c:1,M:1,B:1,T:1,z:1,y:1,d:1,k:1};
@@ -19,8 +21,8 @@ function compile(r){ // r: {w,h,g:[rows],e:[...],x:[exits],wind,chase,dash}
   for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)r.cells[y*r.w+x]=CODE[r.g[y][x]]||0;return link(r)}
 function link(r){r.sol=[];r.act=[];r.bells=[];r.notes=[];r.moving=[];
   r.e.forEach((e,i)=>{e.i=i;e.s=E0+i*2;e.cx=e.x;e.cy=e.y;if(SOLIDK[e.k])r.sol.push(e);if(e.k==='b')r.bells.push(e);if(e.k==='n')r.notes.push(e);if(e.k==='M'||e.k==='B')r.moving.push(e);r.act.push(e)});
-  r.size=E0+r.e.length*2;return r}
-function fresh(r,x,y,face){const s=new Float64Array(r.size);s[X]=x??r.sx;s[Y]=y??r.sy;s[FACE]=face||r.sf||1;s[STAM]=C.st;s[DASH]=r.dash||1;s[GR]=1;return s}
+  r.size=E0+r.e.length*2;r.bs=0;if(r.boss&&BH.step){r.bs=r.size;r.size+=BH.slots}return r}
+function fresh(r,x,y,face){const s=new Float64Array(r.size);s[X]=x??r.sx;s[Y]=y??r.sy;s[FACE]=face||r.sf||1;s[STAM]=C.st;s[DASH]=r.dash||1;s[GR]=1;if(r.bs)BH.init(r,s);return s}
 const cell=(r,tx,ty)=>{if(tx<0)tx=0;else if(tx>=r.w)tx=r.w-1;if(ty<0)ty=0;else if(ty>=r.h){const c=r.cells[(r.h-1)*r.w+tx];return c===1||c===2?c:0}return r.cells[ty*r.w+tx]};
 const ease=u=>u<.12?0:u>.88?1:(u=(u-.12)/.76,u*u*(3-2*u));
 /** Where a thing on a path is at the time t. */
@@ -93,6 +95,7 @@ function step(r,s,k,A){
     // whom does she ride?
     if(!s[DRM])for(const e of r.moving){const top=s[Y]+HH===e.cy&&s[X]<e.cx+e.w&&s[X]+HW>e.cx&&s[VY]>=0,side=s[CLB]&&(s[X]+HW===e.cx||s[X]===e.cx+e.w)&&s[Y]<e.cy+e.h&&s[Y]+HH>e.cy;if(top||side){s[RIDE]=e.i+1;if(e.k==='B'&&!s[e.s]){s[e.s]=1;s[EV]|=V.basket}break}}
     for(const e of r.moving){const ox=e.cx,oy=e.cy;if(e.k==='M')pathAt(e,t);else{if(s[e.s]>0&&++s[e.s]>BW+bN(e)*3+BS)s[e.s]=0;basketAt(e,s[e.s])}shift(r,s,e,ox,oy)}}
+  if(r.bs)BH.step(r,s,t);
   // ground
   const fl=s[DRM]||s[VY]<0?0:floorAt(r,s,s[X],s[Y]),onE=fl===2||fl===4?hitE:null,was=s[GR],under=fl===1&&hitC===2;s[GR]=fl?1:0;
   if(fl){if(!was&&s[DTM]<=0)s[EV]|=V.land;s[COY]=7;s[STAM]=C.st;if(s[DCD]<=0&&s[DASH]<maxD&&s[DTM]<=0)s[DASH]=maxD;
@@ -153,7 +156,7 @@ function step(r,s,k,A){
     if((k&D)&&fl===3&&!solid(r,s,s[X],s[Y]+1)){s[Y]+=1;s[JB]=0;s[COY]=0;s[GR]=0;s[VY]=60}
     else if(s[COY]>0){s[JB]=0;s[COY]=0;s[GR]=0;s[VY]=-C.jump;s[VX]+=mx*C.jh;s[JVT]=C.jvt;s[EV]|=V.jump;if(onE&&onE.k==='k'){s[onE.s]=100;s[VY]=-168;s[JVT]=14;s[EV]|=V.cloud}else lift(s);s[JVS]=s[VY]}
     else wjump(r,s,k)}
-  if(moveX(r,s,s[VX]*DT))s[VX]=0;const wv=windAt(r,t);if(wv)moveX(r,s,wv*DT);
+  if(moveX(r,s,s[VX]*DT))s[VX]=0;const wv=windAt(r,t)+(r.bs?BH.wind(r,s):0);if(wv)moveX(r,s,wv*DT);
   if(moveY(r,s,s[VY]*DT)){if(s[VY]<0)s[JVT]=0;s[VY]=0}
   touch(r,s,maxD,t,A)}
 function wjump(r,s,k){for(const d of[s[FACE],-s[FACE]])if(wallAt(r,s,d,3)||wallAt(r,s,d,1)){const e=hitE;s[JB]=0;s[VX]=-d*C.wjh;s[VY]=-C.jump;lift(s);s[JVT]=C.jvt;s[JVS]=s[VY];s[WJD]=-d;s[WJT]=(k&(L|R))?C.wjt:5;s[FACE]=-d;s[CLB]=0;s[COY]=0;s[GR]=0;if(e&&e.k==='c'&&!s[e.s]){s[e.s]=1;s[EV]|=V.crumb}s[EV]|=V.jump|V.wall;return true}return false}
@@ -168,13 +171,13 @@ function touch(r,s,maxD,t,A){const x=s[X],y=s[Y],god=A&&A.god;
     case'i':if(!god&&s[e.s]>16&&s[e.s]<1000&&x<e.x+7&&x+HW>e.x+1&&y<e.y+s[e.s+1]+e.h&&y+HH>e.y+s[e.s+1])die(s);break;
     case'f':if(!god&&!s[DRM]&&airOn(e,t)&&x<e.x+e.w-1&&x+HW>e.x+1&&y<e.y+e.h-1&&y+HH>e.y+1)die(s);break;
     case'x':if(!god&&!s[DRM]){const dx=x+4-(e.cx+e.w/2),dy=y+5.5-(e.cy+e.h/2),q=e.w/2+3;if(dx*dx+dy*dy<q*q)die(s)}break}}
-  if(s[DEAD])return;const x2=s[X],y2=s[Y];
+  if(r.bs&&!s[DRM])BH.touch(r,s,maxD,god);if(s[DEAD])return;const x2=s[X],y2=s[Y],shut=r.bs&&!BH.down(r,s);
   if(!god&&!s[DRM])for(let ty=Math.floor(y2/T);ty<=Math.floor((y2+HH-1)/T);ty++)for(let tx=Math.floor(x2/T);tx<=Math.floor((x2+HW-1)/T);tx++)if(tx>=0&&ty>=0&&tx<r.w&&ty<r.h){const c=r.cells[ty*r.w+tx];if(c>3&&c<8&&hurtSpike(c,s,tx,ty)){die(s);return}}
   const f=frontAt(r,t);if(f!==null&&!god&&(r.chase.d==='U'?y2+HH>f+6:r.chase.d==='L'?x2+HW>f+6:x2<f-6)){die(s);return}
   // out of the room?
-  const W=r.w*T,H=r.h*T;for(let i=0;i<r.x.length;i++){const q=r.x[i];if(q.s==='R'&&x2>=W-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='L'&&x2<=-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='U'&&y2<=-6&&x2+HW>q.a*T&&x2<q.b*T){s[WON]=i+1;return}}
-  if(x2<0&&!r.x.some(q=>q.s==='L'&&y2+HH>q.a*T&&y2<q.b*T)){s[X]=0;s[VX]=Math.max(0,s[VX])}else if(x2>W-HW&&!r.x.some(q=>q.s==='R'&&y2+HH>q.a*T&&y2<q.b*T)){s[X]=W-HW;s[VX]=Math.min(0,s[VX])}
+  const W=r.w*T,H=r.h*T;for(let i=0;i<r.x.length&&!shut;i++){const q=r.x[i];if(q.s==='R'&&x2>=W-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='L'&&x2<=-4&&y2+HH>q.a*T&&y2<q.b*T||q.s==='U'&&y2<=-6&&x2+HW>q.a*T&&x2<q.b*T){s[WON]=i+1;return}}
+  if(x2<0&&(shut||!r.x.some(q=>q.s==='L'&&y2+HH>q.a*T&&y2<q.b*T))){s[X]=0;s[VX]=Math.max(0,s[VX])}else if(x2>W-HW&&(shut||!r.x.some(q=>q.s==='R'&&y2+HH>q.a*T&&y2<q.b*T))){s[X]=W-HW;s[VX]=Math.min(0,s[VX])}
   if(y2>H+6){if(god){s[VY]=-230;s[Y]=H-2;s[DASH]=maxD;s[STAM]=C.st;s[DTM]=0;s[LAU]=0}else die(s)}}
-return{T,DT,HW,HH,I,E0,C,V,CODE,key:{L,R,U,D,J,K,G},compile,link,fresh,step,solid,floorAt,there,tollOn,pathAt,basketAt,windAt,frontAt,airOn,over,cell,bN,BW,BS,get hit(){return hitE}}};
+return{boss:BH,T,DT,HW,HH,I,E0,C,V,CODE,key:{L,R,U,D,J,K,G},compile,link,fresh,step,solid,floorAt,there,tollOn,pathAt,basketAt,windAt,frontAt,airOn,over,cell,bN,BW,BS,get hit(){return hitE}}};
 const PHY=PHYF();
 if(typeof module!=='undefined')module.exports=PHY;

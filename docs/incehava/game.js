@@ -33,14 +33,14 @@ function setSky(r){const k=skyKey(r);let s=SKYC.get(k);if(!s){const it=SKYJ&&SKY
 function level(c,side,rooms,o){return{c,side,rooms:rooms.map(unpackRoom),t:0,deaths:0,splits:[],got:{},...(o||{})}}
 function startLevel(c,side,at,o){PIC.clear();HID=null;CARRY=null;OLD=null;TRN=0;o=o||{};
   if(side==='E')LV=endlessLevel(o);else LV=level(c,side,side==='B'?ROOMS[c].B:ROOMS[c].A,o);
-  RI=at||0;PLAY=true;enter(RI,null);if(o.rp>=0&&RESTS[o.rp]){const q=RESTS[o.rp];spawn({x:q[0],y:q[1],f:q[2]});REST=o.rp;if(SAVE.cur)SAVE.cur.rp=o.rp;camTo(true)}WIPE=-14;A.music(side==='E'?'end':side==='B'?'b':c,LV.rooms[RI].s||0)}
+  RI=at||0;PLAY=true;enter(RI,null);if(o.rp>=0&&RESTS[o.rp]){const q=RESTS[o.rp];spawn({x:q[0],y:q[1],f:q[2]});REST=o.rp;if(SAVE.cur)SAVE.cur.rp=o.rp;camTo(true)}if(o.bh&&R.boss)bossKeep(o.bh);WIPE=-14;A.music(side==='E'?'end':side==='B'?'b':c,LV.rooms[RI].s||0)}
 function ghosts(r,i){const D=chS(LV.c);for(const e of r.e){if(e.k==='n')e.had=LV.side==='E'?false:!!(LV.side==='H'?D.hn[LV.h+'.'+e.i]:D.n[(LV.side==='B'?'B':'')+i]);if(e.k==='n'&&LV.got[i+'.'+e.i])e.gone=1}}
 function spawn(at){const r=R;let x=r.sx,y=r.sy,f=r.sf;if(at==='back'){const q=r.x[0];if(q.s!=='U'){x=q.s==='R'?r.w*8-22:14;y=(q.b-1)*8-11;f=q.s==='R'?-1:1}}else if(at&&at.x!==undefined){x=at.x;y=at.y;f=at.f||1}
   r.sp=[x,y,f];S=PHY.fresh(r,x,y,f);S[Q.DASH]=(r.dash||1)+moreBreath();for(const e of r.e)if(e.gone)S[e.s]=1;hero.px=x;hero.py=y;hero.rope=null}
 function enter(i,at){RI=i;R=LV.rooms[i];ghosts(R,i);spawn(at);const p=picOf(LV,i,true);R.pic=p;setSky(R);DIEF=0;LASTG=0;HOLD=0;camTo(true);const s=hero;for(const q of[s.braid,s.scarf,s.scarf2])q.put(S[0]+4,S[1]+4);
   if(LV.side==='A'){const D=chS(LV.c);if(i>D.seen)D.seen=i;if(!PRAC){SAVE.cur={c:LV.c,side:'A',i,t:LV.t,d:LV.deaths,gold:LV.gold||0,sp:LV.splits,as:LV.as||0}}}
   else if(LV.side==='B'&&!PRAC){SAVE.cur={c:LV.c,side:'B',i,t:LV.t,d:LV.deaths,gold:LV.gold||0,sp:LV.splits,as:LV.as||0};const D=chS(LV.c);if(i>(D.bseen??-1))D.bseen=i}
-  LV.rt=0;LV.rd=0;R.told=0;restsIn();hud();save()}
+  LV.rt=0;LV.rd=0;R.told=0;A.hot(0);restsIn();bossIn();hud();save()}
 /** The place of the next room beside this one. */
 function offset(a,q,b){if(q.s==='R')return[a.w*8,(q.b-1)*8-(b.sy+11)];if(q.s==='L')return[-b.w*8,(q.b-1)*8-(b.sy+11)];return[Math.round((q.a+q.b)*4-b.sx-4),-b.h*8]}
 const fits=(q,b)=>q.s==='U'?b.en==='D':q.s==='R'?b.en==='L'&&b.sx<b.w*4:b.en!=='D'&&b.sx>b.w*4;
@@ -76,7 +76,7 @@ function tick(){FR++;if(LV.side==='E')endlessWork();if(SKYF>0)SKYF=Math.max(0,SK
   if(DEMO)HOLD=0;else if(S[0]<=0&&(k&KY.L)&&R.en==='L'||S[0]>=R.w*8-8&&(k&KY.R)&&R.sf<0&&R.en!=='D'){if(++HOLD>14){HOLD=0;back()}}else HOLD=0;
   if(!DEMO)for(const e of R.e)if(e.k==='h'&&PHY.over(e,S[0],S[1],8,11)&&S[Q.GR]&&(k&KY.U)){goHidden(e);return}
   animate(k,gr0,cl0);chains();parts();camTo()}
-function events(ev,vy0,k){if(!ev)return;const x=S[0]+4,y=S[1]+11;
+function events(ev,vy0,k){if(!ev)return;if(R.bs)bossEvents(ev);const x=S[0]+4,y=S[1]+11;
   if(ev&EVT.jump){hero.sx=.72;hero.sy=1.3;for(let i=0;i<5;i++)part(x+(i-2)*2,y,(i-2)*.25,-.1,14,TH[th()].coat[2],{g:.01});A.sfx(ev&EVT.super?'super':ev&EVT.wall?'wall':'jump')}
   if(ev&EVT.land){const v=Math.min(1,LASTVY/160);hero.sx=1+.36*v;hero.sy=1-.3*v;if(v>.5){for(let i=0;i<7;i++)part(x+(i-3)*2,y,(i-3)*.3,-.25-Math.random()*.3,18,TH[th()].coat[2],{g:.03})}A.sfx('land',v)}
   if(ev&EVT.dash){shake=2.2;hero.sx=1.3;hero.sy=.75;A.sfx(S[Q.DASH]>0?'dash2':'dash');buzz(12)}
@@ -86,7 +86,7 @@ function events(ev,vy0,k){if(!ev)return;const x=S[0]+4,y=S[1]+11;
 let LASTVY=0;const th=()=>R.th??LV.c;
 function death(){DIEF=1;CARRY=null;LV.deaths++;LV.rd++;FALLS++;if(!PRAC){SAVE.deaths=(SAVE.deaths||0)+1;const D=chS(LV.c);if(LV.side!=='E')D.deaths=(D.deaths||0)+1}shake=5;A.sfx('die');buzz(30);const x=S[0]+4,y=S[1]+5;for(let i=0;i<18;i++){const a=i/18*6.283;part(x,y,Math.cos(a)*2.2,Math.sin(a)*2.2,24,i%3?'#d8f4ff':'#ffffff',{s:i%3?2:3,d:.92})}hud();if(LV.gold){LV.goldlost=1}if(LV.one){LV.over=1}}
 function respawn(){if(LV.over){endlessOver();return}if(LV.goldlost){toast(t('The golden breath went out','Altın soluk söndü'),'gold');const c=LV.c,sd=LV.main?LV.main.lv.side:LV.side;startLevel(c,sd,0,{gold:1});return}const at=R.sp;spawn({x:at[0],y:at[1],f:at[2]});LV.rt=0;DIEF=0;aid();camTo(true);for(const q of[hero.braid,hero.scarf,hero.scarf2])q.put(S[0]+4,S[1]+4);save()}
-function retry(all){if(DEMO){demoEnd();return}if(DIEF||WFN||TRN||!PLAY)return;if(all===true&&R){R.sp=[R.sx,R.sy,R.sf];REST=-1;if(SAVE.cur)delete SAVE.cur.rp}CARRY=null;wipe(respawn)}
+function retry(all){if(DEMO){demoEnd();return}if(DIEF||WFN||TRN||!PLAY)return;if(all===true&&R){R.sp=[R.sx,R.sy,R.sf];REST=-1;if(R.boss&&!LV.got['boss'+RI])R.bossHits=0;if(SAVE.cur)delete SAVE.cur.rp}CARRY=null;wipe(respawn)}
 /* ---------- how she looks */
 function animate(k,gr0){const s=S,h=hero;LASTVY=s[Q.VY];h.sx+=(1-h.sx)*.16;h.sy+=(1-h.sy)*.16;h.f=s[Q.FACE]<0?1:0;const vx=Math.abs(s[Q.VX]);let a='idle0';
   if(s[Q.DTM]>0||s[Q.DRM])a='dash';else if(s[Q.ROPE]===1||s[Q.CLB])a=(Math.abs(s[Q.VY])>12?((s[1]>>2)&1):0)?'c1':'c0';else if(!s[Q.GR])a=s[Q.VY]<20?'jump':'fall';
@@ -102,7 +102,7 @@ function chains(still){const s=S,h=hero;let x,y;if(TRN&&OLD){const u=ez(1-TRN);x
   h.braid.move(x+4-f*3,y+2+bob,f,w*.7,0,FR,.62);h.scarf.move(x+4-f*2,y+5+bob,f,w,-run*.24,FR,.38-.22*Math.min(1,run));h.scarf2.move(x+4-f*2,y+5+bob,f*.8,w*.8,-run*.1,FR+9,.5-.22*Math.min(1,run));for(const q of h.ghost)q.l--;while(h.ghost.length&&h.ghost[0].l<=0)h.ghost.shift()}
 function parts(){for(let i=PT.length-1;i>=0;i--){const p=PT[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;if(p.d){p.vx*=p.d;p.vy*=p.d}if(--p.l<=0)PT.splice(i,1)}}
 const ez=u=>u<0?0:u>1?1:u*u*(3-2*u);
-function camTo(now){let hx=S[0]+4,hy=S[1]+5;const W=R.w*8,H=R.h*8,side=TOUCH&&!portrait()&&!BOT?1:0,c=(v,n,sz,a,b)=>sz+a+b<=n?(sz-n)/2:Math.max(-a,Math.min(sz-n+b,v-n/2));let x=c(hx+S[Q.FACE]*18,VW,W,side*50,side*50),y=H<VH?-Math.max((VH-H)/2,VH-H-26):c(hy-(VH>230?0:4)+side*14,VH,H,0,side*30);if(R.chase&&!SET.still){}if(now){CAMX=x;CAMY=y}else{CAMX+=(x-CAMX)*.1;CAMY+=(y-CAMY)*.12}}
+function camTo(now){let hx=S[0]+4,hy=S[1]+5;if(R.bs){const o=R.bs;if(S[o+1]!==99&&S[o+3])hx+=Math.max(-VW*.2,Math.min(VW*.2,(S[o+3]-hx)*.4))}const W=R.w*8,H=R.h*8,side=TOUCH&&!portrait()&&!BOT?1:0,c=(v,n,sz,a,b)=>sz+a+b<=n?(sz-n)/2:Math.max(-a,Math.min(sz-n+b,v-n/2));let x=c(hx+S[Q.FACE]*18,VW,W,side*50,side*50),y=H<VH?-Math.max((VH-H)/2,VH-H-26):c(hy-(VH>230?0:4)+side*14,VH,H,0,side*30);if(R.chase&&!SET.still){}if(now){CAMX=x;CAMY=y}else{CAMX+=(x-CAMX)*.1;CAMY+=(y-CAMY)*.12}}
 /* ---------- the picture */
 const WX=[];for(let i=0;i<120;i++)WX.push([Math.random(),Math.random(),Math.random(),Math.random()]);
 function weather(front){const w=SKY.S.wx;if(!w)return;const n=(SET.lite?.45:1)*(VW*VH/62000),t0=FR,wind=PHY.windAt(R,S[Q.T]);const cx=CAMX,cy=CAMY;
@@ -115,7 +115,7 @@ function drawSky(K,cx,cy){g.drawImage(K.sky,0,0);const base=Math.min(VH,VH*.5+96
   if(K.S.see==='eyes'){const b=(FR%420)<8?.1:1,x=VW*.5+Math.sin(FR*.005)*20-cx*.03,y=VH*.32+Math.sin(FR*.013)*3;for(const d of[-1,1]){glow(g,x+d*34,y,40,'#c8f0ff',.5*b);g.fillStyle='#eaffff';for(let j=-3;j<=3;j++){const w=Math.sqrt(1-j*j/12)*15*b;g.fillRect((x+d*34-w/2+d*j*1.6)|0,(y+j*b)|0,w|0,1)}g.fillStyle='#4a78c0';if(b===1)g.fillRect((x+d*34-1+Math.sign(S[0]-CAMX-VW/2)*3)|0,(y-2)|0,3,5)}}}
 function drawRoom(r,p,s,ox,oy,cam,live){{const b=oy+r.h*8+RM_M;if(b<VH){g.fillStyle=TH[th()].rock[0];g.fillRect(ox-RM_M,b-1,r.w*8+2*RM_M,VH-b+1)}}g.drawImage(p.back,ox-RM_M,oy-RM_M);const T=th();for(const pass of[0,1]){if(pass===1)g.drawImage(p.front,ox-RM_M,oy-RM_M);for(const e of r.e){const bk='ur'.includes(e.k);if((pass===0)!==bk)continue;if(e.k==='P'){continue}const f=EDRAW[e.k];if(!f)continue;const x=ox+(e.k==='M'||e.k==='B'?e.cx:e.x),y=oy+(e.k==='M'||e.k==='B'?e.cy:e.y);if(x>VW+90||y>VH+90||x+e.w<-90||y+e.h<-190)continue;if(e.k==='B'){const X=ox+e.x+e.w/2,Y=oy+e.y-16;g.strokeStyle='#00000066';g.lineWidth=1;g.beginPath();g.moveTo(X,Y+.5);g.lineTo(X+e.dx,Y+e.dy+.5);g.stroke();g.fillStyle='#c8a070';g.fillRect(x+1,y-15,1,15);g.fillRect(x+e.w-2,y-15,1,15);g.fillRect(x+e.w/2-3|0,y-17,6,3);g.fillStyle='#6a4024';for(const[a,b]of[[X,Y],[X+e.dx,Y+e.dy]])g.fillRect(a-2|0,b-3|0,5,6)}
       if(e.k==='n'&&(e.gone||CARRY&&CARRY.includes(e)))continue;f(g,e,s,Math.round(x),Math.round(y),FR,T,r,live?hero:null,cam)}}
-  if(r.lamps&&!SET.lite)for(const[x,y]of r.lamps)glow(g,ox+x,oy+y,34,'#ffc870',.38+.05*Math.sin(FR*.1+x))}
+  if(r.bs)drawBoss(r,s,ox,oy,live);if(r.lamps&&!SET.lite)for(const[x,y]of r.lamps)glow(g,ox+x,oy+y,34,'#ffc870',.38+.05*Math.sin(FR*.1+x))}
 function px(x,y,c,w,h){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w||1,h||1)}
 function drawHero(ox,oy,x,y){const s=S,h=hero,al=SET.scarf||0;const full=(R.dash||1)+moreBreath(),n=Math.min(3,s[Q.DASH]);const pal=n===0?SCARF[0]:n===1?SCARF[1]:SCARF[Math.min(3,n)];
   for(const q of h.ghost){g.globalAlpha=q.l/24;g.drawImage(HERO.tint(q.an,q.f,q.c),Math.round(ox+q.x-4),Math.round(oy+q.y-6))}g.globalAlpha=1;
@@ -146,7 +146,7 @@ function draw(){if(!R)return;let cx=CAMX,cy=CAMY;const sk=SET.shake?shake:0;if(T
   let x=S[0],y=S[1];if(TRN&&OLD){x=hero.vx;y=hero.vy}drawHero(-cx,-cy,x,y);
   for(const p of PT){g.globalAlpha=(p.a||1)*Math.min(1,p.l/p.m*1.6);g.fillStyle=p.c;g.fillRect(Math.round(p.x-cx),Math.round(p.y-cy),p.s,p.s)}g.globalAlpha=1;
   drawFront();weather(1);vignette();if(flash>0){g.globalAlpha=flash;g.fillStyle='#fff';g.fillRect(0,0,VW,VH);g.globalAlpha=1;flash-=.02}
-  if(WIPE)drawWipe();if(TALK&&TALK.breath)drawBreath()}
+  drawBossBar();if(WIPE)drawWipe();if(TALK&&TALK.breath)drawBreath()}
 /** The change of the picture: a woven band runs across it. */
 function drawWipe(){const inn=WIPE>0,u=inn?WIPE/14:1+(WIPE+14)/14,n=16,W=VW+n*2,e=u*W;g.fillStyle='#120a24';for(let y=0;y<VH;y+=n){for(let i=0;i<n;i+=2){const z=i<n/2?i:n-i;if(inn)g.fillRect(0,y+i,e-n+z*2,2);else{const a=(u-1)*W+z*2-n;g.fillRect(a,y+i,VW-a+n*2,2)}}}const ex=inn?e-n:(u-1)*W-n;for(let y=0;y<VH;y+=n)for(let i=0;i<n;i+=2){const z=(i<n/2?i:n-i)*2;g.fillStyle='#c8452e';g.fillRect(ex+z,y+i,4,2);g.fillStyle='#f2c25a';g.fillRect(ex+z+(inn?-5:5),y+i,2,2);g.fillStyle='#2f8f86';g.fillRect(ex+z+(inn?-9:9),y+i,2,2)}}
 function present(){gm.imageSmoothingEnabled=false;gm.drawImage(pc,0,0,VW,VH,0,0,VW*SC,VH*SC);if(PH_<DH)drawCloth();drawPads();drawDemo()}

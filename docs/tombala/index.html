@@ -44,6 +44,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Tombala: ninety numbers in a bag. A card has three rows of nine places with five numbers in each; a column holds its own ten. The first full row, the first two rows on one card and the first
    full card are paid, for points only; whoever gets there on the same draw shares. */
@@ -143,6 +144,7 @@ function show(){S=null;CARD=[];KEG={};TOK={};folk();T.add(0,{model:'sack',x:3.4,
 {const f=Kit.hud;Kit.hud=function(l){f.call(Kit,l);if($('vcb')||!$('menu'))return;const p=document.createElement('button');p.id='vcb';const d=()=>{const v=VOICE();p.innerHTML=ico(ICO_VOICE(v),22);p.style.opacity=v?1:.6;p.setAttribute('aria-pressed',v);p.setAttribute('aria-label',t('Numbers aloud','Sayıları seslendir'))};d();p.onclick=()=>{Kit.wake();mute();d()};const q=$('eyeb')||$('shelfb')||$('menu');q.before(p);p.style.marginLeft=q.id==='eyeb'||q.id==='shelfb'?'auto':''}}
 let SHOW=[];{const f=T.more;T.more=(st,dt)=>{f(st,dt);if(T.playing)return;for(const[i,c]of SHOW)c.forEach((v,q)=>{const p=cell(i,q);quad(flatm(p.x,i.y+.066,p.z,i.ry),v?v-1:270,.95*i.s)})}}
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script><script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
 </body>

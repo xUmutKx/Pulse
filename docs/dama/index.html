@@ -34,7 +34,7 @@ if(window.PulseApp){var I=document.createElement('button');I.type='button';I.set
 addEventListener('pointerdown',function(e){if(B&&!B.contains(e.target)&&!seen)setTimeout(function(){seen=true},1500)},true);addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'||e.key==='P')till=Date.now()+5000;else if(!seen)setTimeout(function(){seen=true},1500)},true);document.addEventListener('visibilitychange',function(){if(!document.hidden)till=Date.now()+5000});addEventListener('resize',function(){if(B)B.at=0});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add()}
 })();
-</script><script src="../_site/app.js" data-id="dama" data-at="./" data-mb="4.9" data-icon="../_site/icons/dama.png" data-name="[&quot;Dama&quot;, &quot;Dama&quot;]"></script><link rel="icon" href="../_site/icons/dama.png">
+</script><script src="../_site/app.js" data-id="dama" data-at="./" data-mb="5.0" data-icon="../_site/icons/dama.png" data-name="[&quot;Dama&quot;, &quot;Dama&quot;]"></script><link rel="icon" href="../_site/icons/dama.png">
 <meta charset="utf-8">
 <script src="../_lang.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -44,6 +44,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <script src="../_g3.js"></script>
 <script src="../_table.js"></script>
+<script src="../_flat.js"></script>
 <script id="rules">
 /* Dama. B[64] from the far left corner; 1 a man of player 0 (near side, walks to row 0), 2 their king, -1 and -2 the other's.
    Kinds: 0 Turkish (straight and sideways, a king runs any way along a line, the most pieces must be taken), 1 diagonal (men forward, kings one step, taking is a must), 2 Turkish where one who has nothing left wins. */
@@ -124,6 +125,7 @@ T.more=(st,dt)=>{st.push().move(0,0,ZC());G3.draw(T.M.brd);st.pop();if(!S||!T.pl
   if(ask&&!(drag&&drag.mv))for(const q of from()){const p=xz(q);st.push().move(p.x,.47,p.z);G3.draw(T.M.ring,q===sel?0xffe070:G.must>0?0xff8a5a:0x9fdc8a,q===sel||G.must>0?1:.5);st.pop()}
   for(const[q,m]of ends){flat(T.M.dot,q,0xffd050,.9,.47);for(const x of m.x)flat(T.M.ring,x,0xff6a4a,.9,.47)}};
 </script>
+<script src="flat.js"></script>
 <script src="../_net.js"></script>
 <script src="../_online.js"></script>
 <script src="../_guide.js"></script><script src="guide.js"></script>
