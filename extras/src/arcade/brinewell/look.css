@@ -48,3 +48,7 @@ svg{display:block}
 @media (max-height:480px){#title .hd{margin-top:0}#title h1{font-size:13vh}.tool svg{width:30px;height:30px}.tool{padding:4px 12px 4px 8px}#panel{bottom:calc(10px + var(--sb));top:auto}#say{top:calc(70px + var(--st))}.wip{padding:5px 10px}#title .sub{margin-top:12px}#sun{max-width:120px}}
 @media (max-width:1060px) and (orientation:landscape){#tools{left:calc(12px + var(--sl));transform:none}#panel{bottom:calc(12px + var(--sb))}}
 @media (max-width:800px) and (orientation:landscape){#panel:not([hidden])~#tools{display:none}}
+.ups{display:grid;gap:7px;max-height:54vh;overflow:auto;text-align:left;margin:8px 0}
+.up{display:grid;grid-template-columns:1fr auto;gap:1px 10px;align-items:center;padding:7px 10px;border:2px solid #14211f;border-radius:8px;background:rgba(20,33,31,.07)}
+.up span{color:#d2532f;letter-spacing:2px;font-size:13px}.up small{grid-column:1;opacity:.85;font-size:13px}
+.up button,.up i{grid-column:2;grid-row:1/span 3;white-space:nowrap}.up i{font-style:normal;opacity:.7}
