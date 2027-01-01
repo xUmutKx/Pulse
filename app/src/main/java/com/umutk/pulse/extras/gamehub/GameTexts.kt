@@ -5,6 +5,9 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+tenekeay|A wind-up toy builds a yard on a moon of tin, deck by deck.|Kurmalı bir oyuncak, teneke bir ayda güverte güverte büyüyen bir avlu kurar.
+sahte|The exhibits walk at night, and one of them is a fake.|Eserler gece yürür; içlerinden biri sahte.
+acikisik|Night work orders: switch off the lights somebody left on, and mind what lives on them.|Gece iş emirleri: birinin açık bıraktığı ışıkları söndür, ışıkla beslenene dikkat et.
 nar|Cross the same roofs in two nights, three hundred years apart.|Aynı çatıları üç yüz yıl arayla iki gecede aş.
 kilim|A walker goes round a loop of road by themselves. You weave the world beside it, and a village between walks.|Yolcu halka yolda kendi yürür, kendi dövüşür. Sen yolun çevresini ve aradaki köyü dokursun.
 zemheri|Keep a town warm round one great samovar, then walk its streets.|Dev bir semaverin çevresinde şehri sıcak tut, sonra sokaklarında yürü.

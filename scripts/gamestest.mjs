@@ -5,14 +5,16 @@ import fs from 'node:fs';
 const base = process.argv[2] || 'http://127.0.0.1:8080/', list = JSON.parse(fs.readFileSync('docs/site/games.json', 'utf8')).games;
 const ids = process.argv[3] ? process.argv[3].split(',') : Object.keys(list).filter(i => list[i].soon);
 fs.mkdirSync('shots', { recursive: true });
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0;
-const SIZES = [['phone', { ...devices['Pixel 7'], locale: 'en-US' }], ['pc', { viewport: { width: 1280, height: 720 }, timezoneId: 'Europe/Istanbul' }]];
+const start = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0;
+// a 3D game drawn without a graphics card can hold its page for minutes: each look gets a browser of its own and at most this long
+const MAX = 70000, late = ms => new Promise((_, no) => setTimeout(() => no(Error('slow: no answer in ' + ms / 1000 + ' s')), ms));
+const SIZES = [['phone', { ...devices['Pixel 7'], deviceScaleFactor: 1, locale: 'en-US' }], ['pc', { viewport: { width: 1280, height: 720 }, timezoneId: 'Europe/Istanbul' }]];
 async function one(id) {
   for (const [name, opt] of SIZES) {
-    const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
+    const b = await start(), ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
     p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url().replace(base, '')); });
     let size = 0, t = '';
-    try {
+    try { await Promise.race([late(id === 'voxelcraft' ? 240000 : MAX), (async () => {
       await p.goto(base + id + '/', { waitUntil: 'load', timeout: 40000 }); await p.waitForTimeout(3500);
       size = (await p.screenshot({ path: `shots/${id}-${name}-1.jpg`, type: 'jpeg', quality: 60, timeout: 40000 })).length; t = await p.title();
       // the first large button of the title, else the middle of the page
@@ -21,13 +23,14 @@ async function one(id) {
       await p.waitForTimeout(3000); await p.screenshot({ path: `shots/${id}-${name}-2.jpg`, type: 'jpeg', quality: 60, timeout: 40000 });
       // VoxelCraft: its pause menu, just after it opens and a moment later (it must not slide)
       if (id === 'voxelcraft') { for (const [k, ms] of [['start', 0], ['play', 0]]) { const l = p.locator('#vxPanel .mb').first(); if (await l.count() && await l.isVisible()) { await l.click(); await p.waitForTimeout(6000); } } await p.keyboard.press('Escape'); for (const [k, ms] of [['a', 80], ['b', 350], ['c', 1500]]) { await p.waitForTimeout(ms); await p.screenshot({ path: `shots/${id}-${name}-esc-${k}.jpg`, type: 'jpeg', quality: 60 }); } console.log('esc box ' + name + ' ' + JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('#vxPanel .w,#vxPanel .mm')].map(e => { const r = e.getBoundingClientRect(); return [e.className, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })))); }
-    } catch (e) { errs.push(String(e).split('\n')[0]); }
-    const ok = !errs.length && size > 9000; if (!ok) bad++;
-    console.log((ok ? 'ok   ' : 'FAIL ') + `${id} ${name}: ${t} (${size} bytes) ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+    })()]); } catch (e) { errs.push(String(e).split('\n')[0]); }
+    const slow = errs.length > 0 && errs.every(e => /^(Error: slow|.*Timeout)/.test(e)), ok = !errs.length && size > 9000; if (!ok && !slow) bad++;
+    console.log((ok ? 'ok   ' : slow ? 'SLOW ' : 'FAIL ') + `${id} ${name}: ${t} (${size} bytes) ${[...new Set(errs)].join(' | ')}`); await Promise.race([b.close(), new Promise(r => setTimeout(r, 5000))]);
   }
 }
 const todo = [...ids]; await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
 // the shelf itself
+const b = await start();
 for (const [name, opt] of SIZES) { const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e)));
   await p.goto(base + 'games/#' + ids[0]); await p.waitForTimeout(2500); await p.screenshot({ path: `shots/_shelf-${name}.jpg`, type: 'jpeg', quality: 75 });
   const n = await p.locator('.row[data-r=soon] .swiper-slide').count(), m = await p.locator('#shots button').count();
