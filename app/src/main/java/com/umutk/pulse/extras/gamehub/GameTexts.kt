@@ -6,6 +6,7 @@ import com.umutk.pulse.tr
 internal object GameTexts {
     private const val LINES = """
 ismarlama|A tailor who can wear anyone's clothes, one waterside house, five ways to finish the order|Herkesin kıyafetini giyebilen bir terzi, bir yalı, siparişi bitirmenin beş yolu
+kose|Eighteen little contests for up to eight, each with one control.|Sekiz kişiye kadar, herkese tek kumandayla on sekiz küçük yarış.
 tuzbiber|A salt shaker and a pepper shaker run the galley of a ferry.|Bir tuzluk ile bir biberlik vapurun mutfağını çekip çevirir.
 hane|Lift the roof off a house and look after the life inside.|Evin çatısını kaldır, içindeki hayata göz kulak ol.
 kirinti|Start on a scrap of land, gather, make, and raise new islands from the sea.|Bir avuç toprakta başla, topla, yap, denizden yeni adalar kaldır.
