@@ -91,3 +91,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Oyun Odası: alt kat kapak ve halıyla açılır, korku kapısı alt katta, yeni oyunlar bilgisayarın üstünde (telefonda denenmedi).
 
 - Hatta Kalın derinleşti: bekletmeli santral, ikinci arayanlar, yorulan ekipler, hava ve toplu ihbar, istasyon garajı (derlenmedi; telefonda denenmedi).
+
+- Tuz Biber: gece treni (sandviç) ve kar kampı (kamp tabağı) kendi yemeğiyle (derlenmedi; telefonda denenmedi).

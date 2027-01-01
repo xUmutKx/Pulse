@@ -1,8 +1,8 @@
 'use strict';
 /* The page over the kitchen: tickets, coins, title, sheets, the teacher, and the small signs that stand over pots and counters. */
-const NAMES={salad:t('Galley salad','Kamara salatası'),wrap:t('Fish in bread','Balık ekmek'),soup:t('Tomato soup','Domates çorbası')},MODEN={calm:t('Calm','Sakin'),normal:t('Normal','Normal'),rush:t('Rush','Telaşlı')};
+const NAMES={salad:t('Galley salad','Kamara salatası'),wrap:t('Fish in bread','Balık ekmek'),soup:t('Tomato soup','Domates çorbası'),sandwich:t('Sleeper sandwich','Yataklı sandviçi'),supper:t('Camp supper','Kamp tabağı')},MODEN={calm:t('Calm','Sakin'),normal:t('Normal','Normal'),rush:t('Rush','Telaşlı')};
 const LOGO=()=>TR?'<div class="logo"><b>Tuz</b><b>Biber</b></div>':'<div class="logo"><b>Pinch</b><b><u>&amp;</u>Dash</b></div>';
-const HOW={salad:[['tomato','knife'],['cuke','knife']],wrap:[['bread'],['fish','pan'],['onion','knife']],soup:[['tomato','pot'],['tomato','pot'],['onion','pot']]};
+const HOW={salad:[['tomato','knife'],['cuke','knife']],wrap:[['bread'],['fish','pan'],['onion','knife']],soup:[['tomato','pot'],['tomato','pot'],['onion','pot']],sandwich:[['bread'],['tomato','knife'],['cuke','knife']],supper:[['fish','pan'],['onion','knife']]};
 const UI={pops:[],tk:new Map(),say:'',
   init(){$('bPause').innerHTML=svg('pause');$('bPause').setAttribute('aria-label',t('Pause','Duraklat'));$('coins').firstElementChild.innerHTML=svg('coin');$('clock').firstElementChild.innerHTML=svg('clock');for(const[k,i,n]of[['use','hand',t('Take or put','Al, koy')],['act','knife',t('Chop, wash or throw','Doğra, yıka, fırlat')],['dash','dash',t('Dash','Atıl')],['swap','swap',t('Other cook','Öbür aşçı')]]){const b=document.querySelector(`[data-k=${k}]`);b.innerHTML=svg(i);b.setAttribute('aria-label',n)}for(const n of['tomato','cuke','onion','fish','bread','soup','bang','check','flame','hand','knife'])pic(n)},
   // ---- orders
