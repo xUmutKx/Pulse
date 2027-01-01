@@ -21,3 +21,13 @@ Not tried: a real phone or PC browser with 3D, real touch, sound. Laser is weak 
 5. Quality settings page, phone measuring, music.
 6. Registration in the lists is done by the shelf thread; _GELISTIRME.md table row still missing.
 Tests: `node _test/g1.cjs street /tmp/out cores "<script>"` (needs npm gl@10.0.0-rc.4, pngjs, jsdom beside it; paths inside point to /home/claude). No browser may be started from the shell.
+
+## Yapılan (son tur)
+- Işık: ışın izlemeli yansıma, sıçrayan ışık, huzmeler (light.js); ayarda kapalı / yansıma / tam, yavaş cihazda kendi düşer.
+- Hava: 13 gökyüzü, değişken hava, fırtınada gerçekten vuran yıldırım, kum, sis, kar (sky.js). Saha dışında zemin ve ufuk.
+- 14 yeni saha ve 32 yeni iş (maps2.js), biri her girişte rastgele kurulan kasaba.
+- Dolu iç mekân: 30 yeni eşya, perde, resim, süpürgelik, masa üstü; balkon, çatı eşyası (fill.js).
+- 9 yeni silah (tools2.js), aletler gruplara ayrıldı.
+- Yapay zekâ ile harita: istek yaz, komutu kopyala, cevabı yapıştır, oyna (ai.js). Metin program olarak çalıştırılmaz, sayılar denetlenir.
+## Kalan
+- Telefonda hız ve 34 işin zorluğu elle denenmedi.

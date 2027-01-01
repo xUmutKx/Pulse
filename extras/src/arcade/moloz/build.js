@@ -59,10 +59,10 @@ function stamp([x0,y0,z0,x1,y1,z1,m],w,d,rot,put,stuff,def){if(y1===y0)y1++;if(z
 class Build{
   constructor(W,H,D,seed=1){this.w=new World(W,H,D);this.W=W;this.H=H;this.D=D;this.r=RNG(seed);this.things=[];this.cars=[];this.spots={};this.w.rim=GL;this.marks=[];this.bots=[];this.signs=[]}
   box(x,y,z,X,Y,Z,m){const{W,H,D}=this,w=this.w,M=m===0?0:typeof m==='string'?MAT[m]:m;if(M===undefined)throw Error('no stuff '+m);x=Math.max(0,x|0);y=Math.max(0,y|0);z=Math.max(0,z|0);X=Math.min(W,X|0);Y=Math.min(H,Y|0);Z=Math.min(D,Z|0);if(X<=x)return this;for(let b=y;b<Y;b++)for(let c=z;c<Z;c++){const r=c*W+b*w.WD;w.v.fill(M,r+x,r+X)}return this}
-  set(x,y,z,m){x|=0;y|=0;z|=0;if(x<0||y<0||z<0||x>=this.W||y>=this.H||z>=this.D)return;this.w.v[this.w.i(x,y,z)]=typeof m==='string'?MAT[m]:m}
+  set(x,y,z,m){x|=0;y|=0;z|=0;if(x<0||y<0||z<0||x>=this.W||y>=this.H||z>=this.D)return this;this.w.v[this.w.i(x,y,z)]=typeof m==='string'?MAT[m]:m;return this}
   get(x,y,z){return this.w.get(x|0,y|0,z|0)}
   /** Only where nothing is yet. */
-  soft(x,y,z,m){if(!this.get(x,y,z))this.set(x,y,z,m)}
+  soft(x,y,z,m){if(!this.get(x,y,z))this.set(x,y,z,m);return this}
   ground(m='grass',under='dirt',h=GL){this.box(0,0,0,this.W,2,this.D,'bedrock').box(0,2,0,this.W,h-1,this.D,under).box(0,h-1,0,this.W,h,this.D,m);return this}
   path(x,z,X,Z,m){return this.box(x,GL-1,z,X,GL,Z,m)}
   /** A street along x or z with pavement and a broken line. */

@@ -151,6 +151,7 @@ circuit circuit #1f5a3c #143f2a #c8a84a 2 1
 dye lamp #ff4f9a #e83a84 #ff8cc0 3 1.9 
 dyehard lamp #ff4f9a #e83a84 #ff8cc0 4 2.4 
 mesh mesh #8a9196 #5a6166 #a8afb4 5 1.2 M
+frost land #b9dcec #9cc8de #daf0f8 1 .9
 `;
 for(const l of DEFS.trim().split('\n')){const[n,p,a,b,c,h,d,f='']=l.trim().split(/\s+/),i=ML.length;MAT[n]=i;ML.push({n,p,c:[hex(a),hex(b),hex(c)]});HARD[i]=+h;DENS[i]=+d;
   let q=0;if(f.includes('G'))q|=F_GLASS;if(f.includes('B'))q|=F_BURN;if(f.includes('L'))q|=F_LAND;if(f.includes('M'))q|=F_METAL;if(f.includes('X'))q|=F_BOOM;if(f.includes('Y'))q|=F_LAMP;if(f.includes('P'))q|=F_PROOF;if(f.includes('S'))q|=F_SOFT;FLAG[i]=q;
