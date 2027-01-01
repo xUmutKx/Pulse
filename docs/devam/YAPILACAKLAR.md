@@ -95,3 +95,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Tuz Biber: gece treni (sandviç) ve kar kampı (kamp tabağı) kendi yemeğiyle (derlenmedi; telefonda denenmedi).
 
 - Leke: 5 leke türü ve 6 senaryo (derlenmedi; telefonda denenmedi).
+
+- Hatta Kalın: harita siyah (derlenmedi).
