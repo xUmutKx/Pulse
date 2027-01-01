@@ -360,24 +360,35 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("terminal", "Terminal", listOf(
-        tr("Node.js and npm without Termux: pkg install nodejs.", "Termux olmadan Node.js ve npm: pkg install nodejs."),
-        tr("dsh and Claude Code install with npm i -g and run.", "dsh ve Claude Code npm i -g ile kurulup çalışır."),
-        tr("bgrun keeps a server running in the background.", "bgrun bir sunucuyu arka planda çalışır tutar."),
-        tr("distro import runs a Linux brought in from elsewhere.", "distro import dışarıdan getirilen bir Linux'u çalıştırır."),
-        tr("Package caches are in Download, not app data.", "Paket önbellekleri uygulama verisinde değil, Download'da."),
-    )),
     Triple("games", "Game Hub", listOf(
-        tr("Its files are in Download/Pulse/Data, not app data.", "Dosyaları uygulama verisinde değil, Download/Pulse/Data'da."),
+        tr("New: Okey, Eight-Ball, Mini Golf and Solitaire.", "Yeni: Okey, 8 Top Bilardo, Mini Golf ve Pasyans."),
+        tr("Games Room has a lower floor: pool, darts, archery, a kitchen.", "Oyun Odası'nın alt katı var: bilardo, dart, okçuluk, mutfak."),
+        tr("Batak teaches from the first card on, with a coach.", "Batak ilk kâğıttan başlayarak, koçla öğretir."),
+        tr("Hush Word: many more words in twelve subjects.", "Yasak Kelime: on iki konuda çok daha fazla kelime."),
+        tr("A shelf for the games under construction.", "Yapım aşamasındaki oyunlar için bir raf."),
+        tr("The whole Steam library, with search.", "Tüm Steam kütüphanesi, aramayla."),
     )),
     Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Pick many songs in the queue at once.", "Sırada birçok şarkı birden seçilir."),
-        tr("A long online song is cut into its songs, without breaks.", "Uzun çevrimiçi şarkı parçalarına bölünür, aralarında boşluk olmadan."),
-        tr("Poweramp menus on the cover's colour; Musixmatch on again.", "Poweramp menüleri kapağın renginde; Musixmatch yeniden açık."),
+        tr("Goes on when its screen goes away.", "Ekranı kapanınca da çalmaya devam eder."),
+        tr("Cut songs carry the right artist.", "Kesilen şarkılar doğru sanatçıyı taşır."),
+        tr("What is in brackets goes out of the tags too.", "Parantez içi etiketlerden de gider."),
     )),
-    Triple("video", "YTXTube", listOf(
-        tr("A video's songs can be saved one by one.", "Bir videonun şarkıları tek tek kaydedilebilir."),
-        tr("Quick skips no longer leave a song that never starts.", "Hızlı atlamalar başlamayan bir şarkı bırakmaz."),
+    Triple("info", tr("App info", "Uygulama bilgisi"), listOf(
+        tr("Every link of an app has its own switch.", "Uygulamanın her bağlantısının kendi düğmesi var."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("DivX, Xvid and Motion JPEG films become MP4.", "DivX, Xvid ve Motion JPEG filmler MP4 olur."),
+        tr("A conversion goes on with the page closed.", "Dönüştürme sayfa kapalıyken de sürer."),
+    )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("The saved logins of the site in front stand in the bar.", "Açık sitenin kayıtlı girişleri çubukta durur."),
+        tr("SMS codes in more kinds of boxes.", "SMS kodu daha çok kutu türünde önerilir."),
+    )),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("3D buildings are on by default again.", "3D binalar yeniden varsayılan olarak açık."),
+    )),
+    Triple("refresh", "Pulse", listOf(
+        tr("A crash in long lists is fixed.", "Uzun listelerdeki bir çökme düzeltildi."),
     )),
 )
 

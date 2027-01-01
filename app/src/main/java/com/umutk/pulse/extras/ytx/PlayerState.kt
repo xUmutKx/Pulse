@@ -1488,8 +1488,10 @@ fun rememberPlayerState(): PlayerState {
     val scope = rememberCoroutineScope()
     val state = remember { PlayerState(scope) }
     DisposableEffect(context) {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        // bound through the app, not the screen: a screen that closes takes its bindings with it, and letting go afterwards threw "Service not registered"
+        val app = context.applicationContext
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
         future.addListener({
             runCatching { future.get() }.getOrNull()?.let { controller ->
                 state.controller = controller

@@ -2803,3 +2803,8 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - (2.8.58 sonrası, emülatörde denendi: Xvid, DivX, MJPEG, MKV) Dosyalar > Dönüştürücü: DivX/Xvid/MJPEG AVI filmler Pulse içinde çözülüp MP4 oluyor (extras/convert/mp4v, Film.kt); yüzde sayfada, bildirimde ve Dosyalar durum satırında; sayfa kapansa da sürer (ConvRun.kt), bildirim sayfayı geri açar. Alan hareketi (interlaced) ve GMC ile DivX 3 çözülmez, telefonun çözücüsüne bırakılır
 - (2.8.58 sonrası, derleme kontrolü geçti) Game Hub: Steam kütüphanesi kapaklı ızgara, arama, kendini yenileme, profil burada girilir; ana sayfada Steam sırası. Depoya giren yeni oyunlar zaten GameUpdates ile geliyor
 - (2.8.58 sonrası, derleme kontrolü geçti) Klavye: tarayıcıda site adres çubuğundan okunur (KbSite.kt), şifre önerisi; "Şifreler" yazısı kalktı; SMS kodu metin kutusunda da; 7/8/9 kaydırması parmağı izler
+
+- [derlenmedi] Uygulama bilgisi: "Varsayılan olarak aç" kendi sayfasında, her link tek tek açılıp kapanıyor (root/Shizuku)
+- [derlenmedi] Kapalı anahtarlar koyu sayfada görünüyor; yerli çökme kaydı çöken iş parçacığını yazıyor; YTX "Service not registered" çökmesi
+- [derlenmedi] Compose 1.7.2 -> 1.7.8: listelerdeki "measure is called on a deactivated node" çökmesi
+- [derlenmedi] 2.8.59: Okey, Bilardo, Mini Golf, Pasyans, Oyun Odası alt katı, Batak dersleri; masa oyunları paketi 1.8.0; notlar

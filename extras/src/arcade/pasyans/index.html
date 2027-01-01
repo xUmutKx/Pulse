@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script><script src="../_pad.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Solitaire</title>
+<meta name="description" content="Solitaire on a 3D table: Klondike with deals that can be won, FreeCell and Spider with one, two or four suits. Drag or touch, undo as far as you like, hints.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script><script src="../_hall.js"></script>
+<script src="rules.js"></script>
+<script>
+'use strict';
+let S=null,IT={},past=[],drag=null,hintAt=null,ended=0,SL=[];const NAMES=()=>[['Klondike',t('Draw one','Birer çek')],['Klondike',t('Draw three','Üçer çek')],['FreeCell',t('Four cells','Dört hücre')],[t('Spider','Örümcek'),t('One suit','Tek şekil')],[t('Spider','Örümcek'),t('Two suits','İki şekil')],[t('Spider','Örümcek'),t('Four suits','Dört şekil')]];
+const K=()=>Rules.KIND[S.kind].k,clock=s=>(s/60|0)+':'+('0'+(s%60|0)).slice(-2);
+/** The measures of the table for this game on this screen. */
+function plan(){const n=S.tab.length,hw=T.hw-(T.tall?.35:2.2),hd=T.hd,step=Math.min(hw*2/n,T.tall?9:3.05),s=Math.min(1,(step-.12)/2.5),x0=-step*(n-1)/2,z0=-hd+(T.tall?2.1:.75)+1.75*s;return{n,step,s,x:i=>x0+i*step,z0,z1:z0+3.5*s+.45,zEnd:hd-(T.tall?3.4:1.15)-1.75*s}}
+function spots(P=plan()){const k=K(),l=[];if(k==='kl'){l.push({a:['s'],x:P.x(0),z:P.z0});for(let i=0;i<4;i++)l.push({a:['f',i],x:P.x(3+i),z:P.z0})}else if(k==='fc'){for(let i=0;i<4;i++)l.push({a:['c',i],x:P.x(i)-.1,z:P.z0});for(let i=0;i<4;i++)l.push({a:['f',i],x:P.x(4+i)+.1,z:P.z0})}else{l.push({a:['s'],x:P.x(0),z:P.z0});for(let i=0;i<8;i++)l.push({a:['f',i],x:P.x(2+i),z:P.z0})}S.tab.forEach((t,i)=>l.push({a:['t',i],x:P.x(i),z:P.z1}));return l}
+/** Where every card lies. */
+function lay(d=.28,o={}){const P=plan(),s=P.s,put=(c,x,y,z,up,w=0)=>{const i=IT[c];i.up=up;T.to(i,{x,y,z,ry:((c*37)%7-3)*.006,rx:0,rz:up?0:PI,s},d,w,.7)};let w=0;
+  S.stock.forEach((c,i)=>{const k=K()==='sp'?Math.floor((S.stock.length-1-i)/10):0;put(c,P.x(0)+k*-.1,.05+(K()==='sp'?(i/10|0)*.05+(i%10)*.004:i*.022),P.z0,false)});
+  const draw=Rules.KIND[S.kind].draw||1,n=S.waste.length,show=Math.min(draw,n);S.waste.forEach((c,i)=>{const k=i-(n-show);put(c,P.x(1)+Math.max(0,k)*.78*s*(draw>1?1:0)*(T.tall?.62:1),.05+i*.022,P.z0,true)});
+  S.cells.forEach((c,i)=>c>=0&&put(c,P.x(i)-.1,.06,P.z0,true));const F=spots(P).filter(q=>q.a[0]==='f');S.found.forEach((l,i)=>l.forEach((c,k)=>put(c,F[i].x,.05+k*.03,F[i].z,true,o.fly?w++*.012:0)));
+  S.tab.forEach((t,i)=>{const h=S.hid[i],need=t.slice(0,-1).reduce((a,_,k)=>a+(k<h?.42:.98)*s,0),f=Math.min(1,(P.zEnd-P.z1)/Math.max(.01,need));let z=P.z1;t.forEach((c,k)=>{put(c,P.x(i),.05+k*.034,z,k>=h,o.deal?(k*S.tab.length+i)*.018:0);IT[c].fz=f;z+=(k<h?.42:.98)*s*f})})}
+function slots(){for(const q of SL)T.drop(q);const P=plan();SL=spots(P).map(q=>T.add(0,{model:q.a[0]==='f'?'slotA':'slot',x:q.x,y:.012,z:q.z,rz:0,s:P.s,slot:q.a}))}
+function table(){IT={};const n=K()==='sp'?104:52,P=plan();for(let c=0;c<n;c++)IT[c]=Object.assign(T.add(Rules.face(S,c),{x:P.x(0),y:.05+c*.02,z:P.z0,rz:PI,s:P.s}),{id:c});slots()}
+const find=c=>{const w=S.waste.length;if(w&&S.waste[w-1]===c)return['w'];let i=S.cells.indexOf(c);if(i>=0)return['c',i];i=S.found.findIndex(f=>f[f.length-1]===c);if(i>=0)return['f',i];for(let j=0;j<S.tab.length;j++){const k=S.tab[j].indexOf(c);if(k>=0)return['t',j,k]}return null};
+const snap=()=>JSON.stringify([S.tab,S.hid,S.stock,S.waste,S.cells,S.found]),save=()=>{Kit.keep.g=ended?null:{...S,past:past.slice(-120)};Kit.save()};
+function hud(){const u=S.found.reduce((a,f)=>a+f.length,0),n=K()==='sp'?104:52;Kit.hud([[clock(S.secs),t('Time','Süre')],[S.moves,t('Moves','Hamle')],[u+' / '+n,t('Away','Yerinde')]])}
+const U='M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',bar=()=>{document.documentElement.style.setProperty('--by','14px');T.bar([{i:'M8.500 6L4 10.500 8.500 15M4 10.500h10a5 5 0 0 1 0 10h-3',l:t('Undo','Geri al'),off:!past.length,f:undo},{i:SIGN_TIP,l:t('Hint','İpucu'),f:hint},...(Rules.free(S)&&!Rules.won(S)?[{i:'M12 20V5M5.500 11.500L12 5l6.500 6.500',n:t('Finish','Bitir'),go:1,f:finish}]:[])])},SIGN_TIP='M9 18h6M10 21h4M12 3a6 6 0 0 1 3.600 10.800c-.6.500-.6 1.200-.6 2.200H9c0-1 0-1.700-.6-2.200A6 6 0 0 1 12 3z';
+function after(e,d=.24){hintAt=null;lay(d);T.tick();if(e&&e.done&&e.done.length){Kit.tune([523,659,784,1047],.08,.1)}hud();bar();save();if(Rules.won(S))win()}
+function go_(f,to){const b=snap(),e=Rules.move(S,f,to);if(!e)return false;past.push(b);if(to[0]==='f')Kit.tone(520+S.found[to[1]].length*45,.12,'triangle',.07);after(e);return true}
+function pull(){const b=snap();if(!Rules.draw(S)){Kit.tone(150,.1,'square',.04,110);if(K()==='sp'&&S.stock.length)Kit.say(t('No column may be empty','Boş sütun kalmamalı'));return}past.push(b);after(null,K()==='sp'?.34:.26)}
+function undo(){const p=past.pop();if(!p||ended)return;[S.tab,S.hid,S.stock,S.waste,S.cells,S.found]=JSON.parse(p);S.moves++;after(null)}
+function hint(){const l=Rules.list(S).filter(m=>m[0]>0);let c=null;if(l.length){const m=l[0];c=Rules.grab(S,m[1]);hintAt=m;const P=plan(),q=spots(P).find(s=>String(s.a)===String(m[2].slice(0,2)));for(const x of c)IT[x].hot=.9;const col=m[2][0]==='t'?S.tab[m[2][1]]:m[2][0]==='f'?S.found[m[2][1]]:[];if(col.length)IT[col[col.length-1]].hot=.5;void q}else if(S.stock.length||S.waste.length&&K()==='kl')c=[S.stock[S.stock.length-1]??S.waste[0]],IT[c[0]].hot=.9;else{Kit.say(t('No useful move left. Undo or deal again.','İşe yarar hamle kalmadı. Geri al ya da yeniden dağıt.'));return}T.stir();const r=T.run;setTimeout(()=>{if(T.run!==r)return;for(const i in IT)IT[i].hot=0;T.stir()},1300)}
+let fin=0;async function finish(){if(fin)return;fin=1;const r=T.run;T.bar([]);for(;;){const m=Rules.up(S);if(!m||T.run!==r)break;Rules.move(S,m[0],m[1]);S.moves--;Kit.tone(480+S.found[m[1][1]].length*40,.07,'triangle',.05);lay(.22);hud();await T.wait(.07)}fin=0;if(T.run===r)after(null)}
+async function win(){if(ended)return;ended=1;T.bar([]);const st=Kit.keep.st=Kit.keep.st||{},q=st[S.kind]||{w:0,n:0,t:0,m:0},rec=!q.t||S.secs<q.t;q.w++;q.t=q.t?Math.min(q.t,S.secs):S.secs;q.m=q.m?Math.min(q.m,S.moves):S.moves;st[S.kind]=q;Kit.keep.g=null;Kit.save();const r=T.run;await T.wait(.5);Kit.tune([523,659,784,1047,1319],.1,.12);
+  // the cards jump off the table, one after the other
+  const l=[];for(let k=12;k>=0;k--)for(const f of S.found)if(f[k]!=null)l.push(f[k]);l.forEach((c,i)=>{const a=i*2.4,x=Math.cos(a)*(T.hw+5),z=Math.sin(a)*(T.hd+6);T.to(IT[c],{x,y:-6,z,ry:a*2,rx:i*.7,rz:i},.95,i*.035,9)});Bits.burst(50,0,1,0,{c:0xffd060,f:1,v:9,s:.14,l:1.3,g:12});await T.wait(Math.min(2.6,l.length*.035+.9));if(T.run!==r)return;const kd=S.kind;
+  Kit.page('<h2>'+t('Solved','Çözüldü')+'</h2><div class="pw"><span><b>'+clock(S.secs)+'</b><small>'+(rec?t('Best time','En iyi süre'):t('Best ','En iyi ')+clock(q.t))+'</small></span><span><b>'+S.moves+'</b><small>'+t('moves','hamle')+'</small></span><span><b>'+q.w+'</b><small>'+t('won','kazanılan')+'</small></span></div><div class="row"><button class="go" id="g">'+t('Again','Yeniden')+'</button><button id="q">'+t('Menu','Menü')+'</button></div>',{g:()=>{T.begin();fresh(kd);Kit.go()},q:()=>{Kit.cfg.leave();Kit.title()}});$('veil').className='sheet'}
+// ---------------------------------------------------------------- the finger
+const H=1.6;function touch(k,e){if(!S||ended||fin)return;const x=e.clientX,y=e.clientY;if(k==='down'){if(drag)return;const i=T.hit(x,y,q=>q.id!=null&&!q.model);if(!i){const q=T.on(x,y),P=plan(),s=spots(P)[0];if(s.a[0]==='s'&&Math.abs(q[0]-s.x)<1.4*P.s&&Math.abs(q[1]-s.z)<1.9*P.s)drag={id:e.pointerId,stock:1,x,y};return}if(S.stock.includes(i.id)){drag={id:e.pointerId,stock:1,x,y};return}const f=find(i.id),l=f&&Rules.grab(S,f);if(!l){if(i.up)T.shake(i);return}const q=T.on(x,y,H),s0=IT[l[0]];drag={id:e.pointerId,f,l,x,y,ox:0,oz:0,mv:0,gx:q[0],gz:q[1],at:l.map(c=>({x:IT[c].x,z:IT[c].z}))};void s0;for(const c of l)IT[c].hot=.35;T.stir();return}
+  if(!drag||e.pointerId!==drag.id)return;const D=drag;if(k==='move'){if(D.stock)return;if(!D.mv&&Math.hypot(x-D.x,y-D.y)<9)return;if(!D.mv){D.mv=1;T.hold=IT[D.l[0]];Kit.hiss(.04,2400,.05,900,'bandpass')}const q=T.on(x,y,H),s=IT[D.l[0]].s;D.l.forEach((c,n)=>{const i=IT[c];i.go=null;i.end=null;i.x=D.at[0].x+q[0]-D.gx;i.z=D.at[0].z+q[1]-D.gz+n*.9*s;i.y=H+n*.04;i.rx=0;i.rz=0});T.stir();return}
+  drag=null;T.hold=null;if(D.stock){if(k==='tap')pull();return}for(const c of D.l)IT[c].hot=0;if(!D.mv){const b=Rules.best(S,D.f);if(!b||!go_(...b))T.shake(IT[D.l[0]]);return}
+  const c=IT[D.l[0]],P=plan(),L=spots(P).filter(q=>q.a[0]!=='s').map(q=>{let z=q.z;if(q.a[0]==='t'){const u=S.tab[q.a[1]].filter(v=>!D.l.includes(v));if(u.length)z=IT[u[u.length-1]].z}return[Math.abs(c.x-q.x)+Math.max(0,Math.abs(c.z-z)-1.6*P.s)*.45,q.a]}).sort((a,b)=>a[0]-b[0]);for(const[d,a]of L){if(d>P.step*1.15)break;if(e.type!=='pointercancel'&&go_(D.f,a))return}lay(.2)}
+// ---------------------------------------------------------------- a game
+function fresh(k){ended=0;past=[];S=Rules.fair(k);const st=Kit.keep.st=Kit.keep.st||{},q=st[k]=st[k]||{w:0,n:0,t:0,m:0};q.n++;go(1)}
+function go(n){T.people=[];T.low=70;table();T.laid=()=>{slots();lay(.01)};if(n){const P=plan();for(const i in IT)Object.assign(IT[i],{x:P.x(0),z:P.z0});lay(.3,{deal:1});for(let i=0;i<9;i++)setTimeout(()=>T.tick(),i*70)}else lay(.01);hud();bar();save()}
+setInterval(()=>{if(S&&!ended&&T.playing&&Kit.on&&!document.hidden){S.secs++;hud();if(S.secs%15===0)save()}},1000);
+addEventListener('keydown',e=>{if(!S||!Kit.on||ended)return;if(e.code==='KeyZ'||e.code==='Backspace')undo();else if(e.code==='KeyH')hint();else if(e.code==='Space'){e.preventDefault();if(K()!=='fc')pull()}});
+const SUITM=(m,w,h)=>{const g=.1,c=0xf4e8c8;for(const s of[-1,1]){m.ink(c).push().move(s*(w/2-g/2),0,0).box(g,.012,h-.5).pop().push().move(0,0,s*(h/2-g/2)).box(w-.5,.012,g).pop()}for(const a of[-1,1])for(const b of[-1,1])m.push().move(a*(w/2-.2),0,b*(h/2-.2)).ry(a*b*PI/4).box(.1,.012,.34).pop()};
+T.kit({id:'pasyans',name:t('Solitaire','Pasyans'),about:t('Klondike, FreeCell and Spider. Just you and the cards.','Klondike, FreeCell, Örümcek. Bir sen, bir kâğıtlar.'),accent:'#8fe0a0',dark:'#08240f',back:'#0c1410',
+  table:()=>({...Deck.sheet(),id:31,people:[],felt:0x1d6b52,line:null,rim:0x4a2c18,wall:0x6f8078,dado:0x3a2a20,rugA:0x5a2a34,rugC:0x2a3a4a,backA:'#1f5a8a',backB:'#0f2c50',size:tall=>tall?[7.4,13.4]:[17.4,9.8],round:tall=>tall?2.2:3.2,eye:(tall,as,k)=>T.playing?(tall?{y:28.5*k,z:4.9,pitch:-1.44}:{y:24.5*k,z:5.6,pitch:-1.34,fov:.84}):{},
+    models(M){let m=new Mesh();SUITM(m,2.5,3.5);M.slot=m.done({shade:false});m=new Mesh();SUITM(m,2.5,3.5);m.ink(0xf4e8c8);const A=.62;for(const s of[-1,1])m.push().move(s*.3,0,.0).ry(s*.42).box(.13,.012,1.5).pop();m.push().move(0,0,.28).box(.6,.012,.12).pop();void A;M.slotA=m.done({shade:false})}}),
+  show(){T.people=[];const c=[12,24,10,35,8,19,6,31,4,16,2];c.forEach((f,i)=>T.add(f,{x:-5.4+i*.5+(T.tall?1.4:3),y:.05+i*.036,z:1.4+i*.52,ry:-.08+i*.012,rz:0}));for(let i=0;i<24;i++)T.add(0,{x:T.tall?4.2:6.5,y:.05+i*.034,z:-3.2,ry:-.1});[0,13,26,39].forEach((f,i)=>T.add(f,{x:(T.tall?-4.6:-5)+i*2.75,y:.05,z:-3.6,ry:(i-1.5)*.02,rz:0}))},
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=NAMES().map(([n,d],i)=>[n,d+(s[i]&&s[i].w?' · '+ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i].w+' · '+clock(s[i].t):''),!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),NAMES()[g.kind][0]+' · '+clock(g.secs),2]);return l},
+  start(i){T.begin();if(Kit.keep.g){if(i===0){const{past:p,...g}=Kit.keep.g;S=g;past=p||[];ended=0;go();return}i--}fresh(i)},leave(){drag=null;S=null;T.over()},touch:(k,e)=>touch(k,e)});
+document.head.insertAdjacentHTML('beforeend','<style>.pw{display:flex;gap:10px;margin:6px 0 14px}.pw span{flex:1;background:#ffffff12;border-radius:14px;padding:11px 8px;text-align:center}.pw b{display:block;font-size:24px}.pw small{opacity:.8}</style>');
+</script>
+<script src="../_guide.js"></script><script src="guide.js"></script>
+</body>
+</html>

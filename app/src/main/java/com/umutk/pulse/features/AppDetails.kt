@@ -272,7 +272,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     // a screen of the app picked to become a gesture or a panel icon: (class, intent action)
     var asGesture by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var q by remember(pkg) { mutableStateOf("") }
-    val links by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), pkg) { value = withContext(Dispatchers.IO) { appLinks(ctx, pkg) } }
+    val links by androidx.compose.runtime.produceState(AppLinks.State(false, emptyList()), pkg, AppLinks.tick) { value = withContext(Dispatchers.IO) { AppLinks.read(ctx, pkg) } }
 
     LaunchedEffect(pkg) {
         withContext(Dispatchers.IO) { runCatching { loadDetails(ctx, pkg) } }
@@ -336,25 +336,11 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             error?.let { Text(it, color = T.sub, fontSize = 13.sp) }
         }
         overview?.let { o -> item(key = "overview") {
-            Column { AppInfoGroups(ctx, pkg, o, links.size, onLinks = { open = open + "links" }) { open = open + "perm"; scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } } }
+            Column { AppInfoGroups(ctx, pkg, o, links) { open = open + "perm"; scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } } }
         } }
         if (d != null) item(key = "advTitle") { Text(tr("Advanced", "Gelişmiş"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 10.dp)) }
 
         if (d != null) {
-            // the app's links (the web addresses it opens): folded like the rest, with a button to the system's own page for them
-            if (links.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 31) {
-                section(tr("Links", "Linkler") + " (${links.size})", "link", "links" in open) { open = if ("links" in open) open - "links" else open + "links" }
-                if ("links" in open) {
-                    items(links, key = { "ln|" + it.first }) { (host, ok) -> IconCard("globe", host, if (ok) tr("Opens in the app", "Uygulamada açılır") else tr("Opens in the browser", "Tarayıcıda açılır")) }
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            PButton(tr("See", "Gör"), compact = true) {
-                                runCatching { ctx.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 31) Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            }
-                        }
-                    }
-                }
-            }
             // one search for the functions, activities, services, receivers, actions and permissions below
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -576,14 +562,6 @@ private fun GestureTargetDialog(pkg: String, cls: String, action: String?, onDon
         }
     }, confirmButton = { androidx.compose.material3.TextButton(onDismiss) { Text(tr("Cancel", "İptal"), color = T.sub) } })
 }
-
-/** The web addresses [pkg] says it opens, each with whether it opens them now (Android 12+: the system's domain verification). */
-private fun appLinks(ctx: Context, pkg: String): List<Pair<String, Boolean>> = runCatching {
-    if (android.os.Build.VERSION.SDK_INT < 31) return emptyList()
-    val m = ctx.getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java) ?: return emptyList()
-    val st = m.getDomainVerificationUserState(pkg) ?: return emptyList()
-    st.hostToStateMap.map { (h, v) -> h to (v != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE) }.sortedBy { it.first }
-}.getOrDefault(emptyList())
 
 /** Puts an activity (with an action, if one is given) on the home screen as a shortcut; returns what to tell the person. */
 private fun pinShortcut(ctx: Context, pkg: String, component: String, action: String?, label: String): String = runCatching {

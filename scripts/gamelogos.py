@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the logo of every game that uses the shared title page: letters of a free display font (OFL / Apache, only as outlines) bent, thickened and
 coloured for that game alone, with a small picture drawn by hand here. English and Turkish.
-  python3 scripts/gamelogos.py <folder with the unpacked @fontsource packages>
+  python3 scripts/gamelogos.py <folder with the unpacked @fontsource packages> [only these ids]
 writes extras/src/arcade/<id>/logo.svg and, where the name differs, logo.tr.svg."""
 import math, os, sys, glob, random
 from fontTools.ttLib import TTFont
@@ -156,6 +156,12 @@ def L_pisti(tr):
     return svg([(fan, [-126, -96, 126, 80]), lay(word('Pişti', 'lobster', 400, 210), 0, 206, ('#ffffff', '#ff8a7a', '#d01c30'), '#3a0a10', 15, 13, '#8a1020', shine=.25)])
 def L_okey(tr):
     return svg([(at(-104, 0, tile('1', '#d02a2a', -9)) + at(0, -14, tile('0', '#1c6ab0')) + at(104, 0, tile('1', '#d8901c', 9)), [-168, -90, 168, 84]), lay(word('OKEY', 'righteous', 400, 160, track=8), 0, 206, ('#f4fff8', '#6ae8ac', '#14925c'), '#04241a', 14, 13, '#0c5a3a', shine=.25)])
+def L_plain_okey(tr):
+    def one(ch, col, x, y, r):
+        d, b = word(ch, 'abril-fatface', 400, 128); return at(x, y, R(-58, -78, 116, 172, 16, '#a8794a', '#240a0c', 9) + R(-58, -92, 116, 172, 16, '#fffaf0', '#240a0c', 9) + f'<path transform="translate({-(b[0]+b[2])/2:.1f} {-(b[1]+b[3])/2-26:.1f})" d="{d}" fill="{col}"/>' + C(0, 50, 13, 'none', col, 6) + C(0, 50, 4, col), 1, r)
+    top = at(0, -136, star(0, 0, 40, '#ffb85a', 8, .765, '#240a0c', 9) + star(0, 0, 21, '#c9242c', 8, .765))
+    rack = R(-282, 74, 564, 54, 14, '#6a2c1c', '#240a0c', 10) + R(-270, 80, 540, 12, 6, '#a45438')
+    return svg([(top, [-46, -182, 46, -96]), (''.join(one(c, k, x, y, r) for c, k, x, y, r in (('O', '#c9242c', -192, 8, -6), ('K', '#1c1f26', -64, -6, -2), ('E', '#1a5cb8', 64, -6, 2), ('Y', '#d08a00', 192, 8, 6))) + rack, [-292, -106, 292, 134])])
 def L_spoon(tr):
     a, b = ('Son', 'Kaşık') if tr else ('Last', 'Spoon'); col = ('#e8443a', '#f2b32a', '#3aa85a', '#3a7ad8')
     cards = ''.join(at(x, y, R(-30, -44, 60, 88, 10, c, '#fff8ea', 7) + R(-34, -48, 68, 96, 13, 'none', '#3a1206', 5) + f'<ellipse rx="17" ry="28" fill="#fff8ea" transform="rotate(24)"/>', 1, r) for x, y, c, r in ((-138, 24, col[0], -30), (-70, -12, col[1], -14), (70, -12, col[2], 14), (138, 24, col[3], 30)))
@@ -192,8 +198,20 @@ def L_imp(tr):
 def L_yasak(tr):
     a, b = ('YASAK', 'KELİME') if tr else ('HUSH', 'WORD')
     return svg([(at(0, -10, hush()), [-122, -78, 122, 82]), lay(word(a, 'rubik-mono-one', 400, 112), 0, 178, ('#fff', '#ffd0f0'), '#2a0838', 14, 10, '#b81a8a'), lay(word(b, 'rubik-mono-one', 400, 112), 0, 288, ('#ffe07a', '#ff8a3a', '#f0408a'), '#2a0838', 14, 12, '#7a0e5a', shine=.25)])
-G = dict(satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
+def L_bilardo(tr):
+    b8 = C(0, 0, 62, '#16161c', '#04140e', 10) + C(-18, -22, 15, '#ffffff38') + C(0, -2, 30, '#fbf6ea')
+    d, q = word('8', 'abril-fatface', 400, 54); b8 += f'<path transform="translate({-(q[0]+q[2])/2:.1f} {-(q[1]+q[3])/2-2:.1f})" d="{d}" fill="#16161c"/>'
+    cue = R(-250, -9, 400, 15, 6, '#e6c184', '#04140e', 7) + R(-250, -11, 120, 19, 6, '#7a2a24', '#04140e', 7) + R(150, -7, 16, 11, 3, '#5aa0e0', '#04140e', 6)
+    return svg([(at(-20, -52, cue, 1, -12) + at(186, -92, b8), [-262, -160, 254, 6]), lay(word('8 TOP' if tr else 'EIGHT-BALL', 'abril-fatface', 400, 170 if tr else 104), 0, 132, ('#ffffff', '#b8ffe0', '#2ab88a'), '#04140e', 14, 12, '#0a5a44', shine=.25)] + ([lay(word('BİLARDO', 'abril-fatface', 400, 84, track=8), 0, 226, ('#fff2b0', '#e0a038'), '#04140e', 11, 8, '#6a4010')] if tr else []))
+def L_minigolf(tr):
+    f = R(-5, -150, 10, 176, 4, '#fffaf0', '#0c2a12', 8) + P('M6 -148L104 -112L6 -76Z', '#ff4a3a', '#0c2a12', 8) + f'<ellipse cx="0" cy="28" rx="44" ry="11" fill="#0c2a12"/>'
+    return svg([(at(150, -30, f) + C(-150, -22, 24, '#ffffff', '#0c2a12', 8) + P('M-112 -22Q-40 -60 90 -8', 'none', '#ffffff90', 6), [-184, -184, 262, 12]), lay(word('Mini Golf', 'lobster', 400, 176), 0, 164, ('#ffffff', '#d8ff9a', '#5ac83a'), '#0c2a12', 15, 13, '#1c6a2c', shine=.25)])
+def L_pasyans(tr):
+    fan = at(-96, 10, card(DIA, '#d02a3a', -22), .9) + at(-32, -6, card(SPADE, '#142a24', -7), .95) + at(32, -6, card(DIA, '#d02a3a', 7), .95) + at(96, 10, card(CLUB, '#142a24', 22), .9)
+    return svg([(fan, [-170, -110, 170, 76]), lay(word('Pasyans' if tr else 'Solitaire', 'lobster', 400, 176), 0, 176, ('#fbfff4', '#a8f0b4', '#2a9a64'), '#06200f', 15, 13, '#0e4a2c', shine=.25)])
+G = dict(pasyans=L_pasyans, bilardo=L_bilardo, minigolf=L_minigolf, satranc=L_satranc, dama=L_dama, tavla=L_tavla, langirt=L_langirt, hokey=L_hokey, batak=L_batak, pisti=L_pisti, okey=L_plain_okey, okey101=L_okey, lastspoon=L_spoon, tapu=L_tapu, tepsi=L_tepsi, tombala=L_tombala, yirmibir=L_21, fisek=L_fisek, kandil=L_kandil, kurbaga=L_kurbaga, oba=L_oba, yumurcak=L_imp, yasak=L_yasak)
 for g, f in G.items():
+    if len(sys.argv) > 2 and g not in sys.argv[2:]: continue
     for tr in (0, 1):
         _id[0] = 0; s = f(tr); p = os.path.join(OUT, g, 'logo.tr.svg' if tr else 'logo.svg')
         if tr and s == en: continue
