@@ -5,6 +5,12 @@ import com.umutk.pulse.tr
 /** What each web game is, in a line or two, for its page and the store: folder | English | Turkish. */
 internal object GameTexts {
     private const val LINES = """
+tuzbulteni|A radio with no plug says what comes tonight. You have twelve hours.|Fişi çekili radyo bu akşam ne geleceğini söylüyor. On iki saatin var.
+moloz|Everything breaks. Find what carries the building and take it away.|Her şey kırılır. Binayı taşıyanı bul, onu çek al.
+kibrit|Matchbox labels duel over three dark streets, and the wind moves the light ones.|Kibrit kutusu etiketleri üç karanlık sokakta düello eder, hafifleri rüzgâr taşır.
+ilmek|A village of embroidered cards: lay one on another and see what they make.|Nakışlı kartlardan bir köy: birini ötekinin üstüne koy, ne çıkacağını gör.
+gecegunduz|Build a tower floor by floor, and let it so that somebody is always awake.|Kat kat bir kule kur, odaları öyle kirala ki her saat biri uyanık olsun.
+dizgi|Push the words on a printer's sheet and the rules change with them.|Matbaa sayfasındaki kelimeleri it, kurallar da onlarla değişsin.
 kirkyama|Two armies of wobbly rag dolls fight on a quilt until the stuffing flies.|Sallanan bez bebeklerden iki ordu, yorganın üstünde pamukları uçuşana dek savaşır.
 avuc|Make a world in your palm, let twenty-four peoples build realms and go to war, then walk it as any one of them|Avucunda bir dünya kur, yirmi dört halk ülke kursun, savaşsın; sonra içinden birinin arkasına geçip yürü
 aksamcani|Ride out, build, and ring the bell before the Hush comes. Nine lands, from a campfire to a city of light.|Sür, kur ve suskunlar gelmeden çanı çal. Ocakbaşından ışık şehrine dokuz ülke.

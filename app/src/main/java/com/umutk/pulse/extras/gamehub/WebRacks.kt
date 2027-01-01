@@ -39,12 +39,12 @@ internal object WebRacks {
     private fun ids(s: String) = s.trim().split(' ').toSet()
     /** The arcade pack's games by kind (their folders); one that is not named here is an arcade game. */
     private val WEB: Map<Int, Set<String>> = mapOf(
-        TABLE to ids("mumpayi gamenight dicebag"),
-        ACTION to ids("kutualay komurkemik heybe ocak erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
-        PUZZLE to ids("yuzyil gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
+        TABLE to ids("kibrit ilmek mumpayi gamenight dicebag"),
+        ACTION to ids("moloz kutualay komurkemik heybe ocak erlik sonperde kovanalti incehava alleyknights blackout blindfire broadside buccaneer bughunt emberwatch doorbusters ghostshift prismswarm ridiculouswars salvagerun shatter splatcraft woolrampage flockfortress tranqsafari turkeyescape ashgrove hookline cartastrophe lawnchairaces shadowcabinet"),
+        PUZZLE to ids("dizgi yuzyil gecit dosyalar dailybrain kindredcrossing pourpuzzle nailit spareme deckvolution chimeracounter"),
         SPORT to ids("nightrush ridgerun dustwake cotacero patika backyardopen dustrally redline skymarble sleighrun hooked spearfish"),
-        STRATEGY to ids("kirkyama avuc aksamcani sayim dikentepe buyurun aktarma hileli tabya karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
-        ADVENTURE to ids("kabukada sisalti yedikat koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
+        STRATEGY to ids("gecegunduz kirkyama avuc aksamcani sayim dikentepe buyurun aktarma hileli tabya karakoc castledefense emberpass empirerush gridkeeper guildmaster merlin permitpending reddome tidelands understone stafftraining brambleandbrew goodhelp mytharium"),
+        ADVENTURE to ids("tuzbulteni kabukada sisalti yedikat koztac blockvale bramblebear deeplantern deeprail firstlight hollowkeep lanternsea leaffetch mittenmountain pigeon floodwaterrun"),
         WORDS to ids("tricktype mathtricks stitchandscript"),
         KIDS to ids("barncount critterpuzzles glowtrace minipainters paintgarage pizzashop popquiz unicornmeadow"),
         CALM to ids("koliler lufer sogutlu aquarium saltaquarium dusk heron handscroll sunwake quilthill appalachianeagle peregrine"))
