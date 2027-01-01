@@ -1,83 +1,131 @@
 {
  "patches": {
   "52882610146-32bit": {
-   "n": 13,
+   "n": 14,
    "v": "2.8.58",
-   "file": "52882610146-32bit-13.plp",
-   "size": 2473097,
+   "file": "52882610146-32bit-14.plp",
+   "size": 7282286,
    "en": [
     "Maps: the 3D buildings are on again by default; the cube button turns them off",
     "Music: songs cut out of a long video take the artist from its name, not from the channel, and their covers are looked for with it",
     "Music: online songs and cut songs show their artist under the name at once",
     "Music: \"hide what is in brackets\" now cleans the song's own tags too: (Official Video), [Lyrics] and the like go away in the file and the phone's music list",
-    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks"
+    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks",
+    "Files: the converter turns DivX, Xvid and Motion JPEG films (AVI) into MP4, also where the phone has no decoder for them",
+    "Files: a conversion shows its percent on the page and in a notification, goes on with the page closed and can be cancelled",
+    "Game Hub: the whole Steam library with its covers, search and refresh; the Steam profile is entered there",
+    "Keyboard: on a site's login page the saved logins of that site stand in the bar (a Pulse accessibility service or Pulse autofill has to be on); elsewhere your user names, and a small key in place of the word Passwords",
+    "Keyboard: SMS codes are offered in code boxes that look like text or e-mail boxes too",
+    "Keyboard: on the number pad the cursor follows a slide on 7, 8 and 9, with no holding"
    ],
    "tr": [
     "Haritalar: 3D binalar varsayılan olarak yeniden açık; küp düğmesiyle kapanır",
     "Müzik: uzun bir videodan kesilen şarkılar sanatçıyı kanaldan değil videonun adından alır, kapakları da ona göre aranır",
     "Müzik: çevrimiçi ve kesilen şarkıların sanatçısı listelerde adın altında hemen görünür",
     "Müzik: \"parantez içini gizle\" artık şarkının kendi etiketlerini de temizler: (Official Video), [Lyrics] gibi ekler dosyadan ve telefonun müzik listesinden de gider",
-    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var"
+    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var",
+    "Dosyalar: dönüştürücü DivX, Xvid ve Motion JPEG filmleri (AVI), telefonda çözücüsü olmasa da MP4 yapar",
+    "Dosyalar: dönüştürme yüzdesini sayfada ve bildirimde gösterir, sayfa kapanınca da sürer, iptal edilebilir",
+    "Game Hub: tüm Steam kütüphanesi kapaklarıyla, arama ve yenilemeyle; Steam profili orada girilir",
+    "Klavye: bir sitenin giriş sayfasında o sitenin kayıtlı girişleri çubukta durur (bir Pulse erişilebilirlik hizmeti ya da Pulse otomatik doldurma açık olmalı); bilinmeyen sayfada kullanıcı adların, \"Şifreler\" yazısı yerine küçük bir anahtar",
+    "Klavye: SMS kodu, metin ya da e-posta kutusu gibi görünen kod kutularında da önerilir",
+    "Klavye: sayı klavyesinde imleç 7, 8 ve 9 üzerindeki kaydırmayı izler, basılı tutmak gerekmez"
    ]
   },
   "52882610146-full": {
-   "n": 13,
+   "n": 14,
    "v": "2.8.58",
-   "file": "52882610146-full-13.plp",
-   "size": 2285478,
+   "file": "52882610146-full-14.plp",
+   "size": 7565832,
    "en": [
     "Maps: the 3D buildings are on again by default; the cube button turns them off",
     "Music: songs cut out of a long video take the artist from its name, not from the channel, and their covers are looked for with it",
     "Music: online songs and cut songs show their artist under the name at once",
     "Music: \"hide what is in brackets\" now cleans the song's own tags too: (Official Video), [Lyrics] and the like go away in the file and the phone's music list",
-    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks"
+    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks",
+    "Files: the converter turns DivX, Xvid and Motion JPEG films (AVI) into MP4, also where the phone has no decoder for them",
+    "Files: a conversion shows its percent on the page and in a notification, goes on with the page closed and can be cancelled",
+    "Game Hub: the whole Steam library with its covers, search and refresh; the Steam profile is entered there",
+    "Keyboard: on a site's login page the saved logins of that site stand in the bar (a Pulse accessibility service or Pulse autofill has to be on); elsewhere your user names, and a small key in place of the word Passwords",
+    "Keyboard: SMS codes are offered in code boxes that look like text or e-mail boxes too",
+    "Keyboard: on the number pad the cursor follows a slide on 7, 8 and 9, with no holding"
    ],
    "tr": [
     "Haritalar: 3D binalar varsayılan olarak yeniden açık; küp düğmesiyle kapanır",
     "Müzik: uzun bir videodan kesilen şarkılar sanatçıyı kanaldan değil videonun adından alır, kapakları da ona göre aranır",
     "Müzik: çevrimiçi ve kesilen şarkıların sanatçısı listelerde adın altında hemen görünür",
     "Müzik: \"parantez içini gizle\" artık şarkının kendi etiketlerini de temizler: (Official Video), [Lyrics] gibi ekler dosyadan ve telefonun müzik listesinden de gider",
-    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var"
+    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var",
+    "Dosyalar: dönüştürücü DivX, Xvid ve Motion JPEG filmleri (AVI), telefonda çözücüsü olmasa da MP4 yapar",
+    "Dosyalar: dönüştürme yüzdesini sayfada ve bildirimde gösterir, sayfa kapanınca da sürer, iptal edilebilir",
+    "Game Hub: tüm Steam kütüphanesi kapaklarıyla, arama ve yenilemeyle; Steam profili orada girilir",
+    "Klavye: bir sitenin giriş sayfasında o sitenin kayıtlı girişleri çubukta durur (bir Pulse erişilebilirlik hizmeti ya da Pulse otomatik doldurma açık olmalı); bilinmeyen sayfada kullanıcı adların, \"Şifreler\" yazısı yerine küçük bir anahtar",
+    "Klavye: SMS kodu, metin ya da e-posta kutusu gibi görünen kod kutularında da önerilir",
+    "Klavye: sayı klavyesinde imleç 7, 8 ve 9 üzerindeki kaydırmayı izler, basılı tutmak gerekmez"
    ]
   },
   "52882610146-lite": {
-   "n": 13,
+   "n": 14,
    "v": "2.8.58",
-   "file": "52882610146-lite-13.plp",
-   "size": 3032338,
+   "file": "52882610146-lite-14.plp",
+   "size": 7190488,
    "en": [
     "Maps: the 3D buildings are on again by default; the cube button turns them off",
     "Music: songs cut out of a long video take the artist from its name, not from the channel, and their covers are looked for with it",
     "Music: online songs and cut songs show their artist under the name at once",
     "Music: \"hide what is in brackets\" now cleans the song's own tags too: (Official Video), [Lyrics] and the like go away in the file and the phone's music list",
-    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks"
+    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks",
+    "Files: the converter turns DivX, Xvid and Motion JPEG films (AVI) into MP4, also where the phone has no decoder for them",
+    "Files: a conversion shows its percent on the page and in a notification, goes on with the page closed and can be cancelled",
+    "Game Hub: the whole Steam library with its covers, search and refresh; the Steam profile is entered there",
+    "Keyboard: on a site's login page the saved logins of that site stand in the bar (a Pulse accessibility service or Pulse autofill has to be on); elsewhere your user names, and a small key in place of the word Passwords",
+    "Keyboard: SMS codes are offered in code boxes that look like text or e-mail boxes too",
+    "Keyboard: on the number pad the cursor follows a slide on 7, 8 and 9, with no holding"
    ],
    "tr": [
     "Haritalar: 3D binalar varsayılan olarak yeniden açık; küp düğmesiyle kapanır",
     "Müzik: uzun bir videodan kesilen şarkılar sanatçıyı kanaldan değil videonun adından alır, kapakları da ona göre aranır",
     "Müzik: çevrimiçi ve kesilen şarkıların sanatçısı listelerde adın altında hemen görünür",
     "Müzik: \"parantez içini gizle\" artık şarkının kendi etiketlerini de temizler: (Official Video), [Lyrics] gibi ekler dosyadan ve telefonun müzik listesinden de gider",
-    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var"
+    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var",
+    "Dosyalar: dönüştürücü DivX, Xvid ve Motion JPEG filmleri (AVI), telefonda çözücüsü olmasa da MP4 yapar",
+    "Dosyalar: dönüştürme yüzdesini sayfada ve bildirimde gösterir, sayfa kapanınca da sürer, iptal edilebilir",
+    "Game Hub: tüm Steam kütüphanesi kapaklarıyla, arama ve yenilemeyle; Steam profili orada girilir",
+    "Klavye: bir sitenin giriş sayfasında o sitenin kayıtlı girişleri çubukta durur (bir Pulse erişilebilirlik hizmeti ya da Pulse otomatik doldurma açık olmalı); bilinmeyen sayfada kullanıcı adların, \"Şifreler\" yazısı yerine küçük bir anahtar",
+    "Klavye: SMS kodu, metin ya da e-posta kutusu gibi görünen kod kutularında da önerilir",
+    "Klavye: sayı klavyesinde imleç 7, 8 ve 9 üzerindeki kaydırmayı izler, basılı tutmak gerekmez"
    ]
   },
   "52882610146-mini": {
-   "n": 13,
+   "n": 14,
    "v": "2.8.58",
-   "file": "52882610146-mini-13.plp",
-   "size": 2443669,
+   "file": "52882610146-mini-14.plp",
+   "size": 6678939,
    "en": [
     "Maps: the 3D buildings are on again by default; the cube button turns them off",
     "Music: songs cut out of a long video take the artist from its name, not from the channel, and their covers are looked for with it",
     "Music: online songs and cut songs show their artist under the name at once",
     "Music: \"hide what is in brackets\" now cleans the song's own tags too: (Official Video), [Lyrics] and the like go away in the file and the phone's music list",
-    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks"
+    "Street: dorm rooms have lined walls, marble bathroom walls, a dark granite passage floor and boards under the desks",
+    "Files: the converter turns DivX, Xvid and Motion JPEG films (AVI) into MP4, also where the phone has no decoder for them",
+    "Files: a conversion shows its percent on the page and in a notification, goes on with the page closed and can be cancelled",
+    "Game Hub: the whole Steam library with its covers, search and refresh; the Steam profile is entered there",
+    "Keyboard: on a site's login page the saved logins of that site stand in the bar (a Pulse accessibility service or Pulse autofill has to be on); elsewhere your user names, and a small key in place of the word Passwords",
+    "Keyboard: SMS codes are offered in code boxes that look like text or e-mail boxes too",
+    "Keyboard: on the number pad the cursor follows a slide on 7, 8 and 9, with no holding"
    ],
    "tr": [
     "Haritalar: 3D binalar varsayılan olarak yeniden açık; küp düğmesiyle kapanır",
     "Müzik: uzun bir videodan kesilen şarkılar sanatçıyı kanaldan değil videonun adından alır, kapakları da ona göre aranır",
     "Müzik: çevrimiçi ve kesilen şarkıların sanatçısı listelerde adın altında hemen görünür",
     "Müzik: \"parantez içini gizle\" artık şarkının kendi etiketlerini de temizler: (Official Video), [Lyrics] gibi ekler dosyadan ve telefonun müzik listesinden de gider",
-    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var"
+    "Sokak: yurt odalarının duvarları kaplamalı, banyo duvarları mermer, koridor zemini koyu granit, masaların altında tahta var",
+    "Dosyalar: dönüştürücü DivX, Xvid ve Motion JPEG filmleri (AVI), telefonda çözücüsü olmasa da MP4 yapar",
+    "Dosyalar: dönüştürme yüzdesini sayfada ve bildirimde gösterir, sayfa kapanınca da sürer, iptal edilebilir",
+    "Game Hub: tüm Steam kütüphanesi kapaklarıyla, arama ve yenilemeyle; Steam profili orada girilir",
+    "Klavye: bir sitenin giriş sayfasında o sitenin kayıtlı girişleri çubukta durur (bir Pulse erişilebilirlik hizmeti ya da Pulse otomatik doldurma açık olmalı); bilinmeyen sayfada kullanıcı adların, \"Şifreler\" yazısı yerine küçük bir anahtar",
+    "Klavye: SMS kodu, metin ya da e-posta kutusu gibi görünen kod kutularında da önerilir",
+    "Klavye: sayı klavyesinde imleç 7, 8 ve 9 üzerindeki kaydırmayı izler, basılı tutmak gerekmez"
    ]
   }
  }
