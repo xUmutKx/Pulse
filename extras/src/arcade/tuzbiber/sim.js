@@ -144,23 +144,28 @@ class Sim{
 class Helper{constructor(sim,i){this.s=sim;this.c=sim.cooks[i];this.i=i;this.wait=0}
   go(s,f){if(!s)return;this.c.go={s,then:f,x:s.x,t:0}}
   /** What is already about, by 'food.cut' or 'food.raw'. */
-  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,base=f=>{if(!FOODS[f.k]){const d=DISHES[f.k];(d.pot||d.mix).forEach(add)}else add(f.k+(FOODS[f.k].cut?'.cut':'.raw'))},each=i=>{if(!i)return;if(isFood(i))base(i);else if(i.on)i.on.forEach(base)};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
+  counts(){const m={},add=k=>m[k]=(m[k]||0)+1,S=this.s,base=f=>{if(!FOODS[f.k]){const d=DISHES[f.k];(d.pot||d.mix).forEach(add)}else add(f.k+(f.s==='raw'?'.raw':'.cut'))},each=i=>{if(!i)return;if(isFood(i))base(i);else if(i.on)i.on.forEach(base)};S.st.forEach(s=>each(s.item));S.cooks.forEach(c=>each(c.hold));S.air.forEach(a=>each(a.item));S.floor.forEach(a=>each(a.item));return m}
   /** What has to come out of the boxes for a dish. */
   raw(o){const d=DISHES[o.r];return d.pot||d.mix||d.need.map(k=>k.replace('.fried',FOODS[k.split('.')[0]].cut?'.cut':'.raw'))}
   /** Into which vessel this food should go now, for the orders that wait. */
   vesselFor(f){const S=this.s;for(const q of S.orders.slice(0,3)){const d=DISHES[q.r],k=keyOf(f),kind=d.pot?'pot':d.mix?'mix':null;
-      if(kind){if(!d[kind].includes(k))continue;const v=S.st.find(s=>s.item&&s.item.k===kind&&s.fire<=0&&!s.item.burnt&&within([...s.item.on.map(keyOf),k],d[kind]));if(v)return v}
-      else if(d.need.includes(f.k+'.fried')){const done=S.st.some(s=>s.item&&(s.item.k==='pan'&&s.item.on[0]&&s.item.on[0].k===f.k||s.item.k==='plate'&&s.item.on.some(x=>keyOf(x)===f.k+'.fried')));if(done)continue;const p=S.st.find(s=>s.item&&s.item.k==='pan'&&s.fire<=0&&S.takes(s.item,f));if(p)return p}}return null}
+      if(kind){if(!d[kind].includes(k))continue;const v=S.st.find(s=>s.item&&s.item.k===kind&&s.t===VES[kind]&&s.fire<=0&&!s.item.burnt&&within([...s.item.on.map(keyOf),k],d[kind]));if(v)return v}
+      else if(d.need.includes(f.k+'.fried')){const done=S.st.some(s=>s.item&&(s.item.k==='pan'&&s.item.on[0]&&s.item.on[0].k===f.k||s.item.k==='plate'&&s.item.on.some(x=>keyOf(x)===f.k+'.fried')));if(done)continue;const p=S.st.find(s=>s.item&&s.item.k==='pan'&&s.t==='N'&&s.fire<=0&&S.takes(s.item,f));if(p)return p}}return null}
   /** Where a part of a dish can be had: lying ready, or done in a vessel. */
   part(k){const S=this.s;return S.st.find(s=>s.item&&isFood(s.item)&&keyOf(s.item)===k&&(s.tr>=0||s.x>0))||S.st.find(s=>isVes(s.item)&&S.ready(s.item)&&S.makes(s.item)===k)}
   think(dt){const S=this.s,c=this.c;if(c.go||c.work||(this.wait-=dt)>0)return;this.wait=.12;const use=s=>{S.use(c)},act=s=>{S.act(c)};
-    if(this.i===0){const K=S.st.filter(s=>s.t==='K'),free=S.st.filter(s=>s.tr>=0&&!s.item);
-      if(c.hold){if(!isFood(c.hold)){const x=S.st.find(s=>s.t==='#'&&!s.item&&s.x<5);return this.go(x,use)}const F=FOODS[c.hold.k];if(F&&F.cut&&c.hold.s==='raw'){const k=K.find(s=>!s.item);return k?this.go(k,use):0}const t=free.sort((a,b)=>Math.abs(S.z(a)-c.z)-Math.abs(S.z(b)-c.z))[0];return t?this.go(t,use):0}
+    if(this.i===0){const K=S.st.filter(s=>s.t==='K'&&s.fire<=0),free=S.st.filter(s=>s.tr>=0&&!s.item&&s.fire<=0);
+      if(c.hold){if(!isFood(c.hold)){const x=S.st.find(s=>s.t==='#'&&!s.item&&s.fire<=0&&s.x<5);return this.go(x,use)}const F=FOODS[c.hold.k];if(F&&F.cut&&c.hold.s==='raw'){const k=K.find(s=>!s.item);return k?this.go(k,use):0}const t=free.sort((a,b)=>Math.abs(S.z(a)-c.z)-Math.abs(S.z(b)-c.z))[0];return t?this.go(t,use):0}
       for(const k of K)if(k.item)return this.go(k,k.item.s==='raw'&&FOODS[k.item.k]&&FOODS[k.item.k].cut?act:use);
+      const stray=S.st.find(s=>s.t==='#'&&s.fire<=0&&s.item&&s.item.s==='raw'&&FOODS[s.item.k]&&FOODS[s.item.k].cut);if(stray)return this.go(stray,use);
       if(!free.length)return;const have=this.counts();for(const o of S.orders.slice(0,3))for(const k of this.raw(o)){if(have[k]>0){have[k]--;continue}const b=S.st.find(s=>s.box===k.split('.')[0]);if(!b||b.grow&&b.n<1)continue;return this.go(b,use)}return}
-    const fire=S.st.find(s=>s.fire>0);if(fire){if(c.hold&&c.hold.k==='ext'){const z=Math.max(1,Math.min(KH-2,S.z(fire)+(fire.z===0?1.6:0)));c.go={x:Math.max(1,Math.min(KW-2,fire.x)),z,then:null,t:0};c.a=Math.atan2(fire.x-c.x,S.z(fire)-c.z);c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(Math.hypot(fire.x-c.x,S.z(fire)-c.z)<2.2){c.go=null;c.spray=true}return}if(!c.hold)return this.go(S.st.find(s=>s.item&&s.item.k==='ext'),use)}c.spray=false;
+    const fire=S.st.find(s=>s.fire>0);if(fire){if(c.hold&&c.hold.k==='ext'){const z=Math.max(1,Math.min(KH-2,S.z(fire)+(fire.z===0?1.6:0)));c.go={x:Math.max(1,Math.min(KW-2,fire.x)),z,then:null,t:0};c.a=Math.atan2(fire.x-c.x,S.z(fire)-c.z);c.fx=Math.sin(c.a);c.fz=Math.cos(c.a);if(Math.hypot(fire.x-c.x,S.z(fire)-c.z)<2.2){c.go=null;c.spray=true}return}if(!c.hold)return this.go(S.st.find(s=>s.item&&s.item.k==='ext'),use);const x=S.st.find(s=>s.t==='#'&&!s.item&&s.fire<=0);if(x)return this.go(x,use)}c.spray=false;
     if(c.hold&&c.hold.k==='ext')return this.go(S.st.find(s=>s.t==='E'&&!s.item)||S.st.find(s=>s.t==='#'&&!s.item&&s.x>7),use);
-    const o=S.orders[0],park=()=>S.st.find(s=>s.t==='#'&&!s.item&&s.x>6&&s.tr<0)||S.st.find(s=>s.t==='#'&&!s.item&&s.tr<0);
+    const o=S.orders[0],park=()=>S.st.find(s=>s.t==='#'&&!s.item&&s.fire<=0&&s.x>6&&s.tr<0)||S.st.find(s=>s.t==='#'&&!s.item&&s.fire<=0&&s.tr<0);
+    // the stoves: throw out what is burnt or nobody wants, lift what is about to catch, put an empty one back
+    const wanted=v=>S.orders.some(q=>{const r=DISHES[q.r];return v.k==='pan'?r.need.includes(v.on[0].k+'.fried'):!!r[v.k]&&within(v.on.map(keyOf),r[v.k])}),spoilt=v=>v.burnt||v.on.length&&!wanted(v);
+    if(isVes(c.hold)){const v=c.hold;return this.go(spoilt(v)?S.find('X'):v.on.length?park():S.st.find(s=>s.t===VES[v.k]&&!s.item&&s.fire<=0)||park(),use)}
+    if(!c.hold){const s=S.st.find(s=>{const v=s.item;return isVes(v)&&s.fire<=0&&(spoilt(v)||(s.t===VES[v.k]?v.k!=='mix'&&S.ready(v)&&v.heat-S.need(v)>LATE-4:!v.on.length&&S.st.some(q=>q.t===VES[v.k]&&!q.item&&q.fire<=0)))});if(s)return this.go(s,use)}
     if(c.hold&&c.hold.k==='dirty')return this.go(S.find('S'),use);
     if(isFood(c.hold))return this.go(this.vesselFor(c.hold)||park(),use);
     if(c.hold&&c.hold.k!=='plate')return this.go(park(),use);
