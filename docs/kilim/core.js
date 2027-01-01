@@ -23,7 +23,7 @@ const FOES={
  grub:{n:t('Grub','Tırtıl'),hp:26,a:3.6,s:.55,x:2,r:'wool',df:1,m:1},
  burr:{n:t('Burr','Pıtrak'),hp:18,a:2.8,s:.65,x:2,r:'dye',th:.15},
  wolf:{n:t('Wolf','Kurt'),hp:34,a:5.6,s:.85,x:4,r:'silver',cr:.2,lk:1},
- boss:{n:t("The Great Moth","Ulu Güve"),hp:235,a:7.6,s:.95,x:20,r:'silver',lk:2,m:1,big:1}};
+ boss:{n:t("The Great Moth","Ulu Güve"),hp:270,a:7.8,s:.95,x:20,r:'silver',lk:2,m:1,big:1}};
 const SLOT={needle:t('Needle','İğne'),thimble:t('Thimble','Yüksük'),coat:t('Coat','Kaftan'),charm:t('Charm','Muska')},SLOTS=Object.keys(SLOT);
 const TIER=[t('Plain','Düz'),t('Dyed','Boyalı'),t('Silk','İpek'),t('Golden','Altın telli')];
 const STAT={dmg:[t('blow','darbe'),0,1],hp:[t('health','can')],df:[t('guard','koruma'),0,1],spd:[t('speed','hız'),1],ev:[t('dodge','kaçınma'),1],vp:[t('drain','can çalma'),1],rg:[t('mending a second','saniyede onarım'),0,1],ct:[t('strike back','karşı vuruş'),1],sw:[t('hits all','hepsine vurma'),1]};

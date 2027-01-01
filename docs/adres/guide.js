@@ -1,0 +1,10 @@
+/* The lesson: shown while the first morning is walked. */
+'use strict';
+function guide(){const ok=()=>mode==='play'&&S&&!card&&!fade&&!Plus.shown&&!sit;let x0=0;
+  Guide.page({id:ID,wait:500,look:{bg:'#f1e4c6',ink:'#2c1c14',edge:'#a8804e',accent:'#b8402e',on:'#fff2dc',head:'#9a2f22',radius:3,line:2,size:16,font:'Sh,"Segoe UI",sans-serif',z:40},hold(v){hold=v},when:ok,shown:()=>mode==='play'&&!card&&!Plus.shown,tap(){Snd.tap()},touch:()=>matchMedia('(pointer:coarse)').matches||'ontouchstart'in window,
+   first:()=>[
+    {h:t('Walk','Yürü'),p:Guide.touch?t('Hold the street on the side you want to go to.','Gitmek istediğin tarafta sokağa basılı tut.'):t('Hold the street with the mouse, or use A and D.','Fareyle sokağa basılı tut ya da A ve D tuşlarını kullan.'),block:0,hold:0,dim:0,at:()=>({x:px(S.x)+60*z,y:gy-90*z,w:70*z,h:100*z}),side:'top',before(){x0=S.x},until:()=>Math.abs(S.x-x0)>120},
+    {h:t('Work','İş'),p:t('The bins are full of clean cardboard in the morning. Walk to one and take it. The depot next door pays by the kilo.','Sabahları kutular temiz kartonla dolu. Birine yürü ve topla. Yandaki depo kilo başı para verir.'),block:0,hold:0,dim:0,at:()=>{const b=BINS.find(b=>!S.bins[b]),x=px(b);return x>-20&&x<W+20?{x:x-28*z,y:gy-56*z,w:56*z,h:74*z}:null},keep:()=>HB.act,side:'top',until:()=>S.paper>0},
+    {h:t('What a day takes','Bir gün ne ister'),p:t('Food, warmth, rest, being clean, and hope. Every place on the street gives some of it.','Tokluk, sıcaklık, dinlenme, temizlik ve umut. Sokaktaki her yer birazını verir.'),at:()=>HB.needs},
+    {h:t('The third day','Üçüncü gün'),p:t('Before 17:00 on day 3 you need two photos and the fee, 80 ₺. Your bag keeps the list.','3. gün 17:00\'den önce iki fotoğraf ve 80 ₺ harç gerek. Liste çantanda.'),at:()=>[HB.clock,HB.bag]},
+    {h:t('The whole street','Bütün sokak'),p:t('Press a house down here and you walk there by yourself. And say good morning to people: some of them come by every day.','Buradan bir eve bas, kendin yürürsün. İnsanlara günaydın de: bazıları her gün geçer.'),at:()=>HB.map}]})}
