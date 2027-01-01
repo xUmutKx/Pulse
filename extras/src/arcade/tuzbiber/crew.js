@@ -37,13 +37,13 @@ const Crew={n:1,pads:[],room:null,role:'',seats:[],me:0,code:'',since:0,sent:0,e
   /** Every player's own strip along the top or the bottom: stick at their left hand, buttons at their right, side by side. Whoever sits opposite sees it turned round. */
   upright(rows,w){const most=Math.max(1,rows[0].length,rows[1].length),zone=w/most,D=Math.round(Math.max(82,Math.min(128,zone*(Save.d.keys?.47:.6)))),B=Math.round(Math.max(34,Math.min(66,(zone-D-22)/2,D/2-3)));this.D=D;document.body.style.setProperty('--mb','0px');
     rows.forEach((row,side)=>row.forEach((p,j)=>{const x0=side?w-(j+1)*zone:j*zone,edge=side?'calc(8px + env(safe-area-inset-top,0px))':'calc(10px + env(safe-area-inset-bottom,0px))',s=p.e.style,at=(st,x)=>{st.left=st.right=st.top=st.bottom='';st.left=Math.round(x)+'px';st[side?'top':'bottom']=edge};
-      s.width=s.height=D+'px';at(s,side?x0+zone-D-8:x0+8);s.transform=side?'rotate(0deg)':'';
-      if(p.m){const m=p.m.style;p.m.classList.add('fan');p.m.classList.toggle('over',!!side);m.setProperty('--b',B+'px');m.width=m.height=(B*2+4)+'px';m.flexDirection='';at(m,side?x0+8:x0+zone-B*2-12)}}))},
+      const L=row.length>1?x0+zone/2<w/2:!side;s.width=s.height=D+'px';at(s,L?x0+8:x0+zone-D-8);s.transform=side?'rotate(0deg)':'';
+      if(p.m){const m=p.m.style;p.m.classList.add('fan');p.m.classList.toggle('over',!!side);m.setProperty('--b',B+'px');m.width=m.height=(B*2+4)+'px';m.flexDirection='';at(m,L?x0+zone-B*2-12:x0+8)}}))},
   /** A tablet lying flat: players sit at its left and right edges, their controls turned towards them, stick at their left hand. */
   sides(rows,h){const most=Math.max(1,rows[0].length,rows[1].length),zone=h/most,D=Math.round(Math.max(90,Math.min(132,zone*(Save.d.keys?.42:.6)))),B=Math.round(Math.max(36,Math.min(64,(zone-D-26)/2,D/2-3)));this.D=D;this.flat=true;document.body.style.setProperty('--mb','0px');
     rows.forEach((row,side)=>row.forEach((p,j)=>{const y0=side?h-(j+1)*zone:j*zone,at=(st,y)=>{st.left=st.right=st.top=st.bottom='';st[side?'right':'left']=`calc(10px + env(safe-area-inset-${side?'right':'left'},0px))`;st.top=Math.round(y)+'px'},turn=`rotate(${side?-90:90}deg)`,s=p.e.style;
-      s.width=s.height=D+'px';at(s,side?y0+zone-D-10:y0+10);s.transform=turn;
-      if(p.m){const m=p.m.style;p.m.classList.add('fan');p.m.classList.remove('over');m.setProperty('--b',B+'px');m.width=m.height=(B*2+4)+'px';m.flexDirection='';at(m,side?y0+10:y0+zone-B*2-14);m.transform=turn}}))},
+      const U=row.length>1?y0+zone/2<h/2:!side;s.width=s.height=D+'px';at(s,U?y0+10:y0+zone-D-10);s.transform=turn;
+      if(p.m){const m=p.m.style;p.m.classList.add('fan');p.m.classList.remove('over');m.setProperty('--b',B+'px');m.width=m.height=(B*2+4)+'px';m.flexDirection='';at(m,U?y0+zone-B*2-14:y0+10);m.transform=turn}}))},
   B(){return Save.d.keys?Math.max(30,Math.min(48,Math.floor((this.D||90)/3)-2)):0},
   /** What is left of the page for the kitchen. */
   box(w,h){const[a,b]=this.rows(),D=(this.D||100)+(h>w||this.flat?0:this.B());if(h>w){const top=b.length?D+14:64,bot=a.length?D+18:10;return[6,top+92,w-12,h-top-92-bot]}const l=a.length?D+16:8,r=b.length?D+16:8;return[l,74,w-l-r,h-82]},
