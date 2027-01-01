@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>One More Glass</title>
+<meta name="description" content="One More Glass: pour tea, keep it the perfect red, and watch a table with one glass grow into ferries, hills, trains and lighthouses that brew while you are away.">
+<style>
+@font-face{font-family:Cay;font-weight:400 900;font-display:block;src:url(fonts/besley-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-0151,U+0154-017F,U+0218-021B}
+@font-face{font-family:Cay;font-weight:400 900;font-display:block;src:url(fonts/besley.woff2) format("woff2");unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DC,U+2013-2014,U+2018-201E,U+2022,U+2026,U+20AC,U+2212}
+:root{--ink:#2b1410;--cream:#f6e7c6;--cream2:#ead4a4;--red:#b3261b;--deep:#7c1712;--gold:#dfa43a;--teal:#1d6166;--night:#123a42;
+--sp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .07 0 0 0 0 .05 0 0 0 -3.4 1.9'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
+--dt:radial-gradient(circle at 1.500px 1.500px,#2b141033 1.050px,#0000 1.400px) 0 0/5px 5px}
+[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:500 15px/1.3 Cay,Georgia,serif;overscroll-behavior:none}
+button{all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(210px,43%)}
+#room{position:relative;overflow:hidden;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+/* the plate with the count */
+.plate{background:var(--sp),var(--cream);border:2.500px solid var(--ink);border-radius:12px;box-shadow:inset 0 0 0 3px var(--cream),inset 0 0 0 4.500px var(--red),2.500px 3px 0 var(--ink)}
+#sign{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);padding:9px 20px 10px;text-align:center;pointer-events:none;min-width:190px;max-width:calc(100% - 128px)}
+#sign b{display:block;font-size:clamp(20px,5.800vw,31px);line-height:1.05;font-weight:900;color:var(--deep);white-space:nowrap;font-variant-numeric:tabular-nums}
+#sign small{display:block;font-size:12.500px;font-weight:600;margin-top:2px;white-space:nowrap}
+.rb{position:absolute;top:calc(10px + env(safe-area-inset-top));width:46px;height:46px;border-radius:50%;background:var(--sp),var(--red);color:var(--cream);border:2.500px solid var(--ink);box-shadow:inset 0 0 0 2.500px var(--gold),2px 3px 0 var(--ink);display:grid;place-items:center}
+.rb:active{transform:translate(1px,2px);box-shadow:inset 0 0 0 2.500px var(--gold),0 1px 0 var(--ink)}
+.rb svg{width:22px;height:22px}
+#bm{right:calc(9px + env(safe-area-inset-right))}#bs{left:calc(9px + env(safe-area-inset-left))}
+/* the paper */
+#news{position:absolute;left:50%;transform:translateX(-50%) rotate(-.4deg);top:calc(82px + env(safe-area-inset-top));width:min(520px,calc(100% - 26px));text-align:center;font-size:13px;line-height:1.25;font-weight:600;color:var(--ink);pointer-events:none;padding:5px 12px;background:var(--sp),#efe3c9;border:1.500px solid var(--ink);box-shadow:1.500px 2px 0 var(--ink);transition:opacity .35s}
+/* the brew */
+#brew{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;width:min(430px,calc(100% - 20px));padding:6px 12px 8px;pointer-events:none}
+#brew div.l{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;min-height:17px}
+#brew .l b{font-weight:900;color:var(--deep);white-space:nowrap}
+#bar{position:relative;height:14px;margin-top:3px;border:2px solid var(--ink);border-radius:7px;background:var(--dt),linear-gradient(90deg,#f0bb5c,#dd7a2b 48%,#c8321f 48%,#b01d14 78%,#4a150e 78%,#35100b)}
+#bar.w{background:var(--dt),linear-gradient(90deg,#f0bb5c,#dd7a2b 42%,#c8321f 42%,#b01d14 84%,#4a150e 84%,#35100b)}
+#ned{position:absolute;top:-5px;width:8px;height:20px;margin-left:-4px;border-radius:4px;background:var(--cream);border:2px solid var(--ink);left:0;will-change:left}
+#luck{position:absolute;left:50%;transform:translateX(-50%);bottom:69px;display:flex;gap:6px;pointer-events:none}
+#luck span{background:var(--teal);color:var(--cream);border:2px solid var(--ink);border-radius:9px;padding:3px 9px;font-size:13px;font-weight:800;box-shadow:1.500px 2px 0 var(--ink);white-space:nowrap}
+/* the guest */
+#guest{position:absolute;width:min(238px,60vw);padding:9px 12px 10px;text-align:center;transform:translate(-50%,-100%);font-size:14px}
+#guest b{display:block;font-weight:900;font-size:14.500px}
+#guest p{margin:3px 0 0;line-height:1.28}
+#guest .go{margin-top:7px;width:100%}
+#guest i{display:block;height:5px;margin-top:7px;border-radius:3px;background:#2b141026;overflow:hidden}#guest i u{display:block;height:100%;background:var(--teal)}
+#guest .gf{color:var(--deep);font-weight:800}
+.go{min-height:44px;padding:9px 16px;border-radius:10px;text-align:center;background:var(--sp),var(--red);color:var(--cream);font-weight:800;border:2.500px solid var(--ink);box-shadow:inset 0 0 0 2px var(--gold),2px 3px 0 var(--ink)}
+.go:active{transform:translate(1px,2px);box-shadow:inset 0 0 0 2px var(--gold),0 1px 0 var(--ink)}
+.go.a{background:var(--sp),var(--cream);color:var(--ink);box-shadow:inset 0 0 0 2px var(--red),2px 3px 0 var(--ink)}
+/* the cupboard */
+#shop{position:relative;background:var(--dt),var(--teal);border-top:3.500px solid var(--ink);box-shadow:inset 0 4px 0 var(--gold),inset 0 7px 0 var(--ink);display:flex;flex-direction:column;min-height:0;padding:12px 0 0}
+#tabs{display:flex;gap:6px;padding:0 10px 8px;align-items:center}
+#tabs button{min-height:44px;padding:8px 13px;border-radius:10px;font-weight:800;color:var(--cream);border:2px solid #0000;position:relative;white-space:nowrap}
+#tabs button.on{background:var(--sp),var(--cream);color:var(--ink);border-color:var(--ink)}
+#tabs button em{font-style:normal;font-size:12px;background:var(--red);color:var(--cream);border-radius:9px;padding:1px 7px;margin-left:5px;border:1.500px solid var(--ink)}
+#tabs #amt{margin-left:auto;background:#0e363b;border-color:var(--ink);min-width:62px;text-align:center}
+#list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px calc(12px + env(safe-area-inset-bottom));display:grid;gap:7px;align-content:start;scrollbar-width:none}
+#list::-webkit-scrollbar{display:none}
+.it{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px 6px 7px;min-height:70px;background:var(--sp),var(--cream);border:2.500px solid var(--ink);border-radius:11px;box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3px #b3261b66,2px 3px 0 #0b2b30}
+.it:active{transform:translate(1px,2px);box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3px #b3261b66,0 1px 0 #0b2b30}
+.it.no{background:var(--sp),#cdbd9a;}
+.it.no .ic{filter:saturate(.45) brightness(.9)}
+.it .ic{width:58px;height:58px;border-radius:9px;background:var(--dt),#edcf8d;border:2px solid var(--ink);display:block}
+.it b{display:block;font-size:16px;font-weight:900;line-height:1.15}
+.it span{display:block;font-size:12.500px;line-height:1.25;font-weight:500;opacity:.9}
+.it .pr{display:block;font-weight:800;font-size:13.500px;color:var(--deep);opacity:1;margin-top:2px;font-variant-numeric:tabular-nums}
+.it.no .pr{color:#5d4634}
+.it .q{font-size:25px;font-weight:900;color:var(--teal);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.it.q0 b{letter-spacing:2px}
+#none{color:var(--cream);text-align:center;padding:20px 18px;font-weight:600}
+/* pages over the room */
+.veil{position:fixed;inset:0;z-index:20;display:grid;place-items:center;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));background:#14080688}
+.pg{width:min(440px,100%);padding:20px 20px 22px;text-align:center}
+.pg h2{font-size:25px;font-weight:900;color:var(--deep);line-height:1.1;margin-bottom:8px}
+.pg p{margin:6px 0}.pg .big{font-size:25px;font-weight:900;color:var(--teal);line-height:1.15;margin:9px 0}
+.col{display:grid;gap:9px;margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.st{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;font-size:14px;margin:12px 0 0;padding:10px 4px 0;border-top:2px solid #2b141040}.st b{font-weight:800;text-align:right}
+#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(58px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(#14080666,#1408060a 36%,#14080600 55%,#140806b0)}
+#title canvas{width:min(620px,94vw,calc(74vh));pointer-events:none}
+#title .bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;width:min(560px,100%)}
+#title .bt .go{min-width:130px}#title #play{font-size:20px;min-height:56px;min-width:210px;flex-basis:100%;max-width:280px}
+#wip{display:inline-flex;gap:8px;align-items:center;margin-top:10px;background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:5px 13px;font-weight:800;font-size:14px;transform:rotate(-1.500deg);box-shadow:1.500px 2px 0 var(--ink);text-align:center}
+#wip::before{content:"";width:20px;height:12px;flex:none;border:1.500px solid var(--ink);background:repeating-linear-gradient(-45deg,var(--ink) 0 4px,var(--cream) 4px 8px)}
+body.t #sign,body.t #news,body.t #brew,body.t .rb,body.t #luck,body.t #guest{display:none}body.t #app{grid-template-rows:1fr 0;grid-template-columns:1fr}body.t #shop{display:none}
+@media (orientation:landscape) and (min-width:640px){#app{grid-template-rows:none;grid-template-columns:minmax(0,1fr) clamp(300px,37vw,430px)}#shop{border-top:0;border-left:3.500px solid var(--ink);box-shadow:inset 4px 0 0 var(--gold),inset 7px 0 0 var(--ink);padding:calc(10px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 7px}#sign b{font-size:clamp(20px,3vw,34px)}#bm{right:9px}}
+@media (max-height:460px) and (orientation:landscape){#sign{padding:5px 16px 6px}#news{top:calc(62px + env(safe-area-inset-top));font-size:12px}#title{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:10px}#title canvas{width:min(430px,92vh)}#title #play{flex-basis:auto}#title .bt{width:100%;flex-wrap:nowrap}#brew{padding:3px 10px 6px}#luck{bottom:56px}}
+@media (max-width:400px){#tabs button{padding:8px 10px;font-size:14px}}
+</style>
+</head>
+<body class="t">
+<div id="app">
+ <div id="room"><canvas id="cv"></canvas>
+  <div id="sign" class="plate" aria-live="off"><b id="cn">0</b><small id="cs"></small></div>
+  <div id="news"></div>
+  <button id="bs" class="rb"></button><button id="bm" class="rb"></button>
+  <div id="luck"></div>
+  <div id="brew" class="plate"><div class="l"><span id="bt"></span><b id="bx"></b></div><div id="bar"><u id="ned"></u></div></div>
+  <div id="guest" class="plate" hidden></div>
+ </div>
+ <div id="shop"><div id="tabs"><button id="t0"></button><button id="t1"></button><button id="amt"></button></div><div id="list"></div></div>
+</div>
+<div id="veil" class="veil" hidden></div>
+<div id="title"><div style="text-align:center"><canvas id="logo"></canvas><br><span id="wip"></span></div><div class="bt"><button id="play" class="go"></button><button id="goals" class="go a"></button><button id="how" class="go a"></button></div></div>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="room.js"></script>
+<script src="game.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

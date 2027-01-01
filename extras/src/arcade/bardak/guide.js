@@ -1,0 +1,11 @@
+/* One More Glass: the first round, taught at the table. */
+{const at=(x,y,w,h)=>()=>{const r=$('room').getBoundingClientRect(),[a,b]=Room.toS(x,y),[c,d]=Room.toS(x+w,y+h);return{x:r.left+a,y:r.top+b,w:c-a,h:d-b}};let n0=0,h0=0;
+Guide.page({id:'bardak',look:{bg:'#f6e7c6',ink:'#2b1410',edge:'#2b1410',accent:'#b3261b',on:'#f6e7c6',head:'#7c1712',radius:12,line:2.5,z:15,font:'Cay,Georgia,serif'},
+ when:()=>playing&&!page&&!Plus.shown,
+ first:()=>[{h:t('The glass','Bardak'),p:t('Touch it to pour. Every pour is a glass served, and glasses are what you pay with.','Dokun, çay dolsun. Her dolduruş bir bardaktır; her şeyi bardakla alırsın.')+(Guide.touch?'':t(' (mouse or space)',' (fare ya da boşluk)')),at:at(372,368,156,330),block:0,keep:'#brew',before(){n0=S.taps},until:()=>S.taps>=n0+6},
+  {h:t('The perfect red','Tavşan kanı'),p:t('Pouring warms the tea. Bring the needle into the red part: there everything is made faster, and more so the longer you hold it. Too much turns it dark.','Doldurdukça çay demlenir. İğneyi kırmızı bölüme getir: orada her şey daha hızlı üretilir, tuttukça artar. Fazlası çayı koyultur.'),at:'#brew',keep:at(372,368,156,330),block:0,until:()=>Brew.in},
+  {h:t('A helper','Bir yardımcı'),p:t('A helper goes on pouring by itself, also while you are away. Take a spoon when you have the glasses for it.','Yardımcı kendi kendine doldurur, sen yokken de. Yeterli bardağın olunca bir kaşık al.'),before(){tab=0;shop();h0=S.h[0]},at:'#list .it',block:0,until:()=>S.h[0]>h0},
+  {h:t('That is all','Hepsi bu'),p:t('New helpers and upgrades appear as you grow. Guests look in now and then: serve them, they never come with empty hands.','Büyüdükçe yeni yardımcılar ve yükseltmeler çıkar. Arada misafir uğrar: çayını ver, eli boş gelmez.'),at:'#tabs'}],
+ later:[{k:'up',when:()=>offered().some(u=>u.cost<=S.n),s:{h:t('An upgrade','Bir yükseltme'),p:t('You can afford one now. Each is bought once and lasts.','Birine gücün yetiyor. Bir kez alınır, hep kalır.'),at:'#t1'}},
+  {k:'guest',when:()=>Guest.g&&!Guest.done,s:{h:t('Somebody is here','Biri geldi'),p:t('Pour a glass before the line runs out.','Çizgi bitmeden çayını doldur.'),at:'#guest'}},
+  {k:'dark',when:()=>Brew.v>88,s:{h:t('Too dark','Fazla koyu'),p:t('Let it rest a moment. It cools back into the red by itself.','Biraz bekle. Kendi kendine kırmızıya döner.'),at:'#brew'}}]})}
