@@ -17,8 +17,8 @@ async function one(id) {
     try { await Promise.race([late(id === 'voxelcraft' ? 240000 : MAX), (async () => {
       await p.goto(base + id + '/', { waitUntil: 'load', timeout: 40000 }); await p.waitForTimeout(3500);
       size = (await p.screenshot({ path: `shots/${id}-${name}-1.jpg`, type: 'jpeg', quality: 60, timeout: 40000 })).length; t = await p.title();
-      // the first large button of the title, else the middle of the page
-      await p.evaluate(() => { const l = [...document.querySelectorAll('button,a[href="#"],[role=button]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 60 && r.height > 30 && r.top >= 0 && r.bottom <= innerHeight && e.checkVisibility(); }).sort((x, y) => y.offsetWidth * y.offsetHeight - x.offsetWidth * x.offsetHeight); if (l[0]) l[0].click(); else window.__mid = 1; });
+      // the first large button of the title (not the site's own in #pulse-bar, which leads away), else the middle of the page
+      await p.evaluate(() => { const l = [...document.querySelectorAll('button,a[href="#"],[role=button]')].filter(e => { const r = e.getBoundingClientRect(); return !e.closest('#pulse-bar') && r.width > 60 && r.height > 30 && r.top >= 0 && r.bottom <= innerHeight && e.checkVisibility(); }).sort((x, y) => y.offsetWidth * y.offsetHeight - x.offsetWidth * x.offsetHeight); if (l[0]) l[0].click(); else window.__mid = 1; });
       if (await p.evaluate(() => window.__mid)) { const v = p.viewportSize(); await p.mouse.click(v.width / 2, v.height / 2); }
       await p.waitForTimeout(3000); await p.screenshot({ path: `shots/${id}-${name}-2.jpg`, type: 'jpeg', quality: 60, timeout: 40000 });
       // a game's own trial, where it has one: extras/src/arcade/<id>/_test/page.mjs
