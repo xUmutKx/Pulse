@@ -2807,3 +2807,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - [derlenmedi] Uygulama bilgisi: "Varsayılan olarak aç" kendi sayfasında, her link tek tek açılıp kapanıyor (root/Shizuku)
 - [derlenmedi] Kapalı anahtarlar koyu sayfada görünüyor; yerli çökme kaydı çöken iş parçacığını yazıyor; YTX "Service not registered" çökmesi
 - [derlenmedi] Compose 1.7.2 -> 1.7.8: listelerdeki "measure is called on a deactivated node" çökmesi
+- [derlenmedi] 2.8.59: Okey, Bilardo, Mini Golf, Pasyans, Oyun Odası alt katı, Batak dersleri; masa oyunları paketi 1.8.0; notlar
