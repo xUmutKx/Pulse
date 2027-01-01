@@ -1,0 +1,31 @@
+/* Hane: the workbench. A Geo takes boxes with soft edges, turned and lofted shapes, and keeps them as one list of triangles:
+   place 3, normal 3, uv 2 (in metres), colour 3, then surface, shine, glow. */
+'use strict';
+const VS=14;
+class Geo{
+  constructor(){this.v=[];this.m=[M4.id()];this.c=[1,1,1];this.l=0;this.g=.12;this.e=0;this.u=1;this.turn=0}
+  /** colour, surface, shine, glow; u: how many metres one painted surface covers; turn: the grain goes upwards */
+  ink(c,l=0,g=.12,e=0,u=1,turn=0){this.c=typeof c==='string'?hex(c):c;this.l=l;this.g=g;this.e=e;this.u=1/u;this.turn=turn;return this}
+  at(x,y,z,ry=0,rx=0,rz=0,f){this.m.push(M4.mul(this.m[this.m.length-1],M4.trs(x,y,z,ry,rx,rz)));if(f){f(this);this.m.pop()}return this}
+  out(){this.m.pop();return this}
+  p(x,y,z,nx,ny,nz,u,v,c=this.c){const m=this.m[this.m.length-1];if(this.turn){const q=u;u=v;v=q}this.v.push(m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14],m[0]*nx+m[4]*ny+m[8]*nz,m[1]*nx+m[5]*ny+m[9]*nz,m[2]*nx+m[6]*ny+m[10]*nz,u*this.u,v*this.u,c[0],c[1],c[2],this.l,this.g,this.e)}
+  /** a box that stands on y, its middle at x z; r: how round its edges are, s: in how many steps */
+  box(x,y,z,w,h,d,r=.012,s=1){const H=[w/2,h/2,d/2],cy=y+h/2;r=Math.min(r,H[0]*.98,H[1]*.98,H[2]*.98);const L=H.map(a=>{const q=[];for(let i=0;i<=s;i++)q.push(-a+r*i/s);for(let i=0;i<=s;i++)q.push(a-r+r*i/s);return q});
+    const pt=(a,b,f,u,v,sg)=>{const q=[0,0,0];q[a]=u;q[b]=v;q[f]=sg*H[f];const i=q.map((k,n)=>clamp(k,-(H[n]-r),H[n]-r)),n=q.map((k,j)=>k-i[j]),l=Math.hypot(...n)||1;for(let j=0;j<3;j++)n[j]/=l;const o=i.map((k,j)=>k+n[j]*r);const U=f===0?[o[2]+z,o[1]+cy]:f===1?[o[0]+x,o[2]+z]:[o[0]+x,o[1]+cy];return[o[0]+x,o[1]+cy,o[2]+z,n[0],n[1],n[2],U[0],U[1]]};
+    for(const[a,b,f]of[[1,2,0],[2,0,1],[0,1,2]])for(const sg of[-1,1]){const A=L[a],B=L[b];for(let i=0;i<A.length-1;i++)for(let j=0;j<B.length-1;j++){const P=[pt(a,b,f,A[i],B[j],sg),pt(a,b,f,A[i+1],B[j],sg),pt(a,b,f,A[i+1],B[j+1],sg),pt(a,b,f,A[i],B[j+1],sg)];for(const k of sg>0?[0,1,2,0,2,3]:[0,2,1,0,3,2])this.p(...P[k])}}return this}
+  /** turned on a lathe: [radius, height] from the bottom up */
+  lathe(x,y,z,P,n=18){const S=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;S.push([(b[1]-a[1])/l,-(b[0]-a[0])/l,l])}let V=0;
+    for(let i=0;i<S.length;i++){const s=S[i],nr=k=>{const q=S[k];if(!q||q[0]*s[0]+q[1]*s[1]<.55)return s;const X=q[0]+s[0],Y=q[1]+s[1],l=Math.hypot(X,Y)||1;return[X/l,Y/l]},n0=nr(i-1),n1=nr(i+1),a=P[i],b=P[i+1];for(let j=0;j<n;j++){const q=j/n*2*PI,w=(j+1)/n*2*PI,pt=(k,N,g,v)=>{const c=Math.cos(g),d=Math.sin(g);return[x+k[0]*c,y+k[1],z+k[0]*d,N[0]*c,N[1],N[0]*d,g*Math.max(k[0],.1),v]};const A=pt(a,n0,q,V),B=pt(a,n0,w,V),C=pt(b,n1,w,V+s[2]),D=pt(b,n1,q,V+s[2]);if(a[0]>1e-4){this.p(...A);this.p(...C);this.p(...B)}if(b[0]>1e-4){this.p(...A);this.p(...D);this.p(...C)}}V+=s[2]}return this}
+  cyl(x,y,z,r,h,n=16,r2=r,b=.008){b=Math.min(b,r*.4,r2*.4+.0001,h*.4);return this.lathe(x,y,z,[[0,0],[r-b,0],[r,b],[r2,h-b],[r2-b,h],[0,h]],n)}
+  ball(x,y,z,rx,ry=rx,rz=rx,n=14){const k=n>>1;const pt=(i,j)=>{const a=i/k*PI-PI/2,b=j/n*2*PI,X=Math.cos(a)*Math.cos(b),Y=Math.sin(a),Z=Math.cos(a)*Math.sin(b),l=Math.hypot(X/rx,Y/ry,Z/rz);return[x+X*rx,y+Y*ry,z+Z*rz,X/rx/l,Y/ry/l,Z/rz/l,b*rx,a*ry]};for(let i=0;i<k;i++)for(let j=0;j<n;j++){const A=pt(i,j),B=pt(i,j+1),C=pt(i+1,j+1),D=pt(i+1,j);if(i){this.p(...A);this.p(...C);this.p(...B)}if(i<k-1){this.p(...A);this.p(...D);this.p(...C)}}return this}
+  /** rings one over the other: {y,x,z,a (half width),b (half depth),k (2 round, more: squarer),c colour}; cf(angle,ring) may give a colour or push a point */
+  loft(R,n=18,o={}){if(R[0].y>R[R.length-1].y)R=R.slice().reverse();const E=R.map(r=>{const q=[];for(let j=0;j<=n;j++){const g=j/n*2*PI+(o.a||0),c=Math.cos(g),d=Math.sin(g),e=2/(r.k||2);let X=Math.sign(c)*Math.pow(Math.abs(c),e)*r.a,Z=Math.sign(d)*Math.pow(Math.abs(d),e)*r.b,Y=r.y;if(o.f){const s=o.f(g,r);X*=s[0]??1;Z*=s[1]??1;Y+=s[2]||0}q.push([X+(r.x||0),Y,Z+(r.z||0)])}return q});const N=E.map((q,i)=>q.map((p,j)=>{const a=E[Math.max(0,i-1)][j],b=E[Math.min(E.length-1,i+1)][j],c=q[j?j-1:n-1],d=q[j<n?j+1:1];const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-c[0],d[1]-c[1],d[2]-c[2]];let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0];const l=Math.hypot(x,y,z);if(l<1e-7)return[0,i?1:-1,0];return[-x/l,-y/l,-z/l]}));
+    const pt=(i,j)=>{const p=E[i][j],m=N[i][j],r=R[i],u=o.uv?o.uv(p):[j/n*6.28*Math.max(r.a,.05),p[1]];return[...p,...m,u[0],u[1],r.c?(Array.isArray(r.c)?r.c:r.c=hex(r.c)):this.c]};for(let i=0;i<R.length-1;i++)for(let j=0;j<n;j++){if(o.skip&&o.skip((j+.5)/n*2*PI+(o.a||0),R[i],R[i+1]))continue;const A=pt(i,j),B=pt(i,j+1),C=pt(i+1,j+1),D=pt(i+1,j);this.p(...A);this.p(...C);this.p(...B);this.p(...A);this.p(...D);this.p(...C)}
+    const cap=(i,s)=>{const r=R[i];for(let j=0;j<n;j++){const a=E[i][j],b=E[i][j+1],c=[r.x||0,r.y,r.z||0],C=r.c||this.c;const T=s>0?[c,b,a]:[c,a,b];for(const q of T)this.p(...q,0,s,0,q[0],q[2],C)}};if(!o.open){if(R[0].a>.002)cap(0,-1);if(R[R.length-1].a>.002)cap(R.length-1,1)}return this}
+  /** a bent pipe */
+  pipe(P,r,n=8){let m0=this.m;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d);this.at(a[0],a[1],a[2],Math.atan2(d[0],d[2]),Math.acos(clamp(d[1]/l,-1,1)),0,g=>{g.lathe(0,0,0,[[r,0],[r,l]],n);g.ball(0,l,0,r,r,r,n)})}return this}
+  /** a flat picture: middle, size, seen from +z; cell: which quarter of its surface */
+  flat(x,y,z,w,h,u0=0,v0=0,u1=1,v1=1){const s=this.u,q=this.turn;this.u=1;this.turn=0;const A=[x-w/2,y-h/2,z,0,0,1,u0,v1],B=[x+w/2,y-h/2,z,0,0,1,u1,v1],C=[x+w/2,y+h/2,z,0,0,1,u1,v0],D=[x-w/2,y+h/2,z,0,0,1,u0,v0];for(const k of[A,B,C,A,C,D])this.p(...k);this.u=s;this.turn=q;return this}
+  quad(a,b,c,d,uv){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(k=>k/l);const U=Math.hypot(...u),V=Math.hypot(...v);uv=uv||[[0,0],[U,0],[U,V],[0,V]];const P=[a,b,c,d];for(const k of[0,1,2,0,2,3])this.p(...P[k],...n,...uv[k]);return this}
+  done(){const a=new Float32Array(this.v);this.v=[];return a}
+}
