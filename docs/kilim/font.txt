@@ -1,0 +1,1 @@
+a.woff2, b.woff2: Alegreya by Juan Pablo del Peral, Huerta Tipografica. SIL Open Font License 1.1, https://openfontlicense.org

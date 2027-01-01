@@ -1,0 +1,10 @@
+/* Woven Road: the first minute, taught while it is played. */
+Guide.page({id:'kilim',look:{bg:'#efe3c6',ink:'#2b1a14',edge:'#140b09',accent:'#a22f26',on:'#fff3d8',head:'#6d1c1c',radius:0,line:2,size:17,font:'Kilim,Georgia,serif',z:8},tap(){AU.on()},hold(v){held=v?held|1:held&~1;wake()},
+ when:()=>mode==='run'&&$('veil').hidden&&!B&&!Plus.shown,shown:()=>mode==='run'&&$('veil').hidden,leave:()=>mode!=='run',wait:700,
+ first:()=>[{h:t('The road is a loop','Yol bir halka'),p:t('The walker goes round and fights without you. You weave the world beside the road, and that is what makes them strong.','Yolcu kendi yürür, kendi dövüşür. Sen yolun çevresini dokursun; onu güçlendiren de budur.')},
+  {h:t('Take a card','Bir kart al'),p:t('The walker rests while you choose.','Sen seçerken yolcu durur.'),at:'#hand .cd:first-child',hold:0,until:()=>sel>=0||G&&G.weave>0},
+  {h:t('Lay it','Yerine koy'),p:t('The lit places take it. A carpet likes pairs: the same motif on both sides of the middle works half as much again.','Işıklı yerlere konur. Halı eşi sever: ortanın iki yanında aynı motif olursa yarı yarıya güçlenir.'),block:0,hold:0,side:'top',dim:0,until:()=>G&&G.weave>0},
+  {h:t('When to go home','Ne zaman eve?'),p:t('Foes grow with every lap. Go home from the Knot and all you gathered raises your village; fall, and most of it is lost.','Düşman her turda güçlenir. Düğüm’den eve dönersen topladıkların köyü büyütür; düşersen çoğu gider.'),at:'#bhome'}],
+ later:[{k:'bag',when:()=>mode==='run'&&!B&&G.bag.length>0&&sel<0,s:{h:t('Something to wear','Takacak bir şey'),p:t('The number shows how many things are better than what you wear.','Sayı, takılı olandan iyi kaç eşya olduğunu gösterir.'),at:'#bbag'}},
+  {k:'boss',when:()=>mode==='run'&&!B&&G.boss===1,s:{h:t('She has come','O geldi'),p:t('The Great Moth sits on the Knot. You will meet her there at the end of this lap.','Ulu Güve Düğüm’e kondu. Bu turun sonunda onunla orada karşılaşırsın.')}}],
+ menu:[{in:'#tm',cls:'bt l',go:'#go,#gonew',first:1},{in:'#pm',cls:'bt l',go:'#veil [data-esc]'}]});
