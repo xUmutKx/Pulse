@@ -1,7 +1,7 @@
 'use strict';
 /* Hands, the picture of each moment, and the title page. */
 let inTitle=true;const QP=new URLSearchParams(location.search);
-G.touch=matchMedia('(pointer:coarse)').matches||'ontouchstart'in window;
+G.touch=QP.has('touch')||matchMedia('(pointer:coarse)').matches||'ontouchstart'in window;
 const IN={I:{x:0,y:0,run:0,jump:0,pull:0,push:0},k:{},b:{},st:null,lk:new Map(),
  clear(){this.k={};this.b={};this.st=null;this.lk.clear();Object.assign(this.I,{x:0,y:0,run:0,jump:0,pull:0,push:0});const s=$('#sti');if(s)s.hidden=true},
  lock(){if(!G.touch&&!inTitle&&!document.pointerLockElement&&GL.cv&&GL.cv.requestPointerLock){try{const p=GL.cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}},
@@ -26,12 +26,12 @@ function wire(){const cv=GL.cv;addEventListener('keydown',e=>{if(e.repeat){if(G.
  document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-c]');if(!b||b.disabled)return;A.wake();A.play('tick');if(b.dataset.c){OPT[b.dataset.c]=+b.dataset.v;saveOpt();document.body.classList.toggle('left',!!OPT.left);GL.low=OPT.q===1;GL.q=OPT.q===1?.7:1;UI.again();return}act(b.dataset.a,b.dataset.v)});
  document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.o;if(!k)return;OPT[k]=+e.target.value;saveOpt();if(A.c){A.out.gain.value=OPT.vol;A.mu.gain.value=OPT.mus}});
  addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!inTitle){store();if(G.on&&!UI.page)UI.open('pause')}}});addEventListener('pagehide',()=>{if(!inTitle)store()})}
-function play(s){begin(s);inTitle=false;$('#title').hidden=true;$('#hud').hidden=false;UI.page='';document.body.dataset.pg='';$('#pg').hidden=true;G.on=true;G.zone='';UI.hud();UI.goal();IN.lock();store()}
+function play(s){begin(s);if(QP.has('nogl')&&!s){/* to look at the boards with something on them */S.coin=430;S.slots=[['s:0',7],['b:3',20],['f:1',12],['s:2.4',1]];S.seen={0:1,1:1,2:1,3:1};S.cross={'2.4':1,'0.3':1,'1.5':1}}inTitle=false;$('#title').hidden=true;$('#hud').hidden=false;UI.page='';document.body.dataset.pg='';$('#pg').hidden=true;G.on=true;G.zone='';UI.hud();UI.goal();IN.lock();store()}
 function act(a,v){const again=()=>{UI.coin();UI.again()};switch(a){case'on':play(load());break;case'new':if(load())UI.open('sure');else play(null);break;case'new2':try{localStorage.setItem(KEY+'.old',localStorage.getItem(KEY))}catch(e){}play(null);break;case'old':{const o=localStorage.getItem(KEY+'.old'),n=localStorage.getItem(KEY);localStorage.setItem(KEY,o);localStorage.setItem(KEY+'.old',n);play(load());break}
  case'shut':UI.shut();break;case'set':case'book':UI.open(a);break;case'book0':S=load();UI.open('book');break;case'title':store();UI.title();break;
  case'sell':{let n=0;S.slots.forEach((s,i)=>{if(s&&s[0][0]==='b'){n+=sellOne(+s[0][2],s[1]);S.slots[i]=null}});if(n){A.play('coin');UI.hud();UI.goal()}store();again();break}
  case'up':if(upgrade(v)){A.play('build');UI.hud()}again();break;case'build':if(build(UI.arg,v)){A.play('build');UI.goal()}again();break;case'clear':clearBed(UI.arg);again();break;
- case'sleep':sleep();UI.shut();$('#fade').classList.add('on');setTimeout(()=>$('#fade').classList.remove('on'),700);UI.say(t('Good morning. Day ','Günaydın. Gün ')+S.day,2);break}}
+ case'carry':store();Plus.carry();break;case'sleep':sleep();UI.shut();$('#fade').classList.add('on');setTimeout(()=>$('#fade').classList.remove('on'),700);UI.say(t('Good morning. Day ','Günaydın. Gün ')+S.day,2);break}}
 // -------- what happened, made seen and heard
 const near3=(x,y,z)=>{const p=G.p||GL.cam;return clamp(1-hyp(x-p.x,z-p.z)/26,0,1)**1.5};
 function tell(){const E=G.ev;for(const e of E)switch(e[0]){case'snd':{const v=near3(e[2],e[3],e[4])*e[5];if(v>.02)A.play(e[1],v);break}case'say':UI.say(e[1],e[2]);break;case'coin':UI.coin();UI.goal();break;
@@ -85,7 +85,7 @@ function tickFrame(now){requestAnimationFrame(tickFrame);let dt=(now-last)/1000;
  light(S.tod);Bits.step(G.on?dt:0);A.step(dt);const p=G.p,e=eyeAt(p);c.x=e[0];c.y=ease(c.y,e[1],p.gr?16:60,dt);if(Math.abs(c.y-e[1])>1.2)c.y=e[1];c.z=e[2];c.yaw=p.yaw;c.pitch=p.pitch;const as=innerWidth/innerHeight;c.fov=ease(c.fov,(as<1?1.38:1.13)+(hyp(p.vx,p.vz)>6?.06:0),6,dt);frame(fill,hand)}
 function boot(){document.body.classList.toggle('touch',G.touch);document.body.classList.toggle('left',!!OPT.left);document.title=t('Jelly Pasture','Pelte Yaylası');for(const e of document.querySelectorAll('[data-tr]'))if(TR)e.textContent=e.dataset.tr;
  for(const[i,k]of[['#b-pull','pull'],['#b-push','push'],['#b-jump','jump'],['#b-pause','pause'],['#b-book','book']])$(i).innerHTML=svg(IC[k]);$('#cn').innerHTML=svg(IC.coin)+'<b>0</b>';
- Plus.setup({id:'pelte',name:t('Jelly Pasture','Pelte Yaylası'),aims:[],keys:[KEY,OKEY],look:{}});
+ Plus.setup({id:'pelte',name:t('Jelly Pasture','Pelte Yaylası'),aims:[],keys:[KEY,OKEY],loaded(){inTitle=true;G.on=false},look:{bg:'#fbf0d8',ink:'#33211a',line:'#b8452f',accent:'#b8452f',on:'#fff3da',font:'Gs,sans-serif',radius:16}});
  try{if(QP.has('nogl')){for(const k of KIND)k.L=lin(k.a);GL.cv=$('#c')/* the page alone, where nothing can be drawn in 3D */}else initGL($('#c'))}catch(e){console.error(e);$('#load').textContent=t('This device cannot draw the pasture (WebGL 2 is missing).','Bu cihaz yaylayı çizemiyor (WebGL 2 yok).');return}
  if(QP.has('nogl'))frame=()=>view();GL.low=OPT.q===1;GL.q=OPT.q===1?.7:1;if(QP.has('q'))GL.q=+QP.get('q')||1;resize();wire();const n=+QP.get('scene');if(n)stage(n);else UI.title();$('#load').remove();requestAnimationFrame(q=>{last=q;tickFrame(q)})}
 if(document.fonts&&document.fonts.ready)Promise.race([document.fonts.load('800 40px Gs'),new Promise(r=>setTimeout(r,1500))]).then(()=>setTimeout(boot,30),()=>setTimeout(boot,30));else setTimeout(boot,30);
