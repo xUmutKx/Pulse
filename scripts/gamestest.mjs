@@ -1,0 +1,35 @@
+// Opens the games that are being made ("soon" in docs/site/games.json), or those named, in Chrome on a phone's and a computer's screen: an error of the page or a screen that stays one colour is a failure.
+// Pictures of each (the title, then after a press on its first button) are kept: .github/workflows/sitetest.yml, part "games".   node scripts/gamestest.mjs <address> [id,id...]
+import { chromium, devices } from 'playwright';
+import fs from 'node:fs';
+const base = process.argv[2] || 'http://127.0.0.1:8080/', list = JSON.parse(fs.readFileSync('docs/site/games.json', 'utf8')).games;
+const ids = process.argv[3] ? process.argv[3].split(',') : Object.keys(list).filter(i => list[i].soon);
+fs.mkdirSync('shots', { recursive: true });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0;
+const SIZES = [['phone', { ...devices['Pixel 7'], locale: 'en-US' }], ['pc', { viewport: { width: 1280, height: 720 }, timezoneId: 'Europe/Istanbul' }]];
+async function one(id) {
+  for (const [name, opt] of SIZES) {
+    const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url().replace(base, '')); });
+    let size = 0, t = '';
+    try {
+      await p.goto(base + id + '/', { waitUntil: 'load', timeout: 40000 }); await p.waitForTimeout(3500);
+      size = (await p.screenshot({ path: `shots/${id}-${name}-1.jpg`, type: 'jpeg', quality: 60, timeout: 40000 })).length; t = await p.title();
+      // the first large button of the title, else the middle of the page
+      await p.evaluate(() => { const l = [...document.querySelectorAll('button,a[href="#"],[role=button]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 60 && r.height > 30 && r.top >= 0 && r.bottom <= innerHeight && e.checkVisibility(); }).sort((x, y) => y.offsetWidth * y.offsetHeight - x.offsetWidth * x.offsetHeight); if (l[0]) l[0].click(); else window.__mid = 1; });
+      if (await p.evaluate(() => window.__mid)) { const v = p.viewportSize(); await p.mouse.click(v.width / 2, v.height / 2); }
+      await p.waitForTimeout(3000); await p.screenshot({ path: `shots/${id}-${name}-2.jpg`, type: 'jpeg', quality: 60, timeout: 40000 });
+    } catch (e) { errs.push(String(e).split('\n')[0]); }
+    const ok = !errs.length && size > 9000; if (!ok) bad++;
+    console.log((ok ? 'ok   ' : 'FAIL ') + `${id} ${name}: ${t} (${size} bytes) ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+  }
+}
+const todo = [...ids]; await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
+// the shelf itself
+for (const [name, opt] of SIZES) { const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(base + 'games/#' + ids[0]); await p.waitForTimeout(2500); await p.screenshot({ path: `shots/_shelf-${name}.jpg`, type: 'jpeg', quality: 75 });
+  const n = await p.locator('.row[data-r=soon] .swiper-slide').count(), m = await p.locator('#shots button').count();
+  if (m) { await p.locator('#shots button').first().click(); await p.waitForTimeout(700); await p.screenshot({ path: `shots/_picture-${name}.jpg`, type: 'jpeg', quality: 75 }); await p.keyboard.press('Escape'); }
+  if (name === 'phone') { await p.evaluate(() => document.querySelector('.row[data-r=soon]')?.scrollIntoView()); await p.waitForTimeout(900); await p.screenshot({ path: `shots/_row-${name}.jpg`, type: 'jpeg', quality: 75 }); }
+  const ok = n > 0 && m > 0 && !errs.length; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + `shelf ${name}: ${n} games under construction, ${m} pictures ${errs.join(' | ')}`); await ctx.close(); }
+await b.close(); console.log(bad ? bad + ' failed' : 'all ok'); process.exit(bad ? 1 : 0);
