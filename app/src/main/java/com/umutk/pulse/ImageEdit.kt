@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -333,6 +334,28 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
         if (firstSuggest) { firstSuggest = false; e.suggest?.let { if (ratio == 0) crop = it } }
     }
     val img = remember(st.bmp) { st.bmp.asImageBitmap() }
+    // the text tool: the lines read from the picture, the tapped one and the picture as it will be with what is typed
+    var lines by remember { mutableStateOf<List<ImgLine>?>(null) }
+    var picked by remember { mutableStateOf<ImgLine?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(st.bmp, tab == 4) {
+        picked = null; preview = null; lines = null
+        if (tab != 4) return@LaunchedEffect
+        val b = st.bmp
+        val found = withContext(Dispatchers.Default) { imgLines(runCatching { com.umutk.pulse.ai.Ocr.words(ctx, b) }.getOrNull()) }
+        if (b === st.bmp) lines = found
+    }
+    LaunchedEffect(picked, typed) {
+        val line = picked ?: run { preview = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(120)
+        preview = withContext(Dispatchers.Default) { imgRetype(st.current(), line, typed) }
+    }
+    /** What is on screen becomes the picture (also before saving, sharing or changing the tool). */
+    fun commitText() {
+        preview?.let { st.applyBitmap(it) }
+        preview = null; picked = null
+    }
     val cf = remember(st.br, st.ct, st.sat, st.fx) { ColorFilter.colorMatrix(CMatrix(imgMatrix(st.br, st.ct, st.sat, st.fx).array)) }
 
     fun doSave(over: Boolean) {
@@ -353,6 +376,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
     fun shareNow(delete: Boolean) {
         val sh = shot ?: return
         if (busy) return
+        commitText()
         busy = true
         scope.launch {
             // an uncommitted crop box counts too: what is shared is what is seen
@@ -370,6 +394,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
     }
     ImgEditTop(onClose, st.history.isNotEmpty(), { st.undo() }, { st.reset() }, {
         // a screenshot is saved in place at once (as Samsung's toolbar does); an uncommitted crop is applied first
+        commitText()
         if (shot != null) {
             val full = crop.left <= .001f && crop.top <= .001f && crop.right >= .999f && crop.bottom >= .999f
             if (tab == 0 && !full) st.crop(crop)
@@ -457,12 +482,28 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                     onDragEnd = { if (live.isNotEmpty()) st.addStroke(ImgStroke(color, pen, live)); live = emptyList() },
                     onDragCancel = { live = emptyList() },
                     onDrag = { ch, _ -> ch.consume(); live = live + toN(ch.position) })
+            } else if (tab == 4) {
+                detectTapGestures { p ->
+                    val n = toN(p)
+                    val x = n.x * st.bmp.width; val y = n.y * st.bmp.height
+                    val grow = 10.dp.toPx() * st.bmp.width / fit.width
+                    val hit = lines?.filter { x >= it.box.left - grow && x <= it.box.right + grow && y >= it.box.top - grow && y <= it.box.bottom + grow }
+                        ?.minByOrNull { abs(it.box.centerY() - y) } ?: return@detectTapGestures
+                    // a changed line is kept first; the picture is then read again and the next tap picks from it
+                    if (preview != null) commitText() else { typed = hit.text; picked = hit }
+                }
             }
         }) {
             val fit = imgFit(size.width, size.height, st.bmp.width, st.bmp.height)
-            drawImage(img, dstOffset = IntOffset(fit.left.roundToInt(), fit.top.roundToInt()), dstSize = IntSize(fit.width.roundToInt(), fit.height.roundToInt()), colorFilter = cf, filterQuality = FilterQuality.Medium)
+            drawImage(preview?.takeIf { tab == 4 }?.asImageBitmap() ?: img, dstOffset = IntOffset(fit.left.roundToInt(), fit.top.roundToInt()), dstSize = IntSize(fit.width.roundToInt(), fit.height.roundToInt()), colorFilter = cf, filterQuality = FilterQuality.Medium)
             st.strokes.forEach { imgStrokeLine(it.pts, Color(it.color), max(1f, it.w * fit.width), fit) }
             if (live.isNotEmpty()) imgStrokeLine(live, Color(color), max(1f, pen * fit.width), fit)
+            if (tab == 4) lines?.forEach { l ->
+                val s = fit.width / st.bmp.width
+                val on = l === picked
+                if (!on || preview == null) drawRect(acc.copy(alpha = if (on) 1f else .55f), Offset(fit.left + l.box.left * s, fit.top + l.box.top * s),
+                    Size(l.box.width() * s, l.box.height() * s), style = Stroke((if (on) 2.dp else 1.dp).toPx()))
+            }
             if (tab == 0) {
                 val l = fit.left + crop.left * fit.width; val r = fit.left + crop.right * fit.width
                 val t = fit.top + crop.top * fit.height; val bt = fit.top + crop.bottom * fit.height
@@ -539,6 +580,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                     }
                 }
             }
+            4 -> ImgTextBar(lines, if (picked == null) null else typed, { typed = it }, { commitText() }, { picked = null; preview = null })
             else -> {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     ImgPenColors.forEach { c ->
@@ -558,7 +600,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
             }
         }
     }
-    ImgToolStrip(tab) { tab = it }
+    ImgToolStrip(tab) { if (it != tab) { commitText(); tab = it } }
 
     if (saveAsk) WinAlert(onDismissRequest = { saveAsk = false },
         title = { Text(tr("Save", "Kaydet")) },

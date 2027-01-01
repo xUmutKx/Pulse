@@ -657,6 +657,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!(l.length>30&&qn.indexOf(l.replace(/\\s+/g,' ').replace(/(\u2026|\\.\\.\\.)$/,'').slice(0,40))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|tekrar yazma|do not repeat|^(Resimdeki yazı|Text (read from|in) the picture)|^First work out what this picture shows|^AI Mod(e|u) (Sohbeti|conversation|chat)$|^Yapay Zeka Modu Sohbeti$|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
+        var askedAgain = false
         // looked at twice a second (the same patience as before, counted in looks)
         repeat(110) { n ->
             kotlinx.coroutines.delay(if (n == 0) 500 else 420)
@@ -682,11 +683,18 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             val (raw, got0c) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { val r = ctsJoinBits(parts[0]); r to ctsCleanAnswer(r) }
             // Google sometimes writes the answer and then swaps it for "couldn't create an answer": the failure lines never replace
             // an answer already read, and a page with only that line keeps waiting (the other source takes over)
-            val got = got0c.split('\n').filterNot { CTS_FAIL.containsMatchIn(it) && it.length < 160 }.joinToString("\n").trim()
+            val clean = got0c.split('\n').filterNot { CTS_FAIL.containsMatchIn(it) && it.length < 160 }.joinToString("\n").trim()
+            // the question sent, said back by the page, is no answer
+            val got = ctsDropEcho(clean, q)
             if (got.length < 40 && CTS_FAIL.containsMatchIn(got0c) && text.isNotEmpty()) { finish(); return@LaunchedEffect }
             // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
             // that stays the same for a few reads is the answer
             if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
+            // only the question came back and the page stands still: a search is asked once more by itself, else the next source takes over
+            if (text.isEmpty() && got.length < 40 && clean.length - got.length >= 40 && rawSame >= 7) {
+                if (!askedAgain && !url.startsWith("img:") && wv.url?.contains("q=") == true) { askedAgain = true; rawSame = 0; lastRaw = ""; wv.reload() }
+                else { failed = true; finish(); return@LaunchedEffect }
+            }
             val real = got.split('\n').any { it.length >= 60 } || rawSame >= 7
             // an answer already shown is only ever grown: when the page swaps it for something else (web results, a different text for a
             // random photo) the first answer stays and the reading stops
@@ -1104,7 +1112,8 @@ internal fun CtsFollowUps(q: String, first: String, turkish: Boolean, makeWeb: (
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                 AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; loadUrl(t.url); view = this } }, onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
-            val a = rememberCtsAnswer(view, t.url, t.ask)
+            // the whole of what was sent, so that none of it comes back as the answer
+            val a = rememberCtsAnswer(view, t.url, remember(t.url) { runCatching { java.net.URLDecoder.decode(t.url.substringAfter("&q="), "UTF-8") }.getOrDefault(t.ask) })
             LaunchedEffect(a.text, a.failed) { chat.answers[i] = if (a.failed && a.text.isEmpty()) tr("No answer", "Cevap yok") else a.text }
         }
     }

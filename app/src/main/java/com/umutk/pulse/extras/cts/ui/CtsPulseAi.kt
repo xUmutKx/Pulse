@@ -38,7 +38,7 @@ internal fun rememberPulseAiAnswer(on: Boolean, prompt: String, bmp: Bitmap?, fo
                 } else null
                 val msgs = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", com.umutk.pulse.extras.ai.systemPrompt(c, cloud.name)))
                     .put(if (jpeg != null) com.umutk.pulse.extras.ai.AiCloud.userWithPictures(full, listOf(jpeg)) else org.json.JSONObject().put("role", "user").put("content", full))
-                text = com.umutk.pulse.extras.ai.AiCloud.chat(c, cloud, msgs, null, {}, { t -> text = t }).text.trim()
+                text = ctsDropEcho(com.umutk.pulse.extras.ai.AiCloud.chat(c, cloud, msgs, null, {}, { t -> text = ctsDropEcho(t, full) }).text.trim(), full)
                 if (text.isEmpty()) failed = true
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) { if (text.isEmpty()) text = (if (bmp != null && !cloud.sees) tr("This model cannot see pictures.", "Bu model resim göremiyor.") + "\n\n" else "") + tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
@@ -73,10 +73,10 @@ internal fun rememberPulseAiAnswer(on: Boolean, prompt: String, bmp: Bitmap?, fo
                     if (loop >= 0) { sb.setLength(loop); throw PulseLoop() }
                     // the box is redrawn a few times a second, not on every word
                     val now = System.currentTimeMillis()
-                    if (now - last > 120) { last = now; text = sb.toString().trim() }
+                    if (now - last > 120) { last = now; text = ctsDropEcho(sb.toString().trim(), full) }
                 }
             } catch (_: PulseLoop) {}
-            text = sb.toString().trim()
+            text = ctsDropEcho(sb.toString().trim(), full)
             if (text.isEmpty()) failed = true
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
