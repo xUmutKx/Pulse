@@ -1,0 +1,126 @@
+/* Off the Roof: what is true in the world. Everything that moves is worked out from the tick alone, so two pages that hold the same course and the same tick see the same
+   thing; only the players themselves have to be told. Nothing here draws or makes a sound (W.on hears what happened). Lengths are tiles, y grows downwards, 60 ticks a second. */
+const GW=34,GH=18,PW=.62,PH=.86,DT=1/60,GR=44,JV=16;
+/* w h: cells it covers. rot: 1 turns four ways, 2 two ways. flip: has a left and a right. cat: help, move, trap, odd. */
+const ITEMS={
+  plank:{w:4,h:1,rot:2,cat:'help',t:['Plank','Kalas'],d:['Somewhere to stand.','Basacak bir yer.']},
+  crate:{w:1,h:1,cat:'help',t:['Fruit crate','Meyve kasası'],d:['Small, but it is a step.','Küçük, ama bir basamak.']},
+  barrel:{w:2,h:2,cat:'help',t:['Water barrel','Su bidonu'],d:['Stops slippers as well.','Terlikleri de durdurur.']},
+  corner:{w:3,h:3,rot:1,cells:[[0,0],[0,1],[0,2],[1,2],[2,2]],cat:'help',t:['Scaffold corner','İskele köşesi'],d:['A wall and a floor in one.','Hem duvar hem zemin.']},
+  tiles:{w:3,h:1,cat:'help',t:['Loose tiles','Oynak kiremit'],d:['They give way half a second after you step on.','Bastıktan yarım saniye sonra çöker.']},
+  basket:{w:2,h:1,rot:2,cat:'move',t:['Shopping basket','Sarkıtma sepeti'],d:['Goes up and down on its rope. Turned, it goes sideways.','İpinde inip çıkar. Çevirirsen yana gider.']},
+  trays:{w:1,h:1,flip:1,cat:'move',t:['Tea trays','Çay tepsileri'],d:['Four trays going round. Mind your step.','Dönen dört tepsi. Ayağını denk al.']},
+  belt:{w:4,h:1,flip:1,cat:'move',t:['Treadmill','Koşu bandı'],d:['Nobody runs on it. It runs you.','Üstünde kimse koşmuyordu. Şimdi o seni koşturur.']},
+  bed:{w:2,h:1,rot:1,cat:'move',t:['Old mattress','Yaylı yatak'],d:['Throws you the way it faces.','Baktığı yöne fırlatır.']},
+  fan:{w:1,h:1,rot:1,cat:'move',t:['Fan','Vantilatör'],d:['Blows six tiles far. Facing up, it carries you.','Altı kare öteye üfler. Yukarı bakarsa taşır.']},
+  soap:{w:3,h:1,cat:'odd',t:['Carpet washing day','Halı yıkama günü'],d:['Soap. You will not stop where you want.','Sabun. İstediğin yerde duramazsın.']},
+  tar:{w:3,h:1,cat:'odd',t:['Fresh tar','Taze zift'],d:['Slow feet, short jumps.','Ayak yavaş, sıçrayış kısa.']},
+  flap:{w:1,h:1,rot:1,pair:7,cat:'odd',t:['Cat flaps','Kedi kapıları'],d:['In through one, out of the other.','Birinden gir, öbüründen çık.']},
+  magnet:{w:1,h:1,cat:'odd',t:['Scrap magnet','Hurda mıknatısı'],d:['Pulls everyone close. Its middle is sharp.','Herkesi çeker. Ortası sivri.']},
+  cactus:{w:1,h:1,cat:'trap',t:['Cactus','Kaktüs'],d:['Do not touch.','Dokunma.']},
+  aerial:{w:3,h:1,rot:2,cat:'trap',t:['Broken aerials','Kırık antenler'],d:['Three tiles of sharp ends.','Üç kare sivri uç.']},
+  slipper:{w:1,h:1,rot:1,cat:'trap',t:["Auntie's slipper",'Teyzenin terliği'],d:['It never misses by much.','Pek ıskalamaz.']},
+  melon:{w:1,h:1,flip:1,cat:'trap',t:['Melon thrower','Karpuz mancınığı'],d:['Lobs a melon high over the roofs.','Karpuzu damların üstünden aşırır.']},
+  gas:{w:1,h:1,cat:'trap',t:['Gas bottle','Tüp'],d:['Swings on four tiles of chain.','Dört karelik zincirde sallanır.']},
+  blades:{w:1,h:1,flip:1,cat:'trap',t:['Ceiling fan','Tavan pervanesi'],d:['No ceiling any more. Still turning.','Tavan kalmadı, o hâlâ dönüyor.']},
+  robot:{w:5,h:1,rot:2,cat:'trap',t:['Robot vacuum','Robot süpürge'],d:['Patrols five tiles with a knife taped on.','Bıçak bantlanmış, beş karede devriye gezer.']},
+  trap:{w:2,h:1,cat:'trap',t:['Mousetrap','Fare kapanı'],d:['Looks like a floor for a quarter of a second.','Çeyrek saniye zemin gibi durur.']},
+  cooker:{w:1,h:1,cat:'trap',t:['Pressure cooker','Düdüklü tencere'],d:['When it whistles, be two tiles away.','Düdük çalınca iki kare uzakta ol.']},
+  bead:{w:1,h:1,cat:'gift',t:['Evil eye bead','Nazar boncuğu'],d:['Two socks for whoever carries it to the tea.','Çaya kadar taşıyana iki çorap.']},
+  hammer:{w:1,h:1,cat:'gone',t:['Hammer','Çekiç'],d:['Takes one thing off the course.','Parkurdan bir şeyi kaldırır.']},
+  sledge:{w:3,h:3,cat:'gone',t:['Wrecking day','Yıkım günü'],d:['Clears three by three tiles.','Üçe üç kareyi temizler.']}};
+const MAPS={
+  laundry:{t:['Laundry day','Çamaşır günü'],land:[[0,12,6,6],[11,13,3,5],[18,12,3,6],[27,11,7,7],[13,11,1,2]],start:[1.2,12],goal:[30,11],
+    /* nothing may be put here, so that everybody can set off and arrive */keep:[[0,7,6,5],[28,6,6,5]]}};
+
+const turned=(d,r)=>{const o=r&1;if(!d.cells){const w=o?d.h:d.w,h=o?d.w:d.h,l=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)l.push([x,y]);return{w,h,l}}let l=d.cells,w=d.w,h=d.h;for(let i=0;i<r;i++){l=l.map(([x,y])=>[h-1-y,x]);[w,h]=[h,w]}return{w,h,l}};
+const DIR=[[1,0],[0,1],[-1,0],[0,-1]];
+/** the cells an item covers, its second end too */
+function cellsOf(o){const d=ITEMS[o.k],s=turned(d,o.r||0),l=s.l.map(([x,y])=>[x+o.x,y+o.y]);if(d.pair){const[a,b]=DIR[o.r||0];l.push([o.x+a*d.pair,o.y+b*d.pair])}return l}
+function canPut(map,items,o){const d=ITEMS[o.k],c=cellsOf(o);if(d.cat==='gone')return o.x>=0&&o.y>=0&&o.x+d.w<=GW&&o.y+d.h<=GH;
+  for(const[x,y]of c){if(x<0||y<1||x>=GW||y>=GH)return false;for(const[a,b,w,h]of map.land)if(x>=a&&x<a+w&&y>=b&&y<b+h)return false;for(const[a,b,w,h]of map.keep)if(x>=a&&x<a+w&&y>=b&&y<b+h)return false}
+  for(const i of items)for(const[x,y]of cellsOf(i))for(const q of c)if(q[0]===x&&q[1]===y)return false;return true}
+const hitBy=(items,o)=>{const d=ITEMS[o.k];return items.filter(i=>cellsOf(i).some(([x,y])=>x>=o.x&&x<o.x+d.w&&y>=o.y&&y<o.y+d.h))};
+
+const SOLID={plank:1,crate:1,barrel:1,corner:1,tiles:1,belt:1,bed:1,fan:1,soap:1,tar:1,slipper:1,melon:1,trap:1,cooker:1};
+/** The course as the players meet it. cell: 0 air, 1 roof, id+2 an item. */
+function build(map,items){const W={map,items,cell:new Int16Array(GW*GH),by:{},mov:[],haz:[],fld:[],gate:[],bead:[],gone:{},on:null,live:1,ign:null},put=(x,y,v)=>{if(x>=0&&y>=0&&x<GW&&y<GH)W.cell[y*GW+x]=v};
+  for(const[a,b,w,h]of map.land)for(let y=b;y<b+h;y++)for(let x=a;x<a+w;x++)put(x,y,1);
+  for(const o of items){W.by[o.id]=o;if(SOLID[o.k])for(const[x,y]of cellsOf(o))put(x,y,o.id+2)}
+  const wall=(x,y)=>x<0||x>=GW||y>=GH?1:y<0?0:W.cell[y*GW+x];
+  for(const o of items){const r=o.r||0,f=o.f?-1:1,cx=o.x+.5,cy=o.y+.5,ph=(o.id*53)%97,z=(k,R,m)=>{const q={k,o,id:o.id,x:cx,y:cy,ph,...m};q.b=[cx-R,cy-R,cx+R,cy+R];W.haz.push(q);return q};
+    if(o.k==='basket')W.mov.push({k:'line',o,x:o.x,y:o.y+.55,w:r&1?2:2,ax:r&1?1:0,ay:r&1?0:1,R:2.6,s:.026,ph});
+    else if(o.k==='trays')for(let i=0;i<4;i++)W.mov.push({k:'ring',o,x:cx-.85,y:cy,w:1.7,R:2.4,s:.014*f,ph:i*Math.PI/2});
+    else if(o.k==='fan'){const[a,b]=DIR[(r+3)%4];let n=0;while(n<6&&!wall(o.x+a*(n+1),o.y+b*(n+1)))n++;const x0=o.x+(a>0?1:a<0?-n:0),y0=o.y+(b>0?1:b<0?-n:0);W.fld.push({k:'fan',o,a,b,n,x0,y0,x1:x0+(a?n:1),y1:y0+(b?n:1)})}
+    else if(o.k==='magnet'){W.fld.push({k:'mag',o,cx,cy,x0:cx-4.5,y0:cy-4.5,x1:cx+4.5,y1:cy+4.5});z('core',1,{R:.42})}
+    else if(o.k==='flap'){const[a,b]=DIR[r];W.gate.push([cx,cy,cx+a*7,cy+b*7,o.id])}
+    else if(o.k==='bead')W.bead.push({x:cx,y:cy,o});
+    else if(o.k==='cactus')z('box',1,{w:.76,h:.84});
+    else if(o.k==='aerial'){const q=z('box',3,{w:r&1?.7:2.8,h:r&1?2.8:.7});q.x=o.x+(r&1?.5:1.5);q.y=o.y+(r&1?1.5:.5);q.b=[q.x-2,q.y-2,q.x+2,q.y+2]}
+    else if(o.k==='gas')z('gas',5,{R:3.9});
+    else if(o.k==='blades')z('blades',2.6,{s:.055*f});
+    else if(o.k==='robot'){const q=z('robot',6,{ax:r&1?0:1,ay:r&1?1:0});q.x=o.x+(r&1?.5:2.5);q.y=o.y+(r&1?2.5:.5);q.b=[q.x-3,q.y-3,q.x+3,q.y+3]}
+    else if(o.k==='cooker')z('cook',2.6,{});
+    else if(o.k==='slipper'){const[a,b]=DIR[r];let n=0;while(n<36&&!wall(o.x+a*(n+1),o.y+b*(n+1)))n++;const q=z('shot',1,{a,b,n:n+.2,T:112,v:.16});q.b=[Math.min(cx,cx+a*n)-1,Math.min(cy,cy+b*n)-1,Math.max(cx,cx+a*n)+1,Math.max(cy,cy+b*n)+1]}
+    else if(o.k==='melon'){const q=z('lob',1,{vx:f*7.2/60,T:170});let a=8;for(;a<400;a++){const[x,y]=lobAt(q,a);if(wall(Math.floor(x),Math.floor(y)))break}q.n=a;q.b=[f>0?cx-1:cx-7.2*a/60-1,-6,f>0?cx+7.2*a/60+1:cx+1,GH+1]}}
+  return W}
+const lobAt=(q,a)=>[q.x+q.vx*a,q.y-.6-.235*a+.0029*a*a];
+const movAt=(m,t)=>m.k==='line'?[m.x+m.ax*m.R*Math.sin(t*m.s+m.ph),m.y+m.ay*m.R*Math.sin(t*m.s+m.ph)]:[m.x+m.R*Math.cos(t*m.s+m.ph),m.y+m.R*Math.sin(t*m.s+m.ph)-.15];
+const gasAt=(q,t)=>{const a=1.22*Math.sin(t*.034+q.ph);return[q.x+Math.sin(a)*q.R,q.y+Math.cos(a)*q.R,a]};
+const robotAt=(q,t)=>{const s=(t*.05+q.ph)%8,u=s<4?s-2:6-s;return[q.x+q.ax*u,q.y+q.ay*u,s<4?1:-1]};
+/** 0..1 while it whistles, 2 while it bursts */
+const cookAt=(q,t)=>{const s=(t+q.ph*3)%290;return s>264?2:s>190?(s-190)/74:0};
+/** calls f(x, y, age, n) for every shot in the air */
+function shots(q,t,f){let n=Math.floor((t-q.ph)/q.T);for(;n>=0;n--){const a=t-q.ph-n*q.T;if(q.k==='shot'?a*q.v>q.n:a>q.n)return;const p=q.k==='shot'?[q.x+q.a*(.3+a*q.v),q.y+q.b*(.3+a*q.v)]:lobAt(q,a);if(f(p[0],p[1],a,n))return true}}
+const circ=(x,y,r,p)=>{const a=Math.max(p.x+.1,Math.min(x,p.x+PW-.1))-x,b=Math.max(p.y+.1,Math.min(y,p.y+PH-.06))-y;return a*a+b*b<r*r};
+function hurts(q,p,t){const cx=p.x+PW/2,cy=p.y+PH/2,b=q.b;if(cx<b[0]||cx>b[2]||cy<b[1]||cy>b[3])return false;
+  switch(q.k){case'box':return Math.abs(cx-q.x)<q.w/2+PW/2-.12&&Math.abs(cy-q.y)<q.h/2+PH/2-.1;case'core':return circ(q.x,q.y,q.R,p);case'gas':{const g=gasAt(q,t);return circ(g[0],g[1],.6,p)}case'robot':{const g=robotAt(q,t);return circ(g[0],g[1],.46,p)}
+    case'blades':{const a=t*q.s+q.ph,x=cx-q.x,y=cy-q.y,u=Math.abs(x*Math.cos(a)+y*Math.sin(a)),v=Math.abs(-x*Math.sin(a)+y*Math.cos(a));return u<2.15&&v<.36}
+    case'cook':return cookAt(q,t)===2&&circ(q.x,q.y,2.1,p);case'shot':return!!shots(q,t,(x,y)=>circ(x,y,.27,p));case'lob':return!!shots(q,t,(x,y)=>circ(x,y,.42,p))}return false}
+
+/* s: 0 running, 1 out, 2 at the table. g on the ground, m the mover stood on, w the wall touched, b c: jump asked a moment ago, ground left a moment ago */
+const body=(x,y)=>({x,y:y-PH,vx:0,vy:0,g:1,m:-1,w:0,wt:0,b:0,c:0,j:0,up:0,lk:0,sf:0,on:0,ot:0,th:0,tt:0,cd:0,co:0,s:0,f:1,kb:-1,kk:'',t:0});
+const twin=p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,g:p.g,m:p.m,w:p.w,wt:p.wt,b:p.b,c:p.c,j:p.j,up:p.up,lk:p.lk,sf:p.sf,on:p.on,ot:p.ot,th:p.th,tt:p.tt,cd:p.cd,co:p.co,s:p.s,f:p.f,kb:p.kb,kk:p.kk,t:p.t});
+function solid(W,cx,cy,p,t){if(cx<0||cx>=GW)return 1;if(cy<0||cy>=GH)return 0;const c=W.cell[cy*GW+cx];if(c>1&&W.by[c-2].k==='tiles'&&(p.th===c-1||W.gone[c-2]>t))return 0;return c}
+const SURF={soap:1,tar:2,belt:3};
+function step(p,d,j,t,W){if(p.s)return;const on=W.on;p.t=t;
+  if(p.m>=0){const m=W.mov[p.m],a=movAt(m,t-1),b=movAt(m,t);slide(p,b[0]-a[0],t,W);p.y=b[1]-PH}
+  const sf=p.sf,mx=sf===2?3:8.2,ac=p.lk>0?6:p.g?(sf===1?8:72):46,de=p.lk>0?0:p.g?(sf===1?2.5:80):20;if(p.lk>0)p.lk--;
+  if(d){p.f=d;const over=p.vx*d>mx;if(!over)p.vx=d>0?Math.min(mx,p.vx+ac*DT):Math.max(-mx,p.vx-ac*DT);else p.vx-=d*10*DT}else p.vx=p.vx>0?Math.max(0,p.vx-de*DT):Math.min(0,p.vx+de*DT);
+  if(p.tt>0&&--p.tt===0)p.th=0;if(p.cd>0)p.cd--;
+  const cx=p.x+PW/2,cy=p.y+PH/2;
+  for(const q of W.fld)if(cx>q.x0&&cx<q.x1&&cy>q.y0&&cy<q.y1){if(q.k==='fan'){const e=q.a?Math.abs(cx-q.o.x-.5):Math.abs(cy-q.o.y-.5),k=1-e/8;if(q.b){p.vy+=q.b*(GR+46*k)*DT;if(q.b<0&&p.vy<-10)p.vy=-10;if(q.b<0)p.g=0}else p.vx+=q.a*(70*k)*DT}else{const x=q.cx-cx,y=q.cy-cy,l=Math.hypot(x,y)||1;if(l<4.5){const k=(4+34*(1-l/4.5))*DT/l;p.vx+=x*k;p.vy+=y*k}}}
+  if(j&&!p.j)p.b=7;else if(p.b>0)p.b--;if(p.g)p.c=6;else if(p.c>0)p.c--;if(p.wt>0)p.wt--;
+  if(p.b>0){if(p.c>0){p.vy=-JV*(sf===2?.7:1);p.b=p.c=0;p.g=0;p.up=1;if(p.m>=0){const m=W.mov[p.m],a=movAt(m,t-1),b=movAt(m,t);p.vx+=(b[0]-a[0])*30}p.m=-1;on&&on('jump',p)}else if(p.wt>0){p.vy=-14.2;p.vx=-p.w*8.8;p.b=p.wt=0;p.lk=9;p.up=1;on&&on('jump',p)}}
+  p.j=j?1:0;p.vy+=GR*DT*(p.up&&!j&&p.vy<0?2.1:1);if(p.vy>=0)p.up=0;if(p.wt>3&&d===p.w&&p.vy>3.4)p.vy=3.4;if(p.vy>19)p.vy=19;
+  let mx2=p.vx*DT;if(p.g&&sf>=3)mx2+=(sf===3?5:-5)*DT;slide(p,mx2,t,W,1);
+  // up and down
+  const was=p.y+PH;p.y+=p.vy*DT;const wasOn=p.on;p.g=0;p.sf=0;let land=0;const x0=Math.floor(p.x+.03),x1=Math.floor(p.x+PW-.03);
+  if(p.vy>=0){const r=Math.floor(p.y+PH);if(r>Math.floor(was-.001))for(let x=x0;x<=x1;x++){const c=solid(W,x,r,p,t);if(c&&(!land||x===Math.floor(p.x+PW/2)))land=c}
+    if(land){p.y=r-PH;const o=land>1?W.by[land-2]:null;if(o&&o.k==='bed'&&!(o.r||0)){p.vy=-22.5;p.up=0;p.on=0;on&&on('bed',p,o)}else{if(p.vy>9)on&&on('land',p);p.vy=0;p.g=1;p.m=-1;p.on=land-1;if(o){p.sf=SURF[o.k]||0;if(p.sf===3&&o.f)p.sf=4}}}
+    else{let hit=-1;for(let i=0;i<W.mov.length;i++){const m=W.mov[i];if(Math.abs(m.x-p.x)>6)continue;const a=movAt(m,t),b=movAt(m,t-1);if(p.x+PW>a[0]+.05&&p.x<a[0]+m.w-.05&&p.y+PH>=a[1]-(p.m===i?.1:0)&&was<=b[1]+.14){hit=i;p.y=a[1]-PH;break}}if(hit>=0){if(p.vy>9)on&&on('land',p);p.vy=0;p.g=1;p.on=0}p.m=hit}}
+  else{p.m=-1;const r=Math.floor(p.y);for(let x=x0;x<=x1;x++){const c=solid(W,x,r,p,t);if(c){p.y=r+1;const o=c>1?W.by[c-2]:null;p.vy=o&&o.k==='bed'&&o.r===2?14:0;break}}}
+  if(!p.g)p.on=0;if(p.on&&p.on===wasOn)p.ot++;else p.ot=0;
+  if(p.on>1){const o=W.by[p.on-1];if(o.k==='tiles'&&p.ot>30){p.th=p.on;p.tt=150;if(W.live){W.gone[o.id]=t+190;on&&on('fall',p,o)}}else if(o.k==='trap'&&p.ot>15){out(p,o,W);return}}
+  if(p.y>GH+.6){out(p,null,W);return}if(p.y<-4){p.y=-4;if(p.vy<0)p.vy=0}
+  if(p.cd<=0)for(const g of W.gate){const a=Math.abs(p.x+PW/2-g[0])<.45&&Math.abs(p.y+PH/2-g[1])<.5,b=Math.abs(p.x+PW/2-g[2])<.45&&Math.abs(p.y+PH/2-g[3])<.5;if(a||b){p.x=(a?g[2]:g[0])-PW/2;p.y=(a?g[3]:g[1])-PH/2;p.cd=45;p.m=-1;on&&on('gate',p);break}}
+  for(const b of W.bead)if(!p.co&&Math.abs(p.x+PW/2-b.x)<.75&&Math.abs(p.y+PH/2-b.y)<.85&&!(W.live&&b.by)){p.co=b.o.id+1;if(W.live){b.by=p;on&&on('bead',p)}}
+  for(const q of W.haz)if(!(W.ign&&W.ign.has(q.id))&&hurts(q,p,t)){out(p,q.o,W);return}
+  const G=W.map.goal;if(p.x+PW>G[0]&&p.x<G[0]+2&&p.y+PH>G[1]-2.2&&p.y<G[1]){p.s=2;on&&on('tea',p)}}
+function out(p,o,W){p.s=1;p.kb=o?o.by:-1;p.kk=o?o.k:'fall';if(W.live)for(const b of W.bead)if(b.by===p)b.by=null;W.on&&W.on('out',p,o)}
+function slide(p,dx,t,W,own){if(!dx&&!own)return;p.x+=dx;const y0=Math.floor(p.y+.02),y1=Math.floor(p.y+PH-.02),s=dx>0?1:-1;if(dx){const c=Math.floor(s>0?p.x+PW:p.x);for(let y=y0;y<=y1;y++){const v=solid(W,c,y,p,t);if(v){p.x=s>0?c-PW-.001:c+1.001;const o=v>1?W.by[v-2]:null;if(own){if(o&&o.k==='bed'&&(s>0?o.r===3:o.r===1)){p.vx=-s*17;p.vy=Math.min(p.vy,-6);p.lk=14;W.on&&W.on('bed',p,o)}else p.vx=0;if(!p.g){p.w=s;p.wt=6}}return}}}
+  if(own&&!p.g&&!p.wt){for(const s of[1,-1]){const c=Math.floor(s>0?p.x+PW+.06:p.x-.06);if(c>=0&&c<GW&&solid(W,c,Math.floor(p.y+PH/2),p,t)){p.w=s;p.wt=3}}}}
+
+/* ---------------------------------------------------------------- how a bot finds its way
+   It tries out the real world: from where it stands, six things it could do for a tenth of a second, and on from the most hopeful of those. A generator, so that the page can
+   give it a few milliseconds of each frame. Gives {a: what to do, each for STEP ticks, at: where that leads, ok}. */
+const STEP=6,ACT=[[1,0],[1,1],[0,0],[-1,1],[-1,0],[0,1]];
+function*seek(W0,from,t0,o={}){const W=Object.create(W0);W.on=null;W.live=0;W.ign=o.ign||null;W.by=W0.by;const G=W.map.goal,gx=G[0]+1,gy=G[1]-.6,max=o.max||26000,wild=o.wild||0,seen=new Set(),heap=[],N=[];
+  const push=n=>{let i=heap.length;heap.push(n);while(i){const q=(i-1)>>1;if(heap[q].e<=n.e)break;heap[i]=heap[q];i=q}heap[i]=n},pop=()=>{const r=heap[0],n=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1].e<heap[c].e)c++;if(heap[c].e>=n.e)break;heap[i]=heap[c];i=c}heap[i]=n}return r};
+  const h=p=>{const x=p.x+PW/2-gx,y=p.y+PH/2-gy;return Math.hypot(x,y*.8)/8.2*60*1.55+(p.y>14&&p.vy>0?40:0)};
+  const key=(p,t)=>(((p.x*2.5)|0)+100*((p.y*2.5+12)|0)+10000*(p.vx>3?2:p.vx<-3?0:1)+30000*(p.vy<-7?0:p.vy<0?1:p.vy<7?2:3)+120000*(p.g?1:0)+240000*p.j)+480000*((t/18|0)%40);
+  let best=null,bh=1e9,end=null,k=0;push({p:twin(from),t:t0,u:null,a:-1,e:h(from)});
+  while(heap.length&&k<max){const n=pop();k++;if(k%120===0)yield k;for(let a=0;a<6;a++){const p=twin(n.p);let t=n.t;const[d,j]=ACT[a];for(let i=0;i<STEP&&!p.s;i++)step(p,d,j,++t,W);if(p.s===1)continue;const m={p,t,u:n,a,e:0};if(p.s===2){end=m;break}const q=key(p,t);if(seen.has(q))continue;seen.add(q);const l=h(p);if(p.g&&l<bh){bh=l;best=m}m.e=t-t0+l+(a===2?2:0)+(wild?wild*(((q*2654435761)>>>0)%100)/100:0);push(m)}if(end)break}
+  const g=end||best,a=[],at=[];for(let n=g;n&&n.u;n=n.u){a.push(n.a);at.push(n.p)}return{a:a.reverse(),at:at.reverse(),ok:!!end,k}}
+const finish=g=>{let r;do r=g.next();while(!r.done);return r.value};
+if(typeof module!=='undefined')module.exports={GW,GH,PW,PH,ITEMS,MAPS,build,canPut,cellsOf,seek,finish,body,step,twin,ACT,STEP,turned,hitBy};
