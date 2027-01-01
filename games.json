@@ -22,7 +22,7 @@
 "cover.jpg": "3f2425049ece7aea37a845b7e935a991e33475eace1cce2906f4505888979784",
 "game.js": "3de9e5024f83e850e44fc0c1f2f6f1f10201dbf07f6247cc07c4881efb13e387",
 "gfx.js": "831ea91a35b040298896fd0924f3a061abcd0d1e1e66158d7702e2020a0ee315",
-"index.html": "f0cd2297410f88428adafe4a8d394a8f4411831d75eddcdd288d49d03116d622",
+"index.html": "e4e6ac116379f793dcdd5e222619c5c31edfd22734ad95aa8f02e65bd7f72a05",
 "letter.js": "7863204f3f39a1ce52e5121ecb82b74c63e48b87da1fe8b1ff44e2b1d3498146",
 "moth.js": "7a72a31b43e9cf777cb1be529cc79562fce9a684b87858c1831a9f4e6f04c188",
 "promo/1.jpg": "809d35aebee8d9def1cf4b841c3ba03fcc5ca3c6876253cbb56dd76ce5f08e20",
@@ -35,8 +35,8 @@
 },
 "k": "arcade",
 "n": "Left Burning",
-"sha": "d580dca0d6e5e2b35cb128963aef049beb05191f54aaa5605c070ead6626b3c5",
-"size": 1210134
+"sha": "99e55f454afeba3ba2bf0b94981a06db29b4aa9fae74473eb86304bfb3c5ece3",
+"size": 1210292
 },
 "adres": {
 "a": {
@@ -66,7 +66,7 @@
 "fonts/s800.woff2": "b46526ce085e8875b783d6b7a3c71c6c3797ceadd34092ddd947b45da11b4780",
 "game.js": "0bc0801611247970707c6b3ada57c01a47682b3e2a1aa81e53b0b7307a857c1d",
 "guide.js": "c38fab4813d08570dce01016e3c7ade3e41a373806c28c48c7af8fd9ad6a19c9",
-"index.html": "61ae2f7c9ca0ef9cef398aa889120fee8776a4a04c027280ba9061a5bdb453a5",
+"index.html": "c6cd86a9fd32c6f2d8efee48655ea4d9afc2d6eb40ca791e7904853a44c8a91f",
 "people.js": "004923a809bd16c49bf4789ff65002fc4fb433d4ef33e73568aec1f3920ec306",
 "promo/1.jpg": "8f710cc53e0751cabae1118b310399bbc80fd4e129d06e29d61919aa86c6d7ca",
 "promo/2.jpg": "c5953bc5ec5eced313407f78718a3a4318f5a6accaefc1b461270293fe34ed41",
@@ -77,8 +77,8 @@
 },
 "k": "arcade",
 "n": "An Address",
-"sha": "098abcadd595645a86b2fc9ac089975416d14c26eae4fd9cf7c8878de8c960f7",
-"size": 956787
+"sha": "2513712cb4285b4c3620310aeb706d18401af7f1d9d661b4aac3493f6cf33f7b",
+"size": 956953
 },
 "aksamcani": {
 "a": {
@@ -150,7 +150,7 @@
 "cover.jpg": "5b3fc22f5a83a94714dba1af88b9864064162c75523b2b7cd280983b49ec0c5b",
 "draw.js": "716e136723dd4d7fa27101fd7b1398465a4bb8b9205bb1471211625d983b7e28",
 "guide.js": "be10d0b27598b39fa15cd5ea7cd66a6e9e56b50f84efab457b154fb43ac09903",
-"index.html": "aaca44c4262829280a4b2b047c8fbc769000b89680c3546a2ff553cd32cd2d95",
+"index.html": "c7e6dde04614dfa75a6c0d18fac5e9acdce553539fde4beb3c8be79d33d30dfd",
 "play.js": "6902ef5424c4638d24bc543ab8f590294b3aa330199571b6dc1cd0dad6c5ee16",
 "promo/1.jpg": "7d4296ff4f1cd69694a6938ed03b061903734b69873a2eff19c552787a5f2b56",
 "promo/2.jpg": "570fc21263cd92e50c92d43aae5b728156e96ecde7cb58c71a25d83f8167f13d",
@@ -161,8 +161,8 @@
 },
 "k": "arcade",
 "n": "Interchange",
-"sha": "5a2fc43db1240ca132b8e22de783f0329e778a6c24e067ed35cae58ed1b1e23a",
-"size": 842010
+"sha": "5248bab874f8e4409a3366fc51a83ac37c4c863bb040a4794e5e7d373e8bbf3b",
+"size": 842162
 },
 "avuc": {
 "a": {
@@ -193,7 +193,7 @@
 "gl.js": "7e6151ba2064aafb7ae3adc5ae99a7f7c3d0346c7703cc55a05300cfea336fe8",
 "guide.js": "e2563aedf70924292055ab7098ab74be2683d16ff57f9962478a5c3805bcf88c",
 "icon.js": "3b54cb5d24cbf62c9ba3d81608a9aeea234f8b1de1d030ed0eabff93c6f6a55b",
-"index.html": "eadecbda786b82f90011bd110819090374a44caaf55a6169a73699be1dbc4462",
+"index.html": "7fe11746f0ddb51aa1e0a324ea71d67965d23173b692f3d0cbf48e08367d01c5",
 "life.js": "06abb7ee52a586fe1aa18b4b4432ee01ace8a9bbd57968f5a853a9e97b2eed61",
 "look.css": "fc42aa4cc324a277c5d03afee9f1914c32cb1fa4302814e39fe280992b57f634",
 "main.js": "b45c6d3c32d1e3af781179ec3088ccb25ceeef2e71a7395d92c9fc89e7055a4a",
@@ -215,8 +215,8 @@
 },
 "k": "arcade",
 "n": "Handful of World",
-"sha": "9172b5b4551128f52192294b82061a80641b11b7f77b00ed655d47a8c5d137e0",
-"size": 1236091
+"sha": "16693a30d7408144e3e2f2719fabd4de372959be49ff6c0509ae8a13c63ad228",
+"size": 1236242
 },
 "bardak": {
 "a": {
@@ -247,7 +247,7 @@
 "fonts/besley.woff2": "38058ede013ab239c7563409052fd2ee39e0c1aa2c9ebcee89be4a931dca2d5f",
 "game.js": "ff5ede64aae1d02f80eb5b096a92943227f88f9eea56b59fe33d397d851a31a9",
 "guide.js": "d65ae56a66307a438ab03929b2450fd905f1e2caa38d8917dbba790393452a19",
-"index.html": "6fdbe8e63bdeaef9097939c21c262d130913aa777d2d1fdb1e5ed865adb49936",
+"index.html": "0a2acf81c732a5e65142e4ebfb07d8abe8ab274f20678510ffe272cc59a86b32",
 "promo/1.jpg": "1cef418abf0c85a64c9c7264ec9c744150cd6b1e9eed296b236f5ef44704b095",
 "promo/2.jpg": "1dacf5ca8fbc22bca712b3cb12ccb1907d10fa7eb56e1b64bc91e9ec35276f24",
 "promo/3.jpg": "07fb4d63e98afb354a65420a77da28520fef4f1976f22e16e13325cc606c6cde",
@@ -257,8 +257,8 @@
 },
 "k": "arcade",
 "n": "One More Glass",
-"sha": "a92058426ca3ce875374aa95ce0a1463a2ee658954e8348bc521b3e1e35666b5",
-"size": 1250344
+"sha": "4ce2775170f137adb9fc0c80d66fc0ace0426f742d6b1e952adcc9db43125ff2",
+"size": 1250501
 },
 "batak": {
 "a": {
@@ -277,15 +277,48 @@
 },
 "f": {
 "cover.jpg": "2e83bb880c1e61554a772f8f4818e58d069039b218579acecd73fb4a2206ba35",
-"guide.js": "73776cec2c0deaf1b118ba3e75d3e373fe2cda9cf8962d762a5eafe9761244e0",
+"guide.js": "22031064b3b99c2fdeb89fe7c6bc201afbdd0c5f217b5038708ccbcc15192e27",
 "icons.webp": "50e6a67b996138a691e82d32393ca569c3edaac7ab9e8857433a582990c7d1d8",
-"index.html": "ef3419aa90eab6bb61cd1f18240010d6d3251eb77aee02cdb0d602843888789f",
+"index.html": "92cbc7df7ba297ce49391d22efd5bcdd8624d5aac533313c9e102d470a882a64",
+"lessons.js": "5fad99c5df6abaacd76b10cc17cb7170a5ba6991039ed2ec27ff71cd6d0659e5",
 "logo.svg": "c8dedadced1fc8511db20311a0f56fc93e5d0f467dea1dacaefbb58d7d01c3b5"
 },
 "k": "table",
 "n": "Batak",
-"sha": "5d332473020cbfa713cef2d17607fad3cd010a2e0e9268bffe309999ece831be",
-"size": 248887
+"sha": "ae504ed3a12bc85e5772c755709157077c616a5c93eac351b60e1674a37629ee",
+"size": 273311
+},
+"bilardo": {
+"a": {
+"c": "#14795a",
+"d": [
+"Your seven, then the black one. Nine-ball too.",
+"Önce yedi topun, sonra siyah. 9 Top da var."
+],
+"d2": "#06251c",
+"g": "table",
+"k": "table",
+"t": [
+"Eight-Ball",
+"8 Top Bilardo"
+]
+},
+"f": {
+"balls.js": "4aa394501e8ffc4909f8eef5ba915521e48dab74a6eddefb3c1e1e4f5863127c",
+"cover-tr.jpg": "ea43b9f7ec34a54f335f53603d438f34ba3d534abb6ce83827703ad98381c953",
+"cover.jpg": "cb6c2751519ce0b5e87d8553de2c8ba0865fe5465c53e2d12bcf4b9bf9979e2c",
+"flat.js": "728ecd3b03a1a897409145f399c6fa87b69d685f55599b8abf74c0127d173ef1",
+"guide.js": "a59c0d6790288f764dc7d1e690c3372424958c550dfa9a5e088dc2ba09cbff50",
+"index.html": "8c1d6b1028c84f098603de45f72e30243ae5c6763e876a433efad57c37e32276",
+"logo.svg": "7a7f1eeb81aadec55c771cfd7fde16ad56776bd5cf0715cd7868446660ce651b",
+"logo.tr.svg": "431a7172ae21b27bdef8f208709979bd56e714fb45cfd57c9817c854a3abdf34",
+"player.js": "90be0af2263349fa0b60cbaece06e54a29d5e4304e7137ca6b6a72463d2a2c33",
+"rules.js": "110a3ead0f70fe95b971138da550018fc3b7d8803378e10a44146af65348e8ff"
+},
+"k": "table",
+"n": "Eight-Ball",
+"sha": "1d931f2896ba5d41686d4f58ace44f3333970b4dd359a12e6e1852e30b74b364",
+"size": 344324
 },
 "brinewell": {
 "a": {
@@ -310,7 +343,7 @@
 "field.js": "bf79a239c583abdce9b7479b94c91bf3c96bc4e8bc19f5fe87fee8a25eadf3f5",
 "fonts-OFL.txt": "dc040ee17472e09a67a0895a6a79f116ce48059c233beb8007fe0c776563726a",
 "guide.js": "afeb0c0c6267ce3b609610c38a4a6cb4836c15a43a064c49f22e50d1db362f19",
-"index.html": "4dee4a7e573555cc8fdde29ac8cc9b818c11db0fb3aac60d1435544f6c17fb0c",
+"index.html": "8d3c9ce2404e826a72ae4600c1f228efa2a20b364b86ae9ac984d8d80f62d3b5",
 "look.css": "386c7bd06c62271e903638592ae0456f8f1f79b80867a6a3a6d5bb792e76f180",
 "promo/1.jpg": "709d9644450e54c3faa09ce36890dd6e25104c168e34a8393a4084086d736e98",
 "promo/2.jpg": "2880b49bc7f17727ab027688fa0ce1725b3447abc22c64b12c62fa6cf5393562",
@@ -327,8 +360,8 @@
 },
 "k": "arcade",
 "n": "Brinewell",
-"sha": "a05c790d7a390cff6bd3de3f5a9a53331259bce5e9da9a288f3de918d26bc2af",
-"size": 927546
+"sha": "c0c6cf5898813f8a60ec98ae20d3a92153462d6bce10770b068dd6af3fb47502",
+"size": 927699
 },
 "bughunt": {
 "a": {
@@ -348,12 +381,12 @@
 "f": {
 "cover.jpg": "0c0b20b8699725a117ef20fedc38808ec984ab2c11b7cfe10d7e17def2dc0d72",
 "guide.js": "d778fbc3b78ba4eaaf76436754571004de996f87a441ee3f0b64c97bfc444001",
-"index.html": "41f63ce01fbf0ece0bc61d76b16d6b13fe1fbcd9babbe2ce3125309cfaec0e37"
+"index.html": "8e24c94a3930d49f01df17a7a38bd73238b217de08e015132c45609bf18bb378"
 },
 "k": "arcade",
 "n": "Bug Hunt: Night Shift",
-"sha": "36600768ca453b3a06abc58c484ca3d3d7038f2e5560c7b40c207a8db5167ba5",
-"size": 101488
+"sha": "3b9c403881e842219639fe426334621631393eb2279623e24d08bd756c3ef5ab",
+"size": 101852
 },
 "buyurun": {
 "a": {
@@ -376,7 +409,7 @@
 "cover.jpg": "8d6c0185be53bd0242ce85067dcdadc20dd20294c2f536b1a34f1d855394a9aa",
 "data.js": "6796cd92884b30fbca352cf1e7fe98d378d20ceca123f9cff901ed80c3490ffb",
 "grain.png": "f664ba68b56392b07c4263be4698b70b93cb81a7982d44d22ba1f31bded02d61",
-"index.html": "c3f5067fa8999bf075da5fe6f2ee46c1a8cbe03db01da5f1468f99ed64e215ea",
+"index.html": "75280c8e86729091ae90c42366ef47f340c1c45f91ed4adab28a6a1f47fedc97",
 "land.js": "68c4acd779c320ce96878e51ebf5c0b243db7ef56d812cfc3b04715bc6bb4113",
 "life.js": "d339bee8850e9177834da394c4935ce08ac4ecd503734e31d966d43d675e21f0",
 "main.js": "e1323836c0ea05f33d4b0d51b04613e660996ddea75479dcb172efce30c77540",
@@ -399,8 +432,8 @@
 },
 "k": "arcade",
 "n": "Front Desk",
-"sha": "f3ec23f6f9f2ddfec6609006f1d71ca77675d6c188e237c28bdbf865f6c5a7e0",
-"size": 1611024
+"sha": "234ad1561f32161a02ce55950d4aa149d0e6443527cc25464100767b27f9c42d",
+"size": 1611399
 },
 "cotacero": {
 "a": {
@@ -452,13 +485,13 @@
 "flat.js": "5aea2850be812d3de87cdd51ba128a4ce0f2bb39aff2e67881402e3c577df531",
 "guide.js": "7f50ee1d015080902b0f705534a8540d8188faa5df1f0d84b5cbda06078add26",
 "icons.webp": "d390e466319a335945321950dc1f9653a2fd0d73565271c9964a2a5e9dbc3ad1",
-"index.html": "d2941e8b91feff8ae745f25edd3f8bf70998400611915d303abe0c47dbfc889a",
+"index.html": "e02b027b08803a8d5fe5a228e15eae529a236843efbe5044a7c23af532b427a0",
 "logo.svg": "0e4020294b8809208f19fefd85101c199e762e333a178915c5f7478ce3fa90e1"
 },
 "k": "table",
 "n": "Dama",
-"sha": "882cdb73effdebc358440e754ff66c58375ab871a25ccef178b5e2184743afd6",
-"size": 245285
+"sha": "6efa47c3dee45cdff3001faf5e86d44e5fea6a98f0b31b75fa719d1e511f9993",
+"size": 255133
 },
 "damdan": {
 "a": {
@@ -484,7 +517,7 @@
 "fonts/OFL.txt": "caddda91eee93f1d775e3a2d8c4915bbf040988bac65756d66fcf5510bb40773",
 "fonts/antonio.woff2": "25a439f6e70ac024c22a50c20bbd7f9d81ed2c0c582c9b3a0f22e2df40ee24cd",
 "game.js": "4bfa99be5d9401c65d4d64cdddb3f326e9f69e6537816e7e70270be563f2ab74",
-"index.html": "91061955f7a08263e91c7665f4889099577ee99b7f7740970a5ba503f3f49a5e",
+"index.html": "63397fe0bc987d5a3134186bcd182529f0e46718cf78ad809cd6ac8fe2486bc5",
 "promo/1.jpg": "5ec808a2b3c6bbee30c01c474450db810b7e127710185600eb813f79373af2e2",
 "promo/2.jpg": "e9cf7e34cdbacea6f26b900162cca4b51388efa3bdad8f8d50150d00807ae652",
 "promo/3.jpg": "fce492a8bb136e8fc7491ff984ce19507ac0e6ab1ddbf57b075447ecd4638570",
@@ -494,8 +527,8 @@
 },
 "k": "arcade",
 "n": "Off the Roof",
-"sha": "a854eca0953a44bb74c4384936418cf3ebb519ff78601650874a1db5e69afdb7",
-"size": 1125636
+"sha": "804379c0875ef0b9fcb5c6886a33444e42d5a905f43a85f76aa020409bebeb02",
+"size": 1125787
 },
 "deeplantern": {
 "a": {
@@ -515,13 +548,13 @@
 "f": {
 "cover.jpg": "ca90276ec05fa600c405de286c1e8352605357eb41b805c79f440da4141dd58b",
 "guide.js": "ae22e2990bcc45142fc0f0502bb7ea8ea9f4d8faad67e019d6da600ae4912a5e",
-"index.html": "d313b4eac6fd0087c40d4ac9ec91e2dc4355a1cda7ce005b258cf9d23ea7e749",
+"index.html": "83b55879b972f1afc6a65d48444f620116ed70441b7552ec1813bf3e83cbbe24",
 "seas.js": "ae0436eade125f598a6b7bdf6304ab0dd77ab4002af6e7d302b92cf92f403eb1"
 },
 "k": "arcade",
 "n": "Deep Lantern",
-"sha": "a9539c52a6d43f2e78c1772492fec7a3179c81e3b181a331893321c3d70c1b72",
-"size": 132764
+"sha": "3e785eace51a7e095087b770eee51b745d83316295754186fb218243475f2a6e",
+"size": 133145
 },
 "dikentepe": {
 "a": {
@@ -548,7 +581,7 @@
 "fonts/b-ext.woff2": "8d0b062aef67396588013fa01527aa5d319c036a9a38cfa3c817d195df792271",
 "fonts/b.woff2": "07f3c4e6e26658d6bae2aebcc8466b41e0dc37cc15e05164d9be832132462792",
 "guide.js": "168f7e14e53492a53d370e4a0ad433dba80ac634de2318f31f6125dccf157c49",
-"index.html": "15d6bd98b0067f54bd02607b0ab9620a79e5e50784a0d5d77bd8375713bb77dc",
+"index.html": "22ae76eb4f2e55c4bc7d5ffe7f5463c7192c64a189e8db82617c1808eae8c413",
 "promo/1.jpg": "dea8d262d82878e87715ee3e88236408664b4e1c45e574096cf8d8a0689c94e0",
 "promo/2.jpg": "3b36b369e454d690ddd29aaf66c535d7151a6957320ad35461fdf347d41d412b",
 "promo/3.jpg": "daf8832196d9f73d3388999dc7538f98655821ad6c92cca985952d3f4e14bb8d",
@@ -559,8 +592,8 @@
 },
 "k": "arcade",
 "n": "Quill Hill",
-"sha": "9b004e2ec569d754f43b38d1556888b16ea426cef1e3194564685198e415262f",
-"size": 922796
+"sha": "15db3156bb318aae0d7f59b9b15e83636c439a66ce8b70ab00bd840448a6d73e",
+"size": 922941
 },
 "dizgi": {
 "a": {
@@ -584,7 +617,7 @@
 "cover-tr.jpg": "f43fcb7a057e7a38539cb99130d3be7f5720717b9c917797b105ddfd426cae37",
 "cover.jpg": "d81cd4cf4eb9a561fd258b18a9545ff0023da2216e7eaff1c2d5967c8b7eae6f",
 "game.js": "df82ffbd3d40d6877854152f878f086afad1f0857d8539c9fa88368248d4c392",
-"index.html": "2678b13727c8bfbf9411da5f69ad8ebc7c67a3085f15563569c56653cab68fb4",
+"index.html": "fd24db97d194f2ec3e5ab56bca74bac52be9a111b5cb5c54d3c19c33fbc4c805",
 "levels.js": "f936ab2a17fe2642acd60a84b749ad84419b8f2643ca9bbc84df8caa54de3b19",
 "promo/1.jpg": "7137416e9553519ad53a24057b169b1b0f504ef48bdeda86b98de5b0a2b01fe2",
 "promo/2.jpg": "e1450591cf49bbb3978bc95a169dc4878088fdad5bf0022d1e81ce145062c7eb",
@@ -599,8 +632,8 @@
 },
 "k": "arcade",
 "n": "Misprint",
-"sha": "6a8cf609d9b0a0097e4fce793082dd880a4debb2c3dfdef58d8a474dc797d8e5",
-"size": 584940
+"sha": "005c79451bf18a2bcf153d6941a4f5114fca72c547377b0ab0f18d9d0d817767",
+"size": 585086
 },
 "dosyalar": {
 "a": {
@@ -615,8 +648,7 @@
 "t": [
 "Cold Files",
 "Kapanmamış Dosyalar"
-],
-"wip": 1
+]
 },
 "f": {
 "art.js": "e9475a7b1fa48c675460a127260f343f4b8b42e9860b0ed1d9041ffb850d6833",
@@ -651,7 +683,7 @@
 "fonts/OFL.txt": "18e8e09ec06b3a3d62603fcc1e74ae27556cb3e95facdd4105777bd2edde072f",
 "guide.js": "97eb4c44cb20b78fe4f6e32f84eb696841a7f60a40239f0c9541f140b29eff70",
 "icons.js": "4e84d5b525cd2373712bfbb0e86660012e5a334ccae952dda4d41a7aef68a035",
-"index.html": "4a851cb6b072c22a15d4d372f6698f377984d23f63bfa4dab09c05382830fd8e",
+"index.html": "2863e8c6d1311af3db19394e9e6016dddd1ac53f0c7964b6d6828c3fe904f986",
 "more1.js": "2ec96fb49ec8938a1b40bb8cb3ebeaf1af33c70d2a70a7a37dc863855f8a8f80",
 "more2.js": "0d99921280dcaf35639ad9779108e1162612219dd343d0daf8d336e1f540f9a5",
 "more3.js": "2869c5a1e5a9d1e816c7ca9ff58a0520424fa37780f0931370807637afe24353",
@@ -668,8 +700,8 @@
 },
 "k": "arcade",
 "n": "Cold Files",
-"sha": "84877950cba9b166767eab14f44bd3fdefad2e1b7a0b90f479e8381e8f0c597b",
-"size": 671841
+"sha": "d87005c6ebf31340cda7dbf1559d323ccfd86e5c1654d5073ce0060b7d162a09",
+"size": 671991
 },
 "dusk": {
 "a": {
@@ -689,12 +721,12 @@
 "f": {
 "cover.jpg": "924ebd0597a93fd3e3e9a2fe0cd06bd178361f2782ba9d6c47f07222f9f47f51",
 "guide.js": "aab48f7be2c1128c3a5ece667c1b55c58b69901a29aace6e81d3053ab4e25e1c",
-"index.html": "0181f17c88939896c429742cc0463d1fc504d56fc6ccf3604cfc146caa0bf085"
+"index.html": "8e402ddbc2ee3f78e93848162be6408712f9f2cea62352b3a34e1aee08f9d4de"
 },
 "k": "arcade",
 "n": "Ten Thousand Wings",
-"sha": "06573886d3cacdfef1b14a66a8ff03a94ed7560cd67ea05de32a6deb2066cb5b",
-"size": 71983
+"sha": "971775f9b36e07f1e76f7cf96884b9bbeb1722f450d288695fb41b02e58aabf1",
+"size": 72130
 },
 "dustrally": {
 "a": {
@@ -714,12 +746,12 @@
 "f": {
 "cover.jpg": "648c47741fa93df8bedb3069b7ad5cff8dd2483807920b8b53a3b72019ececbb",
 "guide.js": "82c9b16026f7bcf72d4159b9f252dd8b52f4d5ef788c65810efa62b20f76ce2b",
-"index.html": "0d11c1592790f3e7cf03c60c1ae07741b93b421be3a6968ee45385184dee18aa"
+"index.html": "26ddf1ee67a634a0c7cfa7bbbf14589aa40006fa55af194ccbc9a1c56638cc46"
 },
 "k": "arcade",
 "n": "Dust Rally",
-"sha": "76789d214bbb61e7e40136590a2ebe9db6674953b8c615f29f0331f547d1886c",
-"size": 102540
+"sha": "6c9d7d879a2b7464f65b07166209076773e10f07cc273790348cb03ea34e95e9",
+"size": 102909
 },
 "dustwake": {
 "a": {
@@ -769,12 +801,12 @@
 "f": {
 "cover.jpg": "6688b1d4106e7b1a64c064b0783d39fcc50ea8b59f69f4bb6696c59e04ea44d8",
 "guide.js": "a0b51cc4c891c83001c8dd567b9865f0bc23624a06f78d223004ecf7f132daed",
-"index.html": "8a231c0cb4876261776a18eab436551098908ff2c84d8b4cacd05ff5e56249f4"
+"index.html": "009b04dec91aeb4ce6915f3bc1b8cf66c0ec3bdd8fa16b674bb152082fc84266"
 },
 "k": "arcade",
 "n": "Ember Pass",
-"sha": "382c09eb24b3774071ba8920ad270fd6d74df2a3af3e6d9d4e3530a59c37d0e4",
-"size": 111349
+"sha": "fa0523ef6faa7a3e04135e2516d5109f02227864b43a3453fdce060779edcc47",
+"size": 111725
 },
 "erlik": {
 "a": {
@@ -854,14 +886,14 @@
 "flat.js": "3276fae192cb2f56b128918b7dd3b2abc6f5b5b243c9a3875e045e7e246f5cff",
 "guide.js": "75f9bced24d2ee36ee7c626c4d1779b67995c04c20582a9b109633f6cb6588ab",
 "icons.webp": "bd1a422d983962b51ef5c7bb6bf87d81e976aac54bc60e78f587f0e124eddd24",
-"index.html": "f7081e6d3de74cff3152e5c6447a1364487ec5712124735380c62fd7fd5b6c41",
+"index.html": "7702e48069433c4e71803a450edabcabb205136ecc7f58b9fb943cff3acba84f",
 "logo.svg": "607dc82017845fc487f53f2ce7ad47c668c6d8ca1173ba41f07cf9465e7cd5b3",
 "logo.tr.svg": "34aa8a2c6fd3eb8420ab5f0ba174b9e7a0a93e67c52aa797cce8d66ee93f855f"
 },
 "k": "table",
 "n": "Son Fişek",
-"sha": "57172c57c3e5fc6ffc71d02914c84dee9c944072d60afa8e008a6ba47745064c",
-"size": 253655
+"sha": "755aebab57d7c52463a3bb3e16486a0dc6aea62845f6853fe6d6115227089738",
+"size": 263536
 },
 "gecegunduz": {
 "a": {
@@ -886,7 +918,7 @@
 "cover.jpg": "e12b9f1a89c7e0bac6cd326332994fb7fed0c60abdc42e3d332b15bf10a2c287",
 "data.js": "ef8f6447a0524d521c8e2d3d9d63980efb4afdafea9b0a87f1b378af475a8c73",
 "guide.js": "e6135e7e553414a8f1ee9f86c0e2627f8c313ede72d674a35da67789f389f38d",
-"index.html": "1cac754b87f1eca13c01a793286c6abd9b381fcb26aed85923adc1c85e3221c7",
+"index.html": "01f5435f61203ff199ca7b49ef43d4fb0a9ba9b5763f1813f6f5724ef0cdb92d",
 "jost-500-ext.woff2": "ded1fec1a520ee1739e376cd7eab1feb1da5d8d829d9165dac079a52269b4ea1",
 "jost-500.woff2": "6f2563b5f42585660f8477e15d59fb03b2e58908dc312179f8e630d8a199fca4",
 "jost-800-ext.woff2": "bfde3244b31a9e603bbca51727e83d25e979a585ce78b875dd1566a46b6c1e81",
@@ -904,8 +936,8 @@
 },
 "k": "arcade",
 "n": "All Hours",
-"sha": "f743db1cf0cd197971c606fe173f5bafcf94bff178bd801aa14343a537507c2d",
-"size": 1076468
+"sha": "68c29883f90536da291366afbcaa1c397dd9f8f38810d71eafa5e9ec1a311b05",
+"size": 1076622
 },
 "gecit": {
 "a": {
@@ -963,12 +995,12 @@
 "f": {
 "cover.jpg": "0ac854e392b92fd58ef485d964450b506dc4435d46574754b440ae202a15ae87",
 "guide.js": "a44efd226d6013f9300ec0f06cd0af777eb7d2e61c1b82f442f11c4216b7eafc",
-"index.html": "7fa7b160f31e0886e82c4955d807cf2c6eaef9450515d35eddb6d006ba4c65eb"
+"index.html": "05a984eb5eb6e64aeec8c6af069c604797a0a2cfaa54a7e74c4713c58e509814"
 },
 "k": "arcade",
 "n": "Gridkeeper",
-"sha": "4784f5c4357444ac48d74b286f1d45d575b589a5b423bc6d71c722aacef33efa",
-"size": 72508
+"sha": "b30e6a0355e8bf6aaf06f17cc2af8b4ed531b4a802f0ab6280bdafff84a7d2dd",
+"size": 72646
 },
 "hane": {
 "a": {
@@ -995,7 +1027,7 @@
 "gl.js": "366b47d89e9c84ef386e6a4e9d1b5cb49f78096da61b508755fc9c084b5565f0",
 "guide.js": "eeeb95c30b938cc9cd42c846a57df19191ad87afdadcce1b9d7fe565eaf43702",
 "house.js": "bb29433e347be19b678c6be98553c6ece9afbd070d1213c86ce14f37f7ff32f5",
-"index.html": "632692550d52008a6b2dab6b35227579bddf2e54930a0c4410929a94af1af7ae",
+"index.html": "ca77e8252e68c1610b88d0eecb007863e934264b98ffb95fd193c6c80dc2b77f",
 "life.js": "8d7b90024b4f94a82a4570eb0abef43a3ff1ad2011021ac454539ce9688d8368",
 "main.js": "61fe1d27afb8c26a342356a09d2a04df7379358f056cc520ba42fdd113fd1ed1",
 "mesh.js": "7732314efaf404ad6a6ee5d3d3f14c04f6f05afb420ec6660a56bdf1c12d1913",
@@ -1015,8 +1047,8 @@
 },
 "k": "arcade",
 "n": "Hane: Under One Roof",
-"sha": "09cb93f3bf87a73d6b55f37c62241c6fafca22d4d0744138e9cd3bbe5a97790f",
-"size": 1210275
+"sha": "ee0d5ccaa3a8e9dd0f90f3e1c469fd6fcc9eb4c5ffb0e38846a41e5dd6c08941",
+"size": 1210421
 },
 "hatta": {
 "a": {
@@ -1051,7 +1083,7 @@
 "game.js": "36147c49c3643bd3c5b9daeb292400a4023368139d4a92cb9a5d04ecb4c737cd",
 "guide.js": "08cc82ae9f38b6a1a984e7a0173dbc42fd24738c8cf15ab83faa19df697b37d7",
 "helsinki.js": "cc6d0b9177909548afbde2b0c8c92f26ab1f89a9136643f0c53a0769402ed77c",
-"index.html": "53a813b725ae67c1ba0ce5f46c36942e3d163c9d0d63d1f6a5396e0b8575c332",
+"index.html": "51ee664b615c781611881730d6d8290a19d7022f559edfc1569076f1c7825920",
 "map.js": "bd04054a74fdbd65a78201ed6ef140bb6bc7a3946176642b6b6c634c0de57efd",
 "promo/1.jpg": "efcd7e91d19bdf98c51c0fa9b034363a7751753de3d7366f35d660324abecb67",
 "promo/2.jpg": "947b2e6430ae1921209d86aed6ae622e3f6a3322adc0071ebf3ad696c18e72f5",
@@ -1061,8 +1093,8 @@
 },
 "k": "arcade",
 "n": "Stay on the Line",
-"sha": "279fc15a3f6316f49a7cd3ad9892deacbb0ff615810e690e81a67316bccd1c90",
-"size": 1230406
+"sha": "f8b6e3b7e61b88d3fa4561d1dfa4ae854d31689902bf02682a866455d9eeec1f",
+"size": 1230559
 },
 "heybe": {
 "a": {
@@ -1088,7 +1120,7 @@
 "data.js": "cc7da8450f6cba3c4d405d346e44b4d5a46755429bc1702b50f0ce0f34fbdeeb",
 "game.js": "71380c81ea118e01e59e6942b37fc099d8586785eb559dda494f90c96960a863",
 "guide.js": "e7b908d63b9579054df279c49a74a9bcd265612e7e6f353f47fc1e5841ef2316",
-"index.html": "bcb8d8011a0c64a12cd04bf5d7ecf66b6f97d96fd367528fade50ac876bc4620",
+"index.html": "e123b6ee070e646b944471c061e459fd9495461e7cf88e84a931fde30489cb34",
 "promo/1.jpg": "5b6b28776648f620b107e7c3eafe99e2f2a5343a31305d8fbe481b2ed025c6a7",
 "promo/2.jpg": "2b752563b19f0105c5746792312cbc25aa1d31da7375402fe7d733b055e849fd",
 "promo/3.jpg": "063fb75499694adbd21c70002ab513c90d6f79d40c30dbba87400bf3a1089c32",
@@ -1099,8 +1131,8 @@
 },
 "k": "arcade",
 "n": "Saddlebag",
-"sha": "0cf5df77b6ced469f5f97b92469c1c4e0ea019502ac179f32b98f804c721b14f",
-"size": 854853
+"sha": "d63194933c60d9c1f01adbaeac213ce75627527cb40f93c18869cc56aae9dc8e",
+"size": 855006
 },
 "hileli": {
 "a": {
@@ -1158,14 +1190,14 @@
 "flat.js": "ea16e30be351c7ce69a008ef66d0319e9f36107dabdffa1c0bcd35f0d9bf6487",
 "guide.js": "2c204dbb0ce07f7702a324bd5b2ad7311f447ed4d19bf7542d344a468ca0c69c",
 "icons.webp": "0c6e7df5992943f219da3f9e0c8fcd23cf3e1af289034254e2bc22ee3c06b3bb",
-"index.html": "08be732217646225362af4cfd48ae39790e26efee15bbe8500137a62e4061242",
+"index.html": "1fa22c87e713596dbfa34f3cebf01406343954fc3d88bbef2f6c25e230a56e21",
 "logo.svg": "6745f24593de16ed9138b677915b2231535716500b616e7aa45a0ecbada9e2db",
 "logo.tr.svg": "a34b58539618a692f9eaa90b7b583e8ccf3abdb2e2c2a2810bfdfeb8a2241f44"
 },
 "k": "table",
 "n": "Air Hockey",
-"sha": "00daa4529ceb461b1a3421e7ed35c6b742aeab40bb1ad27ab96372ef5718da99",
-"size": 245121
+"sha": "fb636d8a61da3fd9e836ff18c25cd3ffd3f8cde29b9108e9d559835083cf1178",
+"size": 254921
 },
 "hollowkeep": {
 "a": {
@@ -1186,12 +1218,12 @@
 "cover.jpg": "d56ef3af485f2c330602d40c486e54a167d4ffa07bf99ef5ec7018a25d115bce",
 "deep.js": "ce7206d198fb4f3bda956b0ebd675f02f8a21f018c6b66163b52743b7c6ae631",
 "guide.js": "027e55859fd39b1d19e3c5deee514927fea5ab9e12a608507ae2e7690f21bd00",
-"index.html": "dc537363f8424cfd09b415ee9ea0149c088b8f441744cda1ad0b4910bee06b28"
+"index.html": "e06d825cbd72bcbc631d8927eb2fbf6489678d98f4941147d1e4fb5abc5d6fc9"
 },
 "k": "arcade",
 "n": "Hollow Keep",
-"sha": "3c2049c94db239e9d49327fef7055a79d71e21a8b29348dcde4159dfccb79b11",
-"size": 134826
+"sha": "b08e091350f23f259a4e6c2d2ebddabe6770ae8c266837c5d0fc877da43dde24",
+"size": 135199
 },
 "hookline": {
 "a": {
@@ -1211,12 +1243,12 @@
 "f": {
 "cover.jpg": "0184e3586f4130a41a550b14463d45884cd3689894889d2b0c4ddaa8fb70ecd3",
 "guide.js": "18b05b7e56819307e828de28c157bfae546f5bf5cb2744cc65c42177710e5532",
-"index.html": "743e3557a20c4618cb0c297b010b06378f0ff8b124c193ed2659617f3eeb9f8a"
+"index.html": "999dd8225449bcc4788a80ebb16277b18d85dcf1b412c67917992ff5ebc6da4f"
 },
 "k": "arcade",
 "n": "Hookline",
-"sha": "892eb97e21c041560f5d57e79e521655b51658020bcfbb2ada6ec0e8924df6cd",
-"size": 67225
+"sha": "eb03c1f62ced9b2726b1dae532fc0c9c01e0a38829339f5f15c9b3e76eb5a705",
+"size": 67372
 },
 "iksir": {
 "a": {
@@ -1241,22 +1273,22 @@
 "data.js": "b4a524e8614316706ae374ea836e68e9731ea40fc12207880a9aaa833f6098c8",
 "game.js": "978d0d995a73da0bb58cf718dacb24ca894e42b8e2348b462f5f474b1b8d9618",
 "guide.js": "d1798919083acb31db8b42f154812e230b827caf14420c67f7794171972f44e6",
-"index.html": "9c76f2b4cc490ad1702cf4ad8bd97a63cb29be88a9bf4bc17595cf56cb5e0975",
+"index.html": "52452a946c98879eea98fc664d1549109913612f7474e02db9be8e90d6868f8a",
 "lines.js": "e6331539913d64ae978159d7320bcf525a22d31427297a11b3893f72b15d48d1",
 "nature.js": "f94098b28f61a1a9d2e6b83ad1003ebae96e2ffa79f85274fddc8436669430e9",
 "people.js": "f970c0c9873daaa75f360d4cca5ccdc9c2cec487125a00feb8706a49d0200266",
 "people3.js": "f961871c9baeebaffde41e99d3e8fd2c1dc17497164bb093cdc18b7cebe9971d",
-"pot3.html": "392230f7940dd011a29abf332a3c1b91fee3b08fd34452ddbb9dcf2de264ecf3",
+"pot3.html": "160a3d4ec24934335ac14c665b47a7ff2a38e31f9f06b29afefd7d45d952c737",
 "rooms.js": "63de7cfc6dbb2044c5e511edf452966a2105729271e4d42667afb4df2863f431",
 "rooms2.js": "bb082590a2b6c6ef279915e5e1cf0b4acda5e1a601fb9f0b85737997fe305b96",
 "scenes.js": "6cf240202a622ed4a819db8e7fce7ec9756acb946ff8a0c9038c4efb4d4fb490",
-"shop3.html": "40bcbc0e41d6147db90e2d812c94b5e6dc0f2766219858fa02c46cf5dcb82137",
+"shop3.html": "568e20a40b1b14a06ca1d4291353cffd781a5923bd88cb1bf8f6d3a705d5ba94",
 "three.js": "8390dc1873ab89db528188ebfe2228fe8188bb14b11f74dba6ffc1ce8c11d028"
 },
 "k": "table",
 "n": "Potion House",
-"sha": "c957b12868054a93665757c2285e70c58ad35c621b3fea09c17e35e9666d8589",
-"size": 321239
+"sha": "33af1bd629a240c7624675ddb6f3e99ed11bd67a4e52a1130814b702644683d1",
+"size": 321821
 },
 "ilmek": {
 "a": {
@@ -1283,7 +1315,7 @@
 "font-license.txt": "ad09b05dc8bc678c9daf7c4c5f7ef1f55e5726127f4330b2e98e40b9dffcb860",
 "font.woff2": "97f7c1cb681ced2eabc82dce855b0532c1e17dd29fc33c8137b8db93906955de",
 "game.js": "6486698ec2d656287e19a0ae6a94397ab1e968eeaaede7ba44805aedc0926d1a",
-"index.html": "b88d3b4da647bf868fbfec0d69d69d0df3a2371c31dd5ac0174f62384965021f",
+"index.html": "15b9880b9dc8114c135712b2b58d46e889addded28f4dae4985e8a77b7becdc2",
 "kit.js": "e772f66273c147c9630fc45d728223597d3e2c522e29de7fcea9bc4ee840b8a2",
 "promo/1.jpg": "4ce134f2f85cfa7fc92e0a94f14ab159b654b3891c9f683fd8226f7140e6387f",
 "promo/2.jpg": "16bcee49d6f229628efd5050ee0bee23d352c20c1ea48b13231ab8213ee49249",
@@ -1293,8 +1325,8 @@
 },
 "k": "arcade",
 "n": "Stitch by Stitch",
-"sha": "5fcd97fa656e7d5f96c453305dfe6294f219e05761ea6d2ba9726bfce3c33a6b",
-"size": 950193
+"sha": "18ccc9cf1bdf85e5d83bc1d5c92dc67893943917cf7f8ea0b7155fb72f4ec70b",
+"size": 950339
 },
 "incehava": {
 "a": {
@@ -1416,7 +1448,7 @@
 "cover.jpg": "efaaba519ceb2669f389b8d5e2045c09817822cd3cef1f9d703746142632cd29",
 "game.js": "81c9a267e6973e151f4c8f52edd863513e31d392a85e80a93aada9c768f284c0",
 "guide.js": "e1e6fa4d70b7d62a331b50c630eee19eb1a6655bae38e79ff1dff3d9193be04d",
-"index.html": "3bfac964e91f56570b64d85cb60357af34ba04b8e1123d91cd785837a3c1d168",
+"index.html": "a05ac37b60dcdc5b39fe232dc8b636efe1c0e9f5c0f5f3782444b5ddec49c1c9",
 "promo/1.jpg": "de0b976f9cbbde3c675c7cd2c38c0bca251f0ea3bfd08662b1f0536c0c28ea1a",
 "promo/2.jpg": "469bee4ef3c6ff9fd080fc48b4fe521a37aeeaaddb84ccaa93006c658d01d6ff",
 "promo/3.jpg": "ce1cec372501f2b735daec264102e3ace023e64cf00d14c859f76ee619c6ccab",
@@ -1426,8 +1458,8 @@
 },
 "k": "arcade",
 "n": "Shellwreck",
-"sha": "17fe81fb5e13bc5181ee0861ecaeed88a5f944d7ab85e5ce7ec2a6f15cab38a2",
-"size": 921102
+"sha": "c28b6638b1832fc7f127483e0fc274e3cfcd624d3759f8e1978aa1f6ec9fc1df",
+"size": 921253
 },
 "kandil": {
 "a": {
@@ -1448,13 +1480,13 @@
 "cover.jpg": "8565e55e504c9ccaf565ea6504c4ee08f1577671c9b335000f74c3087d41a083",
 "guide.js": "43052f92cf64ee7617a7311331b4bc2574a429e37a7084983b1c810ce79e95c7",
 "icons.webp": "fd72eb654d1c84ba25023a00f90318af64548cef2751c5453d36c0d50bf3078b",
-"index.html": "0f1783c48b3880d46d0f23aa47df3dfbd959064bcc8f23ead82f5dac62c71f76",
+"index.html": "18b89ff93a5a6e0f23065683d4bcd969ec0085e4322a84af5b55add403363b5b",
 "logo.svg": "032b9348fcee5d5c1c627afb230f87ae6d7c33207ab5f2cabde3530807684cfd"
 },
 "k": "table",
 "n": "Kandil",
-"sha": "616a0bec2f099e17a2ade7c9919c8ec6f3bd28fcf2b009b97c8db716bebc94b9",
-"size": 242802
+"sha": "c767661672c63914dea8f382ad7cbdc8ef02e51895b227debc0c88f6a184191d",
+"size": 252381
 },
 "karakoc": {
 "a": {
@@ -1547,15 +1579,15 @@
 "cover.jpg": "02e548027749fdce80830a62dc5d7ebe8c262fa1606897473a6f79f17ac6807b",
 "draw.js": "12959f5155109cf32ebcae711da7b8ff4881fa8ad5ac14d27d0d1cb2bd0064b0",
 "game.js": "3f563a0a303b3837599273f45bf25d846bef366444d1440d00a6d92e5089fb1b",
-"index.html": "4cbcc7b7273413d679ad601a37b14f8ff731b1cbe0c3ff9d897cd4b702cbb9fa",
+"index.html": "2fd277490d56d65e950af938ce009db55da820a1ec570f6cc7fe1cbf08a16792",
 "pics.js": "7194550846b93259aa0b72d0ffa4e7a4cfd52dec90c2fff146c79d7d4fea3da2",
 "rules.js": "99724f9a5e7b5a40503d330e3a9b45a6d2e5660e37b747385a3458ec19c30d53",
 "teach.js": "92a5768bb43fe4a7e0714fc78dc4d2ff45fa4e23e1b2700e38bdc61256c0b220"
 },
 "k": "table",
 "n": "Katmer",
-"sha": "ffde6440643c83e0f491ca8a32103781ddda92b3da9077f9289dcfbd0b36c66c",
-"size": 154531
+"sha": "23589bc6156e06527efeca6279e431a31e639cbef8f8129886922c1104c139d1",
+"size": 154705
 },
 "kibrit": {
 "a": {
@@ -1583,7 +1615,7 @@
 "font-license.txt": "2c36730a2aea607364902dc62ccd3c0eec5a7ffb26d5b0b5e6177eba3913fb8a",
 "game.js": "73a1970182b1396b52ab73bb21f9ad7cb286e24e19b5f9f7b4c69705026e663c",
 "head.woff2": "6e4a9d80677381b869bf19edfa8e7f75855dd5d876e3ecba21551e12851dbdbb",
-"index.html": "3f3d9a4091cf277c8a6dd4421afed979664b102fa0238723f50d8222c2ba8f26",
+"index.html": "99e508fbe34c93d7fce5b9b22a9c33bd319447eaa691a18fcec4b984646e3cc7",
 "kit.js": "e772f66273c147c9630fc45d728223597d3e2c522e29de7fcea9bc4ee840b8a2",
 "promo/1.jpg": "45b3327f11a65476d49a19d25c5f03c24c9e0f86440755519da8ab52e411f7cd",
 "promo/2.jpg": "21ff52f3cf9312a35fb42d983dc2496cf6aee229433acfd57aa45d5dac135eae",
@@ -1594,8 +1626,8 @@
 },
 "k": "arcade",
 "n": "Matchlight",
-"sha": "e8160e1ae0828e08ccf2ea3aaa56f9ebde50e128d0ae858e0761d45014195c79",
-"size": 853850
+"sha": "5bcc8d8f9cc13bee85fc7207a96a0ab169b65a0376f333edc5a5292053e3397a",
+"size": 853991
 },
 "kilim": {
 "a": {
@@ -1624,7 +1656,7 @@
 "font.txt": "5a4910d4b9943600d949d2ca2ca6ba3e5a43b2872ea0a9233fb66a62d7b651b4",
 "game.js": "751e7c918eed1c274dac7de849a8c9e3975b0af9962b2c67485a760910f3bb7b",
 "guide.js": "5d0f14b6901cabdd9832be55316430f835894b4902ad36406afd71742385980b",
-"index.html": "c2ff34fa9f99c46044208e4e77e14e32c8b9082abc4746b24947b1185e19ac14",
+"index.html": "5375cff699c985174e4dee317e3f831ba4b336a04025b7a4897392887967c070",
 "promo/1.jpg": "d4b3ea3f8414c86e6ba44abf63f30444c1cc8a67a7965d12e256a205980b4b92",
 "promo/2.jpg": "18aec8c21be9e501993c7734571f0d07e33f92bd71479f578499b522556d148f",
 "promo/3.jpg": "31ebea42ed94b32f06d876e030ff25296e6e6c0e3c09d46f4f9131f094dd9124",
@@ -1633,8 +1665,8 @@
 },
 "k": "arcade",
 "n": "Woven Road",
-"sha": "716c3a8032075bfafe0855bf6a93f5ce71f523e26fb3770c6ac2ac0adfe229b6",
-"size": 1259670
+"sha": "b3402111167fa7f85e77087f84391a87a82d458d2eafb6fc9ac213993deec81d",
+"size": 1259826
 },
 "kirinti": {
 "a": {
@@ -1713,7 +1745,7 @@
 "fonts/st-latin-ext.woff2": "c109d6745f0d11fb520c82f76a7f5e8e2858f245ca01c909a22fe69fa7ab9530",
 "fonts/st-latin.woff2": "2eef34385342c3c047c25e37a2b3d73c8c139571740671b0ae28503b69e32d5a",
 "gl.js": "e14be2f5e7e374df8a864cb02d010edb283e2e055f6e1e0e598d1b22d15e8f16",
-"index.html": "dbcc2882fb0571154e23d8f4ca15de5a2b0acedebe04e9aaf977b6e15646c08f",
+"index.html": "0b2c625a6c1e7320cb51ed950d58efb95b51670b2030110fbb6bbb37f0b3133e",
 "kinds1.js": "2d9bc75f86085d0be4ff8ddd9b0b93ad86c812a8d4b3e52977fd121ef4ada8b6",
 "land.js": "671745c79a2e61a11c918eed3529608f6f372026c1cd18910d7d95b54e831b0f",
 "main.js": "a5c30af5839e7954be2ff6245cbe5aa90e9a2eb9555e9a3527102438e942e480",
@@ -1733,8 +1765,8 @@
 },
 "k": "arcade",
 "n": "Forty Nights",
-"sha": "0801c60156b361b07cc0fc2e16d29f437b6854f62c42a38eadef44a19d8fca9b",
-"size": 868669
+"sha": "deb0fef1623f59593859f8adbfba417adef4da502a2d44c906c2f5fea9b7e00f",
+"size": 868814
 },
 "kirkyama": {
 "a": {
@@ -1773,7 +1805,7 @@
 "cover.jpg": "0b233bff8c8b7fdef7f332e28c77e6a8f3e6fb285446a14c2e0259f5511d8f39",
 "cover.tr.jpg": "137d421ec11e3e3fa9bd0700500a20c2ddeb35c2508b98e3c19a71bf7a2949d4",
 "flat.js": "bf3d9237d00813616d58035fd341c716958080c047ad2e148068a77e94d718e2",
-"index.html": "097dc1b0d9f3e664861fd554244cf95036f08f7f2e64689ca55d7d0252406640",
+"index.html": "6c574a1fef6e35988bce8117dcc6e76fc399288a6a80b4a94821401c6ac27c97",
 "main.js": "07b8d967ef94d666a701f672c2eb966b4746e9c36a570bc6540ad6e02aff44b2",
 "promo/1.jpg": "f35c1d8f97a08fd83c9f7284a8844d4a3f5dabadb84a7c5dd3c522196e497db2",
 "promo/2.jpg": "3ec8e074d55877e0813d5d08f425704addaea339049e06c91d4f17a670e883f1",
@@ -1787,8 +1819,8 @@
 },
 "k": "arcade",
 "n": "Patchwork War",
-"sha": "32a5d4db222b4de06480117c203e87e7fbcda93598e7a70031c3ad62822c1b90",
-"size": 1377165
+"sha": "0294d2cbed3ac8c943962ef10764624d3eb8bea657d4949f77ea255167d97e20",
+"size": 1377561
 },
 "koliler": {
 "a": {
@@ -1859,7 +1891,7 @@
 "font.woff2": "ffc4336f76402a0b0dc6247f6f8401031b4d99ad7998430e1874f91ae3cd974e",
 "gl.js": "53ab0ce079eae7b835d4fba998b3af57abe4f89cecfee763b32b7d4b6cf1b9c6",
 "guide.js": "a94724e7a1e6eae1d6c1913b92c18b2ad0fa6a787dc0f5946bf7dc7722cd2613",
-"index.html": "8c686b72e49a1bdb7db57feffbbbff67cd81999900ba0c896df3476715b0c9fe",
+"index.html": "b8e83919a487a6e4e2761b297eea5ca5aec1c8d1a759771ca8e16d9529f14c1e",
 "input.js": "a815d4efe84c66c2110f4ed6c1a67784cfa65e7900f7d47b1b81926ab048bd89",
 "main.js": "3fe24795614344969fb067a16978c6113e604cabc865558afb142c4b9baac964",
 "mine.js": "5ee8533f13b49c49d4c886c822b0cbe95b08ed0094f5012a1f1178dbb2012cb4",
@@ -1878,8 +1910,8 @@
 },
 "k": "arcade",
 "n": "Coal &amp; Bone",
-"sha": "d94e3a4fb99f0b56c826cef93a475679a604eceefdcd99fcdfa39e2b25c79e9a",
-"size": 1237269
+"sha": "60e07ab97d8502fcf5341c4b63da7b158237ffc7dfec468e885e3f19e09faa52",
+"size": 1237417
 },
 "kovanalti": {
 "a": {
@@ -1964,7 +1996,7 @@
 "g3k.js": "b15f2f1b3c1f7578fafb9bd8c57547ad1c198c551167cb06e14a2c4691e60af9",
 "game.js": "54f7946d508752a05301ad8356a0c03b7cf2f26527e004ecfab36651d397e58d",
 "guide.js": "a65dfe46388a9b93b891ee23b2d5b4d0ae76d22bb246bde65f45831f6a2f27e7",
-"index.html": "7dd8fb2aaa12fb28e0dda0088b70c3fb4106bbf32d6e144baf8fd546ee778f85",
+"index.html": "df9f1618d7000581d5d7ecaa624f7b82b630744c5b17508e528e3ddf07b69209",
 "land.js": "abd8b6a02411f1469852232cf670950d0702268d844750c0d1594190be473593",
 "minis.js": "fdddc78959c5d3cb3f4c7abe7cde1ddf345d939cf3d89baa557d51154709cf6e",
 "modes.js": "b82ca339a879dc23e83e967d8d5a6ebe2e9c18875539fd6a1f0830e2b9277023",
@@ -1979,8 +2011,8 @@
 },
 "k": "arcade",
 "n": "Ember Crown",
-"sha": "c7bcaf729bb106b1517bf197361ec1d4070b6262bc9aed34fb76b9ecd4134356",
-"size": 465027
+"sha": "af70d6fb3cc4403ae3b95f61b860c0ea529bd54523d050b57a433230f6664be2",
+"size": 465192
 },
 "kurbaga": {
 "a": {
@@ -2001,14 +2033,14 @@
 "cover.jpg": "7a1551497cc32261704ec8b90f3e3436c0effa62f6e6dae012e26b89ca883b24",
 "guide.js": "a964171ed8507170c4599a28b13c2213c8460ba94f4c2e3050e69bd81302263f",
 "icons.webp": "197d37c2ef9c7d64eccc8cc6c5b6cf88228e372e2dce9ebd0d4422787932760f",
-"index.html": "8f5732f6cb437df0fbb5c35157cd1b5baa2d74d5d802b1fac184140090c77d9d",
+"index.html": "819fac5de7bca177d32907bdd361fcd41ab7939bac147feda97cd56f3b7ba0db",
 "logo.svg": "015d0e79515d5489388d92fe10f74cae3de42fbc6e03ba7bb96111146bb365e5",
 "logo.tr.svg": "104a08ac68636eec1808230d942a48d959d6745f9c9eb4666b4a8ae2cfb9eaf2"
 },
 "k": "table",
 "n": "Willow Frogs",
-"sha": "ef27829d969f99cfdc487f0aa0632d97a9b9d1c3a55064ecef8522b81e143061",
-"size": 257201
+"sha": "71e35100ca9b8f681c38a487a06abc9a18c31b1ed67d3bf86d5bb11df73b96d2",
+"size": 267027
 },
 "kutualay": {
 "a": {
@@ -2032,7 +2064,7 @@
 "cover.jpg": "3338bbcb2b21517a41c1f7a519ca684bd2dc84fe989ac1646e0673839d2c88a8",
 "flat.js": "e5b383be4f3532c4bb8adb3fe66880457ec4f5753bfa3d11930b17dc0f9aa2e3",
 "guide.js": "9f0b41eed05236f2f109dac235c65b20c50e196e54a1c228b8f584d33ccf59ee",
-"index.html": "74e86f3aa07f35728bd0e77ee9674b3ce7b651944242b8c3a24f8c7820be5258",
+"index.html": "32e64cb28e5dc59f9319a98c7053b11c6dce52a3c8fdf89c2d1438c70f38ecf8",
 "promo/1.jpg": "11e6ef3ef336776df5b3ad6fee2fe092cc5745cdd05837486d73e8a39051a37b",
 "promo/2.jpg": "1a6ce10791de8212f6563b454b5e4929b71d67797e8c5be169ebb348a81665e8",
 "promo/3.jpg": "018d9a13883b0529f4a13ab23e4893f156f237cf64b6c153572d72aed2449123",
@@ -2043,8 +2075,8 @@
 },
 "k": "arcade",
 "n": "Shoebox Brigade",
-"sha": "9cc41fdc6ef999b87156ec8c98b0dc318c99370e105cbf9cd1dec9d79283f7a0",
-"size": 935094
+"sha": "d1aef798faf2d70469179c10d1497ff56f361bfad2fc07607064901feb1e568d",
+"size": 935477
 },
 "langirt": {
 "a": {
@@ -2066,14 +2098,14 @@
 "flat.js": "a3d3b5c4543bb3c45ba2c2b4b4daf2dfb4a31bc51a53a06dd0f6d179f8a35753",
 "guide.js": "f62d3fa4bbb10c19c6bb120e8d2b49758af0ed9023ccb41aa18770496abed5eb",
 "icons.webp": "fe5446f7e92c4d1720ffc8016afea6949dd47af3c12ebcb5e2fa0dde9359c352",
-"index.html": "459c5f424a10be05a8fae1123f30a04591c788b02a49f9448400409d671a17c4",
+"index.html": "da6a6614c44bde6d1d4b653177ac647af7d7dc4cbc47e71557105fe85533faae",
 "logo.svg": "66fd279600ec54fc18cd09bcd7de56c90d7593d32916367ee481b16320ee6c2b",
 "logo.tr.svg": "d60f3218319c762d82244ff58c6c6ccd0eacf2a5fc3d6055dd3e54715d8aa6c0"
 },
 "k": "table",
 "n": "Table Football",
-"sha": "2d417804e9816f68e51f912cc87109fd3d3d7469c9cdf139379b847bf139f60a",
-"size": 256311
+"sha": "37dfd21da99dec7d28bc22f4de07be04aa06fa01c1c540809b78621bea9e2a06",
+"size": 266129
 },
 "lastspoon": {
 "a": {
@@ -2095,14 +2127,14 @@
 "flat.js": "f3526b421fe385cc20f33d8f6ed8feb9e4f9cbbfc85d952c140fab5eb28de890",
 "guide.js": "f8d67f5dc529dad797ab25aaa6efdf4e3dee975c073e123940567d83a91dbe63",
 "icons.webp": "ac9e5f4062ce2e8ec6928c3ad93258346dabf8efdd7c41401d8aef9cf2e599eb",
-"index.html": "46913f862d4c74af25b3279b09d585588ec413fb22cb6c3f6042a1efd16c5c0e",
+"index.html": "8d1d19fcb436c26fead6aa1cc0d8c43f2ce09659662dcc7c14e91dadf58d8973",
 "logo.svg": "a2b8a04252bba9d8b4ca2cdaa95b108e2efc6798e047ee5986d13718628723be",
 "logo.tr.svg": "d831422a9b937adee812e99f901829650dfad260fbe87d6f23ab509bbcf14c89"
 },
 "k": "table",
 "n": "Last Spoon",
-"sha": "1c03c1c1bb01d19f51355a7092058fcf0c722eeadfeded2da859f18d1685daa8",
-"size": 285391
+"sha": "1fcf1d6a6fee8ddf0061adfb464269cec86a913b03676510e7551fc2fa9498e5",
+"size": 295331
 },
 "leke": {
 "a": {
@@ -2136,7 +2168,7 @@
 "fond.woff2": "3f0480356a813e2739dfc769b12a907da9e43e588c6e5c295281b48fe6baffd5",
 "guide.js": "fc2303b7b70256c67859aa383037c7cad17a958a66c63793c1b9e14a6cb1c905",
 "icons.js": "6d31b5eb0d6b40625609c9b9dced2ef80d912c6b1b3474e35975b472488721da",
-"index.html": "7a81d5fd7a77c0bafaba36a732e99b73d70bcfed98f7f85bfe53993235b2a7c3",
+"index.html": "975e8aa0ae980fafecf7e3880a4f3311e240985d9a54433891393cfddf43bb8b",
 "main.js": "e680c4eeefab230c919511a90fe22288bb0c4dd4a2ab685f998acee97c9ff4c7",
 "map.js": "06bb19720e52675e0ef1348a4efb595f8d58d09dc17a402ad0b873b259e08c41",
 "map.webp": "63a902f295fb844feb55ac03006edb576bfa36bdfa13dbf2a3c115eae9f5581d",
@@ -2152,8 +2184,8 @@
 },
 "k": "arcade",
 "n": "Blot: The Spoiled Atlas",
-"sha": "fa93d14322e71e57af4d1b0fb195fc8eeab7e28b21beb7947f36e781afe3326b",
-"size": 1421676
+"sha": "681d40971fe29c1d8e214112ce90665d8fcbb5b74931d0e40c34e5ac1ee183cc",
+"size": 1421833
 },
 "lufer": {
 "a": {
@@ -2196,7 +2228,7 @@
 "giants.js": "531b67588fa662f70074de1a5461456647669d40aefbc1adb05ec008c2369eab",
 "gl.js": "00a640037a66aeebc99c7e6ce9fa58bbcc224a2d6baf72af64e4256d59e6c74a",
 "guide.js": "5ed866e6d08d80475e468ff226e51af769cd4b514cbff4c9f3b81a80c62328dd",
-"index.html": "986f59c3b3a3d0b2683ea68e3ef73fbd278745d9c1869dc8c44aaa603a5bfbb0",
+"index.html": "6fd90809516a46182db0a2c6cb4abafc1f946e5fa04c28dba3e62370c7306ef9",
 "main.js": "2397fb628531ca90358fe25f22f92d8159021e8016c086cb577cf424e0815080",
 "night.js": "d8b3948e9f7acc892660048fafa9f1820d3a6b21c574ae9ca7bb09609f19ab5f",
 "pix.js": "2254cf6603d1f0b5f4e09614369c93edc44eba3d8f96e2b937517508d53c4a38",
@@ -2208,8 +2240,8 @@
 },
 "k": "arcade",
 "n": "Lüfer",
-"sha": "67b7160a8fcc978e27ece2b13041cc2b8389af1ca677163fbe53877e80324189",
-"size": 281858
+"sha": "e755f79cc5d7f0199f591e3f19f9458b0d8766e96a266c426194fd909f3d3987",
+"size": 282030
 },
 "maya": {
 "a": {
@@ -2259,6 +2291,35 @@
 "sha": "d391ec306db2bd518a782bfc2e67b61c0a687d515dfc072d47e10dcc27c0c1d6",
 "size": 1410641
 },
+"minigolf": {
+"a": {
+"c": "#4a9a3a",
+"d": [
+"Eighteen holes: between books on the floor, and in neon.",
+"On sekiz çukur: yerde kitapların arasında ve neonda."
+],
+"d2": "#0e2a12",
+"g": "table",
+"k": "table",
+"t": [
+"Mini Golf",
+"Mini Golf"
+]
+},
+"f": {
+"course.js": "eb6644f72790fbdd29ce5fe0d0efa4b3a37463124f2aa0541f60bcc5fddb491e",
+"cover-tr.jpg": "55efdb4c10c7077f97aa4f9479cd726806b48aca24e5389d92beac910b706c3a",
+"cover.jpg": "3c9c880f99b7befb15c1904fe85b4e568af49358e91ec61b8df5c477603b5ebc",
+"guide.js": "205905726b89581cbbf354b20654b5dae943177d39e2311f62e005437879aad4",
+"index.html": "7ff20c82e0c3b28051551a7e898e2eba9ca2ff3b6f168f82619ba8ecf1f8cfda",
+"logo.svg": "45e07a1017a227c6051eab66afed529e0ae0601a196860adee9942d5d304b114",
+"rules.js": "2aaff0412bd7a967342a74ebe4f29fac5fe573bce167358015ea3b717bd2781c"
+},
+"k": "table",
+"n": "Mini Golf",
+"sha": "2d2650f57d2d472392653ac24317b17dc34bb1e506ad90430379220da39bfc6b",
+"size": 309745
+},
 "moloz": {
 "a": {
 "c": "#e8b023",
@@ -2287,7 +2348,7 @@
 "game.js": "e00eb54265775afd2c7e4aa0c481781891aa3df49bc4146aaf20af61e81c4199",
 "gl.js": "ac9de36a6a853edc032137e42a5e6ae14ab7c55a407fd442f783161eb195106c",
 "hero.js": "95e867986760c90ee8a9bcfa0afe09221a663186f7d7696108fc2bcebdadf9ec",
-"index.html": "c894054fdf6f48a450541a486108f9d1452670cb457e846495744a492560de33",
+"index.html": "0c299def2f28072651b22c5122b9674c3158cafe4cfbeea378012a56b75e9c53",
 "maps.js": "cab9a9f4352d2b43cbfdf0d44645308ad7e6aa6b126f289ab8ef808f085e86a7",
 "mats.js": "e00fd9d55d84bcd63920dc009aab45c02517479e36dc70e591bfadc65bbf04de",
 "mesh.js": "8d7a8e9cd5eebb07a2cd3f1ba1cea996d5cb19bc1feec6e261da0a999550d435",
@@ -2303,8 +2364,8 @@
 },
 "k": "arcade",
 "n": "Load Bearing",
-"sha": "6bfe06d94914879643eb81393371909d98521d58af37ecccca290efbc2189c4f",
-"size": 616018
+"sha": "658b477a778c8566f04de745e1f6df1e4fcfad76b1014858a3bfd6be8ffbcdba",
+"size": 616163
 },
 "mumpayi": {
 "a": {
@@ -2341,7 +2402,7 @@
 "gl.js": "e86e1360f349eae3fa42f06819928068c2f05e4782af114579cad1d21f732572",
 "host3.js": "19bfac2936350be5d48072258dcf750a2155fe5d3a782b573b52babe1673fea6",
 "house.js": "a352e77bfffcc7727f7ca21b7bbb384f16c17f46e7853abdb8db4cadc4af8115",
-"index.html": "eefb7f00f884eccb8c62721d41cab93b8f7aeece10e7cb9ea9153a41003c5510",
+"index.html": "1faa6209cde755967cb421bfc07d998790ca210591e8740baa50fe7429a61db5",
 "ink.js": "0d383c63b6b0dd130ec494a5e991f5b86c3126ca1f92bc806a81ecb20f2e1cee",
 "puzz.js": "296c93c3de8976b5a5b1bc4d25fc14a080957c7c1326dfab80781e545b693d84",
 "room-ink-l.jpg": "e959ab531f418217bf03e872a945819aa3acfa2e97202c9765097b49062395cf",
@@ -2362,8 +2423,8 @@
 },
 "k": "arcade",
 "n": "A Share of the Candle",
-"sha": "531bfff7b5fa877fcc7064979d624721fae0950e5253066c69288335c8a21c2d",
-"size": 1210153
+"sha": "8f9a72ad966f846ec4758d23347ecce2e3467061a8d2fc66aa80a6a7a63e035f",
+"size": 1210309
 },
 "nar": {
 "a": {
@@ -2564,14 +2625,14 @@
 "cover.jpg": "0231c3e934169b9322b5d6761790fc797c078507dca2ac7803d3fdb7fd0f585a",
 "guide.js": "9dad115eb5febfcaeced87586478866687fec96e6739d2549dc48af49ab9041f",
 "icons.webp": "025c124ee9e2e5dd4de25ac0590b1cc1bded8fee22f28252e701fd255dc1076c",
-"index.html": "5b99bab8c791bdd45098d05808b51b82617f278611585620d09633651e01cbd8",
+"index.html": "202951b93a18c905d1cd1cb91da9b6d666cc59d230d88620103c52308107ae66",
 "logo.svg": "49681771a27f91d8e7d197487417df02a6a25b25a1d8cff33b825973665ef9df",
 "logo.tr.svg": "25180387023abc0374776321a6e324245facf91a4f5ea52e635b2b93171a2e1f"
 },
 "k": "table",
 "n": "Oba: From Tent to Throne",
-"sha": "c5f4c323b6a86bb7ea2410b1b6feb7d5fc2e400f7a84e88f40af1e848f509b42",
-"size": 174184
+"sha": "5bb3beeb42c47fdf1b22cc7a877009eb30a752291fd42fb87c27e6fcac906dbe",
+"size": 174537
 },
 "ocak": {
 "a": {
@@ -2623,6 +2684,33 @@
 "sha": "fcb50f4403e141c7f7f0fff97295b16c35a5e8cbea08ef7e0a697f6673fbe32a",
 "size": 234923
 },
+"okey": {
+"a": {
+"c": "#8a2434",
+"d": [
+"Fourteen tiles, one to throw. Alone or in pairs.",
+"On dört taş, bir de atılacak. Tek ya da eşli."
+],
+"d2": "#260a10",
+"g": "table",
+"k": "table",
+"t": [
+"Okey",
+"Okey"
+]
+},
+"f": {
+"cover.jpg": "e5480c441d5ad39ee2cbdea27f7f40ea4b6a6817114c25ae82ec6d66e633df6c",
+"flat.js": "f97a7f812c611a734ec17d342da29508a5aedf76e16364d54ea48c3931242519",
+"icons.webp": "c488b854826cccf182d8d4343eba1d2b14cfa197a6a331f8d5d395fd7d154eb1",
+"index.html": "edf60cff6a1cfee318ac60daab10583a94343f7fa7589564d793bf83e85740d9",
+"logo.svg": "7549b8c194fa35858e67640601415b90a9b057ed85cbef2848134c02af8d8682"
+},
+"k": "table",
+"n": "Okey",
+"sha": "8bb64ada6aa29f401c5ac1440f24bd75ee0d10899ab301b4ba6b5a4af5f4868d",
+"size": 277786
+},
 "okey101": {
 "a": {
 "c": "#157a53",
@@ -2642,13 +2730,13 @@
 "cover.jpg": "31154f27efe079dcd1cc2abed329160d1968e0f24936ffdf7211db579c9c8a9d",
 "flat.js": "f97a7f812c611a734ec17d342da29508a5aedf76e16364d54ea48c3931242519",
 "icons.webp": "c488b854826cccf182d8d4343eba1d2b14cfa197a6a331f8d5d395fd7d154eb1",
-"index.html": "ae3e9ae9591abb5e4b3b8cd285134706039ef80cde926969519ca716fc10adea",
+"index.html": "76232bf1c7fade0df436368f977ec81b750c00d44ac1f2ba3c32a7d3480e7fde",
 "logo.svg": "4bc956b1020dcab5096df6e91d9b77c36cefb34470bcce5edb4f10cd98cc6595"
 },
 "k": "table",
 "n": "101 Okey",
-"sha": "d21bb76225edce33bee2220fd2f6a4f9c509afad45adbd3b2454a8d2f22f5096",
-"size": 297197
+"sha": "b9634c99efe4b5ff7bca1b923498fc7272eb3845c4c918a4e701ba7dec2a7e50",
+"size": 307116
 },
 "parsel": {
 "a": {
@@ -2709,6 +2797,35 @@
 "n": "Block &amp; Parcel",
 "sha": "e295eb9d536f0d53734b2ef02f39fdce6d9feb32f003c7955b7e67bbe0479dca",
 "size": 1491490
+},
+"pasyans": {
+"a": {
+"c": "#2a8a64",
+"d": [
+"Klondike that can be won, FreeCell and Spider.",
+"Kazanılabilen Klondike, FreeCell ve Örümcek."
+],
+"d2": "#08240f",
+"g": "table",
+"k": "table",
+"t": [
+"Solitaire",
+"Pasyans"
+]
+},
+"f": {
+"cover-tr.jpg": "1fd59df25b7b226c0489d559797d19c076aae49f6b2994239f6a985a4e1a5e50",
+"cover.jpg": "58f27039915f1094f256f7676d020b0b40845a4a1ebe1b90f4874c7f9cf1d051",
+"guide.js": "06ae9cb8012051052b857f8553e9d8ed9408e13cbf2865c20b5dd19239a1d7b8",
+"index.html": "49d61ed8d332e26fac0b0f0f555b1b51a02b8fb73bb561ba675e6e0e0cf0a6da",
+"logo.svg": "5effe8eaf07db662dc0e67d898b776a24442f54bb8aecef4847f332a6acf4c43",
+"logo.tr.svg": "7baeb54d6e73dbb407a19a8fb9f188d0efc615195143a307fcd243cdfe2f8522",
+"rules.js": "c39a75fca8d68e3b1219347d1426101b0de5c8c49aa9e7f80b1fcb184e4671d5"
+},
+"k": "table",
+"n": "Solitaire",
+"sha": "e6c4b2b84e12179442de9433836d9d8597ee8ed28901781cd6485673daa96bcb",
+"size": 298916
 },
 "patika": {
 "a": {
@@ -2866,13 +2983,13 @@
 "cover.jpg": "c94f92080eae04f8da8b5d88a806274c74422ccc8aff9e5673198c75918ff520",
 "guide.js": "ff8e30484ada0b665f0caef67153f79d0bff6ac42cd51afcc383e6673c3a4c6a",
 "icons.webp": "e043ff55b235bc11619d6fbab767df262c789037b9b87a20a09e6b5411ceb302",
-"index.html": "a07c5685c23cb0915539fbd038096d3e7d3d568dcfa5e82a33ac288430f5f210",
+"index.html": "3992677d66f3fab518f8927afe832486f1ad1f4720e0aa625f9d2d0d2a95f0a8",
 "logo.svg": "d8b2dc4bd85fcfc556f9374f9306900bed326a038e49702ac6ebf81fca807ccd"
 },
 "k": "table",
 "n": "Pişti",
-"sha": "31e54ab6d8cd4d4c60167706761fa01b604e82c2d1aa3d5d28f91239202f0e46",
-"size": 249513
+"sha": "7f2280e5a08952acae5797da138e6376c7c34683a6d41af14a157b12bf8691b5",
+"size": 259331
 },
 "reddome": {
 "a": {
@@ -2892,13 +3009,13 @@
 "f": {
 "cover.jpg": "b162a2e97362e46f22d17c553e58c7084440d09955dd9c07172de0319007e622",
 "guide.js": "2cca3f3fbe8a3affc3b4078477e093f2f4e20630405748b9cd99ca62d5b1f5b2",
-"index.html": "178d757e694fd3be5bb65c6d5bbd8dad70887efd097cf75dada0435abf75c56d",
+"index.html": "fe4218d9a2836376e7cdd4c106e92057a9557f03bc7f74147e5b857a90147d9f",
 "sites.js": "d426dba9f7f585e30c05f0bc7c96c20e87a8e3f7e45b2158971bd026befa2c92"
 },
 "k": "arcade",
 "n": "Red Dome",
-"sha": "51e6ea2b58ef8fc9dfe1ca5e1e63f930e220d5eef219aafe421a1cc77aed9708",
-"size": 143368
+"sha": "499c3edfa54b2b5d5bc92f7d2ec6bc5f66d0706df14934c0df9a44bd37223b44",
+"size": 143737
 },
 "ridgerun": {
 "a": {
@@ -2975,7 +3092,7 @@
 "cinzel-latin-ext-700-normal.woff2": "313631a9e6b1a56a2f92b8bffdf841c03f81ad21a888079a57c2ca787d3a52be",
 "cover.jpg": "8fc56d6ff39c784e3f802f7dd5840254390491d1ac46b0bc8c56fce38d2e90a9",
 "game.js": "16ce9fdf1d60ad4532e92cdf12ba2ac4ae3b408af5481ddd7050a3b2520d0749",
-"index.html": "f15197c05120df26a3be46b09a9941052791ae5bad2e506f62c1a933e7fd8135",
+"index.html": "0e6dae7f0cb6cd58e5e8fd74df7457d7d6dfae2b68eaca1de35135933da875f2",
 "jobs.js": "8bcdd198f96a28784e7872d68055f71130101fd2105cca996c1bf947a8d2756a",
 "promo/1.jpg": "0aea3e07b22cedbe2fdaeb9ff6ccd9ee242bd97d8118fd35eac6ea1e62e15752",
 "promo/2.jpg": "a7b380816d71be670a192dc2abfb1b4d4f2ca5d36334fe3132155ba97323e087",
@@ -2987,8 +3104,8 @@
 },
 "k": "arcade",
 "n": "The Forgery",
-"sha": "cc3a78b4f0f63d9f5ec151199d7ddd448461fd3c957df9db28526f4e5c21d2db",
-"size": 782985
+"sha": "4dc4aa8db94bf76b60368a9e8e0e7bba79ea3dc6eaedfbba5338132a87627af4",
+"size": 783144
 },
 "salon": {
 "a": {
@@ -3006,32 +3123,35 @@
 ]
 },
 "f": {
-"boxes.jpg": "c04c5b1f5fde6625e4eb5d6205df7c955d6c184d7acb922f5551abe815c06d96",
+"boxes.jpg": "8cfb342e3f288d5575793315eba86cbf66e2afdddba819f86af98ba6f0cba8b9",
 "cases.js": "d2aa8b2f843c20963bb64a76474e724855e9fab43677167199cfe6a61e5c7612",
-"cover.jpg": "c99ec45b944673d3995b96bf1b34bed99713897cb58a09e5a028935e03e9f044",
+"cover-tr.jpg": "872b4542f4d67bdebacd2f1c8cb0c5938b25c4fb616379aefebeb8fec4d5f8a9",
+"cover.jpg": "b57094ba7ba534caff6744dc0a9953532ccc8df32206fd5196442ee70336ec40",
 "deck2.jpg": "0c09b13591febf27f4c405a5a26e175911bb1ba015057756d3ac3d58b401cbe8",
 "deck2.tr.jpg": "864a6bb085eafaaf2a2477c98bdcaf3155a76d66934076c39f780b10049929b0",
 "deck3.jpg": "b18778fb81dd22050f4d09f8292003001775f664d16f692771e45ac5f9bf0cc4",
 "deck3.tr.jpg": "b7c38ca6ec4eb55e3a972696eba930cf79468babf942cb431f474a728eff140b",
 "deck4.jpg": "485e86f84d20526f69c2f13d7eb353f9eab357abccde22a58578e97ed2eef273",
 "deck4.tr.jpg": "f62015eeb2773e417344a690057668968df418dd7573b80126797e91ac4bb6fd",
-"fear.js": "37186c49cdbe3d03755aef3053137e2f3a6caa60b88f1686d7d6dc91550481cc",
-"index.html": "1f70f397189e573d54b81bd5222f1c231c5ac3d54faf7bf3659844675dac287a",
-"inside.js": "ca4c3566f2ada5c05a6e2cae16ce2b29b26de9bd7d4c559fe63b68ce125c8f0d",
-"library.js": "b146f3a950ced26c4bf74fd89cd07887ebf5b508f32b6753e3c66b66d2438b22",
+"fear.js": "bb5692d6f8b5ca3e896ead31c0063304f2028d32fb47c432e2efb221a68dec14",
+"index.html": "d6f47d1dcbf54abd4a1cfbf28a0d0ae90fb2a418e9f83a4c8d729d92be200236",
+"inside.js": "6bce21656ba201316c6315dd74107f0dae59b7152662fcd9acad6e50ab6d40c5",
+"library.js": "ee402108d24ad81a925300cd61066bf44d7ad30c079d1ff4091a5da4b1eeb1a8",
 "live.js": "6440d48e0ff3a1e3ddd52733ea4ab169e9d3456dd88c31f520ac7ea658d1db60",
 "more.jpg": "7441f47af8e4ef262d6dbe7eda3aea7a6d229bc0c1534a07be0f832df9d1c30e",
 "more.js": "8c615636de88e302aa88c1a809c91400f010b256571bf5a27094419714626297",
 "people.bin": "5f6322cbced603dfb380e98c75e20a4c04c11eb1427e94dcda8951a0bdc6dbde",
+"play.js": "732d8f55b0c0328a641359022563d9f18bcfea09d612f9426aff7a44407ec264",
+"range.js": "878401610ed99c6cb80ad5ac298a12a2546a312fcd6fb1ce334018d80c3f1aab",
 "scenes.jpg": "3cbaf75e114da620c666a5464be21bd9f4e9de58476cb6062fcf009598a79517",
-"shelf.js": "b7028130ac4e17bf19b4195e5539c88d9cdf02b4483ff6c8a450ed0b887fe1ca",
+"shelf.js": "18ef739a385920aea53bc4e775ca9662a83e65885c3cb91196828f8ebdc51044",
 "story.jpg": "cd602479a058f95466aba392b3a7b81806d737a4335c7cf9ccc39f4770803fcb",
 "town.js": "5f963a408b5371a32a697e31d896ae2755cd7a183207047e6b56b7d80c6d0f49"
 },
 "k": "table",
 "n": "Games Room",
-"sha": "e1225698d04d927f57eaa5aada556c8dc1e8d0508594d260baa64331148acbea",
-"size": 4111313
+"sha": "3bc47b8145b98de81b48229175f760165a3843f9da0df41b90bb28938f756158",
+"size": 4236684
 },
 "satranc": {
 "a": {
@@ -3052,14 +3172,14 @@
 "cover.jpg": "cb0843f2d75749051eb5a96b27f0eb994a41924b5084a37a4fee807718b98109",
 "flat.js": "0150e00e0f41d91c489ea3e58c931cd30004387230541fc44d99500f644c438d",
 "icons.webp": "46165056c6771ee108a97a9ae4d7fa119d0923690e292408ed426bce760d5dbd",
-"index.html": "73b7a4f30eca47503c3ce1935ba13274f63b0c1ed46579a0457ce2791a220444",
+"index.html": "3ded0b245fdf29ebd72760f47f75e3fc73f01a8050a8edd17411e66d6ec2a162",
 "logo.svg": "9c0600197a2aa3f7d7d839c37f74be6026cbd0cd92be162e17412c1ef354cd46",
 "logo.tr.svg": "374d410972f3f6239cc4eb29094b697d76565f8299ff8626713b3a082a38ccb1"
 },
 "k": "table",
 "n": "Chess",
-"sha": "b4ca4b16bde9cd36d1721e6277395965a6283346c0582a66c19cba618f353445",
-"size": 295953
+"sha": "b5648c8a3b9a09c2267868d6e872e508c41e59e6ace6d3f026e2c5083ce5cc05",
+"size": 305852
 },
 "sayim": {
 "a": {
@@ -3083,7 +3203,7 @@
 "cover.jpg": "ceed63dfa0de01e8fa0bae4a57760b3fc22ee26a716470ae9045975cce92f84a",
 "data.js": "fe48b206850fb0e21b0fe0cd7a256dac54032ea31260f9a128f00323feb12e40",
 "guide.js": "e79a6126aa7f337a2a82a81cad9c0346bc06248ba7783de7c4ed6960a1d9ef1b",
-"index.html": "32195ff6b367a6b23aa824f4c01da28b2069ff43a6712b1b45df00280a00400d",
+"index.html": "54ed5b903b814d666fd054309c8453bfcac1cecf97e834118efdaa19cb55a26d",
 "promo/1.jpg": "09136bc9470a2c9c5be01c8b7d03376a27434507087a18eb293f1ea7efe4a7ff",
 "promo/2.jpg": "d5b565aac6bd4bba6cd84f889ab317f425f97504da55c4f00b2987b5eff5bf3d",
 "promo/3.jpg": "92289e78f816ef764d8174b4fd1990259031fa63d6f97cf0f8cd04dcacba3842",
@@ -3095,8 +3215,8 @@
 },
 "k": "arcade",
 "n": "Headcount",
-"sha": "79ae57d0e217c60713f0950ae65f575dc2c9b3241a4410981b8412c1673fd9f7",
-"size": 747172
+"sha": "fe211d9531fa38e5b5c003b97434199a698e53845e25adadbe34eff204f7f764",
+"size": 747325
 },
 "sisalti": {
 "a": {
@@ -3167,12 +3287,12 @@
 "f": {
 "cover.jpg": "d841505d519ed9e900fff9c48e44b5f2813f95e3b1491f2dee60c6b82b78e3ca",
 "guide.js": "713bfd2c96fcff34e1b70d10c001317fe8dec96e101491f18d04685a879ca569",
-"index.html": "7115c92a7fd5d34e1377093def4d7acd5b027f2e8c99b7cbe4b48bf71ba65aa1"
+"index.html": "b384e050c54563df1a160378c33b3e564e7706928bb902adfc61cf9ace2e3324"
 },
 "k": "arcade",
 "n": "Sky Marble",
-"sha": "6e3cd7afe0943ebe1bd0c9b4effc0708c8cdd9575b57133bf1b39b54428ebdb6",
-"size": 97582
+"sha": "2d2e51ada345b9aa17d958dd1c11708d03a456d1a8064d5f83eb1b1c8401f798",
+"size": 97945
 },
 "sogutlu": {
 "a": {
@@ -3226,7 +3346,7 @@
 "ground.js": "dc840315f49365598fb011851e09cc605b8274130d8590dde545c02c69e8e789",
 "guide.js": "eb88221918404fe47191f593cb1d80abe691ff978c236b977628f55090b3ed1f",
 "houses.js": "dfb60ed85191432b0bf9bc3da9736d397d82200e9dcbf91b9912bdd1c87e71cf",
-"index.html": "440bc657a084392ee474acc85b14ae54025b287b46635a5042e0fabed0766144",
+"index.html": "9bf1a52472f2a5bcda7624f827012ca7af7b4422aacf5ef77a9cce91b8c0214b",
 "mini.js": "2bafc54505a41ba6e18a71ba91f82a37eb321ca4e2a0b405e7fce12695b75ebd",
 "more.js": "cd52f43c91fb0c07a7545f9c6fe1292782c49fd5d1cf1021718ec9140fd8356f",
 "objs.js": "23ccf8492cf3ceebd02323ffc840adbabdf386a30aaa2a6176de1b0cd828ec35",
@@ -3244,8 +3364,8 @@
 },
 "k": "arcade",
 "n": "Söğütlü",
-"sha": "cf5fa74bd9dbfb50f4d606717969c1a4a21a4f0215f29926c393f5b6ca14f400",
-"size": 362213
+"sha": "f9d6e5d27344874040cecf1dd20c24775f10874bc003a5d0ac30eff62d01ffdc",
+"size": 362374
 },
 "sonperde": {
 "a": {
@@ -3479,14 +3599,14 @@
 "flat.js": "90557b26cc35dbbd5be3508029bb79d41960a2e8895efb3309524c2a64f91ea0",
 "guide.js": "6a4f96b8171b422df76a8ece74c94d8ba45e17d6cc9eadfb858b3f6739585d56",
 "icons.webp": "850d7a894ce928b1952f8062a0c03787ec0469a9280bb29a820bdfca41b2297c",
-"index.html": "cf2df5cd6c7e4685955a567597cba1974e3e548ff32fd0d05239706ab54b42f9",
+"index.html": "511d0a5eac04d7f4f89d89faf7f7b2fecd779633f00ad02860e763028503c771",
 "logo.svg": "0c88562381c912c7b702bff353c9c9206f202210acd582552e4e24ca06fa1532",
 "logo.tr.svg": "e45011525972d0dff688378a90400517caa10d7db9d2f0a7f2e67e4ff09035f1"
 },
 "k": "table",
 "n": "Tapu",
-"sha": "b814bb58e67e4dc7afd09bb3c18a000d544c4b98b104c33fa337df48b59e8018",
-"size": 288316
+"sha": "2775726c19e11b7c970a5eb4f21ef21a9b2795ee89dd9f22e857e1e05e5e91c7",
+"size": 298235
 },
 "tavla": {
 "a": {
@@ -3508,13 +3628,13 @@
 "flat.js": "b4bd1e792eb8dc402d8faa89b8149df2f6d4f55b21ad79dca6d3a02b26cd4e12",
 "guide.js": "244d8ddd407d09ae74f76fe8574255bccd3f6bf083d950dcf59ee1f125ace677",
 "icons.webp": "560b4cfadce5b50fc1432135acaeabded904f209e26be627768d61ca334b441a",
-"index.html": "a6c2b6d46788be2c84345e9bf0c2bf2868e6584d39f7aef4508d41c3f8919a46",
+"index.html": "585d85b91a2c418f482d8e6ad53650362f11f5d04a615d2d7a9c3a5e8ee6155e",
 "logo.svg": "4b0e1be82813b8a9489840ae50d410f0a6d2ad45ebf1e55c90c0ca408ce3df3b"
 },
 "k": "table",
 "n": "Tavla",
-"sha": "58bc29be769814e6ead6af32a34e80a3d9a7f4ec1b21876edc68a003e58f9935",
-"size": 286873
+"sha": "73f74a0a0272bc82ab686d874e58e8dd94f68b7b26313d00ab704e61e33dd5d7",
+"size": 296265
 },
 "tenekeay": {
 "a": {
@@ -3538,7 +3658,7 @@
 "data.js": "aa58be26c98a8c840855a7098bee1493f4c6e88f08043dff1cdb3a13e356bbef",
 "game.js": "7ace2944b0efe0be71c177120be931f965971f23f961db263ecf97dc2d69f6a9",
 "guide.js": "777a61ca72e10c86e22463e814a30de9f7930113eec87238b38442d7cbc3f146",
-"index.html": "625914382645a2b14950172531a148b3059107d911dbaf48465a086556829ea5",
+"index.html": "811201210ca940da03f56c8cff7a46fdfac5cdc99d962fee3a059f9cae934315",
 "models.js": "7871f8c516621b931a7265dd8456f56b3aa8970daeed0b244b168947cf7afa19",
 "promo/1.jpg": "9f361d5cefad34b8f2518a68189fd2cd0b9744bb91258f1babf6e9d611926834",
 "promo/2.jpg": "9a26b97950f54e35b42cc7dc490bf45a7db54ceb5969749da4c66c07cb9f178a",
@@ -3548,8 +3668,8 @@
 },
 "k": "arcade",
 "n": "Tin Moon",
-"sha": "03d4b3e286a056ea357f633dd00f8fec000a4e0915dc0b5536dec67e517610dd",
-"size": 1059693
+"sha": "e6c88f5239b18e7d595a755780d6ed86cd3360e291f91c37b9149253ee9f9505",
+"size": 1060074
 },
 "tepsi": {
 "a": {
@@ -3571,14 +3691,14 @@
 "flat.js": "9a041287dedbc343d1a855bbfc4b34ae8783664116eb8b77fca011ec16f7c019",
 "guide.js": "35ce8e5d322b6c357e741f061b1201a82d038cb3a333fca38e483b5883791aa6",
 "icons.webp": "8c3355af73f398f581da642c45dda6d5e379e83f6f25994ceaa83df63dd738b2",
-"index.html": "662c361dcf850e7a05f44aaad2e739b65d915fd3fde205f29770df67320847bb",
+"index.html": "eecd83b4d82b242ea732d388ea5d75d8e738cf64c53f3afa997e3fd4be9a1269",
 "logo.svg": "56a8fa6f2c5cc841e275961bd07373b68ecc508e433009fc1bd47cfcd9569fa4",
 "logo.tr.svg": "b861867172246397c356c7ecc7eb7fc8a0d0297cecae0c25426aab34f5e98852"
 },
 "k": "table",
 "n": "Steady Tray",
-"sha": "73605ec1d8732bd27f2663a70a1da057b66bc74d23897bf7d6b2530f9fc62301",
-"size": 268835
+"sha": "6ec1445ab34f7ee137d3f9edca1c6556d4a6bcbe349d269857172539a3c617a2",
+"size": 278685
 },
 "tidelands": {
 "a": {
@@ -3598,12 +3718,12 @@
 "f": {
 "cover.jpg": "799a86e8a037e9cce0be33962aa55c5d176e599ccb2da30fc4d0b38954ca4d11",
 "guide.js": "56b43c29e96384b8b6cf642803d47713902381628bd3f7dd9b154387ab1cb249",
-"index.html": "3a8eebdeb8ee8332b1558ff0eb24c511d89a459199d3103dbfb66dcb23d93a37"
+"index.html": "fe37443eff1f7dfdd0e92cc3e72a05c2c01fcb0cafc116d0b21a77e22e2b5aec"
 },
 "k": "arcade",
 "n": "Tidelands",
-"sha": "e0ea8ceba68d9af7b0032b33dc378b1380c9c17ff1ccc7f77d96a0af58275fc2",
-"size": 85695
+"sha": "f63a4f18f14e71b2e76eb5c4e2483164b714d3421c0435cfffb75a256295e32f",
+"size": 85844
 },
 "tombala": {
 "a": {
@@ -3625,13 +3745,13 @@
 "flat.js": "fb4289841f0ca4c444338f16444a79765e6ed3d5cf6a52b89182c81818b07b51",
 "guide.js": "0f69edf504c37f8f0d1f1be7ee708cb4d7e029b5d2bc32b61e0a5fc5f6eb9fb3",
 "icons.webp": "16ab715661c4e0fe1d4c3c3053dc402190b222f608d09b6beaa54d72acf643b0",
-"index.html": "3971d09cad68bd42431ca3be6e56d8802cb206fbd40c2ebda7989f97827cdff0",
+"index.html": "8673787c8080cfd1b490630bc789acb3ff538215c386477f203b4ba97b7f29a3",
 "logo.svg": "89310691d3047bdc6ac9901b41ee6b108cb813c5f79fb9a2824c5e12eb9b3048"
 },
 "k": "table",
 "n": "Tombala",
-"sha": "1b5414221b409f3e06f4724f16ca908d3a2e6b23de45d045cae5d88c31df7e18",
-"size": 242702
+"sha": "a14ae064bcea12ca7f99ae64b8921a9f269ea50db14eb75d1d1cb135bfd8abd4",
+"size": 252547
 },
 "tuzbiber": {
 "a": {
@@ -3655,7 +3775,7 @@
 "grandstander-latin-ext.woff2": "d8e9e648d54bf48ee7ebce9c284a88256a0bbf9ee943b69ccbd610b06a214e94",
 "grandstander-latin.woff2": "fb24dd6403eb067e45eef8e32d0fb5df7eec515606c973af86019c346d25e9ba",
 "icons.js": "f90a919ddaafe809290cf9d1e34359fddd187583e64339493521450bb506bc90",
-"index.html": "fb00a8b5bd59c94ac791b9193e8766487f29a93b4533606a2458161f1e2cc511",
+"index.html": "765845dad6ac4ab9e04cc5e63814c3dffeccf359028e5b64313e25a734cd2e26",
 "main.js": "1e377bf0c24f1607154b03df0390295d2d0fee8c1697d2de103b3fa57d9178b7",
 "mesh.js": "4ab623beb36f8ddd2821aa07ba1800e804623f0b4d8e37d5a80e4bc3fee0ff1d",
 "promo/1.jpg": "20e7c678799b0959491afadca582f410a83d7f6ed4aaf1affda399eb4ab7ccd1",
@@ -3672,8 +3792,8 @@
 },
 "k": "arcade",
 "n": "Pinch &amp; Dash",
-"sha": "fc8bbc138a9d6a94a3d99afbe11ed9cb305b9a10ba20a61f55259b2c7ce055ce",
-"size": 1112291
+"sha": "fe9c18f2719222d9895b53aab6be72bb7fedd92bdff9c7809aa9772c7f627b57",
+"size": 1112506
 },
 "tuzbulteni": {
 "a": {
@@ -3705,7 +3825,7 @@
 "fonts/league.woff2": "587f2d3b6f0fd3e5ee1a75056a9a526a1c0786e2fe4ddc8312946c4bb5394453",
 "game.js": "94acdb269c8a074e3f21d450f2261bcad7bc482266013bf95b1cc762b88c753e",
 "guide.js": "43b1e1ce9c1cd631db05628b1f66530b7a84daff182653152a0d6efb6d6392e5",
-"index.html": "b60d8fc91f575a8197aa343808e72ff6123b24c2ebd1741c38c314e40eb469c2",
+"index.html": "706d30af4cfbd953da27604cc9f72c18284bcfefd469ed03aeb794296bd1fc44",
 "promo/1.jpg": "d5bf0c1927150639b334b49b77b9e3fb7bcf54525c010d9d7fbdc8efbec68668",
 "promo/2.jpg": "275fc625a22580e6dac47ac6df00dffb57d2ab069554c610d2797af1283d4614",
 "promo/3.jpg": "1110cd40445a6b42cd3fe5d1aa01dea29d6f0bdf63fa1c7b1ad290ef654301e5",
@@ -3716,8 +3836,8 @@
 },
 "k": "arcade",
 "n": "The Salt Bulletin",
-"sha": "259284c8b9f6def4f5c213dfda56e44e61c9c68187deb13ca1e569c531c4297f",
-"size": 1733996
+"sha": "7befca9eb48101bd5b46663c1248d73c169ca152bb5c395736206adf461d4ad5",
+"size": 1734168
 },
 "understone": {
 "a": {
@@ -3739,12 +3859,12 @@
 "cover.jpg": "4c1bc00bca338ea2a1b191acdc434becffc8bbd10cedd789e5193463d240dabb",
 "gardens.js": "7628ed5abb61951c9fedbe7f68a97f57b2248b16fbd9990c803bdb2a805d0fc2",
 "guide.js": "18c62d7236409bf6c52c5ae1dd8f3170093e7682bc7c10cfe0bb53dce6516ae1",
-"index.html": "c8ba4118d8e793830bbb1d054b4a106c7c12ce2200dd111cbcbf05eeea920d3d"
+"index.html": "acfafbee7933b7ec7451dcd4f33903c83df729a40219ac12a702f11a12bf4e8f"
 },
 "k": "arcade",
 "n": "Under the Stone",
-"sha": "dda1ca6c41884e22ea39f900ea6c5fe172f678ffbd35fc167c991e410f51a898",
-"size": 92487
+"sha": "42cf6a2a7c2faf03a666f2d6cb381f53302c1f28fd119b255b46e9a2896672f8",
+"size": 92640
 },
 "voxelcraft": {
 "f": {
@@ -3774,14 +3894,15 @@
 "f": {
 "cover.jpg": "1df800b0a85a3729bfcd3ec52b60d7831dfbed8163624aa909434fa9add61e96",
 "guide.js": "c4160c8892e9b708ad98a6b375e00a80f386357188b261d2bf507579d6741108",
-"index.html": "33b0d71d086d32f56ac5dd9afd8115db1e2f9eee3d531b56c9980712657be120",
+"index.html": "089de5dcaf26903fb232e98ba2e21423436c0d012d4439a1ea92758413d7e4bc",
 "logo.svg": "526015dab23a253ac844a6a97ac00e47e5fce955f7c0a5df9d7736d338f997da",
-"logo.tr.svg": "9810456b7265238324439e6c388e0a53fa8f42386be495c76d80e0cf20df70fa"
+"logo.tr.svg": "9810456b7265238324439e6c388e0a53fa8f42386be495c76d80e0cf20df70fa",
+"words.js": "8b1555e3361b5acb47a2a65da2147e926d49fa2c5faed59c930938541cd932be"
 },
 "k": "table",
 "n": "Hush Word",
-"sha": "2dcb82f9278090140b35006e448e333b54bb85b93cee19cb0f9edb7c26ee4df9",
-"size": 156476
+"sha": "f056c94066cd5849f6c2e8ffc376dcbbc39b62b20bf3cecaa65b6341e4b7483d",
+"size": 177638
 },
 "yedikat": {
 "a": {
@@ -3850,14 +3971,14 @@
 "flat.js": "536e24632ea2b1d72575bb82c9d40c802e81f4f68ce844e1312fd69e30587e22",
 "guide.js": "1bd5a266750deb53f14e4e8fff822cc171100cf05a66041c68dc319a764f20ea",
 "icons.webp": "efbb8a6472026e4ec660fb2b09ab2e40a753b401a9b937a3c2c7b079e2e33748",
-"index.html": "7910bded1e31dc30eeba9849c47cea1738befa318d8f531f98e9b0c4f3bcf525",
+"index.html": "7cdb287bc6ceace49b2ad59ebc575fd217efb2912d3f600a7d64fc528c8d6684",
 "logo.svg": "64a74c5605419e5077a41fcfaf387380e4be291dac211c71ceef16dfc37d8052",
 "logo.tr.svg": "6c8f523c4eb4deded5f5cb718e6790a2467d5a16e60ad1b06b993965f7747520"
 },
 "k": "table",
 "n": "Twenty-One",
-"sha": "8d6d55e46e79587d8670584a919692d83ab876b9f2da4838a6267ecfb9d30ae4",
-"size": 262358
+"sha": "98fb200a01f91035a1a4a8247c70375ee83432afcaf5352168e70e95269c0830",
+"size": 272196
 },
 "yumurcak": {
 "a": {
@@ -3878,14 +3999,14 @@
 "cover.jpg": "7465dc1c3e8537a492c1747460ae6bf3af719a396a7096a37cb81cec7ff312ab",
 "guide.js": "014c4fe949ebf72a2d84edf82b32d832cdf76c0c414b9f9af0c55d72a7ab8ae5",
 "icons.webp": "da2105e098f9ae4a1d2a95b96c8c4e1b6987398a1b45bafa158bbbb07e75e25a",
-"index.html": "84742c8ce9bedcb21f7a44d5329421bdbf02336b7f48ed8c264b2310e18a0ce4",
+"index.html": "9c5c5652262cd2ded1d51a14ec5bbcd89f4fd7690c749574d1a8d06556424017",
 "logo.svg": "1bff0b553dea06052cc4ead180e8062c0eb9f4db865038095d47cd317a4892c0",
 "logo.tr.svg": "f25104d8a094de6be92f5357d3021be5dc25296fbf9a7ba8764ea6a03fd75650"
 },
 "k": "table",
 "n": "Imp Hunt",
-"sha": "25b46a571c303b882e7964694cc29a183838df84f740cb03592dfd55683c5929",
-"size": 184948
+"sha": "4ce16c56373ebdf43caf602946c1e905c6289bf7f9cb5c5719103b8f7130795b",
+"size": 185302
 },
 "yuzyil": {
 "a": {
@@ -3920,7 +4041,7 @@
 "font/cv-latin.woff2": "2a98be323ef627ce6f1c44c2843117c862a50072b0d75a359aae8feb37faf3a2",
 "gfx.js": "26423ee6f9e12c130bed13304abdd86ca07434dd7a4e8bdf0f749152e81cb562",
 "glyph.js": "35398333ba12668a29454194230da1365982392c6caf76a3d4a29afab988440a",
-"index.html": "5dd17d20cba14c4eef49d60b94ca40a701b5e6c5c31adee7f31bab8ec801bb9c",
+"index.html": "92e2634b07c44ae37f0606a76d911be351915e96febd946c9779e6588a9a1809",
 "link.js": "3326e031d4be2feabf1969369657e4124775383bf9f8f59867cd77302c0b5651",
 "main.js": "e8b9c9ab2cafa2b5bc2a8f569c70a8366052ac105e426fff5ef2aefcf3ef7526",
 "promo/1.jpg": "9da5dec551c1eb50a92d5900082467c75fe96d37eac9af42570a9b337421cd35",
@@ -3992,8 +4113,8 @@
 },
 "k": "arcade",
 "n": "A Century Apart",
-"sha": "72b49ee50734b8e7a923943835e04be85e279122e0a62c135a4896dbf66d6555",
-"size": 4573574
+"sha": "da29dfb2aea9f56297933d7427d58fe9aa9f9c5a58cfd0dcbc568efb5fc58d86",
+"size": 4573716
 },
 "zemheri": {
 "a": {
@@ -4022,7 +4143,7 @@
 "fonts/v900.woff2": "b337d7e49e027928c57433d55848ffba5d7de07330435ed871c2b4bc35c08657",
 "game.js": "7278c2a3c3313458620c60b3421e5bac93fed729ff549c36f8f41c68d41e7d5b",
 "guide.js": "ff659fb328ee19b1118ae528f3774cb16554cf7e232b274bf028c5a5904620b3",
-"index.html": "872c0119450c0eb30cc2e82119ab50c0251a8dcdfe09723703bdb3997ecf3bb3",
+"index.html": "92d2f0da3ed23a55a13f6a6f7a5e4e24b7b1de72ff74ca7dfc4a3ba66895a359",
 "promo/1.jpg": "07d45a1ffcd9e70a073cf2b48c73a456ad4f53b4d39d13e7c67585557c9b4cc3",
 "promo/2.jpg": "b7921b60c2527c8b6df0eaddca29903eac3e7827f6855f733396d70a46e2982f",
 "promo/3.jpg": "c073d697da6b4f8e234d0681686d3383728e7c0d280c220a48197199b9b5efd5",
@@ -4034,8 +4155,8 @@
 },
 "k": "arcade",
 "n": "Zemheri",
-"sha": "11bbc33ee97dad53c0ed5affe23922b95649cd3fbe35b11127df82a4641ef751",
-"size": 1131635
+"sha": "453b5b99051c891a5ef350f45520bb61fe0677238340e78fbe5cc69fae67be5e",
+"size": 1131796
 }
 }
 }
