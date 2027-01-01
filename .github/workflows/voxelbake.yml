@@ -1,0 +1,32 @@
+name: VoxelCraft bake
+# Draws VoxelCraft's textures and item pictures for the website once in Chrome (docs/site/voxel/bake.mjs), from the pictures in docs/site/voxel,
+# and puts them on the branch voxel-bake; they go into docs/site/voxel/baked by hand from there.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -I docs/site/build.py /tmp/site
+      - name: The game as it is, reading its own pictures
+        run: |
+          python3 -I - <<'PY'
+          import json
+          L = json.load(open('docs/site/games.json')); c = open('extras/src/voxelcraft/voxel.js').read()
+          for a, b in L['words'].items(): c = c.replace(a, b)
+          open('/tmp/site/_site/engine/voxel/voxel.js', 'w').write(c)
+          PY
+      - run: |
+          mkdir -p /tmp/bk && cd /tmp/bk && npm i -s playwright@1.49 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          printf '%s\n' "import{chromium}from'playwright';" "export async function open(){return chromium.launch({args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})}" > shot.mjs
+          sed -e "s#http://127.0.0.1:8099/BK/Pulse/mega/?g=voxel#http://127.0.0.1:8099/voxelcraft/#" "$GITHUB_WORKSPACE/docs/site/voxel/bake.mjs" > bake.mjs
+          (cd /tmp/site && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 2
+          node bake.mjs
+          ls /tmp/look/bake | head; ls /tmp/look/bake/icons | wc -l
+      - name: Onto the branch voxel-bake
+        run: |
+          mkdir -p /tmp/out && cp /tmp/look/bake/*.png /tmp/look/bake/bake.json /tmp/out/ && cp /tmp/look/bake/icons/* /tmp/out/
+          git worktree add -q --detach /tmp/vb && cd /tmp/vb && git checkout -q --orphan voxel-bake && git rm -rfq . && cp /tmp/out/* . && git add -A && git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm bake && git push -qf origin HEAD:refs/heads/voxel-bake
