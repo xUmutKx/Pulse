@@ -9,6 +9,9 @@ Own twist on the win: every land must be stained before the powder is ready. Fad
 - "Under construction" mark on the title page.
 Save: localStorage `leke` (v:1), `leke.opt`, `leke.plus`, `leke.guide`. Never rename; give missing fields a default.
 
+## Added
+- Five kinds (ink, mould, rime, paper moths, rust), each with its own rule and stain colour; six atlases (scenarios) with a star for each pair won. Save adds k, sc.
+
 ## Next stages
 2. More kinds, each with its own rule and its own stain on the map:
    Mould (slow, hides in wet lands until you wake it), Moths (fly in swarms you steer by hand, eat holes in the sheet), Frost (loves cold lands, moves with the seasons), Hum (a tune: spreads by big cities and theatres, silence stops it), Mirror (swaps two lands), Rust (spreads through rails and machines), Dream (only at night: day and night pass over the map), Vines (grow along borders, roots must stay joined), Clockwork (you wind up carriers and send them).

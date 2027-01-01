@@ -31,7 +31,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
-| `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni leke türleri: küf, güve, don, uğultu, ayna, pas |
+| `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 5 tür, 6 senaryo, 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni türler: uğultu, ayna, rüya; daha çok senaryo |
 | `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |
 | `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 80x80 harita, beş tür arazi, yol, 3 bölge, elektrik, su, vergi, sıkı bütçe, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
 | `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |

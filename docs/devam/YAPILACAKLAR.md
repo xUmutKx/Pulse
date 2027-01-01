@@ -93,3 +93,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Hatta Kalın derinleşti: bekletmeli santral, ikinci arayanlar, yorulan ekipler, hava ve toplu ihbar, istasyon garajı (derlenmedi; telefonda denenmedi).
 
 - Tuz Biber: gece treni (sandviç) ve kar kampı (kamp tabağı) kendi yemeğiyle (derlenmedi; telefonda denenmedi).
+
+- Leke: 5 leke türü ve 6 senaryo (derlenmedi; telefonda denenmedi).
