@@ -1,7 +1,9 @@
 /* Draws the city, and the same city as its planner's sheet. One step on a plot is 16 across and 8 down. */
-const Draw=(()=>{const{N,I,D4}=Sim,cv=document.getElementById('cv'),c=cv.getContext('2d',{alpha:false}),cam={x:0,y:0,s:3};let W=0,H=0,dpr=1,A=null,B=null,GD=null,GW=null,night=0,glow=null,stale=true,smokeT=0;
+const Draw=(()=>{const{I,D4}=Sim;let N=Sim.N;const cv=document.getElementById('cv'),c=cv.getContext('2d',{alpha:false}),cam={x:0,y:0,s:3};let W=0,H=0,dpr=1,A=null,B=null,GD=null,GW=null,night=0,glow=null,stale=true,smokeT=0;
 const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=s}),canvas=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;return e};
-const wx=(x,y)=>(x-y)*16,wy=(x,y)=>(x+y)*8,OX=N*16;
+const wx=(x,y)=>(x-y)*16,wy=(x,y)=>(x+y)*8;let OX=N*16;
+/** A city of another size came in: the ground picture is made anew. */
+const fit=()=>{if(N===Sim.N&&GD)return;N=Sim.N;OX=N*16;if(GD){GD.width=N*32;GD.height=N*16+24}stale=true};
 async function init(){[A,B]=await Promise.all([load('city.png'),load('night.png')]);GD=canvas(N*32,N*16+24);GW=GD.getContext('2d');glow=canvas(64,40);const g=glow.getContext('2d');g.scale(1,.55);const r=g.createRadialGradient(32,34,2,32,34,32);r.addColorStop(0,'rgba(255,206,120,.75)');r.addColorStop(.5,'rgba(255,180,90,.24)');r.addColorStop(1,'rgba(255,170,80,0)');g.fillStyle=r;g.fillRect(0,0,64,72);size()}
 function size(){dpr=Math.min(3,window.devicePixelRatio||1);W=cv.width=Math.round(innerWidth*dpr);H=cv.height=Math.round(innerHeight*dpr);stale=true;sheetKey=''}
 /** A picture with the upper corner of its plot at X, Y (in the city's own points). */
@@ -31,7 +33,7 @@ const view=g=>{g.setTransform(cam.s,0,0,cam.s,Math.round(W/2-cam.x*cam.s),Math.r
 /** Each plot in sight from the back to the front. */
 function each(f,pad=5){const[x0,y0]=toW(0,0),[x1,y1]=toW(innerWidth,innerHeight),d0=Math.max(0,Math.floor(y0/8)-2),d1=Math.min(2*N-2,Math.ceil(y1/8)+pad*3);for(let d=d0;d<=d1;d++){const a=Math.max(0,d-N+1,Math.ceil((d+x0/16)/2)-2),b=Math.min(N-1,d,Math.floor((d+x1/16)/2)+2);for(let x=a;x<=b;x++)f(x,d-x)}}
 const lamp=(x,y)=>(x*3+y*5)%4===0&&[5,10].includes(mask(x,y));
-function city(t,G=Sim.G){if(stale)ground();c.setTransform(1,0,0,1,0,0);c.fillStyle=night>.02?mixc('#9fb7a0','#3a4568',night):'#9fb7a0';c.fillRect(0,0,W,H);view(c);c.drawImage(GD,-OX,-8);if(night>0){c.globalCompositeOperation='multiply';c.fillStyle=mixc('#ffffff','#717fb4',night);c.fillRect(-OX-9,-20,GD.width+18,GD.height+30);c.globalCompositeOperation='source-over'}
+function city(t,G=Sim.G){fit();if(stale)ground();c.setTransform(1,0,0,1,0,0);c.fillStyle=night>.02?mixc('#9fb7a0','#3a4568',night):'#9fb7a0';c.fillRect(0,0,W,H);view(c);c.drawImage(GD,-OX,-8);if(night>0){c.globalCompositeOperation='multiply';c.fillStyle=mixc('#ffffff','#717fb4',night);c.fillRect(-OX-9,-20,GD.width+18,GD.height+30);c.globalCompositeOperation='source-over'}
   const by=new Map();for(const v of cars){const k=I(v.f>.5?v.x+VX[v.d]:v.x,v.f>.5?v.y+VY[v.d]:v.y);by.has(k)?by.get(k).push(v):by.set(k,[v])}
   if(night>.25){c.globalCompositeOperation='lighter';c.globalAlpha=night*.8;each((x,y)=>{if(rd(x,y)&&lamp(x,y))c.drawImage(glow,wx(x,y)-34,wy(x,y)-10)});c.globalAlpha=1;c.globalCompositeOperation='source-over'}
   const warn=[];each((x,y)=>{const i=I(x,y),X=wx(x,y),Y=wy(x,y),k=G.kind[i];if(G.ter[i]===1&&!k){const h=hs(x,y);if(h%5===0){const p=Math.sin(t*1.3+h%17);if(p>.1)spr(c,'glint'+h%3,X+(p*3|0),Y,Math.min(.8,p))}}
