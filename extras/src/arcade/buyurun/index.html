@@ -24,6 +24,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #top{display:flex;gap:8px;align-items:flex-start;pointer-events:none!important}#top .plate{pointer-events:auto;display:flex;align-items:center;gap:3px;min-height:46px;padding:3px 10px;font-weight:700;background:#fff;color:var(--ink);border-top:4px solid var(--blue);border-bottom:1.5px solid var(--line)}#top .plate:first-child{border-radius:5px 23px 23px 5px;padding-right:58px;background:radial-gradient(circle at 5px 50%,#8b9a9e 3px,#0000 3.6px) calc(100% - 6px) 50%/15px 15px no-repeat,radial-gradient(circle at 5px 50%,#8b9a9e 3px,#0000 3.6px) calc(100% - 22px) 50%/15px 15px no-repeat,radial-gradient(circle at 5px 50%,#8b9a9e 3px,#0000 3.6px) calc(100% - 38px) 50%/15px 15px no-repeat,#fff}#top .plate.r{border-radius:5px}#top .sp{flex:1}#top .plate>span:not(.dial){display:flex;align-items:center;gap:5px;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}#top .mon{font-size:18px}#top .neg b{color:var(--red)}#top svg{width:22px;height:22px}#top button{min-width:36px;height:38px;display:grid;place-items:center;border-radius:3px}#top .r{padding-left:5px}
 .dial{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--red) var(--d),#dfe5e4 0);border:2px solid var(--ink);flex:none}.dial b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:13px}
 .sps{display:flex;margin:0 4px;border:1.5px solid var(--line);border-radius:3px}.sps button{min-width:33px!important;height:34px!important;color:var(--soft);border-radius:0!important}.sps svg{width:17px!important;height:17px!important}.sps .on{background:var(--ink);color:#fff}
+#util{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;align-self:flex-start}#util button{display:flex;align-items:center;gap:4px;min-height:30px;padding:2px 9px 2px 6px;background:#fff;border:1.5px solid var(--ink);border-radius:15px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}#util svg{width:16px;height:16px}#util small{color:var(--teal);margin-left:2px}#util .low{background:var(--red);border-color:#7e1d16;color:#fff}#util .low small{color:#fff}
+.ln{display:flex;align-items:center;gap:10px;padding:5px 0}.ln>div{flex:1;min-width:0}.ln .bar{margin:4px 0 0}.ln .btn{min-height:42px;min-width:92px;font-size:14px}.ln+.ln{border-top:1px solid var(--line)}.fls{display:flex;gap:3px;margin-top:4px;flex-direction:row-reverse;justify-content:flex-end}.fls i{width:20px;height:11px;border:1.5px solid var(--ink)}.fls i.y{background:var(--teal)}.fls i.w{background:#ffc53a}.list.one{grid-template-columns:1fr}.it>svg{width:30px;height:30px;color:var(--teal)}#sheet h4{font-size:15px}#sheet .pad .btn svg,.it>svg [fill="#fff"]{fill:currentColor}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}.sw button{width:36px;height:36px;border:2px solid #0003;border-radius:3px}.sw button.on{outline:3px solid var(--ink);outline-offset:1px}.sw .wk{width:auto;padding:0 11px;font-weight:700;font-size:13px;background:#fff}.sw.fl_ button{border-radius:50%}
 /* a slip from the doctor's pad */
 #task{align-self:flex-start;display:flex;align-items:center;gap:11px;max-width:min(430px,100%);margin-top:9px;padding:9px 10px 10px 14px;border:0;border-left:7px solid var(--red);border-radius:0 4px 4px 0;background:var(--paper)}#task p{flex:1;min-width:0;font-size:14px;line-height:1.3}#task b{display:block;color:var(--red);font-size:15.500px}#task em{display:block;font-style:normal;font-weight:700;color:var(--teal);margin-top:2px}#task .two{display:grid;gap:5px}#task .two .btn{min-height:40px;font-size:13px;line-height:1.15;max-width:150px;padding:3px 10px}
 /* the chart at the foot of the bed: squared paper */
@@ -33,7 +36,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #news{align-self:center;margin-top:8px;padding:8px 16px;font-weight:700;font-size:14px;max-width:calc(100% - 20px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none!important}#news.on{opacity:1}
 #gap{flex:1;pointer-events:none!important}
 /* the signs over the corridor */
-#tray{align-self:center;margin-bottom:12px;max-width:100%}#tray .br{display:flex;gap:6px;justify-content:center}#tray .btn{flex-direction:column;gap:2px;font-size:12px;padding:6px 7px;min-width:62px}#tray .tile{min-width:78px;min-height:64px;font-size:13px;color:#fff;border:0;border-radius:4px}#tray svg{width:23px;height:23px}#tray .tile svg{width:30px;height:30px}.tile.c0{background:#1d6f78}.tile.c1{background:#b9382c}.tile.c2{background:#8a5a14}.tile.c3{background:#2a5a8c}#tray .tile.on{background:#fff;color:var(--ink)}#tray .tile.on svg{filter:invert(1) hue-rotate(180deg)}
+#tray{align-self:center;margin-bottom:12px;max-width:100%}#tray .br{display:flex;gap:6px;justify-content:center}#tray .btn{flex-direction:column;gap:2px;font-size:12px;padding:6px 7px;min-width:62px}#tray .tile{min-width:78px;min-height:64px;font-size:13px;color:#fff;border:0;border-radius:4px}#tray svg{width:23px;height:23px}#tray .tile svg{width:30px;height:30px}.tile.c0{background:#1d6f78}.tile.c1{background:#b9382c}.tile.c2{background:#8a5a14}.tile.c3{background:#5b5377}.tile.c4{background:#2a5a8c}#tray .tile.on{background:#fff;color:var(--ink)}#tray .tile.on svg{filter:invert(1) hue-rotate(180deg)}
 body.gho #tray{background:var(--paper);border:1.5px solid var(--line);border-radius:4px;padding:8px 9px}#tray .why{margin-bottom:7px;text-align:center;font-size:14.500px;font-weight:700;min-height:19px}#tray .why.no{color:var(--red)}
 /* the clipboard: brown board, steel clip, a sheet of paper */
 #sheet,.mp{background:var(--board);border:2px solid #7c5533;border-radius:9px;padding:0 9px 9px}#sheet{align-self:center;width:min(720px,100%);max-height:min(62vh,520px);display:flex;flex-direction:column;border-radius:9px 9px 0 0;padding-bottom:0}
@@ -60,32 +63,33 @@ body.gho #tray{background:var(--paper);border:1.5px solid var(--line);border-rad
 #title .haz{margin-top:12px}#title .foot{pointer-events:auto;width:min(760px,100%)}#title .foot .row{justify-content:center;margin-top:0;gap:9px}#title .foot .btn{min-height:54px;font-size:16px;padding:6px 19px}
 /* lying down: the tools stand on the left, cards open at the right, the floor stays in sight */
 @media (orientation:landscape){#tray{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}body.shopen #tray{left:calc((100% - 400px)/2)}#sheet:not(.bs){position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));bottom:calc(10px + env(safe-area-inset-bottom));width:390px;max-height:none;border-radius:9px;padding-bottom:9px}#sheet:not(.bs) .list{grid-template-columns:1fr}body.shopen #goals,body.shopen #floors{right:406px}}
-@media (orientation:landscape) and (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:46px}#title .haz{margin-top:7px}#tray{left:calc(8px + env(safe-area-inset-left));bottom:8px;transform:none;margin:0}body.shopen #tray{left:calc(8px + env(safe-area-inset-left))}#tray .tiles{display:grid;grid-template-columns:1fr 1fr}#tray .tile{min-width:60px;min-height:50px;font-size:11px;padding:4px 5px}#tray .tile svg{width:25px;height:25px}body.gho #tray{left:50%;transform:translateX(-50%)}.th small{display:none}.th{width:106px}.th i{width:94px;height:76px;background-size:940px auto}#task{max-width:330px;padding:6px 8px 7px 12px;margin-top:6px}#sheet:not(.bs){width:340px;top:calc(17px + env(safe-area-inset-top));z-index:2}body.shopen #goals,body.shopen #floors{right:356px}#title.map{padding:10px}#floors button{width:38px;height:38px}#floors{gap:4px;padding:5px}}
-@media (max-width:520px) and (orientation:portrait){#top .mon{font-size:16px}#top .plate{padding:3px 5px}#top .plate:first-child{padding-right:14px;background:#fff}#top .plate>span:not(.dial){padding:0 4px;gap:4px}#top svg{width:19px;height:19px}.sps button{min-width:28px!important}#top button{min-width:32px}#top{flex-wrap:wrap;gap:6px;max-width:222px}#goals{top:calc(8px + env(safe-area-inset-top));width:calc(100% - 240px);padding:6px 8px 9px;font-size:12px}#goals .gj{margin:-6px -8px 5px;padding:8px;gap:6px}#goals .gj svg{width:20px;height:20px}#goals p{margin-top:3px}body:not(.gho) #floors{bottom:calc(92px + env(safe-area-inset-bottom))}body.shopen #floors,body.shopen #goals{display:none}#title .way span:nth-child(3){display:none}}
+@media (orientation:landscape) and (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:46px}#title .haz{margin-top:7px}#tray{left:calc(8px + env(safe-area-inset-left));bottom:8px;transform:none;margin:0}body.shopen #tray{left:calc(8px + env(safe-area-inset-left))}#tray .tiles{display:grid;grid-template-columns:1fr 1fr 1fr}#tray .tile{min-width:60px;min-height:50px;font-size:11px;padding:4px 5px}#tray .tile svg{width:25px;height:25px}body.gho #tray{left:50%;transform:translateX(-50%)}.th small{display:none}.th{width:106px}.th i{width:94px;height:76px;background-size:940px auto}#task{max-width:330px;padding:6px 8px 7px 12px;margin-top:6px}#sheet:not(.bs){width:340px;top:calc(17px + env(safe-area-inset-top));z-index:2}body.shopen #goals,body.shopen #floors{right:356px}#title.map{padding:10px}#floors button{width:38px;height:38px}#floors{gap:4px;padding:5px}}
+@media (max-width:520px) and (orientation:portrait){#tray .tile{min-width:66px;font-size:12px}#tray .br{gap:5px}#top .mon{font-size:16px}#top .plate{padding:3px 5px}#top .plate:first-child{padding-right:14px;background:#fff}#top .plate>span:not(.dial){padding:0 4px;gap:4px}#top svg{width:19px;height:19px}.sps button{min-width:28px!important}#top button{min-width:32px}#top{flex-wrap:wrap;gap:6px;max-width:222px}#goals{top:calc(8px + env(safe-area-inset-top));width:calc(100% - 240px);padding:6px 8px 9px;font-size:12px}#goals .gj{margin:-6px -8px 5px;padding:8px;gap:6px}#goals .gj svg{width:20px;height:20px}#goals p{margin-top:3px}body:not(.gho) #floors{bottom:calc(92px + env(safe-area-inset-bottom))}body.shopen #floors,body.shopen #goals{display:none}#title .way span:nth-child(3){display:none}}
 body.bso #floors{display:none}
-#ui.fl>:not(#top){display:none!important}#ui .fp .bar{width:min(38vw,260px);margin:0 4px}#arrow{position:fixed;left:0;top:0;width:0;height:0;border:17px solid #0000;border-left:30px solid #ffc53a;pointer-events:none;z-index:3}
+body.shopen #util,body.bso #util{display:none}#ui.fl>:not(#top){display:none!important}#ui .fp .bar{width:min(38vw,260px);margin:0 4px}#arrow{position:fixed;left:0;top:0;width:0;height:0;border:17px solid #0000;border-left:30px solid #ffc53a;pointer-events:none;z-index:3}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="labs"></div>
 <button id="grip" hidden aria-label="+"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 10v8h-8M6 12V6h6"/></svg></button>
-<div id="ui" hidden><div id="top"></div><div id="task" class="pap"></div><div id="news" class="pap"></div><div id="gap"></div><div id="sheet" hidden></div><div id="tray"></div><div id="goals" hidden></div><div id="floors"></div></div>
+<div id="ui" hidden><div id="top"></div><div id="util"></div><div id="task" class="pap"></div><div id="news" class="pap"></div><div id="gap"></div><div id="sheet" hidden></div><div id="tray"></div><div id="goals" hidden></div><div id="floors"></div></div>
 <i id="arrow" hidden></i><div id="title"></div>
 <script src="../_g3.js"></script>
 <script src="../_plus.js"></script>
-<script src="data.js?v=5"></script>
-<script src="models.js?v=5"></script>
-<script src="models2.js?v=5"></script>
-<script src="models3.js?v=5"></script>
-<script src="models4.js?v=5"></script>
-<script src="models5.js?v=5"></script>
-<script src="thumbs.js?v=5"></script>
-<script src="sim.js?v=5"></script>
-<script src="life.js?v=5"></script>
-<script src="tune.js?v=5"></script>
-<script src="land.js?v=5"></script>
-<script src="scene.js?v=5"></script>
-<script src="main.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="models.js?v=6"></script>
+<script src="models2.js?v=6"></script>
+<script src="models3.js?v=6"></script>
+<script src="models4.js?v=6"></script>
+<script src="models5.js?v=6"></script>
+<script src="thumbs.js?v=6"></script>
+<script src="sim.js?v=6"></script>
+<script src="life.js?v=6"></script>
+<script src="tune.js?v=6"></script>
+<script src="works.js?v=6"></script>
+<script src="land.js?v=6"></script>
+<script src="scene.js?v=6"></script>
+<script src="main.js?v=6"></script>
 </body>
 </html>
