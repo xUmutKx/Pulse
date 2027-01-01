@@ -2,6 +2,8 @@
 'use strict';
 const U32={};const u32=c=>{if(typeof c==='number')return c;let v=U32[c];if(v===undefined){const q=hex(c);v=U32[c]=(255<<24|q[2]<<16|q[1]<<8|q[0])>>>0}return v};
 const mkc=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+/** The plain picture (flat.js) is the usual one; the setting `two` brings the lit one in two windows back. */
+const FLAT=(()=>{try{return!JSON.parse(localStorage.getItem('komurkemik.opt')||'{}').two}catch(e){return true}})();
 class Px{constructor(w,h){this.w=w;this.h=h;this.d=new Uint32Array(w*h)}
   set(x,y,c){x=Math.floor(x);y=Math.floor(y);if(x>=0&&y>=0&&x<this.w&&y<this.h)this.d[y*this.w+x]=c?u32(c):0;return this}
   get(x,y){return x>=0&&y>=0&&x<this.w&&y<this.h?this.d[y*this.w+x]:0}
@@ -10,7 +12,9 @@ class Px{constructor(w,h){this.w=w;this.h=h;this.d=new Uint32Array(w*h)}
   line(x0,y0,x1,y1,c,t=1){const n=Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*1.5)+1;for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,y=y0+(y1-y0)*i/n;if(t<=1)this.set(x,y,c);else{const r=t/2;for(let a=-Math.floor(r);a<t-Math.floor(r);a++)for(let b=-Math.floor(r);b<t-Math.floor(r);b++)this.set(x+a,y+b,c)}}return this}
   poly(p,c){let a=1e9,b=-1e9;for(const q of p){a=Math.min(a,q[1]);b=Math.max(b,q[1])}for(let y=Math.floor(a);y<=b;y++){const X=[];for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length],yy=y+.5;if(q[1]<=yy&&r[1]>yy||r[1]<=yy&&q[1]>yy)X.push(q[0]+(yy-q[1])/(r[1]-q[1])*(r[0]-q[0]))}X.sort((m,n)=>m-n);for(let i=0;i+1<X.length;i+=2)for(let x=Math.round(X[i]);x<Math.round(X[i+1]);x++)this.set(x,y,c)}return this}
   map(s,x0,y0,pal){s.split('/').forEach((r,y)=>{for(let x=0;x<r.length;x++){const c=pal[r[x]];if(c)this.set(x0+x,y0+y,c)}});return this}
-  outline(c,diag){const s=this.d.slice(),w=this.w,h=this.h,v=u32(c);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!s[y*w+x]){let k=x>0&&s[y*w+x-1]||x<w-1&&s[y*w+x+1]||y>0&&s[y*w-w+x]||y<h-1&&s[y*w+w+x];if(!k&&diag)k=x>0&&y>0&&s[y*w-w+x-1]||x<w-1&&y>0&&s[y*w-w+x+1];if(k)this.d[y*w+x]=v}return this}
+  /** Big dots: each square of two by two becomes the colour it has most of. */
+  coarse(){const w=this.w,h=this.h,d=this.d;for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){const q=[];for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(x+i<w&&y+j<h){const v=d[(y+j)*w+x+i];if(v)q.push(v)}let c=0,n=0;if(q.length>1)for(const v of q){const m=q.filter(z=>z===v).length;if(m>n){n=m;c=v}}for(let j=0;j<2;j++)for(let i=0;i<2;i++)if(x+i<w&&y+j<h)d[(y+j)*w+x+i]=c}return this}
+  outline(c,diag){if(Px.big)return this;const s=this.d.slice(),w=this.w,h=this.h,v=u32(c);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!s[y*w+x]){let k=x>0&&s[y*w+x-1]||x<w-1&&s[y*w+x+1]||y>0&&s[y*w-w+x]||y<h-1&&s[y*w+w+x];if(!k&&diag)k=x>0&&y>0&&s[y*w-w+x-1]||x<w-1&&y>0&&s[y*w-w+x+1];if(k)this.d[y*w+x]=v}return this}
   /** Light from above: the upper rim of each thing lighter, the lower darker. */
   rim(a=.3,b=.26){const s=this.d.slice(),w=this.w,h=this.h;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=s[y*w+x];if(!v)continue;const up=y>0?s[y*w-w+x]:0,dn=y<h-1?s[y*w+w+x]:0;if(!up)this.d[y*w+x]=tone(v,a);else if(!dn)this.d[y*w+x]=tone(v,-b)}return this}
   blit(p,x0,y0,fl){for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){const v=p.d[y*p.w+(fl?p.w-1-x:x)];if(v)this.set(x0+x,y0+y,v)}return this}
@@ -18,7 +22,8 @@ class Px{constructor(w,h){this.w=w;this.h=h;this.d=new Uint32Array(w*h)}
   /** Turned round a point, the nearest dot taken. */
   turn(a,cx,cy,W_,H_,ox,oy){const o=new Px(W_,H_),c=Math.cos(a),s=Math.sin(a);for(let y=0;y<H_;y++)for(let x=0;x<W_;x++){const u=x+.5-ox,v=y+.5-oy,X=Math.floor(u*c+v*s+cx),Y=Math.floor(-u*s+v*c+cy),q=this.get(X,Y);if(q)o.d[y*W_+x]=q}return o}
   flip(){const o=new Px(this.w,this.h);return o.blit(this,0,0,1)}
-  cv(){if(this._c)return this._c;const c=mkc(this.w,this.h),g=c.getContext('2d'),m=g.createImageData(this.w,this.h);new Uint32Array(m.data.buffer).set(this.d);g.putImageData(m,0,0);return this._c=c}}
+  cv(){if(this._c)return this._c;if(Px.big)this.coarse();const c=mkc(this.w,this.h),g=c.getContext('2d'),m=g.createImageData(this.w,this.h);new Uint32Array(m.data.buffer).set(this.d);g.putImageData(m,0,0);return this._c=c}}
+Px.big=0;
 const tone=(v,k)=>{let r=v&255,g=v>>8&255,b=v>>16&255;if(k>0){r+=(255-r)*k;g+=(248-g)*k;b+=(220-b)*k}else{k=-k;r+=(18-r)*k;g+=(12-g)*k;b+=(34-b)*k}return(255<<24|(b&255)<<16|(g&255)<<8|r&255)>>>0};
 const ramp7={};const ramp=c=>ramp7[c]||(ramp7[c]=[mixc(c,'#0c0818',.82),mixc(c,'#140c24',.62),mixc(c,'#1a1030',.38),mixc(c,'#201434',.16),c,mixc(c,'#ffeec0',.22),mixc(c,'#fff6dc',.46),mixc(c,'#ffffff',.74)].map(u32));
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16-.5);
