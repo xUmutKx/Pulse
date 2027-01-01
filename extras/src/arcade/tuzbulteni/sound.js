@@ -1,0 +1,9 @@
+/* The Salt Bulletin: wind, static and a few struck notes, made on the spot. */
+const Snd=(()=>{let c=null,out,wind,wf,hiss,on=true;
+  const noise=()=>{const b=c.createBuffer(1,c.sampleRate*3,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;s.loop=true;return s};
+  const start=()=>{if(c||!on)return;try{c=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}out=c.createGain();out.gain.value=.7;out.connect(c.destination);const a=noise();wf=c.createBiquadFilter();wf.type='bandpass';wf.frequency.value=340;wf.Q.value=.8;wind=c.createGain();wind.gain.value=0;a.connect(wf);wf.connect(wind);wind.connect(out);a.start();const b=noise(),h=c.createBiquadFilter();h.type='highpass';h.frequency.value=2600;hiss=c.createGain();hiss.gain.value=0;b.connect(h);h.connect(hiss);hiss.connect(out);b.start()};
+  const go=(p,v,s)=>{if(c)p.setTargetAtTime(v,c.currentTime,s)};
+  return{start,get on(){return on},set(v){on=v;if(c)v?c.resume():c.suspend()},rest(v){if(c&&on)v?c.suspend():c.resume()},
+    wind(v){if(c){go(wind.gain,v*.34,.8);go(wf.frequency,260+v*520+Math.random()*90,.9)}},radio(v){if(c)go(hiss.gain,v?.05:0,.12)},
+    hit(f,d=.25,v=.16,type='triangle',at=0){if(!c||!on)return;const o=c.createOscillator(),a=c.createGain(),n=c.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*.97,n+d);a.gain.setValueAtTime(0,n);a.gain.linearRampToValueAtTime(v,n+.008);a.gain.exponentialRampToValueAtTime(.0008,n+d);o.connect(a);a.connect(out);o.start(n);o.stop(n+d+.03)},
+    knock(){for(const a of[0,.16])this.hit(150,.09,.3,'square',a)},tap(){this.hit(520,.05,.07,'square')},good(){[330,440,554].forEach((f,i)=>this.hit(f,.5,.12,'triangle',i*.1))},bad(){[196,155].forEach((f,i)=>this.hit(f,.6,.16,'sawtooth',i*.16))},six(){for(let i=0;i<6;i++)this.hit(880,i===5?.5:.09,.1,'sine',i*.34)}}})();
