@@ -166,7 +166,7 @@ const Lib=(()=>{const APP=/\.hgame\.pulse\.local$/.test(location.hostname),R0=6.
       G3.raw(M,m,dim2(i.c,i.slot>=0?.6:.42),0,M.r);if(i.slot>=0)S.face(m,i.slot,i.w-.012,i.h-.012,i.up>.1?1+1.35:(1+.86*pulse*0+.86)*i.show+(hi?.22:0)+.05,th);
       // in the black glass
       if(d<(G3.lite>1?5:9)&&(i.sheet==='b'||i.y<1.7)){G3.raw(M,i.r,dim2(i.c,.16),0,M.r);if(i.slot>=0)S.face(i.r,i.slot,i.w-.012,i.h-.012,-1,th)}
-      if(i.tag!=null&&d<17)sheets.s.face(i.tm,i.tag,1.3,.244,2.5,0);if(hi&&!i.up&&i.sheet!=='b'){st.push().move(i.x+i.nx*.045,i.y,i.z+i.nz*.045).ry(Math.atan2(i.nx,i.nz)).size(i.w+.03,i.h+.03,1);G3.draw(mesh.rim,mixh(i.c,0xffffff,.35),.15);st.pop()}}
+      if(i.tag!=null&&d<17)sheets.s.face(i.tm,i.tag,1.3,.244,2.5,0);if(hi&&!i.up&&i.sheet!=='b'){st.push().move(i.x,i.y,i.z).ry(Math.atan2(i.nx,i.nz)).rx(PI/2-.02).move(0,th+.008,0).rx(-PI/2).size(i.w+.03,i.h+.03,1);G3.draw(mesh.rim,mixh(i.c,0xffffff,.35),.15);st.pop()}}
     for(const[m,s,w,q]of NEON)if((eye.x-m[3])*m[1]+(eye.z-m[11])*m[9]>0)sheets.s.face(m,s,w,q,2.5+(s%5===2&&Math.sin(tm*31)*Math.sin(tm*7.3)>.86?-1:0),.002);
     if(renew)stream();if(Math.random()<dt*7)Bits.add(any(-5,5),any(.3,4),any(-5,5),{c:pick([CY,MA,VI]),g:-.12,v:.12,s:.012,l:3.5,f:1});Bits.draw();G3.end({bloom:.85+flash*2,dark:.55,light:1.1+flash*1.6,tint:flash*.5,hue:VI})}
   /** On the terrace: the arch, and by the door inside a sign that tells of it. */
