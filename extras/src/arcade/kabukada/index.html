@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Shellwreck</title>
+<meta name="description" content="Shellwreck: wash up on an island, gather, craft and build, and teach hermit crabs to do the work by showing them. Under construction: the first beach can be played.">
+<style>
+@font-face{font-family:Alegreya;font-weight:400 700;src:url(alegreya-latin-ext-400.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:Alegreya;font-weight:400 700;src:url(alegreya-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+2212}
+:root{--ink:#1b2440;--paper:#f3e6c8;--red:#d1452e;--sand:#ecd09a;--f:Alegreya,Georgia,"Noto Serif",serif;--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#2c6685;color:var(--ink);font:17px/1.3 var(--f);overscroll-behavior:none}
+canvas{display:block}#c,#po{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pp{background:var(--paper);border:2.5px solid var(--ink);box-shadow:3px 3px 0 #1b2440cc;border-radius:3px 5px 2px 6px/5px 2px 6px 3px}
+#hud{position:fixed;inset:0;pointer-events:none}
+#tl{position:absolute;left:calc(8px + var(--l));top:calc(8px + var(--t));display:flex;flex-direction:column;gap:7px;align-items:flex-start;max-width:min(300px,64vw)}
+#st{display:flex;gap:8px;align-items:center;padding:5px 9px}#st canvas{width:19px;height:19px}#hp{display:flex;gap:1px}#fo{width:54px;height:11px;border:2px solid var(--ink);background:#fff6}#fo i{display:block;height:100%;background:#e0a03a}
+#bg{display:flex;flex-wrap:wrap;gap:3px}#bg span{display:flex;align-items:center;gap:2px;padding:2px 6px 2px 3px;background:var(--paper);border:2px solid var(--ink);border-radius:3px;font-weight:700;font-size:15px;line-height:1}#bg canvas{width:20px;height:20px}
+#tr{position:absolute;right:calc(8px + var(--r));top:calc(8px + var(--t));display:flex;flex-direction:column;gap:7px;align-items:flex-end}
+#tr .ro{display:flex;gap:7px;align-items:center}#cl{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;font-weight:700}#cl canvas{width:24px;height:24px}#cl u{display:block;width:46px;height:9px;border:2px solid var(--ink);background:#fff6}#cl u i{display:block;height:100%;background:var(--red)}
+.ib{pointer-events:auto;width:46px;height:44px;display:grid;place-items:center}.ib canvas{width:24px;height:24px}
+#aim{padding:6px 11px;font-size:16px;max-width:min(270px,62vw);text-align:right;line-height:1.2}#aim b{color:var(--red)}
+#br{position:absolute;right:calc(10px + var(--r));bottom:calc(12px + var(--b));display:grid;grid-template-columns:62px 62px 88px;gap:9px;align-items:end;justify-items:center}
+.bb{pointer-events:auto;width:62px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;position:relative}.bb canvas{width:32px;height:32px}.bb:active,.bb.on{background:var(--ink);color:var(--paper);transform:translate(2px,2px);box-shadow:none}
+#act{width:88px;height:88px;grid-row:1/3;grid-column:3;align-self:end;font-size:14px;background:var(--red);color:var(--paper)}#act canvas{width:50px;height:50px}#act.no{background:var(--sand);color:var(--ink)}#act:active{background:var(--ink)}
+.bb em{position:absolute;right:3px;top:2px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font:700 13px/18px var(--f)}
+#gh{position:absolute;left:50%;bottom:calc(20px + var(--b));transform:translateX(-50%);display:flex;gap:10px}#gh button{pointer-events:auto;min-height:54px;padding:0 20px;font-weight:700;font-size:18px}.red{background:var(--red)!important;color:var(--paper)}
+#sk{position:absolute;width:112px;height:112px;margin:-56px;border:3px solid var(--paper);border-radius:50%;opacity:.75}#sk i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--paper);border:3px solid var(--ink)}
+#say{position:absolute;left:50%;top:30%;transform:translate(-50%,-8px);opacity:0;transition:.2s;padding:8px 16px;text-align:center;font-size:18px;max-width:min(430px,88vw)}#say.s{opacity:1;transform:translate(-50%,0)}
+.sheet{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#1b244088;padding:calc(10px + var(--t)) calc(10px + var(--r)) calc(10px + var(--b)) calc(10px + var(--l));z-index:5}
+.sheet>div{width:min(560px,100%);max-height:100%;overflow:auto;padding:12px 14px 14px;touch-action:pan-y}.sheet h2{font-size:25px;line-height:1.1;display:flex;align-items:center;gap:8px;margin-bottom:9px}.sheet h2 span{flex:1}
+.rw{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;width:100%;min-height:58px;padding:7px 9px;margin-top:7px;border:2px solid var(--ink);border-radius:3px;text-align:left;background:#fff4}.rw>canvas{width:42px;height:42px}.rw b{display:block;font-size:18px;line-height:1.15}.rw small{font-size:15px;line-height:1.15;display:block;opacity:.86}.rw .co{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;max-width:130px;font-weight:700}.rw .co span{display:flex;align-items:center}.rw .co canvas{width:22px;height:22px}.rw .co .x{color:#b02c1c}.rw.can{background:var(--sand)}.rw:not(.can) b{opacity:.72}.rw.ok{opacity:.55}
+#pg{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(12px + var(--t)) 14px calc(18px + var(--b))}
+#pg.p{justify-content:center;background:#1b2440b8}#pg .pc{width:min(440px,100%);padding:18px 18px 16px;position:relative}#pg h1{font-size:30px;line-height:1.05;margin-bottom:8px}#pg p{margin:0 0 10px;font-size:18px}
+#pg .go{display:block;width:100%;min-height:52px;margin-top:9px;padding:8px 14px;font-weight:700;font-size:20px;border:2.5px solid var(--ink);border-radius:3px;background:var(--sand)}#pg .go.red{background:var(--red)}#pg .two{display:flex;gap:9px}#pg .two .go{font-size:17px}
+.wip{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);padding:5px 12px;font-weight:700;font-size:16px;transform:rotate(-1.500deg);margin-bottom:10px;border-radius:2px}.wip:before{content:"";width:30px;height:12px;background:repeating-linear-gradient(-45deg,#e0a03a 0 5px,#1b2440 5px 10px);border:1.500px solid #e0a03a}
+.plv{max-width:none!important;margin:9px 0 0!important}.plv button{border:2px solid var(--ink)!important;background:#fff4!important;border-radius:3px!important;font:700 16px var(--f)!important}.plv button.on{background:var(--ink)!important;color:var(--paper)!important}
+@media (min-width:760px){#pg:not(.p){align-items:flex-start;padding-left:5vw;padding-bottom:6vh}}
+@media (max-height:460px){#pg:not(.p){align-items:flex-start;padding-left:calc(20px + var(--l))}#pg .pc{width:min(390px,54vw);padding:12px 14px}#pg p{font-size:16px;margin-bottom:6px}#pg .go{min-height:46px;margin-top:7px;font-size:18px}#aim{max-width:38vw}.plv{margin-top:6px!important}#say{top:22%}}
+@media (hover:hover) and (pointer:fine){.bb:hover,.ib:hover{background:var(--sand)}#act:hover{background:#b93a25}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+ <div id="tl"><div id="st" class="pp"><div id="hp"></div><div id="fo"><i></i></div></div><div id="bg"></div></div>
+ <div id="tr"><div class="ro"><div id="cl" class="pp"></div><button id="pz" class="ib pp"></button></div><div id="aim" class="pp"></div></div>
+ <div id="say" class="pp"></div>
+ <div id="br"><button id="eat" class="bb pp" style="grid-column:1;grid-row:1"></button><button id="tea" class="bb pp" style="grid-column:2;grid-row:1"></button><button id="mk" class="bb pp" style="grid-column:1;grid-row:2"></button><button id="bu" class="bb pp" style="grid-column:2;grid-row:2"></button><button id="act" class="bb pp"></button></div>
+ <div id="gh" hidden><button id="gno" class="pp"></button><button id="gok" class="pp red"></button></div>
+ <div id="sk" hidden><i></i></div>
+</div>
+<div id="sh" class="sheet" hidden><div class="pp"></div></div>
+<canvas id="po"></canvas>
+<div id="pg"></div>
+<script src="../_plus.js"></script>
+<script src="../_guide.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>
