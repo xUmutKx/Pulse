@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light"><meta name="darkreader-lock">
+<title>Do Come In</title>
+<meta name="description" content="Do Come In: run a card-and-balsa hospital on an architect's desk, where every saying is a real complaint. Under construction: the campus, the museum, the ship and the hotel come later.">
+<style>
+:root{--grain:url(grain.png);--ink:#33261a;--kraft:#c9a06b;--card:#f4ecda;--red:#c23b2c;--teal:#24776b;--mus:#e2a52c;--f:"Trebuchet MS","Gill Sans","Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#143f35;color:var(--ink);font:15px/1.35 var(--f)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:inherit}svg{display:block;flex:none}
+/* embossed label tape */
+.tape{display:inline-block;background:var(--red);color:#fff;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:3px 9px;font-size:12px;line-height:1.3;border-radius:2px;text-shadow:0 1px 0 #0005,0 0 2px #fff6;box-shadow:inset 0 1px 0 #fff4,inset 0 -2px 0 #0003,0 2px 4px #0005}
+.tape.t{background:var(--teal)}.tape.b{background:#2c5f88}.tape.k{background:#3a3430}
+.haz{display:inline-block;background:repeating-linear-gradient(-45deg,#2e2924 0 9px,#eab32f 9px 18px);padding:4px;border-radius:2px;box-shadow:0 2px 5px #0006}.haz b{display:block;background:#eab32f;color:#2e2924;padding:3px 10px;font-size:13px;letter-spacing:.5px}
+/* corrugated card */
+.card{background:var(--grain),var(--kraft);border-radius:5px;box-shadow:inset 0 0 0 1px #fff3,inset 0 -3px 0 #7d5a31,0 5px 14px #0007}
+.pap{background:var(--grain),var(--card);border-radius:3px;box-shadow:0 1px 3px #0005}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;min-width:46px;padding:4px 13px;font-weight:700;background:var(--grain),var(--card);border-radius:4px;box-shadow:inset 0 -3px 0 #c9b68f,0 2px 5px #0006;transition:transform .08s}
+.btn:active{transform:translateY(2px)}.btn.go{background:var(--grain),var(--red);color:#fff;box-shadow:inset 0 -3px 0 #7e2117,0 2px 5px #0006}.btn.tl{background:var(--grain),var(--teal);color:#fff;box-shadow:inset 0 -3px 0 #134a42,0 2px 5px #0006}.btn.on{background:var(--grain),var(--mus)}.btn:disabled{opacity:.5}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#ui>*{pointer-events:auto}
+/* a steel rule on top */
+#top{position:relative;display:flex;align-items:center;gap:4px;min-height:48px;padding:3px 8px 9px;background:repeating-linear-gradient(90deg,#3b3f42 0 1px,#0000 1px 8px) 0 100%/100% 6px no-repeat,repeating-linear-gradient(90deg,#3b3f42 0 1px,#0000 1px 40px) 0 100%/100% 10px no-repeat,linear-gradient(#e6eaeb,#b9c0c3 45%,#d4d9db);box-shadow:0 3px 9px #0007;font-weight:700}
+#top>span{white-space:nowrap;display:flex;align-items:center;gap:5px;padding:0 6px;font-variant-numeric:tabular-nums}#top .sp{flex:1}#top svg{width:19px;height:19px}#top button{width:44px;height:38px;display:grid;place-items:center}#dayb{width:38px;height:6px;border-radius:3px;background:#0003;overflow:hidden}#dayb i{display:block;height:100%;background:var(--red)}
+#task{align-self:flex-start;display:flex;align-items:center;gap:10px;max-width:min(430px,calc(100% - 16px));margin:9px 8px 0;padding:8px 9px 8px 13px;transform:rotate(-.4deg)}#task::before{content:"";position:absolute;top:-8px;left:38%;width:64px;height:17px;background:#e9dca6cc;transform:rotate(-2deg);box-shadow:0 1px 2px #0003}#task p{flex:1;min-width:0;font-size:14px}#task b{display:block;color:var(--red);font-size:15px}
+#news{align-self:center;margin-top:8px;padding:6px 14px;font-weight:700;font-size:14px;max-width:calc(100% - 20px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}#news.on{opacity:1}
+#gap{flex:1;pointer-events:none!important}
+#tray{padding:9px 9px 11px;align-self:center;border-radius:9px 9px 0 0;max-width:100%}#tray .br{display:flex;gap:6px;justify-content:center}#tray .btn{flex-direction:column;gap:1px;font-size:12px;padding:5px 6px 7px;min-width:62px}#tray svg{width:23px;height:23px}#tray .btn.sm{min-width:58px}
+#tray .why{margin-bottom:6px;text-align:center;font-size:14px;font-weight:700;min-height:19px}#tray .why.no{color:#8e1e12}
+#sheet{align-self:center;width:min(720px,100%);max-height:min(62vh,500px);display:flex;flex-direction:column;border-radius:9px 9px 0 0}
+#sheet header{display:flex;align-items:center;gap:8px;padding:9px 8px 6px 13px}#sheet header .sp{flex:1}#sheet .x{width:44px;height:44px;display:grid;place-items:center}#sheet .in{overflow:auto;padding:2px 12px 14px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}.it{display:flex;gap:10px;align-items:center;padding:8px;min-height:76px;width:100%}.it:disabled{opacity:.5}.it div{flex:1;min-width:0}.it b{display:block;font-size:15px;line-height:1.15}.it small{display:block;font-size:12.500px;line-height:1.25}.it em{font-style:normal;font-weight:700;color:var(--teal)}.it em.no{color:var(--red)}
+.h{margin:10px 0 6px}.plan{width:58px;height:58px;flex:none;background:#2c5f88;border-radius:2px;box-shadow:inset 0 0 0 2px #fff3}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bar{height:11px;border-radius:2px;background:#0002;overflow:hidden;margin:3px 0 7px;box-shadow:inset 0 1px 2px #0005}.bar i{display:block;height:100%;background:var(--teal)}.bar i.r{background:var(--red)}.bar i.m{background:var(--mus)}
+.pad{padding:11px 13px;margin-bottom:8px}.pad p{margin:3px 0}
+.pop{position:fixed;left:0;top:0;font-weight:800;font-size:16px;color:#fff;text-shadow:0 1px 0 #143f35,0 0 4px #143f35,0 2px 3px #000;pointer-events:none;will-change:transform}.pop.dn{color:#ffc2b6}
+.lab{position:fixed;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:11px;letter-spacing:1px;padding:2px 7px}.lab i{font-style:normal;background:#fff;color:var(--ink);border-radius:2px;padding:0 5px;margin-left:5px;text-shadow:none}.lab.w{background:#8d8377}
+#title{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(62px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));text-align:center}
+#title h1{font-size:clamp(38px,10.500vw,74px);line-height:1;letter-spacing:.06em;text-transform:uppercase;font-weight:800;color:#fff;background:var(--red);padding:.12em .32em .16em .38em;border-radius:5px;transform:rotate(-1.600deg);text-shadow:0 2px 0 #7e2117,0 0 5px #fff7;box-shadow:inset 0 3px 0 #fff4,inset 0 -5px 0 #0003,0 6px 16px #0008}
+#title .haz{margin-top:13px;transform:rotate(1deg)}#title .foot{pointer-events:auto;padding:12px 14px;width:min(520px,100%)}#title .foot p{font-size:14px;margin-bottom:9px}#title .foot .row{justify-content:center;margin-top:0}
+@media (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:38px}#title .haz{margin-top:7px}#title .foot p{display:none}#title .foot{padding:8px}#sheet{max-height:72vh}#tray{padding:5px 8px 6px}#tray .btn{min-height:44px}#task{margin-top:6px;padding:5px 8px 5px 12px}}
+@media (min-width:900px){#title h1{font-size:64px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labs"></div>
+<div id="ui" hidden><div id="top"></div><div id="task" class="pap"></div><div id="news" class="pap"></div><div id="gap"></div><div id="sheet" class="card" hidden></div><div id="tray" class="card"></div></div>
+<div id="title"></div>
+<script src="../_g3.js"></script>
+<script src="../_plus.js"></script>
+<script src="data.js"></script>
+<script src="models.js"></script>
+<script src="sim.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
