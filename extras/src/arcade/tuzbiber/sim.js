@@ -111,9 +111,9 @@ class Sim{
     this.lay(f,a.x,a.z);this.say('thud',a)}
 
   // ------------------------------------------------ guests
-  order(r){const o={r,t:DISHES[r].wait*this.M.wait*this.patience,T:DISHES[r].wait*this.M.wait*this.patience,id:this.uid++};this.orders.push(o);this.made++;this.say('order',o);return o}
+  order(r){const o={r,t:DISHES[r].wait*this.M.wait*this.patience,T:DISHES[r].wait*this.M.wait*this.patience,id:this.uid++};/* every fourth comes in over the phone: a courier waits, it pays half as much again */if(!this.lesson&&this.made>2&&this.made%4===3){o.net=1;o.t=o.T=o.T*1.25}this.orders.push(o);this.made++;this.say('order',o);return o}
   serve(c,p){const d=dishOf(p);if(!d){this.say('no',c);return}const i=this.orders.findIndex(o=>o.r===d);if(i<0){this.say('nobody',d,c);return}const o=this.orders[i];if(i===0||o.t<=this.orders[0].t+.01)this.combo=Math.min(4,this.combo+1);else this.combo=1;this.bestCombo=Math.max(this.bestCombo,this.combo);
-    const q=o.t/o.T,tip=Math.ceil((q>.66?8:q>.33?5:2)*this.combo),pay=(DISHES[d].pay+tip)*(this.fx.coin>0?2:1);this.orders.splice(i,1);this.coins+=pay;this.tips+=tip;this.served++;c.hold=null;this.back.push(9);this.say('served',d,pay,this.combo,c,o)}
+    const q=o.t/o.T,tip=Math.ceil((q>.66?8:q>.33?5:2)*this.combo),pay=Math.round((DISHES[d].pay*(o.net?1.5:1)+tip)*(this.fx.coin>0?2:1));this.orders.splice(i,1);this.coins+=pay;this.tips+=tip;this.served++;c.hold=null;this.back.push(9);this.say('served',d,pay,this.combo,c,o)}
 
   // ------------------------------------------------ a moment passes
   step(dt){if(this.over)return;this.time+=dt;

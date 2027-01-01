@@ -69,6 +69,8 @@ function buildMeshes(){
     m=>{m.P(0xf6d02f,0,.08,0,.42,.44,.08,GLOSS,18);m.disc(0xfff6b0,0,.125,0,.36,18);for(let i=0;i<6;i++){const a=i/6*TAU;m.X(0xf6d02f,Math.sin(a)*.18,.13,Math.cos(a)*.18,.03,.02,.34,PLAIN,1,a)}},
     m=>{m.B(0x5a3422,0,.14,0,.42,.22,.42,MATTE,14,9);m.B(0x5a3422,0,.38,0,.08,.08,.08,MATTE,7,5);m.torus(0xe8c878,0,.1,0,.4,.04,{up:1})}];
   for(let i=2;i<8;i++)MX['hat'+i]=F(hat[i]);MX.hat0=MX.capS;MX.hat1=MX.capP;
+  // ---- the courier's scooter, that waits by the hatch while a phone order is cooking
+  MX.courier=F(m=>{for(const z of[-.6,.6]){m.P(0x24262e,0,.26,z,.26,.26,.16,GLOSS,14,0,PI/2);m.P(0xc9d2da,0,.26,z,.1,.1,.18,METAL,10,0,PI/2)}m.X(0x2a8a7a,0,.42,0,.34,.2,1,GLOSS,.9);m.X(0x2a8a7a,0,.7,.52,.3,.62,.18,GLOSS,.8);m.P(0x3a3e49,0,1.1,.55,.04,.04,.5,METAL,8,0,PI/2);m.X(0x24262e,0,.64,-.2,.3,.12,.5,MATTE);m.X(0xf0ae2c,0,.98,-.66,.62,.54,.5,GLOSS,.94);m.B(0xfbf8f0,0,1.22,.02,.24,.24,.24,GLOSS,12,8);m.B(0x2a6db4,0,1.34,.02,.26,.16,.26,GLOSS,12,7);m.B(0x2a6db4,0,.94,.02,.22,.26,.18,PLAIN,10,7)});
   MX.gift=F(m=>{m.X(0xffd24a,0,0,0,.52,.52,.52,GLOW,.92);m.X(0xd82a6a,0,0,0,.54,.14,.54,GLOSS);m.X(0xd82a6a,0,0,0,.14,.54,.54,GLOSS);for(const s of[-1,1])m.petal(0xd82a6a,0,.3,0,s*PI/2,.34,.13,PLAIN)});
   MX.face=F(m=>{for(const s of[-1,1]){m.B(0xffffff,s*.19,1.2,.4,.125,.155,.07,GLOSS,12,8);m.B(0x1a1420,s*.175,1.19,.455,.062,.09,.035,GLOSS,9,7);m.B(0xffffff,s*.175+.025,1.225,.487,.02,.024,.012,GLOW,5,4);m.B(0xf08a72,s*.33,1.05,.4,.085,.05,.03,PLAIN,8,5)}});
   MX.lids=F(m=>{for(const s of[-1,1])m.B(0xffffff,s*.19,1.2,.41,.135,.165,.078,PLAIN,12,8)});

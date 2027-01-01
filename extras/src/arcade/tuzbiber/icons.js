@@ -45,6 +45,7 @@ ICO.frost=P_('M24 5V43M8 14L40 34M40 14L8 34M19 8L24 13L29 8M19 40L24 35L29 40',
 for(let i=0;i<8;i++){const a=['#fbf8f0','#45343c','#f6e4ee','#c42a1c','#9fd8b8','#e8a828','#f6e24a','#7a4630'][i],h=['#c9d2da','#b8903a','#ffffff','#d82a1c','#4fae48','#ffc22a','#f6d02f','#5a3422'][i];
   ICO['chef'+i]=P_('M12 44C8 30 13 18 18 16H30C35 18 40 30 36 44Z',a,INK,1.5)+(i===2?C_(17,11,6,h)+C_(31,11,6,h)+C_(24,8,7,h)+P_('M15 12H33V19H15Z',h):i===4?E_(17,12,8,4,h,-30)+E_(31,12,8,4,h,30)+E_(24,8,4,8,h):i===5?P_('M14 18V6L20 12L24 4L28 12L34 6V18Z',h,INK,1.5):P_('M13 18C13 4 35 4 35 18Z',h,INK,1.5))+C_(19,28,2.4,i===1||i===7?'#fff':INK)+C_(29,28,2.4,i===1||i===7?'#fff':INK)+P_('M19 35C22 38 26 38 29 35','',i===1||i===7?'#fff':INK,2)}
 ICO.eye=P_('M3 24C12 10 36 10 45 24C36 38 12 38 3 24Z','#fff',INK,2.5)+C_(24,24,7,INK)+C_(26,22,2.4,'#fff');
+ICO.app=P_('M14 4H34C37 4 38 6 38 8V40C38 43 36 44 34 44H14C11 44 10 42 10 40V8C10 5 12 4 14 4Z','#2a8a7a',INK,2.5)+P_('M15 12H33V33H15Z','#fff')+P_('M18 19H30L28 29H20Z','#f0ae2c',INK,1.5)+P_('M21 19C21 14 27 14 27 19','',INK,2)+C_(24,39,2.2,'#fff');
 const svg=(n,s='')=>`<svg viewBox="0 0 48 48" class="i ${s}" aria-hidden="true">${ICO[n]}</svg>`;
 /** The same as a picture for the layer over the kitchen. */
 const pic=(()=>{const m={};return n=>{if(!m[n]){const i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" color="#fff">${ICO[n]}</svg>`);m[n]=i}return m[n]}})();

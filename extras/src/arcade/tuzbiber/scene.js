@@ -68,6 +68,7 @@ const Scene={t:0,cam:{x:0,y:30,z:20,yaw:0,pitch:-1,roll:0,fov:.5,near:3},shake:0
       else if(s.t==='K')G3.put(MX.knife,x,TOP+.11,z,r+.35,.95);
       if(s.soot>0)for(let i=0;i<2;i++){const k=(T*.4+i/2)%1;G3.put(MX.puff,x,TOP+.2+k*2,z,0,(.16+k*.3)*(1-k),0x55504c)}
       if(s.fire>0)for(let i=0;i<6;i++){const a=i*1.05,d=i?.5:0,f=.8+.3*Math.sin(T*(11+i)+i*3);G3.st.push().move(x+Math.sin(a)*d,TOP+.03,z+Math.cos(a)*d).ry(T*3+i).size(1.05*s.fire,1.35*s.fire*f,1.05*s.fire);G3.draw(MX.flame,0xffffff,.25);G3.st.pop();if(i<3){const k=(T*.7+i/3)%1;G3.put(MX.puff,x+Math.sin(k*4+i)*.4,TOP+1.3+k*2.6,z,0,.18+k*.5,0x38322e)}}}
+    if(sim.orders.some(o=>o.net))G3.put(MX.courier,WX(KW-1)+2.1,Math.abs(Math.sin(T*8))*.03,WZ(2.5),0,1.3);
     const g=sim.gift;if(g&&(g.t>3||T*6%1<.6))G3.put(MX.gift,WX(g.x),.75+Math.sin(T*3)*.14,WZ(g.z),T*1.6);
     if(sim.cat)G3.put(MX.cat,WX(sim.cat.x),Math.abs(Math.sin(T*9))*(sim.cat.go?.12:0),WZ(sim.cat.z),sim.cat.a,1.1);
     for(const f of sim.floor)this.item(f.item,WX(f.x),.06,WZ(f.z),f.item.id);
