@@ -3,7 +3,7 @@ name: Games
 on:
   push:
     branches: [main]
-    paths: [extras/src/arcade/**, extras/src/megagames/**, extras/src/voxelcraft/**, scripts/gamelive.py, scripts/arcadepack.py, .github/workflows/games.yml]
+    paths: [docs/site/games.json, extras/src/arcade/**, extras/src/megagames/**, extras/src/voxelcraft/**, scripts/gamelive.py, scripts/arcadepack.py, .github/workflows/games.yml]
   workflow_dispatch:
 permissions:
   contents: write

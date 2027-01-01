@@ -125,6 +125,10 @@ def add(key, meta, url):
     if not v[0] and not has('art', n + '-s.jpg'): warn(f'{key} has no picture (docs/site/art/{n}-s.jpg)')
     c = {**meta, 'id': n, 'u': url, 'v': v if v[0] else 0, 's': int(has('art', n + '.jpg')), 'f': int(has('clips', n + '.mp4'))}
     if 'wip' in c: c['w'] = c.pop('wip')
+    if c.pop('soon', 0): c['w'] = c['z'] = 1
+    # its promo pictures, in the game's own folder: promo/1.jpg, 2.jpg ...
+    pro = os.path.join(out, key, 'promo'); m = sorted((f for f in os.listdir(pro) if re.fullmatch(r'\d+\.(jpg|webp|png)', f)), key=lambda f: int(f.split('.')[0])) if os.path.isdir(pro) else []
+    if m: c['m'] = [f'{key}/promo/{f}' for f in m]
     cards.append(c); seen.add(key)
 for key, meta in LIST['games'].items():
     if key.startswith('mega/'):
@@ -196,7 +200,7 @@ def app(folder, names, n, base=''):
     up = '../' * (folder.strip('/').count('/') + 1); pic = icon(n if n in KEYS or has('icons', n + '.png') else SLUG.get(n, n)); todo += [pic, '_site/app.js', '_site/icon.png']
     while todo:
         p = todo.pop()
-        if p in seen_ or p.endswith(('cover.jpg', 'icon-full.png')): continue
+        if p in seen_ or p.endswith(('cover.jpg', 'icon-full.png')) or '/promo/' in p: continue
         seen_.add(p)
         if p.endswith(('.html', '.js', '.css')) and 'three.min' not in p: todo += refs(p, base or folder.strip('/'))
     if n == 'voxel': seen_ |= {os.path.relpath(os.path.join(q, f), out) for q, _, fs in os.walk(M) for f in fs if 'voxel' in q or f.endswith('.png')}

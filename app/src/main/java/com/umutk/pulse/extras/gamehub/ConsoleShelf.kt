@@ -123,11 +123,11 @@ private val T: Tone @Composable get() = LocalTone.current
 private val OUTFIT = FontFamily(Font(R.font.outfit_medium, FontWeight.Medium), Font(R.font.outfit_heavy, FontWeight.Bold))
 
 private const val RECENT = "recent"; private const val PHONE = "phone"; private const val MINI = "mini"
-private val RACKS = listOf(PHONE, "big", "table", "short", "arcade", MINI)
-private fun rackName(r: String) = when (r) { RECENT -> tr("Continue playing", "Oynamaya devam et"); PHONE -> tr("Installed", "Yüklü"); "big" -> tr("Big games", "Büyük oyunlar"); "table" -> tr("Table games", "Masa oyunları"); "short" -> tr("Short games", "Kısa oyunlar"); "arcade" -> tr("Arcade", "Atari salonu"); else -> tr("Mini games", "Mini oyunlar") }
+private val RACKS = listOf(PHONE, "big", "soon", "table", "short", "arcade", MINI)
+private fun rackName(r: String) = when (r) { RECENT -> tr("Continue playing", "Oynamaya devam et"); PHONE -> tr("Installed", "Yüklü"); "big" -> tr("Big games", "Büyük oyunlar"); "soon" -> tr("Under construction", "Yapım aşamasında"); "table" -> tr("Table games", "Masa oyunları"); "short" -> tr("Short games", "Kısa oyunlar"); "arcade" -> tr("Arcade", "Atari salonu"); else -> tr("Mini games", "Mini oyunlar") }
 
 /** What the page knows of one game. */
-private class About(val rack: String, val name: Pair<String, String>, val line: Pair<String, String>, val kind: String, val hue: Color, val deep: Color, val at: BiasAlignment, val place: Int)
+private class About(val rack: String, val name: Pair<String, String>, val line: Pair<String, String>, val kind: String, val hue: Color, val deep: Color, val at: BiasAlignment, val place: Int, /** Still being made. */ val wip: Boolean)
 
 private object ConsoleData {
     @Volatile private var about: Map<String, About>? = null
@@ -142,9 +142,12 @@ private object ConsoleData {
         about ?: runCatching {
             look(c); PackAssets.fetch(c, PackAssets.CONSOLE)
             val o = JSONObject(c.assets.open("console/games.json").bufferedReader().use { it.readText() }); val m = HashMap<String, About>()
-            val all = o.getJSONArray("games"); for (i in 0 until all.length()) { val g = all.getJSONObject(i); val k = g.getString("id"); val t = g.getJSONArray("t"); val d = g.getJSONArray("d")
+            fun put(k: String, g: JSONObject) { val t = g.getJSONArray("t"); val d = g.getJSONArray("d")
                 val p = g.optString("p", "50% 50%").replace("%", "").split(' ').mapNotNull { it.toFloatOrNull() }
-                m[k] = About(g.getString("g"), t.getString(0) to t.getString(1), d.getString(0) to d.getString(1), g.optString("k"), color(g.optString("c")), color(g.optString("d2")), BiasAlignment((p.getOrElse(0) { 50f } - 50f) / 50f, (p.getOrElse(1) { 50f } - 50f) / 50f), m.size) }
+                val soon = g.optInt("soon") == 1; m[k] = About(if (soon) "soon" else g.getString("g"), t.getString(0) to t.getString(1), d.getString(0) to d.getString(1), g.optString("k"), color(g.optString("c")), color(g.optString("d2")), BiasAlignment((p.getOrElse(0) { 50f } - 50f) / 50f, (p.getOrElse(1) { 50f } - 50f) / 50f), m[k]?.place ?: m.size, soon || g.optInt("wip") == 1) }
+            val all = o.getJSONArray("games"); for (i in 0 until all.length()) all.getJSONObject(i).let { put(it.getString("id"), it) }
+            // the list of the game updates is newer than the APK: games made since, and those that are no longer being made
+            runCatching { val l = JSONObject(java.io.File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "games.json").readText()).getJSONObject("games"); for (k in l.keys()) l.getJSONObject(k).optJSONObject("a")?.let { a -> runCatching { put(k, a) } } }
             m as Map<String, About>
         }.getOrDefault(emptyMap()).also { about = it }
     }
@@ -165,6 +168,7 @@ private object ConsoleData {
         ?: if (MegaGames.isMega(pkg)) MegaGames.desc(pkg) else if (HtmlGames.isHtml(pkg)) runCatching { HtmlGames.list(c).firstOrNull { it.id == HtmlGames.idOf(pkg) }?.desc }.getOrNull().orEmpty() else ""
     fun kind(pkg: String) = when (of(pkg)?.kind) { "rpg" -> tr("Role playing", "Rol yapma"); "act" -> tr("Action", "Aksiyon"); "card" -> tr("Cards", "Kart"); "table" -> tr("Table", "Masa"); "strat" -> tr("Strategy", "Strateji"); "puz" -> tr("Puzzle", "Bulmaca"); "calm" -> tr("Calm", "Sakin"); "race" -> tr("Racing", "Yarış")
         else -> WebRacks.name(WebRacks.of(pkg)) }
+    fun wip(pkg: String) = of(pkg)?.wip == true
     fun hasScene(pkg: String) = isWebGame(pkg) && "${id(pkg)}.webp" in files
     fun hasFilm(pkg: String) = isWebGame(pkg) && "${id(pkg)}.mp4" in files
 
@@ -173,7 +177,7 @@ private object ConsoleData {
     /** The scene that fills the screen: the web page's own, or the wide art of an app of the phone. */
     fun scene(c: Context, pkg: String): ImageBitmap? = scenes.get(pkg) ?: runCatching {
         if (hasScene(pkg)) PackAssets.open(c, PackAssets.CONSOLE, "${id(pkg)}.webp").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
-        else if (isWebGame(pkg)) null
+        else if (isWebGame(pkg)) promo(c, pkg).firstOrNull()?.let { decode(it.path, 1280) }
         else steamHeroFile(c, pkg).takeIf { it.isFile }?.let { decode(it.path, 1280) } ?: GameArt.banner(c, pkg, 1280)?.takeIf { it.width > it.height * 1.2f }
     }.getOrNull()?.also { scenes.put(pkg, it) }
     /** The cover on the row, small: at most [px] wide. */
@@ -187,6 +191,15 @@ private object ConsoleData {
         var s = 1; while (o.outWidth / (s * 2) >= w) s *= 2
         return android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap() }
 }
+
+/** The promo pictures a web game brings in its folder (promo/1.jpg, 2.jpg ...). */
+internal fun promo(c: Context, pkg: String): List<java.io.File> = if (!HtmlGames.isHtml(pkg)) emptyList() else java.io.File(HtmlGames.dir(c, HtmlGames.idOf(pkg)), "promo").listFiles().orEmpty().filter { it.nameWithoutExtension.toIntOrNull() != null }.sortedBy { it.nameWithoutExtension.toInt() }
+/** Whether [pkg] is still being made; reads the list of the games, so not on the main thread. */
+internal fun underConstruction(c: Context, pkg: String): Boolean { ConsoleData.load(c); return ConsoleData.wip(pkg) }
+
+/** The mark of a game that is still being made. */
+@Composable
+internal fun WipMark(size: TextUnit, modifier: Modifier = Modifier) = Text(tr("Under construction", "Yapım aşamasında"), modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFFFD24A)).padding(horizontal = 8.dp, vertical = 3.dp), color = Color(0xFF17130A), maxLines = 1, style = TextStyle(fontFamily = OUTFIT, fontWeight = FontWeight.Bold, fontSize = size))
 
 @Composable
 private fun Say(s: String, size: TextUnit, color: Color = Color.White, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier, tight: Boolean = false, tall: Float = 1.2f) =
@@ -326,6 +339,7 @@ private fun Cover(g: GameRow, modifier: Modifier, name: TextUnit, corner: Dp = 1
             else { com.umutk.pulse.features.SoftArt(a, 24.dp, Modifier.fillMaxSize(), .7f); Image(a, null, Modifier.fillMaxSize().padding(vertical = if (a.width == a.height) 14.dp else 0.dp), contentScale = ContentScale.Fit) }
         }
         if (own || a == null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.28f to Color.Transparent, 1f to Color(0xDB000000))).padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.BottomStart) { Say(ConsoleData.name(g), name, bold = true, lines = 3, tight = true, tall = 1f) }
+        if (ConsoleData.wip(g.pkg)) WipMark(10.sp, Modifier.align(Alignment.TopStart).padding(6.dp))
     }
 }
 
@@ -360,7 +374,9 @@ private fun Tabs(racks: List<Pair<String, List<GameRow>>>, on: String, plate: Bo
 }
 
 @Composable
-private fun Tag(g: GameRow) = Box(Modifier.clip(RoundedCornerShape(7.dp)).background(ConsoleData.of(g.pkg)?.hue ?: BLUE).padding(horizontal = 10.dp, vertical = 4.dp)) { Say(ConsoleData.kind(g.pkg), 14.sp, bold = true) }
+private fun Tag(g: GameRow) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { KindTag(g); if (ConsoleData.wip(g.pkg)) WipMark(14.sp) }
+@Composable
+private fun KindTag(g: GameRow) = Box(Modifier.clip(RoundedCornerShape(7.dp)).background(ConsoleData.of(g.pkg)?.hue ?: BLUE).padding(horizontal = 10.dp, vertical = 4.dp)) { Say(ConsoleData.kind(g.pkg), 14.sp, bold = true) }
 
 /** The chosen game on top, its picture fading into the page, and under it every rack as a row of its own. Upright the top is swiped from game to game and moves on by itself until it is touched. */
 @OptIn(ExperimentalFoundationApi::class)
