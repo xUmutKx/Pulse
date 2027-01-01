@@ -102,16 +102,15 @@ object CrashSaver {
             if (!e.description.isNullOrBlank()) out.append("description: ").append(e.description).append('\n')
             if (e.reason == 6 || e.reason == 5 || e.reason == 2) {
                 // a hang's trace; a native crash has a binary report, of which only the readable part is kept
-                val trace = runCatching { e.traceInputStream?.use { it.readBytes().take(6000).toByteArray().toString(Charsets.ISO_8859_1) } }.getOrNull()
-                if (!trace.isNullOrBlank()) out.append(trace.filter { it == '\n' || it == '\t' || it in ' '..'~' }.take(4000)).append('\n')
+                val trace = traceOf(e, 4000)
+                if (trace.isNotBlank()) out.append(trace).append('\n')
             }
             out.append('\n')
         }
         // a freeze (ANR) or a native crash of a Pulse process asks for a report on the next screen too, like a Java crash does
         list.lastOrNull { (it.reason == 6 || it.reason == 5) && it.processName.startsWith(app.packageName) }?.let { e ->
             runCatching { com.umutk.pulse.features.PulseDiag.onError(app) }
-            val trace = runCatching { e.traceInputStream?.use { it.readBytes().take(8000).toByteArray().toString(Charsets.ISO_8859_1) } }.getOrNull().orEmpty()
-                .filter { it == '\n' || it == '\t' || it in ' '..'~' }.lines().filter { it.isNotBlank() }.take(30).joinToString("\n")
+            val trace = traceOf(e, 8000).lines().filter { it.isNotBlank() }.take(30).joinToString("\n")
             runCatching {
                 File(app.filesDir, "crash-pending.txt").writeText(
                     "Pulse " + runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrDefault("?") + "\n" +
@@ -124,6 +123,58 @@ object CrashSaver {
         out.insert(0, "# Pulse ${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrDefault("?")}  Android ${android.os.Build.VERSION.RELEASE}  ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n")
         appendLog(app, out.toString())
         sp.edit().putLong("lastExit", list.maxOf { it.timestamp }).apply()
+    }
+
+    /** What the system kept of an end: a hang's own text, or of a native crash the thread that crashed with its call stack. */
+    @androidx.annotation.RequiresApi(30)
+    private fun traceOf(e: android.app.ApplicationExitInfo, max: Int): String {
+        val raw = runCatching { e.traceInputStream?.use { it.readBytes() } }.getOrNull() ?: return ""
+        if (e.reason == 5) runCatching { tombstone(raw) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it.take(max) }
+        return String(raw, 0, minOf(raw.size, max * 2), Charsets.ISO_8859_1).filter { it == '\n' || it == '\t' || it in ' '..'~' }.take(max)
+    }
+
+    /** One message of the binary report (protobuf): field number to its values, a Long or a slice of the bytes. */
+    private class Msg(val b: ByteArray, from: Int, val to: Int) {
+        val f = HashMap<Int, ArrayList<Any>>()
+        private var i = from
+        private fun varint(): Long { var r = 0L; var s = 0; while (i < to) { val x = b[i++].toInt(); r = r or ((x and 0x7f).toLong() shl s); if (x >= 0) break; s += 7 }; return r }
+        init {
+            while (i < to) {
+                val key = varint().toInt()
+                val v: Any = when (key and 7) {
+                    0 -> varint()
+                    1 -> { i += 8; 0L }
+                    5 -> { i += 4; 0L }
+                    2 -> { val n = varint().toInt(); require(n >= 0 && n <= to - i); val at = i; i += n; intArrayOf(at, at + n) }
+                    else -> error("wire type")
+                }
+                f.getOrPut(key ushr 3) { ArrayList() }.add(v)
+            }
+        }
+        fun num(k: Int) = f[k]?.firstOrNull() as? Long ?: 0L
+        fun msgs(k: Int) = f[k].orEmpty().filterIsInstance<IntArray>().map { Msg(b, it[0], it[1]) }
+        fun text(k: Int) = (f[k]?.firstOrNull() as? IntArray)?.let { String(b, it[0], it[1] - it[0], Charsets.UTF_8) }.orEmpty()
+    }
+
+    /** The system's native crash report in readable lines: signal, message, cause and the stack of the crashed thread. */
+    private fun tombstone(raw: ByteArray): String {
+        val t = Msg(raw, 0, raw.size)
+        val out = StringBuilder()
+        t.msgs(10).firstOrNull()?.let { s ->
+            out.append("signal ").append(s.num(1)).append(' ').append(s.text(2)).append(' ').append(s.text(4))
+            if (s.num(8) != 0L) out.append(" at 0x").append(java.lang.Long.toHexString(s.num(9)))
+            out.append('\n')
+        }
+        t.text(14).takeIf { it.isNotBlank() }?.let { out.append("abort: ").append(it.take(600)).append('\n') }
+        t.msgs(15).forEach { out.append("cause: ").append(it.text(1)).append('\n') }
+        val tid = t.num(6)
+        val th = t.msgs(16).firstOrNull { it.num(1) == tid }?.msgs(2)?.firstOrNull() ?: return out.toString()
+        out.append("thread ").append(th.text(2)).append('\n')
+        th.msgs(4).take(40).forEachIndexed { n, fr ->
+            out.append("\t#").append(n).append(" 0x").append(java.lang.Long.toHexString(fr.num(1))).append(' ')
+                .append(fr.text(6).substringAfterLast('/')).append(' ').append(fr.text(4).take(160)).append('\n')
+        }
+        return out.toString()
     }
 
     private fun write(app: Context, t: Thread, e: Throwable) {

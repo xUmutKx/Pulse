@@ -191,7 +191,7 @@ internal fun WeekBars(values: List<Long>, label: (Long) -> String) {
 
 /** The groups of the overview: privacy, defaults, usage, about. */
 @Composable
-internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int, onLinks: () -> Unit = {}, onPermissions: () -> Unit) {
+internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: AppLinks.State, onPermissions: () -> Unit) {
     fun open(action: String, data: Boolean = true) = runCatching {
         ctx.startActivity((if (data) Intent(action, Uri.parse("package:$pkg")) else Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess || runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
@@ -201,6 +201,7 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     if (sheet == "battery") AppBatterySheet(pkg) { sheet = "" }
     if (sheet == "usage") AppUsageSheet(pkg, o) { sheet = "" }
     if (sheet == "net") AppNetSheet(pkg) { sheet = "" }
+    if (sheet == "links") AppLinksSheet(pkg) { sheet = "" }
     val openTool = com.umutk.pulse.LocalOpenTool.current
     InfoGroup(tr("Privacy", "Gizlilik")) {
         // notifications switch here with root or Shizuku; Pulse never jumps into the phone's own Settings pages from App info
@@ -222,7 +223,7 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     }
     AppGuardGroup(pkg, openTool) { sheet = "net" }
     InfoGroup(tr("Defaults", "Varsayılanlar")) {
-        InfoRow("link", tr("Open by default", "Varsayılan olarak aç"), if (links > 0) tr("$links links", "$links bağlantı") else tr("No links", "Bağlantı yok"), onClick = onLinks)
+        InfoRow("link", tr("Open by default", "Varsayılan olarak aç"), if (links.hosts.isNotEmpty()) tr("${links.on} of ${links.hosts.size} links on", "${links.hosts.size} linkten ${links.on} açık") else tr("No links", "Bağlantı yok"), onClick = { sheet = "links" })
     }
     InfoGroup(tr("Usage", "Kullanım")) {
         if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli"), onClick = { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) })
@@ -553,7 +554,7 @@ private fun AppUsageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
 
 /** A plain sheet in the look's panel colour with a title and a Close button. */
 @Composable
-private fun InfoSheet(title: String, close: () -> Unit, content: @Composable () -> Unit) {
+internal fun InfoSheet(title: String, close: () -> Unit, content: @Composable () -> Unit) {
     // drawn in the window look like every other pop-up: Windows 11 see-through (blurred where the phone can), AMOLED pure black with a hairline edge
     val w = com.umutk.pulse.LocalWindowLook.current
     val win11 = w.id == "win11" || (T.id == "win11" && !T.material)
