@@ -1,0 +1,14 @@
+/* Draws a promo scene (or a played moment) without a browser: node shot.js <out.png> <scene 1-6 | title | play> [w] [h] [en|tr]
+   Needs npm gl@10.0.0-rc.4 (webgl2) in NODE_PATH and, for the picture file, python3 with PIL. */
+const vm=require('vm'),fs=require('fs'),cp=require('child_process'),createGL=require('gl');const D=__dirname+'/../';const[OUT,SC,w0,h0,LANG='en']=process.argv.slice(2),w=+w0||1280,h=+h0||720;
+const gl=createGL(w,h,{antialias:false,alpha:false,preserveDrawingBuffer:true},{contextType:'webgl2'});
+const mk=()=>{const e={style:{setProperty(){}},dataset:{},hidden:false,children:[],classList:{add(){},remove(){},toggle(){},contains(){return false}},append(){},prepend(){},remove(){},addEventListener(){},setAttribute(){},querySelector(){return null},querySelectorAll(){return[]},focus(){},textContent:'',innerHTML:'',offsetWidth:1};e.firstChild={style:{},remove(){}};return e};const els={},q=s=>s==='#gd'?null:els[s]||(els[s]=mk());
+Object.assign(global,{window:global,location:{search:/^\d/.test(SC)?'?q=1&scene='+SC:'?q=1',href:'http://x/'},innerWidth:w,innerHeight:h,devicePixelRatio:1,matchMedia:()=>({matches:false}),addEventListener(){},requestAnimationFrame(f){global.RAF=f},localStorage:{getItem:()=>null,setItem(){},removeItem(){}}});Object.defineProperty(global,'navigator',{value:{language:LANG,getGamepads:()=>[]},configurable:true});
+global.document={hidden:false,body:mk(),head:mk(),documentElement:mk(),querySelector:q,querySelectorAll:()=>[],getElementById:i=>q('#'+i),createElement:mk,createElementNS:mk,addEventListener(){},fonts:null};const cv=q('#c');cv.getContext=()=>gl;cv.width=w;cv.height=h;global.setInterval=()=>0;let sd=7;Math.random=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+vm.runInThisContext(['../_guide','../_plus','core','data','world','models','gl','play','audio','ui','guide','main'].map(f=>fs.readFileSync(D+f+'.js','utf8').replace(/^'use strict';/,'')).join('\n;')+';globalThis.H=H;globalThis.API={G,UI,act,IN,GL,get S(){return S},Bits,light,SKY}',{filename:'all.js'});
+exports.save=(file=OUT)=>{const b=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b);fs.writeFileSync(file+'.raw',b);cp.execFileSync('python3',['-I','-c',`import sys
+from PIL import Image
+Image.frombytes('RGBA',(${w},${h}),open(sys.argv[1]+'.raw','rb').read()).transpose(1).convert('RGB').save(sys.argv[1],quality=90)`,file]);fs.unlinkSync(file+'.raw')};
+setTimeout(()=>{let now=0;const run=(n,d=40)=>{for(let i=0;i<n;i++){now+=d;RAF(now)}};run(2);
+ if(SC==='play'){const E=process.env;API.act('new');API.S.tod=+(E.TOD||.4);const P=API.G.p;if(E.AT){const a=E.AT.split(',').map(Number);P.x=a[0];P.z=a[1];P.yaw=a[2];P.pitch=a[3]||0;P.y=H(a[0],a[1])}run(+(E.N||12));if(E.PULL){API.IN.b.pull=1;run(8)}}else run(SC==='title'?30:22);
+ const e=gl.getError();if(e)console.log('gl error',e);exports.save();console.log(OUT,'draws',API.GL.draws);process.exit()},150);
