@@ -1,5 +1,5 @@
 'use strict';
-/* Tin March: the rules alone, nothing drawn and nothing of the page. Everything lies at x (the lane, -3.6..3.6) and d (how far along the floor).
+/* Shoebox Brigade: the rules alone, nothing drawn and nothing of the page. Everything lies at x (the lane, -3.6..3.6) and d (how far along the floor).
    A march is made of rows, read one after the other, 14 apart; '>n' asks for another distance before the next one:
      g A B      two cards on the string: +n -n xn /n, drum, can (cannon), glue
      b S n      n dust puffs at the left, right, middle or all over (L R C W); B S n is heavy lumps
