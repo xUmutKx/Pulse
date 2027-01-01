@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script><script src="../_pad.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Okey</title>
+<meta name="description" content="Okey, the Turkish tile game, plain and whole: fourteen tiles, sets, runs or seven pairs, the indicator and the okey, counted down from 20, alone or in pairs, against three players or friends.">
+</head>
+<body>
+<script src="../_g3.js"></script>
+<script src="../_table.js"></script>
+<script src="../_flat.js"></script>
+<script src="../_coach.js"></script>
+<script id="rules">
+/* Okey, the plain game. Tiles 0..103: t%52 is colour*13 + number-1 (colours yellow, blue, black, red), each twice; 104 and 105 are the false jokers.
+   Fourteen tiles on a rack; whoever has all fourteen in sets and runs, or in seven pairs, throws the fifteenth and the hand is theirs. Points are counted down. */
+const Rules=(()=>{const FALSE=t=>t>103,col=t=>(t%52)/13|0,num=t=>t%13+1;
+  const mix2=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;const q=a[i];a[i]=a[j];a[j]=q}return a};
+  const wild=(t,ok)=>!FALSE(t)&&t%52===ok,plain=(t,ok)=>FALSE(t)?ok:t%52,C=(t,ok)=>plain(t,ok)/13|0,N=(t,ok)=>plain(t,ok)%13+1;
+  const prev=j=>(j+3)%4,foes=(S,j)=>[0,1,2,3].filter(i=>i!==j&&!(S.team&&i===(j+2)%4));
+  const make=(n,team)=>({n,team:!!team,total:[n,n,n,n],rounds:[],dealer:3,hands:[[],[],[],[]],melds:[],piles:[[],[],[],[]],stock:[],threw:[0,0,0,0],opened:[0,0,0,0],phase:'end',ok:0,ind:-1});
+  function deal(S,r=Math.random){S.dealer=(S.dealer+1)%4;const a=mix2(Array.from({length:106},(_,i)=>i),r);const k=a.findIndex(t=>!FALSE(t));S.ind=a.splice(k,1)[0];S.ok=col(S.ind)*13+num(S.ind)%13;S.turn=(S.dealer+1)%4;S.hands=[0,1,2,3].map(j=>a.splice(0,j===S.turn?15:14));S.stock=a;S.piles=[[],[],[],[]];S.melds=[];S.threw=[0,0,0,0];S.score=[0,0,0,0];S.seen=-1;S.took=-1;S.phase='play';S.win=-1;S.mult=1;S.how='';S.end='';S.moves=0}
+
+  // ---------------------------------------------------------------- what may lie together
+  /** Tiles as a run or a set: {k, n: first number, c, tiles in order} or null. After 13 a 1 may follow, and nothing after that. */
+  function meld(l,ok){const m=l.length;if(m<3||m>13)return null;const re=l.filter(t=>!wild(t,ok));if(!re.length)return null;if(m<=4&&re.every(t=>N(t,ok)===N(re[0],ok))&&new Set(re.map(t=>C(t,ok))).size===re.length)return{k:'set',n:N(re[0],ok),c:-1,v:m,tiles:l.slice()};
+    if(!re.every(t=>C(t,ok)===C(re[0],ok)))return null;for(const top of[0,1]){const at=t=>top&&N(t,ok)===1?14:N(t,ok),s=re.slice().sort((a,b)=>at(a)-at(b));if(s.some((t,i)=>i&&at(t)===at(s[i-1])))continue;const lo=at(s[0]),hi=at(s[s.length-1]),free=m-(hi-lo+1);if(free<0)continue;const a=Math.max(1,lo-Math.max(0,free-(14-hi))),b=a+m-1;if(b>14)continue;const ws=l.filter(t=>wild(t,ok)),o=[];let i=0;for(let n=a;n<=b;n++)o.push(i<s.length&&at(s[i])===n?s[i++]:ws.shift());return{k:'run',n:a,c:C(s[0],ok),v:m,tiles:o}}return null}
+  const pair=(l,ok)=>l.length===2&&(wild(l[0],ok)||wild(l[1],ok)||plain(l[0],ok)===plain(l[1],ok))?{k:'pair',n:0,c:-1,v:1,tiles:l.slice()}:null;
+
+  /** The best way to lay a hand: every tile once. [L] how many of each kind nobody has shown: then two that wait for a third count for something too. {v, gs whole groups, two waiting ones, rest}. */
+  function solve(h,ok,L){const w=h.filter(t=>wild(t,ok)),a=h.filter(t=>!wild(t,ok)).sort((x,y)=>C(x,ok)-C(y,ok)||N(x,ok)-N(y,ok)),n=a.length,nu=a.map(t=>N(t,ok)),co=a.map(t=>C(t,ok)),at=Array.from({length:60},()=>[]),memo=new Map();a.forEach((t,i)=>at[co[i]*15+nu[i]].push(i));
+    const free=(m,c,x)=>{for(const i of at[c*15+(x===14?1:x)])if(!(m>>i&1))return i;return-1},live=(c,x)=>x<1||x>14?0:L[c*13+(x===14?1:x)-1];
+    const go=(i,mask,W)=>{while(i<n&&mask>>i&1)i++;if(i>=n)return{v:L?W*9:0,g:null,nx:null};const key=mask*4+W;let b=memo.get(key);if(b)return b;const m0=mask|1<<i,c=co[i],x=nu[i];let r=go(i+1,m0,W);b={v:r.v,g:null,nx:r};const put=(v,ids,m,W2,half)=>{const r=go(i+1,m,W2);if(r.v+v>b.v+1e-9)b={v:r.v+v,g:{ids,half},nx:r}};
+      // runs this one is part of: it may stand first or after a joker; a 1 may also stand at the end
+      for(const p of x===1?[1,14]:[x]){const lo=p===14&&x===1?2:Math.max(1,p-W);for(let s=lo;s<=p;s++){let m=m0,W2=W,ids=[],fine=true;for(let y=s;y<=14&&y-s<13;y++){if(y===p){ids.push(i)}else{const q=free(m,c,y);if(q>=0){m|=1<<q;ids.push(q)}else if(W2>0){W2--;ids.push(-1)}else{if(y<p)fine=false;break}}if(y>=p&&ids.length>2)put(ids.length*10,ids.slice(),m,W2)}if(!fine)continue}}
+      // sets of the same number
+      const o=[];for(let z=0;z<4;z++)if(z!==c){const q=free(m0,z,x);if(q>=0)o.push(q)}for(let s=0;s<1<<o.length;s++){let m=m0;const ids=[i];for(let k=0;k<o.length;k++)if(s>>k&1){m|=1<<o[k];ids.push(o[k])}for(let u=0;u<=W&&ids.length+u<5;u++)if(ids.length+u>2)put((ids.length+u)*10,[...ids,...new Array(u).fill(-1)],m,W-u)}
+      if(L){for(const q of o){let z=0;for(let k=0;k<4;k++)if(k!==c&&k!==co[q])z+=live(k,x);if(z)put(7+Math.min(z,4)*1.1,[i,q],m0|1<<q,W,1)}
+        for(const p of x===1?[1,14]:[x])for(const d of[1,2])for(const e of[p+d,p-d]){if(e<1||e>14)continue;const q=free(m0,c,e);if(q<0||q===i)continue;const lo=Math.min(p,e),z=d===2?live(c,lo+1):live(c,lo-1)+live(c,lo+2);if(z)put(7+Math.min(z,4)*1.1,lo===p?[i,q]:[q,i],m0|1<<q,W,1)}}
+      memo.set(key,b);return b};
+    let r=go(0,0,w.length);const v=r.v,gs=[],two=[],ws=w.slice(),used=new Set();while(r){if(r.g){const g=r.g.ids.map(i=>i<0?ws.shift():a[i]);g.forEach(t=>used.add(t));(r.g.half?two:gs).push(g)}r=r.nx}return{v,gs,two,rest:h.filter(t=>!used.has(t))}}
+  /** Pairs in a hand, jokers with what stands alone. */
+  function twins(h,ok){const w=h.filter(t=>wild(t,ok)),by=new Map(),gs=[];for(const t of h)if(!wild(t,ok)){const p=plain(t,ok);if(by.has(p)){gs.push([by.get(p),t]);by.delete(p)}else by.set(p,t)}const one=[...by.values()];while(w.length&&one.length)gs.push([one.shift(),w.shift()]);while(w.length>1)gs.push([w.shift(),w.shift()]);return{gs,rest:[...one,...w]}}
+  /** Fourteen tiles with nothing left over: {how: sets | pairs, gs} or null. */
+  function whole(h,ok){if(h.length!==14)return null;const p=twins(h,ok);if(p.gs.length===7)return{how:'pairs',gs:p.gs};const s=solve(h,ok);return s.rest.length?null:{how:'sets',gs:s.gs}}
+  const worth=(w,t,ok)=>(w.how==='pairs'?4:2)*(wild(t,ok)?2:1);
+  /** The dearest way to end with the fifteen tiles [h]: {t the one thrown, v, how, gs} or null. */
+  function ends(h,ok){if(h.length!==15)return null;let b=null;const seen=new Set();for(const t of h){const k=plain(t,ok)+(wild(t,ok)?99:0);if(seen.has(k))continue;seen.add(k);const w=whole(h.filter(x=>x!==t),ok);if(w){const v=worth(w,t,ok);if(!b||v>b.v)b={t,v,...w}}}return b}
+
+  // ---------------------------------------------------------------- a turn
+  const mine=(S,j,p)=>{if(S.turn!==j||(p?S.phase!==p:S.phase==='end'))throw Error('turn '+S.phase+' '+p)},less=(S,j,t)=>{const h=S.hands[j],k=h.indexOf(t);if(k<0)throw Error('tile');h.splice(k,1)};
+  function draw(S,j){mine(S,j,'draw');if(!S.stock.length)throw Error('empty');const t=S.stock.shift();S.hands[j].push(t);S.took=-1;S.phase='play';return t}
+  function take(S,j){mine(S,j,'draw');const p=S.piles[prev(j)];if(!p.length)throw Error('empty');const t=p.pop();S.hands[j].push(t);S.phase='play';return t}
+  const pay=(S,j,v)=>{for(const i of foes(S,j)){S.score[i]-=v;S.total[i]-=v}};
+  /** The twin of the tile turned up, shown before one's first throw: a point off the others. */
+  const canShow=(S,j)=>S.seen<0&&!S.threw[j]&&S.turn===j&&S.phase!=='end'&&S.hands[j].some(t=>!FALSE(t)&&t%52===S.ind%52);
+  /** [unseen] the hand of someone else, whose tiles this page does not know. */
+  function show(S,j,unseen){mine(S,j);if(!unseen&&!canShow(S,j))throw Error('show');S.seen=j;pay(S,j,1)}
+  function drop(S,j,t){mine(S,j,'play');less(S,j,t);S.moves++;S.threw[j]=1;S.took=-1;S.piles[j].push(t);if(!S.stock.length){S.end='stock';close(S);return}S.turn=(j+1)%4;S.phase='draw'}
+  /** The last throw: what stays on the rack is whole. */
+  function out(S,j,t){mine(S,j,'play');const h=S.hands[j],w=h.includes(t)&&whole(h.filter(x=>x!==t),S.ok);if(!w)throw Error('not whole');less(S,j,t);S.moves++;S.piles[j].push(t);S.how=w.how;S.mult=worth(w,t,S.ok);S.melds=w.gs.map(g=>{const m=w.how==='pairs'?pair(g,S.ok):meld(g,S.ok);m.by=j;return m});S.hands[j]=[];S.win=j;S.end='win';pay(S,j,S.mult);close(S)}
+  function close(S){S.phase='end';S.rounds.push(S.score.slice())}
+  const done=S=>S.phase==='end'&&Math.min(...S.total)<=0;
+  const view=(S,j)=>({me:j,hand:S.hands[j].slice(),piles:S.piles.map(p=>p.slice()),stock:S.stock.length,ind:S.ind,ok:S.ok,phase:S.turn===j?S.phase:'wait',total:S.total.slice(),team:S.team,can:canShow(S,j),moves:S.moves});
+
+  // ---------------------------------------------------------------- the machine
+  /** How many of each tile nobody has shown yet; the false jokers stand where the okey would. */
+  function unseen(V){const l=new Array(52).fill(2),ok=V.ok,all=[...V.hand,...V.piles.flat()];for(const t of all)if(!FALSE(t)&&t%52!==ok)l[t%52]--;l[V.ind%52]--;l[ok]=2-all.filter(FALSE).length;return l}
+  const fit=(h,ok,L)=>{const s=solve(h,ok,L),p=twins(h,ok).gs.length;let v=s.v;for(const t of s.rest){const c=C(t,ok),n=N(t,ok);for(const d of[-2,-1,1,2])if(n+d>0&&n+d<14)v+=L[c*13+n+d-1]*.16;for(let z=0;z<4;z++)if(z!==c)v+=L[z*13+n-1]*.16}return Math.max(v,p>4?p*18+2:0)};
+  /** How many tiles still out would end the game for the fourteen in [h]. */
+  function outs(h,ok,L){let n=0;const base=solve(h,ok).rest.length,p=twins(h,ok).gs.length;if(base>4&&p<6)return 0;for(let k=0;k<52;k++){if(!L[k])continue;const t=k===ok?104:k,H=[...h,t],s=solve(H,ok);if(s.rest.length===1||!s.rest.length&&s.gs.some(g=>g.length>3)||p===6&&twins(H,ok).gs.length===7)n+=L[k]}return n}
+  /** [lv] 0 careless, 1 steady, 2 sharp. */
+  function choose(V,lv=2,r=Math.random){const{hand:h,ok,me}=V,L=unseen(V);if(V.can)return{m:'show'};
+    if(V.phase==='draw'){const p=V.piles[prev(me)],t=p[p.length-1];if(t==null)return{m:'draw'};const H=[...h,t];if(wild(t,ok)||ends(H,ok))return{m:'take'};if(!lv&&r()<.45)return{m:'draw'};const a=fit(h,ok,L),b=Math.max(...pick(H,ok,L).map(x=>x.v));return b>a+(lv>1?8:11)||lv>1&&b>a+2&&outs(h,ok,L)<1&&b>=105?{m:'take'}:{m:'draw'}}
+    const e=ends(h,ok);if(e)return{m:'out',t:e.t};const l=pick(h,ok,L);for(const x of l)x.v+=r()*[9,2.5,.2][lv];l.sort((a,b)=>b.v-a.v);
+    if(lv>1&&l[0].v>88){for(const x of l.slice(0,4))x.o=outs(h.filter(q=>q!==x.t),ok,L);l.splice(0,4,...l.slice(0,4).sort((a,b)=>b.o-a.o||b.v-a.v))}return{m:'drop',t:l[0].t}}
+  function pick(h,ok,L){const seen=new Set(),o=[];for(const t of h){const k=plain(t,ok);if(wild(t,ok)||seen.has(k))continue;seen.add(k);o.push({t,v:fit(h.filter(x=>x!==t),ok,L)})}return o.length?o:[{t:h[0],v:0}]}
+  return{col,num,make,deal,draw,take,show,canShow,drop,out,ends,whole,meld,pair,wild,plain,C,N,FALSE,solve,twins,choose,unseen,view,done,prev,foes,goes:()=>-1,fits:()=>-1}})();
+</script>
+<script>
+'use strict';
+let S=null,IT=[],ask=null,last={c:-1,t:0},slots=[],sel=-1,sure=-1,drag=null,want=null,G={},lie=[];const MODES=[[20,0],[10,0],[20,1],[10,1]],name=j=>Link.who(j)||(j===0?t('You','Sen'):FOLK[[0,2,3,4][j]].name),INKS=['#d08a00','#1a5cb8','#1c1f26','#c9242c'],TW=1.25,TH=1.75,TT=.42,
+  /* the inks for dark tiles and for metal and wood; black turns white on black */INKS2=[INKS,['#ffc93c','#5ab4ff','#f4f4f6','#ff5a5a'],['#fff3c4','#0f3a8c','#17130c','#9c1010']],ink=i=>INKS2[TINK[Kit.keep.tile|0]||0][i],
+  RACKS=[[0x5c2a1c,WOOD],[0xc89a5c,WOOD],[0x7a4824,WOOD],[0x17171b,GLOSS],[0xf0ece4,GLOSS],[0xa81c24,GLOSS],[0x1f4a9a,GLOSS],[0x1f6a48,GLOSS],[0xd8a030,METAL],[0xb4bac4,METAL],[0xe4e0dc,MARBLE],[0xe07aa0,GLOSS]],
+  SETS=()=>[[t('Classic','Klasik'),'#6c2433',{}],[t('Black tiles','Siyah taş'),'linear-gradient(#17171b 50%,#6c2433 50%)',{tile:6,rack:3}],[t('All black','Tam siyah'),'#000',{skin:8,room:13,tile:6,rack:3}],[t('All black 2D','Tam siyah 2D'),'#000',{skin:8,room:13,tile:6,rack:3,view:1}],[t('Gold','Altın'),'linear-gradient(135deg,#e8b84a,#8a5a14)',{skin:9,room:3,tile:7,rack:8}],[t('Snow','Kar'),'linear-gradient(#6fa4dc,#e8f0f8)',{skin:4,room:14,tile:1,rack:1}],[t('Marble','Mermer'),'linear-gradient(135deg,#f4f1ea,#b0a898)',{skin:10,room:4,tile:1,rack:10}],[t('Garden','Bahçe'),'linear-gradient(#8fc6ee,#6d9a4a)',{skin:2,room:8,tile:2,rack:1}],[t('Night','Gece'),'#1c2a5c',{skin:1,room:10,tile:10,rack:6}]];
+/** An eight-pointed star, as on old tiles of Seljuk walls. */
+const star8=(x,r)=>{x.beginPath();for(let i=0;i<16;i++){const a=i/16*TAU-PI/2,q=i&1?r*.765:r;x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.closePath()};
+/** The faces: 0..51 the numbers over a ring of their colour, 52 the false joker. The tile itself shows through. */
+function face(x,i,w,h){if(i>53)return;if(Kit.keep.tile===6){x.strokeStyle=i===53?'#5a5a66':'#44444e';x.lineWidth=4;x.beginPath();x.roundRect(7,7,w-14,h-14,13);x.stroke()}if(i===53)return;x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  if(i===52){x.save();x.translate(w/2,h/2);for(let k=0;k<4;k++){x.fillStyle=ink(k);x.save();x.rotate(k*PI/2);x.beginPath();x.moveTo(0,0);star8(x,60);x.clip();x.beginPath();x.moveTo(0,0);x.lineTo(80,-80);x.lineTo(80,80);x.fill();x.restore()}x.fillStyle=Kit.keep.tile===6?'#101014':'#fff8e8';star8(x,34);x.fill();x.fillStyle=ink(3);x.beginPath();x.arc(0,0,11,0,TAU);x.fill();x.restore();return}
+  const n=i%13+1;x.fillStyle=x.strokeStyle=ink(i/13|0);x.font='700 '+(n>9?96:112)+'px Georgia,"Noto Serif","Times New Roman",serif';x.save();x.translate(w/2,h*.38);if(n>9)x.scale(.9,1);x.lineWidth=3;x.strokeText(n,0,0);x.fillText(n,0,0);x.restore();x.lineWidth=7;x.beginPath();x.arc(w/2,h*.81,17,0,TAU);x.stroke();x.beginPath();x.arc(w/2,h*.81,6,0,TAU);x.fill()}
+const show=c=>c>103?52:c%52,seeded=a=>()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+
+/** Tiles that lie face down on one's own rack: those turned by hand, and the okey by itself (as at a real table) while that is on. */
+let over=new Set();const down=c=>over.has(c)!==(!Kit.keep.up&&!!S&&Rules.wild(c,S.ok));
+
+// ---------------------------------------------------------------- where everything has its place
+/** The rack is held near the eye, small, so that the edge of the table never cuts it. */
+const RK=.62;
+function geo(){const W=innerWidth,H=innerHeight,tall=T.tall,cols=tall?13:15,rows=2,tw=tall?Math.min(42,(W-18)/13):Math.min(42,W*.7/15,H*.112),th=tw*1.4,gy=tall?8:7,low=tall?12:7,rackH=rows*(th+gy)+6,reach=low+rackH;
+  G={W,H,tall,cols,rows,tw,th,gy,low,reach,d:T.deep(TW*.965*RK,tw)};G.top=H-reach;document.documentElement.style.setProperty('--by',(reach+7)+'px');document.body.classList.toggle('wide',!tall);T.low=reach+(tall?20:16);T.reach=reach;
+  const zb=tall?Math.min(7.4,T.on(W/2,H-reach-84)[1]):T.on(W/2,H-reach-26)[1],zt=tall?-9:-6.1,px=tall?5.4:14.4;G.zb=zb;G.zt=zt;G.sp=tall?.95:.9;G.pile=[{x:px,z:zb},{x:tall?4.6:13.8,z:zt+(tall?.1:.6)},{x:tall?-4.8:-13.8,z:zt+(tall?.1:.6)},{x:-px,z:zb}];G.cz=(zt+zb)/2+(tall?.5:.2);G.stock={x:0,z:G.cz};G.ind={x:0,z:G.cz};
+  G.area=tall?{x0:-5.2,x1:5.2,z0:zt+1.3,z1:zb-1.5}:{x0:S&&S.lesson?-6.6:-12.4,x1:12.4,z0:zt-.9,z1:zb+.9}}
+const slotAt=i=>({x:G.W/2+(i%G.cols-(G.cols-1)/2)*G.tw,y:G.top+5+(i/G.cols|0)*(G.th+G.gy)+G.th/2});
+const slotOf=(x,y)=>{if(y<G.top-14)return-1;const c=clamp(Math.round((x-G.W/2)/G.tw+(G.cols-1)/2),0,G.cols-1),r=clamp(Math.floor((y-G.top-3)/(G.th+G.gy)),0,G.rows-1);return r*G.cols+c};
+/** The groups on the rack: tiles that touch each other in one row. Where several sets stand side by side without a gap they are told apart, so that as much as can be counts. */
+function groups(two=S.opened[0]===2){const o=[];for(let r=0;r<G.rows;r++){let g=[];for(let c=0;c<=G.cols;c++){const v=c<G.cols?slots[r*G.cols+c]:null;if(v!=null)g.push(v);else if(g.length){o.push(...split(g,two));g=[]}}}return o}
+function split(g,two){const n=g.length,is=l=>two?Rules.pair(l,S.ok):Rules.meld(l,S.ok);if(n<4||is(g))return[g];const b=[{v:0,k:0}];for(let i=1;i<=n;i++){let q={v:b[i-1].v,k:1};for(let k=two?2:3;k<=Math.min(i,two?2:13);k++){const m=is(g.slice(i-k,i));if(m&&b[i-k].v+(m.v||1)>q.v)q={v:b[i-k].v+(m.v||1),k}}b.push(q)}
+  if(!b[n].v)return[g];const o=[];let loose=[];for(let i=n;i>0;){const k=b[i].k;if(k>1){if(loose.length){o.unshift(loose);loose=[]}o.unshift(g.slice(i-k,i))}else loose.unshift(g[i-1]);i-=k}if(loose.length)o.unshift(loose);return o}
+/** Puts groups on the rack with a gap between them; the first of [ways] to cut up the loose tiles that finds room is taken. */
+function pack(gs,...ways){const n=G.cols*G.rows;for(const gap of[1,0])for(const w of ways.length?ways:[[]]){const all=[...gs,...w].filter(g=>g.length).flatMap(g=>{const o=[];for(let i=0;i<g.length;i+=G.cols)o.push(g.slice(i,i+G.cols));return o}),k=all.length;if(k>16)continue;
+    // which groups share a row: read in order, the first row as full as it goes, else any way that fits
+    const len=m=>{let l=-gap;for(let i=0;i<k;i++)if(m>>i&1)l+=all[i].length+gap;return Math.max(0,l)},full=(1<<k)-1;let hit=-1;for(let c=k;c>=0&&hit<0;c--){const m=(1<<c)-1;if(len(m)<=G.cols&&len(full^m)<=G.cols)hit=m}for(let m=0;m<=full&&hit<0;m++)if(len(m)<=G.cols&&len(full^m)<=G.cols)hit=m;if(hit<0)continue;
+    const s=new Array(n).fill(null);for(const r of[0,1]){let c=r*G.cols;all.forEach((g,i)=>{if((hit>>i&1)!==(r?0:1))return;for(const v of g)s[c++]=v;c+=gap})}slots=s;return}
+  slots=new Array(n).fill(null);[...gs,...(ways[ways.length-1]||[])].flat().forEach((v,i)=>slots[i]=v)}
+/** The loose tiles, cut up ever more coarsely: what may still become a set side by side, then by colour, then in one line. An okey stands by itself at the end. */
+function loose(rest){const ok=S.ok,N=t=>Rules.N(t,ok),C=t=>Rules.C(t,ok),w=rest.filter(t=>Rules.wild(t,ok)),l=rest.filter(t=>!Rules.wild(t,ok)).sort((a,b)=>C(a)-C(b)||N(a)-N(b)),col=[0,1,2,3].map(c=>l.filter(t=>C(t)===c)).filter(g=>g.length),near=[],used=new Set();
+  for(const g of col){let q=[];for(const t of g){if(q.length&&(N(t)-N(q[q.length-1])>2||N(t)===N(q[q.length-1]))){near.push(q);q=[]}q.push(t)}near.push(q)}const one=near.filter(g=>g.length<2).flat(),more=near.filter(g=>g.length>1),same=[];for(const t of one){if(used.has(t))continue;const g=one.filter(x=>!used.has(x)&&N(x)===N(t)&&(x===t||C(x)!==C(t)));if(g.length>1){g.forEach(x=>used.add(x));same.push(g)}}const solo=one.filter(t=>!used.has(t));
+  return[[...more,...same,solo,w],[...more,[...same.flat(),...solo],w],[...col,w],[...more,[...same.flat(),...solo,...w]],[l,w],[[...l,...w]]]}
+/** The rack holds what the hand holds: new tiles find a place, gone ones leave it. */
+function sync(){const n=G.cols*G.rows,h=S.hands[0],to=want&&performance.now()-want.t<5000?want.s:-1;if(slots.length!==n||slots.cols!==G.cols){const g=slots.cols?(()=>{const o=[],k=slots.cols;for(let r=0;r*k<slots.length;r++){let q=[];for(let c=0;c<=k;c++){const v=c<k?slots[r*k+c]:null;if(v!=null)q.push(v);else if(q.length){o.push(q);q=[]}}}return o})():[];pack(g.filter(q=>q.length>2),...loose(g.filter(q=>q.length<3).flat()))}
+  slots=slots.map(v=>v!=null&&h.includes(v)?v:null);for(const v of h)if(!slots.includes(v)){let k=-1;for(let i=n-1;i>=0;i--)if(slots[i]==null){k=i;break}for(let i=n-1;i>0;i--)if(slots[i]==null&&slots[i-1]==null&&(i%G.cols)){k=i;break}slots[k]=v;if(to>=0&&h.length===15){want=null;place(v,to)}}slots.cols=G.cols}
+function sortRack(two){const h=S.hands[0],ok=S.ok,by=(a,b)=>Rules.C(a,ok)-Rules.C(b,ok)||Rules.N(a,ok)-Rules.N(b,ok);if(two){const p=Rules.twins(h,ok),l=p.rest.sort((a,b)=>Rules.N(a,ok)-Rules.N(b,ok)||by(a,b));pack(p.gs,[l])}else{const s=Rules.solve(h,ok,Rules.unseen(SEE(0)));pack([...s.gs,...s.two],...loose(s.rest))}slots.cols=G.cols;lay(.28);T.tick(1);words()}
+
+const SZ=()=>[.86,1.06,.68][Kit.keep.tsz|0];
+/** What someone lays lies before them, between their rack and the middle: the ones at the sides along their own edge, the one across so that it can be read from here. */
+function front(d){const a=G.area,cz=G.cz,w=G.tall?1.35:5.6,top=T.above?1.1:1;for(let j=0;j<4;j++){const l=S.melds.filter(m=>(m.by|0)===j);if(!l.length)continue;const side=j&1,sg=j===1?1:-1;
+    // the middle of the place, how far it reaches along the rows and across them, and which way the rows run
+    let cx,z,U,V,ry=0;if(side){const x0=j===1?w:G.tall?a.x0:Math.min(a.x0,-10),x1=j===1?a.x1:-w;cx=(x0+x1)/2;V=x1-x0;z=cz-(G.tall?.3:0);U=G.tall?6.6:Math.min(8.4,a.z1-a.z0);ry=sg*PI/2}else{const x0=G.tall?a.x0:Math.max(a.x0,-5.2),x1=G.tall?a.x1:5.2;cx=(x0+x1)/2;U=x1-x0;const e=G.tall?3.2:1.35,z0=j?a.z0:cz+e,z1=j?cz-e:a.z1;z=(z0+z1)/2;V=z1-z0}
+    let s=top*SZ(),R=null;for(;;s*=.95){const h=TH*s+.14,n=Math.max(1,Math.floor((V+.14)/h));R=[];for(const m of l){const q=m.tiles.length*TW*s,g=.42*s;let r=R.find(r=>r.w+g+q<=U+.01);if(!r){if(q>U+.01&&s>.3||R.length>=n&&s>.3){R=null;break}r={w:-g,l:[]};R.push(r)}r.l.push([m,r.w+g,q]);r.w+=g+q}if(R)break}
+    const h=TH*s+.14,C=Math.cos(ry),D=Math.sin(ry),n=R.length;R.forEach((r,i)=>{const v=(j===2?i-(n-1)/2:(n-1)/2-i)*h+(side?(V-n*h)/2:0);for(const[m,x]of r.l)m.tiles.forEach((c,k)=>{const u=x-r.w/2+(k+.5)*TW*s;IT[c].face=show(c);IT[c].hot=Rules.wild(c,S.ok)?.6:0;T.to(IT[c],{x:cx+C*u+D*v,y:TT*s/2+.02,z:z-D*u+C*v,ry,rx:0,rz:0,s},d,0,1)})})}}
+const layMelds=front;
+const rackPose=(i,up=0)=>{const p=slotAt(i);return T.before(p.x,p.y-up,G.d,RK)};
+T.racks=j=>{if(!T.chairs[j])return null;const c=T.chairs[j],r=farRack(j);return{w:7.55*r.s*(T.playing?1.04:T.tall?.9:1.1),r:Math.hypot(r.x-c.x,r.z-c.z),y:.55*r.s}};
+function farRack(j){const c=T.chairs[j],a=c.a,r=(T.tall?(j===2?4.5:4.7):j===2?4.6:5.3)*c.s;return{x:c.x-Math.sin(a)*r,z:c.z-Math.cos(a)*r,a,s:(T.tall?.5:.58)}}
+function lay(d=.34){geo();sync();const g=G,fl=TT/2;S.stock.forEach((c,i)=>{const n=S.stock.length-1-i;IT[c].face=-1;T.to(IT[c],{x:g.stock.x+(n%2-.5)*TW*.8,y:.02+((n/4|0)+.5)*TT*.8,z:g.stock.z+((n>>1)%2?.5:-.5)*TH*.8,ry:0,rx:0,rz:PI,s:.8},d)});const hi=Math.ceil(S.stock.length/4)*TT*.8;IT[S.ind].face=show(S.ind);T.to(IT[S.ind],{x:g.ind.x,y:hi+fl+.02,z:g.ind.z,ry:.1,rx:0,rz:0,s:.96},d);
+  S.piles.forEach((p,j)=>{const q=g.pile[j],n=p.length;p.forEach((c,i)=>{const k=n-1-i,s=g.sp;IT[c].face=show(c);IT[c].hot=j===3&&S.turn===0&&S.phase==='draw'&&!k&&ask?.5:0;const o=Math.min(k,4),dx=j===0||j===1?-1:1;T.to(IT[c],{x:q.x+dx*o*.34*s,y:(TT*s/2+.02)+Math.max(0,4-o)*TT*s*(n>1?.0:0)+(4-o)*.05,z:q.z-o*.12,ry:((c*37)%23-11)*.024,rx:0,rz:0,s},d*(1+(c*13%5)*.09),0,1+(c*11%7)*.22);IT[c].low=k>5})});
+  layMelds(d);
+  for(let j=1;j<4;j++){if(lie.length)continue;const r=farRack(j),h=S.hands[j],m=Math.ceil(h.length/2),C=Math.cos(r.a),D=Math.sin(r.a);h.forEach((c,i)=>{const row=i<m?0:1,k=row?i-m:i,n=row?h.length-m:m,u=(k-(n-1)/2)*TW*r.s,v=row?-.3:.5;IT[c].face=-1;IT[c].hot=0;T.to(IT[c],{x:r.x+C*u+D*v,y:(row?.55:1.25)*r.s*1.75,z:r.z-D*u+C*v,ry:r.a,rx:1.15,rz:0,s:r.s},d,0,1)})}
+  const vals=valid(),fin=S.turn===0&&S.phase==='play'&&ask?ending():null;S.hands[0].forEach(c=>{const i=slots.indexOf(c),it=IT[c];it.face=show(c);if(drag&&drag.c===c)return;it.hot=Rules.wild(c,S.ok)?.75:fin&&fin.t===c?.95:vals.has(c)?.3:0;const p=rackPose(i,c===sel?G.th*.22:0);if(down(c))p.rz+=PI;T.to(it,p,d,0,.2)});if(!S.lesson||S.drill)Koc.marks()}
+/** The way this hand can end now, worked out once for each hand. */
+let endK='',endV=null;const ending=()=>{const h=S.hands[0],k=h.join()+S.ok;if(k!==endK){endK=k;endV=Rules.ends(h,S.ok)}return endV},fits14=t=>{const h=S.hands[0];return h.length===15&&Rules.whole(h.filter(x=>x!==t),S.ok)};
+/** Tiles on the rack that stand in a whole group; pairs count once there are enough of them to go that way. */
+function valid(){const o=new Set(),p=prs();mel().flat().forEach(c=>o.add(c));if(p.length>4)p.flat().forEach(c=>o.add(c));return o}
+const mel=()=>groups(false).filter(g=>Rules.meld(g,S.ok)),prs=()=>groups(true).filter(g=>Rules.pair(g,S.ok));
+
+const PIC={sets:'M3 7h5v10H3zM9.500 7h5v10h-5zM16 7h5v10h-5z',two:'M4 6h6v12H4zM14 6h6v12h-6z',stock:'M5 14h14M5 18h14M12 4v7M8.500 8l3.500 3.500L15.500 8',take:'M20 6v6H6M10 8l-4 4 4 4',ind:'M7 4h10v16H7zM12 8v5M12 16v.500',go:'M5 21V4M5 5h13l-3 4 3 4H5',no:'M6 6l12 12M18 6L6 18',throw:'M4 18c2-7 7-10 14-9M14 5l5 4-4 5',lv:'M5 19v-5M12 19V9M19 19V4'};
+const mini=c=>'<span style="display:inline-block;min-width:22px;padding:1px 3px;border-radius:5px;background:#f9f3e6;color:'+(c>103?'#7a4ab0':INKS[c%52/13|0])+';font:700 1em Georgia,serif">'+(c>103?'✶':c%13+1)+'</span>';
+const finish=(t0=-1)=>{const e=ending(),w=t0>=0&&fits14(t0);if(!w&&!e)return false;ask({m:'out',t:w?t0:e.t});return true};
+function bar(){if(Ders.calm&&!Ders.bar){T.bar([]);return}if(Ders.bar){T.bar(typeof Ders.bar==='function'?Ders.bar():Ders.bar);return}const b=[],me=S.turn===0&&!!ask;if(sure>=0){T.bar([{i:PIC.throw,n:mini(sure)+' okey',l:t('Throw','At'),f:()=>{const c=sure;sure=-1;ask&&ask({m:'drop',t:c})}},{i:PIC.no,l:t('No','Vazgeç'),go:1,f:()=>{sure=-1;bar()}}]);return}
+  if(S.phase!=='end'){b.push({i:PIC.sets,n:t('Runs','Seri'),l:t('Arrange in sets','Seri diz'),s:'s1',f:()=>sortRack(0)},{i:PIC.two,n:t('Pairs','Çift'),l:t('Arrange in pairs','Çift diz'),s:'s2',f:()=>sortRack(1)})}
+  if(me&&Rules.canShow(S,0))b.push({i:PIC.ind,n:mini(S.ind)+' −1',l:t('Show the indicator','Göstergeyi göster'),f:()=>ask({m:'show'})});
+  if(me&&S.phase==='draw'){const p=S.piles[3];if(p.length)b.push({i:PIC.take,n:mini(p[p.length-1]),l:t('Take','Yandan al'),f:take});b.push({i:PIC.stock,l:t('Draw','Çek'),go:1,f:()=>ask({m:'draw'})})}
+  if(me&&S.phase==='play'){const e=ending();if(e)b.push({i:PIC.go,n:t('Finish','Bitir')+' −'+e.v,l:t('Finish','Bitir'),go:1,f:()=>finish()});if(sel>=0&&!(e&&e.t===sel))b.push({i:PIC.throw,n:mini(sel),l:t('Throw','At'),go:!e,f:()=>toss(sel)})}
+  if(me&&!Link.on&&!S.lesson)b.push({i:SIGN.tip,l:t('Advice','Öner'),s:'s3',f:()=>Koc.tip()});T.bar(b)}
+const toss=c=>{if(!ask||S.phase!=='play')return;if(!S.lesson&&fits14(c)){finish(c);return}if(!S.lesson&&Rules.wild(c,S.ok)){sure=c;bar();Kit.tone(220,.18,'square',.05,150);return}ask({m:'drop',t:c})};
+function words(){for(let j=1;j<4;j++)T.name(j,'<b>'+name(j)+'</b><small>'+(S.team&&j===2?t('partner','eşin')+' · ':'')+(S.lesson?'14':S.total[j])+'</small>',S.phase!=='end'&&S.turn===j);T.tag('st',S.stock.length?''+S.stock.length:null,G.stock.x,.2,G.stock.z+(T.tall?2.3:1.75));
+  Kit.hud(S.lesson?[]:[...S.total.map((v,j)=>[v,name(j)]),[S.rounds.length+(S.phase==='end'?0:1),t('Hand','El')]]);bar()}
+const save=()=>{if(S.lesson)return;Kit.keep.g={S,slots:slots.slice(),cols:slots.cols,over:[...over]};Kit.save()};
+
+// ---------------------------------------------------------------- the finger
+function touch(k,e){const x=e.clientX,y=e.clientY;if(!S||S.phase==='end')return;if(k==='down'){if(drag)return;const own=S.hands[0].map(c=>IT[c]),i=T.hit(x,y,q=>own.includes(q),1.12);if(i){drag={c:IT.indexOf(i),i,x,y,mv:0,far:0,at:performance.now(),s:slots.indexOf(IT.indexOf(i))};T.hold=i;const g=drag;setTimeout(()=>{if(drag!==g||g.mv||g.far>11)return;drag=null;T.hold=null;last={c:-1,t:0};if(over.has(g.c))over.delete(g.c);else over.add(g.c);T.tick(1);if(navigator.vibrate)navigator.vibrate(12);dark();lay(.22);save()},430)}else{drag={c:-1,x,y,mv:0};if(ask&&S.phase==='draw'&&!S.lesson){const d=S.stock[0],p=S.piles[3];const L=[[p[p.length-1],q=>q===IT[p[p.length-1]],'take'],[d,q=>S.stock.includes(IT.indexOf(q)),'draw']];for(const[c,ok,m]of L)if(c!=null&&T.hit(x,y,ok,1.35)){Object.assign(drag,{m,i:IT[c]});break}}}return}
+  if(!drag)return;const c=drag.c;if(k==='move'){if(c<0){if(!drag.i)return;if(!drag.mv&&Math.hypot(x-drag.x,y-drag.y)<12)return;drag.mv=1;T.hold=drag.i;const p=T.before(x,y-G.th*.55,G.d-1,RK);Object.assign(drag.i,{x:p.x,y:p.y,z:p.z,ry:0,rx:p.rx,rz:drag.m==='take'?0:PI,s:1.08*RK,go:null,end:null});T.stir();return}drag.far=Math.max(drag.far,Math.hypot(x-drag.x,y-drag.y));if(!drag.mv&&drag.far<12)return;if(!drag.mv){drag.mv=1;sel=-1;light(c);Koc.marks()}const p=T.before(x,y-G.th*.55,G.d-1,RK);Object.assign(drag.i,{x:p.x,y:p.y,z:p.z,ry:0,rx:p.rx,rz:down(c)?PI:0,s:1.08*RK,go:null,end:null});T.stir();return}
+  const q=drag;drag=null;T.hold=null;if(k==='up'&&!q.mv||e.type==='pointercancel'){if(c>=0){dark();lay(.2)}return}
+  if(q.i&&c<0){q.i.end={};if(q.mv&&Math.hypot(x-q.x,y-q.y)<30||!ask){lay(.2);return}if(q.mv){const s=slotOf(x,y-G.th*.3);want=s>=0?{s,t:performance.now()}:null}if(q.m==='take')take();else ask({m:'draw'});if(ask)lay(.2);return}if(c<0){if(Ders.point){Ders.point(x,y);return}if(ask&&k==='tap')onTable(x,y,-1);return}
+  if(q.mv&&q.far<30&&performance.now()-q.at<380){q.mv=0;q.i.end={};dark()}
+  if(!q.mv){const n=performance.now();if(last.c===c&&n-last.t<420&&ask&&S.phase==='play'&&S.took<0){last={c:-1,t:0};sel=c;toss(c);return}last={c,t:n};if(Ders.pick){Ders.pick(c);return}sel=sel===c?-1:c;T.tick(3);lay(.14);bar();if(sel>=0&&ask)light(sel);else dark();return}
+  dark();q.i.end={};const s=slotOf(x,y-G.th*.3);if(s>=0){place(c,s);lay(.16);T.tick(1);save();bar();if(Ders.moved)Ders.moved();return}if(!onTable(x,y-G.th*.4,c)){lay(.25);bar()}}
+/** Moves a tile to a place on the rack; what stands there makes room towards the nearest gap. */
+function place(c,s){const from=slots.indexOf(c);if(from===s)return;slots[from]=null;if(slots[s]!=null){const r=s-s%G.cols,e=r+G.cols;let a=-1,b=-1;for(let i=s;i<e;i++)if(slots[i]==null){b=i;break}for(let i=s;i>=r;i--)if(slots[i]==null){a=i;break}if(b>=0&&(a<0||b-s<=s-a||from===b))for(let i=b;i>s;i--)slots[i]=slots[i-1];else if(a>=0)for(let i=a;i<s;i++)slots[i]=slots[i+1];else slots[from]=slots[s]}slots[s]=c}
+/** While a tile is held: where it may go shines. */
+function light(c){if(!ask||S.phase!=='play')return;G.lit=true;G.fin=!!fits14(c);T.stir()}
+function dark(){for(const m of S.melds)m.tiles.forEach(x=>IT[x].hot=Rules.wild(x,S.ok)?.6:0);G.lit=G.fin=false;T.stir()}
+const near=(x,y,p)=>{const q=G3.spot(p.x,.3,p.z);return q&&Math.hypot(q[0]-x,q[1]-y)<(G.tall?52:46)};
+
+/** A tile let go over the table, or a touch on it: on my pile it is thrown, on the pile in the middle it ends the game when it can. */
+function onTable(x,y,c){if(!ask)return false;const stock=T.hit(x,y,q=>S.stock.includes(IT.indexOf(q)),1.35)||near(x,y,G.stock)||near(x,y,{x:G.stock.x-1.4,z:G.stock.z});if(S.phase==='draw'){if(c>=0){Kit.say(t('First draw a tile','Önce bir taş çek'),1.2);return false}if(S.piles[3].length&&near(x,y,G.pile[3])){take();return true}if(stock){ask({m:'draw'});return true}return false}const v=c>=0?c:sel;if(v<0)return false;
+  if(stock){if(fits14(v)){finish(v);return true}if(c>=0)Kit.say(t('Not finished yet','El henüz bitmiyor'),1.4);return false}if(near(x,y,G.pile[0])||c>=0&&y<G.top-30){toss(v);return sure<0}return false}
+
+// ---------------------------------------------------------------- the round
+async function act(j,m){const me=j===0;if(m.m==='draw'){Rules.draw(S,j);T.tick(1)}else if(m.m==='take'){const c=Rules.take(S,j);T.tick(1);if(!me)T.speak(j,(c>103?'✶':''+(c%13+1))+' ↙',1)}
+  else if(m.m==='show'){Rules.show(S,j,Link.on&&j>0);T.speak(j,t('Indicator!','Gösterge!'),1.8);Kit.tune([659,784],.08,.1)}
+  else if(m.m==='out'){const o=Rules.wild(m.t,S.ok);Rules.out(S,j,m.t);T.tick(1);if(o||S.how==='pairs')Kit.say(o&&S.how==='pairs'?t('Seven pairs, and the okey!','Çifte, hem de okeyle!'):o?t('With the okey!','Okey atarak bitti!'):t('Seven pairs!','Çifte bitti!'),2)}
+  else{Rules.drop(S,j,m.t);T.tick(1)}
+  Link.tell(j,m);over.delete(m.t);sel=-1;sure=-1;Koc.hush();IT.forEach(i=>i.low=0);lay(.34);{const q=m.m==='draw'||m.m==='take'?S.hands[j][S.hands[j].length-1]:m.t;if(q!=null&&j)T.carry(j,IT[q])}save();words();await T.wait(m.m==='show'?.9:.34)}
+async function doTurn(){const j=S.turn;if(j===0&&!T.robot){const m=await new Promise(ok=>{ask=ok;lay(.2);words()});ask=null;dark();T.bar([]);try{await act(0,m)}catch(x){Kit.tone(150,.12,'square',.05,110);sel=-1;lay(.2);words()}return}
+  if(Link.hear(j)){await act(j,await Link.next());return}
+  const a=performance.now(),m=Rules.choose(SEE(j),Kit.keep.lv??2);await T.wait(Math.max(.05,.55+Math.random()*.3-(performance.now()-a)/1000));if(j===0)sync();await act(j,m)}
+/** What belongs to a chair and is not turned round by the table itself: for the page of someone else. */
+const turnMore=(c,k)=>{const f=a=>a.map((_,i)=>a[(i+k)%4]);for(const q of['threw'])if(c[q])c[q]=f(c[q]);if(c.seen>=0)c.seen=(c.seen+4-k)%4;for(const m of c.melds||[])if(m.by>=0)m.by=(m.by+4-k)%4};
+async function run(){for(;;){words();if(S.phase!=='end'){await doTurn();continue}
+    if(S.rounds.length&&!S.shown){S.shown=1;save();T.bar([]);Koc.hush();await T.wait(.5);const w=S.win,good=w===0||S.team&&w===2;if(w>=0){Kit.tune(good?[523,659,784,1047]:[440,392,330],.1);T.speak(w,t('Out!','Bitti!'),1.8)}
+      lie=[1];for(let j=1;j<4;j++){if(j===w)continue;const r=farRack(j),h=S.hands[j].slice().sort((a,b)=>Rules.C(a,S.ok)-Rules.C(b,S.ok)||Rules.N(a,S.ok)-Rules.N(b,S.ok));h.forEach((c,i)=>{IT[c].face=show(c);const k=i%7,q=i/7|0,s=.56,cx=j===2?0:r.x-(j===1?1:-1)*(T.tall?1.6:2.2),cz=j===2?r.z+1.9:r.z+1.2;T.to(IT[c],{x:cx+(k-3)*TW*s,y:.6+TT*s/2,z:cz+q*TH*s,ry:0,rx:0,rz:0,s},.5,i*.02,1)})}await T.wait(w<0?1.4:2.4);lie=[];
+      const end=Rules.done(S),hi=Math.max(...S.total),won=S.total[0]===hi;if(end){const q=(Kit.keep.st=Kit.keep.st||{}),v=q[S.mode]||[0,0];q[S.mode]=[v[0]+(won?1:0),v[1]+1];Kit.keep.g=null;Kit.save()}
+      const why=S.end==='stock'?t('No tiles left: nobody pays','Taş bitti: kimse yazmaz'):(w?name(w)+t(' is out',' bitirdi'):t('You are out','Bitirdin'))+'  ·  −'+S.mult+(S.how==='pairs'?'  '+t('pairs','çifte'):'')+(S.mult===(S.how==='pairs'?8:4)?'  okey':''),top=S.total.map((v,i)=>v===hi?name(i):0).filter(Boolean);
+      const go=await T.sheet(end?(won?t('You win','Kazandın'):top.join(' + ')+(top.length>1?t(' win',' kazandı'):t(' wins',' kazandı'))):why,[0,1,2,3].map(name),S.rounds.map(r=>r.map(v=>v||'·')),S.total,{last:end,p:end?why:''});if(end){if(go){const m=S.mode;T.begin();fresh(m)}return}}
+    S.shown=0;lie=[];await Link.deal(S,()=>Rules.deal(S),c=>turnMore(c,Link.far));slots=[];over=new Set();T.clear();table();geo();IT.forEach((i,k)=>Object.assign(i,{x:G.stock.x+any(-4,4),y:.3+any(0,1.2),z:G.stock.z+4+any(-3,3),ry:any(0,6),rz:PI}));T.stir();save();for(let k=0;k<6;k++)setTimeout(()=>T.tick(1),k*110);await T.wait(.5);const s=Rules.solve(S.hands[0],S.ok,Rules.unseen(SEE(0)));pack([...s.gs,...s.two],...loose(s.rest));slots.cols=G.cols;lay(.7);save();words();await T.wait(1)}}
+function fresh(m){S=Rules.make(...MODES[m]);S.mode=m;slots=[];go()}
+function go(){T.people=[null,{who:0},{who:1},{who:2}];lie=[];sel=sure=-1;drag=null;table();geo();T.laid=()=>{if(S&&S.phase!=='end'){lay(.01);words()}else geo()};if(S.phase!=='end')lay(.01);words();run()}
+/** Advice when it is asked for: the tile I would throw, or where I would draw from. */
+const Koc={tipT:-1,lv:()=>0,
+  marks(){const l=[];if(this.tipT>=0&&S&&S.phase!=='end'){const i=slots.indexOf(this.tipT);if(i>=0){const p=slotAt(i);l.push({x:p.x,y:p.y-G.th/2-15,at:1})}}Usta.marks(l)},
+  hush(){this.tipT=-1;if(!Course.on)Usta.hush()},
+  tip(){const V={...SEE(0),can:false},m=Rules.choose(V,2),h=t('My advice','Önerim');this.tipT=-1;let p;if(m.m==='draw')p=t('Draw from the stock.','Desteden çek.');else if(m.m==='take'){const c=V.piles[3][V.piles[3].length-1];p=t('Take '+say1(c)+'.','Yandaki '+say1(c,'a')+' al.')}else{this.tipT=m.t;p=m.m==='out'?t('You can finish: throw '+say1(m.t)+'.','Bitiyorsun: '+say1(m.t,'a')+' at.'):t('Throw '+say1(m.t)+'.',Cap(say1(m.t,'a'))+' at.');const H=V.hand.filter(x=>x!==m.t),s=Rules.solve(H,V.ok,Rules.unseen(V)),n=s.rest.length+s.two.length;if(m.m!=='out')p+=' '+t(s.gs.length+' whole, '+s.two.length+' waiting, '+s.rest.length+' alone.',s.gs.length+' per hazır, '+s.two.length+' ikili bekliyor, '+s.rest.length+' taş yalnız.');void n}Usta.say({k:'tip',h,p});this.marks()}};
+
+function table(){IT=Array.from({length:106},()=>T.add(-1,{x:0,y:.4,z:0,rz:PI}))}
+const INK2=[['yellow','sarı'],['blue','mavi'],['black','siyah'],['red','kırmızı']],SEE=j=>Rules.view(S,j);
+/** A tile in words: [k] the Turkish ending (a, e, d, n), its colour and number as it plays. */
+const say1=(c,k='')=>{if(Rules.FALSE(c))return t('the false okey','sahte okey'+({a:'i',e:'e',d:'de',n:'in'}[k]||''));if(S&&Rules.wild(c,S.ok))return t('the okey','okey'+({a:'i',e:'e',d:'de',n:'in'}[k]||''));return kind(c%52,k)},kind=(p,k)=>t(INK2[p/13|0][0]+' '+(p%13+1),INK2[p/13|0][1]+' '+numTr(p%13+1,k)),Cap=s=>{const c=s[0];return(TR&&c==='i'?'İ':c.toUpperCase())+s.slice(1)};
+const chip=c=>'<i style="color:'+(c>103?'#7a4ab0':INKS[c%52/13|0])+'">'+(c>103?'✽':c%13+1)+'</i>',chips=l=>'<span class="tl">'+l.map(chip).join('')+'</span>';
+
+
+
+// ---------------------------------------------------------------- the lessons: small tables laid out by hand, played with one's own finger
+const Ders={pick:null,moved:null,point:null,bar:null,calm:0,off(){this.pick=this.moved=this.point=this.bar=null}};
+/** Lays a table for a lesson. Tiles are written y b k r (yellow, blue, black, red) and a number, * the false joker. [me] my rack, groups parted by |; [ind] the tile turned up; [side] what the left hand one threw; [melds] what lies there; [next] what the stock gives first. */
+function stage(o){const used=new Set(),one=s=>{if(s==='*'){const c=used.has(104)?105:104;used.add(c);return c}let c='ybkr'.indexOf(s[0])*13+ +s.slice(1)-1;if(used.has(c))c+=52;used.add(c);return c},all=s=>(s||'').split(/[\s|]+/).filter(Boolean).map(one),gs=(o.me||'').split('|').map(all),R=Rules.make(1);R.lesson=1;R.ind=one(o.ind||'k6');R.ok=Rules.col(R.ind)*13+Rules.num(R.ind)%13;const ms=(o.melds||[]).map(all),side=all(o.side),next=all(o.next);
+  Object.assign(R,{hands:[gs.flat(),[],[],[]],piles:[[],[],[],side],threw:[0,0,0,0],score:[0,0,0,0],seen:-1,turn:0,phase:o.phase||'play',took:-1,moves:4,win:-1,mult:1,how:'',end:'',dealer:3});R.melds=[];
+  const r=seeded(o.seed||7),bag=[];for(let c=0;c<106;c++)if(!used.has(c)&&!(c<104&&c%52===R.ok))bag.push(c);shuffle(bag,r);for(const j of[1,2,3])R.hands[j]=bag.splice(0,(o.left||[0,14,14,14])[j]);R.stock=[...next,...bag.splice(0,Math.max(4,(o.stock??18)-next.length))];/* no more than four piles of five: a fifth one lies on the indicator */
+  S=R;sel=sure=-1;drag=null;ask=null;over=new Set();Ders.off();Ders.calm=o.calm|0;T.clear();table();geo();slots=[];slots.cols=G.cols;const n=G.cols*G.rows;slots=new Array(n).fill(null);
+  // the groups stand as they were written, as far as the rack has room
+  let c=0,row=0;for(const g of gs){if(c&&c%G.cols+g.length>G.cols||c>=G.cols&&!row){row=1;c=Math.max(c,G.cols)}if(c+g.length>n)break;for(const t of g)slots[c++]=t;c++}slots.cols=G.cols;for(const t of R.hands[0])if(!slots.includes(t))slots[slots.lastIndexOf(null)]=t;mid();Object.assign(T.cam,T.eye);IT.forEach(i=>Object.assign(i,{x:G.stock.x,y:1,z:G.stock.z}));lay(.45);words();T.stir()}
+/** The tiles of a lesson stand in the middle of the rack, away from the edges of the screen; the eye is at its place at once. */
+function mid(){for(let r=0;r<G.rows;r++){const l=slots.slice(r*G.cols,(r+1)*G.cols),a=l.findIndex(v=>v!=null);if(a<0)continue;let b=G.cols-1;while(l[b]==null)b--;const w=b-a+1,o=(G.cols-w)>>1;for(let i=0;i<G.cols;i++)slots[r*G.cols+i]=null;for(let i=0;i<w;i++)slots[r*G.cols+o+i]=l[a+i]}}
+const own=s=>{const l=s==='*'?S.hands[0].filter(Rules.FALSE):S.hands[0].filter(c=>c<104&&c%52==='ybkr'.indexOf(s[0])*13+ +s.slice(1)-1);return l[0]};
+const Y={
+  /** The finger may do what a player does; ok(m) says true or why not. The right move is then made. */
+  async act(L,p,ok,show){Ders.off();const m=await L.want(p,(yes,no)=>{const arm=()=>{ask=m=>{const r=ok(m);if(r===true){ask=null;yes(m)}else{sel=-1;lay(.2);words();no(r||t('Not now.','Şimdi değil.'));T.shake(IT[m.t??S.hands[0][0]]);arm()}};lay(.2);words()};arm()},show?yes=>{const m=show();ask=null;yes(m)}:null);ask=null;T.bar([]);await act(0,m);return m},
+  /** A tile on the rack is to be touched. */
+  async pick(L,p,ok,show){await L.want(p,(yes,no)=>{Ders.pick=c=>{const r=ok(c);if(r===true){Ders.off();T.tick(3);IT[c].hot=1;T.stir();yes(c)}else{T.shake(IT[c]);no(r)}}},show?y=>{Ders.off();const c=show();IT[c].hot=1;T.stir();y(c)}:null)},
+  /** Tiles are to be put together on the rack. */
+  async build(L,p,ok,show){Ders.bar=[];words();await L.want(p,(yes)=>{Ders.moved=()=>{if(ok()){Ders.off();lay(.2);Kit.tune([659,880],.08,.08);yes()}}},show?y=>{Ders.off();show();lay(.3);y()}:null)},
+  async others(l){for(const[j,s]of l){await act(j,{m:'draw'});const one='ybkr'.indexOf(s[0])*13+ +s.slice(1)-1,h=S.hands[j];let c=h.find(x=>x<104&&x%52===one);if(c==null){for(const p of[S.stock,...S.hands.filter((_,i)=>i&&i!==j)]){const k=p.findIndex(x=>x<104&&x%52===one);if(k>=0){c=p[k];p[k]=h[0];h[0]=c;break}}}if(c==null)c=h[0];await act(j,{m:'drop',t:c})}},
+  sort(gs,rest=[]){pack(gs,rest);slots.cols=G.cols;mid()}};
+const ownAll=s=>s.split(' ').map(own);
+const has=l=>mel().some(g=>l.every(c=>g.includes(c))),T2=s=>s.split(' ').map(q=>q==='*'?104:'ybkr'.indexOf(q[0])*13+ +q.slice(1)-1),ch=s=>chips(T2(s)),B=s=>'<b>'+s+'</b>';
+/** Any tile that hurts nothing may go; else the reason. */
+const loosest=m=>{if(m.m!=='drop')return m.m==='draw'||m.m==='take'?t('You have drawn already. Throw a tile.','Çektin zaten. Şimdi bir taş at.'):t('Throw a tile first.','Şimdi bir taş at.');if(Rules.wild(m.t,S.ok))return t('That is your okey: keep it.','O senin okeyin, sakla.');const s=Rules.solve(S.hands[0],S.ok);return s.rest.includes(m.t)||t(Cap(say1(m.t))+' is part of a group. Look for one that stands alone.',Cap(say1(m.t))+' bir perin içinde. Yalnız duran birini ara.')},freest=()=>({m:'drop',t:Rules.choose({...SEE(0),can:false},2).t});
+Course.set=()=>{T.people=[null,{who:0},{who:1},{who:2}];lie=[];T.laid=()=>{if(S)lay(.01);words()}};
+Course.list=[
+ {id:'tiles',of:7,n:['The tiles and the okey','Taşlar ve okey'],d:['Four colours, and one tile that can be any','Dört renk ve her taşın yerine geçen taş'],end:['The okey is one above the tile turned up.','Okey, göstergenin bir büyüğüdür.'],async go(L){stage({me:'r5 r6 r7|k9 b5 *|y1 y1|k13',ind:'b4',calm:1});over.add(own('b5'));lay(.1);
+   await L.say(t('There are 106 tiles: four colours, 1 to 13, each tile twice, and two false okeys with a star on them.','106 taş var: dört renk, 1’den 13’e, her taştan iki tane. İki tane de yıldızlı sahte okey.'));
+   await L.want(t('One tile lies open beside the stock: it is the '+B('indicator')+'. Touch it.','Destenin yanında açık duran taş '+B('gösterge')+'. Ona dokun.'),(yes,no)=>{Ders.point=(x,y)=>{const i=T.hit(x,y,q=>q===IT[S.ind],1.8);if(i){Ders.off();i.hot=1;T.stir();yes()}else no(t('It is the one open tile beside the closed ones.','Kapalı taşların yanındaki tek açık taş.'))}},y=>{Ders.off();IT[S.ind].hot=1;T.stir();y()});
+   await Y.pick(L,t('It shows a blue 4. The '+B('okey')+' is one above it in the same colour: blue 5. Touch your okey.','Gösterge mavi 4. '+B('Okey')+' aynı rengin bir büyüğü: mavi 5. Istakandaki okeye dokun.'),c=>Rules.wild(c,S.ok)||(Rules.FALSE(c)?t('That is the false okey. The real one is the blue 5 itself.','O sahte okey. Gerçeği mavi 5’in kendisi.'):t('That is '+say1(c)+'. Look for the blue 5.','O '+say1(c)+'. Mavi 5’i ara.')),()=>own('b5'));
+   over.clear();lay(.4);await L.say(t('It stands for '+B('any tile')+' you like. On the rack it lies face down, so that you never mix it up: the blank tile is your okey.','İstediğin '+B('her taşın yerine')+' geçer. Karışmasın diye ıstakada ters durur: boş görünen taş senin okeyindir.'));
+   await Y.pick(L,t('The tile with the star is the '+B('false okey')+'. It is no joker: it only plays the blue 5, whose place the okey has left. Touch it.','Yıldızlı taş '+B('sahte okey')+'. Joker değildir: yalnız okeyin boş kalan yerini tutar, yani mavi 5 sayılır. Ona dokun.'),c=>Rules.FALSE(c)||t('Look for the star.','Yıldızlı olanı ara.'),()=>own('*'));
+   await L.quiz(t('The indicator is a '+B('red 9')+'. Which tile is the okey?','Gösterge '+B('kırmızı 9')+' olsa okey hangisi olur?'),[ch('r8'),ch('r10'),ch('k10')],1,[t('One above, not below.','Bir küçüğü değil, bir büyüğü.'),'',t('The colour stays the same.','Renk aynı kalır.')]);
+   await L.quiz(t('And with a '+B('black 13')+'?','Peki '+B('siyah 13')+' ise?'),[ch('k12'),ch('r1'),ch('k1')],2,[t('One above.','Bir büyüğü.'),t('The colour stays the same.','Renk aynı kalır.')],t('After 13 the count starts again at 1.','13’ten sonra başa, 1’e dönülür.'))}},
+ {id:'sets',of:5,n:['Runs and sets','Seri ve grup'],d:['What may lie together','Hangi taşlar yan yana gelir'],end:['Three at least: one colour in a row, or one number in different colours.','En az üç taş: ya aynı renk sıralı, ya aynı sayı farklı renk.'],async go(L){stage({me:'r7 r8|y10 b10|k10 r9',ind:'k6',calm:1});
+   await Y.build(L,t(B('Run')+': three or more of one colour, one after the other. Drag the red 9 next to 7 and 8.',B('Seri')+': aynı renkten art arda en az üç taş. Kırmızı 9’u 7 ile 8’in yanına sürükle.'),()=>has(ownAll('r7 r8 r9')),()=>Y.sort([ownAll('r7 r8 r9'),ownAll('y10 b10'),[own('k10')]]));
+   await Y.build(L,t(B('Set')+': one number in three or four '+B('different')+' colours. Put the black 10 to the other two.',B('Grup')+': aynı sayıdan üç ya da dört '+B('farklı')+' renk. Siyah 10’u öteki iki 10’un yanına koy.'),()=>has(ownAll('y10 b10 k10')),()=>Y.sort([ownAll('r7 r8 r9'),ownAll('y10 b10 k10')]));
+   await L.quiz(t('Which of these does '+B('not')+' count?','Hangisi '+B('geçersiz')+'?'),[ch('r12 r13 r1'),ch('r13 r1 r2'),ch('y5 k5 r5')],1,[t('That counts: a 1 may close the run after 13.','O geçerli: 13’ten sonra 1 gelip seriyi kapatabilir.'),'',t('That is a set: three colours.','O bir grup: üç ayrı renk.')],t('The 1 stands before 2 or after 13. A run does not go on behind it.','1 ya 2’den önce ya 13’ten sonra durur. Seri 1’in ardından devam etmez.'));
+   stage({me:'k3 k5|r9 r2|b7 y13',ind:'b6',calm:1});await Y.build(L,t('The blank tile is your okey. Put it between black 3 and black 5: there it is the 4.','Boş taş senin okeyin. Siyah 3 ile siyah 5’in arasına koy: orada 4 yerine geçer.'),()=>has(ownAll('k3 k5 b7')),()=>Y.sort([ownAll('k3 b7 k5'),ownAll('r9 r2'),[own('y13')]]));
+   await L.say(t('The button with three tiles sorts the rack for you.','Üç taşlı düğme ıstakanı senin için dizer.'),{k:'good',h:t('Right','Doğru')})}},
+ {id:'turn',of:5,n:['One turn','Bir tur'],d:['Draw one, throw one','Bir taş çek, bir taş at'],end:['Draw one, throw one; fourteen stay with you.','Bir çek, bir at; elinde hep on dört taş kalır.'],async go(L){stage({me:'b4 b5 b6|r11 y11 k11|r2 r3|k8 k9|y1 r6 b13 y8',ind:'k6',side:'y4',phase:'draw',next:'r4 b1 y9 k12 k10 b2 y3 k5'});
+   await Y.act(L,t('It is your turn. Take a tile from the '+B('stock')+': touch the pile or the draw button.','Sıra sende. '+B('Desteden')+' bir taş çek: yığına ya da çekme düğmesine dokun.'),m=>m.m==='draw'||t('The yellow 4 does not help you. Draw from the stock.','Sarı 4 işine yaramıyor. Desteden çek.'),()=>({m:'draw'}));
+   await L.say(t('A red 4: it makes a run with your 2 and 3. Every turn ends with '+B('one tile thrown')+'.','Kırmızı 4 geldi: 2 ile 3’ün yanında seri oldu. Her tur '+B('bir taş atarak')+' biter.'));sortRack(0);
+   await Y.act(L,t('Throw a tile that stands alone. Touch it twice, or drag it onto the table to your pile.','Yalnız duran bir taşı at. İki kez dokun ya da sağdaki yerine sürükle.'),loosest,freest);
+   Usta.say({k:'see',h:t('The others play','Ötekiler oynuyor'),p:t('What you threw, only the next one may take.','Attığın taşı yalnız sağındaki alabilir.')});await Y.others([[1,'b13'],[2,'r9'],[3,'k10']]);
+   await Y.act(L,t('The one before you threw a '+B('black 10')+'. It goes with your 8 and 9: take it.','Solundaki '+B('siyah 10')+' attı. 8 ile 9’unun yanına gider: yandan al.'),m=>m.m==='take'||t('The black 10 is just what you wait for.','Siyah 10 tam beklediğin taş.'),()=>({m:'take'}));sortRack(0);
+   await Y.act(L,t('And throw the one you need least.','En az işine yarayanı at.'),loosest,freest)}},
+ {id:'end',of:5,n:['Finishing','Bitirmek'],d:['Fourteen tiles, all in groups','On dört taşın hepsi perde'],end:['All fourteen in groups, or seven pairs; the fifteenth is thrown and it is over.','On dört taş perde ya da yedi çift; on beşinciyi atınca el biter.'],async go(L){stage({me:'r2 r3 r4|b4 b5 b6 b7|k9 y9 r9|k11 k12 k13|y6 b1',ind:'r7',phase:'play',next:'y3'});S.hands[0].length;
+   await Y.act(L,t('Thirteen tiles are in groups, one is missing. Throw the yellow 6.','On üç taş perde, biri eksik. Sarı 6’yı at.'),m=>m.m==='drop'&&m.t%52===5||t('The yellow 6 stands alone.','Yalnız duran sarı 6.'),()=>({m:'drop',t:own('y6')}));await Y.others([[1,'b13'],[2,'r9'],[3,'k1']]);
+   await Y.act(L,t('There it is, '+B('black 1')+': it closes your run after 13. Take it.',B('Siyah 1')+' geldi: 13’ten sonra serini kapatır. Al.'),m=>m.m==='take'||t('It lies there, on your left.','Solunda duruyor, onu al.'),()=>({m:'take'}));sortRack(0);
+   await Y.act(L,t('Fourteen are whole. Press '+B('Finish')+', or throw the blue 1 onto the stock.','On dört taşın tamam. '+B('Bitir')+'’e bas ya da mavi 1’i destenin üstüne at.'),m=>m.m==='out'||t('You can finish now.','Artık bitirebilirsin.'),()=>({m:'out',t:own('b1')}));
+   await L.quiz(t('Everybody starts with 20 points. You finish: what do the others lose?','Herkes 20 puanla başlar. Sen bitirince ötekiler kaç kaybeder?'),['2','4','14'],0,[t('Not that much for a plain finish.','Düz bitişte o kadar değil.')],t('Two. Four when your last tile is the okey, or when you finish with seven pairs; eight for both.','İki. Son taşın okeyse ya da yedi çiftle bittiysen dört; ikisi birden olursa sekiz.'));
+   await L.say(t('Who holds the twin of the '+B('indicator')+' may show it before the first throw: the others lose 1. Whoever falls to 0 ends the game, and the most points win.',B('Göstergenin')+' eşi elinde olan ilk taşını atmadan gösterebilir: ötekiler 1 kaybeder. Biri 0’a inince oyun biter, en çok puanı kalan kazanır.'))}}];
+
+const take=()=>ask({m:'take'});
+T.kit({bird:true,levels:[t('Easy','Kolay'),t('Medium','Orta'),t('Hard','Zor')],hides:1,link:{far:()=>2,skip:[MODES.length]},options:()=>[['M4 5h7v14H4zM15 5h5v14h-5M13 3v18',Kit.keep.up?t('Okey face up','Okey açık'):t('Okey face down','Okey ters'),()=>{Kit.keep.up=Kit.keep.up?0:1;Kit.save();Kit.title()}],['M4 20V10h6v10zM13 20V4h7v16z',[t('Medium tiles','Orta taşlar'),t('Large tiles','Büyük taşlar'),t('Small tiles','Küçük taşlar')][Kit.keep.tsz|0],()=>{Kit.keep.tsz=((Kit.keep.tsz|0)+1)%3;Kit.save();Kit.title()}]],id:'okey',name:'Okey',about:t('Fourteen tiles. One to throw.','On dört taş. Bir de atılacak.'),accent:'#ffb85a',dark:'#2c0a10',back:'#140a0c',
+  sheetCss:'body.wide #bar{bottom:calc(10px + env(safe-area-inset-bottom));flex-direction:column;flex-wrap:nowrap;align-items:flex-end;gap:7px;padding:0 calc(8px + env(safe-area-inset-right)) 0 0}body.wide #bar button{min-height:40px;min-width:52px;padding:5px 9px;font-size:14px}body.wide #bar .s1,body.wide #bar .s2{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:47px}body.wide #bar .s2{bottom:0}#bar button{white-space:nowrap}body.wide #bar .s3{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:94px}@media(orientation:portrait) and (max-width:400px){#bar{gap:5px!important;padding:0 5px!important}#bar button{padding:6px 10px}}',
+  table:()=>({racks:RACKS,sets:SETS(),tile:{w:TW,h:TH,t:TT,c:0xf7f1e4,edge:53},cols:13,rows:5,cw:144,ch:200,back:-1,atlas:face,id:9,people:[FOLK[2],FOLK[3],FOLK[4]],felt:0x6c2433,line:0xe2b878,rim:0x4c2a1a,wall:0x7f8f86,dado:0x33433c,rugA:0x23505a,rugC:0x8a5a2a,shadeC:0x8a3a2a,tea:[],
+    size:tall=>tall?[7.4,11.6]:[18.6,9],seats:tall=>tall?[null,{x:10.2,z:-1.6,a:PI/2,s:.86},{x:0,z:-15,a:PI,s:.86},{x:-10.2,z:-1.6,a:-PI/2,s:.86}]:[null,{x:23.2,z:-1.4,a:PI/2,s:1},{x:0,z:-13.3,a:PI,s:.86},{x:-23.2,z:-1.4,a:-PI/2,s:1}],
+    eye:(tall,as,k)=>tall?{}:{y:22.6*k,z:13*k,pitch:-1.03,fov:.86},
+    models(M){const[rc,rm]=RACKS[Kit.keep.rack|0]||RACKS[0];M.plank=new Mesh().ink(Kit.keep.rack?rc:0x6a3222,rm===GLOSS?PLAIN:rm).box(1,1,1).done({shade:false});const m=new Mesh();m.ink(rc,rm).push().move(0,.14,.25).box(14.6,.28,3.4).pop().push().move(0,.55,-.95).box(14.6,.75,.35).pop().push().move(0,1,.2).rx(-.42).box(14.6,.22,2.1).pop();for(const a of[-7.4,7.4])m.push().move(a,.7,.2).box(.3,1.5,3.5,1,.5).pop();M.rack=m.done();const s=new Mesh().ink(0xffffff,GLOW),n=40;for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU,A=(a,r)=>[Math.cos(a)*r,0,Math.sin(a)*r*1.12],U=[0,1,0];s.quad(A(b,1.32),A(a,1.32),A(a,1.46),A(b,1.46),[U,U,U,U])}M.spot=s.done({shade:false})}}),
+  show(){T.people=[null,{who:0},{who:1},{who:2}];const put=(f,x,z,ry=0,s=1.25,y=0)=>T.add(f,{x,y:y+TT*s/2+.02,z,ry,rz:f<0?PI:0,s}),dx=T.tall?0:1.6;[[24,25,13],[3,16,42],[43,44,45,46],[1,14,27]].forEach((g,r)=>g.forEach((f,i)=>put(f,-5.6+i*1.58+(r%2?6.7:0)+dx,-2.6+(r>1?2.7:0),0)));for(let i=0;i<16;i++)put(-1,-3+(i/4|0)*1.5+dx,(T.tall?-6.4:-5.6),0,1.2,(i%4)*.5);put(30,4.6+dx,T.tall?-6.4:-5.6,.1);[31,52,9,21].forEach((f,i)=>put(f,1.2+i*1.62-(T.tall?3:0)+dx,3.4+Math.sin(i*2)*.4,(i-1.5)*.16));for(let j=1;j<4;j++){const r=farRack(j),C=Math.cos(r.a),D=Math.sin(r.a);for(let i=0;i<14;i++){const w=i<7?0:1,u=((w?i-7:i)-(3))*TW*r.s,v=w?-.3:.5;T.add(-1,{x:r.x+C*u+D*v,y:(w?.55:1.25)*r.s*1.75,z:r.z-D*u+C*v,ry:r.a,rx:1.15,rz:0,s:r.s})}}},
+  modes:()=>{const s=Kit.keep.st||{},g=Kit.keep.g,l=MODES.map(([n,r],i)=>[t('From ','')+n+t('',n===20?'’den':'’dan'),(r?t('In pairs','Eşli'):t('Each alone','Tek'))+(s[i]?' '+ico('M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4',14)+' '+s[i][0]+' / '+s[i][1]:''),!g&&i===0?2:1]);if(g)l.unshift([t('Go on','Devam'),g.S.total.join(' · '),2]);const n=Course.count();l.push([t('Learn','Öğren'),n?n+' / '+Course.list.length:t('From the first tile on','İlk taştan başla'),1]);return l},
+  start(i){if(i===Kit.cfg.modes().length-1){Course.menu();return'stay'}Course.stop();Ders.off();Ders.calm=0;T.begin();if(Kit.keep.g){if(i===0){const g=Kit.keep.g;S=g.S;slots=g.slots;slots.cols=g.cols;over=new Set(g.over||[]);go();return}i--}fresh(i)},leave(){ask=null;S=null;Ders.off();Ders.calm=0;Koc.hush();Course.stop();T.over()},touch:(k,e)=>touch(k,e)});
+
+/** The racks, and the ring where a tile is thrown. */
+T.more=(st)=>{if(T.above&&G.area){const a=G.area,k=[a.x0,a.x1,a.z0,a.z1].map(v=>v.toFixed(2)).join();if(G.plate!==k&&T.plateK!==k){T.plateK=k;if(T.M.plate){G3.gl.deleteBuffer(T.M.plate.v);if(T.M.plate.vao)G3.gl.deleteVertexArray(T.M.plate.vao);G3.meshes.splice(G3.meshes.indexOf(T.M.plate),1)}
+      const m=new Mesh(),U=[0,1,0],x0=a.x0-.5,x1=a.x1+.5,z0=a.z0-.35,z1=a.z1+.45,f=E3(T.theme.felt).map(v=>v*.42|0),c=f[0]<<16|f[1]<<8|f[2],l=E3(T.theme.felt).map(v=>Math.min(255,v*.72)|0),d=l[0]<<16|l[1]<<8|l[2],q=(p,r,s,u,y)=>m.quad([p,y,u],[r,y,u],[r,y,s],[p,y,s],[U,U,U,U]);m.ink(c,PLAIN);q(x0,x1,z0,z1,.014);m.ink(d,PLAIN);const nx=Math.round((x1-x0)/TW),nz=Math.max(2,Math.round((z1-z0)/TH));for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx;q(x-.02,x+.02,z0,z1,.02)}for(let i=0;i<=nz;i++){const z=z0+(z1-z0)*i/nz;q(x0,x1,z-.02,z+.02,.02)}T.M.plate=m.done({shade:false})}G3.put(T.M.plate,0,0,0)}
+  if(!T.playing){for(const j of[1,2,3]){const r=farRack(j);st.push().move(r.x,0,r.z).ry(r.a).size(r.s*(T.tall?.9:1.1));G3.draw(T.M.rack);st.pop()}return}if(!S||!G.d)return;for(const j of[1,2,3]){const r=farRack(j);st.push().move(r.x,0,r.z).ry(r.a).size(r.s*1.04,r.s*1.1,r.s);G3.draw(T.M.rack);st.pop()}
+  const u=TW*.965/G.tw,w=G.cols*G.tw+16,cx=G.W/2,p=T.before(cx,G.top+(G.reach-G.low)/2,G.d,1);st.push().move(p.x,p.y,p.z).rx(p.rx).size(RK);const h=(G.reach-G.low)+4;st.push().move(0,-.62,0).size(w*u,.5,h*u);G3.draw(T.M.plank,0xd8c4b0);st.pop();for(let r=0;r<G.rows;r++){const y=5+(r+1)*(G.th+G.gy)-G.gy/2-(G.reach-G.low)/2;st.push().move(0,-.12,y*u).size(w*u,.72,(G.gy-1.5)*u);G3.draw(T.M.plank);st.pop()}for(const a of[-1,1]){st.push().move(a*(w/2+2)*u,-.2,0).size(6*u,.9,(h+3)*u);G3.draw(T.M.plank);st.pop()}st.pop();
+  if(G.fin){const q=G.stock;st.push().move(q.x,.04,q.z).size(1.5);G3.draw(T.M.spot,0x7af0a0);st.pop()}
+  if(G.lit){const q=G.pile[0];st.push().move(q.x,.04,q.z);G3.draw(T.M.spot,0xffd060);st.pop()}};
+</script>
+<script src="flat.js"></script>
+<script src="../_net.js"></script>
+<script src="../_online.js"></script>
+</body>
+</html>

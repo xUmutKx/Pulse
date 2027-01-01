@@ -79,6 +79,7 @@ lufer|Dive by day, run a fish house by night.|Gündüz dal, gece balık lokantas
 mumpayi|Cards by candlelight in a snowed-in village room. Move the light, see what is hidden.|Karla kapanmış bir köy odasında mum ışığında kartlar. Işığı oynat, saklananı gör.
 oba|Gather, build and go through four ages with your villagers.|Köylülerinle topla, kur ve dört çağdan geç.
 ocak|Every fire has gone out but one. Carry its ember through the night.|Biri dışında bütün ateşler sönmüş. O közü gecenin içinden taşı.
+okey|Plain Okey: fourteen tiles, seven pairs or sets, counted down from 20, alone or in pairs.|Düz Okey: on dört taş, per ya da yedi çift, 20’den geriye, tek ya da eşli.
 okey101|101 Okey round a 3D table with full rules.|3B masada, tam kurallarıyla 101 Okey.
 pisti|The coffee house card game round a 3D table. Take the pile with its own rank.|3B masada kahvehane klasiği. Yeri kendi eşiyle topla.
 reddome|A colony on Mars: power, water, air and food in balance.|Mars'ta bir koloni: elektrik, su, hava ve yiyeceği dengede tut.

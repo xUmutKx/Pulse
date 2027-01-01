@@ -192,7 +192,7 @@ MAPS.dizgi={p:1,w:'arrows',b:{a:'Space|Wait|Bekle',x:'KeyZ|Take back|Geri al',y:
 MAPS.dikentepe={b:{y:'Tab|Next tower|Sıradaki kule'}};
 MAPS.tuzbulteni={b:{}};MAPS.ilmek={b:{}};MAPS.kibrit={b:{}};
 // ---- pointed at, and nothing else: the arrow keys move the pointer too
-for(const g of['batak','dama','fisek','kandil','kurbaga','lastspoon','okey101','pisti','satranc','tapu','tavla','tepsi','tombala','yasak','yirmibir','yumurcak','oba','reddome','emberpass','dosyalar','iksir'])MAPS[g]={k:1};
+for(const g of['batak','dama','fisek','kandil','kurbaga','lastspoon','okey','okey101','pisti','satranc','tapu','tavla','tepsi','tombala','yasak','yirmibir','yumurcak','oba','reddome','emberpass','dosyalar','iksir'])MAPS[g]={k:1};
 MAPS.hokey={k:1,g:1,b:{}};MAPS.langirt={k:1,g:1,b:{a:'x|Kick|Vur'}};
 MAPS.salon={};
 M={b:{},...(MAPS[id]||{})};if(!M.b)M.b={};count()})();

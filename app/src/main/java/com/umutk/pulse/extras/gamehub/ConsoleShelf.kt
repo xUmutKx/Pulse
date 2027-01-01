@@ -123,7 +123,7 @@ private val T: Tone @Composable get() = LocalTone.current
 private val OUTFIT = FontFamily(Font(R.font.outfit_medium, FontWeight.Medium), Font(R.font.outfit_heavy, FontWeight.Bold))
 
 private const val RECENT = "recent"; private const val PHONE = "phone"; private const val MINI = "mini"
-private val RACKS = listOf(PHONE, "big", "soon", "table", "short", "arcade", MINI)
+private val RACKS = listOf(PHONE, "big", "table", "short", "arcade", "soon", MINI)
 private fun rackName(r: String) = when (r) { RECENT -> tr("Continue playing", "Oynamaya devam et"); PHONE -> tr("Installed", "Yüklü"); "big" -> tr("Big games", "Büyük oyunlar"); "soon" -> tr("Under construction", "Yapım aşamasında"); "table" -> tr("Table games", "Masa oyunları"); "short" -> tr("Short games", "Kısa oyunlar"); "arcade" -> tr("Arcade", "Atari salonu"); else -> tr("Mini games", "Mini oyunlar") }
 
 /** What the page knows of one game. */
