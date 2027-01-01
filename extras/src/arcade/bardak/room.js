@@ -4,7 +4,7 @@ const Room=(()=>{
   const R={lvl:.3,wob:0,pour:0,pot:0,float:[],drops:[],cat:0,moon:0,who:null,whoIn:0,puff:[],calm:matchMedia('(prefers-reduced-motion:reduce)').matches};
   const mk=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;return e};
   function size(){const b=cv.getBoundingClientRect();W=Math.max(1,b.width);H=Math.max(1,b.height);D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*D);cv.height=Math.round(H*D);s=Math.max(W/W0,H/H0);ox=(W-W0*s)/2;oy=H-H0*s;
-    /* a low wide room: the glass must still fit under the plate */if(W/H>W0/H0){const need=430;if(H/s<need){s=Math.max(H/need,W/1500);ox=(W-W0*s)/2;oy=H-H0*s}}key=''}
+    /* a low wide room: the glass must still fit under the plate */if(W/H>W0/H0){const need=430;if(H/s<need){s=Math.max(H/need,W/1500);ox=(W-W0*s)/2;oy=H-H0*s}}/* room for the gauge under the saucer */oy-=Math.min(46,H*.07);key=''}
   const view=()=>c.setTransform(s*D,0,0,s*D,ox*D,oy*D);
   const bake=()=>{const k=S.h.map((n,i)=>i===2?Math.min(n,10):i===4?Math.min(n,12):i===5?Math.min(n,1):0).join();if(k===key&&lay)return;key=k;const w=cv.width,h=cv.height;if(!lay||lay[0].width!==w||lay[0].height!==h)lay=[0,1,2,3,4].map(()=>mk(w,h));
     for(let i=0;i<5;i++){const x=lay[i].getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);Art.use(x);if(i<4){x.setTransform(s*D,0,0,s*D,ox*D,oy*D);/* beyond the print on a very wide page */if(i<2&&ox>0){x.save();x.translate(450,0);x.scale((W/s)/900+.01,1);x.translate(-450,0);Art.world([0,0,0,0,0,0,0,0],i);x.restore()}i<2?Art.world(S.h,i):Art.board(i-2)}else{x.setTransform(D*.75,0,0,D*.75,0,0);Art.grain(w,h)}}Art.use(c)};
