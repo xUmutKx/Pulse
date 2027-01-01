@@ -40,7 +40,7 @@ function raise(e){const q=e.q;if(q.nerve){const i=S.lines.indexOf(null);if(i<0){
 function answer(i){const l=S.lines[i];if(!l||S.call===l)return;if(S.call)return;snd.click();l.open=1;S.call=l;S.sel=null;l.no=S.no++;l.txt='';l.me='';l.flip=Math.random()<.5;speak(l,tt(l.q.open));l.fill={};if(l.q.nerve&&!l.q.none)l.fill.w=tt(l.q.t)}
 const fillS=(l,s)=>s.replace('{s}',l.p.n).replace('{n}',l.n);
 function speak(l,s){l.txt=s;l.say=0}
-function ask(l,k,o){if(l.cut)return;snd.click();if(k==='loc'){l.me=t('Where are you? Tell me the street and number.','Neredesiniz? Sokağı ve numarayı söyleyin.');speak(l,fillS(l,tt(l.q.at)));l.fill.at=l.p.n+' '+l.n;l.inc=addInc(l.q,l.p,l.n);l.inc.call=l;l.inc.known=!l.q.none;const late=Math.min(20,l.t*.35);l.inc.fuse-=late;look(l.inc);snd.radio()}
+function ask(l,k,o){if(l.cut)return;snd.click();if(k==='loc'){l.me=t('Where are you? Tell me the street and number.','Neredesiniz? Sokağı ve numarayı söyleyin.');speak(l,fillS(l,tt(l.q.at)));l.fill.at=l.p.n+' '+l.n;l.inc=addInc(l.q,l.p,l.n);l.inc.call=l;l.inc.known=!l.q.none;const late=S.soft?0:Math.min(20,l.t*.35);l.inc.fuse-=late;look(l.inc);snd.radio()}
   else if(k==='q'){l.me=tt(o.a);speak(l,tt(o.r));l.seen.q=1;l.fill.c=tt(o.f);if(l.q.none)l.clear=1}
   else{l.me=tt(o.a);speak(l,tt(o.r));l.aid=o.ok?1:-1;if(l.inc){l.inc.aid=l.aid;l.inc.fuse+=o.ok?l.inc.full*.34:-l.inc.full*.2;l.inc.full=Math.max(l.inc.full,l.inc.fuse)}else l.owe=o.ok?.34:-.2;if(o.ok){Plus.add('ten');if(o.cpr)Plus.hit('hands')}}
   if(k!=='loc'&&--l.nerve<=0&&!l.inc&&!l.q.none){l.cut=1}
@@ -64,7 +64,7 @@ function step(dt){if(S.end)return;const soft=S.soft;S.t+=soft&&(S.inc.length||S.
   while(S.ev.length&&S.ev[0].at<=S.t){const e=S.ev[0];if(raise(e))S.ev.shift();else{S.ev.sort((a,b)=>a.at-b.at);break}}
   /* nothing to do: the next one does not wait for the clock */
   if(!soft&&S.ev.length&&!S.inc.length&&S.lines.every(l=>!l)&&S.ev[0].at>S.t+4.5){const d=S.ev[0].at-S.t-4.5;for(const e of S.ev)e.at-=d}
-  let ring=0;for(const l of S.lines)if(l){l.t+=dt;if(!l.open){ring=1;if(!soft&&l.t>RING*[1.3,1,.85][S.lv]){S.lines[l.i]=null;log(l.q,l.q.none?'shut':'missed');if(!l.q.none){say(t('Nobody picked up line ','Açılmayan hat: ')+(l.i+1),'bad');snd.bad()}}}}
+  let ring=0;for(const l of S.lines)if(l){l.t+=soft?0:dt;if(!l.open){ring=1;if(!soft&&l.t>RING*[1.3,1,.85][S.lv]){S.lines[l.i]=null;log(l.q,l.q.none?'shut':'missed');if(!l.q.none){say(t('Nobody picked up line ','Açılmayan hat: ')+(l.i+1),'bad');snd.bad()}}}}
   if(ring){S.ringT+=dt;if(S.ringT>1.9){S.ringT=0;snd.ring()}}
   const g=city.g,v=S.S;for(const u of S.units){if(u.leave>0&&(u.leave-=dt)<=0){const o=u.inc;if(o)o.crew=o.crew.filter(q=>q!==u);say(u.id+t(': no work for us here.',': burada bize iş yok.'),u.T.k);leave(u)}
     if(u.st==='drop'&&(u.stay-=dt)<=0)leave(u);

@@ -1,6 +1,6 @@
 /* Stay on the Line: the city. Streets, houses, water and the real hospitals, police and fire stations come from the same map data Pulse Maps reads (OpenStreetMap, OpenMapTiles tiles of OpenFreeMap),
    always from its deepest level, 14. A city is fetched once and kept; Helsinki's middle lies in the game (helsinki.js) and needs no connection.
-   raw {box:[x0,y0,x1,y1], roads:[{c,f,n,p}], names:[{n,c,p}], rail:[p], build:[{h,r:[ring..]}], green:[[ring..]], water:[[ring..]], st:[{k,n,x,y}]}, all in metres, y down.
+   raw {box:[x0,y0,x1,y1], roads:[{c,f,n,p}], names:[{n,c,p}], rail:[p], build:[{h,r:[ring..]}], green:[[ring..]], water:[[ring..]], shore:[p], st:[{k,n,x,y}]}, all in metres, y down.
    c: 0 motorway 1 primary 2 secondary 3 tertiary 4 street 5 service 6 pedestrian 7 path; f: 1 one way, 2 tunnel, 4 bridge. */
 const City=(()=>{
   const LIST=[
@@ -27,9 +27,9 @@ const City=(()=>{
       let k=CLS[c];if(k===undefined)continue;if(k===7&&f.tg.subclass==='pedestrian')k=6;if(k===7&&f.tg.brunnel==='tunnel')continue;for(const g of f.g)for(const q of cut(g,f.ext))raw.roads.push({c:k,f:fl(f.tg),p:put(q,f.ext)})}
     for(const f of L.transportation_name||[]){const k=CLS[f.tg.class],n=f.tg.name;if(f.type===2&&n&&k<7)for(const g of f.g)for(const q of cut(g,f.ext))raw.names.push({n,c:k,p:put(q,f.ext)})}
     const rings=(l,o,h)=>{for(const f of l||[])if(f.type===3)o.push(h?{h:f.tg.render_height||6,r:f.g.map(g=>put(g,f.ext))}:f.g.map(g=>put(g,f.ext)))};
-    rings((L.building||[]).filter(f=>!f.tg.hide_3d),raw.build,1);rings((L.water||[]).filter(f=>f.tg.brunnel!=='tunnel'),raw.water);rings((L.landcover||[]).filter(f=>/grass|wood/.test(f.tg.class)),raw.green);rings((L.landuse||[]).filter(f=>/cemetery|pitch|park/.test(f.tg.class)),raw.green);rings(L.park,raw.green);
+    rings((L.building||[]).filter(f=>!f.tg.hide_3d),raw.build,1);const wet=(L.water||[]).filter(f=>f.type===3&&f.tg.brunnel!=='tunnel');rings(wet,raw.water);/* the shore itself, without the edges the tile was cut at */for(const f of wet)for(const g of f.g)for(const q of cut([...g,g[0],g[1]],f.ext))raw.shore.push(put(q,f.ext));rings((L.landcover||[]).filter(f=>/grass|wood/.test(f.tg.class)),raw.green);rings((L.landuse||[]).filter(f=>/cemetery|pitch|park/.test(f.tg.class)),raw.green);rings(L.park,raw.green);
     for(const f of L.poi||[]){if(f.type!==1)continue;const c=f.tg.class,s=f.tg.subclass,k=c==='hospital'||s==='hospital'?'m':c==='police'||s==='police'?'p':c==='fire_station'||s==='fire_station'?'f':'';if(k)for(const g of f.g){const[x,y]=put(g,f.ext);if(g[0]>=0&&g[1]>=0&&g[0]<f.ext&&g[1]<f.ext)raw.st.push({k,n:f.tg.name||'',x,y})}}}
-  const empty=()=>({box:[0,0,0,0],roads:[],names:[],rail:[],build:[],green:[],water:[],st:[]});
+  const empty=()=>({box:[0,0,0,0],roads:[],names:[],rail:[],build:[],green:[],water:[],shore:[],st:[]});
   /* ---- a city from the net, nine tiles round its middle ---- */
   async function keep(){try{return await caches.open(STORE)}catch(e){return null}}
   async function get(u,box){if(box){const r=await box.match(u);if(r)return r.arrayBuffer()}const r=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error(r.status);const b=await r.arrayBuffer();if(box)try{await box.put(u,new Response(b.slice(0)))}catch(e){}return b}
@@ -49,7 +49,7 @@ const City=(()=>{
   async function kept(){const b=await keep(),o={helsinki:1};if(b)for(const c of LIST)if(!c.own&&await b.match('https://hatta.local/'+c.id))o[c.id]=1;return o}
   /** The city that lies in the game: small numbers, each point told from the one before. */
   function own(d){const q=d.q,un=a=>{const o=[a[0]/q,a[1]/q];let x=a[0],y=a[1];for(let i=2;i<a.length;i+=2){x+=a[i];y+=a[i+1];o.push(x/q,y/q)}return o},r=empty();r.box=d.box.map(v=>v/q);
-    for(const[c,f,n,p]of d.roads){const l={c,f,p:un(p)};r.roads.push(l);if(n>=0)r.names.push({n:d.names[n],c,p:l.p})}r.rail=d.rail.map(un);r.build=d.build.map(([h,...g])=>({h,r:g.map(un)}));r.green=d.green.map(g=>g.map(un));r.water=d.water.map(g=>g.map(un));return r}
+    for(const[c,f,n,p]of d.roads){const l={c,f,p:un(p)};r.roads.push(l);if(n>=0)r.names.push({n:d.names[n],c,p:l.p})}r.rail=d.rail.map(un);r.build=d.build.map(([h,...g])=>({h,r:g.map(un)}));r.green=d.green.map(g=>g.map(un));r.water=d.water.map(g=>g.map(un));for(const g of r.water)for(const p of g)r.shore.push([...p,p[0],p[1]]);return r}
 
   /* ---- streets that can be driven ---- */
   const SP=[1.3,1.15,1.05,1,.84,.55,.34];
@@ -60,11 +60,11 @@ const City=(()=>{
       for(const[P,Q]of[[A,B],[B,A]])for(const[e,x,y]of[[1,P.a,P.b],[2,P.c,P.d]])if(P.e&e){const dx=Q.c-Q.a,dy=Q.d-Q.b,l=dx*dx+dy*dy,t=((x-Q.a)*dx+(y-Q.b)*dy)/l;if(t>0&&t<1&&Math.hypot(Q.a+t*dx-x,Q.b+t*dy-y)<1.25)Q.t.push(t)}
       if((raw.roads[A.r].f&6)!==(raw.roads[B.r].f&6))continue;const rx=A.c-A.a,ry=A.d-A.b,sx=B.c-B.a,sy=B.d-B.b,D=rx*sy-ry*sx;if(Math.abs(D)<1e-9)continue;const t=((B.a-A.a)*sy-(B.b-A.b)*sx)/D,u=((B.a-A.a)*ry-(B.b-A.b)*rx)/D;if(t>=0&&t<=1&&u>=0&&u<=1){A.t.push(t);B.t.push(u)}}
     const X=[],Y=[],at=new Map(),node=(x,y)=>{const a=Math.round(x/1.3),b=Math.round(y/1.3);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const n=at.get(key(a+i+32768,b+j+32768));if(n!==undefined&&Math.hypot(X[n]-x,Y[n]-y)<1.3)return n}X.push(x);Y.push(y);at.set(key(a+32768,b+32768),X.length-1);return X.length-1};
-    const E=[];for(const s of S){const r=raw.roads[s.r];s.t.sort((a,b)=>a-b);let p=node(s.a,s.b);for(const t of[...s.t,1]){const q=t===1?node(s.c,s.d):node(s.a+t*(s.c-s.a),s.b+t*(s.d-s.b));if(q!==p){const w=Math.hypot(X[p]-X[q],Y[p]-Y[q])/SP[r.c];E.push([p,q,w,r.c],[q,p,r.f&1?w*2.6:w,r.c]);p=q}}}
-    const n=X.length,H=new Int32Array(n+1);for(const e of E)H[e[0]+1]++;for(let i=0;i<n;i++)H[i+1]+=H[i];const to=new Int32Array(E.length),w=new Float32Array(E.length),cl=new Uint8Array(E.length),fill=H.slice();for(const e of E){const k=fill[e[0]]++;to[k]=e[1];w[k]=e[2];cl[k]=e[3]}
+    const E=[];for(const s of S){const r=raw.roads[s.r];s.t.sort((a,b)=>a-b);let p=node(s.a,s.b);for(const t of[...s.t,1]){const q=t===1?node(s.c,s.d):node(s.a+t*(s.c-s.a),s.b+t*(s.d-s.b));if(q!==p){const w=Math.hypot(X[p]-X[q],Y[p]-Y[q])/SP[r.c];if(!(r.f&2))open[p]=open[q]=1;E.push([p,q,w,r.c],[q,p,r.f&1?w*2.6:w,r.c]);p=q}}}
+    const n=X.length,open=new Uint8Array(n),H=new Int32Array(n+1);for(const e of E)H[e[0]+1]++;for(let i=0;i<n;i++)H[i+1]+=H[i];const to=new Int32Array(E.length),w=new Float32Array(E.length),cl=new Uint8Array(E.length),fill=H.slice();for(const e of E){const k=fill[e[0]]++;to[k]=e[1];w[k]=e[2];cl[k]=e[3]}
     /* only the largest piece that hangs together is the city */
     const comp=new Int32Array(n).fill(-1);let best=-1,size=0,k=0;for(let i=0;i<n;i++)if(comp[i]<0){const q=[i];comp[i]=k;for(let j=0;j<q.length;j++)for(let e=H[q[j]];e<H[q[j]+1];e++)if(comp[to[e]]<0){comp[to[e]]=k;q.push(to[e])}if(q.length>size){size=q.length;best=k}k++}
-    const nb=new Map();const G={X,Y,H,to,w,cl,n,size,ok:i=>comp[i]===best};const NC=60;for(let i=0;i<n;i++)if(comp[i]===best){const kk=key(Math.floor(X[i]/NC)+32768,Math.floor(Y[i]/NC)+32768);let g=nb.get(kk);if(!g)nb.set(kk,g=[]);g.push(i)}
+    const nb=new Map();const G={X,Y,H,to,w,cl,n,size,open,ok:i=>comp[i]===best};const NC=60;for(let i=0;i<n;i++)if(comp[i]===best){const kk=key(Math.floor(X[i]/NC)+32768,Math.floor(Y[i]/NC)+32768);let g=nb.get(kk);if(!g)nb.set(kk,g=[]);g.push(i)}
     /** The street corner nearest to a place; [c] the smallest street that will do. */
     G.near=(x,y,c=6)=>{let b=-1,d=1e9;const a=Math.floor(x/NC)+32768,z=Math.floor(y/NC)+32768;for(let r=0;r<40;r++){for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)if(Math.max(Math.abs(i),Math.abs(j))===r)for(const q of nb.get(key(a+i,z+j))||[]){const e=Math.hypot(X[q]-x,Y[q]-y);if(e<d){let ok=c>5;if(!ok)for(let t=H[q];t<H[q+1];t++)if(cl[t]<=c)ok=true;if(ok){d=e;b=q}}}if(b>=0&&d<r*NC)break}return b};
     /* the quickest way: A* on a heap */
@@ -80,14 +80,14 @@ const City=(()=>{
     for(const b of raw.build){const r=b.r[0];if(r.length<6)continue;const q=cell(r[0],r[1]),k=b.h>21?'tall':'low';grow(q,r);const P=q[k]||(q[k]=new Path2D());for(const a of b.r)ring(P,a)}
     for(const r of raw.roads){const i=(r.p.length>>2)*2,q=cell(r.p[i],r.p[i+1]);grow(q,r.p);if(r.f&2){line(q.tun||(q.tun=new Path2D()),r.p);continue}line(q.road[r.c]||(q.road[r.c]=new Path2D()),r.p)}
     for(const p of raw.rail){const i=(p.length>>2)*2,q=cell(p[i],p[i+1]);grow(q,p);line(q.rail||(q.rail=new Path2D()),p)}
-    const area=l=>{const P=new Path2D();for(const a of l)for(const r of a)if(r.length>5)ring(P,r);return P};
+    const shore=new Path2D();for(const p of raw.shore)line(shore,p);const area=l=>{const P=new Path2D();for(const a of l)for(const r of a)if(r.length>5)ring(P,r);return P};
     /* names: one or a few for each street, on its straightest piece */
     const by=new Map();for(const s of raw.names){let l=by.get(s.n);if(!l)by.set(s.n,l=[]);let best=null,run=0,st=0;const p=s.p;for(let i=2;i<p.length;i+=2){const a=Math.atan2(p[i+1]-p[i-1],p[i]-p[i-2]);if(i>2&&Math.abs(Math.sin(a-Math.atan2(p[st+3]-p[st+1],p[st+2]-p[st])))>.22)st=i-2;run=Math.hypot(p[i]-p[st],p[i+1]-p[st+1]);if(!best||run>best.l)best={l:run,x:(p[i]+p[st])/2,y:(p[i+1]+p[st+1])/2,a:Math.atan2(p[i+1]-p[st+1],p[i]-p[st]),c:s.c,n:s.n}}if(best)l.push(best)}
     const labels=[];for(const l of by.values()){l.sort((a,b)=>b.l-a.l);const o=[];for(const a of l)if(o.length<3&&o.every(q=>Math.hypot(q.x-a.x,q.y-a.y)>420))o.push(a);labels.push(...o)}for(const a of labels){if(Math.cos(a.a)<0)a.a+=Math.PI}labels.sort((a,b)=>a.c-b.c||b.l-a.l);
     const In=(x,y,m=60)=>x>B[0]+m&&x<B[2]-m&&y>B[1]+m&&y<B[3]-m;
     /* places to call from: points along named streets that can be reached */
-    const places=[];for(const s of raw.names){if(s.c>5)continue;const p=s.p,i=(p.length>>2)*2;if(!In(p[i],p[i+1],(B[2]-B[0])*.07))continue;const k=g.near(p[i],p[i+1]);if(k>=0&&Math.hypot(g.X[k]-p[i],g.Y[k]-p[i+1])<25)places.push({n:s.n,k,x:g.X[k],y:g.Y[k]})}
-    return{id:c.id,c,raw,g,box:B,cells:[...cells.values()],green:area(raw.green),water:area(raw.water),labels,places,In,own:!!c.own,w:B[2]-B[0],h:B[3]-B[1],stations:stations(raw,g,B,In)}}
+    const places=[];for(const s of raw.names){if(s.c>5)continue;const p=s.p,i=(p.length>>2)*2;if(!In(p[i],p[i+1],(B[2]-B[0])*.07))continue;const k=g.near(p[i],p[i+1]);if(k>=0&&g.open[k]&&Math.hypot(g.X[k]-p[i],g.Y[k]-p[i+1])<25)places.push({n:s.n,k,x:g.X[k],y:g.Y[k]})}
+    return{id:c.id,c,raw,g,box:B,cells:[...cells.values()],green:area(raw.green),water:area(raw.water),shore,/* tiles overlap a little at their edges, and there a hole runs the other way round */rule:c.own?'evenodd':'nonzero',labels,places,In,own:!!c.own,w:B[2]-B[0],h:B[3]-B[1],stations:stations(raw,g,B,In)}}
   /** The real hospitals, police and fire stations; where the map knows none, a post of the game's own on a good street. */
   function stations(raw,g,B,In){const o=[],cx=(B[0]+B[2])/2,cy=(B[1]+B[3])/2,W=B[2]-B[0],H=B[3]-B[1],D=Math.hypot(W,H);
     const own={m:[['North ambulance post','Kuzey ambulans istasyonu',.3,.2],['South ambulance post','Güney ambulans istasyonu',.62,.78],['Hospital','Hastane',.66,.44]],p:[['Police station','Polis merkezi',.34,.6],['Police post','Polis noktası',.7,.26]],f:[['Fire station','İtfaiye istasyonu',.5,.52]]},need={m:3,p:2,f:1};
