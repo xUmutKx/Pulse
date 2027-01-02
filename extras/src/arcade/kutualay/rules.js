@@ -11,7 +11,13 @@ const LANE=3.6,RUN=6,CAP=600;
 const MARCHES=[
   {id:'boards',n:8,rug:0,medal:[25,60,110],rows:['g +6 +12','g +8 -10','b C 6','g +12 x2','b L 12','t C','g -18 +10','b W 22','g x2 drum','B R 2','t L','g +25 x2','b W 34','>18']},
   {id:'rug',n:16,rug:1,medal:[35,80,130],rows:['g +16 drum','b L 11','m 1','g x2 +18','b R 16','B C 1','g -24 glue','t R','b W 24','g can +20','m 2','b L 22','B R 2','g x2 +30','t C','b W 34','g -50 x2','B W 4','>18']},
-  {id:'grandfather',n:22,rug:0,medal:[30,80,150],rows:['g +16 can','b R 13','g x2 glue','t L','b W 22','g drum +26','m 2','B L 3','g -40 x2','b W 36','t C','g +30 x2','>20','boss 1900']}];
+  {id:'grandfather',n:22,rug:0,medal:[30,80,150],rows:['g +16 can','b R 13','g x2 glue','t L','b W 22','g drum +26','m 2','B L 3','g -40 x2','b W 36','t C','g +30 x2','>20','boss 1900']},
+  /* the desk top: a second floor */
+  {id:'desk',n:18,rug:0,floor:1,medal:[25,60,110],rows:['g +14 drum','b L 14','g x2 +20','t L','b W 26','g -30 x2','m 2','B R 3','g can +24','b W 36','t R','g /2 +35','B W 5','>18']},
+  {id:'inkwell',n:24,rug:1,floor:1,medal:[35,90,160],rows:['g +20 glue','b R 18','t C','g x2 -20','b W 30','m 3','g drum +30','B L 4','g /2 x2','b W 44','t L','g +40 can','B W 6','>18']},
+  {id:'ruler',n:26,rug:0,floor:1,medal:[40,100,170],rows:['g x2 +16','b C 20','t R','t L','g -36 x2','b W 40','m 2','g can drum','B R 5','g +44 /2','b W 52','t C','g x2 +30','B W 7','>18']},
+  {id:'eraser',n:30,rug:1,floor:1,medal:[30,70,140],rows:['g +24 drum','b W 30','m 3','g x2 glue','B L 5','t R','g /3 +40','b W 54','g can x2','B W 8','t L','t R','g +50 -40','b W 64','>18']},
+  {id:'pencilpot',n:40,rug:0,floor:1,medal:[60,160,300],rows:['g x2 +20','b W 30','t C','g drum x2','B W 5','m 3','g +45 /2','b W 50','g can +30','t L','g x2 +60','>20','boss 2600']}];
 
 class March{constructor(def,lv=1,on=()=>{}){Object.assign(this,{def,lv,on,d:0,x:0,tx:0,n:def.n,units:[],close:0,shut:false,drum:0,can:0,glue:0,down:0,gt:5,ct:1,st:0,shots:[],balls:[],foes:[],rows:[],end:null,top:def.n,fell:0,t:0,half:.5,deep:1,files:1,boss:null,stand:0,s:11,pins:0});
     const many=[.75,1,1.25][lv];let d=10,gap=14;for(const r of def.rows){if(r[0]==='>'){gap=+r.slice(1);continue}d+=gap;gap=14;const[k,a,b]=r.split(' ');

@@ -9,7 +9,7 @@
 ## Eksik ve zayıf
 - Telefonda hiç denenmedi (yalnız tarayıcı): joystick hissi, 3D hızı, ısınma.
 - Online var (oda kodu, 8 kişiye kadar); iki tarayıcı sayfasıyla denendi, telefonda denenmedi.
-- Karakterler kutu ve daireden; görünüm seçimi (3 4 5'teki gibi dükkân) yok.
+- Görünüm (2027-01-02): ana sayfada Görünüm düğmesi; renk (herkes kendi için modunda, 8 renk), başlık (şapka, miğfer, bere, taç, bandana), 4 ten rengi; botlar rastgele başlık ve ten alır; online'da ev sahibi herkesinkini gönderir (misafirin kendi seçimi henüz gitmiyor, ev sahibi ona rastgele verir). Önizleme yok.
 - 3D'de gölge yok; duvar arkasında kalan oyuncu görünmüyor.
 - Botlar engelde takılabiliyor; Bayrak maçları 300 saniyede 3'e zor ulaşıyor (ölçülen: 0:0 – 2:1).
 - Son Kalan büyük sahada (4 kat), botlarla 2,5–7 dakika.

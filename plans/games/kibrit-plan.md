@@ -9,3 +9,6 @@ Balance with kt.js-style runs (same brain both sides, player on the first box, 5
 Left from stage 2: doubling the stake by turning the box over, online through _online.js.
 Stage 3: 120+ labels, weather beyond wind (rain, fog, snow), story of the night the lamps went out, final rival, goals, label album with printing variants.
 Known: not yet played on a real phone.
+
+## 2027-01-02: turning the box over
+The stake box (top bar, ×1) can be turned over once per side in turn, rounds 1-5, up to ×8. The rival takes it or gives up the night at the old stake (it gives up when it trails on two streets by more than 2). From round 3 a rival that leads turns it over itself; you take it or give up. Flames (alev) are won and lost by the stake, shown at the end of a duel and on the title page. Not in two on one phone.

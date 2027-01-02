@@ -24,5 +24,8 @@ Things up to 60: glue (honey jar) that ties things to baskets and trays, umbrell
 Maps, each with its own rule and print colours: Night market (awnings that bounce), Ferry pier (the boat rocks), Cave hotel (wind), Snowed-in village (icy roofs), Building site (crane moves a roof), Carpet shop, Funfair, Bath house (steam hides), Train roofs (moving), Galata stairs (upwards).
 Modes: cups of several maps, free play, draw your own course and share it as a text code, house rules (gravity, all slippers, lava wash water). Hats and coats won with socks. Replay of the funniest fall.
 
+## 2027-01-02: maps with rules and inks of their own
+Nine maps have a rule in core.js step() (map.rule, a pure function of the tick, so online stays in step): Ferry pier rocks (ground drifts), Night market awnings bounce (a high drop onto a roof throws you up), Downhill runs 18 % faster towards the tea, Washing bridge gusts both ways, Cave hotel wind pushes back, Snowed village roofs are ice, Train roofs move back towards the start, Funfair falls slower, Two towers jump 12 % higher. Each is said once (tip) on its first round and written under its name in the map list. The same nine print their sky with their own inks (SKYS in art.js). The path search still finds a way on every map with an empty course (checked with node).
+
 ## Known gaps
 Online is in (net.js: host runs the evening, each phone its own animal, up to 5 people); tried with two browser pages through a mock room only. No gamepad, no replay. The new 13 maps share one look and have no rule of their own. Balance measured with bots only.
