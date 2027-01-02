@@ -711,6 +711,8 @@
             </intent-filter>
         </activity-alias>
         <!-- the uninstaller, like the installer: an app asked to be removed shows its details; root/Shizuku remove it silently, else the system confirms -->
+        <!-- the voice helper's notification: listens over the app in front (see extras/launcher/HoloListen.kt) -->
+        <activity android:name=".extras.launcher.HoloListenActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.helper" />
         <activity android:name=".features.UninstallActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.DELETE" />

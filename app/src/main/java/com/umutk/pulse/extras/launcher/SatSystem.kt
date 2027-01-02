@@ -82,7 +82,7 @@ internal object SatSys {
     /** The satellites' own colour, or null for each duty's. */
     fun colour(): Color? = when (LauncherPrefs.lxStr("sky.color", "auto")) { "blue" -> Color(0xFF2E9BFF); "green" -> Color(0xFF37E07A); "orange" -> Color(0xFFFF9F2E); "purple" -> Color(0xFFB678FF); "red" -> Color(0xFFFF5A5A); "white" -> Color(0xFFE8EEF6); else -> null }
     /** The glowing frame of the desktop's windows while the satellites fly. */
-    fun neon(look: String): Color? = if (look in LINUX_LOOKS && DeskSky.sat() && LauncherPrefs.lxOn("sky.neon", true)) colour() ?: Color(0xFF2E9BFF) else null
+    fun neon(look: String): Color? = if (look in LINUX_LOOKS && DeskSky.sat() && LauncherPrefs.lxOn("sky.neon", true)) colour() ?: Color(0xFF2E9BFF) else if (Holo.on(look)) Color(0xFF38C8FF) else null   // the voice helper's own electric blue
     fun turn() = if (LauncherPrefs.lxStr("sky.dir", "cw") == "cw") 1f else -1f
 
     /** A small phone or a 32-bit build. */

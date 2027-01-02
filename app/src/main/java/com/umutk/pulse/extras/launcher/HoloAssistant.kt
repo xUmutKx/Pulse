@@ -40,13 +40,14 @@ internal object Holo {
     fun on(look: String) = look in LINUX_LOOKS && LauncherPrefs.lxOn("holo.on", false)
 
     /** The app asked for in [said], by its name: the whole name first, then a name that starts or holds the words. */
-    fun find(said: String, apps: List<LaunchApp>): LaunchApp? {
+    fun <T> pick(said: String, apps: List<T>, label: (T) -> String): T? {
         val tr = Locale("tr")
         val words = said.lowercase(tr).trim().removePrefix("open ").removePrefix("launch ").removeSuffix(" aç").removeSuffix("'yi").removeSuffix("'ı").trim()
         if (words.isEmpty()) return null
-        fun name(a: LaunchApp) = a.label.lowercase(tr)
+        fun name(a: T) = label(a).lowercase(tr)
         return apps.firstOrNull { name(it) == words } ?: apps.firstOrNull { name(it).startsWith(words) } ?: apps.firstOrNull { words in name(it) }
     }
+    fun find(said: String, apps: List<LaunchApp>): LaunchApp? = pick(said, apps) { it.label }
 }
 
 @Composable

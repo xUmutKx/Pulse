@@ -928,6 +928,8 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         // the ring lies at the foot, under the windows: they pass in front of it, and one that fills the desktop has it to itself
         if (RingBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
         if (FloatBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) { FloatTaskbar(state, look.id) }
+        val helperNote = Holo.on(look.id) && LauncherPrefs.lxOn("holo.note", false)
+        androidx.compose.runtime.LaunchedEffect(helperNote) { HoloNote.show(ctx, helperNote) }
         if (Holo.on(look.id) && !deskCovered(look.id) && !FocusMode.on(look.id)) Box(Modifier.fillMaxSize().statusBarsPadding()) {
             HoloAssistant(state, look.id, Modifier.align(Alignment.Center))
             HoloMonitor(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 40.dp))
