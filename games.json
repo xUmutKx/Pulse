@@ -511,12 +511,12 @@
 ]
 },
 "f": {
-"art.js": "9c4d5548587884d8bb1f387b28eee1e936a7a712bf972511aac9212772062921",
-"core.js": "e899d8ad9262d33262b5d3850ae7f6d5392e86914964ab9dfb55e94e30ed3988",
+"art.js": "bac92fa51771b08d97048932c78f48ccfbc42f909f21f373786ed9f2455408f2",
+"core.js": "b4f47aef9d1893d3579a4dc2792df9dee7d7136526ac9f817c43d13d332e7c1d",
 "cover.jpg": "c3fb88a1d6c4037f84f7a53ae1424c3aad2b54c9f62c0f2813261ef5ecbafb25",
 "fonts/OFL.txt": "caddda91eee93f1d775e3a2d8c4915bbf040988bac65756d66fcf5510bb40773",
 "fonts/antonio.woff2": "25a439f6e70ac024c22a50c20bbd7f9d81ed2c0c582c9b3a0f22e2df40ee24cd",
-"game.js": "f0f9f2ab4c45f43383b77b4122dd7615907505b47199fb2cc7d6face8f662c80",
+"game.js": "d14dcd80b0c503414fac841ee7ebc97b5e4ca70ee403adc1e5e41ce66c88373a",
 "index.html": "9367e1298136dc7aa4c2bb0a29c83a3561dfd02072c470a34cfec38c0432ced3",
 "net.js": "e6cb6c7ac4efedfbcc60f35734b7af62ea5a3fd7d2e2404ad36168cd04e35bb3",
 "promo/1.jpg": "5ec808a2b3c6bbee30c01c474450db810b7e127710185600eb813f79373af2e2",
@@ -528,8 +528,8 @@
 },
 "k": "arcade",
 "n": "Off the Roof",
-"sha": "e84802a07f51feb89110e2c5b96fb97b2559459c09d00080bcf3c9aeba5282cf",
-"size": 1139718
+"sha": "81b7550403bca3f314b3dd11f5c6ff6a198463ebe01bf263d7790d84ed9779ef",
+"size": 1142704
 },
 "deeplantern": {
 "a": {
