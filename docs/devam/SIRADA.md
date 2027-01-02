@@ -32,7 +32,7 @@
 - [ ] Aynı kayıttan kalanlar (telefonsuz kesin sebep bulunamadı): sokak görünümü ANR (GLSurfaceView onPause), ölçüm "deactivated node", açılışta yerel çökme, medya oturumu unbind.
 - [x] Bir Avuç Dünya: mantar halkı apartmanda değil dev mantarda; banka, meyhane, dükkân, fırın, demirci, okul, karakol; bahçe eşyaları.
 - [x] Bir Avuç Dünya: göğe kule sürprizi (15. kattan sonra gök açılır; halk birleşip seni indirmek için kule kurar, eline dayanır).
-- [ ] Bir Avuç Dünya: özel ada koyma, kendine has yerleri olan ayrı dünyalar (ör. uzay, su altı) ve birkaç yeni halk.
+- [x] Bir Avuç Dünya: özel ada koyma, kendine has yerleri olan ayrı dünyalar (ör. uzay, su altı) ve birkaç yeni halk.
 
 ## Eskiden kalanlar
 
