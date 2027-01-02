@@ -20,7 +20,8 @@
 - [x] Bir Avuç Dünya 2. tur: varsayılan 2B piksel görünüm (3B ayarlardan), ahşap arayüz ve 4 tema, iki kıskaçlı ayrıntılı dev yengeç, havai fişek ve TNT (meteor ve bomba zaten vardı), köpek ve kedi, keşfedince açılan türler (ayarlardaki ele 7 dokunuş hepsini açar), 11 yeni özellik (tarayıcıda denendi, telefonda denenecek).
 - [x] Patika: yüksekten süzülerek atlayış, sürücü seçimi, gece farı zaten vardı, ateş böcekleri ve parlayan ışıklar (telefonda denenecek).
 - [ ] (Hangi oyun olduğu anlaşılmadı, büyük olasılıkla Pijama) yönetilen karakterin üstü aydınlansın, lamba ve alevler eklensin; en az 15 bölüm ve daha fazla çeşitlilik.
-- [ ] 40 Gece (kule savunma): iri bloklardan 3B görünüm (kendi tasarımımız, başka oyunun karakteri/adı kullanılmaz); oyuncu asker değil komutan, askerleri kendisi yerleştirir; kamera yakınlaşıp uzaklaşır; karakterler ve düşmanlar daha belirgin.
+- [ ] 40 Gece (kule savunma): iri bloklardan 3B görünüm (kendi tasarımımız, başka oyunun karakteri/adı kullanılmaz); oyuncu asker değil komutan, askerleri kendisi yerleştirir; kamera yakınlaşıp uzaklaşır; karakterler ve düşmanlar daha belirgin. Not: blok görünüm ("Bodies: blocky"), askerleri elle yerleştirme ve kahramanı yönetme oyunda zaten var; telefonda bakılıp eksik kalan söylenirse yapılır.
+- [x] Bir Avuç Dünya: ırklar ilkel çağdan başlıyor, binalar çağla ve ırka göre değişiyor (çadır/höyük, ahşap, taş, cam-beton).
 
 ## Eskiden kalanlar
 
