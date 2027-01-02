@@ -10,7 +10,7 @@ const ring=(g,x,y,r,s,w)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.strokeStyle=s;g.li
 const box=(g,x,y,w,h,f,r=12)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=f;g.fill()};
 const text=(g,s,x,y,size,f='#fff',al='center')=>{g.font='900 '+size+'px system-ui,sans-serif';g.textAlign=al;g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size/6;g.strokeStyle='#0d1024';g.strokeText(s,x,y);g.fillStyle=f;g.fillText(s,x,y)};
 /** A player's little body: its colour, its number, eyes looking where it goes. */
-const blob=(g,i,x,y,r,a=null)=>{disc(g,x,y+r*.18,r,'#0004');disc(g,x,y,r,COL[i]);ring(g,x,y,r-2,'#fff8',3);if(a!==null)for(const s of[-.45,.45]){const ex=x+Math.cos(a+s)*r*.55,ey=y+Math.sin(a+s)*r*.55;disc(g,ex,ey,r*.2,'#fff');disc(g,ex+Math.cos(a)*r*.07,ey+Math.sin(a)*r*.07,r*.1,'#111')}text(g,''+(i+1),x,y+(a===null?0:r*.02),r*.72)};
+const blob=(g,i,x,y,r,a=null)=>{figure(g,LOOKS[i],COL[i],x,y,r,a,performance.now()/1000);text(g,''+(i+1),x,y+r*.66,r*.5)};
 const seats=(n,r,a0=.75)=>Array.from({length:n},(_,i)=>{const a=a0*Math.PI+i/n*TAU;return[MID+Math.cos(a)*r,MID+Math.sin(a)*r,a]});
 const by=(n,f)=>Array.from({length:n},(_,i)=>i).sort((a,b)=>f(b)-f(a));
 /** Lanes for games where each has a strip of their own. */
