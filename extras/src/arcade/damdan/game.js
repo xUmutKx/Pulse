@@ -24,7 +24,7 @@ function people(){if(!G||G.demo)return;$('who').innerHTML=G.pl.map(q=>`<span cla
 function tip(k,e,r){const b=$('tip');if(!k||M.seen[k]||G.demo){b.hidden=true;return}M.seen[k]=1;keep();b.textContent=t(e,r);b.hidden=false;clearTimeout(tip.t);tip.t=setTimeout(()=>b.hidden=true,6500)}
 function phase(p){G.phase=p;G.clock=0;$('top').hidden=G.demo||p==='end';$('tools').hidden=p!=='build'||G.demo;$('pad').hidden=!(touch&&!G.demo&&(p==='run'||p==='count'));if(p!=='build')$('say').hidden=true;people()}
 
-for(const k of ['awning','blink','coffee','lokum','balloon','brolly','net','lodos','honey','drum','speaker','ayran','mirror','icecream','sign'])WEIGHT[k]=2;
+for(const k of ['awning','blink','coffee','lokum','balloon','brolly','net','lodos','honey','drum','speaker','ayran','mirror','icecream','sign','pepper','hiccup','skates','sack','hourglass','boots','charm','cart','cable','hammock','bubble','smoke','mud','ice','shutter','thorn','bees','steam','ball'])WEIGHT[k]=2;
 
 /* ---------------------------------------------------------------- 1: the box */
 function draft(given){G.round++;phase('draft');const n=G.pl.length+2,l=[];const pool={...WEIGHT};if(G.round<3||G.items.length<5){pool.hammer=0;pool.sledge=0}if(G.round===1){l.push(any(['plank','crate','tiles']));pool[l[0]]=0}
