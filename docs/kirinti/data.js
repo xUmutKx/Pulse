@@ -19,6 +19,7 @@ const FOOD={berry:12,mushroom:16,jam:70};
 const WORKS={kiln:{n:['Kiln','Fırın'],d:['Fires bars, bricks, glass and coal.','Külçe, tuğla, cam ve kömür pişirir.'],cost:{wood:6,stone:10},make:[{i:{wood:3},o:{coal:1},s:3},{i:{copper:2,coal:1},o:{bar:1},s:5},{i:{stone:3,coal:1},o:{brick:1},s:4},{i:{berry:5},o:{jam:1},s:6},{i:{sand:2,coal:1},o:{glass:1},s:5},{i:{goldore:2,coal:2},o:{goldbar:1},s:8}]},
  bench:{n:['Workbench','Tezgâh'],d:['Twists rope, makes better picks.','İp büker, daha iyi kazma yapar.'],cost:{wood:12,stone:4,fibre:6},make:[{i:{fibre:3},o:{rope:1},s:2},{i:{wood:8,stone:12,rope:2},pick:2,s:5},{i:{bar:8,rope:4},pick:3,s:8},{i:{goldbar:8,rope:6,glass:4},pick:4,s:12}]},
  mint:{n:['Mint','Darphane'],d:['Presses bars into coins.','Külçeden para basar.'],cost:{stone:12,brick:4,bar:3},make:[{i:{bar:1},o:{coin:4},s:4},{i:{goldbar:1},o:{coin:20},s:6}]},
+ lamp:{n:['Lantern post','Fener direği'],d:['Keeps the glooms away at night.','Gece karaltıları uzak tutar.'],cost:{wood:5,stone:2,coal:2},make:[]},
  well:{n:['Old well','Kuyu'],d:['Its land grows back twice as fast.','Toprağında her şey iki kat hızlı çıkar.'],cost:{brick:10,glass:4,ice:6,rope:3},make:[]}};
 const PICKS=[null,{n:['Wooden pick','Tahta kazma'],d:1},{n:['Stone pick','Taş kazma'],d:2},{n:['Copper pick','Bakır kazma'],d:3.500},{n:['Gold pick','Altın kazma'],d:6}];
 /** The eight skills round the middle of a three by three board; the corners open once one beside them is known. */
