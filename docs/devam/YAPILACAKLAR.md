@@ -105,3 +105,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Bir Adres: 4-10. günler (adres, hesap, yatak listesi, depo işi; derlenmedi, telefonda denenmedi).
 - Nar: ikinci bölüm İp Yürüyüşü, halkada sallanma (boss yok; telefonda denenmedi).
 - Sahipsiz Pijama: Damlar uzadı (çamaşır asansörü, ikinci tel, yeni son çatı; telefonda denenmedi).
+- Yüzyıl Arayla: üçüncü yer Metro (5 oda) oyunda; iki kişiyle ve telefonda denenmedi.

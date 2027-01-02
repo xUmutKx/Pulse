@@ -72,15 +72,15 @@ class Room{
   /** This is the room one is in now. */
   enter(){if(!this.melted){this.melted=1;melt(this.shell)}const S=Gfx.scene;S.fog=this.fog;S.background=null;S.environment=this.pmrem.texture;Age.value=this.age;S.add(this.root)}
   /** i stages of n are done */
-  stages(i,n){this.lights.forEach((l,k)=>{l.visible=k<n;l.position.x=(k-(n-1)/2)*.16;l.set(k<i)})}
-  openDoor(){if(this.isOpen)return;this.isOpen=true;Snd.door();Move.to(this.leafWheel.rotation,'z',-5,.9);setTimeout(()=>Move.to(this.leaf.rotation,'y',-1.9,1.4),700)}
+  stages(i,n){(this.lights||[]).forEach((l,k)=>{l.visible=k<n;l.position.x=(k-(n-1)/2)*.16;l.set(k<i)})}
+  openDoor(){if(this.isOpen)return;this.isOpen=true;if(!this.leaf)return;/* a side that leaves by lift has no door to walk through */Snd.door();Move.to(this.leafWheel.rotation,'z',-5,.9);setTimeout(()=>Move.to(this.leaf.rotation,'y',-1.9,1.4),700)}
   end(){this.clearStage();Gfx.scene.remove(this.root);trash(this.root);if(this.pmrem)this.pmrem.dispose()}
   frame(dt,T){this.T=T;for(const f of this.ticks)f(dt,T);for(const f of this.layerTicks||[])f(dt,T)}
   /** Keeps one who walks off the walls and things. */
   free(p,R=.28){const o=this.o;if(this.bound)this.bound(p,R);else if(this.r){const m=this.r-R-.05,l=Math.hypot(p.x,p.z);if(l>m){const a=Math.atan2(p.x,-p.z);if(!(this.isOpen&&Math.abs(a)*this.r<.3&&p.z<0)){p.x*=m/l;p.z*=m/l}}}
     else{const a=this.w/2-R-.04,b=this.d/2-R-.04,k=o.exit||'n',u=(k==='n'?p.x:k==='s'?-p.x:k==='e'?p.z:-p.z)-(o.exitU||0),th=this.isOpen&&Math.abs(u)<.32?.9:0;p.x=clamp(p.x,-a-(k==='w'?th:0),a+(k==='e'?th:0));p.z=clamp(p.z,-b-(k==='n'?th:0),b+(k==='s'?th:0))}
     for(const l of[this.solids,this.layerSolids])for(const s of l){if(s.off)continue;if(s.r){const x=p.x-s.x,z=p.z-s.z,q=Math.hypot(x,z),m=s.r+R;if(q<m&&q>1e-4){p.x=s.x+x/q*m;p.z=s.z+z/q*m}}else if(p.x>s.a-R&&p.x<s.c+R&&p.z>s.b-R&&p.z<s.d+R){const l=[p.x-s.a+R,s.c+R-p.x,p.z-s.b+R,s.d+R-p.z],i=l.indexOf(Math.min(...l));if(i===0)p.x=s.a-R;else if(i===1)p.x=s.c+R;else if(i===2)p.z=s.b-R;else p.z=s.d+R}}}
-  atDoor(){if(!this.isOpen)return false;const g=this.gate.getWorldPosition(V3());return Math.hypot(this.pos.x-g.x,this.pos.z-g.z)<.85}}
+  atDoor(){if(!this.isOpen)return false;if(!this.gate)return true;const g=this.gate.getWorldPosition(V3());return Math.hypot(this.pos.x-g.x,this.pos.z-g.z)<.85}}
 /* ---- the one who looks */
 const Me={R:null,keys:new Set(),stick:{x:0,y:0},near:null,cam:{p:V3(),q:new THREE.Quaternion()},bob:0,hold:null,ray:new THREE.Raycaster(),lock:false,stop:false,
   touch:matchMedia('(pointer:coarse)').matches||'ontouchstart'in window,

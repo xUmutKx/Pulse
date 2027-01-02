@@ -1,7 +1,7 @@
 /* The journey two people share. One page (the host's) holds it; the other tries its own moves at once and is set right by what comes back.
    The road between them is ../_net.js: a room with a code, sealed letters over public relays, and the host lets in who knocks. Nobody sees an address unless both want to speak by voice. */
 'use strict';
-const WIRE=1,PUZ={},CH=[],RID=(id,def)=>{PUZ[id]={id,...def}};
+const WIRE=2,PUZ={},CH=[],RID=(id,def)=>{PUZ[id]={id,...def}};
 const G={J:null,mode:'solo',me:0,rooms:[null,null],pend:[],aid:0,ack:0,clockT:0,
   get R(){return this.rooms[this.me]},get P(){return PUZ[CH[this.J.ch].rooms[this.J.room]]},
   D(){const J=this.J,k=J.n+'|'+J.ch+'|'+J.room+'|'+J.st+'|'+J.lv+'|'+J.flip+'|'+J.seed;if(this.dk!==k){this.dk=k;this.dv=makeStage(this.P,J)}return this.dv},

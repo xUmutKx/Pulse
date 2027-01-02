@@ -4,7 +4,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 
 | Kimlik | Ad (İngilizce / Türkçe) | Örnek oyun | Plan | Bugün oynanan | Sıradaki |
 |---|---|---|---|---|---|
-| `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 2’si: Deniz Feneri ve Liman, beşer oda; iki kişi çevrimiçi | 3. yer Yeraltı (yarım hâli yuzyil-wip/, "points" odası takılıyor), sonra kalan 7 yer |
+| `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 3’ü: Deniz Feneri, Liman ve Metro, beşer oda; iki kişi çevrimiçi | Metro’yu iki tarayıcıyla dene, sonra kalan 7 yer |
 | `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | 7 şehir, her birinin kendi kuralı; 10 ulaşım yolu (vapur, tramvay, teleferik dahil); araç sesleri, ara ödüller, kapanışta şehrin büyümesi | yeni şehirler, olaylar, sakin ve günlük mod, gerçek telefonda deneme |
 | `buyurun` | Front Desk / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | 8 ülkede 8 hastane, tamamı 3D; oyuncunun çizdiği odalar, zorunlu eşya ve oda yıldızı; 4 blok, 5 kat, asansör ve merdiven; yapım ve bakım; her yerde 2-4 ayrı kural (ilaç, bulaşma, elektrik, fırtına, basın, süit, kan, saha ekibi, sahne, kum); ambulans, helikopter | gemi, otel, kampüs (çok katlı yurt), müze; telefonda hız |
 | `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 3 alan (Tepe, Çınaraltı, Dere Boyu), 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
