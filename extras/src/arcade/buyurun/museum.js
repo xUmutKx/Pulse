@@ -14,13 +14,13 @@ ill('v_fossil','Fossils','Fosiller','Found a stone shaped like something.','Bir 
 ill('v_lion','Lions','Aslanlar','Practising a roar.','Kükreme çalışıyor.','#c8862a');ill('v_giraffe','Giraffes','Zürafalar','Has a stiff neck already.','Boynu şimdiden tutulmuş.','#b89030');ill('v_monkey','Monkeys','Maymunlar','Brought a banana. That is not allowed.','Muz getirmiş. O yasak.','#7a5a34');ill('v_pengu','Penguins','Penguenler','Waddled in.','Badi badi geldi.','#3f90b0');
 [['v_fossil','v_monkey','v_lion'],['v_car','v_giraffe','v_pengu'],['v_air']].forEach((l,i)=>REGS.muse.ills[i].push(...l));
 REGS.muse.d=t('Bones, paintings, motor cars and live beasts. Sell tickets, show the way, keep it shining.','Kemikler, tablolar, otomobiller ve canlı hayvanlar. Bilet sat, yol göster, pırıl pırıl tut.');
-for(const[k,f,c,w]of[['m_fossil','fSlab',0xd0bc90,2],['m_cars','fCheck',0xb8c4d0,0],['m_air','fStripe',0x88b8d8,1],['z_lion','fDots',0xd8b468,1],['z_giraffe','fDots',0xc8c070,1],['z_monkey','fDots',0x86b45c,1],['z_pengu','fWave',0xcfe8f4,1]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=w}
-/* Who lives where, how many, how big, and how quick. */
-const ZOO={z_lion:['lion',2,1,.28],z_giraffe:['giraffe',2,1,.22],z_monkey:['monkey',4,.9,.75],z_pengu:['penguin',5,.9,.5]};
-const LEGS={lion:[[-.19,.25,.09],[.15,.25,.09],0xd9a24a],giraffe:[[-.17,.52,.085],[.13,.52,.085],0xf0c050,2.2]};
-function beasts(){if(!S)return;for(const r of S.rooms){const z=ZOO[r.k];if(!z||(r.f||0)!==flr||r.mk>0)continue;const[kind,n,s,sp]=z,[mx,mz]=midOf(r),[w,d]=sizeOf(r),rx=Math.max(.4,w/2-1),rz=Math.max(.4,d/2-1.2);
-    for(let i=0;i<n;i++){const u=tm*sp*(i%2?-1:1)*.55+i*TAU/n+r.id,k=.55+.45*((i*7)%3)/2,X=mx+Math.cos(u)*rx*k,Z=mz+Math.sin(u)*rz*k,dir=(i%2?-1:1),ry=Math.atan2(-Math.cos(u)*rz*dir,-Math.sin(u)*rx*dir),
-        /* now and then it stops for a think */ rest=Math.sin(tm*.35+i*2.1)>.75,ph=tm*sp*13+i,hop=kind==='monkey'&&!rest?Math.abs(Math.sin(ph*.6))*.16:0,L=LEGS[kind],size=s*(i>1?.75:1);
-      const g=G3.st;g.push().move(X,hop,Z).ry(ry).size(size);if(kind==='penguin')g.rx(rest?0:Math.sin(ph)*.18);
-      if(L){const h=L[3]||1;for(let a=0;a<2;a++)for(const side of[-1,1]){const[x,y,q]=L[a];g.push().move(x,y,side*q).rz(rest?0:Math.sin(ph*.6+(a+(side>0?1:0))*PI)*.4).size(1,h,1);G3.draw(M.zleg,L[2]);g.pop()}}
-      G3.draw(M[kind],0xffffff);g.pop()}}}
+for(const[k,f,c,w]of[['m_fossil','fSlab',0xd0bc90,2],['m_cars','fCheck',0xb8c4d0,0],['m_air','fStripe',0x88b8d8,1],['z_lion','fGrass',0xd8b468,1],['z_giraffe','fGrass',0xc8c070,1],['z_monkey','fGrass',0x86b45c,1],['z_pengu','fWave',0xcfe8f4,1]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=w}
+/* More of the zoo. */
+for(const r of[
+  ['z_elephant','Elephant Paddock','Fil Bahçesi','Stand back, there is water.','Geri durun, su geliyor.',4000,'help',10,760,0x8a8c94,'zrock',{acacia:1},['acacia','zbush','zrock'],{cures:'v_elephant',plan:'stand',stars:1}],
+  ['z_zebra','Zebra Meadow','Zebra Çayırı','Count the stripes, if you have all day.','Bütün gün vaktin varsa çizgileri say.',3100,'help',8,590,0x7a9a5a,'acacia',{zbush:1},['zbush','zrock'],{cures:'v_zebra',plan:'stand'}],
+  ['z_panda','Panda Grove','Panda Koruluğu','Eating, then a little lie down.','Önce yemek, sonra biraz uzanmak.',3800,'help',10,720,0x6a9a44,'zbush',{climb:1},['zbush','zbush','zrock'],{cures:'v_panda',plan:'stand',stars:1}],
+  ['z_flam','Flamingo Lake','Flamingo Gölü','One leg is plenty.','Tek ayak yeter.',3000,'help',8,560,0xff8a9a,'pond',{zbush:2},['zbush','pond'],{cures:'v_flam',plan:'stand'}]])houseRoom('muse',r);
+ill('v_elephant','Elephants','Filler','Brought peanuts.','Fıstık getirmiş.','#6a6c74');ill('v_zebra','Zebras','Zebralar','Wearing stripes for the occasion.','Günün şerefine çizgili giymiş.','#3a3a42');ill('v_panda','Pandas','Pandalar','Has been waiting all year.','Bütün yıl bunu beklemiş.','#4c8a4f');ill('v_flam','Flamingos','Flamingolar','Stands on one leg in the queue.','Sırada tek ayak üstünde duruyor.','#d8607a');
+REGS.muse.ills[0].push('v_zebra','v_flam');REGS.muse.ills[1].push('v_elephant','v_panda');
+for(const[k,f,c]of[['z_elephant','fGrass',0xb8b078],['z_zebra','fGrass',0x9cc06a],['z_panda','fGrass',0x8ab860],['z_flam','fWave',0x8ac8d8]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=1}

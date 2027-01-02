@@ -53,4 +53,3 @@ function ruleSheet(){const sec=(n,h)=>'<h4 class="h"><span class="tape">'+n+'</s
   if(has_('route'))h+=b('heli',Math.ceil(route().t)+' s');
   if(has_('keys')){const d=S.rooms.filter(r=>r.dirt>0).length;h+=b('door',d,d>0)}
   return h+u()}}
-{const u=folks;folks=()=>{u();beasts()}}   // the zoo walks about (museum.js)
