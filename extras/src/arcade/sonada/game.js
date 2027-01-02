@@ -2,7 +2,8 @@
 /* Last Isle: move with the left thumb, aim and fire with the right. Flags, team fight, or the last one standing on a shrinking island; on foot or in tanks. */
 const $=id=>document.getElementById(id),TAU=Math.PI*2,hyp=Math.hypot,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),R=(a,b)=>a+Math.random()*(b-a);
 const TR=(window.Lang?String(Lang.now||Lang.get&&Lang.get()||navigator.language):navigator.language||'').slice(0,2)==='tr',t=(en,tr)=>TR?tr:en;
-const KEY='sonada',D={mode:'royale',man:1,map:0,level:1,three:1,snd:1,wins:0,games:0,kills:0};
+const KEY='sonada',D={mode:'royale',man:1,map:0,level:1,three:1,snd:1,wins:0,games:0,kills:0,col:-1,hat:0,skin:0};
+const SWATCH=['#e84a3c','#f29a2e','#f6d12f','#46b86a','#2e9bd6','#7a5cd6','#e85aa8','#f2f2f2'];
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in D)if(typeof o[k]===typeof D[k])D[k]=o[k]}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 let ac=null;const beep=(f,d=.08,v=.08,type='square')=>{if(!D.snd)return;try{ac=ac||new AudioContext;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
@@ -27,7 +28,8 @@ function newGame(names=['']){const m=MAPS[D.map],royale=D.mode==='royale',n=roya
   G.grid.forEach((r,j)=>r.forEach((c,i)=>{if(c==='x')G.crate[i+','+j]=40}));
   const bases=spots('B'),side=s=>bases.filter(([x])=>(x>SIZE/2)===!!s),mid=l=>[l.reduce((a,p)=>a+p[0],0)/l.length,l.reduce((a,p)=>a+p[1],0)/l.length];
   G.base=[mid(side(0)),mid(side(1))];G.flags=D.mode==='flag'?G.base.map(([x,y],s)=>({x,y,by:null,team:s,idle:0})):[];
-  for(let i=0;i<n;i++){const team=royale?i:i&1,man=i<names.length;G.tanks.push({i,team,bot:!man,in:{x:0,y:0,aim:null,fire:false,tap:false},name:man?(i===ME?t('You','Sen'):names[i]):BOTN[i-names.length],col:royale?FFA[i%FFA.length]:TEAMC[team],x:0,y:0,a:0,t:0,hp:100,ar:0,cd:1,out:0,wait:0,inv:[],sel:0,med:1,boost:0,fall:0,kills:0,deaths:0,flag:null,think:0,path:[],goal:null,err:0,hit:0});spawn(G.tanks[i],i)}
+  for(let i=0;i<n;i++){const team=royale?i:i&1,man=i<names.length;G.tanks.push({i,team,bot:!man,in:{x:0,y:0,aim:null,fire:false,tap:false},name:man?(i===ME?t('You','Sen'):names[i]):BOTN[i-names.length],col:royale?FFA[i%FFA.length]:TEAMC[team],x:0,y:0,a:0,t:0,hp:100,ar:0,cd:1,out:0,wait:0,inv:[],sel:0,med:1,boost:0,fall:0,kills:0,deaths:0,flag:null,think:0,path:[],goal:null,err:0,hit:0,hat:i===ME?D.hat|0:Math.random()*5|0,skin:i===ME?D.skin|0:Math.random()*4|0});spawn(G.tanks[i],i)}
+  /* one's own colour in a free-for-all: whoever wore it takes one's old one */if(royale&&D.col>=0&&G.tanks[ME]){const me=G.tanks[ME],c=SWATCH[D.col],o=G.tanks.find(k=>k!==me&&k.col===c);if(o)o.col=me.col;me.col=c}
   if(royale){const pts=spots('.s').filter(()=>Math.random()<.3);G.tanks.forEach((k,i)=>{const a=i/n*TAU,p=nearestFree(SIZE/2+Math.cos(a)*SIZE*.34,SIZE/2+Math.sin(a)*SIZE*.34);k.x=p[0];k.y=p[1];k.fall=3.2})}
   spots('c').forEach(p=>drop(p));if(royale)for(let i=0;i<44;i++){const f=spots('.');drop(f[R(0,f.length)|0])}}
 function nearestFree(x,y){const f=spots('.s');let best=f[0],d=1e9;for(const p of f){const q=hyp(p[0]-x,p[1]-y);if(q<d){d=q;best=p}}return best}
