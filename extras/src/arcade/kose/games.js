@@ -3,14 +3,27 @@
    draw(g,S,n) paints it, bot(S,i,n) says what a player without hands does, and rank(S,n) gives the places: the best first. S holds nothing but numbers, words and lists of them,
    so the host of a room can send it to the other phones as it is. */
 const TAU=Math.PI*2,W=1000,MID=500;
-const COL=['#3f7cf0','#ee5a36','#35a853','#9b59d0','#e23b4e','#17a8a0','#e0a312','#e05aa0'];
+const SEAT=['#2f7dff','#ff4a3a','#39c34a','#ffc21a','#9b55e8','#19c4c0','#ff8a1f','#ff62b0'];
+/** Who sits where now: a duel of a knockout puts two of the eight in the first two places. */
+const COL=[...SEAT],NUM=[1,2,3,4,5,6,7,8];
 const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
-const disc=(g,x,y,r,f)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=f;g.fill()};
-const ring=(g,x,y,r,s,w)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.strokeStyle=s;g.lineWidth=w;g.stroke()};
-const box=(g,x,y,w,h,f,r=12)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=f;g.fill()};
-const text=(g,s,x,y,size,f='#fff',al='center')=>{g.font='900 '+size+'px system-ui,sans-serif';g.textAlign=al;g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size/6;g.strokeStyle='#0d1024';g.strokeText(s,x,y);g.fillStyle=f;g.fillText(s,x,y)};
+/* Things are drawn flat with a thick dark line round them; what is see-through (shadows, marks on the floor) has none. */
+const disc=(g,x,y,r,f)=>{g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(!NOINK&&r>=8&&r<150&&solidC(f))inked(g,r<20?7:10);g.fillStyle=f;g.fill()};
+const ring=(g,x,y,r,s,w)=>{g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(!NOINK&&w>=5&&r>20&&solidC(s)){g.strokeStyle=INKC;g.lineWidth=w+8;g.stroke()}g.strokeStyle=s;g.lineWidth=w;g.stroke()};
+const box=(g,x,y,w,h,f,r=12)=>{const sol=!NOINK&&solidC(f);if(sol&&w>=900&&h>=880){ground(g,x,y,w,h,f,r);return}g.beginPath();g.roundRect(x,y,w,h,r);if(sol&&r>0&&w>9&&h>9&&(w<800||h<400))inked(g,Math.min(w,h)<26?7:10);g.fillStyle=f;g.fill();if(sol&&r>3&&w>=90&&h>=60&&w<800){g.save();g.clip();g.fillStyle='#ffffff14';g.fillRect(x,y,w,h*.34);g.fillStyle='#00000018';g.fillRect(x,y+h-Math.min(14,h*.12),w,14);g.restore()}};
+/** The ground of a contest: its colour with the stuff it is made of over it (planks, grass, sand, ice, tiles), a rim, and a little light from above. */
+const GROUNDS={};
+function ground(g,x,y,w,h,f,r){const key=f;let c=GROUNDS[key];if(!c){c=GROUNDS[key]=document.createElement('canvas');c.width=c.height=500;const q=c.getContext('2d'),n=[1,3,5].map(i=>parseInt(shade(f,0).substr(i,2),16)),[R0,G0,B0]=n,mx=Math.max(...n),mn=Math.min(...n),sat=mx?(mx-mn)/mx:0;q.fillStyle=f;q.fillRect(0,0,500,500);let s=7;const rn=()=>(s=(s*16807)%2147483647)/2147483647;
+  const dark=mx<90;if(sat<.16&&mx>150){for(let i=0;i<26;i++){q.strokeStyle='#ffffff66';q.lineWidth=3;q.beginPath();const a=rn()*500,b=rn()*500;q.moveTo(a,b);q.lineTo(a+40+rn()*50,b-30-rn()*30);q.stroke()}}
+  else if(G0===mx&&sat>.2&&!dark){for(let i=0;i<10;i+=2){q.fillStyle='#ffffff10';q.fillRect(i*50,0,50,500)}for(let i=0;i<90;i++){const a=rn()*500,b=rn()*500;q.strokeStyle=i&1?shade(f,.2):shade(f,-.22);q.lineWidth=2.5;q.lineCap='round';q.beginPath();q.moveTo(a-5,b-7);q.lineTo(a,b);q.lineTo(a+5,b-8);q.stroke()}}
+  else if(R0===mx&&B0===mn&&!dark){for(let i=0;i<7;i++){q.fillStyle=i&1?'#00000012':'#ffffff10';q.fillRect(0,i*72,500,72);q.fillStyle=shade(f,.26);q.fillRect(0,i*72,500,3);q.fillRect((i*193)%500,i*72,3,72)}for(let i=0;i<34;i++){q.strokeStyle=shade(f,.14);q.lineWidth=2;q.beginPath();const a=rn()*500,b=rn()*500;q.moveTo(a,b);q.quadraticCurveTo(a+25,b+4,a+50+rn()*40,b);q.stroke()}}
+  else if(dark){for(let i=-10;i<12;i++){q.fillStyle='#ffffff07';q.beginPath();q.moveTo(i*62,0);q.lineTo(i*62+31,0);q.lineTo(i*62+281,500);q.lineTo(i*62+250,500);q.fill()}for(let i=0;i<26;i++){q.fillStyle='#ffffff2a';q.fillRect(rn()*500,rn()*500,3,3)}}
+  else{for(let a=0;a<8;a++)for(let b=0;b<8;b++)if((a+b)&1){q.fillStyle='#ffffff12';q.fillRect(a*62.5,b*62.5,62.5,62.5)}for(let i=0;i<18;i++){q.fillStyle='#ffffff12';q.beginPath();q.arc(rn()*500,rn()*500,6+rn()*16,0,TAU);q.fill()}}
+  const v=q.createRadialGradient(250,200,120,250,250,380);v.addColorStop(0,'#ffffff18');v.addColorStop(1,'#00000038');q.fillStyle=v;q.fillRect(0,0,500,500)}
+  g.beginPath();g.roundRect(x,y,w,h,r);g.save();g.clip();g.drawImage(c,x,y,w,h);g.restore();g.beginPath();g.roundRect(x,y,w,h,r);g.strokeStyle=INKC;g.lineWidth=12;g.stroke()}
+const text=(g,s,x,y,size,f='#fff',al='center')=>{if(size<2)return;g.font='900 '+size+'px "Arial Rounded MT Bold","Baloo 2",ui-rounded,system-ui,sans-serif';g.textAlign=al;g.textBaseline='middle';g.lineJoin='round';if(size>=40){g.lineWidth=size*.3;g.strokeStyle=INKC;g.strokeText(s,x,y+size*.05);if(f!=='#fff'){g.lineWidth=size*.14;g.strokeStyle='#fff';g.strokeText(s,x,y)}}else{g.lineWidth=size/4.5;g.strokeStyle=INKC;g.strokeText(s,x,y)}g.fillStyle=f;g.fillText(s,x,y)};
 /** A player's little body: its colour, its number, eyes looking where it goes. */
-const blob=(g,i,x,y,r,a=null)=>{figure(g,LOOKS[i],COL[i],x,y,r,a,performance.now()/1000);text(g,''+(i+1),x,y+r*.66,r*.5)};
+const blob=(g,i,x,y,r,a=null)=>{const q=r*1.38;figure(g,LOOKS[i],COL[i],x,y-q*.22,q,a,performance.now()/1000);if(typeof D3==='undefined'||!D3)text(g,''+NUM[i],x+q*.62,y+q*.6,Math.max(15,q*.46),COL[i])};
 const seats=(n,r,a0=.75)=>Array.from({length:n},(_,i)=>{const a=a0*Math.PI+i/n*TAU;return[MID+Math.cos(a)*r,MID+Math.sin(a)*r,a]});
 const by=(n,f)=>Array.from({length:n},(_,i)=>i).sort((a,b)=>f(b)-f(a));
 /** Lanes for games where each has a strip of their own. */

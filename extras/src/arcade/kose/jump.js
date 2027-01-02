@@ -26,7 +26,7 @@ climb({head:{id:'chicken',ic:'🐤',n:['Chicken Jump','Tavuk Zıplaması'],d:['U
   ledge:(g,q)=>{ledge(g,q,q[3]?'#c88a50':'#7ac04a','#8a5a30');if(q[3])box(g,q[0]+q[2]/2-2,q[1],4,22,'#3a2414',1)}}),
 climb({head:{id:'clouds',ic:'☁',n:['Cloud Hoppers','Bulut Sıçrama'],d:['You bounce by yourself; only steer. Dark clouds give way.','Kendin zıplarsın, yalnız yönlendir. Kara bulut dağılır.']},sky:'#5a8ae8',auto:1,jump:880,gap:125,reach:165,botNear:999,
   make:k=>[[R(40,780),R(150,220),0,Math.random()<.25?1:0],...(k%2?[[R(40,800),R(130,180)]]:[])],extra:(S,p,q)=>{if(q[3]===1)q[3]=-1},
-  ledge:(g,q)=>{const c=q[3]?'#8a93b0':'#fff';for(let k=.15;k<1;k+=.23)disc(g,q[0]+q[2]*k,q[1]+10,26+((k*100)%3)*5,c);box(g,q[0],q[1],q[2],24,c,12)}}),
+  ledge:(g,q)=>{const c=q[3]?'#8a93b0':'#fff';soft(()=>{for(const[o,f]of[[6,INKC],[0,c]]){for(let k=.15;k<1;k+=.23)disc(g,q[0]+q[2]*k,q[1]+10,26+((k*100)%3)*5+o,f);box(g,q[0]-o,q[1]-o,q[2]+2*o,24+2*o,f,12)}})}}),
 climb({head:{id:'tower',ic:'♜',n:['Tower Climb','Kule Tırmanışı'],d:['Climb past the spikes; they knock you down.','Dikenlere değmeden tırman.']},sky:'#3a3450',botNear:140,rise:45,
   make:k=>k%4?[[R(40,520),R(220,330)],[R(560,800),R(160,200)]]:[[60,880]],
   move:(S,dt)=>{S.sp=S.sp||[];if((S.w=(S.w||3)-dt)<0){S.w=1.6;S.sp.push([R(60,940),S.cam-40,R(230,330)])}for(const s of S.sp){s[1]+=s[2]*dt;for(const p of S.p)if(!p.out&&hyp(p.x-s[0],p.y-26-s[1])<40){p.vy=420;p.on=0;p.y+=8}}S.sp=S.sp.filter(s=>s[1]<S.cam+1060)},
