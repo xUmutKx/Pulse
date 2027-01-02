@@ -38,7 +38,9 @@ function ready(k,x,z,r=0,o={}){const q=addRoom(k,x,z,r,0,0,o.f||0,o);if(ROOMS[k]
 function feel(){calm.fill(0);let sum=0,area=0;for(let c=0;c<NC;c++)if(own[c]>=0)area++;const at={};for(const r of S.rooms){r.deco=0;r.kn={};at[r.id]=r}for(const r of S.rooms){const q=ROOMS[r.k];if(!q.thing)continue;const o=own[r.in];sum+=(q.look||0)*(o>0?.35:1);if(o>0&&at[o]){const h=at[o],n=h.kn[r.k]=(h.kn[r.k]||0)+1;h.deco+=(q.look||0)/(n>1?2.5:1)}const cm=(q.calm||0)+(RG().cold&&WARM[r.k]||0)*2+(RG().hot&&WET[r.k]||0)*2;if(cm){const x=r.x,z=r.z;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const X=x+i,Z=z+j;if(X<0||Z<0||X>=W||Z>=D||Math.abs(i)+Math.abs(j)>6)continue;const c=ci(X,Z,r.f||0);if(own[c]===o)calm[c]+=cm*.14}}}S.look=Math.round(Math.min(100,sum/Math.min(area,760)*560))}
 /* five steps of a room, from what stands in it and how much air it has */
 const ptsOf=r=>{const q=ROOMS[r.k];if(!q.free)return 0;const[w,d]=sizeR(r);return Math.round((r.deco||0)+Math.max(0,w*d-q.min[0]*q.min[1])*.3)},STEP5=[0,10,20,34,50],starR=r=>STEP5.filter(n=>ptsOf(r)>=n).length,qual=r=>Math.min(3.5,r.lv+(ROOMS[r.k].free?(starR(r)-1)*.3:.5));
-function field(to){let f=fields.get(to);if(f)return f;f=new Int16Array(NC).fill(-1);const q=[to];f[to]=0;for(let i=0;i<q.length;i++){const a=q[i];for(const d of STEPS){const b=a+d;if(b<0||b>=NC||f[b]>=0||!near(a,b)||sol[b]||!(own[a]===own[b]||doors.has(ek(a,b))))continue;f[b]=f[a]+1;q.push(b)}if(lifts[a])for(const b of[a+FL,a-FL])if(b>=0&&b<NC&&lifts[b]&&f[b]<0){f[b]=f[a]+(lifts[a]>1?6:3);q.push(b)}}if(fields.size>90)fields.clear();fields.set(to,f);return f}
+/** Cells nobody walks on though nothing for sale stands there: the beasts' side of a fence, and the setting of a room. */
+const wildc=new Uint8Array(NC);
+function field(to){let f=fields.get(to);if(f)return f;f=new Int16Array(NC).fill(-1);const q=[to];f[to]=0;for(let i=0;i<q.length;i++){const a=q[i];for(const d of STEPS){const b=a+d;if(b<0||b>=NC||f[b]>=0||!near(a,b)||sol[b]||wildc[b]||!(own[a]===own[b]||doors.has(ek(a,b))))continue;f[b]=f[a]+1;q.push(b)}if(lifts[a])for(const b of[a+FL,a-FL])if(b>=0&&b<NC&&lifts[b]&&f[b]<0){f[b]=f[a]+(lifts[a]>1?6:3);q.push(b)}}if(fields.size>90)fields.clear();fields.set(to,f);return f}
 /** Is there a wall behind a thing hung at cell [c], turned [r]? */
 const backed=(c,r)=>{const b=c-STEPS[r&3];return!(b>=0&&b<NC&&near(c,b))||own[b]!==own[c]&&!doors.has(ek(c,b))};
 /** Why [r] can't stand where it is, or '' when it can. What stands is laid out already. */
@@ -57,7 +59,7 @@ function sell(r,keep){const kids=inside(r);clear(r);S.rooms=S.rooms.filter(o=>o!
 const kinds=()=>new Set(S.rooms.filter(r=>!ROOMS[r.k].thing).map(r=>r.k)).size,roomsOf=k=>S.rooms.filter(r=>r.k===k&&!(r.lack&&r.lack.length)&&!(r.mk>0));
 
 // ---------------------------------------------------------------- pegs
-const SKINS=[0xf0cfa4,0xe3b583,0xc98f5c,0x9a643c,0x7a4a2c],HAIRS=[0x2b211c,0x5a3a22,0x8a5a2c,0xc08a3e,0x9b9a98,0xa8452c],COATS=[0xc8553f,0x3d7fa8,0xe0a63a,0x5d9a5a,0x8a68a8,0xd98aa0,0x4f8f8a,0xb07a4a,0xe6ddc8];
+const SKINS=[0xf0cfa4,0xe3b583,0xc98f5c,0x9a643c,0x7a4a2c],HAIRS=[0x2b211c,0x5a3a22,0x8a5a2c,0xc08a3e,0x9b9a98,0xa8452c],COATS=[0xd82c2c,0x1f6fd0,0xf0a010,0x2f9a3a,0x7a34c0,0xe83a86,0x12a0a0,0xf06a18,0xf2eee2,0x22a8e8,0x2c2f3a,0xb01f4a,0x8ac820,0xc8553f,0xd98aa0];
 const peg=(x,z)=>({x,z,ry:0,to:-1,nx:x,nz:z,ph:Math.random()*9,f:0,sp:2.9,mv:0,ox:any(-.2,.2),oz:any(-.16,.16)});
 const face=()=>({sk:pick(SKINS),hc:pick(HAIRS),hs:Math.random()<.5?0:Math.random()<.8?1:2,co:pick(COATS),bag:Math.random()<.35?pick(COATS):0,pa:pick([0x3a4660,0x5a4a3c,0x46525a,0x7a6a58,0x2f3a4a])});
 function candidate(role){const tr=pick(TRAITS),sk=Math.random()<.2?3:Math.random()<.55?2:1;return{role,name:pick(NAMES)+' '+pick(LAST),skill:sk,tr:tr[0],pay:Math.round(ROLES[role].pay*(.7+sk*.22)*any(.92,1.1)/5)*5,look:face()}}
@@ -105,7 +107,7 @@ function tickV(p,dt){if(p.hop>0)p.hop-=dt;const there=walk(p,dt);if(p.st==='bye'
   if(p.st==='in'&&there){p.ry+=turn(faceOf(p.room,p)-p.ry)*Math.min(1,dt*8);p.ready=1}
   if(p.mv&&p.z<5.4&&Math.random()<dt*.008){const c=at_(p);if(c>=0&&!own[c]&&litter.length<30&&!S.rooms.some(r=>r.k==='bin'&&(r.f||0)===p.f&&Math.abs(cx(spot(r,0,0))-p.x)+Math.abs(cz(spot(r,0,0))-p.z)<4))litter.push({x:p.x,z:p.z,f:p.f,c,r:any(0,6)})}}
 /** Which way the visitor of a room looks: at what stands beside, or at the desk. */
-const faceOf=(r,p)=>{if(!r)return 0;const a=p&&p.v>=0?p.v:r.V,[mx,mz]=midOf(r);if(r.S<0||r.sl)return Math.PI+(r.r&3)*PI/2;return ROOMS[r.k].open?Math.atan2(mx-cx(a),mz-cz(a)):Math.atan2(cx(r.S)-cx(a),cz(r.S)-cz(a))};
+const faceOf=(r,p)=>{if(!r)return 0;if(ROOMS[r.k].zoo)return Math.PI+(r.r&3)*PI/2;const a=p&&p.v>=0?p.v:r.V,[mx,mz]=midOf(r);if(r.S<0||r.sl)return Math.PI+(r.r&3)*PI/2;return ROOMS[r.k].open?Math.atan2(mx-cx(a),mz-cz(a)):Math.atan2(cx(r.S)-cx(a),cz(r.S)-cz(a))};
 /** A worker set down at [x],[z]: on a room of their trade they take it over; anywhere else they wait there. False when that is no floor of the house. */
 function setDown(p,x,z){let c=cellAt(x,z,flr);if(c<0||own[c]<0)return false;const at=c;if(sol[c]){const d=STEPS.find(d=>c+d>=0&&c+d<NC&&!sol[c+d]&&own[c+d]===own[c]&&near(c,c+d));if(!d)return false;c+=d}
   if(p.room){if(p.room.w===p)p.room.w=null;p.room=null}p.x=cx(c);p.z=cz(c);p.f=flr;p.to=-1;p.st='idle';p.post=0;p.job=null;p.at=0;p.ride=0;
