@@ -18,8 +18,8 @@ function startWave(){const w=WAVES[G.wave];
   G.hard=HARD[G.lv]||HARD[1];Object.assign(G,{on:'fight',hp:G.max,left:w[0],come:.5,foes:[],shots:[],drops:[],fx:[],holes:[],nums:[],time:0,end:0,shake:0,boss:null,tea:4,earned:0});
   Object.assign(G.me,{x:Rug.W/2,y:Rug.H/2,vx:0,vy:0,hurt:0});
   const n=[0,0];G.arms=G.bag.arms().map(s=>{const k=n[s.it.p]++;return{...s,side:s.it.p?1:-1,k,t:.3+R()*.5,a:0,kick:0,out:0,spin:R()*TAU,cool:new Map}});G.feet=[.84,1,1.14][G.bag.poise+1];
-  if(!w[0]){G.boss=spawn('queen',Rug.W/2,210);G.boss.st=0;G.boss.t=2}}
-function spawn(k,x,y){const p=PEST[k],m=(k==='queen'?1:1+G.wave*.2)*G.hard.hp,e={k,x,y,hp:p.hp*m,top:p.hp*m,r:p.r,sp:p.sp*(.9+R()*.2),dm:p.dm*(1+G.wave*.06)*G.hard.dm,t:R()*2,st:0,ph:R()*6,kx:0,ky:0,dx:0,dy:0,fl:0,burn:0,f:1};G.foes.push(e);return e}
+  if(!w[0]){G.boss=spawn('queen',Rug.W/2,210);G.boss.st=0;G.boss.t=2;if(G.wave>8){const b=G.boss;b.two=1;b.hp*=2.3;b.top=b.hp;b.dm*=1.15;b.sp*=1.1}}}
+function spawn(k,x,y){const p=PEST[k],m=(k==='queen'?1:G.wave>8?2.2+(G.wave-8)*.14:1+G.wave*.2)*G.hard.hp,e={k,x,y,hp:p.hp*m,top:p.hp*m,r:p.r,sp:p.sp*(.9+R()*.2),dm:p.dm*(1+Math.min(G.wave,9)*.06+Math.max(0,G.wave-9)*.03)*G.hard.dm,t:R()*2,st:0,ph:R()*6,kx:0,ky:0,dx:0,dy:0,fl:0,burn:0,f:1};G.foes.push(e);return e}
 function near(x,y,r,f){let b=null,d=r*r;for(const e of G.foes){const q=(e.x-x)**2+(e.y-y)**2-(e.r*e.r);if(q<d&&(!f||f(e))){d=q;b=e}}return b}
 function num(x,y,s,col){if(G.nums.length<40)G.nums.push({x:x+(R()-.5)*14,y:y-12,s,col,t:0})}
 function fluff(x,y,n,cols){for(let i=0;i<n&&G.fx.length<170;i++){const a=R()*TAU,v=40+R()*130;G.fx.push({k:'fluff',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,l:.35+R()*.4,c:cols[R()*cols.length|0],s:2.5+R()*4})}}
@@ -51,8 +51,8 @@ function pests(dt){const M=G.me,F=G.foes;for(let i=0;i<F.length;i++){const e=F[i
     else if(e.k==='beetle'){if(e.st===0){if(e.t<0&&d<230){e.st=1;e.t=.55}}else if(e.st===1){vx=vy=0;e.dx=dx;e.dy=dy;if(e.t<0){e.st=2;e.t=.6}}else{vx=e.dx*330;vy=e.dy*330;if(e.t<0){e.st=0;e.t=1.8+R()}}}
     else if(e.k==='weevil'){if(d<170){vx*=-.7;vy*=-.7}else if(d<230){vx=-dy*e.sp*.5;vy=dx*e.sp*.5}if(e.t<0&&d<330){e.t=2.3+R();shot({foe:1,k:'spit',x:e.x+dx*16,y:e.y+dy*12,vx:dx*165,vy:dy*165,d:e.dm,l:3,r:6})}}
     else if(e.k==='queen'){if(e.st===0&&e.t<0){e.st=[1,2,3][e.n=((e.n??-1)+1)%3];e.t=e.st===3?.8:.7;e.did=0}
-      else if(e.st===1){vx*=.2;vy*=.2;if(!e.did&&e.t<.25){e.did=1;const n=14,o=R();for(let j=0;j<n;j++){const a=o+j*TAU/n;shot({foe:1,k:'dust',x:e.x,y:e.y,vx:Math.cos(a)*135,vy:Math.sin(a)*135,d:e.dm*.75,l:5,r:8})}Snd.tone(300,.3,.05,'triangle',120)}if(e.t<0){e.st=0;e.t=1.7}}
-      else if(e.st===2){vx*=.2;vy*=.2;if(!e.did){e.did=1;for(let j=0;j<4;j++){const a=j*TAU/4+.7;G.holes.push({x:lim(e.x+Math.cos(a)*90,60,Rug.W-60),y:lim(e.y+Math.sin(a)*70,60,Rug.H-60),t:.9,k:j%2?'larva':'moth'})}}if(e.t<0){e.st=0;e.t=1.9}}
+      else if(e.st===1){vx*=.2;vy*=.2;if(!e.did&&e.t<.25){e.did=1;const n=e.two?20:14,o=R();for(let j=0;j<n;j++){const a=o+j*TAU/n;shot({foe:1,k:'dust',x:e.x,y:e.y,vx:Math.cos(a)*135,vy:Math.sin(a)*135,d:e.dm*.75,l:5,r:8})}Snd.tone(300,.3,.05,'triangle',120)}if(e.t<0){e.st=0;e.t=1.7}}
+      else if(e.st===2){vx*=.2;vy*=.2;if(!e.did){e.did=1;for(let j=0,N=e.two?6:4;j<N;j++){const a=j*TAU/N+.7;G.holes.push({x:lim(e.x+Math.cos(a)*90,60,Rug.W-60),y:lim(e.y+Math.sin(a)*70,60,Rug.H-60),t:.9,k:j%2?'larva':'moth'})}}if(e.t<0){e.st=0;e.t=1.9}}
       else if(e.st===3){vx=vy=0;e.dx=dx;e.dy=dy;if(e.t<0){e.st=4;e.t=.75;Snd.tone(200,.5,.05,'sawtooth',420)}}
       else if(e.st===4){vx=e.dx*400;vy=e.dy*400;if(e.t<0){e.st=0;e.t=1.5}}}
     if(e.burn>0){e.burn-=dt;e.bt=(e.bt||0)-dt;if(e.bt<0){e.bt=.5;e.hp-=e.bd;num(e.x,e.y-e.r,Math.max(1,Math.round(e.bd)),'#ffab6b');if(e.hp<=0){gone(e);continue}}}
