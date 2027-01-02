@@ -33,3 +33,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .menu button:disabled{opacity:.35}
 .menu .line .tag{display:inline-flex;align-items:center;gap:6px}
 .menu .line .tag svg{width:16px;height:16px}
+.menu .mode{flex-direction:column;gap:3px;font-size:16px;line-height:1.1;padding:10px 6px}
+.menu .mode small{font-size:12px;opacity:.8;display:flex;gap:4px;align-items:center}
+.menu .mode small svg{width:13px;height:13px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:0 calc(10px + env(safe-area-inset-right)) 2px calc(10px + env(safe-area-inset-left));scrollbar-width:none;pointer-events:auto;justify-content:safe center}
+#tabs::-webkit-scrollbar{display:none}
+#tabs .tab{flex:none;font-size:13px;padding:6px 11px;border-radius:10px;min-height:0}
+#tabs .tab.on{filter:brightness(1.12);transform:translateY(-2px);outline:2px solid #ffe07a}
+.end .pick{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.end .pick button{flex-direction:column;gap:4px;width:150px;padding:10px 8px;font-size:15px;line-height:1.15}
+.end .pick img{width:96px;height:91px;border-radius:9px}
+.end .pick small{font-size:12px;opacity:.85}

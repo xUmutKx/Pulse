@@ -5,23 +5,25 @@ const NP=12,HEAD=0,CHEST=1,HIP=2,EL=3,ER=4,HL=5,HR=6,KL=7,KR=8,FL=9,FR=10,TIP=11
 const REACH_X=27,REACH_Z=17;
 const Ground=(()=>{const n=noise2(11),sm=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)},hill=(x,z,a,b,r,h)=>{const d=((x-a)**2+(z-b)**2)/(r*r);return d<1?h*(1-d)*(1-d):0};
   return(x,z)=>n(x*.09+9,z*.09+4)*1.5-.75+hill(x,z,-17,-9,10,2.6)+hill(x,z,18,9,10,2.6)+hill(x,z,1,15,9,1.2)+sm(21,40,Math.abs(z))*5+sm(30,50,Math.abs(x))*6})();
-const Sim={u:[],shots:[],pops:[],threads:[],on:false,time:0,over:0,win:-1,props:[],ev:[],
+const Sim={buff:[{hp:1,hit:1},{hp:1,hit:1}],u:[],shots:[],pops:[],threads:[],on:false,time:0,over:0,win:-1,props:[],ev:[],
   clear(){this.u.length=this.shots.length=this.pops.length=this.threads.length=0;this.time=0;this.on=false;this.over=0;this.win=-1},
-  add(kind,side,x,z){const K=UNITS[kind],s=K.s,f=side?-1:1,g=Ground(x,z),p=new Float32Array(NP*3),o={K,kind,side,x0:x,z0:z,p,q:new Float32Array(NP*3),v:new Float32Array(NP*3),hp:K.hp,dead:0,down:0,bal:1,yaw:side?PI/2:-PI/2,ph:Math.random()*TAU,cd:Math.random()*.7,at:-1,tgt:null,think:Math.random()*.4,flash:0,sewn:0,sew:K.sew||0,still:0,skin:Math.random()*4|0,hair:Math.random()*5|0,hits:null,cheer:0,mass:K.mass||1,wob:Math.random()*9,kills:0,pop:0};
+  add(kind,side,x,z){const K=UNITS[kind],s=K.s,f=side?-1:1,g=Ground(x,z),p=new Float32Array(NP*3),o={K,kind,side,x0:x,z0:z,p,q:new Float32Array(NP*3),v:new Float32Array(NP*3),hp:K.hp*this.buff[side].hp,dead:0,down:0,bal:1,yaw:side?PI/2:-PI/2,ph:Math.random()*TAU,cd:Math.random()*.7,at:-1,tgt:null,think:Math.random()*.4,flash:0,sewn:0,sew:K.sew||0,still:0,skin:Math.random()*4|0,hair:Math.random()*5|0,hits:null,cheer:0,mass:K.mass||1,wob:Math.random()*9,kills:0,pop:0};
     const S=(i,a,b,c)=>{p[i*3]=x+a*s*f;p[i*3+1]=g+b*s;p[i*3+2]=z+c*s*f};S(HEAD,0,1.9,0);S(CHEST,0,1.36,0);S(HIP,0,.86,0);S(EL,.05,1.2,-.5);S(ER,.05,1.2,.5);S(HL,.3,1,-.5);S(HR,.3,1,.5);S(KL,.04,.45,-.16);S(KR,.04,.45,.16);S(FL,0,.08,-.16);S(FR,0,.08,.16);S(TIP,.3+K.len,1.3,.4);this.u.push(o);return o},
   count(s){let n=0;for(const u of this.u)if(u.side===s&&!u.dead)n++;return n},
   cost(s){let n=0;for(const u of this.u)if(u.side===s)n+=u.K.cost;return n},
   near(u,far=1e9,f){let b=null,d=far*far;const x=u.p[HIP*3],z=u.p[HIP*3+2];for(const o of this.u){if(!f(o))continue;const a=o.p[HIP*3]-x,c=o.p[HIP*3+2]-z,e=a*a+c*c;if(e<d){d=e;b=o}}return b},
   kick(u,i,x,y,z){const k=1/u.mass,v=u.v;v[i*3]+=x*k;v[i*3+1]+=y*k;v[i*3+2]+=z*k},
   shove(u,x,y,z,part=CHEST){for(let i=0;i<TIP;i++)this.kick(u,i,x*(i===part?1.5:.62),y*(i===part?1.3:.7),z*(i===part?1.5:.62))},
-  hurt(u,dmg,by,x,y,z,part){if(u.dead)return;const K=u.K;/* a button held in front takes most of it */
+  hurt(u,dmg,by,x,y,z,part){if(u.dead)return;const K=u.K;if(K.dodge&&!u.down&&Math.random()<K.dodge){this.ev.push(['miss',u.p[3],u.p[4],u.p[5]]);return}if(by&&by.K){dmg*=this.buff[by.side].hit*(by.K.rage?1+.8*(1-by.hp/by.K.hp):1);if(by.K.burn){u.burn=Math.max(u.burn||0,3);u.bd=by.K.burn;u.bb=by}}/* a button held in front takes most of it */
     if(K.block&&!u.down){const c=-Math.sin(u.yaw),d=-Math.cos(u.yaw),l=Math.hypot(x,z)||1;if(-(x*c+z*d)/l>.25){dmg*=1-K.block;x*=.5;y*=.4;z*=.5;this.ev.push(['clank',u.p[HL*3],u.p[HL*3+1],u.p[HL*3+2]])}}
     u.hp-=dmg;u.flash=1;u.still=0;this.shove(u,x,y,z,part);u.bal-=(Math.hypot(x,y,z)/u.mass)*.055+dmg/K.hp*.35;if(u.bal<.18&&!u.down)u.down=.7+Math.random()*.6;
     const q=part*3;this.ev.push(['hit',u.p[q],u.p[q+1],u.p[q+2],dmg,u]);if(u.hp<=0){u.dead=.0001;u.hp=0;if(by&&by.K)by.kills++;this.ev.push(['rip',u.p[3],u.p[4],u.p[5],dmg,u])}},
   blast(x,y,z,by,K){this.ev.push(['boom',x,y,z]);for(const u of this.u){const q=u.p,dx=q[3]-x,dy=q[4]-y+.4,dz=q[5]-z,d=Math.hypot(dx,dy,dz),R=3.7;if(d>R)continue;const k=1-d/R,f=K.push*k/(d+.2);if(u.side!==by.side&&!u.dead)this.hurt(u,K.hit*(.45+k),by,dx*f,6*k+4,dz*f,CHEST);else this.shove(u,dx*f*.6,5*k,dz*f*.6);u.still=0;if(k>.3)u.down=Math.max(u.down,.9)}},
   step(dt){const n=Math.max(1,Math.ceil(dt/.0168)),h=dt/n;for(let i=0;i<n;i++)this.tick(h)},
   tick(dt){this.time+=dt;const U=this.u;
-    for(const u of U){if(u.dead){u.dead+=dt;if(u.still>1.2)continue}this.mind(u,dt);this.body(u,dt)}
+    for(const u of U){if(u.dead){u.dead+=dt;if(u.K.rise&&!u.rose&&u.dead>2.6&&!this.over){u.rose=1;u.dead=0;u.hp=u.K.hp*.5;u.down=.5;u.still=0;u.bal=.4;u.pop=0;u.burn=0;this.ev.push(['sewn',u.p[3],u.p[4],u.p[5],0,u])}else if(u.still>1.2)continue}
+      else{if(u.burn>0){u.burn-=dt;u.hp-=u.bd*dt;if(u.hp<=0)this.hurt(u,1,u.bb,0,.5,0,CHEST)}if(u.K.aura&&this.on&&!this.over){u.au=(u.au||0)-dt;if(u.au<=0){u.au=.5;for(const o of U)if(o.side===u.side&&!o.dead&&o!==u&&o.hp<o.K.hp*this.buff[o.side].hp&&Math.hypot(o.p[6]-u.p[6],o.p[8]-u.p[8])<4.5)o.hp=Math.min(o.K.hp*this.buff[o.side].hp,o.hp+u.K.aura*.5)}}}
+      this.mind(u,dt);this.body(u,dt)}
     // they do not stand inside each other
     for(let i=0;i<U.length;i++){const a=U[i];if(a.still>1.2)continue;const A=a.p;for(let j=i+1;j<U.length;j++){const b=U[j],B=b.p,R=.4*(a.K.s+b.K.s)*(a.dead||b.dead?.55:1);let x=B[6]-A[6],z=B[8]-A[8];if(x>R||x<-R||z>R||z<-R)continue;for(const k of[3,6]){x=B[k]-A[k];z=B[k+2]-A[k+2];const y=(B[k+1]-A[k+1])*.6,l=Math.hypot(x,y,z);if(l<R&&l>1e-4){const w=b.mass/(a.mass+b.mass),m=(R-l)/l*.5;A[k]-=x*m*w*2*.5;A[k+2]-=z*m*w;B[k]+=x*m*(1-w);B[k+2]+=z*m*(1-w)}}}}
     this.fly(dt);

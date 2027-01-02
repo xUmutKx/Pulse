@@ -20,3 +20,14 @@ Cost in node: about 0.5 ms a step with 80 dolls.
 
 ## 2027-01-02: fifteen set fights
 Set fights went from 3 to 15, easy to hard (units.js FIGHTS, order kept: the first three are the old ones, stars are saved by index). From the fourth on, each opens when the one before it has its star. The title shows them three at a time with arrows and a count of stars. Each was checked in node (sim.js without drawing) with random armies within the budget: every fight has armies that win; the hardest (Everything in the box, The giant's court) win about half the time with random armies.
+
+## 2027-01-02 (later): groups and modes
+Asked by Roket: groups of dolls by age and kind, a campaign, a roguelike mode, a quick match.
+- Groups (UNITS[].g, GROUPS): Sewing box (the old 8), Knights, Angels, Devils, Ancient Egypt, Samurai, The North, Rome and Rhodes. 36 dolls. New ones were added at the END of UNITS (saved armies keep their index).
+- New abilities in sim.js: dodge (a chance to let a blow pass), burn (cloth smoulders 3 s), rise (a mummy stands up once), aura (the guardian angel mends friends near it), rage (the berserker hits harder as it tears), Sim.buff per side (the adventure's boons). Shot 'bolt' for arrows, bolts, axes and javelins.
+- Looks (view.js): each new doll has a body, a hat (HW: not tinted by the side), a weapon, and some an extra on the body (E: wings, tails, bandages, collars, fur, cloaks) or a shield (S). Card pictures for the new dolls are drawn in code (main.js pic), the old ones keep their painted webp.
+- Cards have a row of group tabs.
+- Campaign: 36 fights, the 15 of the sewing box, then 3 for each group (ch). The first fight of each group opens once the third fight has its star. Checked in node with random armies: every fight can be won; budgets set near the foe's own cost.
+- Quick match: two groups by chance, armies laid and the fight starts at once; New match on the end page.
+- Adventure: 10 steps, 3 lives, 800 buttons and four dolls at the start (+230 buttons a step); each foe is one group, step 10 has a giant. After a win: pick one of two new dolls or a boon (stuffing +15% health, needles +12% hit, +250 buttons). A loss costs a life and the same foe waits. Saved as keep.run.
+Not seen yet: the new dolls in a real browser (headless gl has no WebGL 2). Look at the title's demo fight first.
