@@ -17,7 +17,9 @@
 - [x] Bir Avuç Dünya (krallık oyunu): buhar, elektrik, roket, uzay istasyonu, Ay ve Mars; krizler; bir ülkenin yönetimini alma; yeni canlılar, boy farkı, daha büyük harita (tarayıcıda denendi, telefonda denenecek).
 - [x] Bir Avuç Dünya: daha büyük fırçalar, gerçek dünya haritası, dikey ekranda küçük arayüz ve iki sıra sekme.
 - [x] Ya Tutarsa (hamur oyunu): ikinci parmakla döndürerek kamerayı çevirme (telefonda denenecek).
-- [ ] Bir Avuç Dünya 2. tur: varsayılan güzel 2B piksel görünüm (3B ayarlardan), kahverengi ahşap arayüz ve tema seçimi, iki kıskaçla yönetilen dev yengeç, meteor/bomba/TNT/havai fişek, köpek ve kediler, keşfedince açılan kilitler (logoya 7 dokunuş hepsini açar), daha çok özellik ve davranış.
+- [x] Bir Avuç Dünya 2. tur: varsayılan 2B piksel görünüm (3B ayarlardan), ahşap arayüz ve 4 tema, iki kıskaçlı ayrıntılı dev yengeç, havai fişek ve TNT (meteor ve bomba zaten vardı), köpek ve kedi, keşfedince açılan türler (ayarlardaki ele 7 dokunuş hepsini açar), 11 yeni özellik (tarayıcıda denendi, telefonda denenecek).
+- [ ] Patika: uzaktan/yüksekten atlayışlar (ör. beş tepenin üstünden uçuş), karakter seçimi (karaktere göre farklı özellik), farla gece sürüşü, geceleri parlayan şeyler ve bazı yerlerde ateş böcekleri.
+- [ ] (Hangi oyun olduğu anlaşılmadı, büyük olasılıkla Pijama) yönetilen karakterin üstü aydınlansın, lamba ve alevler eklensin; en az 15 bölüm ve daha fazla çeşitlilik.
 
 ## Eskiden kalanlar
 
