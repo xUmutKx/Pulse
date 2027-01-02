@@ -147,5 +147,13 @@ function moveIn(old){const L=S.rooms,rooms=L.filter(r=>!ROOMS[r.k].thing),things
 /** A new house is not quite empty: a few seats, green by the gate, a fountain. */
 function welcome(){
   // a ship comes with her stairs and her engines
-  if(RG().decks){for(const[k,x,z]of[['stair',11,12],['stair',30,12],['engine',6,14],['engine',6,18],['engine',6,23],['boiler',9,14],['boiler',9,23],['shaft',3,19],['pipes',12,26],['pipes',9,27]])ready(k,x,z,0)}for(const[k,x,z,r]of[['fount',24,24,0],['palm',21,30,0],['palm',28,30,0],['bench',18,30,2],['bench',17,30,2],['bench',31,30,2],['bench',32,30,2],['plant',16,30,0],['plant',33,30,0],['bin',20,30,0],['kilim',24,30,0],['kilim',25,30,0]]){const o={k,x,z,r,id:0};if(!bad(o))addRoom(k,x,z,r)}}
+  if(RG().decks){for(const[k,x,z]of[['stair',11,12],['stair',30,12],['engine',6,14],['engine',6,18],['engine',6,23],['boiler',9,14],['boiler',9,23],['shaft',3,19],['pipes',12,26],['pipes',9,27]])ready(k,x,z,0);
+    // the open decks: a pool with chairs and shade on top, tables and a bar below it
+    const on=(f,k,x,z,r=0)=>{if(!bad({k,x,z,r,id:0,f}))ready(k,x,z,r,{f})};
+    on(2,'bigpool',18,17);
+    for(let i=0;i<6;i++){on(2,'deck',18+i,15,0);on(2,'deck',18+i,23,2)}
+    for(const[x,z]of[[16,15],[25,15],[16,23],[25,23],[14,19],[27,19]])on(2,'parasol',x,z);
+    for(const[k,x,z]of[['bar',20,13],['popcorn',22,13],['diveboard',17,18],['flamingo',24,21],['duck',17,21],['palm',12,25],['palm',30,25],['shuffle',29,18]])on(2,k,x,z);
+    for(let x=12;x<=30;x+=3)for(const z of[25,28]){on(1,'dtable',x,z);on(1,'chair_ship',x-1,z,1);on(1,'chair_ship',x+1,z,3)}
+    for(const[k,x,z]of[['bar',18,13],['bar',20,13],['buffet',23,13],['caketrolley',25,13],['piano',15,13],['parasol',9,16],['deck',9,19],['deck',9,21],['buoy',9,24],['palm',34,14],['palm',34,27]])on(1,k,x,z)}for(const[k,x,z,r]of[['fount',24,24,0],['palm',21,30,0],['palm',28,30,0],['bench',18,30,2],['bench',17,30,2],['bench',31,30,2],['bench',32,30,2],['plant',16,30,0],['plant',33,30,0],['bin',20,30,0],['kilim',24,30,0],['kilim',25,30,0]]){const o={k,x,z,r,id:0};if(!bad(o))addRoom(k,x,z,r)}}
 function unpack(o){flr=0;S={...fresh(),g:o?0:3,...o};S.fl=S.fl||1;if(RG().decks)S.fl=RG().decks.length+1;if(plain()){const b=bf();S.fl=Math.max(...Object.values(b))}pw=1;germT=0;clean=[];S.rooms=(S.rooms||[]).filter(r=>ROOMS[r.k]);if(S.g!==3){const first=S.g!==2;S.g=3;moveIn(first)}S.rooms.forEach(wake);people=[];litter=[];pops=[];cat=null;watcher=null;S.staff=(S.staff||[]).filter(p=>ROLES[p.role]).map(c=>({...peg(any(-3,3),any(2,5)),...c,f:0,kind:'s',st:'idle',room:null}));people.push(...S.staff);lay();if(!o)welcome();feel()}
