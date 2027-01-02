@@ -10,6 +10,7 @@
 - [ ] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor.
 - [ ] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
 - [ ] Pijama: sağ/sol el düğmeleri yerine parmakla; yatayda ekran ikiye bölünür (sağ yarı sağ el, sol yarı sol el); daha çok yol, mantıklı tırmanma, bulmacalar; baş ile gövde arasındaki boşluğa bak.
+- [ ] Hane: kendi karakterini yaratma (yuvarlak top kafa gibi durmasın), piksel görünümü de kaliteli olsun, evin dışı görünsün ve yeşil olsun, bol eşya; ek paket gibi içerik (aşk, aile, ev, dışarı), bu türün bilinen oyunlarından esinli ama kopya değil.
 
 ## Eskiden kalanlar
 
