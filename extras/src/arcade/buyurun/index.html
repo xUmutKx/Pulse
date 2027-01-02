@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 /* the chart at the foot of the bed: squared paper */
 #goals{position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:206px;padding:7px 11px 10px;font-size:13px;color:var(--ink);border:1.5px solid #e0b4ad;border-radius:3px;background:repeating-linear-gradient(0deg,#f3d5cf 0 1px,#0000 1px 10px),repeating-linear-gradient(90deg,#f3d5cf 0 1px,#0000 1px 10px),#fffaf7}#goals p{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-weight:600}#goals p.ok{color:var(--green)}#goals .bar{height:8px;margin:2px 0 3px}.gh{display:flex;align-items:center;gap:8px;width:100%;min-height:32px}.gh .st svg{width:21px;height:21px}.gj{display:flex;gap:9px;align-items:center;margin:-7px -11px 6px;padding:9px 11px;background:var(--red);color:#fff}.gj div{flex:1}.gj b{display:block;line-height:1.15}.gj .bar{background:#7e1d16;border-color:#7e1d16}.gj .bar i{background:#fff!important}
 /* the panel inside the lift */
-#floors{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;padding:7px;background:var(--steel);border:2px solid var(--steel2);border-radius:5px;color:var(--ink)}#floors button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:17px;background:#fff;border:2.500px solid var(--steel2)}#floors .on{border-color:var(--mus);background:#ffe9a8}#floors .add{border-style:dashed;border-color:var(--green);color:var(--green)}#floors .add svg{width:17px;height:17px}#floors small{font-size:9.500px;line-height:1}
+#floors{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;gap:6px;padding:5px;background:var(--steel);border:2px solid var(--steel2);border-radius:5px;color:var(--ink)}#floors button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:17px;background:#fff;border:2.500px solid var(--steel2)}#floors .on{border-color:var(--mus);background:#ffe9a8}#floors .add{border-style:dashed;border-color:var(--green);color:var(--green)}#floors .add svg{width:17px;height:17px}#floors small{font-size:9.500px;line-height:1}
 #news{align-self:center;margin-top:8px;padding:8px 16px;font-weight:700;font-size:14px;max-width:calc(100% - 20px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none!important}#news.on{opacity:1}
 #gap{flex:1;pointer-events:none!important}
 /* the signs over the corridor */
@@ -62,10 +62,12 @@ body.gho #tray{background:var(--paper);border:1.5px solid var(--line);border-rad
 #title .way{display:flex;background:var(--blue);color:#fff;border:3px solid var(--ink);border-top:0;font-weight:700;font-size:14px;text-align:left}#title .way span{flex:1;padding:5px 10px;white-space:nowrap}#title .way span+span{border-left:2px solid #ffffff60}
 #title .haz{margin-top:12px}#title .foot{pointer-events:auto;width:min(760px,100%)}#title .foot .row{justify-content:center;margin-top:0;gap:9px}#title .foot .btn{min-height:54px;font-size:16px;padding:6px 19px}
 /* lying down: the tools stand on the left, cards open at the right, the floor stays in sight */
-@media (orientation:landscape){#tray{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}body.shopen #tray{left:calc((100% - 400px)/2)}#sheet:not(.bs){position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));bottom:calc(10px + env(safe-area-inset-bottom));width:390px;max-height:none;border-radius:9px;border-bottom:9px solid var(--board)}#sheet:not(.bs) .list{grid-template-columns:1fr}body.shopen #goals,body.shopen #floors{right:406px}}
-@media (orientation:landscape) and (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:46px}#title .haz{margin-top:7px}#tray{left:calc(8px + env(safe-area-inset-left));bottom:8px;transform:none;margin:0}body.shopen #tray{left:calc(8px + env(safe-area-inset-left))}#tray .tiles{display:grid;grid-template-columns:1fr 1fr 1fr}#tray .tile{min-width:60px;min-height:50px;font-size:11px;padding:4px 5px}#tray .tile svg{width:25px;height:25px}body.gho #tray{left:50%;transform:translateX(-50%)}.th small{display:none}.th{width:106px}.th i{width:94px;height:76px;background-size:940px auto}#task{max-width:330px;padding:6px 8px 7px 12px;margin-top:6px}#sheet:not(.bs){width:340px;top:calc(17px + env(safe-area-inset-top));z-index:2}body.shopen #goals,body.shopen #floors{right:356px}#title.map{padding:10px}#floors button{width:38px;height:38px}#floors{gap:4px;padding:5px}}
+@media (orientation:landscape){#tray{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}body.shopen #tray{left:calc((100% - 400px)/2)}#sheet:not(.bs){position:absolute;right:calc(8px + env(safe-area-inset-right));top:auto;bottom:0;width:390px;max-height:min(62vh,calc(100% - 140px));border-radius:9px 9px 0 0}#sheet:not(.bs) .list{grid-template-columns:1fr}body.shopen #floors{right:406px;bottom:calc(86px + env(safe-area-inset-bottom))}}
+@media (orientation:landscape) and (max-height:520px){#title{padding-top:calc(12px + env(safe-area-inset-top))}#title h1{font-size:46px}#title .haz{margin-top:7px}#tray{left:calc(8px + env(safe-area-inset-left));bottom:8px;transform:none;margin:0}body.shopen #tray{left:calc(8px + env(safe-area-inset-left))}#tray .tiles{display:grid;grid-template-columns:1fr 1fr 1fr}#tray .tile{min-width:60px;min-height:50px;font-size:11px;padding:4px 5px}#tray .tile svg{width:25px;height:25px}body.gho #tray{left:50%;transform:translateX(-50%)}.th small{display:none}.th{width:106px}.th i{width:94px;height:76px;background-size:940px auto}#task{max-width:330px;padding:6px 8px 7px 12px;margin-top:6px}#sheet:not(.bs){width:340px;max-height:min(74vh,calc(100% - 66px));z-index:2}body.shopen #floors{right:356px}#title.map{padding:10px}#floors button{width:38px;height:38px}#floors{gap:4px;padding:5px}}
 @media (max-width:520px) and (orientation:portrait){#tray .tile{min-width:66px;font-size:12px}#tray .br{gap:5px}#top .mon{font-size:16px}#top .plate{padding:3px 5px}#top .plate:first-child{padding-right:14px;background:#fff}#top .plate>span:not(.dial){padding:0 4px;gap:4px}#top svg{width:19px;height:19px}.sps button{min-width:28px!important}#top button{min-width:32px}#top{flex-wrap:wrap;gap:6px;max-width:222px}#goals{top:calc(8px + env(safe-area-inset-top));width:calc(100% - 240px);padding:6px 8px 9px;font-size:12px}#goals .gj{margin:-6px -8px 5px;padding:8px;gap:6px}#goals .gj svg{width:20px;height:20px}#goals p{margin-top:3px}body:not(.gho) #floors{bottom:calc(92px + env(safe-area-inset-bottom))}body.shopen #floors,body.shopen #goals{display:none}#title .way span:nth-child(3){display:none}}
 body.bso #floors{display:none}
+body.walk #ui{display:none}.unw,.nub{display:none}body.walk .unw{display:grid;place-items:center;position:fixed;z-index:9;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));width:50px;height:50px;border-radius:50%;background:var(--paper);border:2px solid var(--line)}body.walk .nub{display:block;position:fixed;z-index:8;left:calc(40px + env(safe-area-inset-left));bottom:calc(44px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;border:2px solid #ffffff66;background:#00000022;pointer-events:none}.nub i{position:absolute;inset:26px;border-radius:50%;background:#ffffffb0}
+#sheet.min .in{display:none}#sheet.min{max-height:none}#sheet header{cursor:pointer}#sheet.min header::after{background:var(--mus)}
 body.shopen #util,body.bso #util{display:none}#ui.fl>:not(#top){display:none!important}#ui .fp .bar{width:min(38vw,260px);margin:0 4px}#arrow{position:fixed;left:0;top:0;width:0;height:0;border:17px solid #0000;border-left:30px solid #ffc53a;pointer-events:none;z-index:3}
 #tray .br.tiles{grid-template-columns:repeat(5,minmax(0,auto))}.it[data-a^="hire"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
@@ -78,28 +80,33 @@ body.shopen #util,body.bso #util{display:none}#ui.fl>:not(#top){display:none!imp
 <i id="arrow" hidden></i><div id="title"></div>
 <script src="../_g3.js"></script>
 <script src="../_plus.js"></script>
-<script src="data.js?v=24"></script>
-<script src="models.js?v=24"></script>
-<script src="models2.js?v=24"></script>
-<script src="models3.js?v=24"></script>
-<script src="models4.js?v=24"></script>
-<script src="models5.js?v=24"></script>
-<script src="models6.js?v=24"></script>
-<script src="models7.js?v=24"></script>
-<script src="models8.js?v=24"></script>
-<script src="models9.js?v=24"></script>
-<script src="thumbs.js?v=24"></script>
-<script src="sim.js?v=24"></script>
-<script src="life.js?v=24"></script>
-<script src="tune.js?v=24"></script>
-<script src="works.js?v=24"></script>
-<script src="land.js?v=24"></script>
-<script src="houses.js?v=24"></script>
-<script src="museum.js?v=24"></script>
-<script src="scene.js?v=24"></script>
-<script src="main.js?v=24"></script>
-<script src="rules.js?v=24"></script>
-<script src="ship.js?v=24"></script>
-<script src="zoo.js?v=24"></script>
+<script src="data.js?v=34"></script>
+<script src="models.js?v=34"></script>
+<script src="models2.js?v=34"></script>
+<script src="models3.js?v=34"></script>
+<script src="models4.js?v=34"></script>
+<script src="models5.js?v=34"></script>
+<script src="models6.js?v=34"></script>
+<script src="models7.js?v=34"></script>
+<script src="models8.js?v=34"></script>
+<script src="models9.js?v=34"></script>
+<script src="models10.js?v=34"></script>
+<script src="models11.js?v=34"></script>
+<script src="models12.js?v=34"></script>
+<script src="thumbs.js?v=34"></script>
+<script src="sim.js?v=34"></script>
+<script src="life.js?v=34"></script>
+<script src="tune.js?v=34"></script>
+<script src="works.js?v=34"></script>
+<script src="land.js?v=34"></script>
+<script src="houses.js?v=34"></script>
+<script src="museum.js?v=34"></script>
+<script src="scene.js?v=34"></script>
+<script src="main.js?v=34"></script>
+<script src="rules.js?v=34"></script>
+<script src="ship.js?v=34"></script>
+<script src="zoo.js?v=34"></script>
+<script src="grand.js?v=34"></script>
+<script src="more.js?v=34"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 - [x] Buyurun: kampüs, müze, gemi, otel, lokanta; oda alanı parmakla çizilir; bahçeler; sıra; yeni karakterler; çalışan taşıma ve listeden sürükleme; piksel görünüm; gemide güverteler, makine dairesi, havuz, filikalar.
 - [x] Buyurun gemisi: Titanic'ten esinli görünüm (siyah gövde, dört baca, balkonlar).
 - [x] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
+- [x] Buyurun: yeni görünüm (ışık, yumuşak insanlar, her binaya ayrı mimari, dolu salonlar), Roma, Kuzey, derin deniz, atölyeler, aşçılık ve tiyatro sınıfı, gemi reviri, komik hastalıklar, hızlı istasyon, afetler, içeride gezme, misafiri taşıma, oda tasarımları ve toplu düzenleme, tek satır kat düğmeleri, sağ altta katlanan pano. Telefonda hız denenmedi.
 - [x] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
 - [x] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor (derlenmedi, telefonda denenecek).
 - [x] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
