@@ -52,6 +52,18 @@ const TILES={
 ........cc
 .....ccccc
 ....cccccc`;g.str(H,0,0);g.str(H.split('\n').reverse().join('\n'),0,10,{c:'s'});g.mir();diamond(g,9.5,10.5,2,'j');return rim2(g,'q','s')},
+ star(v=0){const g=field('I','u',.18);rim2(g,'c','T');diamond(g,9.5,9.5,7,'c');diamond(g,9.5,9.5,5,'t');for(const[a,b]of[[9.5,2.5],[9.5,16.5],[2.5,9.5],[16.5,9.5]])diamond(g,a,b,1.5,'j');diamond(g,9.5,9.5,2.5,'j');diamond(g,9.5,9.5,1,'s');for(let i=0;i<N;i++)if(i%5===2){g.set(i,i,'s').set(19-i,i,'s')}return g},
+ hips(v=0){const g=field('s','k',.2);rim2(g,'m','c');const H=`.........c
+........cc
+.......c.c
+..cccc.c..
+.c....cc..
+c..jj..c..
+c..jj..c..
+.c....cc..
+..cccc.c..
+.......c.c`;g.str(H,0,0);g.str(H.split('\n').reverse().join('\n'),0,10);g.mir();diamond(g,9.5,9.5,1.5,'m');return g},
+ scorp(v=0){const g=field('d','e',.22);rim2(g,'n','c');g.rect(9,3,2,14,'c');for(let i=0;i<4;i++){const y=5+i*3;g.rect(4,y,12,1,'c').set(4,y-1,'c').set(15,y-1,'c').set(3,y-2,'j').set(16,y-2,'j')}g.rect(8,1,4,2,'j').rect(9,17,2,2,'m').set(8,18,'m').set(11,18,'m');return g},
  nest(v=0){const g=field('x','v',.2);for(const[X,Y,r]of[[5,7,3.4],[13.5,5,2.8],[11,13,4.2],[4,15,2.4]]){g.ell(X,Y,r*.8,r*1.15,'n').ell(X,Y-.3,r*.62,r*.95,'e').ell(X-.5,Y-.8,r*.35,r*.6,'d');g.line(X-r*.6,Y+.6,X+r*.6,Y-.4,'w');g.ell(X+.3,Y+r*.55,.9,.9,'b')}for(let i=0;i<5;i++)g.line(rnd(i)*20,0,rnd(i+9)*20,3+rnd(i*2)*3,'Z');return g},
  eye(v=0){const g=field('c','d',.25);rim2(g,'i','c');for(const[r,c]of[[9,'j'],[8,'I'],[6,'c'],[4,'T'],[2.6,'i'],[1.4,'b']])g.each((x,y)=>U(x)*1+U(y)*1.05<=r?c:undefined);g.set(8,8,'c');for(const[a,b]of[[3,3],[16,3],[3,16],[16,16]])g.set(a,b,'m').set(a+1-2*(a>9),b,'m').set(a,b+1-2*(b>9),'m');return g},
  han(v=0){const g=field('k','s',.3);g.rect(2,8,16,10,'d').rect(2,8,16,1,'c').rect(2,17,16,1,'e');g.rect(7,4,6,14,'c').rect(8,9,4,9,'n').rect(9,8,2,1,'n').rect(9,11,2,7,'o').rect(7,4,6,1,'m').rect(7,6,6,1,'i');for(const x of[3,14])g.rect(x,11,3,4,'n').set(x+1,10,'n').set(x+1,12,'S').set(x+1,13,'s');for(const x of[2,4,6,13,15,17])g.set(x,7,'d');g.ell(9.5,3,2.4,2,'t').set(9,0,'s').set(10,0,'s');return g}};
@@ -108,9 +120,11 @@ const HOUSE={
  dye(l){const g=new Grid(40,34);g.rect(2,10,2,21,'w').rect(35,10,2,21,'w').line(2,10,36,10,'w');['m','s','i','t','v'].forEach((c,i)=>{if(i<l*2)g.rect(5+i*6,11,5,11-(i%2)*2,c).rect(5+i*6,13,5,1,'c')});['m','i','s'].forEach((c,i)=>{if(i<l)g.ell(8+i*12,28,5,4,'w').ell(8+i*12,25.5,4.6,1.8,c)});return g.rim('b')},
  smith(l){const g=new Grid(40,34);g.rect(5,14,28,17,'z').each((x,y,c)=>c==='z'&&(y%4===0||(x+(y>>2)*3)%6===0)?'y':undefined).rect(3,11,32,3,'n').poly([[8,5],[30,5],[35,11],[3,11]],'i').rect(9,18,10,13,'b').rect(11,25,6,6,'o').rect(12,27,4,4,'S').rect(25,0,5,8,'y').line(22,29,33,17,'Z',2).line(22,28,32,17,'c');g.ell(33,17,2.6,2.6,'Z').set(33,17,'b');if(l>1)g.rect(23,22,4,8,'I').rect(24,21,2,1,'T');if(l>2)g.rect(28,23,7,8,'m').rect(31,23,1,8,'s');return g.rim('b')},
  watch(l){const g=new Grid(40,34);g.poly([[12,31],[28,31],[25,10],[15,10]],'w').poly([[20,31],[28,31],[25,10],[20,10]],'n');for(let y=13;y<30;y+=5)g.line(13,y,27,y+3,'W');g.rect(11,6,18,5,'W').rect(11,6,18,1,'s').poly([[20,0],[31,6],[9,6]],'g').poly([[20,0],[31,6],[20,6]],'h');g.rect(18,7,4,3,'S');if(l>1){g.ell(20,19,4,4,'i').ell(20,19,2.8,2.8,'c').ell(20,19,1.6,1.6,'T').set(20,19,'b')}return g.rim('b')},
+ stitch(l){const g=new Grid(40,34);g.rect(5,15,30,16,'d').rect(5,28,30,3,'n').poly([[20,5],[38,15],[2,15]],'W').poly([[20,5],[38,15],[20,15]],'w').rect(3,15,35,1,'n').rect(16,20,7,11,'n').rect(17,21,5,10,'b');
+  g.line(6,17,34,17,'w');const cols=['m','s','i'];for(let i=0;i<l;i++){const x=8+i*9;g.rect(x,18,6,9,'c');diamond(g,x+2.5,22.5,2,cols[i]);g.set(x+2,22,'j').set(x+3,22,'j')}return g},
  loom(l){const g=new Grid(40,34);g.rect(4,4,3,27,'w').rect(33,4,3,27,'w').rect(3,5,34,3,'W').rect(3,27,34,3,'W');for(let x=8;x<33;x+=2)g.rect(x,8,1,19,'c');const h=6+l*6;for(let y=27-h;y<27;y++)for(let x=8;x<33;x++){const u=Math.abs(x-20),v=(y-20);g.set(x,y,(u+Math.abs(v))%8<2?'s':(u+Math.abs(v))%8<4?'i':'m')}return g.rim('b')}};
 /** The ground of the village and its houses; spots give where each stands. */
-const PLOT={kitchen:[4,36],dye:[100,38],smith:[7,71],watch:[106,2],loom:[92,70],tent:[54,48]};
+const PLOT={kitchen:[4,36],dye:[100,38],smith:[7,71],watch:[106,2],loom:[92,70],stitch:[60,6],tent:[54,48]};
 function land(b,dark){const W=150,H=108,g=new Grid(W,H);const sky=dark?['j','j','i','i']:['T','T','Z','S'];g.each((x,y)=>y<36?sky[Math.min(3,Math.floor((y+rnd(x)*2)/9))]:'g');
  if(!dark){g.ell(36,14,6,6,'s').ell(36,14,4.5,4.500,'S')}else{g.ell(36,14,5,5,'c').ell(38.500,13,4,4,'j');for(let i=0;i<40;i++)g.set(rnd(i)*150,rnd(i+50)*26,'c')}
  for(const[X,top,w,a,c]of[[20,18,30,'v','x'],[62,10,44,'i','j'],[118,15,40,'v','x'],[90,20,26,'I','i']])for(let y=top;y<37;y++){const q=(Math.floor((y-top)/2)+1)*w/((37-top));for(let x=Math.ceil(X-q);x<X+q;x++)g.set(x,y,y<top+5-(Math.abs(x-X)>>1)%2*2?'c':x<X?a:c)}

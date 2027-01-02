@@ -14,7 +14,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `sayim` | Headcount / Sayım | The Escapists 1 ve 2 | sayim-plan.md | 1 kamp, tam gün düzeni, 5 gardiyan, 5 mahkûm, sayımlar | kampı katmanlı yap (alt, üst, çatı), sonra yeni kamplar |
 | `aksamcani` | Evenbell / Akşam Çanı | Kingdom Two Crowns | aksamcani-plan.md | 9 diyar x 3 çağ, 63 bina, 20 düşman, kazanma ve sonlar | gerçek tarayıcı ve telefonda ışık/gölge denemesi, denge, 8. diyar çok yavaş |
 | `avuc` | Handful of World / Bir Avuç Dünya | WorldBox | avuc-plan.md | 24 halk, 213 güç, 10 çağ, 22 yasa; elde canlı önizlemeyle dünya kurma, kendi gözünden yürüme, evlere girme, yapı kurma, 47 hareket, 5 kısa hikâye | yeni ekranların telefonda denenmesi, yürürken göze giren ağaçlar, daha çok hikâye, 2500 yıllık uzun deneme |
-| `kirkyama` | Patchwork War / Kırkyama Savaşı | TABS | kirkyama-plan.md | 8 bebek, 1 yer, serbest savaş, 3 hazır savaş | bebeği kendin yönetme, yeni bebekler ve yerler |
+| `kirkyama` | Patchwork War / Kırkyama Savaşı | TABS | kirkyama-plan.md | 8 bebek, 1 yer, serbest savaş, 15 hazır savaş (sırayla açılır) | bebeği kendin yönetme, yeni bebekler ve yerler |
 | `dizgi` | Misprint / Dizgi Hatası | Baba Is You | dizgi-plan.md | 12 sayfa, 8 ad, 9 özellik, ipucu ve çözüm gösterme | 8 bölümde 120 sayfa, yeni kelimeler |
 | `gecegunduz` | All Hours / Gece Gündüz | Project Highrise | gecegunduz-plan.md | 14 kata kadar kule, 13 oda türü, 34 kiracı | ikinci asansör, 100+ kiracı, olaylar, 8 arsa |
 | `ilmek` | Stitch by Stitch / İlmek İlmek | Stacklands | ilmek-plan.md | 22 kart, 16 tarif, ilk kare; akşam yemeği, üç gecede bir güveler | ip çekerek kendi kendine çalışan köy, Liman ve Orman kareleri, yaklaşık 60 kart |
@@ -26,7 +26,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `hatta` | Stay on the Line / Hatta Kalın | 112 Operator / 911 Operator | hatta-plan.md | 4 Türk semti ve Helsinki, 12 çağrı, 8 araç | ayrı 911 oyunu, 25+ araçlık filo, istenen her şehir |
 | `kirkgece` | Forty Nights / Kırk Gece | Tower Battles / Tower Defense Simulator | kirkgece-plan.md | Hasat Yolu: 40 gece, 50 tür ölü, 7 boss, 27 ekip (yolda yürüyen askerler dahil), 6 kahraman, yaya başlangıç, küp gövdeler, dik ekran | telefonda hız ölçümü, denge, başlangıç rehberi, öbür 4 kuşatma |
 | `zemheri` | Zemheri / Zemheri | Frostpunk | zemheri-plan.md | ilk hafta ve kendi kışını kurma; 7 bina, 4 meclis sorusu, büyük fırtına | araştırma, keşif, 40 günlük hikâye, sonra ayrı senaryolar |
-| `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 11 kart, 6 düşman, Büyük Güve, 5 evli köy | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
+| `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 14 kart, 6 düşman, Büyük Güve, 6 evli köy (Nakış evi) | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
 | `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | iki bölge: Fener Mahallesi (boss Davulcu) ve İp Yürüyüşü (halkada sallanma) | İp Yürüyüşü’nün bossu, 5 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
 | `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |

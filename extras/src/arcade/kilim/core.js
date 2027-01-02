@@ -14,8 +14,11 @@ const CARDS={
  han:{at:'side',w:6,n:t('Caravanserai','Kervansaray'),d:t('Walking past it mends 4% of your health.','Önünden geçmek canının %4’ünü onarır.')},
  burr:{at:'road',w:10,n:t('Burdock','Pıtrak'),d:t('Every second dawn a burr grows here. It pricks whoever strikes it, and gives dye.','İki şafakta bir burada pıtrak biter. Vuranı dikenler, boya bırakır.')},
  village:{at:'road',w:7,n:t('Hamlet','Oba'),d:t('Walking through mends 12 health and 4 more each lap. A pasture beside it gives wool each time.','İçinden geçmek 12 can onarır, her turda 4 fazlası. Yanında yayla varsa her geçişte yün verir.')},
+ star:{at:'land',w:7,n:t('Star','Yıldız'),d:t('+3 dodge.','+3 kaçınma.')},
+ hips:{at:'land',w:7,n:t('Hands on hips','Elibelinde'),d:t('+0.5 guard.','+0,5 koruma.')},
+ scorp:{at:'land',w:6,n:t('Scorpion','Akrep'),d:t('+4 strike back.','+4 karşı vuruş.')},
  wolf:{at:'road',w:6,n:t("Wolf's mouth",'Kurt ağzı'),d:t('Every third dawn a wolf waits here. Hard to beat, better gear, silver.','Üç şafakta bir burada kurt bekler. Yenmesi zor; iyi eşya ve gümüş bırakır.')}};
-const LANDS=['peak','poplar','pasture','horn'];
+const LANDS=['peak','poplar','pasture','horn','star','hips','scorp'];
 const FOES={
  lint:{n:t('Lint','Tiftik'),hp:12,a:2.4,s:.7,x:1,r:'wool'},
  ravel:{n:t('Ravel','Sökük'),hp:10,a:3,s:.9,x:1,r:'wool',ev:.1},
@@ -42,8 +45,9 @@ const BUILD={
  dye:{n:t('Dyehouse','Boyahane'),c:[[14,4,0],[28,12,2],[46,22,5]],d:[t('New motif: Running water','Yeni motif: Su yolu'),t("New motif: Ram's horn",'Yeni motif: Koçboynuzu'),t('New motif: Caravanserai','Yeni motif: Kervansaray')]},
  smith:{n:t('Needle smith','İğneci'),c:[[16,6,0],[32,12,3],[60,24,8]],d:[t('You set out with a needle','Yola iğneyle çıkarsın'),t('...and a thimble','...bir de yüksükle'),t('...and a coat, all dyed','...bir de kaftanla; hepsi boyalı')]},
  watch:{n:t('Watchtower','Gözcü kulesi'),c:[[18,8,0],[34,16,3]],d:[t("New motif: Wolf's mouth",'Yeni motif: Kurt ağzı'),t('New motif: Evil eye','Yeni motif: Nazar')]},
+ stitch:{n:t('Stitch house','Nakış evi'),c:[[16,8,1],[30,14,3],[52,24,6]],d:[t('New motif: Star','Yeni motif: Yıldız'),t('New motif: Hands on hips','Yeni motif: Elibelinde'),t('New motif: Scorpion','Yeni motif: Akrep')]},
  loom:{n:t('Loom house','Dokuma evi'),c:[[20,10,1],[44,20,5]],d:[t('You set out with 5 cards, not 3','Yola 3 değil 5 kartla çıkarsın'),t('Cards drop more often','Kart daha sık düşer')]}};
-const deckOf=b=>['peak','poplar','pasture','nest','burr','village',...(b.dye>0?['stream']:[]),...(b.dye>1?['horn']:[]),...(b.dye>2?['han']:[]),...(b.watch>0?['wolf']:[]),...(b.watch>1?['eye']:[])];
+const deckOf=b=>['peak','poplar','pasture','nest','burr','village',...(b.dye>0?['stream']:[]),...(b.dye>1?['horn']:[]),...(b.dye>2?['han']:[]),...(b.watch>0?['wolf']:[]),...(b.watch>1?['eye']:[]),...(b.stitch>0?['star']:[]),...(b.stitch>1?['hips']:[]),...(b.stitch>2?['scorp']:[])];
 const needs=k=>{for(const[b,l]of[['dye',['stream','horn','han']],['watch',['wolf','eye']]]){const i=l.indexOf(k);if(i>=0)return[b,i+1]}return null};
 
 /** A closed road: the outline of a shape of cells two steps wide, the same left and right. */
@@ -79,7 +83,7 @@ const high=(G,x,y)=>{const p=(a,b)=>G.land[key(a,b)]==='peak';if(!p(x,y))return 
 function can(G,k,x,y){const c=CARDS[k];if(x<0||y<0||x>=MW||y>=MH)return false;const i=idx(G,x,y);if(c.at==='road')return i>0&&!G.road[i];if(i>=0||G.land[key(x,y)])return false;return c.at==='land'||by(G,x,y).length>0}
 function stats(G){const s={hp:55,dmg:4,df:0,spd:0,ev:3,vp:0,rg:.15,ct:0,sw:0,dawn:0};const k=G.b.kitchen||0;s.hp+=[0,15,30,50][k];
   for(const q in G.land){const c=G.land[q];if(!LANDS.includes(c))continue;const[x,y]=q.split(',').map(Number);let m=twin(G,x,y)?1.5:1;for(const[a,b]of N4)if(G.land[key(x+a,y+b)]==='stream')m+=.5;
-   if(c==='peak'){let v=6;for(const[a,b]of N4)if(G.land[key(x+a,y+b)]==='peak')v+=2;if(high(G,x,y))v+=5;s.hp+=v*m}else if(c==='poplar')s.spd+=2*m;else if(c==='pasture')s.dawn+=2*m;else s.dmg+=.5*m}
+   if(c==='peak'){let v=6;for(const[a,b]of N4)if(G.land[key(x+a,y+b)]==='peak')v+=2;if(high(G,x,y))v+=5;s.hp+=v*m}else if(c==='poplar')s.spd+=2*m;else if(c==='pasture')s.dawn+=2*m;else if(c==='star')s.ev+=3*m;else if(c==='hips')s.df+=.5*m;else if(c==='scorp')s.ct+=4*m;else s.dmg+=.5*m}
   for(const q of SLOTS){const g=G.gear[q];if(g)for(const a in g.s)s[a]+=g.s[a]}
   if(G.tr.includes('thick'))s.hp*=1.15;if(G.tr.includes('long'))s.sw+=20;s.hp=Math.round(s.hp);s.ev=Math.min(45,s.ev);return s}
 const night=G=>G.clock>.58;

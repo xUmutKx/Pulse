@@ -29,3 +29,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .line{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:10px}.line .patch{font-size:14px;padding:9px 14px}
 .end{align-self:center;margin:auto 0 0;flex-direction:column;gap:6px;padding:20px 26px;max-width:440px;min-width:min(330px,90vw)}.end h2{font-size:30px;line-height:1}.end p{font-size:15px}.end .line{margin-top:8px}
 @media(orientation:landscape) and (max-height:480px){#acts{position:absolute;right:0;bottom:calc(118px + env(safe-area-inset-bottom));left:0}#who{display:none}.card{width:76px}.card img{width:66px;height:56px}#title{flex-direction:row;justify-content:center;gap:22px}#page .logo{width:42vw;max-height:60vh}.end{margin:auto}}
+.menu .f.no{opacity:.55}
+.menu button:disabled{opacity:.35}
+.menu .line .tag{display:inline-flex;align-items:center;gap:6px}
+.menu .line .tag svg{width:16px;height:16px}
