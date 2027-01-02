@@ -41,6 +41,10 @@ def build(src, dst):
                     # pages saved from the site have its address in front of pictures made in the page (a data: URL): the site answers 403, so it is taken off
                     t = re.sub(r'https://(?:www\.)?thearcadeshelf\.com/[^/"\'`$]+/(?=\$\{)', '', t)
                     b = t.encode('utf-8', 'surrogateescape')
+                # the pictures of a game's page in Game Hub (promo/): a phone needs no more than 960 px of them; the folder keeps the originals
+                elif name.startswith('promo/') and name.endswith('.jpg'):
+                    im = Image.open(io.BytesIO(b)).convert('RGB'); im.thumbnail((960, 960)); q = io.BytesIO(); im.save(q, 'JPEG', quality=64, optimize=True, progressive=True)
+                    if q.tell() < len(b): b = q.getvalue()
                 os.makedirs(os.path.dirname(os.path.join(o, name)), exist_ok=True)
                 open(os.path.join(o, name), 'wb').write(b)
         if d in cov:
