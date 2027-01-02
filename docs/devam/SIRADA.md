@@ -1,5 +1,18 @@
 # Sırada (2 Ocak 2027)
 
+## 2 Ocak'ta gelen istekler (yazıldığı sırayla, bitenler işaretli)
+
+- [x] Punk Store arama kutusu, Files analiz renkleri.
+- [x] Buyurun: kampüs, müze, gemi, otel, lokanta; oda alanı parmakla çizilir; bahçeler; sıra; yeni karakterler; çalışan taşıma ve listeden sürükleme; piksel görünüm; gemide güverteler, makine dairesi, havuz, filikalar.
+- [x] Buyurun gemisi: Titanic'ten esinli görünüm (siyah gövde, dört baca, balkonlar).
+- [ ] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
+- [ ] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
+- [ ] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor.
+- [ ] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
+- [ ] Pijama: sağ/sol el düğmeleri yerine parmakla; yatayda ekran ikiye bölünür (sağ yarı sağ el, sol yarı sol el); daha çok yol, mantıklı tırmanma, bulmacalar; baş ile gövde arasındaki boşluğa bak.
+
+## Eskiden kalanlar
+
 1. Damdan Düşen: online gerçek ağda ve telefonda denenecek; parti odası ve oyuncu sayısı, görünüm (plan: plans/games/damdan-plan.md).
 2. Korku oyunları: her biri en az 30 dakika.
 3. Online: Sahte Eser, Kibrit.
