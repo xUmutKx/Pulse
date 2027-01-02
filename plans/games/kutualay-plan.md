@@ -13,6 +13,9 @@ Wind-up tin soldiers march out of a shoebox, under the bed, towards the door tha
 rules.js = rules and march data, no drawing (March.step). toys.js = all models. index.html = drawing, sound, pages. guide.js = lessons. New marches are one line of rows in MARCHES plus a line in NAMES (index.html), and the modes/ticket layout for more than three.
 ## Tools (Node, no browser): .task-notes/(id)/tools
 sim.js plays every march with a good, a still and a random bot (good should win on Normal, still and random should lose). look.js draws a frame of the game in software to PNG. art.js + cover.py make cover, promo, icon. They expect the repo at /home/claude/pulse and themselves in /home/claude/w.
+## 2027-01-02: the desk top, second floor
+Five marches (Homework, The Inkwell, The Ruler, Rubber Crumbs, The Pencil Pot with a boss of 2600), built from the same pieces with divide cards (/2, /3) as traps. The title page has floor tabs; five tickets sit in one row. A greedy bot (kept in the task notes as ka/sim.js) wins every march on all three levels, a still one loses; stars were set from its counts. The desk has no ground of its own yet (it borrows the boards and the rug).
+
 ## Next stage, in this order
 1. Floors of the house, 8 marches each: under the bed, desk top, kitchen, bath edge, stairs, attic. Each with its own ground, hazard and boss (desk lamp moth, kettle steam, the cat's paw over the edge, vacuum cleaner). A map page like the lid of the box.
 2. Between marches: the shoebox. Buttons found on the way buy lasting upgrades (starting men, cork size, second key turn), and a choice of one of three officers.
