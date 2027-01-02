@@ -34,7 +34,7 @@ const spot=(f,x,y,z)=>W.spots.push({f,x,y,z,o:null,next:0});
 (()=>{const r=rngOf(4242),R=(a,b)=>a+r()*(b-a);const put=[];const free=(x,z,d)=>{if(pathD(x,z)<2.6||foldD(x,z)<29.5)return false;for(const q of put)if(hyp(q[0]-x,q[1]-z)<d+q[2])return false;return true};
  const strew=(n,at,gap,f)=>{for(let i=0,g=0;i<n&&g<n*40;g++){const[x,z]=at();if(hyp(x,z)>112||H(x,z)<waterAt(x,z)+.35||!free(x,z,gap))continue;put.push([x,z,gap]);f(x,z,i);i++}};
  const disc=(x,z,a,b)=>()=>{const q=r()*TAU,d=Math.sqrt(R(a*a,b*b));return[x+Math.cos(q)*d,z+Math.sin(q)*d]};
- const apple=(x,z)=>{const s=R(.95,1.2),y=H(x,z),a=r()*TAU;prop('broad',x,z,{s,r:a,solid:.42,rad:5,c:[R(.95,1.15),R(.95,1.1),.85]});for(let i=0;i<5;i++){const q=a+i/5*TAU+R(-.3,.3);spot(0,x+Math.cos(q)*2.15*s,y+R(2.2,2.9)*s,z+Math.sin(q)*2.15*s)}};
+ const apple=(x,z)=>{const s=R(.95,1.2),y=H(x,z),a=r()*TAU;prop('broad',x,z,{s,r:a,solid:.42,rad:5,c:[R(.95,1.15),R(.95,1.1),.85]});for(let i=0;i<5;i++){const q=a+i/5*TAU+R(-.3,.3);{const d=R(.95,1.3);spot(0,x+Math.cos(q)*d*s,y+(3.35-Math.sqrt(Math.max(0,1.82-d*d))-R(.28,.42))*s,z+Math.sin(q)*d*s)}}};
  // apples in the meadow, near the way
  for(const[x,z]of[[10,16],[-10,13],[12,-9],[-15,-12],[9,-27],[-16,25]]){put.push([x,z,3.4]);apple(x,z)}
  strew(6,disc(0,-4,14,34),3,(x,z)=>prop('broad',x,z,{s:R(1,1.5),r:r()*TAU,solid:.45,rad:6,c:[R(.85,1.1),R(.9,1.1),R(.7,.9)]}));
