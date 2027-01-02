@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +34,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * A helper of Pulse's own on the Linux desktops: a ball of blue light over a round platform. A tap and it listens, "open <app>" (or "<app> aç")
+ * A helper of Pulse's own on the Linux desktops: a 3D holographic head over a round platform, Pulse's own dragon behind it. A tap and it listens, "open <app>" (or "<app> aç")
  * opens the app, and it answers aloud.
  */
 internal object Holo {
@@ -78,28 +79,27 @@ internal fun HoloAssistant(state: LauncherState, look: String, modifier: Modifie
     LaunchedVisible(Unit) { val from = withFrameNanos { it }; while (true) { withFrameNanos { t = (it - from) / 1e9f }; kotlinx.coroutines.delay(30) } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (line.isNotEmpty()) Text(line, color = Color.White, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0C1624)).padding(horizontal = 14.dp, vertical = 8.dp))
-        Canvas(Modifier.size(150.dp).clickable(remember { MutableInteractionSource() }, null) {
+        Box(contentAlignment = Alignment.Center) {
+        // the helper's own dragon behind the head
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.holo_dragon), null,
+            Modifier.size(210.dp).offset(y = (-18).dp).graphicsLayer { alpha = .20f + .06f * sin(t * 1.3f) }, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(glow))
+        Canvas(Modifier.size(200.dp, 250.dp).clickable(remember { MutableInteractionSource() }, null) {
             mood = 1
             line = tr("Hello, how can I help?", "Merhaba, nasıl yardım edeyim?")
             val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, line)
             runCatching { hear.launch(ask) }.onFailure { say(tr("No speech service on this phone", "Bu telefonda konuşma tanıma yok")) }
         }) {
-            val c = Offset(size.width / 2, size.height * .42f); val r = size.width * .22f
+            val c = Offset(size.width / 2, size.height * .34f); val r = size.width * .26f
             val pace = when (mood) { 1 -> 4f; 2 -> 7f; 3 -> 5f; else -> 1.4f }
-            val beat = 1f + sin(t * pace * 1.6f) * (if (mood == 0) .04f else .1f)
-            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = .45f), Color.Transparent), c, r * 2f), r * 2f, c)
-            drawCircle(Brush.radialGradient(listOf(Color.White, glow, glow.copy(alpha = .15f)), c, r * beat), r * .7f * beat, c)
-            // three rings turning round it, each seen at its own angle
-            for (i in 0..2) {
-                val flat = .28f + .18f * i
-                drawOval(glow.copy(alpha = .55f), Offset(c.x - r * 1.3f, c.y - r * 1.3f * flat), Size(r * 2.6f, r * 2.6f * flat), style = Stroke(1.5.dp.toPx()))
-                val a = t * pace * (if (i == 1) -.7f else .5f) + i * 2.1f
-                drawCircle(Color.White, 2.5.dp.toPx(), Offset(c.x + cos(a) * r * 1.3f, c.y + sin(a) * r * 1.3f * flat))
-            }
-            // its voice: bars under the ball while it speaks or listens
+            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = .22f), Color.Transparent), c, r * 2f), r * 2f, c)
+            with(HoloHead) { holoHead(c, r, t, mood, glow) }
+            // a ring turning round the neck with two lights on it
+            drawOval(glow.copy(alpha = .45f), Offset(c.x - r * 1.35f, c.y + r * .82f), Size(r * 2.7f, r * .55f), style = Stroke(1.2.dp.toPx()))
+            for (i in 0..1) { val a = t * pace * .5f + i * PI.toFloat(); drawCircle(Color.White, 2.5.dp.toPx(), Offset(c.x + cos(a) * r * 1.35f, c.y + r * 1.095f + sin(a) * r * .275f)) }
+            // its voice: bars under the chest while it speaks or listens
             if (mood == 1 || mood == 3) for (i in -6..6) {
                 val tall = r * (.12f + .34f * kotlin.math.abs(sin(t * 9f + i * .9f)) * (1f - kotlin.math.abs(i) / 8f))
-                drawLine(glow, Offset(c.x + i * 5.dp.toPx(), c.y + r * 1.45f - tall / 2), Offset(c.x + i * 5.dp.toPx(), c.y + r * 1.45f + tall / 2), 2.5.dp.toPx())
+                drawLine(glow, Offset(c.x + i * 5.dp.toPx(), c.y + r * 1.75f - tall / 2), Offset(c.x + i * 5.dp.toPx(), c.y + r * 1.75f + tall / 2), 2.5.dp.toPx())
             }
             // the platform
             val foot = size.height * .88f
@@ -109,6 +109,7 @@ internal fun HoloAssistant(state: LauncherState, look: String, modifier: Modifie
             }
             val sweep = (t * 60f) % 360f
             drawArc(Color.White, sweep, 50f, false, Offset(c.x - size.width * .47f, foot - size.width * .47f * .16f), Size(size.width * .94f, size.width * .94f * .16f), style = Stroke(1.5.dp.toPx()))
+        }
         }
     }
 }
