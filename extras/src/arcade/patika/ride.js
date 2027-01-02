@@ -34,7 +34,7 @@ function makeRider(W,bike,diff=1){
       r.lean=damp(r.lean,Math.atan2(w*Math.max(v,2)*.9,GR),9,dt);r.u=u;
       r.crank+=(c.pedal&&v<top?Math.min(11,2.2+v*.8):0)*dt*(sp?1.25:1);
     }else{
-      r.yaw+=r.steer*dt*(b.air||1.15);r.air+=dt;r.pitch=damp(r.pitch,clamp(Math.atan2(r.vy,Math.max(4,Math.hypot(r.vx,r.vz)))*.75,-.9,.7),3.2,dt);r.lean=damp(r.lean,r.steer*.35,4,dt);r.roll=damp(r.roll,0,3,dt);r.u=u;r.skid=0;
+      r.yaw+=r.steer*dt*(b.air||1.15);r.air+=dt;/* the hop held: the coat fills and the fall slows */r.gliding=!!(c.hold&&r.air>.3&&r.vy<-(b.glide||3.6));if(r.gliding)r.vy=damp(r.vy,-(b.glide||3.6),7,dt);r.pitch=damp(r.pitch,clamp(Math.atan2(r.vy,Math.max(4,Math.hypot(r.vx,r.vz)))*.75,-.9,.7),3.2,dt);r.lean=damp(r.lean,r.steer*.35,4,dt);r.roll=damp(r.roll,0,3,dt);r.u=u;r.skid=0;
       if(b.air){const k=r.steer*b.air*.9*dt;r.vx+=f1*k;r.vz-=f0*k}r.wind=clamp(r.wind+.05*dt)}
     r.wheel+=r.u*dt/.35;
     const ox=r.x,oz=r.z;r.x+=r.vx*dt;r.z+=r.vz*dt;

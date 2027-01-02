@@ -8,18 +8,19 @@
 - [ ] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
 - [x] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
 - [x] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor (derlenmedi, telefonda denenecek).
-- [ ] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
+- [x] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
 - [ ] Pijama: sağ/sol el düğmeleri yerine parmakla; yatayda ekran ikiye bölünür (sağ yarı sağ el, sol yarı sol el); daha çok yol, mantıklı tırmanma, bulmacalar; baş ile gövde arasındaki boşluğa bak.
 - [ ] Hane: kendi karakterini yaratma (yuvarlak top kafa gibi durmasın), piksel görünümü de kaliteli olsun, evin dışı görünsün ve yeşil olsun, bol eşya; ek paket gibi içerik (aşk, aile, ev, dışarı), bu türün bilinen oyunlarından esinli ama kopya değil.
 - [ ] Şehir kurma oyunu (Ilıcapınar ekranı): elektrik kabloyla taşınır, santral ve eşya yerleşimi; gürültü, koku, kirlilik; daha geniş okyanus; binalar zamanla gelişir; 2.5D gezinti; DLC gibi ek paketler (8 paket); amaçlar ve senaryolar; çok daha fazla içerik.
 - [ ] Ya Tutarsa (hamur oyunu, beğenildi): daha çok yer ve bölüm (mutfaktan dışarı, şehir, dünya, uzay ve en küçükte atom tanecikleri); iki kişilik (ikili) oyun; yenebilecek rakipler; her şeyi yutana kadar büyüme.
-- [ ] Patika (bisiklet oyunu): sepet/ödül nesneleri daha kolay alınsın (tam ortasından geçmek gerekmesin); çok daha güzel manzaralar, dağ başından başlayan manzara izleme anları; daha iyi bisikletler alınabilsin; daha gelişmiş güneş ve ışık.
+- [x] Patika: ziller daha uzaktan alınıyor, yola çıkmadan manzara bakışı, dört farklı sürücü, sıçramayı basılı tutunca süzülme, daha geniş güneş (tarayıcıda denendi). Yeni bisiklet eklenmedi (beşi zaten yıldızla açılıyor).
 - [x] Bir Avuç Dünya (krallık oyunu): buhar, elektrik, roket, uzay istasyonu, Ay ve Mars; krizler; bir ülkenin yönetimini alma; yeni canlılar, boy farkı, daha büyük harita (tarayıcıda denendi, telefonda denenecek).
 - [x] Bir Avuç Dünya: daha büyük fırçalar, gerçek dünya haritası, dikey ekranda küçük arayüz ve iki sıra sekme.
 - [x] Ya Tutarsa (hamur oyunu): ikinci parmakla döndürerek kamerayı çevirme (telefonda denenecek).
 - [x] Bir Avuç Dünya 2. tur: varsayılan 2B piksel görünüm (3B ayarlardan), ahşap arayüz ve 4 tema, iki kıskaçlı ayrıntılı dev yengeç, havai fişek ve TNT (meteor ve bomba zaten vardı), köpek ve kedi, keşfedince açılan türler (ayarlardaki ele 7 dokunuş hepsini açar), 11 yeni özellik (tarayıcıda denendi, telefonda denenecek).
-- [ ] Patika: uzaktan/yüksekten atlayışlar (ör. beş tepenin üstünden uçuş), karakter seçimi (karaktere göre farklı özellik), farla gece sürüşü, geceleri parlayan şeyler ve bazı yerlerde ateş böcekleri.
+- [x] Patika: yüksekten süzülerek atlayış, sürücü seçimi, gece farı zaten vardı, ateş böcekleri ve parlayan ışıklar (telefonda denenecek).
 - [ ] (Hangi oyun olduğu anlaşılmadı, büyük olasılıkla Pijama) yönetilen karakterin üstü aydınlansın, lamba ve alevler eklensin; en az 15 bölüm ve daha fazla çeşitlilik.
+- [ ] 40 Gece (kule savunma): iri bloklardan 3B görünüm (kendi tasarımımız, başka oyunun karakteri/adı kullanılmaz); oyuncu asker değil komutan, askerleri kendisi yerleştirir; kamera yakınlaşıp uzaklaşır; karakterler ve düşmanlar daha belirgin.
 
 ## Eskiden kalanlar
 
