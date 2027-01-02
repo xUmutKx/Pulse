@@ -23,7 +23,8 @@ class Game{
   harm(h,n){if(h&&h.body&&h.body.tag&&h.body.tag.kind==='bot')h.body.tag.bot.hurt(n)}
   harmLine(e,d,n){for(const b of this.bots){if(b.dead)continue;const u=[b.b.px-e[0],b.b.py-e[1],b.b.pz-e[2]],l=u[0]*d[0]+u[1]*d[1]+u[2]*d[2];if(l>0&&Math.hypot(u[0]-d[0]*l,u[1]-d[1]*l,u[2]-d[2]*l)<b.b.rad*.9)b.hurt(n)}}
   hitFoe(){return null}
-  struck(h,q){if(h.body&&h.body.door)this.fx.say('knock',h.px,h.py,h.pz,.6)}
+  struck(h,q){const b=h.body;if(!b||!b.door)return;this.fx.say('knock',h.px,h.py,h.pz,.6);b.hits=(b.hits||0)+(q.rad&&q.rad[1]>3?2:1)+(q.push||0)/6;
+    /* a door gives way: after a few good blows its hinges tear out and it falls in */if(b.hits>=3&&!b.torn){b.torn=1;const P=this.sim.p;P.joints=P.joints.filter(j=>j.a!==b&&j.b!==b);b.door=false;b.nostat=false;b.asleep=false;if(b.wake)b.wake();const H=this.hero,dx=b.px-H.x,dz=b.pz-H.z,l=Math.hypot(dx,dz)||1;b.push(dx/l*260,40,dz/l*260,h.px,h.py+4,h.pz);this.fx.say('crash',h.px,h.py,h.pz,1,.8);this.fx.say('wood',h.px,h.py,h.pz,1,1);this.fx.shake=Math.max(this.fx.shake||0,.5);this.doorsOut=(this.doorsOut||0)+1;if(this.doorsOut===1)this.say(t('The door is off its hinges','Kapı menteşesinden koptu'))}}
   killed(b){this.kills++;this.score+=b.kind==='hunter'?800:120;if(this.onKill)this.onKill(b)}
   did(k){this.flags=this.flags||{};this.flags[k]=1}
   fell(why){this.end(false,why==='fall'?t('A long way down','Yüksekten düştün'):why==='fire'?t('Burnt','Yandın'):why==='blast'?t('Too close to the blast','Patlamaya fazla yakındın'):t('The machines got you','Makineler seni haklandı'))}
