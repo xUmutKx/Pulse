@@ -27,7 +27,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `kirkgece` | Forty Nights / Kırk Gece | Tower Battles / Tower Defense Simulator | kirkgece-plan.md | Hasat Yolu: 40 gece, 50 tür ölü, 7 boss, 27 ekip (yolda yürüyen askerler dahil), 6 kahraman, yaya başlangıç, küp gövdeler, dik ekran | telefonda hız ölçümü, denge, başlangıç rehberi, öbür 4 kuşatma |
 | `zemheri` | Zemheri / Zemheri | Frostpunk | zemheri-plan.md | ilk hafta ve kendi kışını kurma; 7 bina, 4 meclis sorusu, büyük fırtına | araştırma, keşif, 40 günlük hikâye, sonra ayrı senaryolar |
 | `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 11 kart, 6 düşman, Büyük Güve, 5 evli köy | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
-| `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | ilk bölge Fener Mahallesi, boss Davulcu | 6 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
+| `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | iki bölge: Fener Mahallesi (boss Davulcu) ve İp Yürüyüşü (halkada sallanma) | İp Yürüyüşü’nün bossu, 5 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
 | `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
