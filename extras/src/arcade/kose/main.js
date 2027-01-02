@@ -4,10 +4,10 @@
 const TR=(window.Lang?Lang.now||Lang.get&&Lang.get():navigator.language||'').toString().slice(0,2)==='tr';
 const t=(en,tr)=>TR?tr:en;
 const $=id=>document.getElementById(id);
-const KEY='kose',D={v:1,humans:2,bots:1,rounds:10,snd:1,wins:0,matches:0,nick:'',level:1,teams:0,looks:'',presets:'',fav:'',played:'',xp:0,mode:0,auto:1,bg:0,three:0,sw:'',day:''};
+const KEY='kose',D={v:1,humans:2,bots:1,rounds:10,snd:1,wins:0,matches:0,nick:'',level:1,teams:0,looks:'',presets:'',fav:'',played:'',xp:0,mode:0,auto:1,bg:0,three:0,sw:'',day:'',stick:0,total:4};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in D)if(typeof o[k]===typeof D[k])D[k]=o[k]}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
-D.humans=cl(D.humans|0,1,8);
+D.humans=cl(D.humans|0,1,8);D.total=cl(D.total|0,2,8);
 const J=(s,d)=>{try{const o=JSON.parse(s);return o&&typeof o==='object'?o:d}catch(e){return d}};
 const BASE=LOOKS.map(l=>({...l}));J(D.looks,[]).forEach&&J(D.looks,[]).forEach((l,i)=>{if(i<8)BASE[i]=cleanLook(l)});
 let PRE=[].concat(J(D.presets,[])).slice(0,10).map(cleanLook),FAV=[].concat(J(D.fav,[])),PLAYED=J(D.played,{});
@@ -23,7 +23,7 @@ let ac=null;const beep=(f,d=.09,v=.12,type='triangle')=>{if(!D.snd)return;try{ac
 // ------------------------------------------------ the match
 let M=null,phase='menu',G=null,S=null,wait=0,order=[],In=[],keys=new Set(),pads=[],K=null,winAt=0,boardAt=0;
 const idle=()=>({x:0,y:0,down:false,press:false});
-const count=()=>{const h=humans();return D.bots?Math.max(h,h>4?8:4):Math.max(2,h)};
+const count=()=>{const h=humans();return D.bots?Math.max(h,D.total):Math.max(2,h)};
 const humans=()=>Net_.role==='host'?Net_.own+Net_.seats.reduce((a,s)=>a+s.is.length,0):D.humans;
 /** What a contest puts on everybody when costumes are left to it. */
 const DRESS={race:{hat:9},sport:{shirt:1},arena:{shirt:5},table:{shirt:7,hat:1},ride:{shirt:6,hat:5},mind:{extra:1}},COLD=['icerace','iceberg','downhill','curl','rush','hover'];
@@ -33,7 +33,7 @@ let human=i=>M&&(M.who?M.who[i]<M.hh:i<M.h);
 function match(one){K=null;const n=count();M={n,h:Math.min(n,humans()),teams:D.teams&&n%2===0&&!one?1:0,score:Array(n).fill(0),was:Array(n).fill(0),round:0,rounds:one?1:D.rounds,one:one||null,last:null};order=[];if(!one&&D.mode&&!Net_.role){knock();return}if(!Net_.role)layout([...Array(M.h).keys()]);else layout(Net_.mine);next()}
 function choose(){if(!order.length)order=GAMES.map((g,i)=>i).sort(()=>Math.random()-.5);return GAMES[order.pop()]}
 function next(){G=M.one?GAMES.find(g=>g.id===M.one):choose();begin()}
-function begin(){S={t:0,done:0};G.init(S,M.n);M.round++;dress();phase='ready';wait=3.2;sheet('');botMem.length=0;In=Array.from({length:M.n},idle)}
+function begin(){S={t:0,done:0};G.init(S,M.n);M.round++;dress();fit();SP.length=0;phase='ready';wait=3.2;sheet('');botMem.length=0;In=Array.from({length:M.n},idle)}
 function finish(){const r=G.rank(S,M.n),add=Array(M.n).fill(0);r.forEach((i,k)=>add[i]=Math.max(0,(M.n>4?5:M.n)-1-k));if(M.teams){const u=[0,0];add.forEach((v,i)=>u[i&1]+=v);add.forEach((v,i)=>add[i]=u[i&1])}
   PLAYED[G.id]=(PLAYED[G.id]||0)+1;D.xp+=2+(human(r[0])?4:0);keep();M.was=[...M.score];add.forEach((v,i)=>M.score[i]+=v);M.last={add,first:r[0],r};M.firsts=M.firsts||Array(M.n).fill(0);M.firsts[r[0]]++;{const w=M.who?M.who[r[0]]:r[0];SW[w]=(SW[w]||0)+1;D.sw=SW.join()}phase='win';winAt=performance.now();cheer();
   if(!K&&M.round>=M.rounds&&!M.one){D.matches++;if(by(M.n,i=>M.score[i])[0]===0)D.wins++;save()}Net_.tell();setTimeout(()=>{if(phase==='win'&&Net_.role!=='guest')board()},2900)}
@@ -61,24 +61,41 @@ function fit(){const c=$('c'),d=Math.min(2,devicePixelRatio||1);W0=innerWidth;H0
   pads.forEach((p,i)=>{const at=i<4?corner[i]:edge[i-4],s=p.e.style,D=i<4?DC:DE;has[at]=1;s.width=(i<4||at==='b'||at==='t'?D:D*.72)+'px';s.height=(i<4||at==='l'||at==='r'?D:D*.72)+'px';s.left=s.right=s.top=s.bottom='';s.translate='';
     if(at.includes('b'))s.bottom='0';if(at.includes('t'))s.top='0';if(at.includes('l'))s.left='0';if(at.includes('r'))s.right='0';if(i>=4){if(at==='t'||at==='b'){s.left='50%';s.translate='-50%'}else{s.top='50%';s.translate='0 -50%'}}p.e.className='ctl '+at+(i>=4?' mid':'')});
   // the field takes what is left between them: along the long way the corners keep their own room, a narrow shape lets it reach between
-  const E=DE*.72,g4=8;let l=g4,r=g4,u=g4,o=g4;if(tall){if(n)o=DC+6;u=n>1?DC+6:64;if(has.l)l=E*.62;if(has.r)r=E*.62}else{if(n)l=DC+6;if(n>1)r=DC+6;else r=58;if(has.b)o=E*.7;if(has.t)u=E*.7}
-  const box=[l,u,W0-l-r,H0-u-o];
-  const s=Math.max(.1,Math.min(box[2],box[3])/W);view={s,x:box[0]+(box[2]-W*s)/2,y:box[1]+(box[3]-W*s)/2};
+  const E=DE*.72,g4=8,F_=G&&G.cat==='mind'?1.04:.3;let l=g4,r=g4,u=g4,o=g4;if(tall){if(n)o=DC+6;u=n>1?DC+6:64;l=r=3;if(has.l)l=E*F_;if(has.r)r=E*F_}else{if(n)l=DC+6;if(n>1)r=DC+6;else r=58;u=o=4;if(has.b)o=E*F_;if(has.t)u=E*F_}
+  const box=[l,u,W0-l-r,H0-u-o];document.body.classList.toggle('stick',oneNow()==='stick');
+  const s=Math.max(.1,Math.min(box[2],box[3])/W);view={s,x:box[0]+(box[2]-W*s)/2,y:box[1]+(box[3]-W*s)/2,box};
   const b=$('bPause').style;if(tall){b.left=(W0/2-23)+'px';b.top=has.t?`calc(${E+8}px + var(--T))`:'calc(8px + var(--T))';b.right=''}else{b.left='';b.right=(n>1?DC+8:8)+'px';b.top='8px'}}
-addEventListener('resize',fit);fit();
+addEventListener('resize',fit);
 const KEYS=[{KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],b:['Space','KeyF','KeyE']},{ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],b:['Enter','ShiftRight','Period']}];
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Escape'||e.code==='KeyP'){pause();return}if(phase==='play'||phase==='ready'){e.preventDefault();if(!e.repeat){keys.add(e.code);KEYS.forEach((k,j)=>{if(k.b.includes(e.code))keys.add('tap'+j)})}}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
 /** What the hands on this phone do now, for the seat [i]. */
+/* One button for everything. What it means is the contest's: a body turns on the spot and the button sends it where it points, for as long as it is held; a racer drives by itself and
+   the button turns it into the bend; a climber runs by itself and the button jumps. Only the boards want the stick, and whoever likes it can have it everywhere. */
+const ONE={ring:'road',trail:'turn',goals:'slide',wobble:'slide',pong:'rise',downhill:'slide',traffic:'ahead',floaty:'run',curl:'aim',penalty:'aim',pendulum:'run'};
+function oneOf(q){if(ONE[q.id])return ONE[q.id];return ONE[q.id]=q.one||(q.cat==='mind'||q.grid?'stick':q.road?'road':q.cat==='jump'||['volley','jelly'].includes(q.id)?'run':'spin')}
+const oneNow=()=>!D.stick&&G&&phase!=='menu'?oneOf(G):'stick';
+const SP=[];let wasSolo=[];
+function solo1(i,c,real){let how=oneNow();if(how==='stick'||real||!S)return c;if(how==='spin'&&S.p&&S.p[i]&&S.p[i].fly!==undefined)how='aim';const q=SP[i]=SP[i]||{a:i*1.7,s:1,d:0},p=S.p&&S.p[i],now=performance.now()/1000,dt=Math.min(.05,now-(q.t||now));q.t=now;
+  if(how==='spin'){if(c.down){if(!q.d&&p&&0)q.a=p.a}else{if(q.d)q.s*=-1;q.a+=q.s*2.7*dt}q.d=c.down;return{...c,x:c.down?Math.cos(q.a):0,y:c.down?Math.sin(q.a):0,aim:q.a}}
+  if(how==='tap')return c;if(how==='slide')return{...c,x:c.down?1:-1};if(how==='rise')return{...c,y:c.down?-1:1};if(how==='ahead')return{...c,y:c.down?-1:0};if(how==='aim')return{...c,x:c.down?0:Math.cos(now*1.5+i)};
+  if(how==='turn'){if(!p||p.a===undefined)return c;const a=p.a+(c.down?1:0);return{...c,x:Math.cos(a),y:Math.sin(a)}}
+  const b=G.bot(S,i,M.n)||{};if(how==='run')return{...c,x:b.x||0,y:b.y||0};
+  if(!p)return c;return c.down?{...c,x:b.x||0,y:b.y||0}:{...c,x:Math.cos(p.a),y:Math.sin(p.a)}}
+/** The mark that shows where a body would go now. */
+function aims(g){const l=S.p||S.b;if(oneNow()!=='spin'||!Array.isArray(l)||phase!=='play')return;for(let i=0;i<M.n;i++){const p=l[i],q=SP[i];if(!q||!p||p.out||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<20&&p.y<20||p.fly!==undefined)continue;const C=Math.cos(q.a),Z=Math.sin(q.a),x=p.x+C*74,y=p.y+Z*74;g.beginPath();for(const[u,v]of[[34,0],[-12,-26],[-3,0],[-12,26]])g.lineTo(x+C*u-Z*v,y+Z*u+C*v);g.closePath();g.lineJoin='round';g.strokeStyle=INKC;g.lineWidth=12;g.stroke();g.strokeStyle='#fff';g.lineWidth=5;g.stroke();g.fillStyle=COL[i];g.fill()}}
 const was={};
-function hand(i){let x=0,y=0,down=false,tap=false;for(const p of pads)if(p.i===i){x+=p.dx;y+=p.dy;down=down||p.down;if(p.taps!==p.seen){p.seen=p.taps;tap=true}}
+function hand(i){let x=0,y=0,down=false,tap=false;const one=oneNow()!=='stick';let real=false;for(const p of pads)if(p.i===i){if(!one){x+=p.dx;y+=p.dy}down=down||p.down;if(p.taps!==p.seen){p.seen=p.taps;tap=true}}
   const j=Net_.role?Net_.mine.indexOf(i):pads.length===1?pads[0].i===i?0:-1:i;if(KEYS[j]){const K=KEYS[j];for(const c in K)if(c!=='b'&&keys.has(c)){x+=K[c][0];y+=K[c][1]}if(K.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap'+j))tap=true;if(!Net_.role&&M&&pads.length===1&&j===0){const A=KEYS[1];for(const c in A)if(c!=='b'&&keys.has(c)){x+=A[c][0];y+=A[c][1]}if(A.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap1'))tap=true}}
-  const g=j>=0&&navigator.getGamepads&&navigator.getGamepads()[j];if(g&&g.connected){const ax=g.axes[0]||0,ay=g.axes[1]||0;if(Math.hypot(ax,ay)>.25){x+=ax;y+=ay}const d=!!(g.buttons[0]&&g.buttons[0].pressed);if(d){down=true;if(!was[j])tap=true}was[j]=d;if(g.buttons[9]&&g.buttons[9].pressed&&!was['s'+j])pause();was['s'+j]=!!(g.buttons[9]&&g.buttons[9].pressed)}
-  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}return{x,y,down:down||tap,press:tap}}
+  real=x!==0||y!==0;const g=j>=0&&navigator.getGamepads&&navigator.getGamepads()[j];if(g&&g.connected){const ax=g.axes[0]||0,ay=g.axes[1]||0;if(Math.hypot(ax,ay)>.25){x+=ax;y+=ay;real=true}const d=!!(g.buttons[0]&&g.buttons[0].pressed);if(d){down=true;if(!was[j])tap=true}was[j]=d;if(g.buttons[9]&&g.buttons[9].pressed&&!was['s'+j])pause();was['s'+j]=!!(g.buttons[9]&&g.buttons[9].pressed)}
+  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}return solo1(i,{x,y,down:down||tap,press:tap},real)}
 
+/** With one button the bots have one button too: this is when they press it to go where they want to. */
+function presses(i,c,was0){let how=oneNow();const p=S.p&&S.p[i],off=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a))),m=Math.hypot(c.x,c.y),a=Math.atan2(c.y,c.x),k=[.7,.42,.3][D.level];if(how==='spin'&&p&&p.fly!==undefined)how='aim';
+  if(how==='spin'&&m>.2){const q=SP[i]?SP[i].a:0;return off(a-q)<(was0?k*2.3:k)}if(how==='road'&&p)return off(a-p.a)>.1;if(how==='turn'&&p)return off(a-p.a)>.3;if(how==='slide')return c.x>.05;if(how==='rise')return c.y<-.05;if(how==='ahead')return c.y<-.1;return c.down}
 /** A bot's hand, made slower and clumsier on easy, quicker to turn on hard. */
 const botMem=[];
-function botHand(i,dt,was0){const m=botMem[i]||(botMem[i]={t:0,c:idle(),x:0,y:0}),lv=D.level;m.t-=dt;if(m.t<=0||lv===2){const c={...idle(),...G.bot(S,i,M.n)};if(lv===0){c.x=c.x*.75+(Math.random()-.5)*.6;c.y=c.y*.75+(Math.random()-.5)*.6;if(Math.random()<.25)c.down=false}m.c=c;m.t=lv===0?.12+Math.random()*.16:lv===1?.04:0}const c={...m.c};c.down=!!c.down;c.press=c.down&&!was0;return c}
+function botHand(i,dt,was0){const m=botMem[i]||(botMem[i]={t:0,c:idle(),x:0,y:0}),lv=D.level;m.t-=dt;if(m.t<=0||lv===2){const c={...idle(),...G.bot(S,i,M.n)};if(lv===0){c.x=c.x*.75+(Math.random()-.5)*.6;c.y=c.y*.75+(Math.random()-.5)*.6;if(Math.random()<.25)c.down=false}m.c=c;m.t=lv===0?.12+Math.random()*.16:lv===1?.02+(m.s===undefined?m.s=Math.random():m.s)*.12:0}const c={...m.c};c.down=!!c.down;if(oneNow()!=='stick'){c.down=!!presses(i,c,was0);c.press=c.down&&!was0;return solo1(i,{x:0,y:0,down:c.down,press:c.press},false)}c.press=c.down&&!was0;return c}
 // ------------------------------------------------ time
 function step(dt){if(phase==='ready'){const a=Math.ceil(wait);wait-=dt;if(Math.ceil(wait)!==a&&wait>0)beep(440);if(wait<=0){phase='play';goAt=performance.now();beep(880,.16);In.forEach(c=>c.down=false);pads.forEach(p=>p.seen=p.taps);keys.forEach(k=>{if(k.startsWith('tap'))keys.delete(k)})}return}
   if(phase!=='play')return;for(let i=0;i<M.n;i++){const was0=In[i].down;let c;if(Net_.role==='host'&&i>=Net_.own&&i<M.h)c=Net_.input(i);else if(human(i)){c=hand(i)}else{c=botHand(i,dt,was0)}In[i]=c}
@@ -116,7 +133,7 @@ function treeScene(){const age=(performance.now()-boardAt)/1000;wall();const s=M
   pos.forEach(([x,y,sp],k)=>{const q=K.r[k],hh=Math.min(95,sp*.25),r=Math.min(52,hh*.62);[[q.a,-hh],[q.b,hh]].forEach(([i,d])=>{disc(g,x,y+d,r*1.35,i===undefined?'#4a3aa0':shade(SEAT[i],.25));if(i!==undefined)figure(g,BASE[i],SEAT[i],x,y+d,r,null,age+i,q.won===undefined?k===K.k?'win':'':q.won===i?'':'sad');else text(g,'?',x,y+d,r)})});cup(930,pos.at(-1)[1],.95);g.restore()}
 function draw(){$('ctls').hidden=!(phase==='play'||phase==='ready');const d=$('c').width/W0;g.setTransform(d,0,0,d,0,0);if(phase==='win'&&performance.now()-winAt>450){winScene();return}if(phase==='score'&&M&&M.last){boardScene();return}if(phase==='tree'){treeScene();return}
   if(!S||phase==='menu'){wall();const n=W0>H0?6:4;for(let i=0;i<n;i++)figure(g,BASE[i],SEAT[i],W0*(i+.5)/n,H0-Math.min(60,W0*.09),Math.min(64,W0*.1),null,performance.now()/1000+i,i===(performance.now()/2500|0)%n?'win':'');return}
-  wall();const solid=D.three&&Solid.frame(g,G,S,M.n),now=performance.now()/1000;g.save();g.translate(view.x,view.y);g.scale(view.s,view.s);if(!solid){g.fillStyle='#0005';g.beginPath();g.roundRect(lean[0]*8+6,16+lean[1]*8,W,W,34);g.fill();g.save();g.beginPath();g.rect(-20,-60,W+40,W+120);g.clip();G.draw(g,S,M.n);g.restore()}
+  wall();const solid=D.three&&Solid.scene(g,q=>{G.draw(q,S,M.n);aims(q)},{side:G.side===undefined?SIDE.has(G.id):G.side}),now=performance.now()/1000;g.save();g.translate(view.x,view.y);g.scale(view.s,view.s);if(!solid){g.fillStyle='#0005';g.beginPath();g.roundRect(lean[0]*8+6,16+lean[1]*8,W,W,34);g.fill();g.save();g.beginPath();g.rect(-20,-60,W+40,W+120);g.clip();G.draw(g,S,M.n);aims(g);g.restore()}
   if(phase==='ready'){g.fillStyle='#0b0d2299';g.beginPath();g.roundRect(0,0,W,W,30);g.fill();const age=3.2-wait;banner(G.n[TR?1:0],MID,250,Math.min(110,1500/G.n[TR?1:0].length),'#ffcf3a',age,.35);wrap(G.d[TR?1:0],400,42,820);const c=Math.max(1,Math.ceil(wait)),f=1-(wait%1);g.save();g.translate(MID,650);g.scale(1+.5*(1-f)**3,1+.5*(1-f)**3);text(g,''+c,0,0,190,['#39c34a','#ffc21a','#ff4a3a'][cl(c,1,3)-1]);g.restore();M.n<=8&&[...Array(M.n).keys()].forEach(i=>figure(g,LOOKS[i],COL[i],MID+(i-(M.n-1)/2)*(860/Math.max(4,M.n)),870,Math.min(62,360/M.n),null,age+i,Math.floor(now*2+i)%3?'':'win'))}
   else if(phase==='play'&&goAt&&performance.now()-goAt<900){const a=(performance.now()-goAt)/1000;g.globalAlpha=cl((.9-a)*4,0,1);banner(t('START!','BAŞLA!'),MID,MID,170,'#39c34a',a*2,.4);g.globalAlpha=1}
   if(phase==='play'&&G.t-S.t<5&&G.t-S.t>0)text(g,''+Math.ceil(G.t-S.t),MID,120,90,'#ff6a5a');g.restore()}
@@ -139,9 +156,9 @@ const btn=(a,label,on,extra='')=>`<button class="btn" data-a="${a}"${on===undefi
 const SW=(D.sw||'').split(',').map(v=>+v||0);tone();
 const step_=(k,v,label,lo,hi)=>`<div class="step"><button data-k="${k}" data-d="-1" aria-label="−"${v<=lo?' disabled':''}>−</button><span><small>${label}</small><b>${v}</b></span><button data-k="${k}" data-d="1" aria-label="+"${v>=hi?' disabled':''}>+</button></div>`;
 function menu(){sheet(`<div class="hub"><div class="top"><button class="rnd" data-a="set" aria-label="${t('Settings','Ayarlar')}">⚙</button><button class="rnd" data-a="stats" aria-label="${t('Statistics','İstatistik')}">📊</button></div><h1>${t('Corner<em>Clash</em>','Köşe<em>Kapışması</em>')}</h1>
-  <div class="panel"><div class="row">${step_('humans',D.humans,t('Players','Oyuncu'),1,8)}</div><div class="row">${[5,10,20].map(v=>btn('cup'+v,'🏆 '+v,!D.mode&&D.rounds===v)).join('')}${btn('knock','⚔ '+t('Knockout','Eleme'),D.mode)}</div><div class="row two"><button data-a="flat" aria-pressed="${!D.three}">2D</button><button data-a="solid" aria-pressed="${!!D.three}">3D</button></div><div class="row"><button class="btn go" data-a="play">${t('Start','Başla')}</button></div></div>
+  <div class="panel"><div class="row">${step_('humans',D.humans,t('Players','Oyuncu'),1,8)}${D.bots?step_('total',Math.max(D.total,D.humans),t('With bots','Botlarla'),Math.max(2,D.humans),8):''}</div><div class="row">${[5,10,20].map(v=>btn('cup'+v,'🏆 '+v,!D.mode&&D.rounds===v)).join('')}${btn('knock','⚔ '+t('Knockout','Eleme'),D.mode)}</div><div class="row two"><button data-a="flat" aria-pressed="${!D.three}">2D</button><button data-a="solid" aria-pressed="${!!D.three}">3D</button></div><div class="row"><button class="btn go" data-a="play">${t('Start','Başla')}</button></div></div>
   <div class="tiles"><button class="big" data-a="pick" style="--t:#22c3dd"><i>🎮</i>${t('Games','Oyunlar')}<small>${GAMES.length}</small></button><button class="big" data-a="studio" style="--t:#ff62b0"><canvas id="mini" width="160" height="120"></canvas>${t('Characters','Karakterler')}</button><button class="big" data-a="lucky" style="--t:#ff8a1f"><i>🎲</i>${t('Any one','Rastgele')}</button><button class="big" data-a="net" style="--t:#3fce50"><i>📶</i>${t('Other phones','Başka telefonlar')}</button></div></div>`);const c=$('mini');if(c)[0,1].forEach(i=>figure(c.getContext('2d'),BASE[i],SEAT[i],46+i*68,64,42,null,1,'win'))}
-function setup(){sheet(`<div class="card"><div class="row">${btn('bots',t('Bots join','Botlar katılır'),D.bots)}${btn('level',LEVELS[D.level])}</div><div class="row">${btn('teams',t('Two teams','İki takım'),D.teams)}${btn('auto',t('Costumes','Kostümler'),D.auto)}${btn('snd','♪',D.snd,`aria-label="${t('Sound','Ses')}"`)}</div><div class="row">${BG.map((c,i)=>`<button class="seat" data-bg="${i}" aria-pressed="${D.bg===i}" style="--c:${c[0]}" aria-label="${i+1}"></button>`).join('')}</div><div class="row">${btn('menu',t('Done','Tamam'))}</div></div>`)}
+function setup(){sheet(`<div class="card"><div class="row">${btn('bots',t('Bots join','Botlar katılır'),D.bots)}${btn('level',LEVELS[D.level])}</div><div class="row">${btn('stick',D.stick?t('Stick','Çubuk'):t('One button','Tek tuş'))}${btn('teams',t('Two teams','İki takım'),D.teams)}${btn('auto',t('Costumes','Kostümler'),D.auto)}${btn('snd','♪',D.snd,`aria-label="${t('Sound','Ses')}"`)}</div><div class="row">${BG.map((c,i)=>`<button class="seat" data-bg="${i}" aria-pressed="${D.bg===i}" style="--c:${c[0]}" aria-label="${i+1}"></button>`).join('')}</div><div class="row">${btn('menu',t('Done','Tamam'))}</div></div>`)}
 function stats(){const top=by(8,i=>SW[i]||0).filter(i=>SW[i]),most=Object.entries(PLAYED).sort((a,b)=>b[1]-a[1]).slice(0,6),all=Object.values(PLAYED).reduce((a,b)=>a+b,0),q=Math.max(1,...SW);sheet(`<div class="card wide"><div class="nums"><div><b>${all}</b>${t('Games','Oyun')}</div><div><b>${Object.keys(PLAYED).length}/${GAMES.length}</b>${t('Tried','Denenen')}</div><div><b>${D.wins}/${D.matches}</b>${t('Cups','Kupa')}</div><div><b>${D.xp}</b>★</div></div>${top.map(i=>`<div class="bar"><canvas width="88" height="88" data-face="${i}"></canvas><span><i style="width:${SW[i]/q*100}%;background:${SEAT[i]}"></i></span><b>${SW[i]}</b></div>`).join('')}<div class="grid">${most.map(([id,v])=>{const g=GAMES.find(g=>g.id===id);return g?`<div class="tile"><button data-one="${id}"><b data-th="${id}"></b><span>${g.n[TR?1:0]} · ${v}</span></button></div>`:''}).join('')}</div><div class="row">${btn('menu',t('Back','Geri'))}</div></div>`);document.querySelectorAll('[data-face]').forEach(c=>{const i=+c.dataset.face;figure(c.getContext('2d'),BASE[i],SEAT[i],44,48,30,null,1,i===top[0]?'win':'')});thumbs()}
 let cat='all';
 function pick(){const have=new Set(GAMES.map(g=>g.cat)),l=GAMES.filter(g=>cat==='all'||(cat==='fav'?FAV.includes(g.id):g.cat===cat));
@@ -153,7 +170,7 @@ function studio(){const p=PARTS.find(p=>p.k===part),L=BASE[seat];
 /** The chosen one, large and moving: it walks, hops and cheers. */
 (function preview(now){const c=$('me');if(c){const g=c.getContext('2d'),s=now/1000,ph=(s%12)/3|0;g.clearRect(0,0,440,360);g.save();g.translate(220,210);figure(g,BASE[seat],SEAT[seat],ph===1?Math.sin(s*2.2)*110:0,0,112,ph===1?Math.cos(s*2.2)>0?0:Math.PI:null,s,['','','win','lift'][ph]);g.restore()}requestAnimationFrame(preview)})(0);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id==='bPause')return;beep(600,.04,.07);const a=b.dataset.a,d=b.dataset;
-  if(d.k){D[d.k]=cl(D[d.k]+ +d.d,1,8);save();if(Net_.role==='host')Net_.roster();else if(Net_.role){Net_.ask();Net_.wait()}else menu();return}
+  if(d.k){D[d.k]=cl((d.k==='total'?Math.max(D.total,D.humans):D[d.k])+ +d.d,1,8);save();if(Net_.role==='host')Net_.roster();else if(Net_.role){Net_.ask();Net_.wait()}else menu();return}
   if(d.bg){D.bg=+d.bg;save();tone();setup();return}
   if(d.cat){cat=d.cat;pick();return}
   if(d.fav){FAV=FAV.includes(d.fav)?FAV.filter(q=>q!==d.fav):FAV.concat(d.fav);keep();pick();return}
@@ -162,7 +179,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   if(d.pre){BASE[seat]={...PRE[+d.pre]};keep();studio();return}
   if(d.one){if(Net_.role==='host')Net_.start(d.one);else match(d.one);return}
   if(a&&a.startsWith('cup')){D.rounds=+a.slice(3);D.mode=0;save();menu()}
-  else if(a==='bots'){D.bots^=1;save();setup()}else if(a==='level'){D.level=(D.level+1)%3;save();setup()}else if(a==='knock'){D.mode^=1;save();menu()}else if(a==='set')setup();else if(a==='flat'||a==='solid'){D.three=a==='solid'?1:0;save();menu()}else if(a==='stats')stats();else if(a==='auto'){D.auto^=1;save();setup()}else if(a==='duel')duel();
+  else if(a==='bots'){D.bots^=1;save();setup()}else if(a==='level'){D.level=(D.level+1)%3;save();setup()}else if(a==='knock'){D.mode^=1;save();menu()}else if(a==='set')setup();else if(a==='stick'){D.stick^=1;save();setup()}else if(a==='flat'||a==='solid'){D.three=a==='solid'?1:0;save();menu()}else if(a==='stats')stats();else if(a==='auto'){D.auto^=1;save();setup()}else if(a==='duel')duel();
   else if(a==='teams'){D.teams^=1;save();setup()}else if(a==='snd'){D.snd^=1;save();setup()}
   else if(a==='play')match();else if(a==='pick')pick();else if(a==='lucky')match(GAMES[Math.random()*GAMES.length|0].id);else if(a==='studio')studio();
   else if(a==='dice'){for(const p of PARTS){const l=p.v.map((_,j)=>j).filter(j=>open_(p.k,j));BASE[seat][p.k]=l[Math.random()*l.length|0]}keep();studio()}
@@ -201,4 +218,4 @@ const Net_={role:'',room:null,seats:[],me:0,own:1,mine:[0],asked:0,names:[],code
     if(m.k!=='s'||!(m.q>this.at))return;this.at=m.q;const game=GAMES.find(q=>q.id===m.g);if(!game||!(m.n>=2&&m.n<=8))return;const mine=(Array.isArray(m.me)?m.me:[m.me]).map(v=>cl(v|0,1,7)).slice(0,8),fresh=!M||this.mine.join()!==mine.join();this.mine=mine;this.me=mine[0];this.names=Array.isArray(m.names)?m.names.map(String):this.names;if(Array.isArray(m.lk))m.lk.slice(0,8).forEach((l,i)=>BASE_[i]=LOOKS[i]=cleanLook(l));
     M={n:m.n,h:cl(m.h|0,1,8),round:m.r,rounds:m.of,one:m.one,score:m.sc,was:Array.isArray(m.was)?m.was:m.sc,firsts:m.fi,last:m.last};G=game;wait=+m.w||0;if(fresh||!pads.length){phase='ready';sheet('');layout(this.mine)}
     if(m.ph==='score'){if(phase!=='score'){phase='score';boardAt=performance.now();scores();beep(520,.12)}}else{if(!m.S)return;S=m.S;const was0=phase;phase=m.ph;if(was0!==phase&&phase==='win')winAt=performance.now();if(was0!==phase&&phase==='play')goAt=performance.now();if(was0!==phase)sheet(phase==='pause'?`<div class="card"><h2>${t('Paused','Mola')}</h2></div>`:'')}}};
-menu();requestAnimationFrame(frame);
+fit();menu();requestAnimationFrame(frame);

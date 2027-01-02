@@ -23,7 +23,7 @@ function ground(g,x,y,w,h,f,r){const key=f;let c=GROUNDS[key];if(!c){c=GROUNDS[k
   g.beginPath();g.roundRect(x,y,w,h,r);g.save();g.clip();g.drawImage(c,x,y,w,h);g.restore();g.beginPath();g.roundRect(x,y,w,h,r);g.strokeStyle=INKC;g.lineWidth=12;g.stroke()}
 const text=(g,s,x,y,size,f='#fff',al='center')=>{if(size<2)return;if(D3){D3.text(g,s,x,y,size,f,al);return}g.font='900 '+size+'px "Arial Rounded MT Bold","Baloo 2",ui-rounded,system-ui,sans-serif';g.textAlign=al;g.textBaseline='middle';g.lineJoin='round';if(size>=40){g.lineWidth=size*.3;g.strokeStyle=INKC;g.strokeText(s,x,y+size*.05);if(f!=='#fff'){g.lineWidth=size*.14;g.strokeStyle='#fff';g.strokeText(s,x,y)}}else{g.lineWidth=size/4.5;g.strokeStyle=INKC;g.strokeText(s,x,y)}g.fillStyle=f;g.fillText(s,x,y)};
 /** A player's little body: its colour, its number, eyes looking where it goes. */
-const blob=(g,i,x,y,r,a=null)=>{const q=r*1.38;figure(g,LOOKS[i],COL[i],x,y-q*.22,q,a,performance.now()/1000);if(D3)g.beginPath(),g.ellipse(x,y+q*.42,q*.9,q*.62,0,0,TAU),g.strokeStyle=COL[i],g.lineWidth=6,g.stroke();else text(g,''+NUM[i],x+q*.62,y+q*.6,Math.max(15,q*.46),COL[i])};
+const blob=(g,i,x,y,r,a=null)=>{const q=r*1.5;figure(g,LOOKS[i],COL[i],x,y-q*.22,q,a,performance.now()/1000);if(D3)g.beginPath(),g.ellipse(x,y+q*.42,q*.9,q*.62,0,0,TAU),g.strokeStyle=COL[i],g.lineWidth=6,g.stroke();else text(g,''+NUM[i],x+q*.62,y+q*.6,Math.max(15,q*.46),COL[i])};
 const seats=(n,r,a0=.75)=>Array.from({length:n},(_,i)=>{const a=a0*Math.PI+i/n*TAU;return[MID+Math.cos(a)*r,MID+Math.sin(a)*r,a]});
 const by=(n,f)=>Array.from({length:n},(_,i)=>i).sort((a,b)=>f(b)-f(a));
 /** Lanes for games where each has a strip of their own. */

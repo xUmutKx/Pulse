@@ -10,7 +10,7 @@ function near(r,x,y,k){let best=k,bd=1e9;for(let j=k-8;j<=k+14;j++){const q=road
 const turnTo=(a,to,most)=>a+cl(Math.atan2(Math.sin(to-a),Math.cos(to-a)),-most,most);
 const OVAL=[[500,120],[830,220],[880,500],[800,820],[500,880],[170,800],[120,500],[200,190]];
 /** A race on a road. o: pts,w, sp top speed, acc, turn, grip (how fast the car follows its nose), off (speed off the road; 0: a wall), laps, look(g,S), drive(S,p,i,c,dt) and decor. */
-function racer(o){return{t:o.t||75,cat:'race',id:o.id,ic:o.ic,n:o.n,d:o.d,
+function racer(o){return{one:'road',t:o.t||75,cat:'race',id:o.id,ic:o.ic,n:o.n,d:o.d,
   road(){return road(o.id,o.pts||OVAL,o.w||150)},
   init(S,n){const r=this.road(),a=roadDir(r,0);S.p=Array.from({length:n},(_,i)=>{const[x,y]=roadAt(r,-6-(i>>1)*7),s=(i&1?1:-1)*r.w*.22;return{x:x-Math.sin(a)*s,y:y+Math.cos(a)*s,a,m:a,v:0,k:-6-(i>>1)*7,end:0,e:1,spin:0,got:''}});S.x=o.make?o.make(r):[]},
   step(S,dt,I,n){S.t+=dt;const r=this.road();S.p.forEach((p,i)=>{if(p.end)return;const c=I[i],m=hyp(c.x,c.y);if(p.spin>0){p.spin-=dt;p.a+=dt*14;p.v*=1-dt*2}else if(m>.2)p.a=turnTo(p.a,Math.atan2(c.y,c.x),(o.turn||3.6)*dt*(o.drift&&c.down?1.6:1));
