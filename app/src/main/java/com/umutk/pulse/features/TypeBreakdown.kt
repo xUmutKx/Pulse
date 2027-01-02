@@ -183,6 +183,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                     slices = data.map { kindLabel(it.kind) to it.bytes },
                     modifier = Modifier.padding(vertical = 12.dp),
                     centerText = tbFormatBytes(totalBytes),
+                    shades = accentShades(data.size),
                 )
                 Text(
                     "$totalCount " + com.umutk.pulse.tr("files", "dosya"),
@@ -376,10 +377,11 @@ private fun tbFormatBytes(b: Long): String = when {
     else -> "$b B"
 }
 
-private fun kindColor(k: FileKind): Color = when (k) {
-    FileKind.IMAGES -> Color(0xFF2E9BFF); FileKind.VIDEO -> Color(0xFFE0457B); FileKind.AUDIO -> Color(0xFF9B59F6); FileKind.DOCUMENTS -> Color(0xFF2FBF71)
-    FileKind.ARCHIVES -> Color(0xFFF2A10B); FileKind.APPS -> Color(0xFF14B8A6); FileKind.OTHER -> Color(0xFF8A94A6)
-}
+// one colour for every kind: the accent of the look (the system's, where the look follows it)
+private fun kindColor(k: FileKind): Color = T.accent
+
+/** Shades of the accent, so the ring's slices stay apart without colours of their own. */
+private fun accentShades(n: Int): List<Color> = List(n) { i -> T.accent.copy(alpha = 1f - i * (.75f / maxOf(1, n - 1))) }
 
 @Composable
 private fun ShareBar(part: Float, color: Color, modifier: Modifier = Modifier) {
