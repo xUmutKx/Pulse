@@ -119,3 +119,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Konsol kapaklarında yatay çizgi; sesli yardımcıda mavi neon pencere kenarı ve her uygulamadan bildirimle konuşma (#359) (derlenmedi).
 - Dosya ⋮ menüsü: "Yeni sekmede aç" ayrı satır değil, üçüncü sırada ikon (derlenmedi).
 - Sesli yardımcı artık dönen 3D hologram kafa; Kali görünümünde arkasında Kali ejderhası (#359) (derlenmedi).
+- Tekirdağ canlı otobüs/dolmuş: Tekirdağ Kart API (2 saatlik belirteç + sunucu çerezi, yön bilgisi); cevap yoksa eski Tekulaş sayfası (derlenmedi).
