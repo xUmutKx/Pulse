@@ -31,7 +31,20 @@ const ITEMS={
   sledge:{w:3,h:3,cat:'gone',t:['Wrecking day','Yıkım günü'],d:['Clears three by three tiles.','Üçe üç kareyi temizler.']}};
 const MAPS={
   laundry:{t:['Laundry day','Çamaşır günü'],land:[[0,12,6,6],[11,13,3,5],[18,12,3,6],[27,11,7,7],[13,11,1,2]],start:[1.2,12],goal:[30,11],
-    /* nothing may be put here, so that everybody can set off and arrive */keep:[[0,7,6,5],[28,6,6,5]]}};
+    /* nothing may be put here, so that everybody can set off and arrive */keep:[[0,7,6,5],[28,6,6,5]]},
+ferry:{t:['Ferry pier','Vapur iskelesi'],land:[[0,13,6,5],[9,14,3,1],[15,13,4,1],[22,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
+market:{t:['Night market','Gece pazarı'],land:[[0,14,6,4],[8,12,3,6],[13,14,4,4],[19,12,3,6],[24,14,1,4],[27,14,7,4]],start:[1.2,14],goal:[30,14],keep:[[0,9,6,5],[28,9,6,5]]},
+stairs:{t:['Galata stairs','Galata merdivenleri'],land:[[0,15,6,3],[8,14,4,4],[13,12,4,6],[18,11,4,6],[23,9,3,9],[27,8,7,10]],start:[1.2,15],goal:[30,8],keep:[[0,10,6,5],[28,3,6,5]]},
+down:{t:['Downhill street','Yokuş aşağı'],land:[[0,7,6,11],[8,9,4,9],[14,11,4,7],[21,13,4,5],[27,14,7,4]],start:[1.2,7],goal:[30,14],keep:[[0,2,6,5],[28,9,6,5]]},
+chimneys:{t:['Chimney row','Bacalar'],land:[[0,12,6,6],[8,11,2,7],[12,13,2,5],[16,11,2,7],[20,13,2,5],[23,11,2,7],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
+bridge:{t:['Washing bridge','Çamaşır köprüsü'],land:[[0,11,6,7],[10,12,14,1],[27,11,7,7]],start:[1.2,11],goal:[30,11],keep:[[0,6,6,5],[28,6,6,5]]},
+well:{t:['The courtyard','Avlu'],land:[[0,11,6,7],[8,13,4,5],[14,13,5,5],[21,13,4,5],[27,11,7,7]],start:[1.2,11],goal:[30,11],keep:[[0,6,6,5],[28,6,6,5]]},
+site:{t:['Building site','İnşaat'],land:[[0,14,6,4],[8,13,5,1],[15,11,4,1],[21,13,3,1],[24,10,2,1],[27,9,7,9]],start:[1.2,14],goal:[30,9],keep:[[0,9,6,5],[28,4,6,5]]},
+cave:{t:['Cave hotel','Mağara oteli'],land:[[0,12,6,6],[8,13,18,5],[11,6,5,1],[19,6,5,1],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
+snow:{t:['Snowed village','Karlı köy'],land:[[0,13,6,5],[8,14,5,4],[15,12,4,6],[22,11,3,7],[27,10,7,8]],start:[1.2,13],goal:[30,10],keep:[[0,8,6,5],[28,5,6,5]]},
+train:{t:['Train roofs','Tren damları'],land:[[0,12,6,6],[7,12,5,2],[14,12,5,2],[21,12,5,2],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
+fair:{t:['Funfair','Lunapark'],land:[[0,13,6,5],[9,11,3,1],[13,14,3,1],[18,10,3,1],[23,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
+towers:{t:['Two towers','İki kule'],land:[[0,8,6,10],[8,10,4,8],[15,12,4,6],[21,10,4,8],[27,8,7,10]],start:[1.2,8],goal:[30,8],keep:[[0,3,6,5],[28,3,6,5]]}};
 
 const turned=(d,r)=>{const o=r&1;if(!d.cells){const w=o?d.h:d.w,h=o?d.w:d.h,l=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)l.push([x,y]);return{w,h,l}}let l=d.cells,w=d.w,h=d.h;for(let i=0;i<r;i++){l=l.map(([x,y])=>[h-1-y,x]);[w,h]=[h,w]}return{w,h,l}};
 const DIR=[[1,0],[0,1],[-1,0],[0,-1]];

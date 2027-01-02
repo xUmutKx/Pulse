@@ -12,7 +12,7 @@ Tools without a browser: @napi-rs/canvas with a stub page renders every scene an
 Box (players + 2 things, one each) -> put it down (50 s, turn, flip) -> run (45 s at most) -> socks. Tea 3 (none if everybody arrives), only one there +2, first +1, each one your thing catches +1, bead +2, last place pity +2. 10, 16 or 26 socks win.
 
 ## Stage 1 (done)
-One map (Laundry day), 26 things, 6 animals, 1 to 3 bots at three levels, touch, keyboard, mouse, portrait and landscape, EN + TR, 8 goals. Bots search the real physics for a way and never close the course; some traps they do not notice.
+14 maps (start, roofs between, tea; each checked by the path search with an empty course), 26 things, 6 animals, 1 to 3 bots at three levels, touch, keyboard, mouse, portrait and landscape, EN + TR, 8 goals. Bots search the real physics for a way and never close the course; some traps they do not notice.
 
 ## Stage 2, online (next)
 All hazards are a pure function of (course, tick), so only these travel: the offer, who took what, {k,x,y,r,f} of each thing, start tick, and each player's x, y, flags 10 times a second (shown 120 ms late), plus "out by thing n", "tiles n fell", "bead taken", "at the table". Each page decides its own player's fate, host counts socks and plays the bots.
@@ -25,4 +25,4 @@ Maps, each with its own rule and print colours: Night market (awnings that bounc
 Modes: cups of several maps, free play, draw your own course and share it as a text code, house rules (gravity, all slippers, lava wash water). Hats and coats won with socks. Replay of the funniest fall.
 
 ## Known gaps
-No online yet, one map, no gamepad, no replay. Balance measured with bots only.
+No online yet, no gamepad, no replay. The new 13 maps share one look and have no rule of their own. Balance measured with bots only.
