@@ -10,7 +10,7 @@ const fbm=(x,y)=>vn(x,y)*.53+vn(x*2.03+11,y*2.03+5)*.28+vn(x*4.1+3,y*4.1+17)*.14
 const lin=c=>[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255].map(v=>Math.pow(v,2.2));
 // -------- the save
 const KEY='pelte.save',OKEY='pelte.opt';let S=null;
-const OPT=(()=>{const d={vol:.8,mus:.5,sens:1,q:0,left:0,inv:0};try{return{...d,...JSON.parse(localStorage.getItem(OKEY)||'{}')}}catch(e){return d}})();
+const OPT=(()=>{const d={vol:.8,mus:.5,sens:1,q:0,left:0,inv:0,px:0};try{return{...d,...JSON.parse(localStorage.getItem(OKEY)||'{}')}}catch(e){return d}})();
 const saveOpt=()=>{try{localStorage.setItem(OKEY,JSON.stringify(OPT))}catch(e){}};
 const FRESH=()=>({v:1,coin:60,day:1,tod:.3,up:{sack:0,reach:0,boot:0},slots:[null,null,null,null],sel:0,plots:[{k:'pen'},null,null,null,null,null],cut:{},seen:{},cross:{},goal:0,n:{take:0,penned:0,fed:0,bead:0,sold:0,built:0,earn:0},objs:null,p:null,min:0,skins:[],wear:{},race:{best:0,runs:0}});
 function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v)return{...FRESH(),...o,up:{...FRESH().up,...o.up},n:{...FRESH().n,...o.n}}}catch(e){}return null}
