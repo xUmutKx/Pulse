@@ -35,7 +35,7 @@ function limb(g,x,y,x2,y2,w,c,lw){g.lineCap='round';g.beginPath();g.moveTo(x,y);
 const FUR={0:'#f0c39a',8:'#2b3040',9:'#ff8a3c',10:'#ffffff'};
 /** The character [look] in seat colour [c], about r wide each way round x,y; [a] is where it goes, [pose]: 'win' arms up and hopping, 'sad' drooping, 'sit' no legs. */
 function figure(g,look,c,x,y,r,a=null,t=0,pose=''){
-  if(typeof D3!=='undefined'&&D3){D3.man(g,look,c,x,y,r,a,pose);return}
+  if(D3){D3.man(g,look,c,x,y,r,a,pose);return}
   if(!look.cast){chunk(g,look,c,x,y,r,a,t,pose);return}
   NOINK++;const L=look,T=PV.tint[L.tint],k=L.kind,lw=Math.max(1.2,r*.085),m=gait(L,x,y,r);
   const move=Math.min(1,m.v/3),sw=Math.sin(m.ph)*move,bob=pose==='win'?Math.abs(Math.sin(t*7))*r*.35:Math.abs(Math.cos(m.ph))*move*r*.1+Math.sin(t*2.6+r)*r*.025,flip=a!==null&&Math.cos(a)<-.15?-1:1,turn=a===null?0:Math.abs(Math.cos(a))*.5+.1,back=a!==null&&Math.sin(a)<-.75;
