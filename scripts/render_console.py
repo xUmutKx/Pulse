@@ -43,6 +43,8 @@ def parts(p):
     wx = np.abs(np.abs(x) - xc) - 0.036
     r = 0.026
     shell = (np.sqrt(np.maximum(wx + r, 0) ** 2 + np.maximum(d2 + r, 0) ** 2) + np.minimum(np.maximum(wx, d2) + r, 0) - r) * 0.85
+    # the seam across each white cover, where its two plates meet
+    shell = np.maximum(shell, -np.maximum(np.abs(y - 0.70 - 0.05 * z) - 0.009, -0.014 - wx))
     # the light strips in the gap behind the front edge
     strip = rbox(np.abs(x) - (0.180 + 0.085 * u ** 2.2), y - 0.86, z - 0.215, 0.007, 0.53, 0.007, 0.006)
     # the round foot: a dark disc with a metal ring, and a short neck
