@@ -23,6 +23,9 @@ Gather (driftwood, reeds, flint, stones, berries, coconuts), fell palms, break r
 10. Long play: 20+ hours without padding, difficulty levels, a calm mode, aims.
 Better than the example: the night tide as a real threat, raids that announce themselves, guards that can be knocked out and must be carried home, so crabs don't win every fight alone.
 
+## Stage 2a (2027-01-02, done)
+Workbench (wood 6, stone 3): stone axe, stone hammer, flint spear in the Make list (twice the strength, 90 strokes instead of 40). Tools wear out by the castaway's strokes and break with a message; make them again. Kitchen fire (stone 4, wood 3): 2 berries + a coconut = stew; eating a stew gives +45 food, +2 hearts and a minute of quick feet; it lights the night a little. Two new aims (Hot meal, Stone age). Save gets bag.stew and wear (old saves fill in).
+
 ## Next stage, in this order
-a) workbench + kitchen fire + tool wear + food effects, b) second island with a raft, c) first cave with a key and a guardian, d) trader and bottle tasks, e) tier 2 tools and walls, doors, bed.
+b) second island with a raft, c) first cave with a key and a guardian, d) trader and bottle tasks, e) tier 2 tools and walls, doors, bed.
 Keep: portrait and landscape, touch, keyboard, mouse; no toDataURL/getImageData/toBlob; English first and Turkish.
