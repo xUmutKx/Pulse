@@ -36,7 +36,11 @@ case "$PULSE_LOOK" in
   win:*)
     PS1='PS $PWD> ' ;;
   *)
-    [ "$_uid" = 0 ] || _u=pulse
-    PS1="$_n$_cr$_n$_e[1;38;5;239m$_n$_u@phone$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[0m$_n$_s " ;;
+    # the user in green (root in red), the folder in blue, the sign in pink
+    if [ "$_uid" = 0 ]; then _c1=31; else _u=pulse; _c1=32; fi
+    PS1="$_n$_cr$_n$_e[1;${_c1}m$_n$_u@phone$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[1;38;5;205m$_n$_s$_n$_e[0m$_n " ;;
 esac
+# names in colour by their kind, and the found words of grep, where the phone's own tools know how
+ls --color=auto / >/dev/null 2>&1 && alias ls='ls --color=auto'
+echo a | grep --color=auto a >/dev/null 2>&1 && alias grep='grep --color=auto'
 unset _t _c1 _c2

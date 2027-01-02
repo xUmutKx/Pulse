@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -484,7 +485,14 @@ fun PointerSettingsPage() {
         Label(tr("Colour", "Renk"))
         Choice(DeskPointer.COLOURS.map { it to DeskPointer.colourName(it) }, DeskPointer.colour()) { LauncherPrefs.setLx(ctx, "cur.color", it) }
         Label(tr("Size", "Boyut"))
-        Choice(listOf("24" to tr("Normal", "Normal"), "32" to tr("Large", "Büyük"), "48" to tr("Extra large", "Çok büyük")), DeskPointer.size().toString()) { LauncherPrefs.setLx(ctx, "cur.size", it) }
+        Choice(listOf("24" to tr("Normal", "Normal"), "32" to tr("Large", "Büyük"), "48" to tr("Extra large", "Çok büyük"), "64" to "XXL", "96" to "XXXL"), DeskPointer.size().toString()) { LauncherPrefs.setLx(ctx, "cur.size", it) }
+        // any size from small up to half the screen's width, with the arrow as it will be shown under the slider
+        val widest = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 2).coerceAtLeast(96)
+        var drag by remember(DeskPointer.size()) { mutableStateOf(DeskPointer.size().toFloat()) }
+        androidx.compose.material3.Slider(drag.coerceIn(16f, widest.toFloat()), { drag = it }, Modifier.fillMaxWidth(), valueRange = 16f..widest.toFloat(),
+            onValueChangeFinished = { LauncherPrefs.setLx(ctx, "cur.size", drag.toInt().toString()) },
+            colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
+        Canvas(Modifier.fillMaxWidth().height((drag * 1.1f + 8f).coerceAtMost(widest * 1.1f).dp)) { with(DeskPointer) { drawCursor(theme(look), Offset(8f, 4f), drag * density, 1f) } }
         Toggle(tr("Pointer trails", "İşaretçi izleri"), "cur.trail", false)
         Toggle(tr("Ring on a click", "Tıklamada halka"), "cur.click", false)
         Toggle(tr("Busy ring while an app opens", "Uygulama açılırken meşgul halkası"), "cur.busy", true)
