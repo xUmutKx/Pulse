@@ -1,12 +1,15 @@
 /* One season on one field: soundings, drilling, pressure, trucks, tankers and two buyers. S is plain data, so it can be saved as it is. */
-const COST={land:{sound:150,rig:1200,pipe:2.6,bit:250,tank:120,q:3.1,gp:900},jack:{sound:250,rig:3800,pipe:5,bit:450,tank:260,q:5.2,gp:2200},tanker:3200},SEASON=300,GOAL=25000,LEGS=122;
+const COST={land:{sound:150,rig:1200,pipe:2.6,bit:250,tank:120,q:3.1,gp:900},jack:{sound:250,rig:3800,pipe:5,bit:450,tank:260,q:5.2,gp:2200},tanker:3200},LEGS=122;
+/* ten charters, one after another: the bank asks more each time, the season and the purse change with it */
+const CHARTERS=[[25000,300,6000],[30000,300,6000],[36000,300,6000],[42000,330,6000],[50000,330,5500],[58000,330,5500],[66000,360,5500],[75000,360,5000],[85000,360,5000],[96000,390,5000]];
+let SEASON=300,GOAL=25000;const charter=n=>{const c=CHARTERS[clamp(n|0,0,CHARTERS.length-1)];GOAL=c[0];SEASON=c[1];return c[2]};
 const KIND={land:['Derrick','Kule'],jack:['Jack-up rig','Ayaklı platform']};
 let S=null,R=null;const ON={say(){},fx(){},reveal(){}};
 /* the workshop: what the company has bought for good, level 0 to 3; set by the page before a season starts */
 let UPL={};const U=k=>UPL[k]||0,cap=r=>COST[r.kind].tank*(1+.5*U('tank'));
 const UPS=[['bit',['Hard bits','Sert uçlar'],['Bits wear 25% slower each level.','Uçlar her seviyede %25 yavaş aşınır.']],['pipe',['Cheap pipe','Ucuz boru'],['Pipe costs 18% less each level.','Boru her seviyede %18 ucuz.']],['ear',['Better ears','İnce kulak'],['Echoes reach wider; at level 2 one echo is enough.','Yankı daha geniş duyar; 2. seviyede tek yankı yeter.']],['tank',['Big tanks','Büyük depo'],['Tanks hold 50% more each level.','Depolar her seviyede %50 fazla alır.']],['truck',['Fast trucks','Hızlı kamyon'],['Trucks drive faster and carry more.','Kamyonlar hızlanır, daha çok taşır.']],['comp',['Compressors','Kompresör'],['Gas wells give 50% more each level.','Gaz kuyuları her seviyede %50 fazla verir.']],['mud',['Heavy mud','Ağır çamur'],['Gas kicks come on slower.','Gaz tepmesi daha yavaş gelir.']],['cash',['Credit line','Kredi hattı'],['Start each season with $2,000 more.','Her sezona 2.000 $ fazla başla.']],['pump',['Water flood','Su basma'],['Old wells give more oil before the water comes.','Eski kuyular su gelmeden daha çok petrol verir.']]],UPC=[1500,4000,9000];
-function newSeason(seed){R=makeRock(seed);S={v:1,seed,t:0,cash:6000+2000*U('cash'),gas:0,sold:0,bbl:0,rigs:[],ships:[{x:COAST+72,st:'idle',oil:0,n:1,dir:1}],snd:[],hit:R.traps.map(()=>0),seen:R.traps.map(()=>0),took:R.traps.map(()=>0),price:{h:30,o:44,g:20},buyer:'h',kick:null,gush:null,sel:-1,over:0,wave:0}}
-function loadSeason(s){R=makeRock(s.seed);S=s;if(!S.price.g)S.price.g=20;S.gas=S.gas||0;if(S.took.length!==R.traps.length)newSeason(s.seed)}
+function newSeason(seed,stage=0){const purse=charter(stage);R=makeRock(seed);S={v:1,stage,seed,t:0,cash:purse+2000*U('cash'),gas:0,sold:0,bbl:0,rigs:[],ships:[{x:COAST+72,st:'idle',oil:0,n:1,dir:1}],snd:[],hit:R.traps.map(()=>0),seen:R.traps.map(()=>0),took:R.traps.map(()=>0),price:{h:30,o:44,g:20},buyer:'h',kick:null,gush:null,sel:-1,over:0,wave:0}}
+function loadSeason(s){charter(s.stage||0);R=makeRock(s.seed);S=s;if(!S.price.g)S.price.g=20;S.gas=S.gas||0;if(S.took.length!==R.traps.length)newSeason(s.seed,s.stage||0)}
 const pay=n=>{if(S.cash<n){ON.say(t('Not enough money.','Yeterli para yok.'),1);return false}S.cash-=n;return true};
 const water=i=>{const q=R.traps[i],f=S.took[i]/q.vol;return q.wc-(q.wc-q.gc)*f*.95};
 const siteAt=x=>{const y=R.ter(x);return x<COAST-46?{kind:'land',y}:x<COAST+118?null:y>LEGS?{kind:'deep',y}:{kind:'jack',y}};
