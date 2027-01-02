@@ -41,6 +41,9 @@ const MAPS=[
   '..##..**....',
   '.......x..~~',
   '.B..c.....~~']}];
-const N=24,CELL=100,SIZE=N*CELL;
+const CELL=100;let N=24,SIZE=N*CELL;
+/** The last-one mode plays on four of the fields laid together, mirrored, so that a match lasts and the others are out of sight. */
+const bigGrid=m=>{const q=gridOf(m),half=q.map(r=>[...r,...[...r].reverse()]);return[...half,...[...half].reverse().map(r=>[...r])]};
+const field=(m,mode)=>{const g=mode==='royale'?bigGrid(m):gridOf(m);N=g.length;SIZE=N*CELL;return g};
 /** The whole field from its quarter, as rows of single letters. */
 const gridOf=m=>{const half=m.q.map(r=>[...r,...[...r].reverse()]);return[...half,...[...half].reverse().map(r=>[...r])].map(r=>[...r])};
