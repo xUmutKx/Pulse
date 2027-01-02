@@ -17,6 +17,11 @@ const MOUNTS=[
  {k:'white',n:['White Crown','Ak Doruk'],d:['Snow, ice and green fire in the sky. The last mountain.','Kar, buz ve gökte yeşil ateş. Son dağ.'],need:88,
   sky:[0x17284e,0x7fa4c4],sun:0xdbe6ff,shade:0x5c76a8,fog:0x8fabc8,far:170,dir:[-.4,.6,-.45],ground:[0xe3ecf4,0xf6fafd,0x6f7c92,0x93aac4,0xb7c9da],slope:.315,rough:7,terr:.6,step:7,trees:[['pineS',.46],['deadS',.06],['ice',.07]],rocks:.24,small:['snowlump'],liquid:'ice',wet:1,beast:'hare',air:'snow',aurora:1,mix:{ramp:3,log:1,rocks:2,drop:4,rolls:2}}];
 /* top m/s, push, grip, land: how hard a landing it takes, hit: how hard a knock, turn, hop, drag: how much soft ground slows it */
+/* who rides: each changes the bike a little; `glide` is how gently one can float with the hop held */
+const RIDERS=[{k:'deniz',n:['Deniz','Deniz'],d:['Good at everything','Her işte iyi'],push:1,top:1,hop:1,land:1,air:1,glide:3.6,shirt:0},
+  {k:'ada',n:['Ada','Ada'],d:['Jumps high','Yükseğe sıçrar'],push:.97,top:1,hop:1.35,land:1.05,air:1,glide:3.2,shirt:1},
+  {k:'kaya',n:['Kaya','Kaya'],d:['Fast and hard to shake off','Hızlı ve sağlam'],push:1.12,top:1.08,hop:.9,land:1.2,air:.85,glide:5,shirt:2},
+  {k:'yel',n:['Yel','Yel'],d:['Floats far on the wind','Rüzgârda uzağa süzülür'],push:.95,top:.98,hop:1.1,land:.95,air:1.4,glide:1.8,shirt:3}];
 const BIKES=[
  {k:'goat',n:['Goat','Keçi'],need:0,d:['A plain steel bike that forgives most things.','Çoğu şeyi affeden sade, çelik bir bisiklet.'],top:13.5,push:4.6,grip:1,land:9.6,hit:4,turn:1,hop:3.6,drag:1,c:[0xd8482f,0xf2e3c2],tyre:.05,sus:.3},
  {k:'hound',n:['Greyhound','Tazı'],need:14,d:['Light and quick. Hates hard landings.','Hafif ve hızlı. Sert inişi sevmez.'],top:16.5,push:6,grip:.94,land:7.9,hit:3.2,turn:1.06,hop:4,drag:1.15,c:[0x1f6f8f,0xf6c445],tyre:.038,sus:.15},
