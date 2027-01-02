@@ -361,7 +361,7 @@ private fun PermissionsCard() {
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
-        tr("Corner Clash is new: 18 contests, up to 8 players.", "Yeni oyun Corner Clash: 18 yarışma, 8 kişiye kadar."),
+        tr("Corner Clash is new: 22 contests, up to 8 players.", "Yeni oyun Corner Clash: 22 oyun, 8 kişiye kadar."),
         tr("Tuz Biber: up to 8 cooks, new kitchens and dishes.", "Tuz Biber: 8 aşçıya kadar, yeni mutfaklar ve yemekler."),
         tr("New chapters in five story games.", "Beş hikâye oyununa yeni bölümler."),
         tr("Games Room: downstairs works and is furnished.", "Oyun Odası: alt kat çalışıyor ve döşendi."),

@@ -1,5 +1,5 @@
 'use strict';
-/* Eighteen little contests on a square field 1000 by 1000. Each is one object: init(S,n) lays it out, step(S,dt,I,n) moves it on by what every control does (I[i] = {x,y,down,press}),
+/* Twenty-two little contests on a square field 1000 by 1000. Each is one object: init(S,n) lays it out, step(S,dt,I,n) moves it on by what every control does (I[i] = {x,y,down,press}),
    draw(g,S,n) paints it, bot(S,i,n) says what a player without hands does, and rank(S,n) gives the places: the best first. S holds nothing but numbers, words and lists of them,
    so the host of a room can send it to the other phones as it is. */
 const TAU=Math.PI*2,W=1000,MID=500;
@@ -22,6 +22,9 @@ function bump(l,r,push=1){for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j+
 const alive=l=>l.filter(p=>!p.out).length;
 /** Last one standing: places by when each went out. */
 const lastRank=(S,n)=>by(n,i=>S.p[i].out||1e9);
+
+/** A playing card of our own: [rank 1..13, suit 0..3]; its back without one. [h] is its height. */
+function card(g,x,y,h,c){const w=h*.7,l=x-w/2,u=y-h/2;box(g,l+6,u+8,w,h,'#0005',w*.1);if(!c){box(g,l,u,w,h,'#3a4a8a',w*.1);box(g,l+w*.08,u+w*.08,w*.84,h-w*.16,'#5a6ab0',w*.07);return}box(g,l,u,w,h,'#f6f2e8',w*.1);const red=c[1]&1,f=red?'#c8232c':'#1a1c24',r=({1:'A',11:'J',12:'Q',13:'K'})[c[0]]||''+c[0],s='♠♥♣♦'[c[1]];g.textAlign='center';g.textBaseline='middle';g.fillStyle=f;g.font='900 '+w*.36+'px system-ui,sans-serif';g.fillText(r,x,y-h*.2);g.font=w*.5+'px system-ui,sans-serif';g.fillText(s,x,y+h*.14)}
 
 const GAMES=[
 {id:'sumo',ic:'◎',n:['Push Off','İt At'],d:['Shove the others off the disc. A tap lunges.','Diğerlerini diskten aşağı it. Dokunuş atılır.'],t:45,
@@ -152,6 +155,36 @@ const GAMES=[
  step(S,dt,I){S.t+=dt;S.b.forEach((b,i)=>{b.w-=dt;b.ph+=dt*(1+i*.02);b.q+=dt;if(I[i].press&&b.left&&b.w<=0){const[x,y]=this.sight(b),s=Math.max(0,10-(hyp(x-MID,y-MID)/36|0));b.pts+=s;b.hit.push([x|0,y|0]);b.left--;b.w=.9}});if(S.b.every(b=>!b.left)||S.t>this.t)S.done=1},
  bot(S,i){const b=S.b[i],[x,y]=this.sight(b);return{down:b.w<=0&&hyp(x-MID,y-MID)<60+i*22&&Math.random()<.2}},
  draw(g,S,n){['#eee','#333','#3a7ad8','#d8342c','#ffcf4d'].forEach((c,k)=>disc(g,MID,MID,360-k*72,c));S.b.forEach((b,i)=>{for(const[x,y]of b.hit){disc(g,x,y,9,COL[i]);ring(g,x,y,9,'#fff',3)}if(b.left){const[x,y]=this.sight(b);ring(g,x,y,28,COL[i],7);disc(g,x,y,5,COL[i])}text(g,(i+1)+': '+b.pts,MID+(i%4-(Math.min(4,n)-1)/2)*200,i<4?60:940,36,COL[i])})},
- rank(S,n){return by(n,i=>S.b[i].pts)}}
+ rank(S,n){return by(n,i=>S.b[i].pts)}},
+{id:'cat',ic:'≋',n:['Sleeping Cat','Uyuyan Kedi'],d:['In turn, tap to take a fish. One of them wakes the cat.','Sırayla dokun, balık al. Biri kediyi uyandırır.'],t:90,
+ init(S,n){S.out=Array(n).fill(0);S.who=0;this.fill(S,n)},
+ fill(S,n){S.left=Math.max(3,2+S.out.filter(v=>!v).length);S.bad=R(0,S.left)|0;S.wait=0;S.age=0;S.woke=0},
+ step(S,dt,I,n){S.t+=dt;if(S.wait>0){S.wait-=dt;if(S.wait<=0){if(S.woke){if(S.out.filter(v=>!v).length<(n>1?2:1)){S.done=1;return}this.turn(S,n);this.fill(S,n)}}return}S.age+=dt;if(I[S.who].press&&S.age>.35||S.age>4){if(S.bad===0){S.woke=1;S.out[S.who]=S.t;S.wait=1.6}else{S.bad--;S.left--;S.wait=.25;this.turn(S,n)}}},
+ turn(S,n){for(let k=1;k<=n;k++){const i=(S.who+k)%n;if(!S.out[i]){S.who=i;break}}S.age=0},
+ bot(S,i){return{down:S.who===i&&S.age>.6+(i%3)*.25}},
+ draw(g,S,n){box(g,20,20,960,960,'#3a2c4a',40);const x=MID,y=430;disc(g,x,y+40,190,'#0004');disc(g,x,y+20,180,'#e0913a');disc(g,x,y-60,110,'#eda24a');for(const s of[-1,1]){g.beginPath();g.moveTo(x+s*40,y-150);g.lineTo(x+s*105,y-200);g.lineTo(x+s*100,y-100);g.closePath();g.fillStyle='#eda24a';g.fill();if(S.woke){disc(g,x+s*45,y-70,24,'#fff');disc(g,x+s*45,y-70,9,'#111')}else{g.beginPath();g.arc(x+s*45,y-75,22,.15*Math.PI,.85*Math.PI);g.strokeStyle='#3a1c0a';g.lineWidth=7;g.stroke()}}disc(g,x,y-35,11,'#c8502a');text(g,S.woke?t('HISS!','TIS!'):'z z',x+190,y-170,S.woke?80:46,S.woke?'#ff6a5a':'#cfd6ff');for(let k=0;k<S.left;k++){const fx=MID+(k-(S.left-1)/2)*76;box(g,fx-28,660,48,26,'#7fd0ff',13);g.beginPath();g.moveTo(fx+16,673);g.lineTo(fx+36,658);g.lineTo(fx+36,688);g.closePath();g.fillStyle='#7fd0ff';g.fill()}S.out.forEach((o,i)=>{const px=MID+(i-(n-1)/2)*(860/Math.max(4,n));g.globalAlpha=o?.25:1;blob(g,i,px,820,i===S.who&&!S.woke?54:38);g.globalAlpha=1;if(i===S.who&&!S.woke&&!o)text(g,'▲',px,905,40,'#ffcf4d')})},rank(S,n){return by(n,i=>S.out[i]||1e9)}},
+
+{id:'high',ic:'♠',n:['High Card','Büyük Kart'],d:['Tap once to change your card, unseen. The highest wins.','Kartını bir kez değiştirmek için dokun. En büyük kazanır.'],t:60,
+ init(S,n){S.pts=Array(n).fill(0);S.k=0;this.deal(S,n)},
+ deal(S,n){S.c=Array.from({length:n},()=>[1+(R(0,13)|0),R(0,4)|0]);S.swap=Array(n).fill(0);S.age=0;S.show=0},
+ step(S,dt,I,n){S.t+=dt;if(S.show>0){S.show-=dt;if(S.show<=0){if(++S.k>=5){S.done=1;return}this.deal(S,n)}return}S.age+=dt;S.swap.forEach((v,i)=>{if(!v&&I[i].press&&S.age>.5){S.swap[i]=1;S.c[i]=[1+(R(0,13)|0),R(0,4)|0]}});if(S.age>3.2){const v=c=>c[0]===1?14:c[0],top=Math.max(...S.c.map(v));S.c.forEach((c,i)=>{if(v(c)===top)S.pts[i]++});S.show=1.8}},
+ bot(S,i){const r=S.c[i][0];return{down:!S.swap[i]&&S.age>.8+i*.1&&r!==1&&r<8}},
+ draw(g,S,n){box(g,20,20,960,960,'#17563a',40);const cols=n>4?4:n,rows=Math.ceil(n/cols);S.c.forEach((c,i)=>{const cw=920/cols,ch=760/rows,x=40+cw*(i%cols)+cw/2,y=120+ch*(i/cols|0)+ch/2,h=Math.min(ch-80,cw*1.35);card(g,x,y,h,c);blob(g,i,x-h*.3,y-h/2-6,28);text(g,''+S.pts[i],x+h*.3,y-h/2-6,40,'#ffcf4d');if(S.swap[i])text(g,'⟲',x,y+h/2+30,40,'#fff')});text(g,S.show>0?'':''+Math.max(1,Math.ceil(3.2-S.age)),MID,65,60,'#fff')},
+ rank(S,n){return by(n,i=>S.pts[i])}},
+
+{id:'updown',ic:'↕',n:['Higher or Lower','Alt mı Üst mü'],d:['Will the next card be higher? Tap for yes, wait for no.','Sıradaki kart büyük mü? Evetse dokun, değilse bekle.'],t:60,
+ init(S,n){S.pts=Array(n).fill(0);S.k=0;S.c=[2+(R(0,11)|0),R(0,4)|0];this.ask(S,n)},
+ ask(S,n){S.yes=Array(n).fill(0);S.age=0;S.show=0;S.next=null},
+ step(S,dt,I,n){S.t+=dt;if(S.show>0){S.show-=dt;if(S.show<=0){S.c=S.next;if(++S.k>=8){S.done=1;return}this.ask(S,n)}return}S.age+=dt;S.yes.forEach((v,i)=>{if(I[i].press)S.yes[i]=1});if(S.age>3){let r;do r=1+(R(0,13)|0);while(r===S.c[0]);S.next=[r,R(0,4)|0];const up=r>S.c[0];S.yes.forEach((v,i)=>{if(!!v===up)S.pts[i]++});S.show=1.5}},
+ bot(S,i){return{down:!S.yes[i]&&S.age>.6+i*.12&&(S.c[0]<7||S.c[0]===7&&i%2===0)}},
+ draw(g,S,n){box(g,20,20,960,960,'#1d2c5a',40);card(g,MID-170,370,380,S.c);card(g,MID+170,370,380,S.next);if(!S.next)text(g,''+Math.max(1,Math.ceil(3-S.age)),MID+170,370,90,'#fff');S.pts.forEach((p,i)=>{const cols=Math.min(4,n),x=MID+((i%cols)-(cols-1)/2)*220,y=720+(i/cols|0)*160;blob(g,i,x-40,y,46);text(g,S.yes[i]?'▲':'▼',x+35,y,46,S.yes[i]?'#37e05a':'#ff8a5a');text(g,''+p,x,y+80,40,'#ffcf4d')})},
+ rank(S,n){return by(n,i=>S.pts[i])}},
+
+{id:'snap',ic:'♦',n:['Snap','Kart Kapmaca'],d:['Tap when two cards of the same number come in a row.','Aynı sayı üst üste gelince dokun.'],t:60,
+ init(S,n){S.pts=Array(n).fill(0);S.k=0;S.a=null;S.b=[1+(R(0,13)|0),R(0,4)|0];S.age=0;S.taken=0;S.said=Array(n).fill(0);S.pairs=0},
+ step(S,dt,I,n){S.t+=dt;S.age+=dt;const pair=S.a&&S.a[0]===S.b[0];S.said.forEach((v,i)=>{S.said[i]=Math.max(0,v-dt);if(!I[i].press||v>0)return;if(pair&&!S.taken){S.pts[i]+=2;S.taken=i+1}else if(!pair){S.pts[i]--;S.said[i]=1}});if(S.age>(pair?1.5:.95)){if(pair&&++S.pairs>=6||++S.k>=40){S.done=1;return}S.a=S.b;S.b=Math.random()<.28?[S.a[0],(S.a[1]+1+(R(0,3)|0))%4]:[1+(S.a[0]+(R(0,12)|0))%13,R(0,4)|0];S.age=0;S.taken=0}},
+ bot(S,i){return{down:!!S.a&&S.a[0]===S.b[0]&&!S.taken&&S.age>.45+i*.08+(S.k%4)*.07}},
+ draw(g,S,n){box(g,20,20,960,960,'#5a1d2a',40);if(S.a)card(g,MID-150,380,360,S.a);card(g,MID+(S.a?150:0),380,360,S.b);if(S.taken){blob(g,S.taken-1,MID,120,62);text(g,'+2',MID+120,120,60,'#37e05a')}S.pts.forEach((p,i)=>{const cols=Math.min(4,n),x=MID+((i%cols)-(cols-1)/2)*220,y=720+(i/cols|0)*160;blob(g,i,x,y,48);if(S.said[i]>0)text(g,'✗',x+55,y-40,50,'#ff4a3a');text(g,''+p,x,y+82,42,'#ffcf4d')})},
+ rank(S,n){return by(n,i=>S.pts[i])}}
 ];
 if(typeof module!=='undefined')module.exports={GAMES};
