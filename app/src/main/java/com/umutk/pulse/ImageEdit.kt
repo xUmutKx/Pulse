@@ -518,7 +518,15 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                     drawLine(thin, Offset(l, t + (bt - t) * i / 3f), Offset(r, t + (bt - t) * i / 3f), 1.dp.toPx())
                 }
                 drawRect(Color.White, Offset(l, t), Size(r - l, bt - t), style = Stroke(2.dp.toPx()))
-                listOf(Offset(l, t), Offset(r, t), Offset(l, bt), Offset(r, bt)).forEach { drawCircle(Color.White, 9.dp.toPx(), it); drawCircle(acc, 5.dp.toPx(), it) }
+                // square corners (an L in each) and a short bar in the middle of every side, as a lens draws its frame
+                val arm = min(22.dp.toPx(), min(r - l, bt - t) / 3f); val thick = 5.dp.toPx(); val o = thick / 2f - 1.dp.toPx()
+                fun bar(x0: Float, y0: Float, x1: Float, y1: Float) = drawRect(Color.White, Offset(x0, y0), Size(x1 - x0, y1 - y0))
+                for ((cx, sx) in listOf(l - o to 1f, r + o to -1f)) for ((cy, sy) in listOf(t - o to 1f, bt + o to -1f)) {
+                    bar(min(cx - sx * thick / 2f, cx + sx * arm), cy - thick / 2f, max(cx - sx * thick / 2f, cx + sx * arm), cy + thick / 2f)
+                    bar(cx - thick / 2f, min(cy, cy + sy * arm), cx + thick / 2f, max(cy, cy + sy * arm))
+                }
+                if (r - l > arm * 3.4f) for (y in listOf(t - o, bt + o)) bar((l + r) / 2f - arm / 2f, y - thick / 2f, (l + r) / 2f + arm / 2f, y + thick / 2f)
+                if (bt - t > arm * 3.4f) for (x in listOf(l - o, r + o)) bar(x - thick / 2f, (t + bt) / 2f - arm / 2f, x + thick / 2f, (t + bt) / 2f + arm / 2f)
             }
         }
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = acc, strokeWidth = 3.dp)

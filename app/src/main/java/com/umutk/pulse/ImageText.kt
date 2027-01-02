@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,15 +163,26 @@ internal fun imgRetype(src: Bitmap, line: ImgLine, typed: String): Bitmap? = run
 /** The text tool's bar: the tapped line in a field, with done and cancel; before a tap only the reading's state. */
 @Composable
 internal fun ImgTextBar(lines: List<ImgLine>?, typed: String?, onType: (String) -> Unit, onDone: () -> Unit, onCancel: () -> Unit) {
+    val ctx = LocalContext.current
+    // the read text is the phone's to keep too: the tapped line, or all of it before a tap
+    fun copy(text: String) {
+        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("text", text))
+        if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         when {
             lines == null -> CircularProgressIndicator(Modifier.size(24.dp), color = Look.accent, strokeWidth = 2.dp)
             lines.isEmpty() -> Text(tr("No text found", "Metin bulunamadı"), color = T.sub, fontSize = 13.sp)
-            typed == null -> PIcon("textTool", T.sub, 28.dp)
+            typed == null -> {
+                PIcon("textTool", T.sub, 28.dp)
+                Spacer(Modifier.width(20.dp))
+                ImgIcBtn({ copy(lines.sortedWith(compareBy({ it.box.top }, { it.box.left })).joinToString("\n") { it.text }) }) { PIcon("copy", T.text, 22.dp) }
+            }
             else -> {
                 ImgIcBtn(onCancel) { PIcon("close", T.text, 22.dp) }
                 BasicTextField(typed, onType, Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(T.bg).padding(horizontal = 12.dp, vertical = 10.dp),
                     singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent))
+                ImgIcBtn({ copy(typed) }) { PIcon("copy", T.text, 22.dp) }
                 ImgIcBtn(onDone) { PIcon("check", T.text, 24.dp) }
             }
         }
