@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -322,7 +323,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
         })
         if (ship) Box(Modifier.offset { frame; IntOffset((shipAt[0] - 110 * u).toInt(), (shipAt[1] - 60 * u).toInt()) }.size(with(dens) { (220 * u).toDp() }, with(dens) { (120 * u).toDp() }).pointerInput(Unit) {
-            androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoom, _ ->
+            detectTransformGestures { _, pan, zoom, _ ->
                 if (!LauncherPrefs.lxOn("sky.shiplock", false)) {
                     held[0] = (held[0] + pan.x / w).coerceIn(-.5f, .5f); held[1] = (held[1] + pan.y / h).coerceIn(-.15f, .7f); held[2] = (held[2] * zoom).coerceIn(.4f, 3f); moved++
                 }
