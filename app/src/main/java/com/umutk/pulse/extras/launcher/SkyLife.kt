@@ -64,6 +64,8 @@ internal object SkyLife {
             val head = from + Offset(-w * .28f * k, h * .14f * k)
             drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = (1f - k) * dim)), head + Offset(40 * u, -20 * u), head), head + Offset(40 * u, -20 * u), head, 2.2f * u, StrokeCap.Round)
         }
+        val theme = SpaceKit.theme().id
+        if (theme == "moon" || theme == "mars") ground(theme == "mars", dim)
         moon(Offset(w * .86f, h * .09f), 16 * u, moonPhase(System.currentTimeMillis()), dim * (.35f + .65f * n))
         // the spacewalker, on a tether, going slowly round the station
         val a = t * .09f
@@ -87,6 +89,20 @@ internal object SkyLife {
             val at = Offset(w * .5f + (port.x - w * .5f) * near, h * .85f + (port.y - h * .85f) * near)
             if (near < .97f) drawCircle(Brush.radialGradient(listOf(Color(0xCCFFB347), Color.Transparent), at + Offset(0f, 16 * u), 12 * u), 12 * u, at + Offset(0f, 16 * u))
             drawPath(Path().apply { moveTo(at.x, at.y - 12 * u); lineTo(at.x + 7 * u, at.y + 8 * u); lineTo(at.x - 7 * u, at.y + 8 * u); close() }, Color(0xFFE8ECF2).copy(alpha = dim))
+        }
+    }
+
+    /** The curve of the ground under the sky, with its craters: grey for the Moon, rust for Mars. */
+    private fun DrawScope.ground(mars: Boolean, a: Float) {
+        val w = size.width; val h = size.height
+        val top = if (mars) Color(0xFFB4562E) else Color(0xFF9AA0A8); val low = if (mars) Color(0xFF3A160B) else Color(0xFF24272C)
+        val edge = h * .86f
+        drawOval(Brush.verticalGradient(listOf(top.copy(alpha = a), low.copy(alpha = a)), edge, h), Offset(-w * .4f, edge), Size(w * 1.8f, h * .7f))
+        for (i in 0 until 9) {
+            val x = ((i * 43 + 7) % 53) / 53f * w; val y = edge + h * .035f + ((i * 31) % 17) / 17f * h * .09f
+            val r = w * (.012f + (i % 4) * .008f)
+            drawOval(low.copy(alpha = a * .55f), Offset(x - r, y - r * .35f), Size(r * 2, r * .7f))
+            drawOval(Color.White.copy(alpha = a * .18f), Offset(x - r, y - r * .35f), Size(r * 2, r * .7f), style = Stroke(1.5f))
         }
     }
 

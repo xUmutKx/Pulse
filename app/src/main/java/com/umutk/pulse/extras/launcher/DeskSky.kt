@@ -161,7 +161,7 @@ internal fun DeskSkyLayer(look: String) {
     val lite = LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
-        if (DeskSky.sat()) SatLayer(look, accent, w, h)
+        if (DeskSky.sat() && !FocusMode.on(look)) SatLayer(look, accent, w, h)
         if (DeskSky.drone()) SkyDrone(accent, w, h, lite)
     }
 }

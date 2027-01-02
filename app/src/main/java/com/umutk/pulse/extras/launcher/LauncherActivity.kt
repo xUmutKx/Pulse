@@ -12,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -926,7 +928,17 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         // the ring lies at the foot, under the windows: they pass in front of it, and one that fills the desktop has it to itself
         if (RingBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
         if (FloatBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) { FloatTaskbar(state, look.id) }
-        if (Holo.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { HoloAssistant(state, look.id) }
+        if (Holo.on(look.id) && !deskCovered(look.id) && !FocusMode.on(look.id)) Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            HoloAssistant(state, look.id, Modifier.align(Alignment.Center))
+            HoloMonitor(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 40.dp))
+            HoloKeys(look.id, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        }
+        // focus: the key that starts it (with the voice helper or the living sky), and its still page
+        if (FocusMode.on(look.id)) FocusLayer(state, look.id)
+        else if ((Holo.on(look.id) || SkyLife.on() && look.id in LINUX_LOOKS) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopEnd) {
+            val fctx = androidx.compose.ui.platform.LocalContext.current
+            Box(Modifier.padding(top = 40.dp, end = 10.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x99101A28)).clickable { FocusMode.set(fctx, true) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("target", Color.White, 20.dp) }
+        }
         val pcUp = VirtualPc.cover() != null
         if (pcUp && linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
         // the Linux looks open windows too (with their own decorations); a top bar (GNOME) keeps the windows under it
