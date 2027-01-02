@@ -69,19 +69,19 @@ const TOUCH={coffee:240,ayran:180,mirror:200,balloon:220,brolly:300,lokum:400,ic
 const MAPS={
   laundry:{t:['Laundry day','Çamaşır günü'],land:[[0,12,6,6],[11,13,3,5],[18,12,3,6],[27,11,7,7],[13,11,1,2]],start:[1.2,12],goal:[30,11],
     /* nothing may be put here, so that everybody can set off and arrive */keep:[[0,7,6,5],[28,6,6,5]]},
-ferry:{t:['Ferry pier','Vapur iskelesi'],land:[[0,13,6,5],[9,14,3,1],[15,13,4,1],[22,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
-market:{t:['Night market','Gece pazarı'],land:[[0,14,6,4],[8,12,3,6],[13,14,4,4],[19,12,3,6],[24,14,1,4],[27,14,7,4]],start:[1.2,14],goal:[30,14],keep:[[0,9,6,5],[28,9,6,5]]},
+ferry:{rule:'rock',t:['Ferry pier','Vapur iskelesi'],land:[[0,13,6,5],[9,14,3,1],[15,13,4,1],[22,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
+market:{rule:'bounce',t:['Night market','Gece pazarı'],land:[[0,14,6,4],[8,12,3,6],[13,14,4,4],[19,12,3,6],[24,14,1,4],[27,14,7,4]],start:[1.2,14],goal:[30,14],keep:[[0,9,6,5],[28,9,6,5]]},
 stairs:{t:['Galata stairs','Galata merdivenleri'],land:[[0,15,6,3],[8,14,4,4],[13,12,4,6],[18,11,4,6],[23,9,3,9],[27,8,7,10]],start:[1.2,15],goal:[30,8],keep:[[0,10,6,5],[28,3,6,5]]},
-down:{t:['Downhill street','Yokuş aşağı'],land:[[0,7,6,11],[8,9,4,9],[14,11,4,7],[21,13,4,5],[27,14,7,4]],start:[1.2,7],goal:[30,14],keep:[[0,2,6,5],[28,9,6,5]]},
+down:{rule:'fast',t:['Downhill street','Yokuş aşağı'],land:[[0,7,6,11],[8,9,4,9],[14,11,4,7],[21,13,4,5],[27,14,7,4]],start:[1.2,7],goal:[30,14],keep:[[0,2,6,5],[28,9,6,5]]},
 chimneys:{t:['Chimney row','Bacalar'],land:[[0,12,6,6],[8,11,2,7],[12,13,2,5],[16,11,2,7],[20,13,2,5],[23,11,2,7],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
-bridge:{t:['Washing bridge','Çamaşır köprüsü'],land:[[0,11,6,7],[10,12,14,1],[27,11,7,7]],start:[1.2,11],goal:[30,11],keep:[[0,6,6,5],[28,6,6,5]]},
+bridge:{rule:'wind2',t:['Washing bridge','Çamaşır köprüsü'],land:[[0,11,6,7],[10,12,14,1],[27,11,7,7]],start:[1.2,11],goal:[30,11],keep:[[0,6,6,5],[28,6,6,5]]},
 well:{t:['The courtyard','Avlu'],land:[[0,11,6,7],[8,13,4,5],[14,13,5,5],[21,13,4,5],[27,11,7,7]],start:[1.2,11],goal:[30,11],keep:[[0,6,6,5],[28,6,6,5]]},
 site:{t:['Building site','İnşaat'],land:[[0,14,6,4],[8,13,5,1],[15,11,4,1],[21,13,3,1],[24,10,2,1],[27,9,7,9]],start:[1.2,14],goal:[30,9],keep:[[0,9,6,5],[28,4,6,5]]},
-cave:{t:['Cave hotel','Mağara oteli'],land:[[0,12,6,6],[8,13,18,5],[11,6,5,1],[19,6,5,1],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
-snow:{t:['Snowed village','Karlı köy'],land:[[0,13,6,5],[8,14,5,4],[15,12,4,6],[22,11,3,7],[27,10,7,8]],start:[1.2,13],goal:[30,10],keep:[[0,8,6,5],[28,5,6,5]]},
-train:{t:['Train roofs','Tren damları'],land:[[0,12,6,6],[7,12,5,2],[14,12,5,2],[21,12,5,2],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
-fair:{t:['Funfair','Lunapark'],land:[[0,13,6,5],[9,11,3,1],[13,14,3,1],[18,10,3,1],[23,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
-towers:{t:['Two towers','İki kule'],land:[[0,8,6,10],[8,10,4,8],[15,12,4,6],[21,10,4,8],[27,8,7,10]],start:[1.2,8],goal:[30,8],keep:[[0,3,6,5],[28,3,6,5]]}};
+cave:{rule:'wind',t:['Cave hotel','Mağara oteli'],land:[[0,12,6,6],[8,13,18,5],[11,6,5,1],[19,6,5,1],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
+snow:{rule:'ice',t:['Snowed village','Karlı köy'],land:[[0,13,6,5],[8,14,5,4],[15,12,4,6],[22,11,3,7],[27,10,7,8]],start:[1.2,13],goal:[30,10],keep:[[0,8,6,5],[28,5,6,5]]},
+train:{rule:'belt',t:['Train roofs','Tren damları'],land:[[0,12,6,6],[7,12,5,2],[14,12,5,2],[21,12,5,2],[27,12,7,6]],start:[1.2,12],goal:[30,12],keep:[[0,7,6,5],[28,7,6,5]]},
+fair:{rule:'light',t:['Funfair','Lunapark'],land:[[0,13,6,5],[9,11,3,1],[13,14,3,1],[18,10,3,1],[23,14,3,1],[27,13,7,5]],start:[1.2,13],goal:[30,13],keep:[[0,8,6,5],[28,8,6,5]]},
+towers:{rule:'spring',t:['Two towers','İki kule'],land:[[0,8,6,10],[8,10,4,8],[15,12,4,6],[21,10,4,8],[27,8,7,10]],start:[1.2,8],goal:[30,8],keep:[[0,3,6,5],[28,3,6,5]]}};
 
 const turned=(d,r)=>{const o=r&1;if(!d.cells){const w=o?d.h:d.w,h=o?d.w:d.h,l=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)l.push([x,y]);return{w,h,l}}let l=d.cells,w=d.w,h=d.h;for(let i=0;i<r;i++){l=l.map(([x,y])=>[h-1-y,x]);[w,h]=[h,w]}return{w,h,l}};
 const DIR=[[1,0],[0,1],[-1,0],[0,-1]];
@@ -147,23 +147,23 @@ const body=(x,y)=>({x,y:y-PH,vx:0,vy:0,g:1,m:-1,w:0,wt:0,b:0,c:0,j:0,up:0,lk:0,s
 const twin=p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,g:p.g,m:p.m,w:p.w,wt:p.wt,b:p.b,c:p.c,j:p.j,up:p.up,lk:p.lk,sf:p.sf,on:p.on,ot:p.ot,th:p.th,tt:p.tt,cd:p.cd,co:p.co,s:p.s,f:p.f,kb:p.kb,kk:p.kk,t:p.t,fx:p.fx,ft:p.ft,aj:p.aj,tc:p.tc,hn:p.hn,rx:p.rx,ry:p.ry});
 function solid(W,cx,cy,p,t){if(cx<0||cx>=GW)return 1;if(cy<0||cy>=GH)return 0;const c=W.cell[cy*GW+cx];if(c>1&&W.by[c-2].k==='tiles'&&(p.th===c-1||W.gone[c-2]>t))return 0;if(c>1){const k=W.by[c-2].k;if(k==='ice'&&t>420||k==='shutter'&&t<300)return 0}return c}
 const SURF={mud:5,soap:1,tar:2,belt:3};
-function step(p,d,j,t,W){if(p.s)return;const on=W.on;p.t=t;
+function step(p,d,j,t,W){if(p.s)return;const on=W.on,RL=W.map.rule;p.t=t;
   if(p.m>=0){const m=W.mov[p.m],a=movAt(m,t-1),b=movAt(m,t);if(b[1]>900){p.m=-1;p.g=0}else{slide(p,b[0]-a[0],t,W);p.y=b[1]-PH}}
   if(p.ft>0&&--p.ft===0){if(p.fx==='hourglass'){p.x=p.rx;p.y=p.ry;p.vx=p.vy=0;p.m=-1}p.fx='';p.aj=0}const e_=p.fx;if(e_==='icecream'){d=0;j=0}else if(e_==='mirror')d=-d;else if(e_==='pepper'&&!d)d=p.f;else if(e_==='hiccup')j=t%42<9?1:0;
-  const sf=p.sf,mx=(sf===2?3:8.2)*(e_==='coffee'?1.55:e_==='ayran'?.5:e_==='skates'?1.35:sf===5?.7:1),ac=p.lk>0?6:p.g?(sf===1?8:72):46,de=p.lk>0||e_==='skates'?0:p.g?(sf===1?2.5:80):20;if(p.lk>0)p.lk--;
+  const sf=p.sf,mx=(sf===2?3:8.2)*(RL==='fast'&&d>0?1.18:1)*(e_==='coffee'?1.55:e_==='ayran'?.5:e_==='skates'?1.35:sf===5?.7:1),ac=p.lk>0?6:p.g?(sf===1?8:72):46,de=p.lk>0||e_==='skates'?0:p.g?(sf===1?2.5:80):20;if(p.lk>0)p.lk--;
   if(d){p.f=d;const over=p.vx*d>mx;if(!over)p.vx=d>0?Math.min(mx,p.vx+ac*DT):Math.max(-mx,p.vx-ac*DT);else p.vx-=d*10*DT}else p.vx=p.vx>0?Math.max(0,p.vx-de*DT):Math.min(0,p.vx+de*DT);
   if(p.tt>0&&--p.tt===0)p.th=0;if(p.cd>0)p.cd--;
   const cx=p.x+PW/2,cy=p.y+PH/2;
   let net_=0;for(const q of W.fld)if(cx>q.x0&&cx<q.x1&&cy>q.y0&&cy<q.y1){if(q.k==='net')net_=1;else if(q.k==='hammock'){if(p.vy>.8)p.vy=.8;p.vx*=.86;p.c=6}else if(q.k==='bubble'){p.vy=Math.max(-6,p.vy-1.8*GR*DT);p.g=0;p.m=-1}else if(q.k==='smoke'){if(t%180<80){p.vy=Math.max(-10,p.vy-(GR+34)*DT);p.g=0;p.m=-1}}else if(q.k==='ball'){const[x,y]=ballAt(q.o,q.ph,t);if(p.lk<=0&&circ(x,y,.4,p)){p.vx=(cx<x?-1:1)*12;p.vy=-11;p.lk=14;p.g=0;p.m=-1;on&&on('gate',p)}}else if(q.k==='gust'){if(t%200<110)p.vx+=q.f*52*DT}else if(q.k==='beat'){if(t%90===0){const x=cx-q.cx,y=cy-q.cy,l=Math.hypot(x,y)||1;if(l<3){p.vx=x/l*13;p.vy=y/l*10-5;p.lk=10;p.g=0;p.m=-1}}}else if(q.k==='fan'){const e=q.a?Math.abs(cx-q.o.x-.5):Math.abs(cy-q.o.y-.5),k=1-e/8;if(q.b){p.vy+=q.b*(GR+46*k)*DT;if(q.b<0&&p.vy<-10)p.vy=-10;if(q.b<0)p.g=0}else p.vx+=q.a*(70*k)*DT}else{const x=q.cx-cx,y=q.cy-cy,l=Math.hypot(x,y)||1;if(l<4.5){const k=(4+34*(1-l/4.5))*DT/l;p.vx+=x*k;p.vy+=y*k}}}
   if(j&&!p.j)p.b=7;else if(p.b>0)p.b--;if(sf===5)p.c=0;else if(p.g)p.c=6;else if(p.c>0)p.c--;if(e_==='sack')p.wt=0;if(p.wt>0)p.wt--;
   if(p.b>0&&!p.c&&!p.wt&&p.aj){p.vy=-JV*.9;p.b=p.aj=0;p.up=1;on&&on('jump',p)}
-  if(p.b>0){if(p.c>0){p.vy=-JV*(sf===2||e_==='ayran'?.72:e_==='boots'?1.3:1);p.b=p.c=0;p.g=0;p.up=1;if(p.m>=0){const m=W.mov[p.m],a=movAt(m,t-1),b=movAt(m,t);p.vx+=(b[0]-a[0])*30}p.m=-1;on&&on('jump',p)}else if(p.wt>0){p.vy=-14.2;p.vx=-p.w*8.8;p.b=p.wt=0;p.lk=9;p.up=1;on&&on('jump',p)}}
-  p.j=j?1:0;p.vy+=GR*DT*(p.up&&!j&&p.vy<0?2.1:1)*(e_==='balloon'?.55:e_==='sack'?1.5:1);if(e_==='brolly'&&p.vy>2.6)p.vy=2.6;if(net_){if(j)p.vy=-5;else if(p.vy>1.5)p.vy=1.5}if(p.hn>0){p.hn--;if(d===p.w&&p.vy>0)p.vy=0}if(p.vy>=0)p.up=0;if(p.wt>3&&d===p.w&&p.vy>3.4)p.vy=3.4;if(p.vy>19)p.vy=19;
-  let mx2=p.vx*DT;if(p.g&&sf>=3)mx2+=(sf===3?5:-5)*DT;slide(p,mx2,t,W,1);
+  if(p.b>0){if(p.c>0){p.vy=-JV*(sf===2||e_==='ayran'?.72:e_==='boots'?1.3:1)*(RL==='spring'?1.12:1);p.b=p.c=0;p.g=0;p.up=1;if(p.m>=0){const m=W.mov[p.m],a=movAt(m,t-1),b=movAt(m,t);p.vx+=(b[0]-a[0])*30}p.m=-1;on&&on('jump',p)}else if(p.wt>0){p.vy=-14.2;p.vx=-p.w*8.8;p.b=p.wt=0;p.lk=9;p.up=1;on&&on('jump',p)}}
+  p.j=j?1:0;if(RL==='wind'&&t%240<100)p.vx-=30*DT;else if(RL==='wind2'&&t%240<100)p.vx+=(((t/240)|0)%2?-30:30)*DT;p.vy+=GR*DT*(RL==='light'?.82:1)*(p.up&&!j&&p.vy<0?2.1:1)*(e_==='balloon'?.55:e_==='sack'?1.5:1);if(e_==='brolly'&&p.vy>2.6)p.vy=2.6;if(net_){if(j)p.vy=-5;else if(p.vy>1.5)p.vy=1.5}if(p.hn>0){p.hn--;if(d===p.w&&p.vy>0)p.vy=0}if(p.vy>=0)p.up=0;if(p.wt>3&&d===p.w&&p.vy>3.4)p.vy=3.4;if(p.vy>19)p.vy=19;
+  let mx2=p.vx*DT;if(p.g&&sf>=3)mx2+=(sf===3?5:-5)*DT;if(p.g&&p.on===0&&p.m<0){if(RL==='rock')mx2+=Math.sin(t*.025)*2.2*DT;else if(RL==='belt'&&p.x>6&&p.x<26)mx2-=2.6*DT}slide(p,mx2,t,W,1);
   // up and down
   const was=p.y+PH;p.y+=p.vy*DT;const wasOn=p.on;p.g=0;p.sf=0;let land=0;const x0=Math.floor(p.x+.03),x1=Math.floor(p.x+PW-.03);
   if(p.vy>=0){const r=Math.floor(p.y+PH);if(r>Math.floor(was-.001))for(let x=x0;x<=x1;x++){const c=solid(W,x,r,p,t);if(c&&(!land||x===Math.floor(p.x+PW/2)))land=c}
-    if(land){p.y=r-PH;const o=land>1?W.by[land-2]:null;if(o&&o.k==='bed'&&!(o.r||0)){p.vy=-22.5;p.up=0;p.on=0;on&&on('bed',p,o)}else{if(p.vy>9)on&&on('land',p);p.vy=0;p.g=1;p.m=-1;p.on=land-1;if(o){p.sf=SURF[o.k]||0;if(p.sf===3&&o.f)p.sf=4}}}
+    if(land){p.y=r-PH;const o=land>1?W.by[land-2]:null;if(o&&o.k==='bed'&&!(o.r||0)){p.vy=-22.5;p.up=0;p.on=0;on&&on('bed',p,o)}else if(!o&&RL==='bounce'&&p.vy>8.5){p.vy=-11;p.up=0;p.on=0;on&&on('jump',p)}else{if(p.vy>9)on&&on('land',p);p.vy=0;p.g=1;p.m=-1;p.on=land-1;if(o){p.sf=SURF[o.k]||0;if(p.sf===3&&o.f)p.sf=4}else if(RL==='ice')p.sf=1}}
     else{let hit=-1;for(let i=0;i<W.mov.length;i++){const m=W.mov[i];if(Math.abs(m.x-p.x)>9)continue;const a=movAt(m,t),b=movAt(m,t-1);if(a[1]<900&&b[1]<900&&p.x+PW>a[0]+.05&&p.x<a[0]+m.w-.05&&p.y+PH>=a[1]-(p.m===i?.1:0)&&was<=b[1]+.14){hit=i;p.y=a[1]-PH;break}}if(hit>=0){if(p.vy>9)on&&on('land',p);p.vy=0;p.g=1;p.on=0}p.m=hit}}
   else{p.m=-1;const r=Math.floor(p.y);for(let x=x0;x<=x1;x++){const c=solid(W,x,r,p,t);if(c){p.y=r+1;const o=c>1?W.by[c-2]:null;p.vy=o&&o.k==='bed'&&o.r===2?14:0;break}}}
   if(!p.g)p.on=0;if(p.on&&p.on===wasOn)p.ot++;else p.ot=0;
