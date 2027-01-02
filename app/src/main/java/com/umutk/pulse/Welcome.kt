@@ -361,6 +361,7 @@ private fun PermissionsCard() {
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
+        tr("New: Last Isle. Parachute in, flags and team fights, 2D or 3D.", "Yeni: Son Ada. Paraşütle in, bayrak ve takım savaşı, 2D ve 3D."),
         tr("New: 3 4 5 Player Games. 153 contests in 2D and 3D, 8 on one phone, 10 online.", "Yeni: 3 4 5 Kişilik Oyunlar. 2D ve 3D 153 oyun, tek telefonda 8, online 10 kişi."),
         tr("Tuz Biber: up to 8 cooks, new kitchens and dishes.", "Tuz Biber: 8 aşçıya kadar, yeni mutfaklar ve yemekler."),
         tr("New chapters in five story games.", "Beş hikâye oyununa yeni bölümler."),

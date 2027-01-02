@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../_lang.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#123a63">
+<title>Last Isle</title>
+<meta name="description" content="Last Isle: parachute in, fill your bag and be the last one standing; flags and team fights on mirrored battlefields, on foot or in tanks, flat or 3D.">
+<style>
+:root{--T:env(safe-area-inset-top,0px)}*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#123a63;color:#fff;font-family:ui-rounded,system-ui,sans-serif;touch-action:none}
+canvas#solid,canvas#flat{position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;border:4px solid #17131f;background:#2a4a7a;border-radius:16px;font-weight:900;cursor:pointer}
+button[aria-pressed=true]{background:#2fbf57}button:disabled{opacity:.35}
+#sheet{position:fixed;inset:0;display:flex;overflow-y:auto;padding:calc(12px + var(--T)) 12px 12px;background:#0b1428aa;touch-action:pan-y}
+.card{margin:auto;width:min(560px,100%);background:#1c335c;border:5px solid #17131f;border-radius:26px;padding:16px;text-align:center;box-shadow:0 8px 0 #17131f}
+h1{font-size:32px;margin-bottom:10px;-webkit-text-stroke:6px #17131f;paint-order:stroke fill}
+.modes,.maps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.modes button{padding:8px 4px}.modes i{display:block;font-style:normal;font-size:28px}.modes b{display:block}.modes small{display:block;font-size:11px;opacity:.85;font-weight:600;line-height:1.25}
+.maps button{padding:6px}.maps canvas{width:100%;height:auto;border-radius:10px;image-rendering:pixelated;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.pill{padding:9px 18px}.go{padding:12px 48px;font-size:22px;background:#ffb81f;color:#17131f}
+p{margin-top:8px;opacity:.9}.big{font-size:44px;font-weight:900}
+#hud button{position:fixed;z-index:2}
+#bPause{right:12px;top:calc(10px + var(--T));width:48px;height:48px;border-radius:50%;background:#22c3dd}
+#bag{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:2}
+#hud #bag button{position:static;width:52px;height:56px;background:#17131fbb;display:grid;place-items:center;padding:2px}
+#hud #bag button[aria-pressed=true]{background:#2fbf57}#bag i{font-style:normal;font-size:24px;line-height:1}#bag small{font-size:12px}#hud #bag .med i{color:#5fe07a}
+</style>
+</head>
+<body>
+<canvas id="solid"></canvas>
+<canvas id="flat"></canvas>
+<div id="hud" hidden><button id="bPause">II</button><div id="bag"></div></div>
+<div id="sheet"></div>
+<script src="maps.js"></script><script src="game.js"></script><script src="view.js"></script><script src="main.js"></script>
+</body>
+</html>
