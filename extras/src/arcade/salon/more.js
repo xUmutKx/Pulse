@@ -25,7 +25,7 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
       else{m.push().move(X-.11,y+.012,z+w/2).ry(-PI/2);gadget(m,k,0,0,0);m.pop()}
       z+=w+gap}
     // on the lowest of the three shelves over the desk, where the bundles of books were: seven more, backs to the room
-    for(const[x0,count]of[[-1.112+.37,3],[-.36+.65,2],[.392+.38,2]])for(let i=0;i<count;i++){const hk=[1,.95,.98][i%3];put1({w:th,h:BY*hk,hk,x:CON.x-.02,y:CON.y+.812+BY*hk/2,z:CON.z+x0+i*(th+.003),rx:PI/2,cap:CAPS[(i+count)%3]})}
+    for(const[x0,count]of[[-1.112+.36,3],[-.36+.6,2],[.392+.37,2]])for(let i=0;i<count;i++){put1({w:.13,h:BY*.92,hk:.92,x:CON.x-.04,y:CON.y+.812+BY*.46,z:CON.z+x0+.03+i*.062,rx:PI/2,ry:-.52/* turned: the back and a piece of the cover */,cap:CAPS[(i+count)%3]})}
     n(wood,X-.085,y,0,.3,.022,WIDE+.08);n(e,X-.237,y,0,.008,.028,WIDE+.08,WOOD);n(0x28b4e8,X-.2,y-.018,0,.004,.004,WIDE-.1,GLOW);
     for(const s of[-1,1])n(wood,X-.07,y+RI/2,s*(WIDE/2+.06),.3,RI+.03,.04);
     if(mesh)G3.meshes=G3.meshes.filter(q=>q!==mesh);mesh=m.done();Rack.H=Y0+RI}
