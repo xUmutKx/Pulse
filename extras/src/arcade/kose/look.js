@@ -16,7 +16,7 @@ const PARTS=[
   {k:'pet',n:['Friend','Yoldaş'],v:['∅','🐈','🐕','🤖','🦕','🐉','👻','🐝']}];
 const PV=Object.fromEntries(PARTS.map(p=>[p.k,p.v]));
 const noLook=()=>Object.fromEntries(PARTS.map(p=>[p.k,0]));
-let LOOKS=Array.from({length:8},(_,i)=>({...noLook(),kind:[8,16,4,12,14,15,13,9][i],tint:[5,1,0,3,4,5,6,7][i],mouth:1}));
+let LOOKS=Array.from({length:10},(_,i)=>({...noLook(),kind:[8,16,4,12,14,15,13,9,1,6][i],tint:[5,1,0,3,4,5,6,7,2,3][i],mouth:1}));
 const cleanLook=l=>Object.fromEntries(PARTS.map(p=>[p.k,l&&Number.isInteger(l[p.k])&&l[p.k]>=0&&l[p.k]<p.v.length?l[p.k]:0]));
 const SHADES={};
 /** The shade of a colour, [f] of the way to black (negative: to white). */

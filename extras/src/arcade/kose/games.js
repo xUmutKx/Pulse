@@ -3,9 +3,9 @@
    draw(g,S,n) paints it, bot(S,i,n) says what a player without hands does, and rank(S,n) gives the places: the best first. S holds nothing but numbers, words and lists of them,
    so the host of a room can send it to the other phones as it is. */
 const TAU=Math.PI*2,W=1000,MID=500;
-const SEAT=['#2f7dff','#ff4a3a','#39c34a','#ffc21a','#9b55e8','#19c4c0','#ff8a1f','#ff62b0'];
+const SEAT=['#2f7dff','#ff4a3a','#39c34a','#ffc21a','#9b55e8','#19c4c0','#ff8a1f','#ff62b0','#a8d82a','#a9754a'];
 /** Who sits where now: a duel of a knockout puts two of the eight in the first two places. */
-const COL=[...SEAT],NUM=[1,2,3,4,5,6,7,8];
+const COL=[...SEAT],NUM=[1,2,3,4,5,6,7,8,9,10];
 const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 /* The field is pulled to the shape of the screen: [x],[y] say how much. Whatever stands on it keeps its own shape ([on] is off while such a thing is drawn), and the ground goes on to the edges of the screen ([all], in the field's own numbers). */
 const FX={on:false,x:1,y:1,all:null,did:false};

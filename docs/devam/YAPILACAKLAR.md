@@ -121,3 +121,5 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Sesli yardımcı artık dönen 3D hologram kafa; Kali görünümünde arkasında Kali ejderhası (#359) (derlenmedi).
 - Tekirdağ canlı otobüs/dolmuş: Tekirdağ Kart API (2 saatlik belirteç + sunucu çerezi, yön bilgisi); cevap yoksa eski Tekulaş sayfası (derlenmedi).
 - Harita konumu eski yerde kalıyordu: konum düğmesi her basışta telefondan o anki konumu ister; 30 sn tazelenmeyen konum yerini yeni gelene bırakır (derlenmedi, telefonda denenmedi).
+
+- 3 4 5 Player Games (kose): 152 oyun, tek tus, 2D tam ekran arena, buyuk tuslar, 10 kisilik online, yeni logo ve kapak (derlenmedi)

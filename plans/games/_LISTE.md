@@ -39,7 +39,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 10 kış günü, 12 yer, 11 kişi; kimlik, sonra adres, hesap ve yatak hedefleri; pikselli, karanlık sokak | 11-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
 | `kirinti` | Crumbs / Kırıntı | Forager | kirinti-plan.md | 5 ada, 15 kaynak, 17 eşya, 4 yapı, 11 tarif, 18 hedef | yaratıklar ve gece, 4 köşe ada ve zindan, otomasyon |
 | `hane` | Hane: Under One Roof / Hane: Bir Çatı Altında | The Sims | hane-plan.md | 1 ev ve bahçe, Defne, 6 ihtiyaç, 23 iş | kişi yaratma ve aile, ilişkiler, sonra ev kurma |
-| `kose` | Corner Clash / Köşe Kapışması | kendi oyunumuz | - | 18 mini oyun, 1-8 kişi (tek telefon ya da oda), botlar | yeni mini oyunlar, turnuva kupası, gerçek telefonda deneme |
+| `kose` | 3 4 5 Player Games / 3 4 5 Kişilik Oyunlar | kendi oyunumuz | - | 152 mini oyun, 2D ve 3D, tek telefonda 8, online 10 kişi, kupa, eleme, takım, botlar | gerçek telefonda deneme |
 | `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 3 mekân (vapur, gece treni, kar kampı), 1-4 aşçı (tek telefonda ya da oda koduyla), bot yardımcı, 3 yemek, 3 dakika | yeni limanlar, yeni yemekler, açılıp kapanan engeller |
 | `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
 
