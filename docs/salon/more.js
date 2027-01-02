@@ -19,13 +19,13 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
     const put1=(q)=>{const it=list[at++];if(!it)return;const gi=GAMES.length,o=Lib.OWN[it.id],d=it.d||'',no=cases.length,cap=CAPS[Math.max(0,Math.min(2,(q.z+WIDE/2)/WIDE*3|0))];GAMES.push([it.id,it.t?it.t[0]:o?o[0]:it.n,it.t?it.t[1]:o?o[1]:it.n,it.t?it.e[0]:o?o[4]:d,it.t?it.e[1]:o?o[5]:d,'1',it.c]);
       const b={k:0,hot:0,kind:'case',it,l:[gi],g:GAMES[gi],gi,c:it.c,cap,no,h:th,th,hk:1,spine:true,x:X-.09,ry:0,rz:0,t:'f',dir:-1,side:1,i:box.length,...q};box.push(b);cases.push(b)};
     for(const[kind,k]of plan){const w=wide[kind](k);
-      if(kind==='s')for(let i=0;i<k;i++){const hk=[1,.95,.98,.93][(i*7+at)%4],lean=k>4&&i===k-1?.26:0/* its foot stands out, its top rests on the run */;put1({w:th,h:BY*hk,hk,y:y+BY*hk/2*Math.cos(lean)+.012+th/2*Math.sin(lean),z:z+i*(th+.0015)+th/2+(lean?BY*hk/2*Math.sin(lean):0),rx:PI/2-lean})}
+      if(kind==='s')for(let i=0;i<k;i++){const hk=.86/* one height for all */,lean=k>4&&i===k-1?.26:0/* its foot stands out, its top rests on the run */;put1({w:th,h:BY*hk,hk,y:y+BY*hk/2*Math.cos(lean)+.012+th/2*Math.sin(lean),z:z+i*(th+.0015)+th/2+(lean?BY*hk/2*Math.sin(lean):0),rx:PI/2-lean})}
       else if(kind==='f')put1({spine:false,w:BX,h:BY,th:.022,x:X-.07,y:y+BY/2+.012,z:z+w/2,ry:-PI/2,rx:PI/2});
       else if(kind==='p')for(let i=0;i<k;i++)put1({w:BY,h:th,y:y+.012+th/2+i*(th+.001),z:z+w/2+[0,.006,-.005,.003][i%4],rx:0});
       else{m.push().move(X-.11,y+.012,z+w/2).ry(-PI/2);gadget(m,k,0,0,0);m.pop()}
       z+=w+gap}
     // on the lowest of the three shelves over the desk, where the bundles of books were: seven more, backs to the room
-    for(const[x0,count]of[[-1.112+.36,3],[-.36+.6,2],[.392+.37,2]])for(let i=0;i<count;i++){{const hk=[.86,.82,.84][i%3],lean=i===count-1?.26:0,h=BY*hk;put1({w:th,h,hk,dk:.74/* not deeper than the shelf */,x:CON.x-.02,y:CON.y+.812+h/2*Math.cos(lean)+th/2*Math.sin(lean),z:CON.z+x0+i*(th+.004)+(lean?h/2*Math.sin(lean)+.004:0),rx:PI/2-lean,cap:CAPS[(i+count)%3]})}}
+    for(const[x0,count]of[[-1.112+.36,3],[-.36+.6,2],[.392+.37,2]])for(let i=0;i<count;i++){{const hk=.86,lean=i===count-1?.26:0,h=BY*hk;put1({w:th,h,hk,dk:.74/* not deeper than the shelf */,x:CON.x-.02,y:CON.y+.812+h/2*Math.cos(lean)+th/2*Math.sin(lean),z:CON.z+x0+i*(th+.004)+(lean?h/2*Math.sin(lean)+.004:0),rx:PI/2-lean,cap:CAPS[(i+count)%3]})}}
     n(wood,X-.085,y,0,.3,.022,WIDE+.08);n(e,X-.237,y,0,.008,.028,WIDE+.08,WOOD);n(0x28b4e8,X-.2,y-.018,0,.004,.004,WIDE-.1,GLOW);
     for(const s of[-1,1])n(wood,X-.07,y+RI/2,s*(WIDE/2+.06),.3,RI+.03,.04);
     if(mesh)G3.meshes=G3.meshes.filter(q=>q!==mesh);mesh=m.done();Rack.H=Y0+RI}
