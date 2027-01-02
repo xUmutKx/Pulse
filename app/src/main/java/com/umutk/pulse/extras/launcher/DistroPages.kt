@@ -411,6 +411,7 @@ internal fun Mix3D(k: LxKit, open: (String, String) -> Unit) {
         }
         LxGo(k, "laptop", tr("Glass computer", "Cam bilgisayar")) { LauncherPrefs.setLx(ctx, "pc.glass", true); open("win:pc", "Windows 11 PC") }
         Head(tr("Taskbar", "Görev çubuğu"))
+        Flag("mic", tr("Voice helper", "Sesli yardımcı"), "holo.on", false)
         Flag("ring", tr("Ring taskbar", "Halka görev çubuğu"), "ring.on", false)
         if (RingBar.on(look)) {
             Pick("ring.style", "glass", listOf("glass" to tr("Glass", "Cam"), "black" to tr("Black", "Siyah"), "silver" to tr("Silver", "Gümüş"), "neon" to "Neon"))
