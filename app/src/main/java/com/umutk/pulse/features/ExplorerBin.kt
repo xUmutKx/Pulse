@@ -42,8 +42,7 @@ import java.nio.ByteOrder
 /** What a program or library file holds, read without running it: header facts, the libraries it needs, the names it gives and asks for, the text inside, the hex. */
 internal class BinData(
     val kind: String, val facts: List<Pair<String, String>>, val needed: List<String>,
-    val exports: List<String>, val imports: List<String>, val strings: List<String>, val hex: List<String>,
-)
+    val exports: List<String>, val imports: List<String>, val strings: List<String>, val hex: List<String>, val classes: List<String>)
 
 private fun machineName(m: Int) = when (m) {
     3 -> "x86 (32-bit)"; 40 -> "ARM (32-bit, armeabi-v7a)"; 62 -> "x86-64"; 183 -> "AArch64 (arm64-v8a)"; 243 -> "RISC-V"; 8 -> "MIPS"; 20 -> "PowerPC"; 21 -> "PowerPC 64"; 94 -> "Xtensa"
@@ -120,7 +119,7 @@ private fun parseElf(b: ByteArray): BinData? {
     }
     if (soname.isNotEmpty()) facts += "SONAME" to soname
     if (rpath.isNotEmpty()) facts += "RUNPATH" to rpath
-    return BinData("elf", facts, needed, exports, imports, emptyList(), emptyList())
+    return BinData("elf", facts, needed, exports, imports, emptyList(), emptyList(), emptyList())
 }
 
 private fun binData(f: File): BinData {
@@ -156,7 +155,15 @@ private fun binData(f: File): BinData {
         val a = (i until end).joinToString("") { val c = bytes[it].toInt() and 0xff; if (c in 0x20..0x7e) c.toChar().toString() else "." }
         hex += "%08x  %-47s  %s".format(i, h, a); i = end
     }
-    return BinData(kind, facts, base?.needed.orEmpty(), base?.exports.orEmpty(), base?.imports.orEmpty(), strings, hex)
+    // what is inside by name: classes and their members (DEX, .NET), or the exports of a Windows DLL
+    val code = if (full && (kind == "dex" || (bytes.size > 2 && bytes[0] == 'M'.code.toByte() && bytes[1] == 'Z'.code.toByte()))) runCatching { CodeDump.read(f) }.getOrNull() else null
+    val classes = ArrayList<String>()
+    code?.types?.forEach { t ->
+        classes += (if (t.space.isEmpty()) t.name else t.space + "." + t.name) + (if (t.base.isEmpty() || t.base == "Object") "" else " : " + t.base)
+        t.members.forEach { classes += "    $it" }
+    }
+    if (code != null && kind == "bin") { kind = "dll"; facts += "DLL" to code.what }
+    return BinData(kind, facts, base?.needed.orEmpty(), base?.exports ?: code?.exports.orEmpty(), base?.imports.orEmpty(), strings, hex, classes)
 }
 
 private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
@@ -182,6 +189,7 @@ internal fun ExBinViewer(f: File, onClose: () -> Unit) {
                 if (d.needed.isNotEmpty()) add("needed" to tr("Needs", "Gerekir") + " ${d.needed.size}")
                 if (d.exports.isNotEmpty()) add("exports" to tr("Exports", "Verir") + " ${d.exports.size}")
                 if (d.imports.isNotEmpty()) add("imports" to tr("Imports", "İster") + " ${d.imports.size}")
+                if (d.classes.isNotEmpty()) add("classes" to tr("Classes", "Sınıflar") + " ${d.classes.count { !it.startsWith(' ') }}")
                 add("strings" to tr("Text", "Metin") + " ${d.strings.size}")
                 add("hex" to "Hex")
             }
@@ -206,7 +214,7 @@ internal fun ExBinViewer(f: File, onClose: () -> Unit) {
                         }
                     }
                     else -> {
-                        val lines = when (key) { "needed" -> d.needed; "exports" -> d.exports; "imports" -> d.imports; "strings" -> d.strings; else -> d.hex }
+                        val lines = when (key) { "needed" -> d.needed; "exports" -> d.exports; "imports" -> d.imports; "classes" -> d.classes; "strings" -> d.strings; else -> d.hex }
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             items(lines) { l -> Text(l, color = T.text, fontSize = 12.sp, fontFamily = mono, maxLines = if (key == "hex") 1 else 3) }
                         }
