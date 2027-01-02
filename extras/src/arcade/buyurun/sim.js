@@ -80,7 +80,12 @@ function nextWant(p){if(!p.ill)return p.then&&p.then[0]||'shop';if(p.urg&&roomsO
 function leave(p,how){p.st='bye';p.how=how;if(p.room){p.room.q=p.room.q.filter(o=>o!==p);if(p.room.cur===p)p.room.cur=null;if(p.room.sl)p.room.sl=p.room.sl.map(o=>o===p?null:o);p.room=null}if(p.seat){p.seat.who=null;p.seat=null}go(p,ci(X0+pick([2,7,22,27]),H-1))}
 function lookFor(p){p.want=nextWant(p);const l=roomsOf(p.want);p.none=!l.length;if(!l.length)return;const ql=r=>(r.q.length+(r.cur?1:0)+(r.sl?r.sl.filter(Boolean).length:0))/(r.sl?r.sl.length:1)+(r.broke?20:0)+((r.f||0)!==(p.f||0)?.4:0),r=l.reduce((a,b)=>ql(b)<ql(a)?b:a);p.room=r;if(p.urg)r.q.unshift(p);else r.q.push(p);p.st='wait';if(p.urg&&r.k==='er'&&!r.sl.every(Boolean)){go(p,r.out);return}sit(p)}
 function sit(p){const free=S.rooms.filter(r=>ROOMS[r.k].seat&&!r.who&&!own[r.in]&&field(spot(r,0,0))[at_(p)]>=0&&(!p.room||(r.f||0)===(p.room.f||0)));if(free.length){const o=p.room?p.room.out:HALL;free.sort((a,b)=>field(o)[nb(a)]-field(o)[nb(b)]);const b=free[0];b.who=p;p.seat=b;go(p,spot(b,0,0));return}
-  const o=p.room?p.room.out:HALL,f=field(o),c=[];for(let i=0;i<NC;i++)if(!own[i]&&!sol[i]&&!lifts[i]&&f[i]>0&&f[i]<6&&!S.rooms.some(r=>r.out===i))c.push(i);if(c.length)go(p,pick(c))}
+  if(inLine(p))return;const o=p.room?p.room.out:HALL,f=field(o),c=[];for(let i=0;i<NC;i++)if(!own[i]&&!sol[i]&&!lifts[i]&&f[i]>0&&f[i]<6&&!S.rooms.some(r=>r.out===i))c.push(i);if(c.length)go(p,pick(c))}
+/* The line before a door: cells one behind another, turning only where something is in the way. */
+const LN=new Map();
+function lineOf(r){const key=r.id+'.'+gen+'.'+r.out;let l=LN.get(key);if(l)return l;l=[];const ok=c=>c>=0&&c<NC&&!own[c]&&!sol[c]&&!lifts[c]&&!l.includes(c)&&c!==r.out&&!S.rooms.some(o=>o.out===c||o.V===c),run=(c,d)=>{let n=0;while(n<12&&near(c,c+d)&&ok(c+d)){c+=d;n++}return n};
+  let at=r.out,dir=0;while(at>=0&&l.length<16){let d=dir&&near(at,at+dir)&&ok(at+dir)?dir:0;if(!d){let best=0;for(const s of STEPS){if(s===-dir)continue;const n=run(at,s);if(n>best){best=n;d=s}}}if(!d)break;at+=d;dir=d;l.push(at)}if(LN.size>300)LN.clear();LN.set(key,l);return l}
+function inLine(p){const r=p.room;if(!r||p.seat)return 0;const l=lineOf(r),i=r.q.filter(o=>!o.seat).indexOf(p);if(i<0||!l.length)return 0;const c=l[Math.min(i,l.length-1)];if(p.to!==c)go(p,c);return 1}
 const nb=r=>{const c=spot(r,0,0);for(const d of STEPS)if(c+d>=0&&c+d<NC&&!sol[c+d]&&!own[c+d]&&near(c,c+d))return c+d;return c};
 function served(r,sl=-1){const p=sl<0?r.cur:r.sl[sl],w=r.w;if(sl<0)r.cur=null;else r.sl[sl]=null;r.done++;wears(r);if(!p)return;p.room=null;p.st='look';const k=ROOMS[r.k],sk=w?w.skill:1;if(w){w.en=Math.max(0,w.en-(w.tr==='tough'?3:6));w.xp++;if(w.tr==='kind')p.mood=Math.min(100,p.mood+8);if(w.xp===25&&w.skill<3){w.skill++;w.xp=0;say(w.name+t(' learned something',' yeni bir şey öğrendi'))}}
   if(r.k==='desk'){p.desk=1;return}if(r.k==='wc'){p.need=false;p.mood=Math.min(100,p.mood+14);return}if(r.k==='shop'){earn(Math.round(any(40,110)*(1+S.look/150)),p);p.hop=1;leave(p,'ok');return}
@@ -93,6 +98,7 @@ const dur=r=>{const w=r.w;return ROOMS[r.k].dur/Math.max(.35,pw)*(fx('slow')?1.7
 function tickV(p,dt){if(p.hop>0)p.hop-=dt;const there=walk(p,dt);if(p.st==='bye'){if(there)p.gone=1;return}
   if(!S.open){p.mood-=dt}
   if(p.st==='look'){p.chk=(p.chk||0)-dt;if(p.chk<=0){p.chk=1;lookFor(p);if(p.none&&there&&Math.random()<.5)sit(p)}}
+  if(p.st==='wait'&&!p.seat&&(p.lt=(p.lt||0)-dt)<=0){p.lt=1.2;inLine(p)}
   if(p.st==='wait'||p.st==='look'){const c=at_(p);let d=(p.seat&&there?.55:1)*(RG().cold?1.35:1)*(RG().vain?1.5-S.look*.01:1)/(1+Math.max(-.3,c>=0?calm[c]:0))*(fx('bother')?1.6:1)*(S.soft>0?.6:1)*(p.vip?1.5:1)*(p.urg?1.9:1);if(p.need&&p.seen&&!roomsOf('wc').length){p.need=false;p.mood-=18;S.nowc=(S.nowc||0)+1}d+=Math.min(1,litter.length*.05);p.mood-=dt*d*(S.cured<8?.45:p.none?1.6:.72);
     if(!p.gum&&p.seen&&Math.random()<dt*.05){const n=roomsOf('gum').length*8+roomsOf('vend').length*14;if(n){p.gum=1;earn(Math.min(n,40),p)}}if(p.mood<60&&!p.tea&&c>=0){const k=roomsOf('kettle')[0];if(k){p.tea=1;p.mood+=22;earn(12,p)}}
     if(p.mood<=0&&!p.ill){leave(p,'ok')}else if(p.mood<=0){rep(-1.8);S.lost++;ev('angry',p);leave(p,'angry')}}
@@ -100,7 +106,14 @@ function tickV(p,dt){if(p.hop>0)p.hop-=dt;const there=walk(p,dt);if(p.st==='bye'
   if(p.mv&&p.z<5.4&&Math.random()<dt*.008){const c=at_(p);if(c>=0&&!own[c]&&litter.length<30&&!S.rooms.some(r=>r.k==='bin'&&(r.f||0)===p.f&&Math.abs(cx(spot(r,0,0))-p.x)+Math.abs(cz(spot(r,0,0))-p.z)<4))litter.push({x:p.x,z:p.z,f:p.f,c,r:any(0,6)})}}
 /** Which way the visitor of a room looks: at what stands beside, or at the desk. */
 const faceOf=(r,p)=>{if(!r)return 0;const a=p&&p.v>=0?p.v:r.V,[mx,mz]=midOf(r);if(r.S<0||r.sl)return Math.PI+(r.r&3)*PI/2;return ROOMS[r.k].open?Math.atan2(mx-cx(a),mz-cz(a)):Math.atan2(cx(r.S)-cx(a),cz(r.S)-cz(a))};
-function tickS(p,dt){const there=walk(p,dt);if(awayStep(p,dt,there))return;if(p.st==='work'){const r=p.room;if(!r){p.st='idle';return}if(there){p.at=1;p.ry+=turn(Math.atan2(cx(r.V)-p.x,cz(r.V)-p.z)-p.ry)*Math.min(1,dt*8);p.en=Math.max(0,p.en-dt*(p.tr==='tough'?.12:.3)*(RG().hot?1.8:1))}return}
+/** A worker set down at [x],[z]: on a room of their trade they take it over; anywhere else they wait there. False when that is no floor of the house. */
+function setDown(p,x,z){let c=cellAt(x,z,flr);if(c<0||own[c]<0)return false;const at=c;if(sol[c]){const d=STEPS.find(d=>c+d>=0&&c+d<NC&&!sol[c+d]&&own[c+d]===own[c]&&near(c,c+d));if(!d)return false;c+=d}
+  if(p.room){if(p.room.w===p)p.room.w=null;p.room=null}p.x=cx(c);p.z=cz(c);p.f=flr;p.to=-1;p.st='idle';p.post=0;p.job=null;p.at=0;p.ride=0;
+  const here=S.rooms.filter(r=>!ROOMS[r.k].thing&&(r.f||0)===flr),beside=a=>Math.abs(a%W-at%W)<2&&Math.abs((a/W|0)-(at/W|0))<2,
+    r=here.find(r=>ROOMS[r.k].open&&ROOMS[r.k].role===p.role&&cellsOf(r).some(beside))||here.find(r=>cellsOf(r).includes(at))||here.find(r=>cellsOf(r).includes(c));if(!r)return true;const k=ROOMS[r.k];
+  if(k.rest&&p.en<100){p.st='rest';return true}if(k.role!==p.role||r.lack&&r.lack.length||r.mk>0)return true;
+  if(r.w&&r.w!==p){r.w.room=null;r.w.st='idle';r.w.post=0}r.w=p;p.room=r;p.post=r.id;p.st='work';go(p,r.S);say(p.name+' → '+k.n);return true}
+function tickS(p,dt){if(p.held){p.mv=0;return}const there=walk(p,dt);if(awayStep(p,dt,there))return;if(p.st==='work'){const r=p.room;if(!r){p.st='idle';return}if(there){p.at=1;p.ry+=turn(Math.atan2(cx(r.V)-p.x,cz(r.V)-p.z)-p.ry)*Math.min(1,dt*8);p.en=Math.max(0,p.en-dt*(p.tr==='tough'?.12:.3)*(RG().hot?1.8:1))}return}
   if(p.st==='rest'){if(there){p.en=Math.min(100,p.en+dt*(p.tr==='tire'?16:9));if(p.en>=100){p.st='idle'}}return}
   if(p.st==='learn'){if(there&&(p.xp+=dt*(p.keen?1.1:.35))>=25&&p.skill<3){p.xp=0;p.skill++;p.keen=0;p.st='idle';say(p.name+t(' learned something',' yeni bir şey öğrendi'))}if(p.skill>2||!roomsOf('study').length||p.en<35)p.st='idle';return}
   if(p.st==='sweep'){if(there){litter=litter.filter(l=>l!==p.job);p.job=null;p.st='idle';p.en=Math.max(0,p.en-2)}return}
