@@ -3,7 +3,10 @@
    Squares: # both nights, o only the old night, n only the new night; - = ~ beams that hold from above (both, old, new); t a branch of the tree that was planted; s thorns. */
 const T=16,LW=213,LH=20;
 const MAP=Array.from({length:LH},()=>new Array(LW).fill(' ')),BLD=[],ENTS=[],HINTS=[],SEEDS=[];
-(()=>{
+const ARENA={a:188*16,z:206*16,y:12*16};
+/** Puts stage n into MAP, BLD, ENTS, HINTS and SEEDS, which stay the same lists all along. */
+let STAGE=0,GOAL=0;
+function build(n){if(n===STAGE)return;STAGE=n;for(const r of MAP)r.fill(' ');BLD.length=ENTS.length=HINTS.length=SEEDS.length=0;GOAL=0;
   const b=(a,z,y,st)=>{for(let x=a;x<=z;x++)for(let j=y;j<LH;j++)MAP[j][x]='#';BLD.push({x:a,w:z-a+1,y,st})};
   const put=(a,z,y,c,y2=y)=>{for(let j=y;j<=y2;j++)for(let x=a;x<=z;x++)MAP[j][x]=c};
   /** era: 0 old night, 1 new night, 2 both */
@@ -28,5 +31,15 @@ const MAP=Array.from({length:LH},()=>new Array(LW).fill(' ')),BLD=[],ENTS=[],HIN
   b(167,173,7,1);s(170,4);b(174,180,10,0);e('guard',177,9,0,{a:175,z:180});e('archer',179,9,1);b(181,187,12,1);e('tea',183,11);
   // the drummer
   b(188,205,12,2);put(192,194,9,'-');put(199,201,9,'-');b(206,212,5,0);e('boss',202,11);
-})();
-const ARENA={a:188*T,z:206*T,y:12*T};
+  if(n!==1){for(const r of MAP)r.fill(' ');BLD.length=ENTS.length=HINTS.length=SEEDS.length=0;rope()}
+  /* stage two: Rope Walk. Gaps too wide to jump; cut a hook in the air to hang from it, swing, and let go with a jump. */
+  function rope(){const hk=(x,y,era=2)=>e('hook',x,y,era);
+    b(0,11,13,0);e('tea',5,13);b(12,23,13,1);hk(17,7);h(9,22,'hook','Jump, then cut the ring: you hang. Jump to let go','Zıpla, sonra halkayı kes: asılırsın. Bırakmak için zıpla');s(17,9);
+    hk(28,7);h(22,27,'hook','Too far to jump. Swing over','Atlanmayacak kadar uzak. Sallanıp geç');s(28,9);b(33,42,13,2);
+    hk(47,7);hk(55,7);s(51,8);b(61,70,13,0);e('tea',64,13);
+    hk(75,7,0);hk(83,7,1);h(68,78,'turn','One ring is old, one is new. Turn the night while you fly','Bir halka eski, biri yeni. Uçarken geceyi çevir');s(79,7);b(88,100,13,1);e('guard',96,12,2,{a:92,z:99});
+    hk(105,6);e('moth',110,8,2);b(113,122,11,2);e('tea',116,11);s(105,8);
+    hk(128,5,1);hk(136,5);s(132,6);b(141,150,12,0);e('archer',148,11,2);
+    hk(155,6,0);hk(163,6,0);s(159,7,0);b(168,212,13,1);e('guard',180,12,0,{a:174,z:186});e('guard',190,12,1,{a:186,z:194});s(186,9);GOAL=200*T}
+}
+build(1);

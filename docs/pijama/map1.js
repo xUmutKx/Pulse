@@ -2,7 +2,7 @@
 /* The first place: the roofs, on a windy morning. [y] is the yard of phys.js; [B] gathers what is seen, and is left out by the tests.
    One pass lays both, so that nothing is seen that is not solid and nothing solid stays unseen. The way leads along -Z. */
 function MAP1(y,B){
-  const M={name:['The Roofs','Damlar'],cps:[[0,0,.9,0],[0,-.9,-8.8,0],[0,1.5,-19.6,0],[2.2,1.5,-27.4,0],[0,-1,-46.6,0]],low:-17,sheets:[],props:[],ropes:[],socks:[],hints:[],end:[-3.2,3.2,-53.2],birds:[]},
+  const M={name:['The Roofs','Damlar'],cps:[[0,0,.9,0],[0,-.9,-8.8,0],[0,1.5,-19.6,0],[2.2,1.5,-27.4,0],[0,-1,-46.6,0],[0,2.5,-58.2,0],[0,0,-78.6,0]],low:-17,sheets:[],props:[],ropes:[],socks:[],hints:[],end:[-3.2,3.2,-85.4],birds:[]},
     S=(m,x,Y,z,w,h,d,o={})=>{if(!o.ghost)y.wall(x,Y,z,w,h,d,o);if(B)B.box(m,x,Y,z,w,h,d,o)},G=(m,x,Y,z,w,h,d,o={})=>{if(B)B.box(m,x,Y,z,w,h,d,o)},C0={cream:'#fff1dc',rose:'#f0b498',sage:'#cfd8b8',sky:'#c4d6da',ochre:'#f2c37c'};
   const DEEP=25;
   /** A house we can stand on: its body, a paved top, a lip all round, windows on the sides that can be seen. */
@@ -43,20 +43,28 @@ function MAP1(y,B){
   const a=[0,3.55,-31.1],b=[0,1.05,-45.2];M.wire=y.line(a,b);for(const[x,Y,z,h]of[[0,1.5,-30.1,2.75],[0,-1,-46.9,2.15]])for(const s of[-1,1]){y.post(x+s*1.25,Y+h/2,z,.08,h);if(B)B.post('wood',x+s*1.25,Y+h/2,z,.08,.07,h,{n:9,s:1})}G('wood',0,4.2,-30.1,2.9,.14,.14,{s:1,turn:1});G('wood',0,1.12,-46.9,2.9,.14,.14,{s:1,turn:1});
   // ---- 4. the far roof, still being put up
   house(0,-1,-49.4,12,12.6,C0.sage,'screed',{sh:'#b0563c'});rim(-5.85,-1,-49.4,.3,12.6);rim(5.85,-1,-49.4,.3,12.6);chimney(-4.6,-1,-45,.9,1.6);line(-4.6,-50.6,4.6,-50.6,-1,2.5,[[1.5,2.3,2.1,'sheet2'],[4.5,2.7,2.2,'sheet0'],[7.6,2.3,2.1,'sheet3']]);pots(5.3,-1,-46,3,0,1.1);
-  for(const z of[-53,-55.2])for(const x of[-5,-1.7,1.7,5]){pipe([x,-1,z],[x,5.2,z],.045,'#c9a24a');y.post(x,2,z,.06,6)}for(const Y of[1.15,3.3])for(const z of[-53,-55.2])pipe([-5.4,Y,z],[5.4,Y,z],.035,'#c9a24a');for(const Y of[1.2,3.35])S('wood',0,Y,-54.1,10.6,.1,2,{s:1.4,turn:1});if(B)for(const[x0,x1]of[[-5,-1.7],[5,1.7]])pipe([x0,-1,-53],[x1,3.3,-53],.03,'#c9a24a');
-  S('brick',0,.2,-55.6,12,2.4,.3,{s:1.5});G('brick',-3.6,2,-55.6,4.8,1.4,.3,{s:1.5});M.props.push(['crate',-3.6,-.5,-51.9,.9,.9,.9,14,{ry:.2}],['pot',3.9,-.7,-52.1,.5,.55,.5,7,{}]);
+  M.props.push(['crate',-3.6,-.5,-51.9,.9,.9,.9,14,{ry:.2}],['pot',3.9,-.7,-52.1,.5,.55,.5,7,{}]);
+  // ---- 5. the washing lift: a plate that wants a weight, and a crane that hauls whoever stands in the basket
+  M.lift=y.shutter(2.4,-.98,-54.7,2.4,.24,2.4,3.4,2);M.plate2=y.plate(-2.4,-1,-53.4,1.5,11,(on,h)=>M.lift.go(on,h));
+  if(B){G('metal',-2.4,-.985,-53.4,1.8,.04,1.8,{c:'#5b6664'});pipe([-1.5,-.96,-53.4],[4.3,-.96,-53.4],.025,'#c0563f');pipe([4.3,-1,-54.7],[4.3,6.6,-54.7],.09,'#c9a24a');pipe([4.3,6.6,-54.7],[2.2,6.6,-54.7],.07,'#c9a24a');pipe([4.3,4.9,-54.7],[3.1,6.6,-54.7],.04,'#c9a24a')}y.post(4.3,2.8,-54.7,.09,7.6);
+  house(0,2.5,-61,12,10,C0.rose,'karo',{sh:'#4f7a72'});rim(-5.85,2.5,-61,.3,10);rim(5.85,2.5,-61,.3,10);chimney(-4.4,2.5,-58.5,.9,1.5);aerial(4.9,2.5,-64.8,2.6);pots(-5.3,2.5,-59.6,4,0,-1);tank(4.5,2.5,-61.5);
+  M.wire2=y.line([0,4.55,-64.7],[0,2.05,-77.4]);for(const[x,Y,z,h]of[[0,2.5,-63.7,2.75],[0,0,-79.1,2.15]])for(const s of[-1,1]){y.post(x+s*1.25,Y+h/2,z,.08,h);if(B)B.post('wood',x+s*1.25,Y+h/2,z,.08,.07,h,{n:9,s:1})}G('wood',0,5.2,-63.7,2.9,.14,.14,{s:1,turn:1});G('wood',0,2.12,-79.1,2.9,.14,.14,{s:1,turn:1});
+  // ---- 6. the last roof, still being put up
+  house(0,0,-81.5,12,12.4,C0.sky,'screed',{sh:'#b0563c'});rim(-5.85,0,-81.5,.3,12.4);rim(5.85,0,-81.5,.3,12.4);chimney(-4.6,0,-77,.9,1.6);line(-4.6,-82.6,4.6,-82.6,0,2.5,[[1.5,2.3,2.1,'sheet2'],[4.5,2.7,2.2,'sheet0'],[7.6,2.3,2.1,'sheet3']]);pots(5.3,0,-78,3,0,1.1);
+  for(const z of[-85.2,-87.4])for(const x of[-5,-1.7,1.7,5]){pipe([x,0,z],[x,6.2,z],.045,'#c9a24a');y.post(x,3,z,.06,6)}for(const Y of[2.15,4.3])for(const z of[-85.2,-87.4])pipe([-5.4,Y,z],[5.4,Y,z],.035,'#c9a24a');for(const Y of[2.2,4.35])S('wood',0,Y,-86.3,10.6,.1,2,{s:1.4,turn:1});if(B)for(const[x0,x1]of[[-5,-1.7],[5,1.7]])pipe([x0,0,-85.2],[x1,4.3,-85.2],.03,'#c9a24a');
+  S('brick',0,1.2,-87.5,12,2.4,.3,{s:1.5});G('brick',-3.6,3,-87.5,4.8,1.4,.3,{s:1.5});M.props.push(['crate',-3.6,.5,-84,.9,.9,.9,14,{ry:.2}],['pot',3.9,.3,-84.4,.5,.55,.5,7,{}]);
   // what stands in front of what is not there yet
   if(B)for(const[x,Y,z,w,h,ry]of[[-2.99,2.3,5.6,.9,.34,1.5708],[4.9,2.4,-25.34,.9,.5,0],[-5.1,4.7,-25.34,1,.36,0],[1.2,1.1,-17.99,.9,.4,0]])for(let i=0;i<5;i++)B.box('brick',x+(ry?0:(i%2-.5)*.12*i/3),Y-h/2+i*h/5,z+(ry?(i%2-.5)*.12*i/3:0),w*(1-Math.abs(i-2)*.16),h/5,.03,{ry,s:1.3});
-  M.board=[0,1.98,-52.86];
+  M.board=[0,2.98,-85.06];
 
-  M.hints=[['move',()=>true],['look',()=>true],['jump',f=>f.z<-2.2&&f.z>-6.5],['climb',f=>f.z<-13.5&&f.y<1.2&&f.z>-18.5],['plate',f=>f.z<-20&&f.z>-25],['wire',f=>f.z<-28.2&&f.z>-31.8]];
+  M.hints=[['move',()=>true],['look',()=>true],['jump',f=>f.z<-2.2&&f.z>-6.5],['climb',f=>f.z<-13.5&&f.y<1.2&&f.z>-18.5],['plate',f=>f.z<-20&&f.z>-25],['wire',f=>f.z<-28.2&&f.z>-31.8],['lift',f=>f.z<-48&&f.z>-56&&f.y<1],['wire2',f=>f.z<-59&&f.z>-66&&f.y>2.5]];
   return M}
 
 /** The town all round, too far to touch: blocks with windows, roofs, a clock tower, and hills behind. */
 function TOWN(B){const r=Paint.R;Paint.seed(41);const tint=['#fff0da','#f3c3a2','#dbe0c6','#cfdcdd','#f4cf95','#e9b39a','#fbe9d0'];
   const hip=(x,y,z,w,d,h,real)=>{const e=.35,W=w/2+e,D=d/2+e,long=w>d,r0=long?w/2-d/2:0,r1=long?0:d/2-w/2,A=[x-W,y,z+D],E=[x+W,y,z+D],F=[x+W,y,z-D],H=[x-W,y,z-D],P=[x-r0,y+h,z+r1],Q=[x+r0,y+h,z-r1],c=B.col('#ffffff');const uv=(a,b)=>[[0,0],[a/2.4,0],[a/2.4*.8,b/2.4],[a/2.4*.2,b/2.4]];
       if(long){B.face('tiles',A,E,Q,P,uv(w,d/2),c);B.face('tiles',F,H,P,Q,uv(w,d/2),c);B.face('tiles',E,F,Q,Q,uv(d,d/2),c);B.face('tiles',H,A,P,P,uv(d,d/2),c)}else{B.face('tiles',E,F,Q,P,uv(d,w/2),c);B.face('tiles',H,A,P,Q,uv(d,w/2),c);B.face('tiles',A,E,P,P,uv(w,w/2),c);B.face('tiles',F,H,Q,Q,uv(w,w/2),c)}};
-  for(let gz=7;gz>-14;gz--)for(let gx=-9;gx<=9;gx++){const x=gx*12.4+r(-1.6,1.6),z=gz*12+r(-1.6,1.6),w=r(7.5,10.5),d=r(7.5,10.5),far=Math.max(Math.abs(x)-10,z-12,-64-z);if(Math.abs(x)-w/2<8.6&&z-d/2<11&&z+d/2>-60)continue;if(Math.hypot(x,z+25)>108)continue;const top=far<16?r(-7.5,-2.2):r(-6,3.5),c=tint[Paint.rnd()*tint.length|0],h=22;B.box('facade',x,top-h/2,z,w,h,d,{c,s:6,skip:'td',ou:Math.round(x)*3});if(Paint.rnd()<.66)hip(x,top,z,w,d,r(1.5,2.6));else{B.box('plaster',x,top+.1,z,w+.3,.4,d+.3,{c:'#fff1de',top:'screed'});if(Paint.rnd()<.6)B.post('metal',x+r(-2,2),top+.95,z+r(-2,2),.6,.6,1.2,{n:10,c:'#dfe6e4'});B.box('plaster',x+r(-2,2),top+1.3,z+r(-2,2),2.4,2.2,2.4,{c})}if(Paint.rnd()<.7)B.box('brick',x+w*.28,top+1.4,z+d*.2,.7,2.2,.7,{s:1.3})}
+  for(let gz=7;gz>-14;gz--)for(let gx=-9;gx<=9;gx++){const x=gx*12.4+r(-1.6,1.6),z=gz*12+r(-1.6,1.6),w=r(7.5,10.5),d=r(7.5,10.5),far=Math.max(Math.abs(x)-10,z-12,-64-z);if(Math.abs(x)-w/2<8.6&&z-d/2<11&&z+d/2>-92)continue;if(Math.hypot(x,z+25)>108)continue;const top=far<16?r(-7.5,-2.2):r(-6,3.5),c=tint[Paint.rnd()*tint.length|0],h=22;B.box('facade',x,top-h/2,z,w,h,d,{c,s:6,skip:'td',ou:Math.round(x)*3});if(Paint.rnd()<.66)hip(x,top,z,w,d,r(1.5,2.6));else{B.box('plaster',x,top+.1,z,w+.3,.4,d+.3,{c:'#fff1de',top:'screed'});if(Paint.rnd()<.6)B.post('metal',x+r(-2,2),top+.95,z+r(-2,2),.6,.6,1.2,{n:10,c:'#dfe6e4'});B.box('plaster',x+r(-2,2),top+1.3,z+r(-2,2),2.4,2.2,2.4,{c})}if(Paint.rnd()<.7)B.box('brick',x+w*.28,top+1.4,z+d*.2,.7,2.2,.7,{s:1.3})}
   // the clock tower that the whole town goes by
   B.box('plaster',-27,-3,-62,6,38,6,{c:'#f4d7b0',s:5,skip:'d'});B.box('plaster',-27,16.3,-62,7,.7,7,{c:'#fff4e2'});hip(-27,16.6,-62,6.6,6.6,5.6);for(const[a,b,ry]of[[0,3.06,0],[3.06,0,Math.PI/2]]){B.post('plain',-27+a,12.6,-62+b,1.9,1.9,.12,{rx:Math.PI/2,ry,n:28,c:'#fff8e8'});for(const[q,l]of[[.9,1.2],[2.5,1.6]])B.box('plain',-27+a*1.03+(ry?0:Math.sin(q)*l/2),12.6+Math.cos(q)*l/2,-62+b*1.03+(ry?-Math.sin(q)*l/2:0),.14,l,.08,{ry,rz:-q,c:'#3a2a22'})}
   for(let i=0;i<22;i++){const a=i/22*6.283,R0=150+r(-8,8),x=Math.cos(a)*R0,z=-25+Math.sin(a)*R0,h=r(14,34);B.post('plain',x,-20+h/2,z,r(44,60),r(16,26),h*.8,{n:15,c:['#8f8f7a','#9a8f7c','#858c7e'][i%3]})}}

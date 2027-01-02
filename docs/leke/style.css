@@ -65,3 +65,5 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media(min-width:760px){#pags{grid-template-columns:repeat(3,1fr)}.br{min-width:0}}
 @media(orientation:landscape) and (max-height:520px){#title{width:min(700px,100%);display:grid;grid-template-columns:1fr 1.1fr;column-gap:22px;padding:16px 22px;text-align:left}#title .a{align-self:center}#title h1{font-size:84px}.wip{position:static;display:inline-block;transform:rotate(-3deg);margin-top:6px}#bot{padding:5px 10px 5px 6px}#well{min-height:48px}#card{left:calc(10px + var(--l));transform:none;bottom:calc(80px + var(--b));width:330px}.sw button{min-height:74px}.sw svg{width:32px;height:32px}#det{min-height:66px;padding:6px 14px}}
 [hidden]{display:none!important}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}.chips .alt{min-height:40px;padding:5px 11px;color:var(--ink)}.chips .alt.on{background:#5b3a22;color:#f6ecd0}
