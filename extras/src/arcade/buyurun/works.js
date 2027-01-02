@@ -39,7 +39,7 @@ const medCap=()=>26+cnt('pshelf')*8,BOX=14;
 function order(){const w=WK();if(w.ord||S.sto>0)return false;const n=Math.min(40,Math.max(10,medCap()-Math.floor(w.med))),c=n*BOX;if(S.money<c)return false;S.money-=c;S.spent+=c;w.ord={n,t:RG().sea?26:RG().camp?30:20,full:RG().sea?26:RG().camp?30:20};return true}
 /** What a room uses up with every patient, and whether there is any. */
 const uses=r=>{const k=ROOMS[r.k],o=[];if(has_('stock')&&(k.cures||k.er)&&WK().med<1)o.push('med');if(has_('blood')&&(k.er||r.k==='nose')&&WK().bl<1)o.push('bl');return o},
-  halted=r=>r.mk>0||uses(r).length>0;
+  halted=r=>r.mk>0||r.dirt>0||uses(r).length>0;
 function useUp(r){const k=ROOMS[r.k],w=WK();if(has_('stock')&&(k.cures||k.er)){w.med=Math.max(0,w.med-1);if(w.auto&&w.med<9&&!w.ord)order()}if(has_('blood')&&(k.er||r.k==='nose'))w.bl=Math.max(0,w.bl-1)}
 
 // ---------------------------------------------------------------- infection

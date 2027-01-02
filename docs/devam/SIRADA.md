@@ -5,7 +5,7 @@
 - [x] Punk Store arama kutusu, Files analiz renkleri.
 - [x] Buyurun: kampüs, müze, gemi, otel, lokanta; oda alanı parmakla çizilir; bahçeler; sıra; yeni karakterler; çalışan taşıma ve listeden sürükleme; piksel görünüm; gemide güverteler, makine dairesi, havuz, filikalar.
 - [x] Buyurun gemisi: Titanic'ten esinli görünüm (siyah gövde, dört baca, balkonlar).
-- [ ] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
+- [x] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
 - [x] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
 - [x] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor (derlenmedi, telefonda denenecek).
 - [x] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
