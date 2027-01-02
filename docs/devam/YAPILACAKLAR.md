@@ -128,3 +128,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - 2.8.61: Kotlin kontrolü geçti; oyunlar main birleştirmesiyle Game Hub güncellemesi olarak çıkıyor, release derlemesi başlatılmadı
 - Son Ada: online (net.js), büyük saha, görüş sınırı; 3 4 5 içinde ada/ olarak (derlenmedi)
 - SIRADA Damdan Düşen: online (plan: damdan-plan.md aşama 2), en az 14 harita, parti odası ve oyuncu sayısı, görünüm; korku oyunları en az 30 dk; PR #361 birleştirilecek
+- Damdan Düşen 14 harita; Son Ada bayrak botları eşlik ediyor, taşıyan daha dayanıklı (derlenmedi; release başlatılmadı)

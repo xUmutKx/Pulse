@@ -41,7 +41,7 @@ function fire(k){if(k.cd>0||k.out||k.fall>0)return;const id=gunOf(k),w=GUNS[id];
   if(id!=='gun'){const s=k.inv[k.sel-1];if(--s.ammo<=0){k.inv.splice(k.sel-1,1);k.sel=0}}if(k.i===ME)beep(id==='rocket'?120:id==='mg'?420:220,.06,.06,'sawtooth')}
 function heal(k){if(k.med<=0||k.hp>=100||k.out)return;k.med--;k.hp=Math.min(100,k.hp+45);if(k.i===ME)beep(660,.16,.1,'triangle')}
 function boom(x,y,c='#ffb02e',n=10,s=220){for(let i=0;i<n;i++){const a=R(0,TAU),v=R(40,s);G.fx.push({x,y,z:20,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:R(40,220),life:R(.25,.6),c})}}
-function hurt(v,dmg,by){if(v.out||v.fall>0)return;const soak=Math.min(v.ar,dmg);v.ar-=soak;v.hp-=dmg-soak;v.hit=.15;if(v.i===ME)beep(150,.08,.09,'sawtooth');if(v.hp>0)return;
+function hurt(v,dmg,by){if(v.out||v.fall>0)return;if(v.flag!==null)dmg*=.6;const soak=Math.min(v.ar,dmg);v.ar-=soak;v.hp-=dmg-soak;v.hit=.15;if(v.i===ME)beep(150,.08,.09,'sawtooth');if(v.hp>0)return;
   v.out=1;v.deaths++;v.wait=G.mode==='royale'?1e9:4;if(G.mode==='royale')v.place=G.tanks.filter(o=>!o.out).length+1;boom(v.x,v.y,'#ff6a2a',26,320);boom(v.x,v.y,v.col,14,260);beep(70,.35,.12,'sawtooth');dropFlag(v);if(G.mode==='royale'){v.inv.forEach((w,j)=>drop([v.x+j*30-30,v.y],w.k));drop([v.x,v.y+34],'med')}
   const a=G.tanks[by];if(a&&a!==v){a.kills++;if(a.i===ME){D.kills++;save()}if(G.mode==='team')G.score[a.team]++;G.msg={s:a.name+'  ✸  '+v.name,t:2.5,c:a.col}}}
 function dropFlag(k){if(k.flag===null)return;const f=G.flags[k.flag];f.by=null;f.x=k.x;f.y=k.y;f.idle=10;k.flag=null}
@@ -62,7 +62,7 @@ function botDrive(k,dt){const lv=[{react:.8,err:.22,range:520},{react:.45,err:.1
   if((k.think-=dt)<=0){k.think=lv.react+R(0,.3);k.err=R(-lv.err,lv.err);if(k.hp<50&&k.med)heal(k);if(k.inv.length)k.sel=k.inv.length;let goal=null;const z=G.zone;
     if(G.mode==='royale'&&hyp(k.x-z.x,k.y-z.y)>z.r*.85)goal=z;
     else if(G.mode==='flag'){const theirs=G.flags[1-k.team],mine=G.flags[k.team],home={x:G.base[k.team][0],y:G.base[k.team][1]},guard=(k.i>>1)===3;
-      if(k.flag!==null)goal=home;else if(mine.by!==null)goal=G.tanks[mine.by];else if(mine.idle>0)goal=mine;else if(guard)goal={x:home.x+R(-200,200),y:home.y+R(-250,250)};else goal=theirs.by!==null?G.tanks[theirs.by]:theirs}
+      if(k.flag!==null)goal=home;else if(mine.by!==null)goal=G.tanks[mine.by];else if(mine.idle>0)goal=mine;else if(theirs.by!==null&&G.tanks[theirs.by].team===k.team&&(k.i>>1)<2)goal=G.tanks[theirs.by];else if(guard)goal={x:home.x+R(-200,200),y:home.y+R(-250,250)};else goal=theirs.by!==null?G.tanks[theirs.by]:theirs}
     const[l,ld]=nearestOf(k,G.loot);if(l&&(!goal||goal!==z&&k.flag===null)&&ld<(k.inv.length?220:520))goal=l;
     if(!goal)goal=foe||(G.mode==='royale'?{x:z.x+R(-z.r,z.r)*.5,y:z.y+R(-z.r,z.r)*.5}:G.tanks.find(o=>o.team!==k.team&&!o.out)||{x:SIZE/2,y:SIZE/2});
     k.path=route(k,goal.x,goal.y);k.goal=goal}
@@ -78,7 +78,7 @@ function step(dt,me){if(!G||G.over)return;G.time+=dt;if(G.msg&&(G.msg.t-=dt)<=0)
   for(const k of G.tanks){if(k.out){if((k.wait-=dt)<=0)spawn(k,k.i);continue}k.cd-=dt;k.hit-=dt;let mx,my,shoot;
     if(k.bot)[mx,my,shoot]=botDrive(k,dt);else{const p=k.i===0?me:k.in;{const me=p;mx=me.x;my=me.y;if(me.aim!==null)k.t=me.aim;else if(mx||my){const[f,d]=nearestOf(k,enemies(k).filter(o=>sees(k,o)));k.t=f&&d<600?Math.atan2(f.y-k.y,f.x-k.x):Math.atan2(my,mx)}
       if(me.tap){me.tap=false;const[f,d]=nearestOf(k,enemies(k).filter(o=>sees(k,o)));if(f&&d<700)k.t=Math.atan2(f.y-k.y,f.x-k.x);shoot=true}shoot=shoot||me.fire}}
-    if(k.boost>0)k.boost-=dt;const sp=(k.fall>0?420:k.boost>0?330:k.flag!==null?190:230)*(G.man?1.04:1),x0=k.x,y0=k.y,l=hyp(mx,my);if(l>.15){k.walk=(k.walk||0)+dt*13;const q=Math.min(1,l)/l;if(k.fall>0){k.x=cl(k.x+mx*q*sp*dt,40,SIZE-40);k.y=cl(k.y+my*q*sp*dt,40,SIZE-40)}else move(k,mx*q*sp*dt,my*q*sp*dt);
+    if(k.boost>0)k.boost-=dt;const sp=(k.fall>0?420:k.boost>0?330:k.flag!==null?225:230)*(G.man?1.04:1),x0=k.x,y0=k.y,l=hyp(mx,my);if(l>.15){k.walk=(k.walk||0)+dt*13;const q=Math.min(1,l)/l;if(k.fall>0){k.x=cl(k.x+mx*q*sp*dt,40,SIZE-40);k.y=cl(k.y+my*q*sp*dt,40,SIZE-40)}else move(k,mx*q*sp*dt,my*q*sp*dt);
         let d=Math.atan2(my,mx)-k.a;d=Math.atan2(Math.sin(d),Math.cos(d));k.a+=d*Math.min(1,dt*10)}
     k.vx=(k.x-x0)/dt;k.vy=(k.y-y0)/dt;
     if(k.fall>0){k.fall-=dt;if(k.fall<=0){if(blocked(at(k.x,k.y))){const p=nearestFree(k.x,k.y);k.x=p[0];k.y=p[1]}boom(k.x,k.y,'#ffffff',8,160)}continue}
