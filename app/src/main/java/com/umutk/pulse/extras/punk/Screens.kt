@@ -265,14 +265,14 @@ fun SearchScreen(s: Store, onOpen: (String) -> Unit) {
         if (seen != PunkSearch.tap) { seen = PunkSearch.tap; q = ""; browse = false }
         if (q.isEmpty()) for (i in 0 until 8) { if (runCatching { focus.requestFocus() }.isSuccess) { kb?.show(); if (i > 0) break }; kotlinx.coroutines.delay(40) }
     }
-    // the box is tapped while its results are being read (the keyboard is down): the old text goes, a new one is typed straight away
+    // a tap on the box keeps what is written, to be edited, and brings the keyboard back up (the X empties it)
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val here = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press && q.isNotEmpty() && androidx.core.view.ViewCompat.getRootWindowInsets(here)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == false) { q = ""; browse = false } } }
+    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) kb?.show() } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(start = 12.dp, top = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(q, { q = it }, Modifier.weight(1f).focusRequester(focus), interactionSource = press, singleLine = true, placeholder = { Text(t("Ara", "Search")) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(if (s.design.steam) Steam.corner.dp else 28.dp),
+                trailingIcon = { if (q.isNotEmpty()) IconButton({ q = ""; browse = false; runCatching { focus.requestFocus() }; kb?.show() }) { Icon(Icons.Filled.Close, t("Sil", "Clear")) } },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (q.isBlank()) browse = true }))
             FilterButton(s) { filterOpen = true }

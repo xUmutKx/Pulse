@@ -49,10 +49,9 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
         if (seen != PunkSearch.tap) { seen = PunkSearch.tap; q = ""; full = false }
         if (q.isEmpty()) for (i in 0 until 8) { if (runCatching { focus.requestFocus() }.isSuccess) { kb?.show(); if (i > 0) break }; kotlinx.coroutines.delay(40) }
     }
-    // the box is tapped while its results are being read (the keyboard is down): the old text goes, a new one is typed straight away
+    // a tap on the box keeps what is written, to be edited, and brings the keyboard back up (the X empties it)
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val here = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press && q.isNotEmpty() && androidx.core.view.ViewCompat.getRootWindowInsets(here)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == false) { q = ""; full = false } } }
+    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) kb?.show() } }
     fun submit() { full = true; kb?.hide(); if (q.isNotBlank()) s.noteSearch(q) }
     // scrolling a list closes the keyboard, so the results are not hidden under it
     val dropList = androidx.compose.foundation.lazy.rememberLazyListState()
