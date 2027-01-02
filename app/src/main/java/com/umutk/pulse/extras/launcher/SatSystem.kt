@@ -297,6 +297,24 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
             holo?.let { (start, k) -> hologram(start, k, if (holoTerm && kali) Color(0xFF37FF8B) else Color(0xFF52C8FF), holoTerm && kali) }
         }
         GlView(stage, Modifier.fillMaxSize(), false)
+        // the photograph's own lights: warm windows, red and green at the ends of the truss, a white flash every three seconds
+        if (ship && GlBodies.real()) Canvas(Modifier.fillMaxSize()) {
+            frame
+            val r = u * 125f * shipAt[2] * SkyStage.Dials.f("sp.size", 1f)
+            fun at(x: Float, y: Float) = Offset(shipAt[0] + x * r, shipAt[1] + y * r)
+            fun lamp(p: Offset, c: Color, core: Float, a: Float) {
+                if (a <= .01f) return
+                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = .55f * a), Color.Transparent), p, core * 5f), core * 5f, p)
+                drawCircle(c.copy(alpha = a), core, p)
+            }
+            val dark = 1.35f - night() * .6f
+            for ((x, y) in listOf(.07f to .07f, 0f to 0f, .16f to -.23f, -.07f to .05f, .11f to -.1f)) lamp(at(x, y), Color(0xFFFFD9A0), r * .008f, (dark * .9f).coerceIn(0f, 1f))
+            val slow = (sin(clock * 2.6f) * .5f + .5f)
+            lamp(at(-.75f, -.3f), Color(0xFFFF4040), r * .012f, slow)
+            lamp(at(.87f, .23f), Color(0xFF40FF70), r * .012f, 1f - slow)
+            val since = clock % 3f
+            if (since < .14f) lamp(at(.14f, -.37f), Color.White, r * .018f, 1f - since / .14f)
+        }
         // what each does when it is tapped
         for (s in sats) Box(Modifier.offset { frame; IntOffset((s.x - 36 * u).toInt(), (s.y - 26 * u).toInt()) }.size(with(dens) { (72 * u).toDp() }, with(dens) { (52 * u).toDp() }).pointerInput(s) {
             detectTapGestures(
