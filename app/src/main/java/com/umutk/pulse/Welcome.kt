@@ -374,6 +374,7 @@ internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("Tekirdağ: live buses with their heading.", "Tekirdağ: canlı otobüsler yönüyle birlikte."),
         tr("3D apartments and towers are back.", "3D apartman ve kuleler geri geldi."),
+        tr("Your location no longer stays at the old place.", "Konum artık eski yerde kalmaz."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("New tab is an icon in the menu.", "Yeni sekme menüde simge oldu."),
