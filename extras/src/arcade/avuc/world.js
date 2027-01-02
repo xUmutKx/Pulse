@@ -53,7 +53,7 @@ function findPath(a,b,climb,cap=2600){if(a===b)return[];if(pathBudget<=0)return 
 const DX=[1,-1,0,0,1,1,-1,-1],DY=[0,0,1,-1,1,-1,1,-1];
 /* ---- making a world ---- */
 const SHAPES=[['lands','Continents','Kıtalar'],['isle','One great island','Tek büyük ada'],['isles','Many islands','Takımadalar'],['ring','Ring of land','Halka'],['twins','Two shores','İki yaka'],['lakes','Land of lakes','Göller ülkesi'],['spine','Long mountain','Uzun dağ'],['spiral','Spiral','Sarmal'],['hand','The hand','El'],['cross','Four corners','Dört köşe'],['plain','Wide plain','Engin ova'],['sea','Empty sea','Boş deniz']].map(a=>({k:a[0],n:[a[1],a[2]]}));
-const SIZES=[['s',96,'Pinch','Tutam'],['m',160,'Palm','Avuç'],['l',224,'Handful','Koca avuç'],['xl',320,'Two hands','İki avuç']].map(a=>({k:a[0],s:a[1],n:[a[2],a[3]]}));
+const SIZES=[['s',96,'Pinch','Tutam'],['m',160,'Palm','Avuç'],['l',224,'Handful','Koca avuç'],['xl',320,'Two hands','İki avuç'],['xxl',416,'Two arms','İki kucak']].map(a=>({k:a[0],s:a[1],n:[a[2],a[3]]}));
 function shapeMask(k,u,v,nz){const d=Math.hypot(u,v),e=Math.max(Math.abs(u),Math.abs(v));const edge=clamp((1-e)*5,0,1);let m=0;
   if(k==='lands')m=.56-.25*e*e;else if(k==='isle')m=.92-d*.82;else if(k==='isles')m=.47+.16*Math.sin(u*9+nz*5)*Math.sin(v*9-nz*4);else if(k==='ring')m=.8-Math.abs(d-.62)*2.1;else if(k==='twins')m=.35+Math.abs(u)*.6-.3*d*d+.06*Math.sin(v*7);else if(k==='lakes')m=.68-.16*e*e-(nz<.36?.25:0);else if(k==='spine')m=.95-Math.abs(v+.18*Math.sin(u*4))*1.25-.2*u*u;
   else if(k==='spiral'){const a=Math.atan2(v,u),q=((d*2.1-a/TAU+2)%1);m=.22+(1-Math.abs(q-.5)*2)*.55+(d<.15?.3:0)}else if(k==='cross')m=.9-Math.hypot(Math.abs(u)-.52,Math.abs(v)-.52)*1.5;else if(k==='plain')m=.6-.08*e;else if(k==='sea')return 0;

@@ -22,7 +22,7 @@ function foeHouse(k,x,y){x|=0;y|=0;if(!inW(x+3,y+3))return null;for(let r=0;r<20
 const kindsB=c=>{const r={};for(const i of c.blds){const b=BL[i];if(b){r[b.k]=(r[b.k]||0)+1;if(b.prog>=1)r['_'+b.k]=b}}return r};
 /** What the village builds next. */
 function planBuild(c,h){if(c.site&&BL[c.site]&&BL[c.site].prog<1)return;c.site=0;const want=[],q=(k,w)=>{const d=BLD[k];if(d.tech&&!knows(c,d.tech))return;if(d.pop&&c.pop<d.pop)return;if(d.one&&(h[k]||k==='hall'&&h.castle))return;if(d.per&&(h[k]||0)>=Math.floor(c.pop/d.per)+(k==='mill'?1:0))return;want.push([w,k])};
-  if(c.room<c.pop+4)want.push([c.room<c.pop?0:3,'hut']);q('well',4);q('hall',2);q('mill',c.food<c.pop?1:3);q('dock',5);q('barrack',4);q('mine',4);q('forge',5);q('market',6);q('shrine',6);q('school',6);q('tower',7);q('statue',8);q('wonder',9);
+  if(c.room<c.pop+4)want.push([c.room<c.pop?0:3,'hut']);q('well',4);q('hall',2);q('mill',c.food<c.pop?1:3);q('dock',5);q('barrack',4);q('mine',4);q('forge',5);q('market',6);q('shrine',6);q('school',6);q('tower',7);q('statue',8);q('wonder',9);q('factory',5);q('plant',5);q('pad',6);
   // old houses grow into better ones
   for(const a of[['hut','house'],['house','manor'],['hall','castle']])if(h['_'+a[0]]&&BLD[a[1]]&&(!BLD[a[1]].tech||knows(c,BLD[a[1]].tech))&&(!BLD[a[1]].pop||c.pop>=BLD[a[1]].pop)&&c.room>=c.pop)want.push([a[0]==='hut'?5.5:6.5,a[1],a[0]]);want.sort((a,b)=>a[0]-b[0]);c.need={};
   for(const w of want.slice(0,4)){const d=BLD[w[1]],disc=1/cusv(c,'build',1);let ok=true;for(const r in d.cost)if(c[r]<Math.ceil(d.cost[r]*disc)){ok=false;c.need[r]=(c.need[r]||0)+2}if(!ok)continue;let b=null;
@@ -53,7 +53,7 @@ function cityTick(c){if(c.gone)return;const law=WD.law,k=KD[c.kd];if(!c.pop){if(
   // born
   if(law.born&&c.food>c.pop*.35&&U.length<MAXU*.86){const ad=c.all.filter(u=>grown(u)&&age(u)<S(u).life*.72),f=ad.filter(u=>u.sx&&!(u.bcd>WD.tick)),m=ad.filter(u=>!u.sx);if(m.length)for(const u of f){if(c.room+2<=c.pop)break;const p=.075*S(u).born*trv(u,'born')*cusv(c,'born',1)*(c.joy/60)*(c.pop<12?1.9:1);if(hit(p)){const d=m.find(v=>v.id===u.lov)||pick(m);u.lov=d.id;d.lov=u.id;child(c,u,d);c.pop++;c.food-=1;u.bcd=WD.tick+YEAR*2.2}}}
   // learning: for all of one way
-  const q=CU[c.cul];if(q&&q.tech<TECH.length){q.pts+=(.05*c.pop+.25*(l?trv(l,'wit'):0)+(h._school?2.5:0))*(WD.age.wit?1.5:1)*cusv(c,'wit',1)*(K[c.race].wit||1)*.5;if(q.pts>=TECH[q.tech].c*(1+.35*Math.pow(q.tech,1.9))){q.pts-=TECH[q.tech].c;q.tech++;const e=TECH[q.tech-1];logE('book',t(`${q.name}: ${e.n[0]} learned`,`${q.name}: ${e.n[1]} öğrenildi`),c.x,c.y,0);if(q.tech===TECH.length)feat('learn')}}
+  const q=CU[c.cul];if(q&&q.tech<TECH.length){q.pts+=(.05*c.pop+.25*(l?trv(l,'wit'):0)+(h._school?2.5:0))*(WD.age.wit?1.5:1)*cusv(c,'wit',1)*(K[c.race].wit||1)*.5;if(q.pts>=(TECH[q.tech].f?TECH[q.tech].c:TECH[q.tech].c*(1+.35*Math.pow(q.tech,1.5)))){q.pts-=TECH[q.tech].c;q.tech++;const e=TECH[q.tech-1];logE('book',t(`${q.name}: ${e.n[0]} learned`,`${q.name}: ${e.n[1]} öğrenildi`),c.x,c.y,0);if(q.tech===TECH.length)feat('learn')}}
   // ways spread to neighbours
   if(hit(.06)){for(const o of live(CT))if(o!==c&&o.cul!==c.cul&&Math.hypot(o.x-c.x,o.y-c.y)<40&&CU[o.cul]&&CU[c.cul]){const a=CU[c.cul].tech,b=CU[o.cul].tech;if(a>b+1&&!atWar(o.kd,c.kd)&&hit(.25)){o.cul=c.cul;DIRTY.zone=true;break}if(a>b&&hit(.3))CU[o.cul].pts+=8}}
   // stores

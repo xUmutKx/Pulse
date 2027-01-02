@@ -13,6 +13,8 @@
 - [ ] Hane: kendi karakterini yaratma (yuvarlak top kafa gibi durmasın), piksel görünümü de kaliteli olsun, evin dışı görünsün ve yeşil olsun, bol eşya; ek paket gibi içerik (aşk, aile, ev, dışarı), bu türün bilinen oyunlarından esinli ama kopya değil.
 - [ ] Şehir kurma oyunu (Ilıcapınar ekranı): elektrik kabloyla taşınır, santral ve eşya yerleşimi; gürültü, koku, kirlilik; daha geniş okyanus; binalar zamanla gelişir; 2.5D gezinti; DLC gibi ek paketler (8 paket); amaçlar ve senaryolar; çok daha fazla içerik.
 - [ ] Ya Tutarsa (hamur oyunu, beğenildi): daha çok yer ve bölüm (mutfaktan dışarı, şehir, dünya, uzay ve en küçükte atom tanecikleri); iki kişilik (ikili) oyun; yenebilecek rakipler; her şeyi yutana kadar büyüme.
+- [ ] Patika (bisiklet oyunu): sepet/ödül nesneleri daha kolay alınsın (tam ortasından geçmek gerekmesin); çok daha güzel manzaralar, dağ başından başlayan manzara izleme anları; daha iyi bisikletler alınabilsin; daha gelişmiş güneş ve ışık.
+- [x] Bir Avuç Dünya (krallık oyunu): buhar, elektrik, roket, uzay istasyonu, Ay ve Mars; krizler; bir ülkenin yönetimini alma; yeni canlılar, boy farkı, daha büyük harita (tarayıcıda denendi, telefonda denenecek).
 
 ## Eskiden kalanlar
 
