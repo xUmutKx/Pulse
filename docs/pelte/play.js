@@ -26,7 +26,9 @@ const canEat=(o,f)=>f.t==='f'?KIND[o.k].eats.includes(f.k)||o.k2>=0&&KIND[o.k2].
 function eat(o,f){f.dead=1;o.hun=0;o.eat=1.3;o.tgt=null;kick(o,2.6);snd('eat',o.x,o.y,o.z);G.ev.push(['crumb',f.x,f.y,f.z,f.t==='f'?FOOD[f.k].c:KIND[f.k].a]);if(f.t==='b'){o.k2=f.k;const c=Math.min(o.k,f.k)+'.'+Math.max(o.k,f.k);o.out=[];if(!S.cross[c]){S.cross[c]=1;say(t('A cross: ','Kırma: ')+nameOf(keyOf(o)),2)}snd('cross',o.x,o.y,o.z);G.ev.push(['ring',o.x,o.y+.6,o.z,KIND[f.k].a]);return}
  const fav=KIND[o.k].fav===f.k||o.k2>=0&&KIND[o.k2].fav===f.k;o.out=[];for(const k of o.k2>=0?[o.k,o.k2]:[o.k])for(let i=0;i<(fav?2:1);i++)o.out.push(k);if(o.pen>=0)S.n.fed++}
 function toss(o,tx,tz,up,sp){const d=hyp(tx-o.x,tz-o.z)||1;o.vx=(tx-o.x)/d*sp;o.vz=(tz-o.z)/d*sp;o.vy=up;o.gr=false;kick(o,3.2)}
-function brain(o,dt){o.bl-=dt;if(o.bl<-.14)o.bl=any(1.6,5);if(o.eat>0){o.eat-=dt;if(o.eat<=0&&o.out){for(const k of o.out){const a=any(0,TAU);make('b',k,o.x,o.y+1.1,o.z,{vx:Math.cos(a)*1.7,vz:Math.sin(a)*1.7,vy:4.2,pen:o.pen})}if(o.out.length){snd('pop',o.x,o.y,o.z);kick(o,-3)}o.out=null}return}
+function brain(o,dt){if(o.dance>0){o.dance-=dt;if(o.gr&&!o.held&&(o.dh=(o.dh||0)-dt)<=0){o.dh=.5;o.vy=3.2;o.gr=false;o.turn=(o.yaw||0)+PI*.95;kick(o,2.4);G.ev.push(['note',o.x,o.y+2.1,o.z,o.k])}return}
+ if(o.pen>=0&&o.gr&&o.mood===3&&!o.held&&Math.random()<dt/45)o.dance=any(2.5,4);
+ o.bl-=dt;if(o.bl<-.14)o.bl=any(1.6,5);if(o.eat>0){o.eat-=dt;if(o.eat<=0&&o.out){for(const k of o.out){const a=any(0,TAU);make('b',k,o.x,o.y+1.1,o.z,{vx:Math.cos(a)*1.7,vz:Math.sin(a)*1.7,vy:4.2,pen:o.pen})}if(o.out.length){snd('pop',o.x,o.y,o.z);kick(o,-3)}o.out=null}return}
  const K=KIND[o.k],slp=isNight()&&o.k!==5&&o.hun<.8;o.slp=slp&&o.gr;o.hun=Math.min(1,o.hun+dt/(slp||wild(o)?400:150));o.mood=o.hun>.85?3:o.hun>.45?2:o.glad>0?1:0;if(o.glad>0)o.glad-=dt;if(slp)return;
  if(!o.gr||o.held)return;o.wait-=dt;
  if(o.hun>.35&&(o.look=(o.look||0)-dt)<=0){o.look=.6;o.tgt=null;let b=o.pen>=0?12:9;for(const f of G.o)if(f.t!=='s'&&!f.dead&&f.pen===o.pen&&Math.abs(f.y-o.y)<1.3&&canEat(o,f)){if(f.t==='b'&&(o.hun<.55||f.age<2))continue;const d=hyp(f.x-o.x,f.z-o.z)+(f.t==='b'?3:0);if(d<b){b=d;o.tgt=f}}}
@@ -91,8 +93,11 @@ function sleep(){const h=S.tod>.3?1-S.tod+.3:.3-S.tod,sec=h*DAYLEN;if(S.tod>.3)n
 const DAYLEN=720;
 const nearWhat=p=>{if(hyp(p.x-5,p.z-45)<3.4)return{k:'cart'};if(hyp(p.x,p.z-65)<2.8)return{k:'house'};for(let i=0;i<6;i++){const c=PLOTS[i],s=c[0]<0?1:-1;if(hyp(p.x-c[0]-s*5.1,p.z-c[1]-2.2)<2.2)return{k:'plot',i}}return null};
 let slow=0;
+function dance(P){let n=0;for(const o of G.o)if(o.t==='s'&&o.pen===P&&!o.dead){o.dance=5+Math.random();o.dh=Math.random()*.5;n++}return n}
+function startRace(){G.race={i:0,t:0};G.ev.push(['race',0])}
+function raceStep(dt,p){const R=G.race;if(!R)return;R.t+=dt;if((R.u=(R.u||0)-dt)<=0){R.u=.2;G.ev.push(['tick'])}const g=GATES[R.i];if(hyp(p.x-g[0],p.z-g[1])<3.6){R.i++;G.ev.push(['gate',R.i]);if(R.i>=GATES.length){const s=Math.round(R.t*10)/10,b=S.race.best,won=!b||s<b;S.race.runs++;if(won)S.race.best=s;const c=won&&b?80:40;addCoin(c);G.ev.push(['raced',s,won,c]);G.race=null;store()}}else if(R.t>300){G.race=null;G.ev.push(['raced',0,false,0])}}
 function step(dt,I){G.t+=dt;S.min+=dt/60;S.tod+=dt/DAYLEN;if(S.tod>=1){S.tod-=1;newDay()}
- const p=G.p;walk(p,I,dt);bellows(p,I,dt);slow=(slow+1)&3;let i=0;
+ const p=G.p;walk(p,I,dt);bellows(p,I,dt);raceStep(dt,p);slow=(slow+1)&3;let i=0;
  for(const o of G.o){if(o.dead)continue;const near=o.pen>=0||!far(o.x,o.z)||o.fly>0;const k=near?1:4;if(!near&&(i++&3)!==slow)continue;const q=dt*k;if(o.sucked>0)o.sucked-=q;if(o.t==='s'){if(!(o.sucked>0))brain(o,q);o.sv+=(-o.sq*150-o.sv*9)*Math.min(q,.03);o.sq=clamp(o.sq+o.sv*Math.min(q,.03),-.42,.5);if(o.turn!==undefined)o.yaw+=turn(o.turn-o.yaw)*(1-Math.exp(-9*q))}body(o,q)}
  crowd();basket();plotsStep(dt);
  let n=0;for(const o of G.o)if(!o.dead&&!(o.t!=='s'&&o.pen<0&&!o.hang&&o.age>240&&far(o.x,o.z)))G.o[n++]=o;G.o.length=n;

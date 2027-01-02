@@ -16,6 +16,10 @@ const UPS=[
  {id:'sack',n:t('Bigger sacks','Büyük torbalar'),d:t('Ten more of everything in each sack.','Her torbaya on tane daha.'),c:[150,400,900]},
  {id:'reach',n:t('Long nozzle','Uzun ağızlık'),d:t('The bellows pull from farther away.','Körük daha uzaktan çeker.'),c:[120,350]},
  {id:'boot',n:t('Felt boots','Keçe çizme'),d:t('Run longer and jump higher.','Daha uzun koş, daha yüksek zıpla.'),c:[100,300]}];
+/* costumes a penned jelly can wear, each after an animal */
+const SKINS=[{id:'cat',n:t('Cat ears','Kedi kulağı'),c:120},{id:'dog',n:t('Dog ears','Köpek kulağı'),c:120},{id:'bunny',n:t('Bunny ears','Tavşan kulağı'),c:150},{id:'bear',n:t('Bear ears','Ayı kulağı'),c:150},{id:'fox',n:t('Fox ears and tail','Tilki kulağı ve kuyruğu'),c:220},{id:'frog',n:t('Frog eyes','Kurbağa gözü'),c:180},{id:'bee',n:t('Bee wings','Arı kanadı'),c:240},{id:'fly',n:t('Firefly lantern','Ateş böceği feneri'),c:300}];
+/* the pasture run: through seven gates, from the Fold round the valley and home */
+const GATES=[[0,-4],[-52,-6],[-30,-36],[10,-40],[36,-22],[30,12],[8,20]];
 const cap=()=>20+S.up.sack*10,reach=()=>9+S.up.reach*3;
 const GOALS=[
  {n:4,k:'take',s:t('Take in 4 jellies with the bellows','Körükle 4 pelte topla')},
