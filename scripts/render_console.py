@@ -116,7 +116,7 @@ def row(j):
         p = cam + rd[hit] * t[hit, None]; v = -rd[hit]
         n = normal(p); m = parts(p).argmin(-1)
         albedo = np.zeros((p.shape[0], 3)); f0 = np.full(p.shape[0], 0.045); spec = np.full(p.shape[0], 60.0); mirror = np.ones(p.shape[0])
-        for k, a, f, s, mi in ((0, (0.006, 0.007, 0.010), 0.05, 220, 0.75), (1, (0.78, 0.80, 0.84), 0.045, 90, 0.55), (2, (0.05, 0.05, 0.06), 0.04, 60, 0.3),
+        for k, a, f, s, mi in ((0, (0.006, 0.007, 0.010), 0.05, 220, 0.75), (1, (0.78, 0.80, 0.84), 0.045, 90, 0.55), (2, (0.80, 0.83, 0.88), 0.04, 60, 0.3),
                                (3, (0.012, 0.013, 0.016), 0.06, 60, 0.5), (4, (0.05, 0.05, 0.06), 0.75, 120, 1.0), (5, (0.008, 0.009, 0.011), 0.04, 30, 0.3), (6, (0.30, 0.32, 0.35), 0.5, 90, 0.8)):
             w = m == k; albedo[w] = a; f0[w] = f; spec[w] = s; mirror[w] = mi
         occ = ao(p, n)
@@ -124,6 +124,7 @@ def row(j):
         diff = (np.clip(n @ KEY, 0, 1) * shk)[:, None] * np.array([0.80, 0.77, 0.73]) + np.clip(n @ FILL, 0, 1)[:, None] * np.array([0.17, 0.19, 0.24]) \
              + (0.20 + 0.16 * n[:, 1])[:, None] * np.array([0.9, 0.95, 1.05]) + (np.clip(n @ RIM, 0, 1) ** 2)[:, None] * np.array([0.35, 0.38, 0.45])
         c = albedo * diff * occ[:, None]
+        c[m == 2] = albedo[m == 2] * 0.55
         hv = n3(KEY + v)
         c += (f0 * np.clip((n * hv).sum(-1), 0, 1) ** spec * (spec + 8) / 30 * shk)[:, None]
         nv = np.clip((n * v).sum(-1), 0, 1)
