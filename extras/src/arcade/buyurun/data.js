@@ -135,4 +135,4 @@ const AIMS_X={};/* goals that life.js brings */
 const PRIZE=[2500,6000,12000];
 const AIMN={cured:t('people cured','kişi iyileşti'),rep:t('good name','itibar'),kinds:t('kinds of room','çeşit oda'),money:t('in the till','kasada'),look:t('beauty','güzellik')};
 /* The five kinds of house. Only the first can be played so far. */
-const HOUSES=[['hosp',t('Hospital','Hastane'),1],['camp',t('Campus','Kampüs')],['muse',t('Museum','Müze')],['ship',t('Ship','Gemi')],['hotel',t('Hotel','Otel')]];
+const HOUSES=[['hosp',t('Hospital','Hastane'),1],['camp',t('Campus','Kampüs')],['muse',t('Museum','Müze')],['ship',t('Ship','Gemi')],['hotel',t('Hotel','Otel')],['rest',t('Restaurant','Lokanta')]];
