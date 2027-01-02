@@ -426,7 +426,7 @@ internal fun Mix3D(k: LxKit, open: (String, String) -> Unit) {
         }
         Head(tr("Desktop", "Masaüstü"))
         Pick("desk.shape", "plain", listOf("plain" to tr("Icons", "Simge"), "disc" to tr("Discs", "Disk"), "case" to tr("Game cases", "Oyun kutusu")))
-        if (DeskShape.of(look) == "disc") { Flag(null, tr("Disc player", "Disk çalar"), "disc.box", true); if (DeskShape.player(look)) { Pick("disc.size", "m", sizes); Flag(null, tr("Discs fly into it", "Diskler içine uçsun"), "disc.move", true) } }
+        if (DeskShape.of(look) == "disc") { Flag(null, tr("Disc player", "Disk çalar"), "disc.box", true); if (DeskShape.player(look)) { Pick("disc.kind", "console", listOf("console" to tr("Console", "Konsol"), "box" to tr("Box", "Kutu"))); Pick("disc.size", "m", sizes); Flag(null, tr("Discs fly into it", "Diskler içine uçsun"), "disc.move", true) } }
         Flag("tag", tr("Names under icons", "Simge adları"), "desk.names", true); Flag("planet", tr("Space", "Uzay"), "sky.wall", false); Flag("rain", tr("Weather", "Hava"), "sky.wx", false)
         if (DeskWeather.on()) { Flag(null, tr("Sun", "Güneş"), "wx.sun", true); Flag(null, tr("Moon", "Ay"), "wx.moon", true); Flag(null, tr("Clouds", "Bulutlar"), "wx.cloud", true); Flag(null, tr("Rain and snow", "Yağmur ve kar"), "wx.rain", true); Flag(null, tr("Wind", "Rüzgâr"), "wx.wind", true); Flag(null, tr("Lightning", "Şimşek"), "wx.bolt", true); Flag(null, tr("Fog", "Sis"), "wx.fog", true) }
         Flag("bird", "Tux", "tux.on", false)
