@@ -28,3 +28,6 @@ index.html page and overlays; art.js felt painter, letters, sprites; data.js goo
 
 ## 2027-01-01: 10 new weapons and a charm
 Ladle (arc), Copper tray (boomerang), Pins (fast shot), Skewer (lunge), Chili flakes (burning cloud), Sparkler rocket (lob), Hand mirror (beam), Broom (slow drill), Finger cymbals (ring), Spinning top (orbit); charm Thimble (+damage, a little speed). 21 weapons, 7 charms. Shots of the boomerang and drill kinds draw their own ware (sk), shot kinds their own ammo.
+
+## 2027-01-02: sixteen waves
+A run is now 16 waves: after the Mother Moth on wave 8 come seven heavier waves and then she is back from the attic (2.3x health, 20 dust shots, six holes). Foes after wave 8 grow more slowly (hp 2.2 + 0.14 a wave). Bot (heybe-tools/sim.js, 30 runs): Calm 29 wins, Normal 22, Hard 2; most losses are still at the first Mother Moth.
