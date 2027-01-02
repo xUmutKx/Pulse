@@ -25,4 +25,4 @@ Maps, each with its own rule and print colours: Night market (awnings that bounc
 Modes: cups of several maps, free play, draw your own course and share it as a text code, house rules (gravity, all slippers, lava wash water). Hats and coats won with socks. Replay of the funniest fall.
 
 ## Known gaps
-No online yet, no gamepad, no replay. The new 13 maps share one look and have no rule of their own. Balance measured with bots only.
+Online is in (net.js: host runs the evening, each phone its own animal, up to 5 people); tried with two browser pages through a mock room only. No gamepad, no replay. The new 13 maps share one look and have no rule of their own. Balance measured with bots only.

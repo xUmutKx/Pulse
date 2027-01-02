@@ -1,6 +1,6 @@
 # Sırada (2 Ocak 2027)
 
-1. Damdan Düşen: online (14 harita yapıldı), parti odası ve oyuncu sayısı, görünüm (plan: plans/games/damdan-plan.md).
+1. Damdan Düşen: online gerçek ağda ve telefonda denenecek; parti odası ve oyuncu sayısı, görünüm (plan: plans/games/damdan-plan.md).
 2. Korku oyunları: her biri en az 30 dakika.
 3. Online: Sahte Eser, Kibrit.
 4. İçeriği az oyunlar: Açık Kalan Işık, Kutu Alayı, Hane, Kabuk Adası, Brinewell.
