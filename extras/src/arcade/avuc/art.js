@@ -16,8 +16,15 @@ class P{constructor(w,h){this.w=w;this.h=h;this.d=new Uint8Array(w*h*4)}
   n(k,s=1){/* grain */for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++){const i=(y*this.w+x)*4;if(this.d[i+3]&&h2(x*s+k,y+k*7)>.8)for(let q=0;q<3;q++)this.d[i+q]=this.d[i+q]*.88}return this}
   flip(){const q=new P(this.w,this.h);for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++)for(let k=0;k<4;k++)q.d[(y*this.w+x)*4+k]=this.d[(y*this.w+this.w-1-x)*4+k];return q}}
 /* ---- one big sheet ---- */
-const AW=1024,SHEET=new Uint8Array(AW*AW*4),SP={};let ax=1,ay=1,ah=0;
-function put(k,p){if(ax+p.w+1>AW){ax=1;ay+=ah+1;ah=0}if(ay+p.h+1>AW)throw Error('sheet full');for(let y=0;y<p.h;y++)SHEET.set(p.d.subarray(y*p.w*4,(y+1)*p.w*4),((ay+y)*AW+ax)*4);SP[k]={x:ax,y:ay,w:p.w,h:p.h,p,uv:[ax/AW,ay/AW,p.w/AW,p.h/AW].map(v=>Math.round(v*65535))};ax+=p.w+1;ah=Math.max(ah,p.h);return SP[k]}
+const AW=2048,SHEET=new Uint8Array(AW*AW*4),SP={};let ax=1,ay=1,ah=0;
+/* living things and trees are drawn again twice as fine: the steps of the edges are rounded off (the EPX rule), then each
+   body is lit from the upper left with a chequered step between the shades, and a bright rim where it meets the dark edge */
+function fine(p){const W_=p.w*2,H_=p.h*2,q=new P(W_,H_),key=(x,y)=>{if(x<0||y<0||x>=p.w||y>=p.h)return 0;const i=(y*p.w+x)*4,d=p.d;return d[i+3]?d[i]*16777216+d[i+1]*65536+d[i+2]*256+d[i+3]:0},set=(x,y,k)=>{if(!k)return;const i=(y*W_+x)*4;q.d[i]=k/16777216|0;q.d[i+1]=k/65536&255;q.d[i+2]=k/256&255;q.d[i+3]=k%256};
+  let x0=p.w,y0=p.h,x1=0,y1=0;for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){const E=key(x,y),B=key(x,y-1),D=key(x-1,y),F=key(x+1,y),H=key(x,y+1);if(E){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}set(x*2,y*2,D===B&&B!==F&&D!==H?D:E);set(x*2+1,y*2,B===F&&B!==D&&F!==H?F:E);set(x*2,y*2+1,D===H&&D!==B&&H!==F?D:E);set(x*2+1,y*2+1,H===F&&D!==H&&B!==F?F:E)}
+  const dark=i=>q.d[i+3]===0||q.d[i+3]===255&&q.d[i]+q.d[i+1]+q.d[i+2]<110,w=Math.max(1,x1-x0+1)*2,h=Math.max(1,y1-y0+1)*2,mul_=new Float32Array(W_*H_);
+  for(let y=0;y<H_;y++)for(let x=0;x<W_;x++){const i=(y*W_+x)*4;if(dark(i)||q.d[i+3]===EM)continue;const u=(x-x0*2)/w,v=(y-y0*2)/h;let s=1.16-u*.2-v*.22+(((x+y)&1)?.025:-.025);s=Math.round(s*10)/10;if(x>0&&y>0&&(dark(i-4)||dark(i-W_*4)))s+=.16;else if(x<W_-1&&y<H_-1&&(dark(i+4)||dark(i+W_*4)))s-=.14;mul_[y*W_+x]=s}
+  for(let n=0;n<W_*H_;n++)if(mul_[n])for(let c=0;c<3;c++)q.d[n*4+c]=clamp(q.d[n*4+c]*mul_[n],0,255);return q}
+function put(k,src){const live=(k[0]==='u'||k[0]==='o')&&k[1]==='_',p=live?fine(src):src;if(ax+p.w+1>AW){ax=1;ay+=ah+1;ah=0}if(ay+p.h+1>AW)throw Error('sheet full');for(let y=0;y<p.h;y++)SHEET.set(p.d.subarray(y*p.w*4,(y+1)*p.w*4),((ay+y)*AW+ax)*4);SP[k]={x:ax,y:ay,w:src.w,h:src.h,p:src,uv:[ax/AW,ay/AW,p.w/AW,p.h/AW].map(v=>Math.round(v*65535))};ax+=p.w+1;ah=Math.max(ah,p.h);return SP[k]}
 /* ---- ground patterns: 32 rows of four 16x16 pieces, each pixel one of four shades ---- */
 const PAT=new Uint8Array(64*512);
 (()=>{const S=(p,v,x,y,s)=>{PAT[(p*16+(y&15))*64+v*16+(x&15)]=s},each=(p,f)=>{for(let v=0;v<4;v++)for(let y=0;y<16;y++)for(let x=0;x<16;x++)S(p,v,x,y,f(x,y,v,h2(x+v*31+p*97,y+p*13)))};
