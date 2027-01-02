@@ -90,7 +90,7 @@ object AiEngine {
             val path = Store.openPath(c, model) { keep(it) } ?: return false
             val err = Lrt.load(c, path, Store.accel(c), model.sees, model.hears, Store.contextFor(c, model))
             if (err != null) { lastError = err; onLrt = false; loadedId = null; return false }
-            if (!Lrt.newChat(system)) { lastError = "LiteRT-LM"; return false }
+            if (!Lrt.newChat(system, AiTune.temperature(c).takeIf { it >= 0f }?.toDouble() ?: 1.0, AiTune.topK(c).takeIf { it > 0 } ?: 64, AiTune.topP(c).takeIf { it >= 0f }?.toDouble() ?: .95)) { lastError = "LiteRT-LM"; return false }
             onLrt = true; loadedId = model.id; vision = model.sees
             return true
         }
@@ -135,7 +135,8 @@ object AiEngine {
     fun fullness(chars: Int): Float = if (onLrt) Lrt.tokens().toFloat() / Lrt.maxTokens.coerceAtLeast(1) else chars / 3.5f / 4096f
 
     /** The longest answer worth asking for: long enough for a whole file of code. */
-    fun answerRoom(): Int = if (onLrt) (Lrt.maxTokens / 2).coerceIn(1024, 8192) else 2048
+    fun answerRoom(c: Context): Int = AiTune.answer(c).takeIf { it > 0 }?.let { if (onLrt) it.coerceAtMost(Lrt.maxTokens) else it }
+        ?: if (onLrt) (Lrt.maxTokens / 2).coerceIn(1024, 8192) else 2048
 
     /** A question about a picture (JPEG bytes): only for a model that can see (see [vision]). */
     fun askPicture(c: Context, text: String, picture: ByteArray, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =

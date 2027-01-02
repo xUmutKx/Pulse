@@ -138,7 +138,7 @@ function tick(dt){S.tm+=dt;if(S.tm>=DAYLEN){S.tm-=DAYLEN;S.day++;const pay=S.sta
   const st=RG().stars[S.star];if(st&&st.every(([k,n])=>have(k)>=n)){const g=PRIZE[S.star];S.star++;S.money+=g;ev('star',g)}}
 const have=k=>k==='kinds'?kinds():Math.floor(S[k]);
 /** What is kept: the house and its workers. Visitors come anew. */
-const pack=()=>({...S,rooms:S.rooms.map(({k,x,z,r,f,id,lv,done,wear,broke,rw,rd,dr,hx,hz,wt,wc,fk,mk,sv})=>({k,x,z,r,f,id,lv,done,wear,broke,rw,rd,dr,hx,hz,wt,wc,fk,mk,sv})),staff:S.staff.map(({role,name,skill,tr,pay,look,id,en,xp,post,keen,sour})=>({role,name,skill,tr,pay,look,id,en,xp,post,keen,sour}))});
+const pack=()=>({...S,rooms:S.rooms.map(({k,x,z,r,f,id,lv,done,wear,broke,rw,rd,dr,hx,hz,wt,wc,fk,mk,sv,dirt})=>({k,x,z,r,f,id,lv,done,wear,broke,rw,rd,dr,hx,hz,wt,wc,fk,mk,sv,dirt})),staff:S.staff.map(({role,name,skill,tr,pay,look,id,en,xp,post,keen,sour})=>({role,name,skill,tr,pay,look,id,en,xp,post,keen,sour}))});
 /** Houses kept from before the floors grew: each room and thing looks for a place of its new size near where it stood; what finds none is paid back in full. */
 function moveIn(old){const L=S.rooms,rooms=L.filter(r=>!ROOMS[r.k].thing),things=L.filter(r=>ROOMS[r.k].thing&&!ROOMS[r.k].wall),hung=L.length-rooms.length-things.length;S.rooms=[];lay();const o=old?[6,8]:[0,0];
   const near1=(r,x,z,w,k)=>{const q={k:r.k,x,z,r:r.r,id:0};let best=null,bd=1e9;for(let a=0;a<4;a++){q.r=(r.r+a)&3;const[sw,sd]=sizeOf(q);for(let j=Z0;j+sd<=D;j++)for(let i=0;i+sw<=W;i++){const e=Math.hypot(i+sw/2-x,j+sd/2-z)+a*.6;if(e>=bd)continue;q.x=i;q.z=j;if(!bad(q)){bd=e;best=[i,j,q.r]}}if(best&&a>=k)break}return best};

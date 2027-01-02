@@ -204,7 +204,7 @@ class YtxActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         YtxLook.apply()
-        idle.removeCallbacks(sleep)
+        idle.removeCallbacks(sleep); CpuGuard.stop()
         // after the first frames: making the WebView for it held the window's return
         if (timersPaused) { idle.removeCallbacks(wake); idle.postDelayed(wake, 700L) }
     }
@@ -219,10 +219,13 @@ class YtxActivity : ComponentActivity() {
     private val idle = android.os.Handler(android.os.Looper.getMainLooper())
     private var timersPaused = false
     private val sleep = Runnable {
-        if (playerHolder?.isPlaying == true || isInPictureInPictureMode) return@Runnable
+        // still playing: look again in a minute, or the scripts stay awake for hours after the sound is paused from the notification
+        if (playerHolder?.isPlaying == true || isInPictureInPictureMode) { again(); return@Runnable }
         timersPaused = true
         runCatching { android.webkit.WebView(this).apply { pauseTimers(); destroy() } }
     }
+
+    private fun again() { idle.removeCallbacks(sleep); idle.postDelayed(sleep, 60_000L) }
 
     override fun onResume() {
         super.onResume()
@@ -274,6 +277,7 @@ class YtxActivity : ComponentActivity() {
         shortsPlayerHolder?.pause()
         stoppedAt = android.os.SystemClock.elapsedRealtime()
         idle.removeCallbacks(wake); idle.removeCallbacks(sleep); idle.postDelayed(sleep, 60_000L)
+        CpuGuard.watch(this) { YtxDownloadService.running }
     }
 
     // back after a while away (not a moment in another screen of Pulse or the share sheet): YTXTube opens on Home, not on the page it was left on

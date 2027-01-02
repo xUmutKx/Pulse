@@ -287,6 +287,8 @@ private fun AiModelsPage() {
     var scanDir by remember { mutableStateOf(Store.scanDir(c)) }
     // more models: litert-community's LiteRT-LM chat models on Hugging Face, read once when the page opens
     val more by produceState(emptyList<AiModel>(), Unit) { value = withContext(Dispatchers.IO) { runCatching { communityModels() }.getOrDefault(emptyList()) } }
+    // ready-made models with the refusals taken out, read from Hugging Face when the page opens
+    val freed by produceState(emptyList<AiModel>(), Unit) { value = withContext(Dispatchers.IO) { runCatching { searchHf("abliterated") }.getOrDefault(emptyList()) } }
     val onPhone by produceState(emptyList<AiModel>(), tick / 60, scanDir) { value = withContext(Dispatchers.IO) { runCatching { phoneModels(c) }.getOrDefault(emptyList()) } }
     // Pulse's own folder picker (the system one opened in Music); the path comes back as text
     val pickDir = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.PickFolder()) { path: String? ->
@@ -335,6 +337,11 @@ private fun AiModelsPage() {
         if (moreLeft.isNotEmpty()) {
             item { Section(tr("More models", "Daha fazla model")) }
             items(moreLeft.distinctBy { it.id }.sortedBy { it.bytes }, key = { "m" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+        }
+        val freedLeft = freed.filter { m -> extras.none { it.id == m.id || it.file == m.file } && moreLeft.none { it.id == m.id } }
+        if (freedLeft.isNotEmpty()) {
+            item { Section("Abliterated") }
+            items(freedLeft.distinctBy { it.id }.sortedBy { it.bytes }, key = { "a" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         }
         item { Section(tr("Vision (sees pictures)", "Görsel (resim görür)")) }
         items(CHAT_MODELS.filter { it.projector != null }, key = { "v" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
@@ -457,14 +464,21 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
     // the header and the mascot follow a chat that was already answering when it was opened
     LaunchedEffect(busy) { if (busy) onBusy(true) }
     LaunchedEffect(msgs.lastOrNull()?.text, msgs.lastOrNull()?.steps?.size) { if (busy) list.scrollToItem(0) }
-    val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u: Uri? ->
-        if (u != null) {
+    val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { us: List<Uri> ->
+        val files = mutableListOf<Pair<String, String>>()
+        for (u in us) {
             val type = c.contentResolver.getType(u) ?: ""
             when {
-                type.startsWith("image/") -> picture = pictureFrom(c, u)
-                type.startsWith("video/") || type.startsWith("audio/") -> { media = mediaFrom(c, u, type); if (media == null) attached = readAttachment(c, u) }
-                else -> attached = readAttachment(c, u)
+                type.startsWith("image/") && picture == null -> picture = pictureFrom(c, u)
+                (type.startsWith("video/") || type.startsWith("audio/")) && media == null -> { media = mediaFrom(c, u, type); if (media == null) readAttachment(c, u)?.let { files += it } }
+                else -> readAttachment(c, u)?.let { files += it }
             }
+        }
+        if (files.size == 1) attached = files[0]
+        else if (files.size > 1) {
+            // all of them go with one question; each gets its share of what a question can hold
+            val share = (48_000 / files.size).coerceIn(1_500, 12_000)
+            attached = "${files.size} ${tr("files", "dosya")}: ${files.joinToString { it.first }}" to files.joinToString("\n\n") { "--- ${it.first} ---\n${it.second.take(share)}" }
         }
     }
     // a screenshot the floating bubble took comes in attached, ready to ask about
@@ -549,7 +563,7 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                 if (pic != null && !AiEngine.vision) { a.text = tr("This model cannot see pictures. Pick a vision model in Models.", "Bu model resim göremiyor. Modeller'den görsel bir model seç."); return@launch }
                 sinceStart += full.length
                 // room for a whole file of code in one answer (LiteRT-LM models take half of their context)
-                val room = AiEngine.answerRoom()
+                val room = AiEngine.answerRoom(c)
                 val answer = when {
                     med != null -> AiEngine.askMedia(c, full, med.frames, listOfNotNull(med.clip), room)
                     pic != null -> AiEngine.askPicture(c, full, pic.second, room, think = think, raw = true)
@@ -785,6 +799,8 @@ private fun AiSettingsDialog(onClose: () -> Unit, onModels: () -> Unit) {
                 }
                 AiSwitch(thinkOn, { thinkOn = it; AiThinkPref.set(c, it) })
             }
+            // how the models answer
+            AiTuneRows(AiInk, AiSub, AiAccent)
             // phone control: on a hidden screen of its own, and how much it asks
             var hiddenOn by remember { mutableStateOf(AiPhone.hidden(c)) }
             var askAll by remember { mutableStateOf(AiPhone.askAll(c)) }

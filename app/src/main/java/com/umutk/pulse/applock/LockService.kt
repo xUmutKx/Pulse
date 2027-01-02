@@ -196,7 +196,7 @@ class LockService : AccessibilityService() {
     // the usage-stats query is a binder call: it runs on its own thread so it never holds up an accessibility event on the main thread
     private val bg by lazy { Handler(android.os.HandlerThread("applock-poll").apply { start() }.looper) }
     private val bgPoll = object : Runnable {
-        override fun run() { runCatching { pollOnce(); closedCheck() }.onFailure { Log.e("AppLock", "poll failed", it) }; bg.postDelayed(this, pollDelay(120L)) }
+        override fun run() { runCatching { pollOnce(); closedCheck() }.onFailure { Log.e("AppLock", "poll failed", it) }; bg.postDelayed(this, pollDelay(if (streamLive()) 1000L else 120L)) }
     }
 
     /**

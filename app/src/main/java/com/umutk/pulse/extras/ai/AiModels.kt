@@ -201,7 +201,9 @@ object Store {
     fun contextFor(c: Context, m: AiModel): Int {
         val ram = Device.ramBytes(c) / 1_000_000_000.0
         val cap = when { ram >= 11 -> 16384; ram >= 7 -> 8192; ram >= 5 -> 4096; else -> 2048 }
-        return if (m.context > 0) minOf(m.context, cap) else cap
+        // the owner's own choice goes past the careful limit for the phone's memory, never past what the model file takes
+        val want = AiTune.context(c).takeIf { it > 0 } ?: cap
+        return if (m.context > 0) minOf(m.context, want) else want
     }
     fun active(c: Context, kind: String): String? = sp(c).getString("active_$kind", null)
     fun setActive(c: Context, kind: String, id: String) { sp(c).edit().putString("active_$kind", id).apply() }
