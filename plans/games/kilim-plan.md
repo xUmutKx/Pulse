@@ -27,3 +27,6 @@ Target: about 10 hours to the last queen.
 Stage 1 is on main and live at the site's /Pulse/kilim/. Seen in a browser upright and wide: title, lesson, cards, fight by day and night, menu, village. Seen only in the node rig: the Great Moth's fight, the pages for learning and for the end of a walk. Nothing half done; stage 2 above is next. Small things left: the site's own round buttons lie over the lower right corner of the panel for a few seconds after coming back to the road.
 Not seen in a browser yet (the old script was still in its store): on screens at least 640 high and wide, the bag and the numbers should stand open in the right panel. Look at this first.
 The task's card could not be set (hourly limit): it should say that stage 1 is live and stage 2 waits its turn.
+
+## 2027-01-02: Stitch house and three new motifs
+Village has a sixth house, the Stitch house (Nakış evi, 3 steps), drawn on the hill in the middle. Each step opens a land motif: Star (+3 dodge), Hands on hips (+0.5 guard), Scorpion (+4 strike back). They take running water and twins like the other land motifs. Bot with every house full: Normal wins 34 in 40 (was 26), Hard 12 in 40 (was 2). Save key unchanged (b.stitch).
