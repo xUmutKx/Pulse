@@ -17,3 +17,10 @@ One valley, five grounds (Fold, Bell Meadow, Bramble Wood, Ember Terrace, Glass 
 
 ## Known gaps
 Seen only as drawn pictures and in the page test, never on a real phone: frame rate there is unknown (it lowers its own sharpness and grass when slow). No gamepad test. Without WebGL 2 it only says so. Stumps of behaviour: all kinds hop alike, apart from height.
+
+## 2027-01-02: costumes, dancing, the pasture run
+- Costumes after animals (data.js SKINS, models.js c*): cat, dog, bunny, bear, fox (ears and tail), frog eyes, bee wings, firefly lantern. Bought in the House (120-300 coins); each one is put on a kind and then every jelly of that kind in a pen wears it (S.skins, S.wear).
+- Dancing: a happy jelly in a pen dances now and then by itself; "Make them dance" on a pen's board makes all of them dance for about five seconds, with notes in the air.
+- The pasture run (House > Run): seven gates round the valley on foot against the clock (GATES), timer and gate in the goal bar, 40 coins, 80 for a new best. Bot in node: all seven gates in 39 s from the Fold.
+- Seen in the real renderer (_test/shot.js with a scene set in code): frog eyes, firefly lantern and cat ears on penned jellies.
+Not done from Roket's list: "haritayı pixle" (not sure what is meant), and the things lying on top of each other (not found yet).
