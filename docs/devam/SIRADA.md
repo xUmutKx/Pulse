@@ -25,6 +25,7 @@
 - [x] Bir Avuç Dünya: ırklar ilkel çağdan başlıyor, binalar çağla ve ırka göre değişiyor (çadır/höyük, ahşap, taş, cam-beton).
 - [x] Bir Avuç Dünya: düz görünümde binalar 2B piksel resim (çadır, ev, apartman), alttaki iki satır yazı yerine tek satır kaydırılan ikonlar.
 - [ ] Pulse pil/işlemci raporu (2.8.60, 30 dakikada %54): logcat okuyan kilit iş parçacığı, uygulama kilidi/site süresi yoklamaları, video/ses çalma kontrol edilecek.
+- [x] Bir Avuç Dünya: her ırk kendi doğasına göre ev yapıyor (kedi evi, iglo, mantar, canlı ağaç, yuva, deniz kabuğu…).
 
 ## Eskiden kalanlar
 
