@@ -2,6 +2,8 @@
 'use strict';
 const spaceOf=k=>{const s=WD.space||(WD.space={});return s[k.id]||(s[k.id]={born:k.born,p:0,st:0,moon:0,mars:0,next:0})};
 const capTech=(k,n)=>{const c=CT[k.cap];return !!c&&!c.gone&&knows(c,n)};
+/* 0 stone age, 1 wood and tile, 2 stone and iron, 3 steam and after */
+const ERA={};const eraOf=c=>{const q=c&&CU[c.cul];if(!q)return 1;return q.tech<3?0:q.tech<9?1:knows(c,'steam')?3:2};
 /* ---- a rocket goes up ---- */
 EVT.rocket=e=>{e.t++;const z=e.z+e.t*e.t*.012;for(let i=0;i<3;i++)fxP('flame',e.x+rr(-.15,.15),e.y+rr(-.15,.15),z,rr(-.3,.3),rr(-.3,.3),-1.5,{s:.5});fxP('smoke',e.x+rr(-.4,.4),e.y+rr(-.4,.4),z-.8);return e.t>55};
 function launch(k,c,b){const s=spaceOf(k),x=b.x+b.w/2,y=b.y+b.h/2;s.p++;event('rocket',x,y,{z:yAt(x,y)+1,t:0});sfx3('horn',x,y);quake(.1);
@@ -31,7 +33,7 @@ kingdomTick=function(k){kingdomBase(k);if(k.gone||!(k.cts||[]).length)return;con
   for(const c of k.cts){if(!knows(c,'rocket'))continue;const b=c.h&&c.h._pad;if(!b)continue;const s=spaceOf(k);if(s.born!==k.born){delete WD.space[k.id];continue}if(WD.tick>s.next){s.next=WD.tick+YEAR*(k.foc==='space'?1:2);launch(k,c,b)}break}
   const s=WD.space&&WD.space[k.id];if(s&&s.born===k.born&&(s.moon||s.mars)&&hit(.12)){const c=CT[k.cap];if(s.moon)s.moon+=Math.ceil(s.moon*.01);if(s.mars)s.mars+=Math.ceil(s.mars*.012);s.moon=Math.min(999,s.moon);s.mars=Math.min(999,s.mars);if(c){c.gold+=(s.moon+s.mars)*.03;const q=CU[c.cul];if(q)q.pts+=(s.moon+s.mars)*.15}}};
 const cityBase=cityTick;
-cityTick=function(c){cityBase(c);if(c.gone||!c.pop)return;const k=KD[c.kd];if(!k||k.gone)return;const h=c.h||{},q=CU[c.cul];
+cityTick=function(c){cityBase(c);if(c.gone||!c.pop)return;const er=eraOf(c);if(c.era!==er){const was=c.era;c.era=er;for(const i of c.blds){const b=BL[i];if(b)DIRTY.prop[(b.y/CH|0)*DIRTY.cw+(b.x/CH|0)]=1}if(was!==undefined&&er>was)logE('star',t(`${c.name} steps into a new age`,`${c.name} yeni bir çağa adım attı`),c.x,c.y)}const k=KD[c.kd];if(!k||k.gone)return;const h=c.h||{},q=CU[c.cul];
   if(k.tax===0){c.joy=Math.min(100,c.joy+.8);c.loyal=Math.min(100,c.loyal+.4)}else if(k.tax===2){c.gold+=c.pop*.01;c.joy=Math.max(0,c.joy-.9);c.loyal=Math.max(0,c.loyal-.35)}
   if(k.foc==='food')c.food+=c.pop*.025;else if(k.foc==='build'){c.wood+=.7;c.stone+=.5}else if(k.foc==='wit'&&q)q.pts+=.04*c.pop;else if(k.foc==='space'&&q)q.pts+=.025*c.pop;else if(k.foc==='war'&&hit(.2)){const u=pick(c.all);if(u&&grown(u)&&u.job!=='soldier'&&u.rank!=='king'&&c.sol<c.ad*.4){u.job='soldier';u.tk=null;arm(u,c);c.sol++}}
   if(h._factory){c.metal=Math.min(60+c.pop*3,c.metal+.5);c.gold+=.15}if(h._plant){if(q)q.pts+=4;c.joy=Math.min(100,c.joy+.2)}if((h._factory||h._plant)&&hit(.2))fxAt2('smoke',(h._factory||h._plant).x+.7,(h._factory||h._plant).y+.7,yAt(c.x,c.y)+4)};
