@@ -516,7 +516,7 @@
 "cover.jpg": "c3fb88a1d6c4037f84f7a53ae1424c3aad2b54c9f62c0f2813261ef5ecbafb25",
 "fonts/OFL.txt": "caddda91eee93f1d775e3a2d8c4915bbf040988bac65756d66fcf5510bb40773",
 "fonts/antonio.woff2": "25a439f6e70ac024c22a50c20bbd7f9d81ed2c0c582c9b3a0f22e2df40ee24cd",
-"game.js": "031a94809dd330171f1dc542a83eca9c3cb3922bbb3e7065adbc4589ce8976db",
+"game.js": "c5be0be5ccc265f68ba773a5b6c644f9d17eb69a7b85f41ab6d97159570b915b",
 "index.html": "9367e1298136dc7aa4c2bb0a29c83a3561dfd02072c470a34cfec38c0432ced3",
 "net.js": "e6cb6c7ac4efedfbcc60f35734b7af62ea5a3fd7d2e2404ad36168cd04e35bb3",
 "promo/1.jpg": "5ec808a2b3c6bbee30c01c474450db810b7e127710185600eb813f79373af2e2",
@@ -528,8 +528,8 @@
 },
 "k": "arcade",
 "n": "Off the Roof",
-"sha": "abaea040346761921654b8f1b1bb7620ef7f024e99327d23fe8b28492716924e",
-"size": 1147243
+"sha": "b221e8ac69db6bf5f9104da6d168ce8d51ff5381cf4f61eb5d4c0e98b9f332e4",
+"size": 1147320
 },
 "deeplantern": {
 "a": {
@@ -1445,9 +1445,9 @@
 "OFL.txt": "336b82e5b8e27ed39c624453cb6a50968d5a562837dbf44b719a00d1d9b2c209",
 "alegreya-latin-400.woff2": "9ec10a39d64638bd864f0b07d8fee587365b4ec641d72474da2a01b45f68cc18",
 "alegreya-latin-ext-400.woff2": "bed4de2f0f6b03722f0224196896b8e337e67fa7e0d044fca3916bd95e2cd005",
-"art.js": "eecf5711d5a5b58fb0b296afca1b1593908dcff85fab8f7f8407f28a19b25dea",
+"art.js": "1458d44b3b25f4c779677044bc29cfdb59c313f5bad8fdb3355a69ab7d892de2",
 "cover.jpg": "efaaba519ceb2669f389b8d5e2045c09817822cd3cef1f9d703746142632cd29",
-"game.js": "4de550131c63eec13328987616ca4748a8451ed35fddff00d963fbfe31baecf9",
+"game.js": "892bc6f9108fccfb251db0931efeb0442bd9a2c99f0bd22c43c7fbdf0cdc8fdd",
 "guide.js": "e1e6fa4d70b7d62a331b50c630eee19eb1a6655bae38e79ff1dff3d9193be04d",
 "index.html": "a05ac37b60dcdc5b39fe232dc8b636efe1c0e9f5c0f5f3782444b5ddec49c1c9",
 "promo/1.jpg": "de0b976f9cbbde3c675c7cd2c38c0bca251f0ea3bfd08662b1f0536c0c28ea1a",
@@ -1459,8 +1459,8 @@
 },
 "k": "arcade",
 "n": "Shellwreck",
-"sha": "c9365d362c0850b3df267d2e056326a998e974d5c3a1468469bcf1fac66460e5",
-"size": 922882
+"sha": "43c595dae7a02cbdfc60a5f9871b8a39a5be20927e9b0006561f742098ac7382",
+"size": 923415
 },
 "kandil": {
 "a": {
