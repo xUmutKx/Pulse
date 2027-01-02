@@ -84,7 +84,7 @@ import kotlin.math.sqrt
 /**
  * Tekirdağ's buses straight in Pulse Maps, with no web page shown: the operator's (Tekulaş) own public site publishes every line,
  * each line's route with its stops, its timetable and where its buses are now. Pulse reads those public pages itself and draws them on the map;
- * nothing is taken from the operator's app. Everything is kept on the phone for days, so the lines also show offline.
+ * where the buses are now is asked of Tekirdağ Kart's service first (TekirdagKart). Everything is kept on the phone for days, so the lines also show offline.
  * Elsewhere the lines come from OpenStreetMap (as Organic Maps does): bus, minibus and share_taxi (dolmuş) route relations.
  */
 object Tekulas {
@@ -245,7 +245,8 @@ object Tekulas {
         if (code.isBlank()) return@withContext emptyList()
         if (!clockRead) { clockRead = true; clockFile()?.takeIf { it.exists() }?.let { f -> runCatching { track.clock.local = f.readText().trim().toBooleanStrictOrNull() } } }
         val was = track.clock.local
-        feed.ask(code, force, aside) { now -> track.see(parseLive(askLive(code)) ?: throw LiveOdd(), now) }
+        // Tekirdağ Kart's service first (it tells the way a bus heads); the operator's own page where it does not answer or know the line
+        feed.ask(code, force, aside) { now -> track.see(TekirdagKart.live(code) ?: parseLive(askLive(code)) ?: throw LiveOdd(), now) }
             .also { track.clock.local.let { l -> if (l != null && l != was) runCatching { clockFile()?.writeText(l.toString()) } } }
     }
 

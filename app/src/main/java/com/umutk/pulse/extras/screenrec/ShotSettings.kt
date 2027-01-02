@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
  * Pulse's toolbar in place of Samsung's (reversible: Samsung's switches are put back as they were).
  */
 @Composable
-fun ShotSettings() {
+fun ShotSettings(appIcon: Boolean = true) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
     var bar by remember { mutableStateOf(ShotBar.enabled(ctx)) }
@@ -45,7 +45,7 @@ fun ShotSettings() {
     var working by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth()) {
-        com.umutk.pulse.AppIconRow()
+        if (appIcon) com.umutk.pulse.AppIconRow()
         Line("screenshot", tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"), null, bar) { bar = it; sp.edit().putBoolean(ShotBar.PREF, it).apply() }
         Line("flash", tr("Capture effect", "Yakalama efekti"), null, fx) { fx = it; sp.edit().putBoolean(ShotBar.EFFECT, it).apply() }
         Line("delete", tr("Delete after sharing", "Paylaştıktan sonra sil"), null, shareDel) { shareDel = it; sp.edit().putBoolean(ShotBar.SHARE_DEL, it).apply() }

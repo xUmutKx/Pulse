@@ -4,7 +4,7 @@ const View=(()=>{const W=2400,H=1100,cv=document.getElementById('c'),g=cv.getCon
   const cam={x:1290,y:520,z:.6,tx:null};
   const hash=(a,b)=>{let h=Math.imul(a+11,374761393)+Math.imul(b+7,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
   const path=R.map(r=>{const p=new Path2D();for(const s of r.s){let x=s[0],y=s[1];p.moveTo(x/2,y/2);for(let i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];p.lineTo(x/2,y/2)}p.closePath()}return p});
-  const boot=()=>{tint=['#4a58c0','#6348b4','#ab5a33'].map(c=>{const k=mk(bl.width,bl.height),q=k.getContext('2d');q.drawImage(bl,0,0);q.globalCompositeOperation='source-in';q.fillStyle=c;q.fillRect(0,0,k.width,k.height);return k});ready=1;need=1};
+  let cols=['#4a58c0','#6348b4'];const boot=()=>{tint=[...cols,'#ab5a33'].map(c=>{const k=mk(bl.width,bl.height),q=k.getContext('2d');q.drawImage(bl,0,0);q.globalCompositeOperation='source-in';q.fillStyle=c;q.fillRect(0,0,k.width,k.height);return k});ready=1;need=1};
   let n=0;const ok=()=>{if(++n===2)boot()};img.onload=bl.onload=ok;img.src='map.webp';bl.src='blots.webp';
   const size=()=>{const full=vw&&cam.z<=Math.max(vw/W,vh/H)*1.06,at=cam.x;vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);if(full)V.cover(at);keep();need=1};
   const minZ=()=>Math.min(vw/W,vh/H)*.97,maxZ=()=>Math.max(2.6,minZ()*3);
@@ -14,7 +14,7 @@ const View=(()=>{const W=2400,H=1100,cv=document.getElementById('c'),g=cv.getCon
   const order=(j,o)=>{const q=R[j],l=[];for(let k=0;k<q.pt.length;k+=2)l.push({x:q.pt[k],y:q.pt[k+1],k:k/2,d:Math.hypot(q.pt[k]-o[0],q.pt[k+1]-o[1])+hash(j,k)*q.st*3.4});l.sort((a,b)=>a.d-b.d);
     for(let i=1;i<l.length;i++){let b=1e9;for(let m=Math.max(0,i-90);m<i;m++){const e=Math.hypot(l[m].x-l[i].x,l[m].y-l[i].y);if(e<b){b=e;l[i].p=m}}if(b>q.st*3)l[i].p=-1}return l};
   const blot=(c,x,y,r,k,t)=>c.drawImage(tint[t],(k%8)*128,0,128,128,x-r,y-r,2*r,2*r);
-  const vein=(c,a,b,u,t)=>{const mx=(a.x+b.x)/2+(hash(a.k,b.k)-.5)*9,my=(a.y+b.y)/2+(hash(b.k,a.k)-.5)*9;c.strokeStyle=t===2?'#a04a1e':'#343ea0';c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.quadraticCurveTo(a.x+(mx-a.x)*u,a.y+(my-a.y)*u,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u);c.stroke()};
+  const vein=(c,a,b,u,t)=>{const mx=(a.x+b.x)/2+(hash(a.k,b.k)-.5)*9,my=(a.y+b.y)/2+(hash(b.k,a.k)-.5)*9;c.strokeStyle=t===2?'#a04a1e':cols[0];c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.quadraticCurveTo(a.x+(mx-a.x)*u,a.y+(my-a.y)*u,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u);c.stroke()};
   const put=w=>{ig.save();if(w.t<2&&w.a)vein(ig,w.a,w.b,1,w.t);ig.translate(w.b.x,w.b.y);ig.rotate(w.ro);ig.globalAlpha=w.t===2?.92:.86;blot(ig,0,0,w.r,w.s,w.t);ig.restore()};
   const clear=()=>{ig.clearRect(0,0,W,H);wet=[];cells=R.map(()=>({n:0,f:0,l:null}));fade=1;need=1};clear();
   /** Brings the picture up to what the rules say. now: without waiting for the blots to grow. */
@@ -29,7 +29,8 @@ const View=(()=>{const W=2400,H=1100,cv=document.getElementById('c'),g=cv.getCon
   const dropP=new Path2D('M0-17C6-8 12-3 12 5A12 12 0 0 1-12 5C-12-3-6-8 0-17Z'),sackP=new Path2D('M-5-10Q0-15 5-10L3-7Q13 1 10 10Q0 14-10 10Q-13 1-3-7Z');
   const label=(txt,x,y,s,dark,w)=>{g.font='italic 500 '+s+'px Aleg';g.textAlign='center';g.textBaseline='middle';const l=txt.split(' ');let li=[txt];if(g.measureText(txt).width>w&&l.length>1){let b=1e9;for(let i=1;i<l.length;i++){const a=l.slice(0,i).join(' '),c=l.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(c).width);if(m<b){b=m;li=[a,c]}}}
     li.forEach((q,i)=>{const yy=y+(i-(li.length-1)/2)*s*.98;g.lineWidth=3.2;g.lineJoin='round';g.strokeStyle=dark?'#1c2160cc':'#f0e0b8cc';g.strokeText(q,x,yy);g.fillStyle=dark?'#f6ecd0':'#33241a';g.fillText(q,x,yy)})};
-  const V={R,SEA,AIR,cam,soak,clear,size,keep,X,Y,MX,MY,path,hash,minZ,maxZ,get ready(){return ready},get busy(){return wet.length>0},touch(){need=1},set fade(v){fade=v;need=1},get vw(){return vw},get vh(){return vh},ink,
+  const colours=c=>{if(c[0]===cols[0])return;cols=c;if(ready){boot()}};
+  const V={colours,R,SEA,AIR,cam,soak,clear,size,keep,X,Y,MX,MY,path,hash,minZ,maxZ,get ready(){return ready},get busy(){return wet.length>0},touch(){need=1},set fade(v){fade=v;need=1},get vw(){return vw},get vh(){return vh},ink,
     /** The sheet so that it fills the page; on a tall page the middle of it. */
     cover(x=1290){cam.z=Math.max(vw/W,vh/H)*(vw>vh?1.02:1.04);cam.x=x;cam.y=H/2;keep();need=1},
     at(px,py){const x=MX(px),y=MY(py);for(let j=0;j<R.length;j++)if(probe.isPointInPath(path[j],x,y))return j;let b=24/cam.z,m=-1;for(let j=0;j<R.length;j++){const p=R[j].pt;for(let i=0;i<p.length;i+=2){const d=Math.hypot(p[i]-x,p[i+1]-y);if(d<b){b=d;m=j}}}return m},

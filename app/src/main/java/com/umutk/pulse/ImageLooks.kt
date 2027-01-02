@@ -442,12 +442,12 @@ internal fun ImgEditTop(onClose: () -> Unit, canUndo: Boolean, onUndo: () -> Uni
 internal fun ImgToolStrip(sel: Int, onSel: (Int) -> Unit) {
     val t = T
     val k = imgKind()
-    val tabs = listOf(Icons.Outlined.Crop to tr("Transform", "Dönüştür"), Icons.Outlined.Tune to tr("Tone", "Ton"), Icons.Outlined.AutoFixHigh to tr("Effects", "Efektler"), Icons.Outlined.Brush to tr("Draw", "Çiz"))
+    val tabs = listOf(Icons.Outlined.Crop to tr("Transform", "Dönüştür"), Icons.Outlined.Tune to tr("Tone", "Ton"), Icons.Outlined.AutoFixHigh to tr("Effects", "Efektler"), Icons.Outlined.Brush to tr("Draw", "Çiz"), null to tr("Text", "Metin"))
     Row(Modifier.fillMaxWidth().background(if (k == ImgKind.W11 || k == ImgKind.CLASSIC) t.bg else t.panel)) {
         tabs.forEachIndexed { i, (vec, label) ->
             val tint = if (i == sel) Look.accent.copy(alpha = 1f) else t.text
             Column(Modifier.weight(1f).clickable { onSel(i) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(vec, null, Modifier.size(24.dp), tint)
+                if (vec != null) Icon(vec, null, Modifier.size(24.dp), tint) else PIcon("textTool", tint, 24.dp)
                 if (k == ImgKind.ONEUI) Text(label, color = tint, fontSize = 11.sp, maxLines = 1)
                 else Box(Modifier.padding(top = 4.dp).width(18.dp).height(2.dp).background(if (i == sel) tint else Color.Transparent))
             }

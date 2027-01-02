@@ -17,6 +17,7 @@ internal val SETTINGS_ROWS: List<Triple<String, String, String>> = listOf(
     Triple("look", "Theme", "Theme"),
     Triple("look", "Windows", "Windows"),
     Triple("look", "Accent colour", "Accent colour"),
+    Triple("general", "Share menu (links and text)", "Paylaş menüsü (link ve metin)"),
     Triple("general", "Old monitor filter", "Eski monitör filtresi"),
     Triple("general", "Scan lines and dots, like a CRT", "CRT gibi tarama çizgileri ve noktalar"),
     Triple("general", "Sign-in screen at start", "Açılışta giriş ekranı"),

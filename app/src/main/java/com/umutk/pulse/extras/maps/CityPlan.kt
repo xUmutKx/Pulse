@@ -443,6 +443,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         val h = b.h; if (h < 5.4 || h > 150) return false
         val front = if (h <= (if (away) 36 else 25) && b.area < (if (away) 6000 else 1600) && StreetFronts.old(s, tall, away)) StreetFronts.at(la, lo, s) else -1
         if (front < 0 && (!wanted || b.area < 60)) return false
+        // an apartment or tower of today is left to the models; the historic fronts stay
+        if (front < 0 && Map3d.ready && b.kind != "" && b.kind != "big") return false
         val old = if (front >= 0) StreetFronts.ALL[front] else null
         val new = if (old == null) StreetModern.at(SBuilding(FloatArray(b.pts.size * 2) { b.pts[it / 2][it % 2].toFloat() }, "home", "", h.toFloat(), maxOf(1, ((h - .6) / 3.05).toInt()), b.hash, emptyMap()).also { it.skin = s }, la, lo) else null
         val paint = old?.let { it.walls[s % it.walls.size] } ?: StreetModern.color(new!!, s); val steep = StreetMansard.kind(front)

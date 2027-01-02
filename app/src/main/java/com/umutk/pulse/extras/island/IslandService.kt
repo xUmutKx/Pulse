@@ -191,7 +191,7 @@ class IslandService : Service() {
         main.removeCallbacksAndMessages(null)
         // the island is off: its notification listener lets go too, unless the watch link still reads through it
         IslandListenerService.release(this)
-        runCatching { unregisterReceiver(receiver) }
+        runCatching { unregisterReceiver(cast) }; castThread?.quitSafely(); castThread = null
         runCatching { com.umutk.pulse.extras.island.ess.EssSources.unregister(this) }
         runCatching { contentResolver.unregisterContentObserver(shots) }
         torchCb?.let { runCatching { getSystemService(CameraManager::class.java).unregisterTorchCallback(it) } }
@@ -393,6 +393,11 @@ class IslandService : Service() {
     // ---- the system's own events -----------------------------------------------------------------------------------------------------------------
     private fun cacheLabels() { Thread { runCatching { packageManager.getInstalledApplications(0).forEach { labels[it.packageName] = packageManager.getApplicationLabel(it).toString() } } }.start() }
 
+    private var castThread: android.os.HandlerThread? = null
+    private val cast = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { val app = applicationContext; main.post { if (live === this@IslandService) receiver.onReceive(app, i) } }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
@@ -472,7 +477,10 @@ class IslandService : Service() {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction("android.hardware.usb.action.USB_STATE")
         }
         val pf = IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED); addDataScheme("package") }
-        if (Build.VERSION.SDK_INT >= 33) { registerReceiver(receiver, f, Context.RECEIVER_EXPORTED); registerReceiver(receiver, pf, Context.RECEIVER_EXPORTED) } else { registerReceiver(receiver, f); registerReceiver(receiver, pf) }
+        // taken on a thread of its own and handed on: a busy main thread then never holds a broadcast open (#349, "not responding" on screen on)
+        val off = android.os.HandlerThread("island-cast").also { it.start(); castThread = it }
+        val relay = Handler(off.looper)
+        if (Build.VERSION.SDK_INT >= 33) { registerReceiver(cast, f, null, relay, Context.RECEIVER_EXPORTED); registerReceiver(cast, pf, null, relay, Context.RECEIVER_EXPORTED) } else { registerReceiver(cast, f, null, relay); registerReceiver(cast, pf, null, relay) }
         runCatching { contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, shots) }
         runCatching {
             val cm = getSystemService(CameraManager::class.java)

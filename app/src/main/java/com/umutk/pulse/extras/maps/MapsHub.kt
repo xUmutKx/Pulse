@@ -1486,7 +1486,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (bearing != 0f && !(follow && facing)) Fab("compass", null, true) { facing = false; map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
             Seeking(seeking != 0L && me?.rough != false) { Fab(if (follow && facing) "compass" else "myLocation", null, follow) {
                 // like the map apps one knows: first to the person and along with them, then turned the way they look, then north up again
-                if (hasLoc && follow && me?.rough == false && !navigating) { facing = !facing; if (!facing) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
+                if (hasLoc && follow && me?.rough == false && !navigating) { askNow(ctx, fixProviders(ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager)) { me = it }; facing = !facing; if (!facing) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
                 else if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     follow = true; navFree = false
@@ -1501,6 +1501,12 @@ private fun MapsHubBody(back: () -> Unit) {
                         if (me == null) me = at
                         map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(at.latitude, at.longitude), maxOf(m.cameraPosition.zoom, 16.5)), 700) } }
                     }
+                    // pressing it asks the phone where it is now, and the map goes there when the answer comes
+                    askNow(ctx, fixProviders(ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager)) { got ->
+                        me = got
+                        if (follow) map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(got.latitude, got.longitude), maxOf(m.cameraPosition.zoom, 16.5)), 500) } }
+                    }
+                    listen++
                     locOn++
                     // location switched off on the phone: with root it is turned on here, otherwise the phone's location page opens
                     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager

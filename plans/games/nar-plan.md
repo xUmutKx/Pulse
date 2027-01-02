@@ -8,6 +8,9 @@ Asked: a quick ninja platformer in the manner of The Messenger, moving between t
 ## Stage 1 (done): Lantern Quarter
 Walk, jump, cut, ring, gate, coin of two moons, turning in the air, planting, lamp men, bowmen, moths, boss "The Drummer" (his drum is heard only in the night he strikes it in). 4 tea stalls, 13 small seeds, 6 goals, 3 difficulties, EN + TR, touch/keys/mouse/gamepad, save and carry. Falls put one back on the last firm roof.
 
+## Stage two as built
+Rope Walk: hang from iron rings (cut one in the air), swing, let go with a jump; rings that belong to one night; four tea stalls, 8 seeds. A bot finishes it (`node _test/walk.js 1 2`). It has no boss yet and has not been played by hand.
+
 ## Stage 2: the first half of the night (6 more stages, straight road, about 2 hours)
 Rope Walk (hook and swing), Tannery (claws: cling and climb walls), Hammam (steam lifts; frozen in the new night), Spice Market (cloak: glide on scents), Stork Towers (wind), Clock Tower inside (gears run only in the old night). One move learnt in each, one boss each, one thing per stage that is done in the old and used in the new. Tea stall becomes a shop: small seeds buy upgrades; the hedgehog tells a tale per visit.
 ## Stage 3: the second half (city opens up, about 3 hours)

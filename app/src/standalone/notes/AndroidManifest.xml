@@ -569,6 +569,13 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanCtsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenCtsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextBookmarks" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextDownload" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextYtx" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMaps" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMessages" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextSave" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextConvert" tools:node="remove" />
         <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
@@ -906,6 +913,7 @@
         <provider android:name="com.umutk.pulse.OfficeRecentProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextNotes" android:enabled="true" tools:replace="android:enabled" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.NotesLauncher" android:label="Pulse Notes" android:enabled="true" tools:replace="android:enabled,android:label" />
         <meta-data android:name="xposedmodule" tools:node="remove" />

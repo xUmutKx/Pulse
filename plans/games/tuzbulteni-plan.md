@@ -11,6 +11,9 @@ Look: a five-ink print on paper (navy, coral, mustard, teal, pale pink): cut sha
 - Halil: brought home (one job a day, +10 each night) or sent on (handcar, siding in 15 min). Nazlı arrives on night 2.
 - Notebook, three paces, save, export and import, restart the day, sound made in code, guide, Turkish and English, touch, mouse, keys.
 
+## Done (stage 2)
+- Days 3 to 6 (hard frost, static, the hollow under the yard, the early lorry), the dormitory as a fifth place, firewood, blankets and rags, Nazlı's choice (stay by the radio or carry each morning). Played through in a headless browser; not tried by hand or on a phone.
+
 ## Files
 story.js: ITEMS, PLACES, ROAD, DAYS (jobs, night lines, bulletin), SPOTS (acts: m minutes, need, use, give, set, d days, if, after, once, note), NOTES. game.js: clock, panel, travel, night, cards. art.js: PL.<place>(F) draws a place from the flags in S.f; doll() draws people.
 To add a day: DAYS[n], acts with d:[n], drawings for the new flags, a branch in morning(), LAST. Save key `tuzbulteni`, v 1; new fields need defaults.
@@ -27,7 +30,7 @@ Keep: the voice pauses before r; "Keepers on watch: n" always counts who is in t
 Danger with degrees, not only live or die; jobs that last; information itself can be lost; people who take work off you; days 3 on: two dangers to choose between, and a different one of three on each new game; a workbench (joining things); a lantern for going out at night.
 
 ## Next stage, in order
-1. Days 3 to 6 with the cold, the static, the sinkhole and the early lorry; new place: the dormitory. Nazlı's choices.
+1. (done) Days 3 to 6.
 2. Random danger for days 3 and 5, workbench, lantern.
 3. Act 2 map (village, dyke), six people with their own asks.
 4. Acts 3 and 4, endings, aims.

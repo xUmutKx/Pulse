@@ -46,6 +46,8 @@ object Map3d {
     @Volatile var models: List<Model> = emptyList()
     @Volatile var density: Map<String, Int> = emptyMap()
     @Volatile var enabled: Map<String, Boolean> = emptyMap()
+    /** Apartments and towers are the ready models; off, the walk-through-the-streets fronts stand in their place. */
+    @Volatile var ready = true
     private const val MAX_PARTS = 80
 
     /** Pulse's own models by kind and style (assets/map3d/models.txt, made by scripts/map3d_models.py), read once when the 3D map first needs them. */
@@ -74,6 +76,7 @@ object Map3d {
         models = (0 until arr.length()).mapNotNull { runCatching { fromJson(arr.getJSONObject(it)) }.getOrNull() }
         density = kinds.associateWith { p.getInt("dens_$it", when (it) { "car" -> 45; "person" -> 35; else -> 85 }) }
         enabled = kinds.associateWith { p.getBoolean("on_$it", true) }
+        ready = p.getBoolean("ready_on", true)
     }
 
     private fun save(c: Context) {
@@ -85,6 +88,7 @@ object Map3d {
     fun remove(c: Context, m: Model) { models = models - m; save(c) }
     fun setDensity(c: Context, kind: String, v: Int) { density = density + (kind to v.coerceIn(0, 100)); sp(c).edit().putInt("dens_$kind", v.coerceIn(0, 100)).apply() }
     fun setOn(c: Context, kind: String, on: Boolean) { enabled = enabled + (kind to on); sp(c).edit().putBoolean("on_$kind", on).apply() }
+    fun setReady(c: Context, on: Boolean) { ready = on; sp(c).edit().putBoolean("ready_on", on).apply() }
     fun of(kind: String) = models.filter { it.kind == kind }
     fun has(kind: String) = enabled[kind] != false && models.any { it.kind == kind }
 

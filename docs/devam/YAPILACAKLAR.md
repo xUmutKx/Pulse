@@ -82,3 +82,47 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Minecraft eklenti/zip'ler (Better With Backpacks, Caves&Cliffs, Extra Dyables, Old Default, floweringleaves, tlotd) — VoxelCraft içerik
 - lost-path_3.html, m2-res_1080p.mp4, 1001524866.mp4 — oyun/medya; crash-log.txt — hata
 - Sokak oyunu: gün ışığı ve pozlama, kirli/eskimiş cepheler, cumbalı eski mahalle evleri, çeşitli çatılar, yalı renkleri, ağaç çeşitliliği, eski oyun görünümü; yakında büyük köprü olmayan yerlerde yolların kaybolması düzeldi (derlenmedi)
+
+- Ekran görüntüsü: CTS sayfasında "Ekran görüntüleri" bölümü; düzenleyicide metne dokunup aynı görünümle yeniden yazma; CTS yapay zeka cevabında gönderilen soru artık cevap diye gösterilmiyor; araç çubuğu daha hızlı geliyor (derlenmedi)
+
+## Oyunlar: eksikler (mutfak oyunundan başlayarak)
+- Tuz Biber: 1-4 aşçı (köşe kumandaları, oda koduyla çok telefon), bot yardımcı, gece treni ve kar kampı eklendi (derlenmedi; gerçek telefonlarda denenmedi, odada misafir tarafında parçacık ve bazı sesler yok).
+- Tuz Biber eksik: yeni mekânların farklı tezgâh dizilişi, 3'ten fazla yemek, açılıp kapanan engeller, bölüm sırası ve yıldızla açılan mutfaklar.
+- Oyun Odası: alt kat kapak ve halıyla açılır, korku kapısı alt katta, yeni oyunlar bilgisayarın üstünde (telefonda denenmedi).
+
+- Hatta Kalın derinleşti: bekletmeli santral, ikinci arayanlar, yorulan ekipler, hava ve toplu ihbar, istasyon garajı (derlenmedi; telefonda denenmedi).
+
+- Tuz Biber: gece treni (sandviç) ve kar kampı (kamp tabağı) kendi yemeğiyle (derlenmedi; telefonda denenmedi).
+
+- Leke: 5 leke türü ve 6 senaryo (derlenmedi; telefonda denenmedi).
+
+- Hatta Kalın: harita siyah (derlenmedi).
+
+- Tuz Biber: 25 malzeme, 50 yemek (12 içecek), 5 mutfak (tropik kıyı ve yanardağ), karıştırıcı, toplanan ağaçlar, kedi, dağınık malzeme kutuları (derlenmedi; telefonda denenmedi).
+- Tuz Biber: 8 aşçı, güç eşyaları, fırın ve şekerleme, çiftlik ve gece pazarı, her mutfağa kendi görünümü, "yapım aşamasında" kaldırıldı (derlenmedi; telefonda denenmedi).
+- Tuz Biber: her mutfağın kendi krokisi, mini tuşlar, birinci şahıs kamera, noktalı kesme göstergesi, kaynaklarda malzeme resmi, çiftlik bahçesi (derlenmedi; telefonda denenmedi).
+- Tuz Bülteni: 3-6. günler, yatakhane, Nazlı seçimi (24 günün 6’sı; derlenmedi, telefonda denenmedi).
+- Bir Adres: 4-10. günler (adres, hesap, yatak listesi, depo işi; derlenmedi, telefonda denenmedi).
+- Nar: ikinci bölüm İp Yürüyüşü, halkada sallanma (boss yok; telefonda denenmedi).
+- Sahipsiz Pijama: Damlar uzadı (çamaşır asansörü, ikinci tel, yeni son çatı; telefonda denenmedi).
+- Yüzyıl Arayla: üçüncü yer Metro (5 oda) oyunda; iki kişiyle ve telefonda denenmedi.
+
+## Issue ve paylaş menüsü turu (derlenmedi; telefonda denenmedi)
+- #349 island ANR; #352-354 masaüstü konsol; #347 imleç boyutu ve terminal renkleri; #350 yüzen görev çubuğu; #346/#351 istasyonu sürükle/kilitle/adlandır; #345 canlı gökyüzü; #359 sesli yardımcı (özgün, JARVIS değil; uygulamalar arası çalışmaz, sistem paneli yok); #342 istasyon ışıkları.
+- Ekran görüntüsü düzenleyici: köşeli kırpma, T aracında metni kopyalama.
+- Paylaş menüsü: link hedefleri Ayarlar > Genel altında açılıp kapanır.
+- #345 eksik: odak modu ve Ay/Mars temaları. #341 yalnız soru. Issue lar kapatılmadı (onay bekliyor).
+
+## Konsol ve harita modelleri (derlenmedi, telefonda denenmedi)
+- Masaüstü disk oynatıcı: render edilmiş, uzun ince konsol (scripts/render_console.py).
+- Haritalar: apartman ve kuleler yeniden hazır 3B modellerle; 3D modeller ekranında "Hazır modeller" anahtarı.
+- Konsol kapaklarında yatay çizgi; sesli yardımcıda mavi neon pencere kenarı ve her uygulamadan bildirimle konuşma (#359) (derlenmedi).
+- Dosya ⋮ menüsü: "Yeni sekmede aç" ayrı satır değil, üçüncü sırada ikon (derlenmedi).
+- Sesli yardımcı artık dönen 3D hologram kafa; Kali görünümünde arkasında Kali ejderhası (#359) (derlenmedi).
+- Tekirdağ canlı otobüs/dolmuş: Tekirdağ Kart API (2 saatlik belirteç + sunucu çerezi, yön bilgisi); cevap yoksa eski Tekulaş sayfası (derlenmedi).
+- Harita konumu eski yerde kalıyordu: konum düğmesi her basışta telefondan o anki konumu ister; 30 sn tazelenmeyen konum yerini yeni gelene bırakır (derlenmedi, telefonda denenmedi).
+
+- 3 4 5 Player Games (kose): 152 oyun, tek tus, 2D tam ekran arena, buyuk tuslar, 10 kisilik online, yeni logo ve kapak (derlenmedi)
+- 3 4 5 Player Games: tavuk, beyaz unicorn, karaktere isim/goz rengi/RGB aksesuar, dukkan (altinla desen ve arac boyasi), 10 karakterli kapak (derlenmedi)
+- Son Ada (sonada): yeni oyun, paraşüt+çanta, bayrak, takım; yaya/tank; 2D/3D; listelere eklendi (derlenmedi)
+- 2.8.61: Kotlin kontrolü geçti; oyunlar main birleştirmesiyle Game Hub güncellemesi olarak çıkıyor, release derlemesi başlatılmadı

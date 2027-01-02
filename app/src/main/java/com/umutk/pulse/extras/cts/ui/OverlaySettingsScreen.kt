@@ -140,6 +140,7 @@ private const val DEV_EMAIL_URL = "mailto:akslabs.tech@gmail.com"
 
 private sealed class SettingsPage {
     object Root : SettingsPage()
+    object Shots : SettingsPage()
     object Triggers : SettingsPage()
     object Zones : SettingsPage()
     object Search : SettingsPage()
@@ -148,6 +149,7 @@ private sealed class SettingsPage {
 
 private fun SettingsPage.order(): Int = when (this) {
     SettingsPage.Root -> 0
+    SettingsPage.Shots -> 1
     SettingsPage.Triggers -> 1
     SettingsPage.Zones -> 2
     SettingsPage.Search -> 3
@@ -155,6 +157,7 @@ private fun SettingsPage.order(): Int = when (this) {
 }
 
 private fun settingsPageFromName(name: String?): SettingsPage? = when (name) {
+    "shots" -> SettingsPage.Shots
     "triggers" -> SettingsPage.Triggers
     "zones" -> SettingsPage.Zones
     "search" -> SettingsPage.Search
@@ -265,6 +268,7 @@ fun OverlaySettingsScreen(
                     onBack = onBack,
                     onNavigate = { backStack.add(it) }
                 )
+                SettingsPage.Shots -> ShotsSettingsScreen(onBack = pop)
                 SettingsPage.Triggers -> TriggersSettingsScreen(state = state, onBack = pop)
                 SettingsPage.Zones -> ZonesSettingsScreen(state = state, onBack = pop)
                 SettingsPage.Search -> SearchSettingsScreen(state = state, onBack = pop)
@@ -326,6 +330,11 @@ private fun SettingsRootScreen(
         onBack = onBack
     ) {
         Spacer(modifier = Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(28.dp))) {
+            SettingsLinkRow(Icons.Outlined.Screenshot, com.umutk.pulse.tr("Screenshots", "Ekran görüntüleri"),
+                com.umutk.pulse.tr("Toolbar, in place of Samsung's", "Araç çubuğu, Samsung'unkinin yerine")) { onNavigate(SettingsPage.Shots) }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Multi-search preloading lives directly on this screen: which engines
         // load their result tabs automatically and which wait for a manual load.
@@ -687,31 +696,62 @@ private fun TriggersSettingsScreen(
                 checked = state.hwTriggers["trigger_vol_up_down"] ?: false,
                 onCheckedChange = { state.setTrigger("trigger_vol_up_down", it) }
             )
-            SettingsGroupDivider()
-            var shotBar by remember { mutableStateOf(context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).let { com.umutk.pulse.extras.cts.ShotBar.enabled(context) }) }
-            SettingsToggleItem(
-                title = com.umutk.pulse.tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"),
-                subtitle = com.umutk.pulse.tr("Long capture, edit, share, delete", "Uzun yakalama, düzenle, paylaş, sil"),
-                icon = Icons.Outlined.Screenshot,
-                checked = shotBar,
-                onCheckedChange = { shotBar = it; context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, it).apply() }
-            )
-            ShotBarPreview(shotBar)
-            SettingsGroupDivider()
-            // root: Pulse's toolbar in place of Samsung's (Samsung's switches are written down and put back when this is turned off)
-            var shotTake by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotTakeover.on(context)) }
-            var shotNote by remember { mutableStateOf("") }
-            val shotScope = androidx.compose.runtime.rememberCoroutineScope()
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+/** Screenshots: Pulse's toolbar after a capture and, with root, its place instead of Samsung's; on its own page so it is found at once. */
+@Composable
+private fun ShotsSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val sp = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    var shotBar by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotBar.enabled(context)) }
+    var effect by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotBar.effect(context)) }
+    var shareDel by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotBar.shareDeletes(context)) }
+    var shotTake by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotTakeover.on(context)) }
+    var shotNote by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    SettingsDetailScaffold(title = com.umutk.pulse.tr("Screenshots", "Ekran görüntüleri"), onBack = onBack) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(28.dp))) {
             SettingsToggleItem(
                 title = com.umutk.pulse.tr("In place of Samsung's toolbar (root)", "Samsung'un çubuğunun yerine (root)"),
                 subtitle = shotNote.ifEmpty { com.umutk.pulse.tr("Preview, capture effect, long capture", "Önizleme, yakalama efekti, uzun yakalama") },
                 icon = Icons.Outlined.Screenshot,
                 checked = shotTake,
-                onCheckedChange = { v -> shotScope.launch {
+                onCheckedChange = { v -> if (!working) { working = true; scope.launch {
                     val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.extras.cts.ShotTakeover.set(context, v) }
+                    working = false
                     shotNote = r.note.orEmpty()
                     if (r.ok) { shotTake = v; shotBar = com.umutk.pulse.extras.cts.ShotBar.enabled(context) }
-                } }
+                } } }
+            )
+            SettingsGroupDivider()
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"),
+                subtitle = com.umutk.pulse.tr("Long capture, edit, share, delete", "Uzun yakalama, düzenle, paylaş, sil"),
+                icon = Icons.Outlined.Screenshot,
+                checked = shotBar,
+                onCheckedChange = { shotBar = it; sp.edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, it).apply() }
+            )
+            ShotBarPreview(shotBar)
+            SettingsGroupDivider()
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Capture effect", "Yakalama efekti"),
+                subtitle = com.umutk.pulse.tr("Flash and shrink", "Parlama ve küçülme"),
+                icon = Icons.Outlined.Screenshot,
+                checked = effect,
+                onCheckedChange = { effect = it; sp.edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.EFFECT, it).apply() }
+            )
+            SettingsGroupDivider()
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Delete after sharing", "Paylaştıktan sonra sil"),
+                subtitle = com.umutk.pulse.tr("The shared screenshot is not kept", "Paylaşılan görüntü saklanmaz"),
+                icon = Icons.Outlined.Screenshot,
+                checked = shareDel,
+                onCheckedChange = { shareDel = it; sp.edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.SHARE_DEL, it).apply() }
             )
         }
         Spacer(modifier = Modifier.height(24.dp))

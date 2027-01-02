@@ -571,6 +571,14 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanCtsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenCtsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextBookmarks" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextDownload" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextYtx" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMaps" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextNotes" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMessages" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextSave" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextConvert" tools:node="remove" />
         <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />

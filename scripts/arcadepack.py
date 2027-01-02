@@ -41,6 +41,10 @@ def build(src, dst):
                     # pages saved from the site have its address in front of pictures made in the page (a data: URL): the site answers 403, so it is taken off
                     t = re.sub(r'https://(?:www\.)?thearcadeshelf\.com/[^/"\'`$]+/(?=\$\{)', '', t)
                     b = t.encode('utf-8', 'surrogateescape')
+                # the pictures of a game's page in Game Hub (promo/): a phone needs no more than 960 px of them; the folder keeps the originals
+                elif name.startswith('promo/') and name.endswith('.jpg'):
+                    im = Image.open(io.BytesIO(b)).convert('RGB'); im.thumbnail((960, 960)); q = io.BytesIO(); im.save(q, 'JPEG', quality=64, optimize=True, progressive=True)
+                    if q.tell() < len(b): b = q.getvalue()
                 os.makedirs(os.path.dirname(os.path.join(o, name)), exist_ok=True)
                 open(os.path.join(o, name), 'wb').write(b)
         if d in cov:
@@ -61,8 +65,8 @@ def relabel(t):
 TABLES = ('salon', 'bilardo', 'minigolf', 'pasyans', 'okey', 'okey101', 'batak', 'pisti', 'yirmibir', 'tombala', 'lastspoon', 'kurbaga', 'tepsi', 'tavla', 'dama', 'tapu', 'kandil', 'katmer', 'iksir', 'fisek', 'langirt', 'hokey', 'yasak', 'yumurcak', 'oba', 'satranc')
 
 def whole(s, src):
-    """A game is served from its own folder alone, so what they share (_g3.js) is laid into its page."""
-    return re.sub(r'<script src="\.\./(_\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
+    """A game is served from its own folder alone, so what it takes from outside it (_g3.js, the pool's ../bilardo/balls.js in the games room) is laid into its page."""
+    return re.sub(r'<script src="\.\./(_\w+\.js|[a-z0-9]+/\w+\.js)"></script>', lambda m: '<script>\n' + open(os.path.join(src, m.group(1)), encoding='utf-8').read() + '</script>', s)
 
 def pack(src, out=out):
     files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)

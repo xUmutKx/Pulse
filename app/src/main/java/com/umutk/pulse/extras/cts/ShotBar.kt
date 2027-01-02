@@ -95,7 +95,8 @@ object ShotBar {
         val s = svc ?: return null
         val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATA, MediaStore.Images.Media.DATE_ADDED)
         return runCatching {
-            s.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC, " + MediaStore.Images.Media._ID + " DESC")?.use { c ->
+            // only the last seconds are asked for: sorting the whole gallery made the toolbar late on a phone with many pictures
+            s.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, proj, MediaStore.Images.Media.DATE_ADDED + " >= ?", arrayOf((System.currentTimeMillis() / 1000 - 13).toString()), MediaStore.Images.Media.DATE_ADDED + " DESC, " + MediaStore.Images.Media._ID + " DESC")?.use { c ->
                 if (!c.moveToFirst()) return@use null
                 val id = c.getLong(0)
                 val name = c.getString(1).orEmpty()

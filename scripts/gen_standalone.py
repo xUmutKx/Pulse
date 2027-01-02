@@ -247,6 +247,9 @@ for i, alias, name in apps:
 '''
     else:
         perms, comps = trimmed(i)
+        # an app on its own keeps its entry in the share sheet (in Pulse these are switched on in the settings)
+        comps += "".join(f'        <activity-alias android:name="{n}" android:enabled="true" tools:replace="android:enabled" />\n' for tag, n in ALL_COMPONENTS
+                         if n.startswith("com.umutk.pulse.ShareText") and owner_of(tag, n) == i)
         body = perms + f'''    <application android:label="{short(i, name)}" tools:replace="android:label">
 {comps}        <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.{alias}" android:label="{short(i, name)}" android:enabled="true" tools:replace="android:enabled,android:label" />

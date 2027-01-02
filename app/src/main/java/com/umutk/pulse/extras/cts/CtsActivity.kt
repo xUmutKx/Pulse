@@ -201,6 +201,10 @@ private fun CtsHome(close: () -> Unit) {
                     scope.launch { withContext(Dispatchers.IO) { CtsSystem.restore(ctx) }; rev++ }
                 })
             }
+            // Pulse's screenshot toolbar and its place instead of Samsung's: its own section, open, so it is found at once
+            SetSection(tr("Screenshots", "Ekran görüntüleri"), { com.umutk.pulse.PIcon("screenshot", T.text, 22.dp) }, startOpen = true) {
+                com.umutk.pulse.extras.screenrec.ShotSettings(appIcon = false)
+            }
             SetSection(tr("Triggers and search", "Tetikleyiciler ve arama"), ic("settings")) {
                 SetRow(ic("touch"), tr("Triggers", "Tetikleyiciler"), tr("Keys, edges, status bar, bubble", "Tuşlar, kenarlar, durum çubuğu, balon"), { page = "triggers" })
                 SetRow(ic("search"), tr("Search engines", "Arama motorları"), null, { page = "search" })

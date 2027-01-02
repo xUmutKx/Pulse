@@ -206,7 +206,7 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int, pic: S
                 "pic" -> pic?.let { w.evaluateJavascript(CtsWebAi.picture(it), null) }
                 "login", "nopic" -> { giveUp(); return@LaunchedEffect }
                 "read" -> {
-                    val t = o.optString("t")
+                    val t = ctsDropEcho(o.optString("t"), prompt)
                     if (t.isNotEmpty()) { seenAny = true; if (t != text) text = t; if (t != last || o.optBoolean("busy")) stable = now; last = t }
                     if (seenAny && now - stable >= 3000) { done = true; runCatching { w.stopLoading(); w.onPause() }; return@LaunchedEffect }
                 }

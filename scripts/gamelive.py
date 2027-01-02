@@ -55,7 +55,7 @@ for f in os.listdir(dev):
 for i in list(l):
     d = os.path.join(arc, i); page = open(os.path.join(d, 'index.html'), encoding='utf-8').read()
     r = {f'{i}/{k}': v for k, v in read(d, lambda f: True).items()}
-    for f in ['_GELISTIRME.md'] + sorted(set(re.findall(r'src="\.\./(_\w+\.js)"', page))): r[f] = open(os.path.join(arc, f), 'rb').read()
+    for f in ['_GELISTIRME.md'] + sorted(set(re.findall(r'src="\.\./(_\w+\.js|[a-z0-9]+/\w+\.js)"', page))): r[f] = open(os.path.join(arc, f), 'rb').read()
     if '_table.js' in r: r['salon/people.bin'] = open(os.path.join(arc, 'salon', 'people.bin'), 'rb').read()   # the faces round the table
     with zipfile.ZipFile(os.path.join(dev, i + '.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in sorted(r):

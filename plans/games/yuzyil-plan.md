@@ -16,8 +16,11 @@ Folder `extras/src/arcade/yuzyil`. Two of ten places are live: Lighthouse (fuse 
 - Talk: typed radio with phrases shown in each player's language, or their own phone call; voice in the game is a direct link only when both agree (then each can see the other's address, and the game says so). Host lets people in; moves go through sealed relays. Alone: one person plays both sides and swaps with Tab or the button.
 - Save: localStorage `yuzyil.v1`, settings `yuzyil.set`, text starting `YUZYIL1:`. Never break or clear these.
 
+## Added later: the Underground
+Third place now in the game folder: the sorting yard no longer searches for a way (it walks one and asks for the order that came out), a side without a door counts as at the door once the lift is called, and a bare room no longer trips on the missing step lamps. `WIRE` is 2. All five rooms play through alone, pictures of both years look right. NOT tried with two browsers or two phones; near views mostly not looked at.
+
 ## Left to make (one mechanism each, no repeats)
-3 Metro: finish as above.
+3 Metro: in the game; try it with two.
 4 Glasshouse: flower breeding by genes; watering pipes split like a chessboard; split minesweeper over beehives; light beam with mirrors; sowing calendar.
 5 Museum: statue and its shadow; the one painting both have; mosaic from a turned description; scales with unknown weights; cipher wheel; safe seen cut open; spot the difference.
 6 Dam: turbine phases; lights-out split in two; pressure machine; breaker cabinet with a rule book; doors and plates for two.

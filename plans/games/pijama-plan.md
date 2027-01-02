@@ -14,6 +14,9 @@ Not checked: a real phone (speed, thumbs, sound).
 ## Physics notes
 Hips hang on a spring over the ground (5 rays); hands have no joints, a force pulls toward where the eye looks; two arms lift more than the body, one does not. Objects to about 20 kg can be lifted, 40 kg only pushed slowly. Jump spans about 2.9 m and a 2.6 m wall can be climbed. World friction: w.frictionGravity is scaled by the step, or things stick like glue.
 
+## Added: the washing lift and the last roof
+A plate (leave a crate on it) works a basket hauled by a crane up to a higher roof; a second hanger line slides down to the scaffolding, which moved there. 7 checkpoints. A sleeping kinematic body kept a stale hit box (fixed in Yard.shutter). `node _test/walk.js` walks the new part. Not played by hand or on a phone.
+
 ## Next stages
 2. Finish The Roofs (about 30 min): crane with a washing basket, see-saw plank, lift on a counterweight, a second way round; then a door to place 2. Map select.
 3. Outfits: chest of drawers on the title page; 10 to start (raincoat, chef, astronaut, tuxedo, wool coat, football kit, diver, scarecrow, ghost sheet, work overalls), found with socks, each with a small physical difference (raincoat floats, wool gets heavy in water) that is never needed to win.

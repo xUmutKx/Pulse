@@ -76,7 +76,7 @@ internal fun GuardsLayer(look: String) {
     val ctx = LocalContext.current; val side = Guards.size()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val den = ctx.resources.displayMetrics.density; val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat(); val s = side * den * 1.2f
-        val floor = h - ((if (RingBar.alone(look) && look != "ubuntu") 6f else 46f) + if (RingBar.on(look)) 14f else if (linuxDockOn(look)) 46f else 0f) * den
+        val floor = h - ((if (RingBar.alone(look) && look != "ubuntu") 6f else 46f) + if (RingBar.on(look)) 14f else if (linuxDockOn(look)) 46f else if (FloatBar.on(look)) 20f else 0f) * den
         val at = remember(w, h, side) { Array(2) { floatArrayOf(if (it == 0) -s else w, floor - s) } }
         for (who in 0..1) Guard(who, side, s, w, floor, den, at)
         if (Guards.chatty()) LaunchedVisible(Unit) { var last = -1; delay(6000); while (true) { if (!DeskBuddy.chat && !DeskBuddy.voicing) { var i = Guards.SCENES.indices.random(); if (i == last) i = (i + 1) % Guards.SCENES.size; last = i; Guards.play(ctx, Guards.SCENES[i]) }; delay(60_000L + (Math.random() * 90_000).toLong()) } }

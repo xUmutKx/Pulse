@@ -4,7 +4,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 
 | Kimlik | Ad (İngilizce / Türkçe) | Örnek oyun | Plan | Bugün oynanan | Sıradaki |
 |---|---|---|---|---|---|
-| `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 2’si: Deniz Feneri ve Liman, beşer oda; iki kişi çevrimiçi | 3. yer Yeraltı (yarım hâli yuzyil-wip/, "points" odası takılıyor), sonra kalan 7 yer |
+| `yuzyil` | A Century Apart / Yüzyıl Arayla | We Were Here | yuzyil-plan.md | 10 yerden 3’ü: Deniz Feneri, Liman ve Metro, beşer oda; iki kişi çevrimiçi | Metro’yu iki tarayıcıyla dene, sonra kalan 7 yer |
 | `aktarma` | Interchange / Aktarma | Mini Metro + Mini Motorways | aktarma-plan.md | 7 şehir, her birinin kendi kuralı; 10 ulaşım yolu (vapur, tramvay, teleferik dahil); araç sesleri, ara ödüller, kapanışta şehrin büyümesi | yeni şehirler, olaylar, sakin ve günlük mod, gerçek telefonda deneme |
 | `buyurun` | Front Desk / Buyurun | Two Point Hospital / Campus / Museum | buyurun-plan.md | 8 ülkede 8 hastane, tamamı 3D; oyuncunun çizdiği odalar, zorunlu eşya ve oda yıldızı; 4 blok, 5 kat, asansör ve merdiven; yapım ve bakım; her yerde 2-4 ayrı kural (ilaç, bulaşma, elektrik, fırtına, basın, süit, kan, saha ekibi, sahne, kum); ambulans, helikopter | gemi, otel, kampüs (çok katlı yurt), müze; telefonda hız |
 | `dikentepe` | Quill Hill / Dikentepe | Bloons TD 5 ve 6 | dikentepe-plan.md | 3 alan (Tepe, Çınaraltı, Dere Boyu), 6 kule (kopter ve köy dahil), 20 tur + sonsuz | 5 basamaklı yollar, 12 yeni kule, 12+ alan, her 20 turda boss |
@@ -20,26 +20,27 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `ilmek` | Stitch by Stitch / İlmek İlmek | Stacklands | ilmek-plan.md | 22 kart, 16 tarif, ilk kare; akşam yemeği, üç gecede bir güveler | ip çekerek kendi kendine çalışan köy, Liman ve Orman kareleri, yaklaşık 60 kart |
 | `kibrit` | Matchlight / Kibrit | Marvel Snap | kibrit-plan.md | 60 etiket, 16 sokak, 4 semtte 12 rakip, şehir haritası, kutu ve on ikilik deste, günün sokağı, aynı telefonda iki kişi | kutuyu çevirip bahsi ikiye katlama, çevrimiçi, sonra 3. aşama (120+ etiket, hava, hikâye) |
 | `moloz` | Load Bearing / Moloz | Teardown | moloz-plan.md | 16 harita, 34 iş, 47 alet, 13 hava, ışın izlemeli ışık, yapay zekâ ile harita, serbest / 60 saniye / av / para | telefonda hız; işlerin zorluğu elle denenmedi; gece pencereleri daha parlak olabilir |
-| `tuzbulteni` | The Salt Bulletin / Tuz Bülteni | Don't Escape: 4 Days to Survive | tuzbulteni-plan.md | 24 günün ilk 2’si, 4 yer, 12 eşya | 3-6. günler, yatakhane, Nazlı’nın seçimleri |
+| `tuzbulteni` | The Salt Bulletin / Tuz Bülteni | Don't Escape: 4 Days to Survive | tuzbulteni-plan.md | 24 günün ilk 6’sı, 5 yer, 15 eşya, Nazlı’nın seçimi | tehlike seçimi, tezgâh, fener; sonra 2. perde |
 | `brinewell` | Brinewell / Tuzkuyu | Turmoil | brinewell-plan.md | tek sahada 5 dakikalık bir mevsim: dinleme, sondaj, gemiler, 25.000 $ hedefi; doğalgaz kuyusu ve boru hattı, 9 araçlı atölye (27 seviye) | 6-8 sahalı ilk bölge ve rakipler, sonra açık deniz |
 | `damdan` | Off the Roof / Damdan Düşen | Ultimate Chicken Horse | damdan-plan.md | 1 harita, 26 eşya, 6 hayvan, 1-3 bot | arkadaşlarla çevrimiçi, sonra 10 harita |
 | `hatta` | Stay on the Line / Hatta Kalın | 112 Operator / 911 Operator | hatta-plan.md | 4 Türk semti ve Helsinki, 12 çağrı, 8 araç | ayrı 911 oyunu, 25+ araçlık filo, istenen her şehir |
 | `kirkgece` | Forty Nights / Kırk Gece | Tower Battles / Tower Defense Simulator | kirkgece-plan.md | Hasat Yolu: 40 gece, 50 tür ölü, 7 boss, 27 ekip (yolda yürüyen askerler dahil), 6 kahraman, yaya başlangıç, küp gövdeler, dik ekran | telefonda hız ölçümü, denge, başlangıç rehberi, öbür 4 kuşatma |
 | `zemheri` | Zemheri / Zemheri | Frostpunk | zemheri-plan.md | ilk hafta ve kendi kışını kurma; 7 bina, 4 meclis sorusu, büyük fırtına | araştırma, keşif, 40 günlük hikâye, sonra ayrı senaryolar |
 | `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 11 kart, 6 düşman, Büyük Güve, 5 evli köy | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
-| `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | ilk bölge Fener Mahallesi, boss Davulcu | 6 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
+| `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | iki bölge: Fener Mahallesi (boss Davulcu) ve İp Yürüyüşü (halkada sallanma) | İp Yürüyüşü’nün bossu, 5 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
 | `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
 | `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
-| `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni leke türleri: küf, güve, don, uğultu, ayna, pas |
+| `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 5 tür, 6 senaryo, 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni türler: uğultu, ayna, rüya; daha çok senaryo |
 | `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |
 | `parsel` | Block & Parcel / Ada Parsel | SimCity + TheoTown | parsel-plan.md | 80x80 harita, beş tür arazi, yol, 3 bölge, elektrik, su, vergi, sıkı bütçe, 6 pafta | itfaiye, polis, sağlık, okul; sonra gerçek trafik |
 | `pelte` | Jelly Pasture / Pelte Yaylası | Slime Rancher | pelte-plan.md | 1 vadi, 6 tür pelte, 15 melez, 6 ağıl/bostan, gece gündüz | 14 yeni tür (davranışları farklı), 3 vadi daha, hava |
-| `pijama` | Nobody's Pyjamas / Sahipsiz Pijama | Human Fall Flat | pijama-plan.md | Çatılar’ın ilk bölümü, 4 kayıt noktası | Çatılar’ı bitir (30 dk), 10 kıyafet, toplam 15 harita |
-| `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 3 kış günü, 12 yer, 11 kişi, kimlik alma hedefi; pikselli, karanlık sokak, yalnız ışıklı yerler aydınlık | 4-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
+| `pijama` | Nobody's Pyjamas / Sahipsiz Pijama | Human Fall Flat | pijama-plan.md | Çatılar: asansör ve ikinci telle 6 kayıt noktası daha, son çatı iskele | Çatılar’ı bitir (30 dk), 10 kıyafet, toplam 15 harita |
+| `adres` | An Address / Bir Adres | CHANGE: A Homeless Survival Experience | adres-plan.md | 10 kış günü, 12 yer, 11 kişi; kimlik, sonra adres, hesap ve yatak hedefleri; pikselli, karanlık sokak | 11-40. günler, ikinci sokak, el işi olan işler (6+ saat) |
 | `kirinti` | Crumbs / Kırıntı | Forager | kirinti-plan.md | 5 ada, 15 kaynak, 17 eşya, 4 yapı, 11 tarif, 18 hedef | yaratıklar ve gece, 4 köşe ada ve zindan, otomasyon |
 | `hane` | Hane: Under One Roof / Hane: Bir Çatı Altında | The Sims | hane-plan.md | 1 ev ve bahçe, Defne, 6 ihtiyaç, 23 iş | kişi yaratma ve aile, ilişkiler, sonra ev kurma |
-| `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 1 mutfak (vapur), 2 aşçı, 3 yemek, 3 dakika | kendi pişiren yardımcı, çevrimiçi 2-4 kişi, yeni limanlar |
+| `kose` | 3 4 5 Player Games / 3 4 5 Kişilik Oyunlar | kendi oyunumuz | - | 152 mini oyun, 2D ve 3D, tek telefonda 8, online 10 kişi, kupa, eleme, takım, botlar | gerçek telefonda deneme |
+| `tuzbiber` | Pinch & Dash / Tuz Biber | Overcooked | tuzbiber-plan.md | 3 mekân (vapur, gece treni, kar kampı), 1-4 aşçı (tek telefonda ya da oda koduyla), bot yardımcı, 3 yemek, 3 dakika | yeni limanlar, yeni yemekler, açılıp kapanan engeller |
 | `ismarlama` | Made to Measure / Ismarlama | Hitman | ismarlama-plan.md | Boğaz kıyısında 1 yalı, yaklaşık 30 kişi, 4 kıyafet, işi bitirmenin 5 yolu | tools/light.js ile ışığı yeniden hesapla, telefonda hız, açılan kapılar, sonra yeni evler |
 
 ## Biten, rafta işaretsiz duranlar

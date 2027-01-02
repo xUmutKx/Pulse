@@ -711,6 +711,8 @@
             </intent-filter>
         </activity-alias>
         <!-- the uninstaller, like the installer: an app asked to be removed shows its details; root/Shizuku remove it silently, else the system confirms -->
+        <!-- the voice helper's notification: listens over the app in front (see extras/launcher/HoloListen.kt) -->
+        <activity android:name=".extras.launcher.HoloListenActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.helper" />
         <activity android:name=".features.UninstallActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.DELETE" />
@@ -1351,11 +1353,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="vnd.youtube" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
         </activity>
         <activity-alias android:name=".YtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx" android:roundIcon="@drawable/launch_ytx" android:label="YTXTube">
             <intent-filter>
@@ -1826,12 +1823,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="sign-in page for guests on the user's own Wi-Fi hotspot" />
         </service>
         <!-- a link shared to Pulse: a small window over the sharing app (sheet or Windows dialog box) instead of opening Pulse -->
-        <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true" android:theme="@style/Theme.Pulse.Office" android:excludeFromRecents="true" android:taskAffinity="" android:label="Pulse download">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
+        <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true" android:theme="@style/Theme.Pulse.Office" android:excludeFromRecents="true" android:taskAffinity="" android:label="Download">
             <!-- a video stream opened with "open with" from an app (as Free Download Manager does): the same window, to download or to play it outside -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -1849,12 +1841,25 @@
         <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- "Pulse · Save to…": any file another app opens or shares can be saved as a copy under a name and in a folder of the user's choice -->
         <!-- only in the Share list: in "Open with" it took a row beside the real openers (an archive tapped in Chrome offered it next to Files) -->
-        <activity android:name="com.umutk.pulse.features.SaveToActivity" android:exported="true" android:label="Pulse · Save to…" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
+        <activity android:name="com.umutk.pulse.features.SaveToActivity" android:exported="true" android:label="Save to…" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="font/*" />
+                <data android:mimeType="model/*" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="text/rtf" />
+                <data android:mimeType="text/x-vcard" />
+                <data android:mimeType="text/vcard" />
+                <data android:mimeType="text/calendar" />
             </intent-filter>
         </activity>
         <!-- Converter: any file, or many of different kinds, from the Share list of every app and from Files -->
@@ -1863,7 +1868,20 @@
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="font/*" />
+                <data android:mimeType="model/*" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="text/rtf" />
+                <data android:mimeType="text/x-vcard" />
+                <data android:mimeType="text/vcard" />
+                <data android:mimeType="text/calendar" />
             </intent-filter>
         </activity>
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop" />
@@ -1882,7 +1900,7 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
         <!-- "Pulse · Share" in the system Share list: the devices of LocalSend and Relay in one list, and Quick Share / AirDrop (extras/share/ShareTargetActivity.kt) -->
-        <activity android:name="com.umutk.pulse.extras.share.ShareTargetActivity" android:exported="true" android:label="Pulse · Share" android:icon="@drawable/ic_qs_localsend" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
+        <activity android:name="com.umutk.pulse.extras.share.ShareTargetActivity" android:exported="true" android:label="Share" android:icon="@drawable/ic_qs_localsend" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -1977,14 +1995,10 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_autoclick" />
         </service>
-        <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" android:exported="true" android:label="Pulse Notes" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
-            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" android:exported="true" android:label="Notes" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
         </activity>
         <!-- Bookmarks: a link shared to Pulse is saved there without a window (see extras/bookmarks) -->
-        <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" android:exported="true" android:label="Pulse · Bookmarks" android:icon="@drawable/launch_bookmarks" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
-            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" android:exported="true" android:label="Bookmarks" android:icon="@drawable/launch_bookmarks" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="application/json" /><data android:mimeType="application/zip" /><data android:mimeType="text/html" /></intent-filter>
         </activity>
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -2961,7 +2975,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass" android:roundIcon="@drawable/launch_messages_glass" android:label="Messages">
@@ -2975,7 +2989,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassPurpleMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_purple" android:roundIcon="@drawable/launch_messages_glass_purple" android:label="Messages">
@@ -2989,7 +3003,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassPinkMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_pink" android:roundIcon="@drawable/launch_messages_glass_pink" android:label="Messages">
@@ -3003,7 +3017,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassCyanMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_cyan" android:roundIcon="@drawable/launch_messages_glass_cyan" android:label="Messages">
@@ -3017,7 +3031,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassGreenMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_green" android:roundIcon="@drawable/launch_messages_glass_green" android:label="Messages">
@@ -3031,7 +3045,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassAmberMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_amber" android:roundIcon="@drawable/launch_messages_glass_amber" android:label="Messages">
@@ -3045,7 +3059,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity android:name="com.umutk.pulse.extras.messages.MsgBubbleActivity" android:exported="true" android:theme="@style/Theme.Pulse" android:allowEmbedded="true"
@@ -3169,12 +3183,6 @@
                 <data android:host="google.com" />
                 <data android:host="goo.gl" />
                 <data android:pathPrefix="/maps" />
-            </intent-filter>
-            <!-- a location shared as text from WhatsApp, Telegram and the like: "Directions in Maps" in the share sheet -->
-            <intent-filter android:label="@string/maps_share_label">
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <activity-alias android:name=".MapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps" android:label="Maps">
@@ -5117,7 +5125,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassSkyMsgComposeLauncher" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:icon="@drawable/launch_messages_glass_sky" android:roundIcon="@drawable/launch_messages_glass_sky" android:label="Messages">
@@ -5131,7 +5139,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".GlassNavyMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_navy" android:roundIcon="@drawable/launch_music_glass_navy" android:label="Music Player">
@@ -5640,5 +5648,34 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <!-- a shared link or text: each of these is its own switch (Settings > General > Share menu), so the share sheet holds only what is wanted -->
+        <activity-alias android:name=".ShareTextBookmarks" android:targetActivity="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" android:exported="true" android:enabled="true" android:label="Bookmarks">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextDownload" android:targetActivity="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true" android:enabled="true" android:label="Download">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextYtx" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:enabled="false" android:label="YTXTube" android:icon="@drawable/ytx_ic_brand" android:roundIcon="@drawable/ytx_ic_brand">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextMaps" android:targetActivity=".MapsActivity" android:exported="true" android:enabled="false" android:label="@string/maps_share_label" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextNotes" android:targetActivity="com.umutk.pulse.extras.notes.NotesImportActivity" android:exported="true" android:enabled="false" android:label="Notes">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextMessages" android:targetActivity="com.umutk.pulse.extras.messages.MsgComposeActivity" android:exported="true" android:enabled="false" android:label="Messages" android:icon="@drawable/launch_messages" android:roundIcon="@drawable/launch_messages">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextSave" android:targetActivity="com.umutk.pulse.features.SaveToActivity" android:exported="true" android:enabled="false" android:label="Save to…">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ShareTextConvert" android:targetActivity="com.umutk.pulse.extras.convert.ConvertActivity" android:exported="true" android:enabled="false" android:label="Converter" android:icon="@drawable/ic_qs_convert" android:roundIcon="@drawable/ic_qs_convert">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity-alias>
     </application>
 </manifest>

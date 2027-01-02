@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -42,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.LaunchedVisible
+import com.umutk.pulse.R
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.sin
@@ -169,7 +173,7 @@ internal fun ShapedCell(shape: String, app: LaunchApp, iconDp: Int, accent: Colo
 internal fun DiscPlayer(look: String) {
     if (!DeskShape.player(look)) { LaunchedEffect(Unit) { DeskShape.slot = null; DeskShape.inside = null }; return }
     val ctx = LocalContext.current; val den = LocalDensity.current.density; val accent = distro(look).accent
-    val k = when (LauncherPrefs.lxStr("disc.size", "m")) { "s" -> .75f; "l" -> 1.35f; else -> 1f }; val w = 132 * k; val h = 78 * k
+    val k = when (LauncherPrefs.lxStr("disc.size", "m")) { "s" -> .75f; "l" -> 1.35f; else -> 1f }; val tower = LauncherPrefs.lxStr("disc.kind", "console") == "console"; val w = (if (tower) 86 else 132) * k; val h = (if (tower) 188 else 78) * k
     val inside = DeskShape.inside
     // a closed window, or the desktop in view again after a program of the phone, brings the disc back
     LaunchedVisible(inside) { val a = inside ?: return@LaunchedVisible; kotlinx.coroutines.delay(1100)
@@ -179,9 +183,19 @@ internal fun DiscPlayer(look: String) {
         val mw = maxWidth.value; val mh = maxHeight.value
         val saved = LauncherPrefs.lxStr("disc.at", "").split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }
         var x by remember(saved, mw, k) { mutableStateOf((saved?.get(0) ?: (mw - w - 14)).coerceIn(0f, (mw - w).coerceAtLeast(0f))) }; var y by remember(saved, mh, k) { mutableStateOf((saved?.get(1) ?: (mh - h - 18 - linuxDockH(look).value)).coerceIn(0f, (mh - h).coerceAtLeast(0f))) }
-        Canvas(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).onGloballyPositioned { val p = it.positionInRoot(); val s = Offset(p.x + it.size.width * .5f, p.y + it.size.height * .16f); if (DeskShape.slot != s) DeskShape.slot = s }
+        // the console is a rendered picture of our own (scripts/render_console.py); its lights are a mask in the desktop's colour
+        val body = if (tower) ImageBitmap.imageResource(R.drawable.desk_console) else null; val lights = if (tower) ImageBitmap.imageResource(R.drawable.desk_console_glow) else null
+        Canvas(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).onGloballyPositioned { val p = it.positionInRoot(); val s = Offset(p.x + it.size.width * (if (tower) .489f else .5f), p.y + it.size.height * (if (tower) .102f else .16f)); if (DeskShape.slot != s) DeskShape.slot = s }
             .pointerInput(Unit) { detectTapGestures { DeskShape.out() } }
             .pointerInput(mw, mh) { detectDragGestures(onDragEnd = { LauncherPrefs.setLx(ctx, "disc.at", "${x.toInt()},${y.toInt()}") }) { c, d -> c.consume(); x = (x + d.x / den).coerceIn(0f, (mw - w).coerceAtLeast(0f)); y = (y + d.y / den).coerceIn(0f, (mh - h).coerceAtLeast(0f)) } }) {
+            if (body != null && lights != null) {
+                val whole = IntSize(size.width.toInt(), size.height.toInt())
+                drawImage(body, dstSize = whole, filterQuality = FilterQuality.High)
+                drawImage(lights, dstSize = whole, alpha = .25f + .75f * glow, colorFilter = ColorFilter.tint(accent), filterQuality = FilterQuality.High)
+                // the light beside the button turns green with a disc inside
+                drawCircle(if (inside != null) Color(0xFF6CF0A0) else accent.copy(alpha = .5f + .5f * glow), size.width * .016f, Offset(size.width * .403f, size.height * .502f))
+                return@Canvas
+            }
             val sw = size.width; val sh = size.height; val lid = sh * .26f
             drawOval(Brush.radialGradient(listOf(Color(0xAA000000), Color.Transparent), Offset(sw / 2, sh * .96f), sw * .52f), Offset(0f, sh * .84f), Size(sw, sh * .24f))
             drawOval(Brush.radialGradient(listOf(accent.copy(alpha = .5f * glow), Color.Transparent), Offset(sw / 2, sh * .94f), sw * .5f), Offset(0f, sh * .8f), Size(sw, sh * .3f))

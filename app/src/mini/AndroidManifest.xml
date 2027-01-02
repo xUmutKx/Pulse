@@ -86,6 +86,7 @@
         <!-- BEGIN mini labels (scripts/gen_mini_labels.py) -->
         <activity android:name="com.umutk.pulse.OfficeViewActivity" android:label="Docs" tools:replace="android:label" />
         <activity android:name="com.umutk.pulse.extras.ytx.YtxActivity" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextYtx" android:label="Pulse Tube" tools:replace="android:label" />
         <activity android:name="com.umutk.pulse.YtxSeriesActivity" android:label="Pulse Tube" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.CalendarLauncher" android:label="Pulse Calendar" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassCalendarLauncher" android:label="Pulse Calendar" tools:replace="android:label" />

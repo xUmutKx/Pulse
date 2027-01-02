@@ -18,6 +18,8 @@ internal object FixJudge {
         if (old == null) return true
         // worked out from the train's starts and stops: it goes on from a fix that has fallen silent, and gives way to the first real one
         if (new.provider == Tube.RAILS) return old.provider == Tube.RAILS || old.rough || at(new) - at(old) > 9_000L
+        // the one held has not been heard again for half a minute: a fresh and fair one takes its place, wherever it says the phone is (the dot stayed at the old place)
+        if (!new.rough && old.provider != Tube.RAILS && new.accuracy <= 200f && at(new) - at(old) > 30_000L && SystemClock.elapsedRealtime() - at(new) < 15_000L) { doubt = null; return true }
         if (old.provider == Tube.RAILS && !new.rough) { if (new.accuracy <= 80f) { doubt = null; return true }; if (new.distanceTo(old) <= new.accuracy + old.accuracy + 250f) return false }
         if (old.rough || new.rough) return stands(new, old)
         val dt = at(new) - at(old); if (dt < -2_000L) return false
@@ -43,6 +45,32 @@ internal object FixJudge {
     /** Among the guesses made while there is no real fix: a real one beats all, the place last seen beats the town of the connection, however old it is. */
     fun stands(new: Location, old: Location?): Boolean = old == null || rank(new) > rank(old) || rank(new) == rank(old) && new.accuracy <= old.accuracy * 1.2f
     private fun rank(l: Location) = when { !l.rough -> 3; l.provider == "beacons" -> 2; l.provider == "saved" -> 1; else -> 0 }
+}
+
+/**
+ * The person says the dot is in the wrong place: every provider is asked for where the phone is now, and what they answer is believed over what was held.
+ * [found] gets the first fresh answer, then only finer ones.
+ */
+@SuppressLint("MissingPermission")
+internal fun askNow(c: Context, providers: List<String>, found: (Location) -> Unit) {
+    val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    var best = Float.MAX_VALUE
+    val stop = android.os.CancellationSignal()
+    val take = { l: Location? ->
+        if (l != null && SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos < 15_000_000_000L && l.accuracy < best && l.accuracy < 1500f) { best = l.accuracy; found(l) }
+    }
+    providers.forEach { p ->
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 31) lm.getCurrentLocation(p, android.location.LocationRequest.Builder(0L).setQuality(android.location.LocationRequest.QUALITY_HIGH_ACCURACY).setDurationMillis(20_000L).build(), stop, c.mainExecutor) { take(it) }
+            else if (android.os.Build.VERSION.SDK_INT >= 30) lm.getCurrentLocation(p, stop, c.mainExecutor) { take(it) }
+            else @Suppress("DEPRECATION") lm.requestSingleUpdate(p, object : android.location.LocationListener {
+                override fun onLocationChanged(l: Location) = take(l)
+                @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }, android.os.Looper.getMainLooper())
+        }
+    }
 }
 
 /** The best fix the phone still holds: a newer one is worth more, a coarse one less (a fresh mast kilometres off used to win over the satellites a minute before). */

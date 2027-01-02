@@ -6,6 +6,7 @@ import com.umutk.pulse.tr
 internal object GameTexts {
     private const val LINES = """
 ismarlama|A tailor who can wear anyone's clothes, one waterside house, five ways to finish the order|Herkesin kıyafetini giyebilen bir terzi, bir yalı, siparişi bitirmenin beş yolu
+kose|Eighteen little contests for up to eight, each with one control.|Sekiz kişiye kadar, herkese tek kumandayla on sekiz küçük yarış.
 tuzbiber|A salt shaker and a pepper shaker run the galley of a ferry.|Bir tuzluk ile bir biberlik vapurun mutfağını çekip çevirir.
 hane|Lift the roof off a house and look after the life inside.|Evin çatısını kaldır, içindeki hayata göz kulak ol.
 kirinti|Start on a scrap of land, gather, make, and raise new islands from the sea.|Bir avuç toprakta başla, topla, yap, denizden yeni adalar kaldır.
@@ -21,6 +22,7 @@ sahte|The exhibits walk at night, and one of them is a fake.|Eserler gece yürü
 acikisik|Night work orders: switch off the lights somebody left on, and mind what lives on them.|Gece iş emirleri: birinin açık bıraktığı ışıkları söndür, ışıkla beslenene dikkat et.
 nar|Cross the same roofs in two nights, three hundred years apart.|Aynı çatıları üç yüz yıl arayla iki gecede aş.
 kilim|A walker goes round a loop of road by themselves. You weave the world beside it, and a village between walks.|Yolcu halka yolda kendi yürür, kendi dövüşür. Sen yolun çevresini ve aradaki köyü dokursun.
+sonada|Parachute in, fill your bag and be the last one standing. Flags and team fights too, on foot or in tanks, flat or 3D.|Paraşütle in, çantanı doldur, sona kal. Bayrak ve takım savaşı da var; yaya ya da tankla, 2D ya da 3D.
 zemheri|Keep a town warm round one great samovar, then walk its streets.|Dev bir semaverin çevresinde şehri sıcak tut, sonra sokaklarında yürü.
 kirkgece|Post your crews, take any of them by hand, and hold the gate for forty nights.|Erlerini yerleştir, istediğini kendin yönet, kapıyı kırk gece tut.
 hatta|Take the emergency calls of a real city and send help in time. First stage.|Gerçek bir şehrin acil çağrılarını aç, yardımı vaktinde gönder. İlk aşama.

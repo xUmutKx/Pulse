@@ -361,22 +361,33 @@ private fun PermissionsCard() {
  */
 internal val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("games", "Game Hub", listOf(
-        tr("Load Bearing is finished: 16 sites, 34 jobs, weather, new tools.", "Moloz bitti: 16 harita, 34 iş, hava olayları, yeni silahlar."),
-        tr("Load Bearing builds maps written by any AI.", "Moloz, yapay zekânın yazdığı haritayı kurar."),
-        tr("Forty Nights: on foot, 27 crews, soldiers on the road.", "Kırk Gece: yaya oynanış, 27 ekip, yolda yürüyen askerler."),
-        tr("Games update themselves.", "Oyunlar kendiliğinden güncellenir."),
-        tr("Games Room: the new games are on its computer.", "Oyun Odası: yeni oyunlar odadaki bilgisayarda."),
+        tr("New: Last Isle. Parachute in, flags and team fights, 2D or 3D.", "Yeni: Son Ada. Paraşütle in, bayrak ve takım savaşı, 2D ve 3D."),
+        tr("New: 3 4 5 Player Games. 153 contests in 2D and 3D, 8 on one phone, 10 online.", "Yeni: 3 4 5 Kişilik Oyunlar. 2D ve 3D 153 oyun, tek telefonda 8, online 10 kişi."),
+        tr("Tuz Biber: up to 8 cooks, new kitchens and dishes.", "Tuz Biber: 8 aşçıya kadar, yeni mutfaklar ve yemekler."),
+        tr("New chapters in five story games.", "Beş hikâye oyununa yeni bölümler."),
+        tr("Games Room: downstairs works and is furnished.", "Oyun Odası: alt kat çalışıyor ve döşendi."),
+    )),
+    Triple("home", "Launcher", listOf(
+        tr("Linux: floating taskbar, new disc console, focus mode.", "Linux: yüzen görev çubuğu, yeni disk konsolu, odak modu."),
+        tr("A living space sky and a station you can move.", "Canlı uzay gökyüzü ve taşınabilen istasyon."),
+        tr("Voice helper: 3D head, reachable from any app.", "Sesli yardımcı: 3D kafa, her uygulamadan erişilir."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Tekirdağ: live buses show at once, with the right time.", "Tekirdağ: canlı otobüsler hemen ve doğru saatle görünür."),
+        tr("Tekirdağ: live buses with their heading.", "Tekirdağ: canlı otobüsler yönüyle birlikte."),
+        tr("3D apartments and towers are back.", "3D apartman ve kuleler geri geldi."),
+        tr("Your location no longer stays at the old place.", "Konum artık eski yerde kalmaz."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("The queue holds one online list at a time.", "Sırada aynı anda tek çevrimiçi liste durur."),
-        tr("Fewer wrong lyrics.", "Yanlış şarkı sözü daha az."),
-        tr("Year, kind and artist in the song info.", "Şarkı bilgisinde yıl, tür ve sanatçı."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("New tab is an icon in the menu.", "Yeni sekme menüde simge oldu."),
+    )),
+    Triple("screenshot", tr("Screenshots", "Ekran görüntüleri"), listOf(
+        tr("Retype text in a screenshot; straight crop corners.", "Ekran görüntüsündeki yazıyı yeniden yaz; düz kırpma köşeleri."),
+    )),
+    Triple("share", tr("Share", "Paylaşım"), listOf(
+        tr("Link targets are switches in Settings.", "Bağlantı hedefleri Ayarlar'da anahtar oldu."),
     )),
     Triple("refresh", "Pulse", listOf(
-        tr("The installer no longer changes the page behind it.", "Kurulum penceresi arkadaki sayfayı bozmaz."),
+        tr("The island crash is fixed.", "Ada çökmesi düzeltildi."),
     )),
 )
 

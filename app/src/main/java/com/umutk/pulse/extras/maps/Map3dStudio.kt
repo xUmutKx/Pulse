@@ -204,6 +204,11 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     Text0(tr("On the map", "Haritada"), 15, modifier = Modifier.weight(1f))
                     PSwitch(Map3d.enabled[kind] != false, { Map3d.setOn(ctx, kind, it); rev++; onChange() })
                 }
+                if (Map3d.isBuilding(kind) && kind != "house") Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text0(tr("Ready-made models", "Hazır modeller"), 15, modifier = Modifier.weight(1f))
+                    var readyOn by remember { mutableStateOf(Map3d.ready) }
+                    PSwitch(readyOn, { readyOn = it; Map3d.setReady(ctx, it); onChange() })
+                }
                 run {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PIcon("cube", T.sub, 18.dp)

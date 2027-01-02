@@ -17,6 +17,7 @@ Deniz is never called "he" or "she" in the English text.
 ## Stage 1 (done, on main)
 Three days (clear, rain, snow), 12 places, 5 needs, 3 sleeping places, 2 brush jobs, dog Somun, 11 characters, 8 goals, 3 difficulties, lesson, save and carry, EN + TR, touch/mouse/keyboard, portrait/landscape. Aim: a new identity card on day 3 before 17:00. Ends at the form with the address line empty (three answers). About 10-20 minutes (a bot that reads nothing needed 5 to 6).
 ## Stage 2: the winter (aim 6+ hours)
+- Done so far: days 4 to 10 (card, library as postal address, account and 400 ₺ goal, bed list and night shelter, paid sorting at the depot, week summary). Checked by a script in a headless browser; not played by hand or on a phone.
 - Days 4 to 40, weeks with a goal each: bank account, a bed on the list, a phone, first steady work, deposit.
 - Second street: harbour (day labour, fish hall, ferry waiting room) and the hill (clinic, school wall to paint, flats). Map between them by tram.
 - Jobs with their own hands-on play: lettering whole words in other alphabets of brush, dish room, harbour crates, night guard, snow clearing. Skills by doing and by library books.

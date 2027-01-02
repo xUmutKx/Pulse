@@ -1,6 +1,6 @@
 /* Zemheri: the first morning, one thing after another, on the real buttons. */
-{const busy=()=>!!G&&$('title').hidden,bt=(k,h,p,u)=>({h,p,at:'[data-a='+k+']',block:0,hold:0,until:u}),tents=()=>G.s.build.filter(b=>B[b.k].beds).length,w=k=>G.crew(k).length;
-Guide.page({id:'zemheri',look:{bg:'#efe6d2',ink:'#1b2145',edge:'#1b2145',accent:'#e8963c',on:'#1b2145',head:'#8a3a12',radius:4,line:3,size:16,font:'Vollkorn,Georgia,serif',z:30},tap(){Snd.tap()},hold(v){held=v?1:0},when:()=>busy()&&!V.me&&!(sheet&&sheet.mid),shown:busy,leave:()=>!busy(),shy:'#top,#bot',
+{const busy=()=>!!G&&$('title').hidden&&!Intro.on,bt=(k,h,p,u)=>({h,p,at:'[data-a='+k+']',block:0,hold:0,until:u}),tents=()=>G.s.build.filter(b=>B[b.k].beds).length,w=k=>G.crew(k).length;
+Guide.page({id:'zemheri',look:{bg:'#171c29',ink:'#e9e1cc',edge:'#8a7048',accent:'#e8963c',on:'#1a1008',head:'#f0a860',radius:4,line:3,size:16,font:'Vollkorn,Georgia,serif',z:30},tap(){Snd.tap()},hold(v){held=v?1:0},when:()=>busy()&&!V.me&&!(sheet&&sheet.mid),shown:busy,leave:()=>!busy(),shy:'#top,#bot',
  first:()=>[{h:t('The samovar','Semaver'),p:t('It warms everything inside the thawed ring. More fire reaches further and eats more coal. A touch on a step sets it.','Karı erimiş halkanın içini ısıtır. Ateş büyüdükçe uzağa yetişir, daha çok kömür yer. Basamağa dokununca ayarlanır.'),at:'#lev'},
   {h:t('The cold that is coming','Gelen soğuk'),p:t('The next days, one bar each. The striped one is the great storm.','Önümüzdeki günler, her biri bir çubuk. Çizgili olan büyük fırtına.'),at:'#sky'},
   bt('build',t('A roof before dark','Karanlıktan önce bir çatı'),t('Thirty people stand in the snow. Press Build.','Otuz kişi karda duruyor. Kur’a bas.'),()=>sheet&&sheet.key==='build'||V.place||tents()),
