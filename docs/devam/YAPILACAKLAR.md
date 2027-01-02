@@ -126,3 +126,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - 3 4 5 Player Games: tavuk, beyaz unicorn, karaktere isim/goz rengi/RGB aksesuar, dukkan (altinla desen ve arac boyasi), 10 karakterli kapak (derlenmedi)
 - Son Ada (sonada): yeni oyun, paraşüt+çanta, bayrak, takım; yaya/tank; 2D/3D; listelere eklendi (derlenmedi)
 - 2.8.61: Kotlin kontrolü geçti; oyunlar main birleştirmesiyle Game Hub güncellemesi olarak çıkıyor, release derlemesi başlatılmadı
+- Son Ada: online (net.js), büyük saha, görüş sınırı; 3 4 5 içinde ada/ olarak (derlenmedi)

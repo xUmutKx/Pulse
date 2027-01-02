@@ -9,6 +9,15 @@ import base64, hashlib, io, os, re, shutil, sys, tempfile, zipfile
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 out = os.path.join(root, 'extras', 'packs', 'arcade.zip')
 
+def nest(src, kose):
+    """Last Isle also lives inside 3 4 5 Player Games (its folder ada/): the same files, so nothing is written twice in the sources."""
+    d = os.path.join(src, 'sonada'); os.makedirs(os.path.join(kose, 'ada'), exist_ok=True)
+    for f in os.listdir(d):
+        if f.startswith('cover'): continue
+        b = open(os.path.join(d, f), 'rb').read()
+        if f.endswith('.html'): b = whole(b.decode('utf-8'), src).encode('utf-8')
+        open(os.path.join(kose, 'ada', f), 'wb').write(b)
+
 def build(src, dst):
     from PIL import Image
     covers = os.path.join(src, 'assets', 'arcade'); cov = {}
@@ -49,6 +58,7 @@ def build(src, dst):
                 open(os.path.join(o, name), 'wb').write(b)
         if d in cov:
             im = Image.open(cov[d]).convert('RGB'); im.thumbnail((600, 900)); im.save(os.path.join(o, 'cover.jpg'), quality=82)
+        if d == 'kose': nest(src, o)
         n += 1
     print(n, 'games', file=sys.stderr)
 
@@ -84,6 +94,7 @@ elif sys.argv[1] in ('--own', '--tables'):
     if few:
         for d in TABLES: shutil.copytree(os.path.join(src, d), os.path.join(t, d), ignore=shutil.ignore_patterns('_*', 'tools'))
     else: zipfile.ZipFile(out).extractall(t); shutil.copytree(src, t, dirs_exist_ok=True, ignore=shutil.ignore_patterns('_*', 'tools'))
+    if not few: nest(src, os.path.join(t, 'kose'))
     # a game is served from its own folder alone, so what they share (_g3.js) is laid into each page
     for p in [os.path.join(t, d, f) for d in os.listdir(src) if not d.startswith('_') and os.path.isdir(os.path.join(t, d)) for f in os.listdir(os.path.join(t, d)) if f.endswith('.html')]:
         s = open(p, encoding='utf-8').read()
