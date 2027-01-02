@@ -1,6 +1,6 @@
 /* The cellar of the horror games: a boarded black door on the far wall downstairs, a lantern hanging on it. A press takes the lantern, and one walks down a dark brick passage where nothing is lit
    but what the lantern is held to: the covers on the walls come out of the dark one by one. One unit is a metre; the passage runs along -Z from the door at 0. */
-const Fear=(()=>{const IDS=['sisalti']/* the true horror games only; another one is written here when there is one */,DZ=3.72,/* the door was built for the chimney wall of the room; downstairs it stands on the far wall, moved by these */OX=-7+5.5,OZ=-1.8-3.72,HX=1.45,TOP=2.55,GAP=2.05,PW=1.2,PH=.84;
+const Fear=(()=>{const IDS=['sisalti','acikisik']/* the true horror games only; another one is written here when there is one */,DZ=3.72,/* the door was built for the chimney wall of the room; downstairs it stands on the far wall, moved by these */OX=-7+5.5,OZ=-1.8-3.72,HX=1.45,TOP=2.55,GAP=2.05,PW=1.2,PH=.84;
   let on=false,items=[],sel=null,trip=null,M1=null,L=12,busy_=0,wait=0,dark=0,next=9,ghost=null,ptr=null,aim=[0,0,-1],away=0,seenDoor=0;const mesh={};
   // ---------------------------------------------------------------- in the room: the door, and the lantern on it
   /** The lantern, its ring at 0 and the body below; [f] a mesh to draw in. */
