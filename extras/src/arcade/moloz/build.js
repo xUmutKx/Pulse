@@ -136,7 +136,8 @@ class Build{
     const clear=(x,z,R,h)=>{if(x<2||z<2||x>W-3||z>D-3)return false;const t=this.get(x,GL-1,z);if(!ok.has(t))return false;for(let y=GL;y<GL+h;y+=3)for(let a=-R;a<=R;a+=2)for(let c=-R;c<=R;c+=2){const q=this.get(x+a,y,z+c);if(q&&q!==MAT.leaf&&q!==MAT.leafdark)return false}return true};
     const keep=[...(this.spots.start?[this.spots.start]:[]),...this.cars.map(c=>[c[1],0,c[3]]),...this.things.map(q=>Array.isArray(q)?[q[1],0,q[3]]:[q.x||0,0,q.z||0])];const plant=(x,z,big)=>{for(const k of keep)if(Math.hypot(k[0]-x,k[2]-z)<(big?16:9))return 0;const t=this.get(x,GL-1,z);if(big&&clear(x,z,6,30)){const k=t===snow?'pine':r()<.35?'pine':'round';this.tree(x,z,{kind:k,snow:t===snow,h:r.i(20,34)});return 1}if(clear(x,z,3,8)){this.bush(x,z,r.i(3,5),r()<.5?'leaf':'leafdark');return 1}return 0};
     let n=0;for(let i=4;i<Math.max(W,D)-4;i+=r.i(8,13))for(const d of[r.i(4,9),r.i(14,20)]){if(i<W-4){n+=plant(i,d,1);n+=plant(i,D-1-d,1)}if(i<D-4){n+=plant(d,i,1);n+=plant(W-1-d,i,1)}}
-    for(let i=0;i<Math.round(W*D/900);i++)n+=plant(r.i(20,W-20),r.i(20,D-20),r()<.4);return n}
+    for(let i=0;i<Math.round(W*D/900);i++)n+=plant(r.i(20,W-20),r.i(20,D-20),r()<.4);
+    /* where there is a wood there are wolves: two or three, far from where you start */if(n>150&&!this.noWolves){const s=this.spots.start||[W/2,0,D/2];let k=0;for(let i=0;i<60&&k<(n>300?3:2);i++){const x=r()<.5?r.i(12,26):r.i(W-27,W-13),z=r.i(20,D-20),[X,Z]=r()<.5?[x,z]:[z*W/D|0,r()<.5?r.i(12,26):r.i(D-27,D-13)];if(Math.hypot(X-s[0],Z-s[2])<140||!clear(X,Z,4,10))continue;this.bots.push(['wolf',X,GL+1,Z,r()*6,{always:true}]);k++}}return n}
   done(){const w=this.w;w.count();for(const L of w.lamps){if(L.sm&&w.get(L.sx,L.sy,L.sz)===L.sm)L.m=L.sm;L.at=[L.sx,L.sy,L.sz]}return w}
 }
 const GLY=(()=>{const o={};
