@@ -7,7 +7,7 @@ const make=(tt,k,x,y,z,o={})=>{const e={t:tt,k,k2:-1,x,y,z,vx:0,vy:0,vz:0,r:RAD[
 const inPlot=(x,z,m=4.25)=>{for(let i=0;i<PLOTS.length;i++)if(Math.abs(x-PLOTS[i][0])<m&&Math.abs(z-PLOTS[i][1])<m)return i;return-1};
 const penH=i=>S.plots[i]&&S.plots[i].k==='pen'?(S.plots[i].tall?2.4:1.25):0;
 const FL=4.2,isNight=()=>S.tod<.235||S.tod>.79;
-const ZC={meadow:[0,-4,22],wood:[-60,-5,24],terrace:[66,-8,20],tarn:[-5,-62,34],night:[0,-10,46]};
+const ZC={meadow:[0,-4,22],wood:[-60,-5,24],terrace:[66,-8,20],tarn:[-5,-62,34],night:[0,-10,46],dunes:[76,-76,24],bloom:[-78,74,24],frost:[-76,-78,24],stones:[78,74,24]},ZK={dunes:[3,0],bloom:[2,0],frost:[4,1],stones:[3,4]};
 function newPlayer(){return{x:0,y:FL,z:58,vx:0,vy:0,vz:0,yaw:0,pitch:-.05,gr:true,st:1,bob:0,step:0}}
 function begin(s){S=s||FRESH();G.o=[];G.t=0;G.ev=[];G.pull=0;G.cd=0;for(const q of W.spots){q.o=null;q.next=0}for(const p of S.plots)if(p&&p.k==='bed')for(const c of p.g||[])c.o=null;
  G.p=S.p?{...newPlayer(),...S.p,vx:0,vy:0,vz:0}:newPlayer();
@@ -17,7 +17,7 @@ function pack(){S.p={x:+G.p.x.toFixed(2),y:+G.p.y.toFixed(2),z:+G.p.z.toFixed(2)
 const store=()=>{if(!S||G.stage)return;try{localStorage.setItem(KEY,pack())}catch(e){}};
 const far=(x,z)=>!G.p||hyp(x-G.p.x,z-G.p.z)>26;
 /** Wild jellies come back to their own ground while nobody looks. */
-function stock(zone,all){const[cx,cz,cr]=ZC[zone];for(let k=0;k<KIND.length;k++){if(KIND[k].zone!==zone)continue;let n=0;for(const o of G.o)if(o.t==='s'&&o.home===zone&&o.k===k&&o.pen<0)n++;for(let g=0;n<KIND[k].want&&g<80;g++){const a=any(0,TAU),d=Math.sqrt(Math.random())*cr,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(H(x,z)<waterAt(x,z)+.3||foldD(x,z)<33||!all&&!far(x,z)||solidsAt(x,z).some(s=>hyp(s.x-x,s.z-z)<s.r+.7))continue;make('s',k,x,H(x,z)+.5,z,{home:zone});n++;if(!all)return}}}
+function stock(zone,all){const[cx,cz,cr]=ZC[zone];for(let k=0;k<KIND.length;k++){const own=KIND[k].zone===zone;if(!own&&!(ZK[zone]||[]).includes(k))continue;const want=own?KIND[k].want:3;let n=0;for(const o of G.o)if(o.t==='s'&&o.home===zone&&o.k===k&&o.pen<0)n++;for(let g=0;n<want&&g<80;g++){const a=any(0,TAU),d=Math.sqrt(Math.random())*cr,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(H(x,z)<waterAt(x,z)+.3||foldD(x,z)<33||!all&&!far(x,z)||solidsAt(x,z).some(s=>hyp(s.x-x,s.z-z)<s.r+.7))continue;make('s',k,x,H(x,z)+.5,z,{home:zone});n++;if(!all)return}}}
 const grow=q=>{if(!q.o||q.o.dead||!q.o.hang)q.o=make('f',q.f,q.x,q.y,q.z,{hang:1})};
 const kick=(o,v)=>{o.sv+=v;o.rest=0};
 const addCoin=n=>{S.coin+=n;if(n>0)S.n.earn+=n;G.ev.push(['coin',n])};
