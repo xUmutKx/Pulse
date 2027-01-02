@@ -25,12 +25,12 @@ function models6(mk){const A=(k,f)=>M[k]=mk(f),INK=0x2c2a33,PAPER=0xfff8e8,SEA=0
   A('buoy',m=>{L(m,[0,0,0],[0,.4,0],.025,BALSA2,WOOD);for(let i=0;i<20;i++){const a=i/20*TAU,b=(i+1)/20*TAU;L(m,[Math.cos(a)*.22,.66+Math.sin(a)*.22,0],[Math.cos(b)*.22,.66+Math.sin(b)*.22,0],.065,(i/5|0)%2?CARD:0xd9502a,GLOSS)}});
   A('cargo',m=>{B(m,-.18,.2,0,.4,.4,.4,BALSA2,WOOD);B(m,.2,.16,.08,.32,.32,.32,BALSA,WOOD,.3);B(m,-.14,.52,-.02,.24,.24,.24,0x8a5c2e,WOOD,.4);P(m,.24,.18,-.26,.12,.12,.36,0x6d4a3a,WOOD,16);for(const y of[.06,.3])P(m,.24,y,-.26,.128,.128,.025,INK,METAL,16)});
   // the ship itself, under and round its one deck
-  A('hull',m=>{const NAVY=0x24425c,RED_=0xb8402f;B(m,0,-.75,0,35.2,.6,23.2,NAVY,GLOSS);B(m,0,-1.15,0,35,.3,22.6,RED_,GLOSS);B(m,0,-.48,0,35.5,.08,23.5,CARD,GLOSS);
-    for(let i=0;i<14;i++){const w=23.2*(1-Math.pow((i+1)/15,1.7));B(m,17.6+i*.62+.31,-.75,0,.64,.6,w,NAVY,GLOSS);B(m,17.6+i*.62+.31,-.48,0,.64,.08,w+.3,CARD,GLOSS);B(m,17.6+i*.62+.31,-.42,0,.64,.05,Math.max(.2,w-1),0xc9a877,WOOD)}
-    for(let i=0;i<6;i++){const w=23.2*(1-Math.pow((i+1)/8,2.4));B(m,-17.6-i*.5-.25,-.75,0,.52,.6,w,NAVY,GLOSS);B(m,-17.6-i*.5-.25,-.48,0,.52,.08,w+.3,CARD,GLOSS)}
-    for(const x of[-9,-2,5]){P(m,x,1.1,-13.2,1.05,1.15,3.4,0xe8a030,GLOSS,20);P(m,x,3,-13.2,1.08,1.08,.5,0x28323a,MATTE,20);B(m,x,-.6,-13.2,3,.3,2.6,NAVY,GLOSS)}
-    for(let x=-17;x<=17;x+=1.7)for(const z of[-11.7,11.7]){if(z>0&&Math.abs(x)<3)continue;L(m,[x,-.45,z],[x,.1,z],.03,CARD,METAL);if(x<17&&!(z>0&&x>-4.8&&x<2.2))L(m,[x,.1,z],[x+1.7,.1,z],.025,CARD,METAL)}
-    L(m,[27,-.4,0],[27,1.6,0],.06,BALSA2,WOOD);B(m,26.6,1.35,0,.8,.5,.04,RED_,HIDE)});
+  A('hull',m=>{const NAVY=0x24425c,RED_=0xb8402f;B(m,0,-.75,0,45.2,.6,27.2,NAVY,GLOSS);B(m,0,-1.15,0,45,.3,26.6,RED_,GLOSS);B(m,0,-.48,0,45.5,.08,27.5,CARD,GLOSS);
+    for(let i=0;i<14;i++){const w=27.2*(1-Math.pow((i+1)/15,1.7));B(m,22.6+i*.62+.31,-.75,0,.64,.6,w,NAVY,GLOSS);B(m,22.6+i*.62+.31,-.48,0,.64,.08,w+.3,CARD,GLOSS);B(m,22.6+i*.62+.31,-.42,0,.64,.05,Math.max(.2,w-1),0xc9a877,WOOD)}
+    for(let i=0;i<6;i++){const w=27.2*(1-Math.pow((i+1)/8,2.4));B(m,-22.6-i*.5-.25,-.75,0,.52,.6,w,NAVY,GLOSS);B(m,-22.6-i*.5-.25,-.48,0,.52,.08,w+.3,CARD,GLOSS)}
+    for(const x of[-12,-3,6]){P(m,x,1.1,-15.6,1.05,1.15,3.4,0xe8a030,GLOSS,20);P(m,x,3,-15.6,1.08,1.08,.5,0x28323a,MATTE,20);B(m,x,-.6,-15.6,3,.3,2.6,NAVY,GLOSS)}
+    for(let x=-22;x<=22;x+=1.7)for(const z of[-13.7,13.7]){if(z>0&&Math.abs(x)<3)continue;L(m,[x,-.45,z],[x,.1,z],.03,CARD,METAL);if(x<22&&!(z>0&&x>-4.8&&x<2.2))L(m,[x,.1,z],[x+1.7,.1,z],.025,CARD,METAL)}
+    L(m,[32,-.4,0],[32,1.6,0],.06,BALSA2,WOOD);B(m,31.6,1.35,0,.8,.5,.04,RED_,HIDE)});
   // hotel
   A('hbed',m=>{B(m,0,.14,0,.8,.2,.98,BALSA2,WOOD);B(m,0,.3,.04,.76,.14,.86,SHEET,HIDE);B(m,0,.34,.2,.79,.1,.55,0x9c3f52,HIDE);B(m,0,.52,-.48,.86,.62,.07,BALSA,WOOD);for(const x of[-.2,.2])B(m,x,.42,-.3,.3,.09,.2,SHEET,HIDE)});
   A('luggage',m=>{B(m,0,.1,0,.7,.04,.44,GOLD,METAL);for(const x of[-.34,.34]){L(m,[x,.1,0],[x,.98,0],.02,GOLD,METAL);O(m,x,.05,.16,.05,INK)}L(m,[-.34,.98,0],[.34,.98,0],.02,GOLD,METAL);B(m,-.08,.26,0,.4,.28,.3,0x8a4a2c,HIDE);B(m,.16,.22,.02,.2,.2,.26,0x2f6f9f,HIDE);B(m,-.06,.48,0,.3,.16,.24,RED,HIDE)});
