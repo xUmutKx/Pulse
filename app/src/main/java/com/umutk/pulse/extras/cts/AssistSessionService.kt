@@ -207,6 +207,8 @@ class AssistSessionService : VoiceInteractionSessionService() {
                 addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 // Signal that this was triggered by the assistant session
                 putExtra("triggered_by", "assistant")
+                // the turn of the screen under the search, so the shot is not shown sideways
+                putExtra("EXTRA_ROTATION", runCatching { (context.getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation }.getOrDefault(-1))
             }
             
             // Android 14+ blocks a plain startActivity from the session (background start): the assistant's own start is used, then

@@ -141,12 +141,30 @@ class OverlayActivity : ComponentActivity() {
 
     /** Keeps the screen as the app under the search had it (also 180°), so the shot is never shown turned. */
     private fun holdRotation(i: android.content.Intent?) {
-        requestedOrientation = when (i?.getIntExtra("EXTRA_ROTATION", -1) ?: -1) {
+        // no turn sent (the assistant's own start): the screen's turn as it is now, before this window changes it
+        requestedOrientation = when (i?.getIntExtra("EXTRA_ROTATION", -1)?.takeIf { it >= 0 } ?: screenTurn()) {
             android.view.Surface.ROTATION_0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             android.view.Surface.ROTATION_90 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             android.view.Surface.ROTATION_180 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             android.view.Surface.ROTATION_270 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
             else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    private fun screenTurn(): Int = runCatching { (getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation }.getOrDefault(-1)
+
+    /** A shot of the whole screen is shown the way it was taken: a wide one in landscape, a tall one in portrait. Other pictures are left alone. */
+    private fun holdShot(b: android.graphics.Bitmap) {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        runCatching { (getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(m) }.getOrElse { return }
+        if (maxOf(b.width, b.height) != maxOf(m.widthPixels, m.heightPixels) || minOf(b.width, b.height) != minOf(m.widthPixels, m.heightPixels)) return
+        val wide = b.width > b.height
+        if (wide == (m.widthPixels > m.heightPixels)) return
+        requestedOrientation = when {
+            !wide -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            screenTurn() == android.view.Surface.ROTATION_270 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
     }
 
@@ -208,6 +226,7 @@ class OverlayActivity : ComponentActivity() {
         if (bitmap != null) {
             android.util.Log.d("CircleToSearch", "Bitmap loaded from Repository. Size: ${bitmap.width}x${bitmap.height}")
             screenshotBitmap.value = bitmap
+            holdShot(bitmap)
         } else {
             android.util.Log.e("CircleToSearch", "No bitmap in Repository")
             // no picture (a protected app): the window stays clear and the app shows under the search, never an older capture
