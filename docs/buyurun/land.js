@@ -5,7 +5,7 @@ let land=[],box=[0,0,0],sites=[],padAt=[-22,3],far=[];
 function scenery(){const R_=RG(),pl=plots(),x0=Math.min(...pl.map(p=>p[0]))-W/2,x1=Math.max(...pl.map(p=>p[0]+p[2]))-W/2,z0=Math.min(...pl.map(p=>p[1]))-ZO-.5,put=(m,x,z,a=0,s=1,c=0xffffff,y=0)=>land.push([m,x,z,a,s,c,y]);box=[x0,x1,z0];land=[];far=[];sites=[];
   const castle=R_.cold&&R_.bld,tr=R_.cold?'tree2':R_.hot?'palms':'tree1',leafC=i=>R_.cold?PT(0x3f7a62,0xdfeef2,rnd2(i,5)*.55):PT(0x2f7236,rnd2(i,6)<.5?0x86b04a:0x4f9a44,rnd2(i,5)),free=(x,z,g=2.5)=>!pl.concat(R_.yard||[]).some(p=>x>wx(p[0])-g&&x<wx(p[0]+p[2])+g&&z>wz(p[1])-g&&z<wz(p[1]+p[3])+g)&&!(z>8&&z<17.5&&!R_.sea),tree=(x,z,i,s=1)=>put(tr,x,z,i,(1+rnd2(i,4)*.6)*s,tr==='palms'?0xffffff:leafC(i));
   padAt=R_.camp?[0,-4]:R_.sea?[0,-21]:castle?[0,-.5]:[x0-6.5,2.5];if(!R_.kind)put('pad',padAt[0],padAt[1],0,castle||R_.camp?.95:1,0xffffff,.015);
-  if(R_.kind==='ship'){for(const x of[-9,-1,7])put('funnel',x,-22.5,0,1,0xffffff,0);put('mast',27,-5,0,1,0xffffff,0)}
+  if(R_.kind==='ship'){for(const x of[-13,-5,3,11])put('funnel',x,-22.5,0,.95,0xffffff,0);put('mast',27,-5,0,1.3,0xffffff,0);put('mast',-24,-5,0,1.2,0xffffff,0)}
   else if(R_.sea){for(const[x,z,r]of[[-.5,-1.500,14.500],[-18.5,-18,10.5],[18.5,-18,10.5],[0,-21,4.6]]){put('shoal',x,z,0,r*1.25,0xffffff,-.3);put('isle',x,z,0,r,0xffffff,-.06)}for(let i=0;i<30;i++){const k=i%3,c=[[-.5,-1.5,13.5],[-18.5,-18,9.6],[18.5,-18,9.6]][k],a=i*2.4,x=c[0]+Math.cos(a)*c[2]*(.9+rnd2(i,1)*.08),z=c[1]+Math.sin(a)*c[2]*(.9+rnd2(i,2)*.08);if(free(x,z,1)&&Math.abs(x)>2.5)tree(x,z,i,.8);}
     for(const[x,z,a]of[[-28,2,1.2],[-24,8,.8],[28,4,-1.2],[24,9,-.7],[-32,-6,1.5]]){put('hut',x,z,a,1.15,0xffffff,-.02);put('shoal',x,z,0,3.6,0xffffff,-.33)}for(let i=0;i<9;i++)put('pier',0,8.5+i,0,2,0xffffff);for(let i=0;i<6;i++){put('pier',-27+i*.0+2.4+i,2.6-i*.1,PI/2,1);}
     put('seapl',-9,15.5,.7,1,0xffffff,-.3);put('rock1',12,11,1,.9,0x9a958a,-.5);put('rock1',-33,-24,2,1.6,0x9a958a,-.5)}
@@ -36,7 +36,9 @@ function scenery(){const R_=RG(),pl=plots(),x0=Math.min(...pl.map(p=>p[0]))-W/2,
 const slab=(x,y,z,w,h,d,c,m='block')=>{const s=G3.st;s.push().move(x,y,z).size(w,h,d);G3.draw(M[m],c);s.pop()};
 function ground3(y){const R_=RG(),g=R_.grass,castle=R_.cold&&R_.bld,wide=mode==='fly';
   if(R_.sea)slab(0,y-(R_.kind==='ship'?3:.42),-6,420,1,420,0xffffff,'sea');
-  if(R_.kind==='ship')for(const[x,z,w,d]of R_.bld){const X=x+w/2-W/2,Z=z+d/2-ZO-.5;slab(X,y-.36,Z,w+.9,.3,d+1.5,0xeee6d2);slab(X,y-2.4,Z,w+.7,2.04,d+1.3,0x24425c);slab(X,y-2.62,Z,w+.8,.22,d+1.4,0xf2ede0);slab(X,y-3.3,Z,w+.5,.68,d+1,0xb8402f);
+  if(R_.kind==='ship')for(let f=1;f<=flr;f++)for(const[x,z,w,d]of R_.decks[f-1]){const X=x+w/2-W/2,Z=z+d/2-ZO-.5,Y=y+f*FH;for(const e of[-1,1]){slab(X,Y-.2,Z+e*(d/2+.5),w,.08,.9,0xf2ede0);slab(X,Y+.24,Z+e*(d/2+.92),w,.05,.06,0x8a5a32);for(let i=0;i<=w;i+=1)slab(x+i-W/2,Y-.12,Z+e*(d/2+.92),.05,.38,.05,0xf2ede0);
+      for(let i=0;i<=w;i+=3)slab(x+i-W/2,Y-.12,Z+e*(d/2+.5),.07,.8,.8,0xf2ede0)}}
+  if(R_.kind==='ship')for(const[x,z,w,d]of R_.bld){const X=x+w/2-W/2,Z=z+d/2-ZO-.5;slab(X,y-.36,Z,w+.9,.3,d+1.5,0xeee6d2);slab(X,y-2.4,Z,w+.7,2.04,d+1.3,0x1e1e26);slab(X,y-.52,Z,w+.76,.08,d+1.36,0xd8a93e);slab(X,y-2.62,Z,w+.8,.22,d+1.4,0xf2ede0);slab(X,y-3.3,Z,w+.5,.68,d+1,0xb8402f);
     // portholes along both sides, and the white stripe of the rail above them
     for(let i=.8;i<w;i+=1.6)for(const e of[-1,1]){const pz=Z+e*(d+1.3)/2;slab(x+i-W/2,y-1.5,pz,.5,.5,.06,0xe3b04a);slab(x+i-W/2,y-1.42,pz+e*.02,.34,.34,.06,0x8fd0ee)}
     if(w>12)for(let i=3;i<w-2;i+=5)for(const e of[-1,1])G3.put(M.lifeboat,x+i-W/2,y-1.05,Z+e*((d+1.3)/2+.45),PI/2)}
