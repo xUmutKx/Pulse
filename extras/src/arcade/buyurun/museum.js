@@ -14,7 +14,7 @@ ill('v_fossil','Fossils','Fosiller','Found a stone shaped like something.','Bir 
 ill('v_lion','Lions','Aslanlar','Practising a roar.','Kükreme çalışıyor.','#c8862a');ill('v_giraffe','Giraffes','Zürafalar','Has a stiff neck already.','Boynu şimdiden tutulmuş.','#b89030');ill('v_monkey','Monkeys','Maymunlar','Brought a banana. That is not allowed.','Muz getirmiş. O yasak.','#7a5a34');ill('v_pengu','Penguins','Penguenler','Waddled in.','Badi badi geldi.','#3f90b0');
 [['v_fossil','v_monkey','v_lion'],['v_car','v_giraffe','v_pengu'],['v_air']].forEach((l,i)=>REGS.muse.ills[i].push(...l));
 REGS.muse.d=t('Bones, paintings, motor cars and live beasts. Sell tickets, show the way, keep it shining.','Kemikler, tablolar, otomobiller ve canlı hayvanlar. Bilet sat, yol göster, pırıl pırıl tut.');
-for(const[k,f,c,w]of[['m_fossil','fSlab',0xd0bc90,2],['m_cars','fCheck',0xb8c4d0,0],['m_air','fStripe',0x88b8d8,1],['z_lion','fGrass',0xd8b468,1],['z_giraffe','fGrass',0xc8c070,1],['z_monkey','fGrass',0x86b45c,1],['z_pengu','fWave',0xcfe8f4,1]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=w}
+for(const[k,f,c,w]of[['m_fossil','fSlab',0xd0bc90,2],['m_cars','fCheck',0xb8c4d0,0],['m_air','fStripe',0x88b8d8,1],['z_lion','fGrass',0x3c6a22,1],['z_giraffe','fGrass',0x44701f,1],['z_monkey','fGrass',0x225a22,1],['z_pengu','fWave',0xcfe8f4,1]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=w}
 /* More of the zoo. */
 for(const r of[
   ['z_elephant','Elephant Paddock','Fil Bahçesi','Stand back, there is water.','Geri durun, su geliyor.',4000,'help',10,760,0x8a8c94,'zrock',{acacia:1},['acacia','zbush','zrock'],{cures:'v_elephant',plan:'stand',stars:1}],
@@ -23,4 +23,4 @@ for(const r of[
   ['z_flam','Flamingo Lake','Flamingo Gölü','One leg is plenty.','Tek ayak yeter.',3000,'help',8,560,0xff8a9a,'pond',{zbush:2},['zbush','pond'],{cures:'v_flam',plan:'stand'}]])houseRoom('muse',r);
 ill('v_elephant','Elephants','Filler','Brought peanuts.','Fıstık getirmiş.','#6a6c74');ill('v_zebra','Zebras','Zebralar','Wearing stripes for the occasion.','Günün şerefine çizgili giymiş.','#3a3a42');ill('v_panda','Pandas','Pandalar','Has been waiting all year.','Bütün yıl bunu beklemiş.','#4c8a4f');ill('v_flam','Flamingos','Flamingolar','Stands on one leg in the queue.','Sırada tek ayak üstünde duruyor.','#d8607a');
 REGS.muse.ills[0].push('v_zebra','v_flam');REGS.muse.ills[1].push('v_elephant','v_panda');
-for(const[k,f,c]of[['z_elephant','fGrass',0xb8b078],['z_zebra','fGrass',0x9cc06a],['z_panda','fGrass',0x8ab860],['z_flam','fWave',0x8ac8d8]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=1}
+for(const[k,f,c]of[['z_elephant','fGrass',0x3a6422],['z_zebra','fGrass',0x2f6a22],['z_panda','fGrass',0x1f5a26],['z_flam','fWave',0x8ac8d8]]){ROOMS[k].floor=[f,c];ROOMS[k].wt=1}

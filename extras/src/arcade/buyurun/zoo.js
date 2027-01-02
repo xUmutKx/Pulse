@@ -3,14 +3,18 @@
 /* who lives where: kind, how many, how big, how quick, glass instead of wire, whether they have a ball */
 const ZOO={z_lion:['lion',3,1,.34,0,1],z_giraffe:['giraffe',3,1,.24,0,0],z_monkey:['monkey',6,.9,.8,1,1],z_pengu:['penguin',7,.9,.55,1,0],z_elephant:['elebody',3,1,.2,0,1],z_zebra:['zebra',4,1,.4,0,1],z_panda:['panda',3,1,.3,1,1],z_flam:['flam',7,.95,.16,0,0]};
 const LEGS={lion:[-.19,.15,.25,.09,0xd9a24a,1],giraffe:[-.17,.13,.52,.085,0xf0c050,2.2],elebody:[-.2,.14,.36,.14,0x9a9ca4,1.6],zebra:[-.17,.12,.38,.085,0xf6f3ea,1.6]};
+/* The visitors' side is the row by the door; behind the rail the yard belongs to the beasts. */
+for(const k in ZOO){const q=ROOMS[k],h=q.heart.put[0][0];q.heart={x:1,z:99,rows:['S.V'],w:3,d:1,put:[[h,1.2,96.2,0]]};q.sit=q.lie=null;q.min=[5,5];q.zoo=1;q.rest_=q.rest_.filter(p=>p[0]!=='bin'&&p[0]!=='plant')}
+const yardOf=r=>{const[w,d]=sizeOf(r),[x,z]=midOf(r),s=r.r&3;return s===0?[x,z-.5,w,d-1]:s===2?[x,z+.5,w,d-1]:s===1?[x-.5,z,w-1,d]:[x+.5,z,w-1,d]};
+{const u=lay;lay=()=>{u();wildc.fill(0);if(!S)return;for(const r of S.rooms)if(ZOO[r.k]){const q=planR(r);for(let j=0;j<q.d-1;j++)for(let i=0;i<q.w;i++)wildc[spot(r,i,j)]=1}fields.clear()}}
 const onMuse=()=>kindNow()==='muse',GARDEN=[];
 {const u=wallsOf;wallsOf=(r,tint)=>{const z=ZOO[r.k];if(!z)return u(r,tint);const[w,d]=sizeOf(r),x0=r.x-W/2,z0=r.z-ZO-.5,o=r.out>=0?[cx(r.out),cz(r.out)]:null,m=z[4]?M.zglass:M.zfence;
   const put=(x,y,a)=>{if(!o||Math.hypot(x-o[0],y-o[1])>.75)G3.put(m,x,0,y,a,1,tint||0xffffff)};
   for(let i=0;i<w;i++){put(x0+i+.5,z0,0);put(x0+i+.5,z0+d,PI)}for(let j=0;j<d;j++){put(x0,z0+j+.5,PI/2);put(x0+w,z0+j+.5,-PI/2)}}}
 {const u=plan;plan=()=>{u();GARDEN.length=0;if(!onMuse())return;const zoos=S.rooms.filter(r=>ZOO[r.k]&&(r.f||0)===flr);
-  for(let c=flr*FL;c<(flr+1)*FL;c++){if(own[c]!==0)continue;const i=c%W,j=(c/W|0)%H;if(!zoos.some(r=>{const[w,d]=sizeOf(r);return i>=r.x-2&&i<r.x+w+2&&j>=r.z-2&&j<r.z+d+2}))continue;tk[c]='fGrass';tcol[c]=(i+j)&1?0x86b45c:0x80ac58;if((i*7+j*13)%11===0)GARDEN.push([cx(c)+.3,cz(c)-.3])}}}
+  for(let c=flr*FL;c<(flr+1)*FL;c++){if(own[c]!==0)continue;const i=c%W,j=(c/W|0)%H;if(!zoos.some(r=>{const[w,d]=sizeOf(r);return i>=r.x-2&&i<r.x+w+2&&j>=r.z-2&&j<r.z+d+2}))continue;tk[c]='fGrass';tcol[c]=0x2c6420}}}
 function beasts(){if(!S)return;const g=G3.st;for(const[x,z]of GARDEN)G3.put(M.zbush,x,0,z,x*3,.6);
-  for(const r of S.rooms){const q=ZOO[r.k];if(!q||(r.f||0)!==flr||r.mk>0)continue;const[kind,n,s,sp,,ball]=q,[mx,mz]=midOf(r),[w,d]=sizeOf(r),rx=Math.max(.4,w/2-.9),rz=Math.max(.4,d/2-1),L=LEGS[kind];
+  for(const r of S.rooms){const q=ZOO[r.k];if(!q||(r.f||0)!==flr||r.mk>0)continue;const[kind,n,s,sp,,ball]=q,[mx,mz,w,d]=yardOf(r),rx=Math.max(.4,w/2-.9),rz=Math.max(.4,d/2-1),L=LEGS[kind];
     /* the ball rolls its own way; whoever plays runs after it */
     const at=v=>[mx+Math.sin(v*1.3)*rx*.8,mz+Math.sin(v*2.1+r.id)*rz*.8];
     if(ball){const[bx,bz]=at(tm*sp*1.6);g.push().move(bx,Math.abs(Math.sin(tm*5))*.08,bz).ry(tm*2).rz(tm*4%TAU*0);G3.draw(M.zball,0xffffff);g.pop()}
