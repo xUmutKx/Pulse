@@ -1,7 +1,10 @@
 /* One season on one field: soundings, drilling, pressure, trucks, tankers and two buyers. S is plain data, so it can be saved as it is. */
 const COST={land:{sound:150,rig:1200,pipe:2.6,bit:250,tank:120,q:3.1,gp:900},jack:{sound:250,rig:3800,pipe:5,bit:450,tank:260,q:5.2,gp:2200},tanker:3200},LEGS=122;
 /* ten charters, one after another: the bank asks more each time, the season and the purse change with it */
-const CHARTERS=[[25000,300,6000],[30000,300,6000],[36000,300,6000],[42000,330,6000],[50000,330,5500],[58000,330,5500],[66000,360,5500],[75000,360,5000],[85000,360,5000],[96000,390,5000]];
+/* [sales asked, season, purse, tankers, $ of gas, platforms at sea, level of the big tanks in the workshop] */
+const CHARTERS=[[25000,300,6000,1,0,0,0],[30000,300,6000,1,1000,0,0],[36000,300,6000,2,2000,0,0],[42000,330,6000,2,3000,1,0],[50000,330,5500,2,4000,1,1],[58000,330,5500,3,5000,1,1],[66000,360,5500,3,6000,2,1],[75000,360,5000,3,8000,2,2],[85000,360,5000,4,9000,2,2],[96000,390,5000,4,12000,3,3]];
+/** What the promotion asks besides the sales: [name, what there is, what is asked]. */
+const needs=()=>{const c=CHARTERS[clamp(S.stage|0,0,CHARTERS.length-1)];return[[t('Tankers','Tanker'),S.ships.length,c[3]],[t('Gas $','Gaz $'),Math.round(S.rigs.reduce((a,r)=>a+(r.gm||0),0)),c[4]],[t('At sea','Denizde'),S.rigs.filter(r=>r.kind!=='land').length,c[5]],[t('Tank level','Depo sev.'),U('tank'),c[6]]].filter(q=>q[2]>(q[0]===t('Tankers','Tanker')?1:0))},won=()=>S.sold>=GOAL&&needs().every(q=>q[1]>=q[2]);
 let SEASON=300,GOAL=25000;const charter=n=>{const c=CHARTERS[clamp(n|0,0,CHARTERS.length-1)];GOAL=c[0];SEASON=c[1];return c[2]};
 const KIND={land:['Derrick','Kule'],jack:['Jack-up rig','Ayaklı platform']};
 let S=null,R=null;const ON={say(){},fx(){},reveal(){}};
