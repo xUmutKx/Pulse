@@ -31,3 +31,8 @@ Tests: `node _test/g1.cjs street /tmp/out cores "<script>"` (needs npm gl@10.0.0
 - Yapay zekâ ile harita: istek yaz, komutu kopyala, cevabı yapıştır, oyna (ai.js). Metin program olarak çalıştırılmaz, sayılar denetlenir.
 ## Kalan
 - Telefonda hız ve 34 işin zorluğu elle denenmedi.
+
+## 2027-01-02: mouse like a finger, green edges
+- Mouse (Settings > Mouse): "hold and drag" is the default now. The mouse works like a finger: hold and drag on the left part to walk (the stick shows), drag elsewhere to look, a short click fires, the right button fires while held; keys still walk. The old way (locked pointer, aim with the mouse) is the other choice.
+- Build.green(): a belt of trees and bushes just inside the rim of every site with open ground, so the edge of the world is a wood; more bushes and trees on open grass. Never within 16 of the start, a vehicle or a thing. Maps with `bare:1` skip it. Planted 350-460 on the green sites, none on paved ones (harbour, mall, airport, city, desert).
+- _test/page.mjs: the site test starts the yard and walks. It showed no turning by itself at the start (yaw steady). The door trouble Roket saw is not found yet; next look: the first door of the yard's blue shed, and the hero inside a narrow door.
