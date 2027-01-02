@@ -1,6 +1,9 @@
 /* Hane: living. Needs run down, things in the house give them back, each in steps done at their own places. Nothing here draws or touches the page. One minute of the game is one second at the plain speed. */
 'use strict';
 const NEEDS={food:['Hunger','Açlık',5.2],sleep:['Energy','Enerji',4.6],clean:['Hygiene','Temizlik',4.2],loo:['Toilet','Tuvalet',8],joy:['Fun','Neşe',5.4],talk:['Company','Sohbet',3.8]},NK=Object.keys(NEEDS);
+/* who she is (three of these, drawn for each new life) and how she feels (each with a cause, for a while): names, what runs down slower or faster, and for feelings what they add to the mood */
+const TRAITS={cheer:[['Cheerful','Neşeli'],{joy:.75}],tidy:[['Tidy','Titiz'],{clean:.8}],owl:[['Night owl','Gece kuşu'],{}],food:[['Foodie','Boğazına düşkün'],{food:1.1}],art:[['Artistic','Sanatçı ruhlu'],{}],social:[['Sociable','Sosyal'],{talk:1.25,joy:.9}],book:[['Bookworm','Kitap kurdu'],{}],hard:[['Hard-working','Çalışkan'],{sleep:1.08}]};
+const MOODS={fed:[['Well fed','Tok'],{food:.7},6],fresh:[['Fresh','Tertemiz'],{clean:.7},5],fun:[['Had fun','Eğlendi'],{joy:.65},6],rested:[['Well rested','Dinlenmiş'],{sleep:.8},7],glad:[['Glad','Sevinçli'],{},10],worked:[['Tired of work','İşten bıkkın'],{joy:1.3},-6],hungry:[['Starving','Kurt gibi aç'],{},-12],dirty:[['Grubby','Kirli hissediyor'],{},-8],lonely:[['Lonely','Yalnız'],{},-8],sleepy:[['Worn out','Bitkin'],{},-10]};
 const SKILLS={cook:['Cooking','Aşçılık'],paint:['Painting','Resim'],work:['Computer','Bilgisayar'],green:['Gardening','Bahçe']};
 const WEAR=[['#dfa43a','#2f5d66'],['#b8452f','#33363f'],['#8fa98a','#6a4a3a'],['#e9e1d3','#3d5f8a'],['#6a3b6c','#39424a']];
 /* a step: at (which thing), n (which one of its kind), s where one stands [x,z] in the thing's own measure, t the turn there; seat [x,y,z] where one then is; pose; h what is held; m minutes; g what it gives by its end */
@@ -34,11 +37,15 @@ POSE.read_=T=>({chest:[.02],head:[.3],armL:[-.62,0,.1],armR:[-.62,0,-.1],foreL:[
 for(const k in ACT)if(ACT[k].same){const a=ACT[k];ACT[k]={...ACT[a.same],on:a.on,key:a.same}}else ACT[k].key=k;
 const WISH={cook:['Cook a proper meal','Güzel bir yemek pişir'],paint:['Spend time at the easel','Şövalenin başına geç'],read:['Read something','Bir şeyler oku'],dance:['Dance to a record','Plakla dans et'],stars:['See the stars','Yıldızlara bak'],call:['Hear a friend\'s voice','Bir dostun sesini duy'],tend:['Get hands into the soil','Ellerini toprağa sok'],work:['Earn a little','Biraz para kazan'],game:['Beat that level','Şu bölümü geç'],wear:['Wear something else','Başka bir şey giy'],apple:['Taste an apple','Bir elma tat']};
 const Life={S:null,on(){},pace:[0,1,3,9],
-  fresh:()=>({v:1,day:1,min:8*60+10,cash:340,x:4.55,z:4.7,ry:.5,need:{food:58,sleep:88,clean:62,loo:54,joy:56,talk:48},skill:{cook:0,paint:0,work:0,green:0},art:0,pic:0,sold:0,apples:3,letter:1,free:1,wish:['cook','dance','read'],mem:0,wear:0,lamp:{},paid:1}),
-  load(d){const f=Life.fresh();Life.S=d&&d.v===1?{...f,...d,need:{...f.need,...d.need},skill:{...f.skill,...d.skill}}:f;Life.q=[];Life.now=null;Life.idle=0;Life.A={k:'stand',T:0,q:0,y:0,sit:0};return Life.S},
+  fresh:()=>({v:1,day:1,min:8*60+10,cash:340,x:4.55,z:4.7,ry:.5,need:{food:58,sleep:88,clean:62,loo:54,joy:56,talk:48},traits:(()=>{const l=Object.keys(TRAITS);for(let i=l.length;i-->1;){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}return l.slice(0,3)})(),moods:{},skill:{cook:0,paint:0,work:0,green:0},art:0,pic:0,sold:0,apples:3,letter:1,free:1,wish:['cook','dance','read'],mem:0,wear:0,lamp:{},paid:1}),
+  load(d){const f=Life.fresh();Life.S=d&&d.v===1?{...f,...d,need:{...f.need,...d.need},skill:{...f.skill,...d.skill},traits:d.traits||['cheer','art','food'],moods:d.moods||{}}:f;Life.q=[];Life.now=null;Life.idle=0;Life.A={k:'stand',T:0,q:0,y:0,sit:0};return Life.S},
   q:[],now:null,idle:0,A:{k:'stand',T:0,q:0,y:0,sit:0},
   get hour(){return Life.S.min/60},get asleep(){return!!(Life.now&&Life.step&&Life.step.bed&&Life.A.sit>.9)},
-  mood(){const n=Life.S.need,v=NK.map(k=>n[k]),a=v.reduce((x,y)=>x+y)/6,m=Math.min(...v);return a*.55+m*.45},
+  mood(){const S=Life.S,n=S.need,v=NK.map(k=>n[k]),a=v.reduce((x,y)=>x+y)/6,m=Math.min(...v);let b=0;for(const k in S.moods||{})if(MOODS[k])b+=MOODS[k][2];return clamp(a*.55+m*.45+b,0,100)},
+  has:k=>(Life.S.traits||[]).includes(k),
+  /** how fast a need runs down now: her character and her feelings */
+  rate(k){const S=Life.S;let r=1;for(const q of S.traits||[])if(TRAITS[q])r*=TRAITS[q][1][k]||1;for(const q in S.moods||{})if(MOODS[q])r*=MOODS[q][1][k]||1;if(k==='sleep'&&Life.has('owl')&&(Life.hour>=20||Life.hour<3))r*=.7;return r},
+  feel(k,min){const S=Life.S;S.moods=S.moods||{};const had=k in S.moods;S.moods[k]=Math.max(S.moods[k]||0,min);if(!had){Life.on('mood',k)}},
   lvl:k=>Math.floor(Math.sqrt(Life.S.skill[k]/12)),
   things:k=>ITEMS.filter(i=>i.k===k),
   acts(it){const k=it==='me'?'me':it.k;return Object.keys(ACT).filter(a=>ACT[a].on===k&&(!ACT[a].can||ACT[a].can(Life))).map(a=>({a,...ACT[a]}))},
@@ -53,7 +60,8 @@ const Life={S:null,on(){},pace:[0,1,3,9],
   next(){const s=Life.step=ACT[Life.now.a].steps[Life.now.i],S=Life.S;Life.left=s.m;Life.gone=0;if(s.at){Life.at=Life.place(s);Life.way=Map_.way(S.x,S.z,Life.at.x,Life.at.z)||[[Life.at.x,Life.at.z]]}else{Life.at=null;Life.way=[]}},
   /** dt in seconds of the page, v the speed chosen (0 to 3) */
   tick(dt,v){const S=Life.S,A=Life.A;let p=Life.pace[v];if(!p)return;if(Life.asleep)p*=v===1?7:5;const m=dt*p;S.min+=m;A.T+=dt*Math.min(p,2.2);if(S.min>=1440){S.min-=1440;S.day++;S.apples=3;S.letter=S.day%2?1:S.letter;Life.on('day')}if(S.paid<S.day&&S.min>540){S.paid=S.day;S.cash-=35;Life.on('say',t('Bills: 35 went out.','Faturalar: 35 gitti.'));Life.on('cash',-35)}
-    const z=Life.step&&Life.step.z&&A.sit>.9;for(const k of NK){let r=NEEDS[k][2]/60*m;if(z)r*=k==='sleep'?0:.32;S.need[k]=clamp(S.need[k]-r,0,100)}
+    const z=Life.step&&Life.step.z&&A.sit>.9;for(const k of NK){let r=NEEDS[k][2]/60*m*Life.rate(k);if(z)r*=k==='sleep'?0:.32;S.need[k]=clamp(S.need[k]-r,0,100)}
+    S.moods=S.moods||{};let ch=0;for(const k in S.moods){S.moods[k]-=m;if(S.moods[k]<=0){delete S.moods[k];ch=1}}if(ch)Life.on('mood');for(const[n,q]of[['food','hungry'],['clean','dirty'],['talk','lonely'],['sleep','sleepy']])if(S.need[n]<10)Life.feel(q,30);
     if(!Life.now){A.k='stand';if(A.sit>0){A.sit=Math.max(0,A.sit-dt*2.4);Life.slide()}else{A.y+=(floorY(S.x,S.z)-A.y)*Math.min(1,dt*10);if(Life.q.length)Life.begin();else{Life.idle+=m;if(S.free&&Life.idle>14)Life.wander()}}return}
     const s=Life.step;
     if(Life.way.length||Life.up){if(A.sit>0){A.sit=Math.max(0,A.sit-dt*2.4);Life.slide();return}Life.up=null;let d=dt*1.35*Math.min(p,4.5);A.k='walk';A.q+=d*4.1;while(d>0&&Life.way.length){const[x,z2]=Life.way[0],X=x-S.x,Z=z2-S.z,l=Math.hypot(X,Z);if(l>.02)S.ry=turnTo(S.ry,Math.atan2(X,Z),Math.min(1,dt*9*Math.min(p,3)));if(l<=d){S.x=x;S.z=z2;d-=l;Life.way.shift()}else{S.x+=X/l*d;S.z+=Z/l*d;d=0}}A.y+=(floorY(S.x,S.z)-A.y)*Math.min(1,dt*12);return}
@@ -61,15 +69,16 @@ const Life={S:null,on(){},pace:[0,1,3,9],
     A.k=s.pose;A.T0=A.T0||0;if(s.turn)S.ry+=dt*.5*Math.sin(A.T*.5);
     const u=Math.min(m,Life.left);Life.left-=u;Life.gone+=u;for(const k in s.g||{})S.need[k]=clamp(S.need[k]+s.g[k]*u/s.m,0,100);
     if(s.bed){S.need.sleep=clamp(S.need.sleep+u*100/480,0,100);if(S.need.sleep>=99.5||S.need.loo<4&&S.need.sleep>30||S.need.food<3&&S.need.sleep>40)Life.left=0}
-    const a=ACT[Life.now.a];if(a&&a.sk){const o=Life.lvl(a.sk);S.skill[a.sk]+=u*.11;if(Life.lvl(a.sk)>o)Life.on('level',a.sk)}if(s.art){const was=S.art;S.art=Math.min(1,S.art+u/260*(1+Life.lvl('paint')*.18));if(S.art>=1&&was<1)Life.on('say',t('The picture is finished. It can be sold.','Resim bitti. Satılabilir.'))}
+    const a=ACT[Life.now.a];if(a&&a.sk){const o=Life.lvl(a.sk);S.skill[a.sk]+=u*.11*(a.sk==='paint'&&Life.has('art')?1.35:1);if(Life.lvl(a.sk)>o)Life.on('level',a.sk)}if(s.art){const was=S.art;S.art=Math.min(1,S.art+u/260*(1+Life.lvl('paint')*.18)*(Life.has('art')?1.3:1));if(S.art>=1&&was<1)Life.on('say',t('The picture is finished. It can be sold.','Resim bitti. Satılabilir.'))}
     if(s.g)for(const k of['clean','loo'])if(s.g[k]===100&&S.need[k]>=99.9)Life.left=0;
     if(Life.left<=0)Life.ended()},
   /** sits down, lies down or gets up again: between where one stood and the seat */
   slide(){const A=Life.A,S=Life.S,f=A.from,g=A.seat;if(!f||!g)return;const k=smooth(0,1,A.sit);S.x=lerp(f[0],g.x,k);S.z=lerp(f[2],g.z,k);A.y=lerp(f[1],g.y,k);S.ry=turnTo(f[3],g.ry,k);if(A.sit<=0){A.from=A.seat=null}},
   ended(){const S=Life.S,k=Life.now.a,a=ACT[k];if(!a){Life.now=Life.step=null;Life.on('queue');return}
     if(Life.now.i<a.steps.length-1){Life.now.i++;Life.up=Life.A.sit>0;Life.next();return}
-    const key=a.key;if(key==='work'){const c=Math.round(44*(1+Life.lvl('work')*.16)*(.7+Life.mood()/160));S.cash+=c;Life.on('cash',c)}else if(key==='sell'){const c=60+Life.lvl('paint')*28+S.sold*3;S.cash+=c;S.art=0;S.sold++;S.pic=(S.pic+1)%4;Life.on('cash',c)}else if(key==='wear'){S.wear=(S.wear+1)%WEAR.length;Life.on('wear')}else if(key==='apple')S.apples--;else if(key==='letter')S.letter=0;
-    const w=S.wish.indexOf(key);if(w>=0&&(key!=='stars'||Life.hour>19.5||Life.hour<5.5)){const rest=Object.keys(WISH).filter(q=>!S.wish.includes(q));S.wish[w]=rest[Math.random()*rest.length|0];S.mem++;S.need.joy=clamp(S.need.joy+14,0,100);Life.on('wish',key)}
+    const key=a.key;{const F={cook:['fed',Life.has('food')?360:240],shower:['fresh',240],tv:['fun',150],dance:['fun',150],game:['fun',150],sleep:['rested',480],work:['worked',Life.has('hard')?0:120]}[key];if(F&&F[1]&&(key!=='sleep'||S.need.sleep>=90))Life.feel(F[0],F[1]);if(key==='cook'&&Life.has('food'))S.need.food=clamp(S.need.food+10,0,100);if(key==='read'&&Life.has('book'))S.need.joy=clamp(S.need.joy+12,0,100)}
+    if(key==='work'){const c=Math.round(44*(1+Life.lvl('work')*.16)*(.7+Life.mood()/160)*(Life.has('hard')?1.15:1));S.cash+=c;Life.on('cash',c)}else if(key==='sell'){const c=60+Life.lvl('paint')*28+S.sold*3;S.cash+=c;S.art=0;S.sold++;S.pic=(S.pic+1)%4;Life.on('cash',c)}else if(key==='wear'){S.wear=(S.wear+1)%WEAR.length;Life.on('wear')}else if(key==='apple')S.apples--;else if(key==='letter')S.letter=0;
+    const w=S.wish.indexOf(key);if(w>=0&&(key!=='stars'||Life.hour>19.5||Life.hour<5.5)){const rest=Object.keys(WISH).filter(q=>!S.wish.includes(q));S.wish[w]=rest[Math.random()*rest.length|0];S.mem++;S.need.joy=clamp(S.need.joy+14,0,100);Life.feel('glad',300);Life.on('wish',key)}
     Life.now=Life.step=null;Life.idle=0;Life.on('done',key);Life.on('queue')},
   /** what she does when nobody asks anything of her */
   wander(){const n=Life.S.need,h=Life.hour,low=NK.slice().sort((a,b)=>n[a]-n[b])[0],one=l=>l[Math.random()*l.length|0];Life.idle=0;let a=null;if(n.loo<30)a='loo';else if((h>22.5||h<5)&&n.sleep<70||n.sleep<16)a='sleep';else if(n[low]<56)a={food:Life.S.cash>=11?'cook':Life.S.cash>=3?'snack':'apple',sleep:'nap',clean:'shower',loo:'loo',joy:one(['tv','read','dance','game']),talk:'call'}[low];else if(Math.random()<.5)a=one(['water','read','stars','tend','stretch']);if(a)Life.ask(a,1)}
