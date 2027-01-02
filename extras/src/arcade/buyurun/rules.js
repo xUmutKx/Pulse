@@ -6,11 +6,11 @@ Object.assign(MECH,{
   find:[t('Discoveries','Keşif'),t('Happy visitors and digs uncover new pieces. Each one raises the ticket money.','Memnun ziyaretçi ve kazı yeni eser çıkarır. Her biri bilet gelirini artırır.'),'aim'],
   route:[t('The route','Rota'),t('Choose the next port. Each one sends its own passengers aboard.','Sıradaki limanı seç. Her liman kendi yolcusunu bindirir.'),'heli'],
   keys:[t('Keys and rooms','Anahtar ve oda'),t('A guest room must be cleaned before the next key goes out. Idle porters are quickest.','Oda temizlenmeden yeni anahtar verilmez. Boştaki komi en hızlısı.'),'door']});
-for(const[k,m]of[['camp','term'],['muse','find'],['ship','route'],['ship','keys'],['ship','find'],['hotel','keys']])REGS[k].mech.push(m);
-/* The cruise ship carries a hotel, a restaurant and a museum aboard: their rooms, their things and their wishes come with it. */
-for(const q of Object.values(ROOMS))if(q.h&&!q.h.includes('ship')&&q.h.some(h=>h==='hotel'||h==='rest'||h==='muse')&&!['h_conc','r_host','m_guide'].includes(q.k))q.h.push('ship');
-[['o_sleep','r_meal','v_paint'],['o_bath','o_spa','r_grill','r_sweet','r_drink','v_dino','v_king'],['o_party','r_party','v_sky']].forEach((l,i)=>REGS.ship.ills[i].push(...l.filter(k=>ILLS[k])));
-REGS.ship.d=t('A floating hotel with a restaurant and a museum aboard. Storms come; so do hungry passengers.','İçinde oteli, lokantası ve müzesi olan yüzen bir gemi. Fırtına da gelir, aç yolcu da.');
+for(const[k,m]of[['camp','term'],['muse','find'],['ship','route'],['ship','keys'],['hotel','keys']])REGS[k].mech.push(m);
+/* The cruise ship carries a hotel and a restaurant aboard: their rooms, their things and their wishes come with it. */
+for(const q of Object.values(ROOMS))if(q.h&&!q.h.includes('ship')&&q.h.some(h=>h==='hotel'||h==='rest')&&!['h_conc','r_host'].includes(q.k))q.h.push('ship');
+[['o_sleep','r_meal'],['o_bath','o_spa','r_grill','r_sweet','r_drink'],['o_party','r_party']].forEach((l,i)=>REGS.ship.ills[i].push(...l.filter(k=>ILLS[k])));
+REGS.ship.d=t('A floating hotel with a restaurant aboard. Storms come; so do hungry passengers.','İçinde oteli ve lokantası olan yüzen bir gemi. Fırtına da gelir, aç yolcu da.');
 
 const TERM_DAYS=14,CLEAN=26,CABINS=['h_room','s_cabin'];
 const FINDS=[t('A clay whistle','Topraktan bir düdük'),t('A green glass bead','Yeşil cam boncuk'),t('Half a mosaic fish','Yarım mozaik balık'),t('A bronze mirror','Tunç ayna'),t('A seal with a goat on it','Keçili mühür'),t('A silver thimble','Gümüş yüksük'),t('A painted jar','Boyalı küp'),t('A toy cart, 3000 years old','3000 yıllık oyuncak araba'),t('A star chart on leather','Deriye çizilmiş yıldız haritası'),t('A tooth as long as a hand','El boyu bir diş'),t('A letter nobody can read','Kimsenin okuyamadığı mektup'),t('The golden ladle','Altın kepçe')];
@@ -23,7 +23,7 @@ const news=s=>{if(mode==='play')say(s)};
 function found(p){const f=finds();f.pts+=p;while(f.n<FINDS.length&&f.pts>=need()){f.pts-=need();f.n++;rep(2);news(t('Found: ','Bulundu: ')+FINDS[f.n-1]);chime()}}
 {const u=served;served=(r,sl=-1)=>{const w=r.w,sk=w?w.skill:1,q=qual(r),b=S.cured,pay=ROOMS[r.k].pay||0;u(r,sl);if(S.cured<=b)return;
   if(has_('term')){const m=term();m.sum+=clamp(38+sk*16+(q-1)*12+any(-9,9),0,100);m.n++}
-  if(has_('find')){const f=finds();if(f.n)earn(Math.round(pay*f.n*.03));if(kindNow()!=='ship'||r.k[0]==='m')found(1)}
+  if(has_('find')){const f=finds();if(f.n)earn(Math.round(pay*f.n*.03));found(1)}
   if(has_('keys')&&CABINS.includes(r.k))r.dirt=CLEAN}}
 {const u=dayEnd;dayEnd=()=>{u();if(!has_('term'))return;const m=term();if(S.day-m.from<TERM_DAYS)return;const avg=m.n?Math.round(m.sum/m.n):0,pay=Math.round(m.n*avg*.6/10)*10;m.last={no:m.no,avg,n:m.n,pay};
   S.money+=pay;S.got+=pay;rep(!m.n?0:avg>=75?5:avg>=60?2:-3);news(t('Term ','Dönem ')+m.no+t(' is over. Average ',' bitti. Ortalama ')+avg+(pay?' · +'+num(pay):''));m.no++;m.from=S.day;m.sum=m.n=0}}
@@ -53,3 +53,4 @@ function ruleSheet(){const sec=(n,h)=>'<h4 class="h"><span class="tape">'+n+'</s
   if(has_('route'))h+=b('heli',Math.ceil(route().t)+' s');
   if(has_('keys')){const d=S.rooms.filter(r=>r.dirt>0).length;h+=b('door',d,d>0)}
   return h+u()}}
+{const u=folks;folks=()=>{u();beasts()}}   // the zoo walks about (museum.js)
