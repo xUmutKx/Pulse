@@ -38,7 +38,8 @@ function ground3(y){const R_=RG(),g=R_.grass,castle=R_.cold&&R_.bld,wide=mode===
   if(R_.sea)slab(0,y-(R_.kind==='ship'?3:.42),-6,420,1,420,0xffffff,'sea');
   if(R_.kind==='ship')for(const[x,z,w,d]of R_.bld){const X=x+w/2-W/2,Z=z+d/2-ZO-.5;slab(X,y-.36,Z,w+.9,.3,d+1.5,0xeee6d2);slab(X,y-2.4,Z,w+.7,2.04,d+1.3,0x24425c);slab(X,y-2.62,Z,w+.8,.22,d+1.4,0xf2ede0);slab(X,y-3.3,Z,w+.5,.68,d+1,0xb8402f);
     // portholes along both sides, and the white stripe of the rail above them
-    for(let i=.8;i<w;i+=1.6)for(const e of[-1,1]){const pz=Z+e*(d+1.3)/2;slab(x+i-W/2,y-1.5,pz,.5,.5,.06,0xe3b04a);slab(x+i-W/2,y-1.42,pz+e*.02,.34,.34,.06,0x8fd0ee)}}
+    for(let i=.8;i<w;i+=1.6)for(const e of[-1,1]){const pz=Z+e*(d+1.3)/2;slab(x+i-W/2,y-1.5,pz,.5,.5,.06,0xe3b04a);slab(x+i-W/2,y-1.42,pz+e*.02,.34,.34,.06,0x8fd0ee)}
+    if(w>12)for(let i=3;i<w-2;i+=5)for(const e of[-1,1])G3.put(M.lifeboat,x+i-W/2,y-1.05,Z+e*((d+1.3)/2+.45),PI/2)}
   else if(castle){slab(0,y-3.05,-116,420,1,248,0xe2ebf1,'plane');slab(0,y-.07,108,420,1,200,0xdde7ee,'plane');slab(0,y-3.0,7.9,420,2.95,.3,0xaab6c0);slab(0,y-3.2,-7.5,41,3.05,29.5,0x8f9aa6);slab(0,y-.1,-7.500,40.5,.08,29,0xe6eef3)}
   else{const g2=PT(g,R_.camp?0x7a5430:0xffffff,.06);slab(0,y-.085,0,420,1,420,g,'plane');if(!R_.camp)for(let i=-12;i<12;i++)slab(i*4+2,y-.06,-7,4,1,40,i&1?g:g2,'plane')}
   if(!R_.sea){for(let i=R_.camp?0:-3;i<4&&!R_.camp;i++)for(let j=9;j<13;j++)G3.put(M.tileP,i,y,j,0,1,0xa9a69e);if(R_.camp)slab(0,y-.05,14.2,420,1,3.4,0xa67c4c,'plane');else{const a=Math.round(wide?fly.x:cam.x),n=wide?60:44;for(let i=a-n;i<=a+n;i++)G3.put(M.road,i,y-.01,14.2);G3.put(M.zebra,0,y-.005,14.2,PI/2,.85);for(const q of[-1,1])for(let i=0;i<4;i++)G3.put(M.tileP,q*(6.5+i*2.1),y-.02,11.4,0,2,0x8a8f96)}}
