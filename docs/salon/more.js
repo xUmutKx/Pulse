@@ -6,21 +6,27 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
   /** Which games hang here: our own ones without a box in the room. */
   async function load(){let L;try{L=(await Lib.list())[0].filter(q=>!Lib.APP||Lib.OWN[q.id])}catch(e){L=Object.keys(Lib.OWN).map(id=>({id,n:t(Lib.OWN[id][0],Lib.OWN[id][1]),d:t(Lib.OWN[id][4]||'',Lib.OWN[id][5]||''),c:parseInt(Lib.OWN[id][3].slice(1),16),pic:coverOf(id)}))}
     list=L.filter(q=>!has(q.id)).slice(0,MOST).map(q=>({...q,slot:-1,show:0,far:99,wait:0}));make()}
-  /** One shelf of thin cases over the desk's own two, each with its back to the room and its name written down it. */
+  /** One shelf over the desk's own two, kept as a player keeps it: thin cases in console colours standing with their names down their backs, two turned to show the cover, two piles of discs
+     with the names along their edges, and a thing or two between them. */
+  const CAPS=[0x1f5fd0,0x2a9a4a,0x1f8ad8,0xc8302a];
   function make(){
-    const n_=list.length,rows=n_>60?2:1,per=Math.max(1,Math.ceil(n_/rows)),RI=.27;BX=.32;BY=.23;
-    body=T.slab(BX,BY,.04,.006,0xffffff,PLAIN,.002).done();
-    const m=new Mesh(),n=(c,x,y,z,w,h,d,k=OAK)=>B(m,c,x,y,z,w,h,d,k),wood=0x5e371d,e=0x3a2415,th=.024;
-    cases=[];for(let r=0;r<rows;r++){const y=Y0+(rows-1-r)*RI,row=list.slice(r*per,(r+1)*per);
-      // the reader's left is -Z when one faces this wall
-      // thin as a disc case, in groups of eight, with something to look at between the groups
-      const groups=Math.ceil(row.length/8),free=Math.max(0,WIDE-row.length*(th+.0015)),gap=groups>1?free/(groups-1):0;
-      let z=-WIDE/2;for(let g=1;g<groups&&gap>.07;g++){const at=-WIDE/2+g*8*(th+.0015)+(g-.5)*gap;m.push().move(X-.11,y+.012,at).ry(-PI/2);gadget(m,['globe','cube','clock','bot','radio','cam','plant'][(g-1)%6],0,0,0);m.pop()}
-      row.forEach((it,k)=>{if(k&&k%8===0)z+=gap;const gi=GAMES.length,o=Lib.OWN[it.id],d=it.d||'',hk=[1,.95,.98,.93][(k*7+r)%4];GAMES.push([it.id,it.t?it.t[0]:o?o[0]:it.n,it.t?it.t[1]:o?o[1]:it.n,it.t?it.e[0]:o?o[4]:d,it.t?it.e[1]:o?o[5]:d,'1',it.c]);
-        const b={k:0,hot:0,kind:'case',it,l:[gi],g:GAMES[gi],gi,c:it.c,w:th,h:BY*hk,hk,th,spine:true,no:cases.length,x:X-.09,y:y+BY*hk/2+.012,z:z+th/2,ry:0,rx:PI/2,rz:0,t:'f',dir:-1,side:1,i:box.length};z+=th+.0015;box.push(b);cases.push(b)});
-      n(wood,X-.085,y,0,.3,.022,WIDE+.08);n(e,X-.237,y,0,.008,.028,WIDE+.08,WOOD);n(0x28b4e8,X-.2,y-.018,0,.004,.004,WIDE-.1,GLOW)}
-    for(const s of[-1,1])n(wood,X-.07,Y0+rows*RI/2,s*(WIDE/2+.06),.3,rows*RI+.03,.04);
-    if(mesh)G3.meshes=G3.meshes.filter(q=>q!==mesh);mesh=m.done();Rack.H=Y0+rows*RI}
+    const RI=.27;BX=.32;BY=.23;body=T.slab(BX,BY,.04,.006,0xffffff,PLAIN,.002).done();
+    const m=new Mesh(),n=(c,x,y,z,w,h,d,k=OAK)=>B(m,c,x,y,z,w,h,d,k),wood=0x5e371d,e=0x3a2415,th=.024,y=Y0,n_=list.length;
+    // what stands where, from the reader's left: a run of spines, a cover, a pile, a thing
+    const pile=Math.min(9,n_/5|0),rest=Math.max(0,n_-2*pile-2),r1=Math.ceil(rest/3),r2=Math.ceil((rest-r1)/2),plan=[['s',r1],['f',1],['g','bot'],['p',pile],['s',r2],['g','clock'],['p',pile],['f',1],['s',rest-r1-r2],['g','globe']];
+    const wide={s:k=>k*(th+.0015),f:k=>k*(BX+.02),p:()=>BY+.02,g:()=>.13},used=plan.reduce((a,[t_,k])=>a+wide[t_](k),0),gap=Math.max(.004,(WIDE-used)/(plan.length-1));
+    cases=[];let z=-WIDE/2,at=0;
+    const put1=(q)=>{const it=list[at++];if(!it)return;const gi=GAMES.length,o=Lib.OWN[it.id],d=it.d||'',no=cases.length,cap=CAPS[(no/5|0)%4];GAMES.push([it.id,it.t?it.t[0]:o?o[0]:it.n,it.t?it.t[1]:o?o[1]:it.n,it.t?it.e[0]:o?o[4]:d,it.t?it.e[1]:o?o[5]:d,'1',it.c]);
+      const b={k:0,hot:0,kind:'case',it,l:[gi],g:GAMES[gi],gi,c:it.c,cap,no,h:th,th,hk:1,spine:true,x:X-.09,ry:0,rz:0,t:'f',dir:-1,side:1,i:box.length,...q};box.push(b);cases.push(b)};
+    for(const[kind,k]of plan){const w=wide[kind](k);
+      if(kind==='s')for(let i=0;i<k;i++){const hk=[1,.95,.98,.93][(i*7+at)%4];put1({w:th,h:BY*hk,hk,y:y+BY*hk/2+.012,z:z+i*(th+.0015)+th/2,rx:PI/2})}
+      else if(kind==='f')put1({spine:false,w:BX,h:BY,th:.04,x:X-.07,y:y+BY/2+.012,z:z+w/2,ry:-PI/2,rx:PI/2});
+      else if(kind==='p')for(let i=0;i<k;i++)put1({w:BY,h:th,y:y+.012+th/2+i*(th+.001),z:z+w/2+[0,.006,-.005,.003][i%4],rx:0});
+      else{m.push().move(X-.11,y+.012,z+w/2).ry(-PI/2);gadget(m,k,0,0,0);m.pop()}
+      z+=w+gap}
+    n(wood,X-.085,y,0,.3,.022,WIDE+.08);n(e,X-.237,y,0,.008,.028,WIDE+.08,WOOD);n(0x28b4e8,X-.2,y-.018,0,.004,.004,WIDE-.1,GLOW);
+    for(const s of[-1,1])n(wood,X-.07,y+RI/2,s*(WIDE/2+.06),.3,RI+.03,.04);
+    if(mesh)G3.meshes=G3.meshes.filter(q=>q!==mesh);mesh=m.done();Rack.H=Y0+RI}
   /** The other side of the room, by the door: a long low cupboard with what one keeps on it, where the case of new games stood. */
   const FRAMES=[[-.9,1.6,.7,.49],[0,1.76,.84,.588],[.9,1.6,.7,.49]],HORROR=['sisalti','acikisik','sahte'].map(id=>({id,c:0x2a2430,slot:-1,show:0,far:0,wait:0}));
   /** The lantern on the cupboard under the finger: down the passage of the horror games. */
@@ -35,9 +41,9 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
     if(eye.x<0&&eye.z>0&&!outside()){for(const p of HORROR)if(!p.pic)p.pic=coverOf(p.id);Lib.claim('b',HORROR);HORROR.forEach((p,i)=>{if(p.slot<0)return;const[x,y,w,h]=FRAMES[i];st.push().move(-3.72+x,y,Hall.HD-.066).ry(PI).rx(PI/2);Lib.face('b',st.m,p.slot,w,h,.65,0);st.pop()})}
     if(!mesh)return;G3.put(mesh,0,0,0);if(!look())return;if((wait-=dt)<0){wait=.12;Lib.claim('m',list)}}
   /** One case where the room has it now ([m] its pose); near the eye a finer picture. */
-  function one(b,lit){const s=G3.st,it=b.it,sy=b.spine?b.th/.04:1;
+  function one(b,lit){const s=G3.st,it=b.it,sy=b.th/.04;
     // the name down its back
-    if(!b.named)b.named=Lib.name(b.no,t(b.g[1],b.g[2]),b.c);if(b.named&&b.u<.5){s.push().move(-BX/2-.0015,0,0).rz(PI/2).ry(PI/2);Lib.face('n',s.m,b.no,BY*b.hk-.012,b.th-.006,lit,0);s.pop()}s.push().size(1,sy,b.hk||1);G3.draw(body,Lib.dim(b.c,b.spine?.8:.55));s.pop();let w=it,k='m';if(mine===b||b.carry){if(!b.fine)b.fine={...it,slot:-1,wait:0,far:0};Lib.claim('b',[b.fine]);if(b.fine.slot>=0){w=b.fine;k='b'}}else if(b.fine&&b.fine.slot<0)b.fine=null;if(w.slot>=0){s.push().size(1,sy,b.hk||1);Lib.face(k,s.m,w.slot,BX-.006,BY-.006,lit,.0212);s.pop()}
+    if(!b.named)b.named=Lib.name(b.no,t(b.g[1],b.g[2]),b.c,b.cap);if(b.named&&b.u<.5){s.push().move(-BX/2-.0015,0,0).rz(PI/2).ry(PI/2);Lib.face('n',s.m,b.no,BY*b.hk-.012,b.th-.006,lit,0);s.pop()}s.push().size(1,sy,b.hk||1);G3.draw(body,Lib.dim(b.cap,b.spine?.85:.9));s.pop();let w=it,k='m';if(mine===b||b.carry){if(!b.fine)b.fine={...it,slot:-1,wait:0,far:0};Lib.claim('b',[b.fine]);if(b.fine.slot>=0){w=b.fine;k='b'}}else if(b.fine&&b.fine.slot<0)b.fine=null;if(w.slot>=0){s.push().size(1,sy,b.hk||1);Lib.face(k,s.m,w.slot,BX-.006,BY-.006,lit,.0212);s.pop()}
 }
   /** The picture that stands up out of the open case. */
   const pop=(b,m,w,h,lit)=>{const f=b.fine&&b.fine.slot>=0?b.fine:null;if(f||b.it.slot>=0)Lib.face(f?'b':'m',m,(f||b.it).slot,w,h,lit,0)};
