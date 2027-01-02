@@ -46,7 +46,7 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
   const look=()=>G3.f&&G3.f[0]>.1&&!outside()&&eye.x>-2;
   /** The wall's words, and now and then a few covers more. */
   function draw(st,dt){if(!side)dresser();G3.put(side,0,0,0);opening(st,dt);Fear.stand(st,-3.72+1.1,.825+.43,Hall.HD-.27,G3.now||0);
-    if(eye.x<0&&eye.z>0&&!outside()){for(const p of HORROR)if(!p.pic)p.pic=coverOf(p.id);Lib.claim('b',HORROR);HORROR.forEach((p,i)=>{if(p.slot<0)return;const[x,y,w,h]=FRAMES[i];st.push().move(-3.72+x,y,Hall.HD-.066).ry(PI).rx(PI/2);Lib.face('b',st.m,p.slot,w,h,.65,0);st.pop()})}
+    if(eye.x<0&&eye.z>0&&!outside()){for(const p of HORROR)if(!p.pic)p.pic=coverOf(p.id);Lib.claim('b',HORROR);HORROR.forEach((p,i)=>{if(p.slot<0)return;const[x,y,w,h]=FRAMES[i];st.push().move(-3.72+x,y,Hall.HD-.066).ry(PI).rx(PI/2);Lib.face('b',st.m,p.slot,w,h,1.6/* over 1: lit, with no yellow rim */,0);st.pop()})}
     if(!mesh)return;G3.put(mesh,0,0,0);if(!look())return;if((wait-=dt)<0){wait=.12;Lib.claim('m',list)}}
   /** One case where the room has it now ([m] its pose); near the eye a finer picture. */
   function one(b,lit){const s=G3.st,it=b.it,sy=b.th/.04;
