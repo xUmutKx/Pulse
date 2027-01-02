@@ -131,6 +131,12 @@ class Build{
   text(s,x,y,z,dir,m,k=1){let c=0;for(const ch of s.toUpperCase()){const g=GLY[ch];if(!g){c+=ch===' '?3:0;continue}for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(g[j]>>(4-i)&1)for(let a=0;a<k;a++)for(let b=0;b<k;b++){const u=(c+i)*k+a,Y=y+(6-j)*k+b;dir===0?this.set(x+u,Y,z,m):dir===2?this.set(x-u,Y,z,m):dir===1?this.set(x,Y,z-u,m):this.set(x,Y,z+u,m)}c+=6}return c*k}
   /** A glowing sign with light of its own. */
   sign(s,x,y,z,dir,m,k=1,back='plasblack'){let w=0;for(const ch of s)w+=ch===' '?3:6;w=w*k+1;const q=dir===0?[x-1,z-1,x+w,z]:dir===2?[x-w+1,z+1,x+2,z+2]:dir===1?[x-1,z-w+1,x,z+2]:[x+1,z-1,x+2,z+w];if(back)this.box(q[0],y-1,q[1],q[2],y+7*k+1,q[3],back);this.text(s,x,y,z,dir,m,k);const c=ML[MAT[m]].c[0],[dx,dz]=[[0,1],[1,0],[0,-1],[-1,0]][dir],mx=dir===0?x+w/2:dir===2?x-w/2:x+dx*4,mz=dir===1?z-w/2:dir===3?z+w/2:z+dz*4;if(GLOW[MAT[m]])this.w.lamps.push({x:mx|0,y:y+3*k,z:mz|0,c:c.map(v=>v*.55),r:11,sx:x,sy:y+6*k,sz:z,sm:0});return this}
+  /** Green edges: a belt of trees and bushes just inside the site's rim, so the end of the world is a wood, not a cut; and some more green on open grass. */
+  green(){const r=this.r,W=this.W,D=this.D,ok=new Set(['grass','dirt','gravel','snow','leaf'].map(n=>MAT[n]).filter(Boolean)),snow=MAT.snow;
+    const clear=(x,z,R,h)=>{if(x<2||z<2||x>W-3||z>D-3)return false;const t=this.get(x,GL-1,z);if(!ok.has(t))return false;for(let y=GL;y<GL+h;y+=3)for(let a=-R;a<=R;a+=2)for(let c=-R;c<=R;c+=2){const q=this.get(x+a,y,z+c);if(q&&q!==MAT.leaf&&q!==MAT.leafdark)return false}return true};
+    const keep=[...(this.spots.start?[this.spots.start]:[]),...this.cars.map(c=>[c[1],0,c[3]]),...this.things.map(q=>Array.isArray(q)?[q[1],0,q[3]]:[q.x||0,0,q.z||0])];const plant=(x,z,big)=>{for(const k of keep)if(Math.hypot(k[0]-x,k[2]-z)<(big?16:9))return 0;const t=this.get(x,GL-1,z);if(big&&clear(x,z,6,30)){const k=t===snow?'pine':r()<.35?'pine':'round';this.tree(x,z,{kind:k,snow:t===snow,h:r.i(20,34)});return 1}if(clear(x,z,3,8)){this.bush(x,z,r.i(3,5),r()<.5?'leaf':'leafdark');return 1}return 0};
+    let n=0;for(let i=4;i<Math.max(W,D)-4;i+=r.i(8,13))for(const d of[r.i(4,9),r.i(14,20)]){if(i<W-4){n+=plant(i,d,1);n+=plant(i,D-1-d,1)}if(i<D-4){n+=plant(d,i,1);n+=plant(W-1-d,i,1)}}
+    for(let i=0;i<Math.round(W*D/900);i++)n+=plant(r.i(20,W-20),r.i(20,D-20),r()<.4);return n}
   done(){const w=this.w;w.count();for(const L of w.lamps){if(L.sm&&w.get(L.sx,L.sy,L.sz)===L.sm)L.m=L.sm;L.at=[L.sx,L.sy,L.sz]}return w}
 }
 const GLY=(()=>{const o={};
