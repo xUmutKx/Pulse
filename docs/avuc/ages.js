@@ -37,7 +37,7 @@ cityTick=function(c){cityBase(c);if(c.gone||!c.pop)return;const k=KD[c.kd];if(!k
   if(h._factory){c.metal=Math.min(60+c.pop*3,c.metal+.5);c.gold+=.15}if(h._plant){if(q)q.pts+=4;c.joy=Math.min(100,c.joy+.2)}if((h._factory||h._plant)&&hit(.2))fxAt2('smoke',(h._factory||h._plant).x+.7,(h._factory||h._plant).y+.7,yAt(c.x,c.y)+4)};
 /* creatures are not all of one size */
 const restatBase=restat;
-restat=function(u){restatBase(u);if(!S(u).civ&&S(u).tab==='beast')u.sz*=.8+h2(u.id,71)*.45};
+restat=function(u){restatBase(u);if(!S(u).civ&&S(u).tab==='beast')u.sz*=.92+h2(u.id,71)*.18};
 /* ---- what the page shows of it ---- */
 if(typeof DO!=='undefined'){
   const FOC=[['food','Harvest','Hasat'],['build','Building','Yapı'],['wit','Learning','Bilgi'],['war','Army','Ordu'],['space','Sky','Gök']],TAX=[['Light','Az'],['Fair','Orta'],['Heavy','Ağır']];

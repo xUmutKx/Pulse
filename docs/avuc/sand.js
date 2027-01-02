@@ -27,6 +27,8 @@ EVT.fwork=e=>{e.t++;if(e.t<26){e.z+=.55;fxP('flame',e.x,e.y,e.z,rr(-.2,.2),rr(-.
 const rocketUp=(x,y)=>event('fwork',x,y,{z:yAt(x,y)+.5,t:0});
 pw('ruin','fwork','Fireworks','Havai fişek','d',(x,y)=>{rocketUp(x,y);for(let n=1;n<5;n++)setTimeoutT(n*4,()=>rocketUp(x+rr(-5,5),y+rr(-5,5)))},['Only for joy.','Yalnız eğlence için.'],{ic:'bomb',rate:8});
 pw('ruin','tntx','TNT','TNT','d',(x,y)=>{setTimeoutT(12,()=>boom(x,y,4.5,160));for(let n=0;n<12;n++)setTimeoutT(n,()=>fxP('flame',x,y,yAt(x,y)+.6,rr(-.6,.6),rr(-.6,.6),2,{s:.3}))},['Goes off a moment later.','Biraz sonra patlar.'],{ic:'tntp',rate:12});
+pw('bless','grow','Growing draught','Büyüme iksiri','b',i=>{for(const u of U)if((u.x|0)===i%W&&(u.y|0)===(i/W|0)&&addTrait(u,'giant'))fxAt(i,'plus')},['Makes a giant of whoever it touches.','Değdiği kim olursa dev olur.'],{ic:'plus'});
+pw('bless','shrink','Shrinking draught','Küçülme iksiri','b',i=>{for(const u of U)if((u.x|0)===i%W&&(u.y|0)===(i/W|0)&&addTrait(u,'tiny'))fxAt(i,'plus')},['Makes whoever it touches tiny.','Değdiği kim olursa minicik olur.'],{ic:'plus'});
 /* ---- the giant crab: walk it about, strike with either claw ---- */
 let CRAB=null;const CCV=document.createElement('canvas'),CUI=document.createElement('div');CCV.id='crabc';CUI.id='crabui';CCV.hidden=CUI.hidden=true;
 CUI.innerHTML=`<div id="cstick"><u></u></div><button class="btn cl" data-c="0" aria-label="${t('Left claw','Sol kıskaç')}"></button><button class="btn cr" data-c="1" aria-label="${t('Right claw','Sağ kıskaç')}"></button><button class="btn cx" data-c="x" aria-label="${t('Send it away','Gönder')}">✕</button>`;
