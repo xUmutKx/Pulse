@@ -3592,7 +3592,7 @@ private fun ExToolbar(onTab: (String) -> Unit, onLong: (String) -> Unit) {
 
 /** A file of no known extension that starts like a web page. */
 /** Program and binary files the Files app opens in its own viewer (not in another app). */
-internal val EX_BIN = setOf("dex", "odex", "vdex", "oat", "so", "class", "bin", "elf")
+internal val EX_BIN = setOf("dll", "dex", "odex", "vdex", "oat", "so", "class", "bin", "elf")
 
 /** The first bytes are valid UTF-8 text with no NUL and no stray control characters. */
 private fun exLooksText(f: File): Boolean = runCatching {
