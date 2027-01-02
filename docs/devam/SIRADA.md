@@ -23,6 +23,8 @@
 - [ ] (Hangi oyun olduğu anlaşılmadı, büyük olasılıkla Pijama) yönetilen karakterin üstü aydınlansın, lamba ve alevler eklensin; en az 15 bölüm ve daha fazla çeşitlilik.
 - [ ] 40 Gece (kule savunma): iri bloklardan 3B görünüm (kendi tasarımımız, başka oyunun karakteri/adı kullanılmaz); oyuncu asker değil komutan, askerleri kendisi yerleştirir; kamera yakınlaşıp uzaklaşır; karakterler ve düşmanlar daha belirgin. Not: blok görünüm ("Bodies: blocky"), askerleri elle yerleştirme ve kahramanı yönetme oyunda zaten var; telefonda bakılıp eksik kalan söylenirse yapılır.
 - [x] Bir Avuç Dünya: ırklar ilkel çağdan başlıyor, binalar çağla ve ırka göre değişiyor (çadır/höyük, ahşap, taş, cam-beton).
+- [x] Bir Avuç Dünya: düz görünümde binalar 2B piksel resim (çadır, ev, apartman), alttaki iki satır yazı yerine tek satır kaydırılan ikonlar.
+- [ ] Pulse pil/işlemci raporu (2.8.60, 30 dakikada %54): logcat okuyan kilit iş parçacığı, uygulama kilidi/site süresi yoklamaları, video/ses çalma kontrol edilecek.
 
 ## Eskiden kalanlar
 
