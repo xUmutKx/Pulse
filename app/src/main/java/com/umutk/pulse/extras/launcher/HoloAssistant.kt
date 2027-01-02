@@ -34,7 +34,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * A helper of Pulse's own on the Linux desktops: a 3D holographic head over a round platform, Pulse's own dragon behind it. A tap and it listens, "open <app>" (or "<app> aç")
+ * A helper of Pulse's own on the Linux desktops: a 3D holographic head over a round platform, on Kali its dragon behind it. A tap and it listens, "open <app>" (or "<app> aç")
  * opens the app, and it answers aloud.
  */
 internal object Holo {
@@ -80,9 +80,10 @@ internal fun HoloAssistant(state: LauncherState, look: String, modifier: Modifie
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (line.isNotEmpty()) Text(line, color = Color.White, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0C1624)).padding(horizontal = 14.dp, vertical = 8.dp))
         Box(contentAlignment = Alignment.Center) {
-        // the helper's own dragon behind the head
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.holo_dragon), null,
-            Modifier.size(210.dp).offset(y = (-18).dp).graphicsLayer { alpha = .20f + .06f * sin(t * 1.3f) }, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(glow))
+        // on Kali, its dragon (from the theme's boot splash) behind the head
+        if (look == "kali") remember { KaliArt.bitmap(ctx, "plymouth/kali-logo.png") }?.let { d ->
+            androidx.compose.foundation.Image(d, null, Modifier.width(240.dp).offset(y = (-24).dp).graphicsLayer { alpha = .30f + .08f * sin(t * 1.3f) }, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(glow), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+        }
         Canvas(Modifier.size(200.dp, 250.dp).clickable(remember { MutableInteractionSource() }, null) {
             mood = 1
             line = tr("Hello, how can I help?", "Merhaba, nasıl yardım edeyim?")

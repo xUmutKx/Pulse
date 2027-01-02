@@ -357,9 +357,7 @@ internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.conten
 /** The menu button's picture: Kali's own panel-menu picture, the other distributions' logos. */
 @Composable
 internal fun XfceMenuPicture(d: Distro, size: Dp) {
-    // with the voice helper on, Kali's menu key is the helper's own dragon
-    if (d == Distro.KALI && Holo.on("kali")) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.holo_dragon), null, Modifier.size(size), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF38C8FF)))
-    else if (d == Distro.KALI) KaliPicture("panel-menu.png", size) { DockPicture("kali", "apps", size, d) } else DockPicture(d.id, "apps", size, d)
+    if (d == Distro.KALI) KaliPicture("panel-menu.png", size) { DockPicture("kali", "apps", size, d) } else DockPicture(d.id, "apps", size, d)
 }
 
 /** An app's picture on an Xfce panel or dock: the Flat Remix one when the theme has it. */

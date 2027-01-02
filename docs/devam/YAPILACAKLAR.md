@@ -118,4 +118,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Haritalar: apartman ve kuleler yeniden hazır 3B modellerle; 3D modeller ekranında "Hazır modeller" anahtarı.
 - Konsol kapaklarında yatay çizgi; sesli yardımcıda mavi neon pencere kenarı ve her uygulamadan bildirimle konuşma (#359) (derlenmedi).
 - Dosya ⋮ menüsü: "Yeni sekmede aç" ayrı satır değil, üçüncü sırada ikon (derlenmedi).
-- Sesli yardımcı artık dönen 3D hologram kafa; arkasında ve Kali menü tuşunda kendi ejderhamız (#359) (derlenmedi).
+- Sesli yardımcı artık dönen 3D hologram kafa; Kali görünümünde arkasında Kali ejderhası (#359) (derlenmedi).
