@@ -30,6 +30,7 @@ button:focus-visible{outline:4px solid var(--b);outline-offset:3px}
 .sq{width:58px;min-height:54px;padding:0;display:grid;place-items:center}
 #say{position:absolute;left:calc(12px + var(--sl));bottom:calc(14px + var(--sb));max-width:min(300px,40vw);background:var(--w);padding:7px 14px 9px;clip-path:var(--cut2);pointer-events:none}#say b{display:block;font-size:19px;line-height:1.15}
 #pg{position:absolute;inset:0;overflow:auto;padding:calc(16px + var(--st)) calc(18px + var(--sr)) calc(16px + var(--sb)) calc(18px + var(--sl));display:grid;place-items:center;scrollbar-width:thin}
+.sheet input{font:inherit;font-size:22px;width:100%;padding:8px;margin-top:10px;border:3px solid var(--k);text-align:center;user-select:text;-webkit-user-select:text}
 .sheet{width:min(820px,100%);background:var(--w);padding:20px 22px 24px;clip-path:polygon(.4% .8%,99.4% 0,100% 99%,0 100%)}
 .sheet h2{font-size:34px;line-height:1.05;font-weight:700;margin-bottom:4px}.sheet p{font-size:17px}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:18px}
@@ -60,5 +61,6 @@ h3{font-size:18px;font-weight:600;margin-top:16px}
 <script src="art.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
+<script src="../_net.js"></script><script src="net.js"></script>
 </body>
 </html>
