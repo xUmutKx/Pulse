@@ -9,7 +9,8 @@
 - [x] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
 - [x] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor (derlenmedi, telefonda denenecek).
 - [x] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
-- [ ] Pijama: sağ/sol el düğmeleri yerine parmakla; yatayda ekran ikiye bölünür (sağ yarı sağ el, sol yarı sol el); daha çok yol, mantıklı tırmanma, bulmacalar; baş ile gövde arasındaki boşluğa bak.
+- [x] Pijama: düğmeler yerine parmakla tutma (sol yarıyı basılı tut: sol el; sağ yarı: sağ el; sürükleyince yürür/bakar), şapka gövdeye yaklaştırıldı.
+- [ ] Pijama: daha çok yol, mantıklı tırmanma, yeni bulmacalar ve bölümler.
 - [ ] Hane: kendi karakterini yaratma (yuvarlak top kafa gibi durmasın), piksel görünümü de kaliteli olsun, evin dışı görünsün ve yeşil olsun, bol eşya; ek paket gibi içerik (aşk, aile, ev, dışarı), bu türün bilinen oyunlarından esinli ama kopya değil.
 - [ ] Şehir kurma oyunu (Ilıcapınar ekranı): elektrik kabloyla taşınır, santral ve eşya yerleşimi; gürültü, koku, kirlilik; daha geniş okyanus; binalar zamanla gelişir; 2.5D gezinti; DLC gibi ek paketler (8 paket); amaçlar ve senaryolar; çok daha fazla içerik.
 - [ ] Ya Tutarsa (hamur oyunu, beğenildi): daha çok yer ve bölüm (mutfaktan dışarı, şehir, dünya, uzay ve en küçükte atom tanecikleri); iki kişilik (ikili) oyun; yenebilecek rakipler; her şeyi yutana kadar büyüme.
