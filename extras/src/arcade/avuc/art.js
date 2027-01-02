@@ -16,7 +16,7 @@ class P{constructor(w,h){this.w=w;this.h=h;this.d=new Uint8Array(w*h*4)}
   n(k,s=1){/* grain */for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++){const i=(y*this.w+x)*4;if(this.d[i+3]&&h2(x*s+k,y+k*7)>.8)for(let q=0;q<3;q++)this.d[i+q]=this.d[i+q]*.88}return this}
   flip(){const q=new P(this.w,this.h);for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++)for(let k=0;k<4;k++)q.d[(y*this.w+x)*4+k]=this.d[(y*this.w+this.w-1-x)*4+k];return q}}
 /* ---- one big sheet ---- */
-const AW=2048,AH=3072,SHEET=new Uint8Array(AW*AH*4),SP={};let ax=1,ay=1,ah=0;
+const AW=2048,AH=4096,SHEET=new Uint8Array(AW*AH*4),SP={};let ax=1,ay=1,ah=0;
 /* living things and trees are drawn again twice as fine: the steps of the edges are rounded off (the EPX rule), then each
    body is lit from the upper left with a chequered step between the shades, and a bright rim where it meets the dark edge */
 function fine(p){const W_=p.w*2,H_=p.h*2,q=new P(W_,H_),key=(x,y)=>{if(x<0||y<0||x>=p.w||y>=p.h)return 0;const i=(y*p.w+x)*4,d=p.d;return d[i+3]?d[i]*16777216+d[i+1]*65536+d[i+2]*256+d[i+3]:0},set=(x,y,k)=>{if(!k)return;const i=(y*W_+x)*4;q.d[i]=k/16777216|0;q.d[i+1]=k/65536&255;q.d[i+2]=k/256&255;q.d[i+3]=k%256};

@@ -147,7 +147,12 @@ function house2(b){const q=K[b.r]||K[0],c=CT[b.c],k=c&&KD[c.kd],flag=k?hexc(REAL
   const roof={turf:'leaf',elf:'leaf',shell:'dome',frost:'dome',spore:'cap',crystal:'cone',orc:'cone',saur:'dome',dwarf:'flat',brass:'flat'}[r]||'gable',tex=['dwarf','saur','shell','crystal','brass'].includes(r)?'stone':'plank';
   /* a dwelling is the people's own kind of house until the blocks of flats go up, and it still crowns them after */
   const dw=['hut','house','manor','hall','school','barrack'].includes(b.k),hz=b.k==='hut'||b.k==='house'?2:3,hk=r_=>HOMES[`h_${r_}_${Math.min(3,era)}_${hz}`],home=dw&&(hk(q.k)||hk('human'));
-  if(home){let y=-9;for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++)y=Math.max(y,yOf(at(b.x+i,b.y+j)));const wide=hz===2?Math.max(b.w,1.9):Math.max(2.6,Math.min(b.w,3.2));inst(b.x+b.w/2,y,b.y+b.h-.15,0,SP[home.k],wide,home.h*wide/home.w,0,0,WHITE,WHITE,255,0,0,220,0,false);return}
+  if(home){let y=-9;for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++)y=Math.max(y,yOf(at(b.x+i,b.y+j)));
+    const age=Math.min(3,era),X=b.x+b.w/2,Z=b.y+b.h-.15,role=age?roleOf(b):null,boards=!['frost','spore','tree','bird','mer','frogf','emberk','crystf','hill'].includes(q.k),T=role&&boards&&HOMES[`t_${role}_${age}`],H_=T||home,wide=T?Math.max(2.8,Math.min(b.w,3.2)):hz===2?Math.max(b.w,1.9):Math.max(2.6,Math.min(b.w,3.2));
+    inst(X,y,Z,0,SP[H_.k],wide,H_.h*wide/H_.w,0,0,WHITE,WHITE,255,0,0,220,0,!T&&b.id%2===1);
+    if(role&&!T){const s_=SP['sg_'+role];inst(X+wide*.3,y+.75,Z+.01,0,s_,.75,.75,0,0,WHITE,WHITE,255,0,0,0,0,false)}
+    const Y_=YARD[age];for(let k_=0;k_<2;k_++){if((b.id+k_*3)%4===0)continue;const d=SP['dc_'+Y_[(b.id*3+k_*5)%Y_.length]],side=k_?1:-1;inst(X+side*(wide*.5+.28),y,Z+.04+k_*.05,0,d,.9,.85,0,0,WHITE,WHITE,255,0,0,120,0,k_===1)}
+    return}
   const key=b2Of(b.k,roof,tex,era),s=B2[key]||B2['b_1_house_gable_plank'];let y=-9;for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++)y=Math.max(y,yOf(at(b.x+i,b.y+j)));
   const wc2=era>=3?mixc(wc,[222,214,204],.35):wc,tint=v=>[Math.min(255,v[0]*.95|0),Math.min(255,v[1]*.95|0),Math.min(255,v[2]*.95|0)],X=b.x+b.w/2,Z=b.y+b.h-.15,w=Math.min(b.w*1.12,s.w),h=s.h*(w/s.w);
   for(const[l,col,dz]of[[0,tint(wc2),0],[1,tint(rc),.004],[2,WHITE,.008]])inst(X,y,Z+dz,0,SP[s.l[l]],w,h,0,0,col,WHITE,255,0,0,l===0?220:0,0,false);
