@@ -15,6 +15,8 @@
 - [ ] Ya Tutarsa (hamur oyunu, beğenildi): daha çok yer ve bölüm (mutfaktan dışarı, şehir, dünya, uzay ve en küçükte atom tanecikleri); iki kişilik (ikili) oyun; yenebilecek rakipler; her şeyi yutana kadar büyüme.
 - [ ] Patika (bisiklet oyunu): sepet/ödül nesneleri daha kolay alınsın (tam ortasından geçmek gerekmesin); çok daha güzel manzaralar, dağ başından başlayan manzara izleme anları; daha iyi bisikletler alınabilsin; daha gelişmiş güneş ve ışık.
 - [x] Bir Avuç Dünya (krallık oyunu): buhar, elektrik, roket, uzay istasyonu, Ay ve Mars; krizler; bir ülkenin yönetimini alma; yeni canlılar, boy farkı, daha büyük harita (tarayıcıda denendi, telefonda denenecek).
+- [x] Bir Avuç Dünya: daha büyük fırçalar, gerçek dünya haritası, dikey ekranda küçük arayüz ve iki sıra sekme.
+- [ ] Ya Tutarsa (hamur oyunu): parmakla döndürerek kamerayı çevirme.
 
 ## Eskiden kalanlar
 

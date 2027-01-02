@@ -1,7 +1,7 @@
 /* Handful of World: the making of a world. The land lies in the hand behind the choices and turns with every one of them. */
 'use strict';
 const MAKE={on:false,tab:0,t:0};
-const shapeP=k=>{const p=new P(22,22);for(let y=0;y<20;y++)for(let x=0;x<20;x++){const u=(x+.5)/10-1,v=(y+.5)/10-1,n=.5+.22*Math.sin(x*.9+k.length)*Math.cos(y*.8+k.length*2);let e=shapeMask(k,u,v,n);if(k==='sea')e=0;else if(k==='plain')e+=(n-.5)*.18;else e=e*.62+(n-.5)*.9+.17;p.px(x+1,y+1,e<.43?'#2a5a90':e<.5?'#4a9ac0':e<.54?'#ecd9a0':e<.72?'#6aa84a':e<.85?'#8e877c':'#f0f4f8')}return p.o('#120c26')};
+const shapeP=k=>{const p=new P(22,22);for(let y=0;y<20;y++)for(let x=0;x<20;x++){const u=(x+.5)/10-1,v=(y+.5)/10-1,n=.5+.22*Math.sin(x*.9+k.length)*Math.cos(y*.8+k.length*2);let e=shapeMask(k,u,v,n);if(k==='sea')e=0;else if(k==='plain')e+=(n-.5)*.18;else if(k==='earth')e=e?.6:.3;else e=e*.62+(n-.5)*.9+.17;p.px(x+1,y+1,e<.43?'#2a5a90':e<.5?'#4a9ac0':e<.54?'#ecd9a0':e<.72?'#6aa84a':e<.85?'#8e877c':'#f0f4f8')}return p.o('#120c26')};
 for(const s of SHAPES)ICF['sh_'+s.k]=()=>shapeP(s.k);
 const mkSeed=()=>1+(Math.random()*999999|0);
 /** The same world that will be played, standing still. */
