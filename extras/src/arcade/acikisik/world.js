@@ -51,6 +51,11 @@ const World=(()=>{
       const s=[x+f[0]*.14,y+1.12,z+f[1]*.14];m.box(s[0],s[1],s[2],.26,.38,.14,w,T,.85);m.box(s[0]+f[0]*.09,s[1]+.12,s[2]+f[1]*.09,.05,.16,.05,w,B,1,.3);m.tube([[x,y+.02,z,.022],[x+f[0]*.1,y+.5,z+f[1]*.1,.02],[s[0],s[1],s[2],.02]],4,T,.5);solid(x,z,.14);
       W.lamps.push({x:L[0],y:L[1]-.05,z:L[2],sx:s[0],sy:s[1]+.2,sz:s[2],px:x,pz:z,yaw:w})});
     hut(-8.4,31.6,.5);caravan(21.4,21.6,1.25);tents();bridge();swings();cabin();van();board(1.5,38.5,.12);camp(13.5,23.5);
+    // what the man before left behind, and the five spare fuses of the second order
+    const spot=([x,z])=>{const q=W.push({x,z},.32);return{x:q.x,z:q.z,y:W.floor(q.x,q.z)}};
+    W.papers=[[1.5,37.8],[-6.6,30.2],[12.4,23.2],[11.8,16.4],[BR.x,BR.z],[4,-25.6],[-26.6,-4.6]].map(spot);
+    W.fuses=[[-10.8,30.6],[22.6,17.4],[19.2,12.4],[.4,-27.8],[-26.2,-8.4]].map(spot);
+    for(const p of W.papers){const m=cell(p.x,p.z);m.box(p.x,p.y,p.z,.34,.03,.26,p.x*3,T,1);m.box(p.x+.06,p.y+.03,p.z-.02,.07,.05,.07,p.z,B,.8)}
     W.chunks=[...cells.values()]};
   const loc=(x,z,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return(u,v)=>[x+u*c-v*s,z+u*s+v*c]};
   function hut(x,z,w){const m=cell(x,z),y=Y(x,z)-.1,P=loc(x,z,w),b=(u,v,h,sx,sy,sz,a=.8,k=B)=>{const p=P(u,v);m.box(p[0],y+h,p[1],sx,sy,sz,w,k,a)};
