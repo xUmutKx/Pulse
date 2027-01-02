@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -42,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.LaunchedVisible
+import com.umutk.pulse.R
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.sin
@@ -169,7 +173,7 @@ internal fun ShapedCell(shape: String, app: LaunchApp, iconDp: Int, accent: Colo
 internal fun DiscPlayer(look: String) {
     if (!DeskShape.player(look)) { LaunchedEffect(Unit) { DeskShape.slot = null; DeskShape.inside = null }; return }
     val ctx = LocalContext.current; val den = LocalDensity.current.density; val accent = distro(look).accent
-    val k = when (LauncherPrefs.lxStr("disc.size", "m")) { "s" -> .75f; "l" -> 1.35f; else -> 1f }; val tower = LauncherPrefs.lxStr("disc.kind", "console") == "console"; val w = (if (tower) 96 else 132) * k; val h = (if (tower) 156 else 78) * k
+    val k = when (LauncherPrefs.lxStr("disc.size", "m")) { "s" -> .75f; "l" -> 1.35f; else -> 1f }; val tower = LauncherPrefs.lxStr("disc.kind", "console") == "console"; val w = (if (tower) 86 else 132) * k; val h = (if (tower) 188 else 78) * k
     val inside = DeskShape.inside
     // a closed window, or the desktop in view again after a program of the phone, brings the disc back
     LaunchedVisible(inside) { val a = inside ?: return@LaunchedVisible; kotlinx.coroutines.delay(1100)
@@ -179,10 +183,19 @@ internal fun DiscPlayer(look: String) {
         val mw = maxWidth.value; val mh = maxHeight.value
         val saved = LauncherPrefs.lxStr("disc.at", "").split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }
         var x by remember(saved, mw, k) { mutableStateOf((saved?.get(0) ?: (mw - w - 14)).coerceIn(0f, (mw - w).coerceAtLeast(0f))) }; var y by remember(saved, mh, k) { mutableStateOf((saved?.get(1) ?: (mh - h - 18 - linuxDockH(look).value)).coerceIn(0f, (mh - h).coerceAtLeast(0f))) }
-        Canvas(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).onGloballyPositioned { val p = it.positionInRoot(); val s = Offset(p.x + it.size.width * .5f, p.y + it.size.height * (if (tower) .07f else .16f)); if (DeskShape.slot != s) DeskShape.slot = s }
+        // the console is a rendered picture of our own (scripts/render_console.py); its lights are a mask in the desktop's colour
+        val body = if (tower) ImageBitmap.imageResource(R.drawable.desk_console) else null; val lights = if (tower) ImageBitmap.imageResource(R.drawable.desk_console_glow) else null
+        Canvas(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).onGloballyPositioned { val p = it.positionInRoot(); val s = Offset(p.x + it.size.width * (if (tower) .489f else .5f), p.y + it.size.height * (if (tower) .102f else .16f)); if (DeskShape.slot != s) DeskShape.slot = s }
             .pointerInput(Unit) { detectTapGestures { DeskShape.out() } }
             .pointerInput(mw, mh) { detectDragGestures(onDragEnd = { LauncherPrefs.setLx(ctx, "disc.at", "${x.toInt()},${y.toInt()}") }) { c, d -> c.consume(); x = (x + d.x / den).coerceIn(0f, (mw - w).coerceAtLeast(0f)); y = (y + d.y / den).coerceIn(0f, (mh - h).coerceAtLeast(0f)) } }) {
-            if (tower) { console(accent, glow, den, inside != null); return@Canvas }
+            if (body != null && lights != null) {
+                val whole = IntSize(size.width.toInt(), size.height.toInt())
+                drawImage(body, dstSize = whole, filterQuality = FilterQuality.High)
+                drawImage(lights, dstSize = whole, alpha = .25f + .75f * glow, colorFilter = ColorFilter.tint(accent), filterQuality = FilterQuality.High)
+                // the light beside the button turns green with a disc inside
+                drawCircle(if (inside != null) Color(0xFF6CF0A0) else accent.copy(alpha = .5f + .5f * glow), size.width * .016f, Offset(size.width * .403f, size.height * .502f))
+                return@Canvas
+            }
             val sw = size.width; val sh = size.height; val lid = sh * .26f
             drawOval(Brush.radialGradient(listOf(Color(0xAA000000), Color.Transparent), Offset(sw / 2, sh * .96f), sw * .52f), Offset(0f, sh * .84f), Size(sw, sh * .24f))
             drawOval(Brush.radialGradient(listOf(accent.copy(alpha = .5f * glow), Color.Transparent), Offset(sw / 2, sh * .94f), sw * .5f), Offset(0f, sh * .8f), Size(sw, sh * .3f))
@@ -197,30 +210,6 @@ internal fun DiscPlayer(look: String) {
             for (i in 0 until 9) drawRoundRect(Color(0xFF05070A), Offset(sw * (.1f + i * .035f), sh * .73f), Size(sw * .016f, sh * .1f), CornerRadius(sw))
         }
     }
-}
-
-/** A console of our own, standing upright: two white shells round a black middle, the slot in its top, blue light where they meet, on a round foot. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.console(accent: Color, glow: Float, den: Float, loaded: Boolean) {
-    val w = size.width; val h = size.height
-    drawOval(Brush.radialGradient(listOf(Color(0xAA000000), Color.Transparent), Offset(w / 2, h * .96f), w * .6f), Offset(-w * .1f, h * .9f), Size(w * 1.2f, h * .1f))
-    drawOval(Brush.radialGradient(listOf(accent.copy(alpha = .55f * glow), Color.Transparent), Offset(w / 2, h * .95f), w * .55f), Offset(0f, h * .88f), Size(w, h * .14f))
-    // the foot
-    drawOval(Color(0xFF101216), Offset(w * .17f, h * .9f), Size(w * .66f, h * .075f)); drawOval(Color(0x33FFFFFF), Offset(w * .17f, h * .9f), Size(w * .66f, h * .075f), style = Stroke(den))
-    // the black middle
-    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07080B), Color(0xFF262A32), Color(0xFF07080B)), w * .24f, w * .76f), Offset(w * .24f, h * .045f), Size(w * .52f, h * .875f), CornerRadius(w * .07f))
-    // the two shells: a straight outer side that leans out a little, rounded at the shoulders
-    for (side in 0..1) {
-        fun x(v: Float) = if (side == 0) w * v else w * (1f - v)
-        val shell = Path().apply { moveTo(x(.30f), h * .075f); quadraticBezierTo(x(.04f), h * .04f, x(.07f), h * .17f); lineTo(x(.16f), h * .84f); quadraticBezierTo(x(.18f), h * .915f, x(.31f), h * .915f); close() }
-        drawPath(shell, Brush.horizontalGradient(listOf(Color(0xFFC9CDD6), Color(0xFFFFFFFF), Color(0xFFD5D9E1)), x(if (side == 0) .04f else .31f), x(if (side == 0) .31f else .04f)))
-        drawPath(shell, Color(0x55000000), style = Stroke(den))
-        drawLine(accent.copy(alpha = .35f * glow), Offset(x(.315f), h * .11f), Offset(x(.315f), h * .88f), w * .055f)
-        drawLine(androidx.compose.ui.graphics.lerp(accent, Color.White, .5f).copy(alpha = .35f + .65f * glow), Offset(x(.315f), h * .11f), Offset(x(.315f), h * .88f), w * .014f)
-    }
-    // the slot in the top, and the lights of the front
-    drawRoundRect(accent.copy(alpha = .75f * glow), Offset(w * .3f, h * .05f), Size(w * .4f, h * .04f), CornerRadius(h)); drawRoundRect(Color(0xFF030405), Offset(w * .32f, h * .058f), Size(w * .36f, h * .024f), CornerRadius(h))
-    drawCircle(Color(0xFF05070A), w * .035f, Offset(w * .5f, h * .8f)); drawCircle(if (loaded) Color(0xFF6CF0A0) else accent.copy(alpha = .5f + .5f * glow), w * .018f, Offset(w * .5f, h * .8f))
-    for (i in 0 until 7) drawRoundRect(Color(0xFF05070A), Offset(w * .4f, h * (.62f + i * .018f)), Size(w * .2f, h * .007f), CornerRadius(w))
 }
 
 /** The disc on its way, over everything on the desktop. */
