@@ -847,7 +847,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
     // the home screen is a desktop, not an app grid: the Windows looks show the desktop shortcuts, the others show no icons (the apps list holds every app); a setting brings the app grid back
     val desktop = look.id in WINDOWS_LOOKS
     // the ring takes the place of the panel at the foot; a bar at the top stays
-    val panelShown = LauncherPrefs.dockShown && (look.taskbarTop || !RingBar.alone(look.id))
+    val panelShown = LauncherPrefs.dockShown && (look.taskbarTop || !RingBar.alone(look.id)) && !FloatBar.on(look.id)
     // Windows 10 / 11 have the Settings app, the older ones the Control Panel: each look shows its own of the two
     val newWin = look.id in setOf("win11", "win10", "win10black")
     val shortcuts = remember(desktop, LauncherPrefs.desktopOn, newWin) { if (desktop) desktopItems().filter { it.pkg in LauncherPrefs.desktopOn && !(newWin && it.pkg == "pulse:settings") && !(!newWin && it.pkg == "pulse:winsettings") } else emptyList() }
@@ -925,6 +925,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         }
         // the ring lies at the foot, under the windows: they pass in front of it, and one that fills the desktop has it to itself
         if (RingBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (panelShown && !look.taskbarTop) look.taskbarHeight else 0.dp), contentAlignment = Alignment.BottomCenter) { RingTaskbar(state, look.id, Modifier) }
+        if (FloatBar.on(look.id) && !deskCovered(look.id)) Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) { FloatTaskbar(state, look.id) }
         val pcUp = VirtualPc.cover() != null
         if (pcUp && linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
         // the Linux looks open windows too (with their own decorations); a top bar (GNOME) keeps the windows under it

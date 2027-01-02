@@ -36,7 +36,7 @@ internal object DistroKit {
         "awake" to flip("sunny", "Caffeine", "Kafein", "dk.awake"),
         "slide" to Feat("image", "Wallpaper slideshow", "Duvar kâğıdı gösterisi", pick = { listOf("0" to tr("Off", "Kapalı"), "5" to tr("5 min", "5 dk"), "15" to tr("15 min", "15 dk"), "60" to tr("1 h", "1 sa")) }, now = { LauncherPrefs.lxStr("dk.slide", "0") }, put = { c, v -> LauncherPrefs.setLx(c, "dk.slide", v) }),
         "ws" to Feat("window", "Workspaces", "Çalışma alanları", pick = { (1..8).map { "$it" to "$it" } }, now = { "${LinuxDesk.count()}" }, put = { c, v -> LinuxDesk.setCount(c, v.toInt()) }),
-        "layout" to Feat("laptop", "Layout", "Düzen", pick = { listOf("panel" to "Panel", "dock" to tr("Dock", "Rıhtım"), "ring" to tr("Ring", "Halka"), "space" to tr("Space", "Uzay")) }, now = { layout() }, put = { c, v -> layout(c, v) }),
+        "layout" to Feat("laptop", "Layout", "Düzen", pick = { listOf("panel" to "Panel", "dock" to tr("Dock", "Rıhtım"), "ring" to tr("Ring", "Halka"), "float" to tr("Floating", "Yüzen"), "space" to tr("Space", "Uzay")) }, now = { layout() }, put = { c, v -> layout(c, v) }),
         "gfx" to Feat("cube", "Graphics", "Grafik", pick = { levels() }, now = { level() }, put = { c, v -> level(c, v) }),
         "game" to Feat("games", "Game mode", "Oyun modu", pick = { listOf("" to tr("Off", "Kapalı"), "on" to tr("On", "Açık")) }, now = { if (LauncherPrefs.lxStr("dk.game", "").isEmpty()) "" else "on" }, put = { c, v -> game(c, v == "on") }),
         "dnd" to Feat("bell", "Do Not Disturb", "Rahatsız Etme", act = { quiet(it) }),
@@ -121,10 +121,10 @@ internal object DistroKit {
         p.save(c); LinuxWalls.rev++
     }
 
-    fun layout(): String = when { LauncherPrefs.lxOn("ring.on", false) -> "ring"; LauncherPrefs.lxOn("sky.bar", false) -> "space"; LauncherPrefs.lxOn("dock", true) && lxXfce(LauncherPrefs.look) -> "dock"; else -> "panel" }
+    fun layout(): String = when { LauncherPrefs.lxOn("float.on", false) -> "float"; LauncherPrefs.lxOn("ring.on", false) -> "ring"; LauncherPrefs.lxOn("sky.bar", false) -> "space"; LauncherPrefs.lxOn("dock", true) && lxXfce(LauncherPrefs.look) -> "dock"; else -> "panel" }
     fun layout(c: Context, v: String) {
         val p = LauncherPrefs
-        p.lx = p.lx + mapOf("ring.on" to "${v == "ring"}", "sky.bar" to "${v == "space"}", "dock" to "${v == "dock"}")
+        p.lx = p.lx + mapOf("ring.on" to "${v == "ring"}", "float.on" to "${v == "float"}", "sky.bar" to "${v == "space"}", "dock" to "${v == "dock"}")
         p.dockShown = true; p.save(c)
         // the dock is Xfce's: a desktop without one changes to it
         val d = distro(p.look.takeIf { it in LINUX_LOOKS } ?: return)
