@@ -57,6 +57,7 @@ const DRAW={
 };
 /** One thing of the course at the tick t. [still]: as a picture (the box it is picked from, the list). */
 function drawItem(g,o,t,W,still){const d=ITEMS[o.k],s=turned(d,o.r||0),cx=o.x+s.w/2,cy=o.y+s.h/2,a=(o.r||0)*Math.PI/2,f=o.f?-1:1,ph=(o.id*53)%97;
+  if(NEW[o.k]){NEW[o.k](g,o,t,cx,cy,d,f,still);return}
   switch(o.k){
     case'basket':{const m=W&&W.mov.find(m=>m.o===o),[x,y]=m?movAt(m,t):[o.x,o.y+.55],w=(o.r||0)&1;if(!still){g.strokeStyle=INK.k;g.lineWidth=.05;g.beginPath();if(w){g.moveTo(cx-3.7,y-.95);g.lineTo(cx+3.7,y-.95)}else{g.moveTo(x+1,cy-3.4);g.lineTo(x+1,y-.8)}g.stroke();if(w)for(const q of[-3.7,3.7])dot(g,cx+q,y-.95,.1);else dot(g,x+1,cy-3.4,.12)}put(g,'basket',x+1,y-.05);return}
     case'trays':{if(still){g.save();g.translate(cx,cy);g.scale(.42,.42);g.translate(-cx,-cy)}const R=2.4;g.strokeStyle=INK.k;g.lineWidth=.07;for(let i=0;i<2;i++){const q=t*.014*f+i*Math.PI/2;g.beginPath();g.moveTo(cx-Math.cos(q)*R,cy-Math.sin(q)*R);g.lineTo(cx+Math.cos(q)*R,cy+Math.sin(q)*R);g.stroke()}for(let i=0;i<4;i++){const q=t*.014*f+i*Math.PI/2;put(g,'tray',cx+R*Math.cos(q),cy+R*Math.sin(q)+.1)}put(g,'hub',cx,cy);if(still)g.restore();return}
@@ -74,6 +75,27 @@ function drawItem(g,o,t,W,still){const d=ITEMS[o.k],s=turned(d,o.r||0),cx=o.x+s.
     case'melon':put(g,'melon',cx,cy,0,f,1);return;
     case'slipper':put(g,'slipper',cx,cy,o.r===2?0:a,o.r===2?-1:1,1);return;
     default:put(g,o.k,cx,cy,d.rot===2?((o.r||0)&1)*Math.PI/2:a)}}
+/* the things with a rule of their own, drawn straight on the roofs: an inked shape and what is on it */
+const NEW=(()=>{const box=(g,x,y,w,h,c,r=.1)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill();g.lineWidth=.07;g.strokeStyle=INK.k;g.stroke()},
+    disc=(g,x,y,r,c,ry=r)=>{g.beginPath();g.ellipse(x,y,r,ry,0,0,TAU);g.fillStyle=c;g.fill();g.lineWidth=.07;g.strokeStyle=INK.k;g.stroke()},
+    line=(g,c,w,...p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.stroke()},
+    cup=(g,x,y,c,top)=>{box(g,x+.22,y+.28,.56,.62,c,.14);disc(g,x+.5,y+.3,.28,top,.09)};
+  return{
+    awning(g,o){for(let i=0;i<6;i++)box(g,o.x+i*.5,o.y,.5,.28,i&1?PAPER:INK.r,.02);for(let i=0;i<6;i++)disc(g,o.x+.25+i*.5,o.y+.32,.2,i&1?PAPER:INK.r,.1)},
+    blink(g,o,t,cx,cy,d,f,still){const on=still||(t+(o.id*53)%97)%230<140;g.save();g.globalAlpha=on?1:.22;box(g,o.x,o.y,3,.42,INK.k);for(let i=0;i<5;i++)disc(g,o.x+.3+i*.6,o.y+.21,.12,(i+(t/12|0))&1?INK.y:INK.p);g.restore()},
+    coffee(g,o,t){disc(g,o.x+.5,o.y+.9,.42,PAPER,.1);cup(g,o.x,o.y,INK.r,'#6b3a22');line(g,INK.k,.05,o.x+.42,o.y+.18,o.x+.5,o.y+.08+Math.sin(t*.08)*.04,o.x+.44,o.y)},
+    lokum(g,o){box(g,o.x+.14,o.y+.5,.42,.4,INK.p);box(g,o.x+.48,o.y+.34,.4,.42,INK.g);box(g,o.x+.3,o.y+.14,.4,.38,INK.y);for(const[a,b]of[[.25,.62],[.6,.5],[.46,.26],[.74,.62],[.4,.76]])dot(g,o.x+a,o.y+b,.035)},
+    balloon(g,o,t){const s=Math.sin(t*.04)*.06;for(const[a,b,c]of[[.3,.28,INK.r],[.72,.3,INK.b],[.5,.18,INK.y]]){line(g,INK.k,.03,o.x+.5,o.y+.95,o.x+a+s,o.y+b+.2);disc(g,o.x+a+s,o.y+b,.19,c,.23)}},
+    brolly(g,o){g.beginPath();g.arc(o.x+.5,o.y+.46,.44,Math.PI,0);g.closePath();g.fillStyle=INK.b;g.fill();g.lineWidth=.07;g.strokeStyle=INK.k;g.stroke();line(g,INK.k,.08,o.x+.5,o.y+.46,o.x+.5,o.y+.86,o.x+.36,o.y+.86)},
+    net(g,o){for(let i=0;i<=4;i++)line(g,INK.k,.045,o.x+.1+i*.2,o.y,o.x+.1+i*.2,o.y+4);for(let i=0;i<=8;i++)line(g,INK.k,.045,o.x+.1,o.y+i*.5,o.x+.9,o.y+i*.5);box(g,o.x,o.y,1,.16,INK.g,.04)},
+    lodos(g,o,t,cx,cy,d,f,still){const on=still||t%200<110;g.save();g.globalAlpha=on?.9:.25;for(let i=0;i<4;i++){const y=o.y+.25+i*.5,x=o.x+(((i*1.7+(on?t*.11*f:0))%5)+5)%5;line(g,PAPER,.1,x,y,x+.9,y);line(g,INK.b,.04,x+(f>0?.6:.3),y-.12,x+(f>0?.9:0),y,x+(f>0?.6:.3),y+.12)}g.restore()},
+    honey(g,o){box(g,o.x,o.y,1,3,'#6b3a22',.16);for(const[a,b]of[[.2,.5],[.7,1.3],[.35,2.1]]){line(g,'#a4622f',.14,o.x+a,o.y+b,o.x+a,o.y+b+.4);disc(g,o.x+a,o.y+b+.46,.09,'#a4622f')}},
+    drum(g,o,t){disc(g,o.x+1,o.y+1,.94,INK.r);disc(g,o.x+1,o.y+1,.7,PAPER);for(let i=0;i<8;i++){const a=i*TAU/8;line(g,INK.y,.06,o.x+1+Math.cos(a)*.7,o.y+1+Math.sin(a)*.7,o.x+1+Math.cos(a)*.93,o.y+1+Math.sin(a)*.93)}line(g,INK.k,.1,o.x+.5,o.y+.45,o.x+1.05,o.y+1)},
+    speaker(g,o,t,cx,cy,d,f,still){const k=t%90;if(!still&&k<24){g.save();g.globalAlpha=1-k/24;g.beginPath();g.arc(cx,cy,.5+k/9,0,TAU);g.strokeStyle=INK.r;g.lineWidth=.09;g.stroke();g.restore()}box(g,o.x+.08,o.y+.04,.84,.92,INK.k);disc(g,cx,cy+.16,.27,INK.p);disc(g,cx,cy+.16,.1,PAPER);disc(g,cx,cy-.26,.1,PAPER)},
+    ayran(g,o){cup(g,o.x,o.y,INK.b,PAPER);line(g,INK.r,.07,o.x+.62,o.y+.3,o.x+.8,o.y+.04)},
+    mirror(g,o){box(g,o.x+.06,o.y,.88,2,'#a4622f',.3);box(g,o.x+.18,o.y+.14,.64,1.72,'#bfe6ee',.24);line(g,PAPER,.1,o.x+.3,o.y+.8,o.x+.66,o.y+.34)},
+    icecream(g,o){line(g,'#a4622f',.14,o.x+.5,o.y+.96,o.x+.5,o.y+.56);disc(g,o.x+.5,o.y+.4,.26,PAPER);disc(g,o.x+.5,o.y+.22,.2,INK.p);disc(g,o.x+.62,o.y+.44,.14,INK.g)},
+    sign(g,o){line(g,INK.k,.12,o.x+.5,o.y+2,o.x+.5,o.y+.8);g.save();g.translate(o.x+.5,o.y+.6);g.rotate(Math.PI/4);box(g,-.42,-.42,.84,.84,INK.y,.08);g.restore();line(g,INK.k,.11,o.x+.72,o.y+.72,o.x+.72,o.y+.46,o.x+.3,o.y+.46);line(g,INK.k,.1,o.x+.44,o.y+.32,o.x+.28,o.y+.46,o.x+.44,o.y+.6)}}})();
 const dot=(g,x,y,r)=>{g.fillStyle=INK.k;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
 DRAW.puff=[2,2,p=>{const a=P('M.5 1.7Q0 1.6 .12 1.1Q0 .6 .5 .5Q.7 0 1.16 .2Q1.7 .1 1.76 .66Q2.1 1 1.8 1.36Q1.7 1.86 1.2 1.72Q.86 2 .5 1.7Z');p.F(a,'b',.14);p.L(a,.07)},.1];
 const puff=(g,x,y,r,t)=>put(g,'puff',x,y,t*.03,r,r);
