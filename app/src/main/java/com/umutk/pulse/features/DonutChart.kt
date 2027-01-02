@@ -43,10 +43,10 @@ private val FallbackPalette = listOf(
  * The sweep animates from zero whenever [slices] changes.
  */
 @Composable
-fun DonutChart(slices: List<Pair<String, Long>>, modifier: Modifier = Modifier, centerText: String = "") {
+fun DonutChart(slices: List<Pair<String, Long>>, modifier: Modifier = Modifier, centerText: String = "", shades: List<Color>? = null) {
     val parts = slices.filter { it.second > 0L }
     val total = parts.sumOf { it.second }
-    val palette = listOf(Look.accent) + FallbackPalette
+    val palette = shades?.takeIf { it.isNotEmpty() } ?: (listOf(Look.accent) + FallbackPalette)
     val sweep = remember { Animatable(0f) }
     LaunchedEffect(slices) {
         sweep.snapTo(0f)
