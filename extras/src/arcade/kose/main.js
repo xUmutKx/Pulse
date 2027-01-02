@@ -23,13 +23,14 @@ let ac=null;const beep=(f,d=.09,v=.12,type='triangle')=>{if(!D.snd)return;try{ac
 // ------------------------------------------------ the match
 let M=null,phase='menu',G=null,S=null,wait=0,order=[],In=[],keys=new Set(),pads=[],K=null,winAt=0,boardAt=0;
 const idle=()=>({x:0,y:0,down:false,press:false});
-const count=()=>{const h=Net_.role==='host'?Net_.seats.length+1:D.humans;return D.bots?Math.max(h,h>4?8:4):Math.max(2,h)};
-const humans=()=>Net_.role==='host'?Net_.seats.length+1:D.humans;
+const count=()=>{const h=humans();return D.bots?Math.max(h,h>4?8:4):Math.max(2,h)};
+const humans=()=>Net_.role==='host'?Net_.own+Net_.seats.reduce((a,s)=>a+s.is.length,0):D.humans;
 /** What a contest puts on everybody when costumes are left to it. */
 const DRESS={race:{hat:9},sport:{shirt:1},arena:{shirt:5},table:{shirt:7,hat:1},ride:{shirt:6,hat:5},mind:{extra:1}},COLD=['icerace','iceberg','downhill','curl','rush','hover'];
-function dress(){for(let i=0;i<8;i++){const q=M&&M.who?M.who[i]:i,b=BASE[q===undefined?i:q];COL[i]=SEAT[q===undefined?i:q];NUM[i]=(q===undefined?i:q)+1;LOOKS[i]=D.auto&&G?{...b,...(DRESS[G.cat]||{}),...(COLD.includes(G.id)?{hat:10,shirt:1}:{}),...(G.dress||{})}:{...b}}}
+let BASE_=[];
+function dress(){if(Net_.role==='guest'){for(let i=0;i<8;i++){COL[i]=SEAT[i];NUM[i]=i+1;if(BASE_[i])LOOKS[i]=BASE_[i]}return}for(let i=0;i<8;i++){const q=M&&M.who?M.who[i]:i,b=BASE[q===undefined?i:q];COL[i]=SEAT[q===undefined?i:q];NUM[i]=(q===undefined?i:q)+1;LOOKS[i]=D.auto&&G?{...b,...(DRESS[G.cat]||{}),...(COLD.includes(G.id)?{hat:10,shirt:1}:{}),...(G.dress||{})}:{...b}}}
 let human=i=>M&&(M.who?M.who[i]<M.hh:i<M.h);
-function match(one){K=null;const n=count();M={n,h:Math.min(n,humans()),teams:D.teams&&n%2===0&&!one?1:0,score:Array(n).fill(0),was:Array(n).fill(0),round:0,rounds:one?1:D.rounds,one:one||null,last:null};order=[];if(!one&&D.mode&&!Net_.role){knock();return}if(!Net_.role)layout([...Array(M.h).keys()]);else layout([Net_.me]);next()}
+function match(one){K=null;const n=count();M={n,h:Math.min(n,humans()),teams:D.teams&&n%2===0&&!one?1:0,score:Array(n).fill(0),was:Array(n).fill(0),round:0,rounds:one?1:D.rounds,one:one||null,last:null};order=[];if(!one&&D.mode&&!Net_.role){knock();return}if(!Net_.role)layout([...Array(M.h).keys()]);else layout(Net_.mine);next()}
 function choose(){if(!order.length)order=GAMES.map((g,i)=>i).sort(()=>Math.random()-.5);return GAMES[order.pop()]}
 function next(){G=M.one?GAMES.find(g=>g.id===M.one):choose();begin()}
 function begin(){S={t:0,done:0};G.init(S,M.n);M.round++;dress();phase='ready';wait=3.2;sheet('');botMem.length=0;In=Array.from({length:M.n},idle)}
@@ -71,7 +72,7 @@ addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>key
 /** What the hands on this phone do now, for the seat [i]. */
 const was={};
 function hand(i){let x=0,y=0,down=false,tap=false;for(const p of pads)if(p.i===i){x+=p.dx;y+=p.dy;down=down||p.down;if(p.taps!==p.seen){p.seen=p.taps;tap=true}}
-  const local=Net_.role?Net_.me:null,j=local===null?pads.length===1?pads[0].i===i?0:-1:i:i===local?0:-1;if(KEYS[j]){const K=KEYS[j];for(const c in K)if(c!=='b'&&keys.has(c)){x+=K[c][0];y+=K[c][1]}if(K.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap'+j))tap=true;if(!Net_.role&&M&&pads.length===1&&j===0){const A=KEYS[1];for(const c in A)if(c!=='b'&&keys.has(c)){x+=A[c][0];y+=A[c][1]}if(A.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap1'))tap=true}}
+  const j=Net_.role?Net_.mine.indexOf(i):pads.length===1?pads[0].i===i?0:-1:i;if(KEYS[j]){const K=KEYS[j];for(const c in K)if(c!=='b'&&keys.has(c)){x+=K[c][0];y+=K[c][1]}if(K.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap'+j))tap=true;if(!Net_.role&&M&&pads.length===1&&j===0){const A=KEYS[1];for(const c in A)if(c!=='b'&&keys.has(c)){x+=A[c][0];y+=A[c][1]}if(A.b.some(c=>keys.has(c)))down=true;if(keys.delete('tap1'))tap=true}}
   const g=j>=0&&navigator.getGamepads&&navigator.getGamepads()[j];if(g&&g.connected){const ax=g.axes[0]||0,ay=g.axes[1]||0;if(Math.hypot(ax,ay)>.25){x+=ax;y+=ay}const d=!!(g.buttons[0]&&g.buttons[0].pressed);if(d){down=true;if(!was[j])tap=true}was[j]=d;if(g.buttons[9]&&g.buttons[9].pressed&&!was['s'+j])pause();was['s'+j]=!!(g.buttons[9]&&g.buttons[9].pressed)}
   const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}return{x,y,down:down||tap,press:tap}}
 
@@ -80,7 +81,7 @@ const botMem=[];
 function botHand(i,dt,was0){const m=botMem[i]||(botMem[i]={t:0,c:idle(),x:0,y:0}),lv=D.level;m.t-=dt;if(m.t<=0||lv===2){const c={...idle(),...G.bot(S,i,M.n)};if(lv===0){c.x=c.x*.75+(Math.random()-.5)*.6;c.y=c.y*.75+(Math.random()-.5)*.6;if(Math.random()<.25)c.down=false}m.c=c;m.t=lv===0?.12+Math.random()*.16:lv===1?.04:0}const c={...m.c};c.down=!!c.down;c.press=c.down&&!was0;return c}
 // ------------------------------------------------ time
 function step(dt){if(phase==='ready'){const a=Math.ceil(wait);wait-=dt;if(Math.ceil(wait)!==a&&wait>0)beep(440);if(wait<=0){phase='play';goAt=performance.now();beep(880,.16);In.forEach(c=>c.down=false);pads.forEach(p=>p.seen=p.taps);keys.forEach(k=>{if(k.startsWith('tap'))keys.delete(k)})}return}
-  if(phase!=='play')return;for(let i=0;i<M.n;i++){const was0=In[i].down;let c;if(Net_.role==='host'&&i>0&&i<M.h)c=Net_.input(i);else if(human(i)){c=hand(i)}else{c=botHand(i,dt,was0)}In[i]=c}
+  if(phase!=='play')return;for(let i=0;i<M.n;i++){const was0=In[i].down;let c;if(Net_.role==='host'&&i>=Net_.own&&i<M.h)c=Net_.input(i);else if(human(i)){c=hand(i)}else{c=botHand(i,dt,was0)}In[i]=c}
   G.step(S,dt,In,M.n);if(In.some((c,i)=>c.press&&human(i)))beep(300,.04,.05);if(S.done||S.t>=G.t)finish()}
 const g=$('c').getContext('2d');
 // ------------------------------------------------ the picture: what lies behind, the contest, the banners, the boards
@@ -152,7 +153,7 @@ function studio(){const p=PARTS.find(p=>p.k===part),L=BASE[seat];
 /** The chosen one, large and moving: it walks, hops and cheers. */
 (function preview(now){const c=$('me');if(c){const g=c.getContext('2d'),s=now/1000,ph=(s%12)/3|0;g.clearRect(0,0,440,360);g.save();g.translate(220,210);figure(g,BASE[seat],SEAT[seat],ph===1?Math.sin(s*2.2)*110:0,0,112,ph===1?Math.cos(s*2.2)>0?0:Math.PI:null,s,['','','win','lift'][ph]);g.restore()}requestAnimationFrame(preview)})(0);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id==='bPause')return;beep(600,.04,.07);const a=b.dataset.a,d=b.dataset;
-  if(d.k){D[d.k]=cl(D[d.k]+ +d.d,1,8);save();menu();return}
+  if(d.k){D[d.k]=cl(D[d.k]+ +d.d,1,8);save();if(Net_.role==='host')Net_.roster();else if(Net_.role){Net_.ask();Net_.wait()}else menu();return}
   if(d.bg){D.bg=+d.bg;save();tone();setup();return}
   if(d.cat){cat=d.cat;pick();return}
   if(d.fav){FAV=FAV.includes(d.fav)?FAV.filter(q=>q!==d.fav):FAV.concat(d.fav);keep();pick();return}
@@ -170,31 +171,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(a==='net')Net_.menu();else if(a==='host'||a==='join')Net_.open(a);else if(a==='cast')Net_.start();else if(a==='room-pick')pick()});
 
 // ------------------------------------------------ several phones
-const Net_={role:'',room:null,seats:[],me:0,names:[],code:'',state:'',since:0,late:0,got:{},q:0,at:0,taps:0,sentTaps:'',
+const Net_={role:'',room:null,seats:[],me:0,own:1,mine:[0],asked:0,names:[],code:'',state:'',since:0,late:0,got:{},q:0,at:0,taps:[],sentTaps:'',
   name(i){return this.role&&this.names[i]?Net.nick(this.names[i]):M&&i>=M.h?'Bot '+(i+1):t('Player','Oyuncu')+' '+(i+1)},
   menu(){if(typeof Net==='undefined'||!Net.can()){sheet(`<div class="card"><p>${t('This phone cannot open a room.','Bu telefon oda açamıyor.')}</p><div class="row"><button class="btn" data-a="menu">${t('Back','Geri')}</button></div></div>`);return}
     sheet(`<div class="card"><h2>${t('Other phones','Başka telefonlar')}</h2><input id="nick" maxlength="14" placeholder="${t('Your name','Adın')}" value="${Net.nick(D.nick)}"><div class="row"><button class="btn go" data-a="host">${t('Open a room','Oda aç')}</button></div><input id="code" maxlength="12" autocapitalize="characters" placeholder="${t('Room code','Oda kodu')}"><div class="row"><button class="btn" data-a="join">${t('Join','Katıl')}</button><button class="btn" data-a="menu">${t('Back','Geri')}</button></div><p id="say"></p></div>`)},
   open(what){const nick=Net.nick($('nick').value)||t('Player','Oyuncu'),code=what==='host'?Net.fresh():Net.tidy($('code').value);if(code.length<Net.LEN){$('say').textContent=t('That is not a room code.','Bu bir oda kodu değil.');return}
     D.nick=nick;save();this.leave();this.role=what==='host'?'host':'guest';this.code=code;this.names=[nick];this.wait();
-    const on={room:()=>{},knock:(id,name)=>{if(this.seats.length<7&&phase==='menu'){this.room.admit(id,true);this.seats=this.seats.filter(s=>s.id!==id).concat({id,nick:name,c:idle(),taps:0,seen:0});this.roster()}else this.room.admit(id,false)},
+    const on={room:()=>{},knock:(id,name)=>{if(this.own+this.seats.reduce((a,s)=>a+s.many,0)<8&&phase==='menu'){this.room.admit(id,true);this.seats=this.seats.filter(s=>s.id!==id).concat({id,nick:name,many:1,is:[],c:[],taps:[],seen:[]});this.roster()}else this.room.admit(id,false)},
       msg:(id,m)=>this.take(id,m),live:(id,m)=>this.take(id,m),here:()=>{if(this.role==='host'&&phase==='menu')this.roster()},
-      away:id=>{if(this.role!=='host')return;const s=this.seats.find(s=>s.id===id);if(!s)return;if(phase==='menu'){this.seats=this.seats.filter(q=>q!==s);this.roster()}else s.c=idle()},
+      away:id=>{if(this.role!=='host')return;const s=this.seats.find(s=>s.id===id);if(!s)return;if(phase==='menu'){this.seats=this.seats.filter(q=>q!==s);this.roster()}else s.c=[]},
       host:mine=>{if(!mine&&this.role==='host')home()},state:s=>{this.state=s;if(this.role==='guest'){if(s==='lost'&&phase!=='menu')home();else if(phase==='menu')this.wait()}}};
     Net.open({code,nick,host:what==='host',direct:true,secret:Math.random().toString(36).slice(2),on}).then(r=>{if(this.role&&this.code===code)this.room=r;else r.bye()}).catch(()=>{this.leave();this.menu()})},
-  roster(){this.names=[D.nick,...this.seats.map(s=>s.nick)];this.room.all({k:'who',l:this.names});this.wait()},
-  wait(){const host=this.role==='host';sheet(`<div class="card"><h2>${t('Room','Oda')} ${Net.show(this.code)}</h2><div class="rank">${this.names.map((n,i)=>`<div style="--c:${COL[i]}"><i></i><span>${Net.nick(n)}</span></div>`).join('')}</div><p>${host?t('The others write this code on their phones.','Diğerleri bu kodu kendi telefonlarına yazar.'):this.state==='ok'||this.state==='fast'?t('Waiting for the host.','Kurucu bekleniyor.'):t('Looking for the room…','Oda aranıyor…')}</p><div class="row">${host?`<button class="btn go" data-a="cast"${this.seats.length?'':' disabled'}>${t('Start','Başla')}</button><button class="btn" data-a="room-pick"${this.seats.length?'':' disabled'}>${t('One contest','Tek oyun')}</button>`:''}<button class="btn" data-a="home">${t('Leave','Çık')}</button></div></div>`)},
-  start(one){if(!this.seats.length)return;this.room.shut=true;this.me=0;this.seats.forEach((s,k)=>s.i=k+1);match(one);this.tell()},
-  leave(){const r=this.room;this.room=null;this.role='';this.seats=[];this.names=[];this.code='';this.me=0;this.at=0;if(r)r.bye()},
-  input(i){const s=this.seats.find(s=>s.i===i);if(!s)return idle();const c={...s.c,press:s.taps!==s.seen};s.seen=s.taps;if(c.press)c.down=true;return c},
-  pack(s){return{k:'s',q:++this.q,me:s.i,ph:phase,w:wait,g:G.id,n:M.n,h:M.h,r:M.round,of:M.rounds,one:M.one,sc:M.score,last:M.last,names:this.names,lk:LOOKS,was:M.was,S:phase==='score'?null:S}},
+  /** Deals the eight places: this phone's own first, then phone by phone, two or more on one phone side by side. */
+  deal(){this.own=cl(D.humans,1,8-this.seats.length);let i=this.own,left=8-this.own;this.names=Array.from({length:this.own},(_,k)=>D.nick+(k?' '+(k+1):''));this.seats.forEach((s,q)=>{const m=cl(s.many,1,left-(this.seats.length-1-q));s.is=Array.from({length:m},(_,k)=>i+k);s.is.forEach((v,k)=>{this.names[v]=s.nick+(k?' '+(k+1):'');if(s.lk&&s.lk[k])BASE[v]=cleanLook(s.lk[k])});i+=m;left-=m});this.mine=Array.from({length:this.own},(_,k)=>k)},
+  roster(){this.deal();for(const s of this.seats)this.room.send(s.id,{k:'who',l:this.names,c:s.many});this.wait()},
+  wait(){const host=this.role==='host';sheet(`<div class="card"><h2>${t('Room','Oda')} ${Net.show(this.code)}</h2><div class="rank">${this.names.map((n,i)=>`<div style="--c:${COL[i]}"><i></i><span>${Net.nick(n)}</span></div>`).join('')}</div><div class="row">${step_('humans',D.humans,t('On this phone','Bu telefonda'),1,8)}</div><p>${host?t('The others write this code on their phones.','Diğerleri bu kodu kendi telefonlarına yazar.'):this.state==='ok'||this.state==='fast'?t('Waiting for the host.','Kurucu bekleniyor.'):t('Looking for the room…','Oda aranıyor…')}</p><div class="row">${host?`<button class="btn go" data-a="cast"${this.seats.length?'':' disabled'}>${t('Start','Başla')}</button><button class="btn" data-a="room-pick"${this.seats.length?'':' disabled'}>${t('One contest','Tek oyun')}</button>`:''}<button class="btn" data-a="home">${t('Leave','Çık')}</button></div></div>`)},
+  start(one){if(!this.seats.length)return;this.room.shut=true;this.deal();match(one);this.tell()},
+  leave(){const r=this.room;this.room=null;this.role='';this.seats=[];this.names=[];this.code='';this.me=0;this.at=0;this.asked=0;this.mine=[0];this.taps=[];if(r)r.bye()},
+  input(i){const s=this.seats.find(s=>s.is.includes(i)),k=s?i-s.is[0]:0;if(!s||!s.c[k])return idle();const c={...s.c[k],press:s.taps[k]!==s.seen[k]};s.seen[k]=s.taps[k];if(c.press)c.down=true;return c},
+  pack(s){return{k:'s',q:++this.q,me:s.is,ph:phase,w:wait,g:G.id,n:M.n,h:M.h,r:M.round,of:M.rounds,one:M.one,sc:M.score,last:M.last,names:this.names,lk:LOOKS,was:M.was,fi:M.firsts,S:phase==='score'?null:S}},
   /** Something that must arrive: the turn of a phase. */
   tell(){if(this.role!=='host'||!M)return;for(const s of this.seats)this.room.send(s.id,this.pack(s))},
   send(dt){if(this.role!=='host'||!this.room||!M||phase==='score'||phase==='menu')return;this.since+=dt;this.late+=dt;if(this.since<.066)return;this.since=0;const late=this.late>.3;if(late)this.late=0;for(const s of this.seats){if(!this.room.dart(s.id,this.pack(s))&&late)this.room.send(s.id,this.pack(s))}},
-  guestStep(dt){if(!M||phase==='menu'||!this.room)return;const c=hand(this.me);if(this.late>.45)this.lk=BASE[0];if(c.press)this.taps++;this.since+=dt;this.late+=dt;const m={k:'in',x:Math.round(c.x*50)/50,y:Math.round(c.y*50)/50,d:c.down?1:0,n:this.taps,lk:this.lk},s=[m.x,m.y,m.d,m.n].join();if(s===this.sentTaps&&this.late<.5)return;if(this.since<.05&&!c.press)return;this.since=0;if(!this.room.dart(null,m)||c.press)this.room.send(null,m);this.sentTaps=s;this.late=0},
+  guestStep(dt){if(!M||phase==='menu'||!this.room)return;let hit=false;const l=this.mine.map((i,k)=>{const c=hand(i);this.taps[k]=this.taps[k]||0;if(c.press){this.taps[k]++;hit=true}return[Math.round(c.x*50)/50,Math.round(c.y*50)/50,c.down?1:0,this.taps[k]]});this.since+=dt;this.late+=dt;const m={k:'in',l},s=l.join();if(s===this.sentTaps&&this.late<.5)return;if(this.since<.05&&!hit)return;this.since=0;if(!this.room.dart(null,m)||hit)this.room.send(null,m);this.sentTaps=s;this.late=0},
+  ask(){if(this.role==='guest'&&this.room){this.asked=D.humans;this.room.send(null,{k:'many',n:D.humans,lk:BASE.slice(0,D.humans)})}},
   take(id,m){if(!m||typeof m!=='object')return;
-    if(this.role==='host'){const s=this.seats.find(s=>s.id===id);if(!s||m.k!=='in')return;if(m.lk)BASE[s.i||this.seats.indexOf(s)+1]=cleanLook(m.lk);const v=w=>Number.isFinite(w)?cl(w,-1,1):0;s.c={x:v(m.x),y:v(m.y),down:!!m.d,press:false};if(m.n>s.taps)s.taps=m.n;return}
-    if(m.k==='who'&&Array.isArray(m.l)){this.names=m.l.slice(0,8).map(String);if(phase==='menu')this.wait();return}
-    if(m.k!=='s'||!(m.q>this.at))return;this.at=m.q;const game=GAMES.find(q=>q.id===m.g);if(!game||!(m.n>=2&&m.n<=8))return;const fresh=!M||this.me!==m.me;this.me=cl(m.me|0,1,7);this.names=Array.isArray(m.names)?m.names.map(String):this.names;if(Array.isArray(m.lk))m.lk.slice(0,8).forEach((l,i)=>LOOKS[i]=cleanLook(l));
-    M={n:m.n,h:cl(m.h|0,1,8),round:m.r,rounds:m.of,one:m.one,score:m.sc,last:m.last};G=game;wait=+m.w||0;if(fresh||!pads.length){phase='ready';sheet('');layout([this.me])}
+    if(this.role==='host'){const s=this.seats.find(s=>s.id===id);if(!s)return;if(m.k==='many'&&phase==='menu'){s.many=cl(m.n|0,1,8);s.lk=Array.isArray(m.lk)?m.lk.slice(0,8):[];this.roster();return}if(m.k!=='in'||!Array.isArray(m.l))return;const v=w=>Number.isFinite(w)?cl(w,-1,1):0;m.l.slice(0,s.is.length).forEach((q,k)=>{if(!Array.isArray(q))return;s.c[k]={x:v(q[0]),y:v(q[1]),down:!!q[2],press:false};s.seen[k]=s.seen[k]||0;s.taps[k]=Math.max(s.taps[k]||0,q[3]|0)});return}
+    if(m.k==='who'&&Array.isArray(m.l)){this.names=m.l.slice(0,8).map(String);if(!this.asked)this.ask();if(phase==='menu')this.wait();return}
+    if(m.k!=='s'||!(m.q>this.at))return;this.at=m.q;const game=GAMES.find(q=>q.id===m.g);if(!game||!(m.n>=2&&m.n<=8))return;const mine=(Array.isArray(m.me)?m.me:[m.me]).map(v=>cl(v|0,1,7)).slice(0,8),fresh=!M||this.mine.join()!==mine.join();this.mine=mine;this.me=mine[0];this.names=Array.isArray(m.names)?m.names.map(String):this.names;if(Array.isArray(m.lk))m.lk.slice(0,8).forEach((l,i)=>BASE_[i]=LOOKS[i]=cleanLook(l));
+    M={n:m.n,h:cl(m.h|0,1,8),round:m.r,rounds:m.of,one:m.one,score:m.sc,was:Array.isArray(m.was)?m.was:m.sc,firsts:m.fi,last:m.last};G=game;wait=+m.w||0;if(fresh||!pads.length){phase='ready';sheet('');layout(this.mine)}
     if(m.ph==='score'){if(phase!=='score'){phase='score';boardAt=performance.now();scores();beep(520,.12)}}else{if(!m.S)return;S=m.S;const was0=phase;phase=m.ph;if(was0!==phase&&phase==='win')winAt=performance.now();if(was0!==phase&&phase==='play')goAt=performance.now();if(was0!==phase)sheet(phase==='pause'?`<div class="card"><h2>${t('Paused','Mola')}</h2></div>`:'')}}};
 menu();requestAnimationFrame(frame);
