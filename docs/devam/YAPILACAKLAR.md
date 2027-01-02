@@ -123,3 +123,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Harita konumu eski yerde kalıyordu: konum düğmesi her basışta telefondan o anki konumu ister; 30 sn tazelenmeyen konum yerini yeni gelene bırakır (derlenmedi, telefonda denenmedi).
 
 - 3 4 5 Player Games (kose): 152 oyun, tek tus, 2D tam ekran arena, buyuk tuslar, 10 kisilik online, yeni logo ve kapak (derlenmedi)
+- 3 4 5 Player Games: tavuk, beyaz unicorn, karaktere isim/goz rengi/RGB aksesuar, dukkan (altinla desen ve arac boyasi), 10 karakterli kapak (derlenmedi)
