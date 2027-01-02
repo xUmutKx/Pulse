@@ -17,3 +17,6 @@ Cost in node: about 0.5 ms a step with 80 dolls.
 5. Story "The Mending": 50+ set fights in 7 rooms, a button-eyed narrator, bosses (the Moth, the Vacuum), finds hidden in places.
 6. Doll maker (body, cloth, hat, held thing, habits), fight maker, sharing by a text code; then two players on one phone and by code.
 7. Music, medals, records, larger armies with plainer far dolls.
+
+## 2027-01-02: fifteen set fights
+Set fights went from 3 to 15, easy to hard (units.js FIGHTS, order kept: the first three are the old ones, stars are saved by index). From the fourth on, each opens when the one before it has its star. The title shows them three at a time with arrows and a count of stars. Each was checked in node (sim.js without drawing) with random armies within the budget: every fight has armies that win; the hardest (Everything in the box, The giant's court) win about half the time with random armies.
