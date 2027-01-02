@@ -30,7 +30,7 @@
 - [ ] Yapay zekâ sohbeti: azami token vb. ayarlar, hazır model listesi, odaya toplu seçip dosya yükleme.
 - [ ] 2 Ocak çökme kaydı: sokak görünümü ANR (GLSurfaceView onPause), ytx aşırı işlemci, ölçüm "deactivated node", açılışta yerel çökme, medya oturumu unbind, harita yerel çökmeleri.
 - [x] Bir Avuç Dünya: mantar halkı apartmanda değil dev mantarda; banka, meyhane, dükkân, fırın, demirci, okul, karakol; bahçe eşyaları.
-- [ ] Bir Avuç Dünya: göğe kule sürprizi (15. kattan sonra gök açılır; halk birleşip seni indirmek için kule kurar, eline dayanır).
+- [x] Bir Avuç Dünya: göğe kule sürprizi (15. kattan sonra gök açılır; halk birleşip seni indirmek için kule kurar, eline dayanır).
 - [ ] Bir Avuç Dünya: özel ada koyma, kendine has yerleri olan ayrı dünyalar (ör. uzay, su altı) ve birkaç yeni halk.
 
 ## Eskiden kalanlar

@@ -129,7 +129,7 @@ const roleOf=b=>({hall:'bank',manor:'inn',school:'school',barrack:'watch'})[b.k]
     let top;
     if(age===2){/* the false front of the frontier: a tall boarded face with its sign, the roof low behind */
       const fw=ww+2,fh=sz===3?26:18,fx=cx-(fw>>1);paint(p,fx,eave-fh,fx+fw,eave,null,M.plank(mixc(wc,rc,.25)));p.r(fx+(fw*.28|0),eave-fh-6,fw*.44|0,6,mul(rc,.9));p.r(fx-2,eave-fh,fw+4,3,mul(rc,1.1));p.r(fx+(fw*.28|0)-2,eave-fh-7,(fw*.44|0)+4,3,mul(rc,1.15));
-      p.r(cx-14,eave-fh+6,28,9,'#e8d4a0');p.r(cx-14,eave-fh+6,28,1,'#fff0c8');for(let i=-11;i<11;i+=4)p.r(cx+i,eave-fh+9,2,3+(i&4?1:0),'#5a3420');top=eave-fh-6}
+      p.r(cx-14,eave-fh+6,28,9,'#e8d4a0');p.r(cx-14,eave-fh+6,28,1,'#fff0c8');/* an emblem, not scribbles: a horseshoe nailed over a star */p.e(cx,eave-fh+10,5,4,'#5a3420');p.e(cx,eave-fh+10,2.4,2.4,'#e8d4a0');p.r(cx-2,eave-fh+11,4,4,'#e8d4a0');for(const d of[-10,9])p.r(cx+d-1,eave-fh+9,3,3,'#a8402c');top=eave-fh-6}
     else if(rs==='dome'){dome(p,cx,eave+2,ww/2+6,rise+2,roof);top=eave-rise+2}
     else if(rs==='flat'){paint(p,x-4,eave-9,x+ww+4,eave+1,null,roof);p.r(x-5,eave-11,ww+10,3,mul(rc,1.25));top=eave-10}
     else{gable(p,cx,eave+1,ww+12,rise,roof);top=eave-rise+1}

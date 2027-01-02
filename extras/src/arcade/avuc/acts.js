@@ -53,7 +53,7 @@ function tickWorld(){WD.tick++;const T=WD.tick,law=WD.law;gridAll();pathBudget=5
   prTick();groundTick();hotTick();if(CLOUD.length)cloudTick();for(let n=EV.length-1;n>=0;n--)if(EVT[EV[n].k](EV[n]))EV.splice(n,1);
   if(WD.later.length){const l=WD.later.filter(q=>q[0]<=T);if(l.length){WD.later=WD.later.filter(q=>q[0]>T);for(const q of l)q[1]()}}
   if(T%20===0)census();for(let i=1;i<CT.length;i++)if((T+i*7)%30===0&&CT[i])cityTick(CT[i]);for(let i=1;i<KD.length;i++)if((T+i*11)%50===0&&KD[i])kingdomTick(KD[i]);if(T%70===0)findTouch();
-  if(T%40===0)for(let i=1;i<BL.length;i++){const b=BL[i];if(!b)continue;if(!b.c&&!BLD[b.k].foe&&hit(.3))hurtB(b,b.max*.03);else if(b.c&&b.hp<b.max&&b.prog>=1&&!fire[at(b.x,b.y)])b.hp=Math.min(b.max,b.hp+b.max*.01);if(BLD[b.k].foe)foeHouseTick(b)}
+  if(T%40===0)for(let i=1;i<BL.length;i++){const b=BL[i];if(!b)continue;if(!b.c&&!BLD[b.k].foe&&b.k!=='babel'&&hit(.3))hurtB(b,b.max*.03);else if(b.c&&b.hp<b.max&&b.prog>=1&&!fire[at(b.x,b.y)])b.hp=Math.min(b.max,b.hp+b.max*.01);if(BLD[b.k].foe)foeHouseTick(b)}
   if(T%10===0)skyTick();if(T%YEAR===0)yearTick()}
 function foeHouseTick(b){const k={egg:['spider',30],tomb:[hit(.5)?'skel':'ghost',34],gate:['imp',30],camp:['bandit',26]}[b.k];if(k&&hit(.25)&&kindN(k[0])<k[1]){const u=spawn(k[0],b.x+b.w/2,b.y+b.h+.5);if(u)u.home=[b.x+1,b.y+1]}}
 function prTick(){for(let n=PR.length-1;n>=0;n--){const p=PR[n];if(p.fall){p.x+=p.vx*.1;p.y+=p.vy*.1;p.z+=p.vz*.1;p.vz-=(p.g===undefined?2:p.g);if(p.k==='meteor'||p.k==='lavab')fxP('flame',p.x,p.y,p.z,rr(-.5,.5),rr(-.5,.5),1,{s:p.k==='meteor'?.9:.3});const x=p.x|0,y=p.y|0;if(!inW(x,y)){if(p.z<-3||p.t++>200)PR.splice(n,1);continue}const i=at(x,y);if(p.z<=yOf(i)){PR.splice(n,1);if(LAND[p.k])LAND[p.k](i,p)}continue}
