@@ -75,6 +75,8 @@ const b2Of=(kind,roof,tex,era)=>{
    lit from the upper left. Each people keeps its own shape and mark, and the materials follow the age it has reached:
    0 the stone age, 1 the age of iron, 2 the frontier with its false fronts and porches. */
 const HOMES={};
+const YARD=[['hay','wood','fence','veg','flowers'],['wood','veg','fence','flowers','barrels','wash','hay'],['barrels','lamp','fence','bench','wash','veg','wood'],['lamp','bench','flowers','lamp','fence']];
+const roleOf=b=>({hall:'bank',manor:'inn',school:'school',barrack:'watch'})[b.k]||(b.k==='house'?[null,'store',null,'bakery',null,'smith',null,'inn',null,'bank'][b.id%10]:null);
 (()=>{
   const INK='#241a14',DARK='#2a1c14';
   const paint=(p,x0,y0,x1,y1,inside,mat)=>{for(let y=y0|0;y<y1;y++)for(let x=x0|0;x<x1;x++)if(!inside||inside(x,y)){const c=mat(x,y);if(c)p.px(x,y,c)}};
@@ -138,6 +140,10 @@ const HOMES={};
     const wy=b-(sz===3?19:18);win(p,x+5,wy,age,(x+sz)%2===0);win(p,x+ww-15,wy,age,1);
     if(sz===3){win(p,x+6,eave+6,age,0);win(p,cx-4,eave+6,age,1);win(p,x+ww-16,eave+6,age,0)}
     if(age===2){const py=b-(sz===3?28:24);paint(p,x-5,py,x+ww+5,py+5,null,M.shingle(rc));p.r(x-5,py+5,ww+10,1,DARK);for(const i of[x-3,cx-dw/2-6,cx+dw/2+3,x+ww])p.r(i,py+5,3,b-py-5,'#8a5a30').r(i,py+5,1,b-py-5,'#b88450');barrel(p,x-2,b)}
+    if(sz===3&&age>0&&age<3&&rs!=='flat'&&age!==2){const dy=eave-14;box(p,cx-8,dy,16,12,wall);gable(p,cx,dy+1,22,11,roof);win(p,cx-4,dy+2,age,1)}
+    if(age>0){for(const[fx,fy]of[[x+5,wy+12],[x+ww-15,wy+12]]){p.r(fx-1,fy,10,3,'#7a4c28');for(let i=0;i<9;i+=2)p.r(fx+i,fy-2,2,2,['#e8584a','#f8d050','#f090c0','#f8f4f0'][(i+race.length+fx)%4])}
+      for(const d of[-1,1]){const lx=cx+d*(dw/2+4)-1;p.r(lx,b-dh+2,3,2,'#3a3a40');p.r(lx,b-dh+4,3,4,'#ffd874',EM)}
+      for(let i=0;i<22;i++){const ix=x+1+(h2(i,race.length)*6|0),iy=b-3-(h2(race.length,i)*wh*.7|0);p.r(ix,iy,2,2,i%3?'#4a8a3a':'#6cb452')}}
     (MARK[race]||MARK.human)(p,cx,top+2,ww,wc);
     return top};
   /* peoples whose home is no house of boards at all; the age adds the door frame, the chimney and the porch */
@@ -176,6 +182,47 @@ const HOMES={};
   const grown=(p,W,b,race,sz)=>{const cx=W>>1,H=p.h-18,k=sz===3?1:.7,r=GROWN[race](p,cx,b,W,H,k);
     if(r){const[y0,span]=r,cols=sz===3?3:2,gap=span/cols;for(let y=y0|0,f=0;y<b-34;y+=sz===3?22:19,f++)for(let i=0;i<cols;i++)win(p,cx-span/2+i*gap+(gap-8)/2|0,y,2,(f+i)%2)}
     door(p,cx,b,sz===3?18:13,sz===3?26:20,2);barrel(p,cx+(sz===3?14:10),b)};
+  /* signs: what a house is, shown as a picture hung over its door */
+  const ICON={bank:(p,x,y)=>{ball(p,x,y,6,6,'#f0c040');p.r(x-1,y-4,2,8,'#8a6410');p.r(x-3,y-3,6,2,'#8a6410').r(x-3,y+1,6,2,'#8a6410')},
+    inn:(p,x,y)=>{p.r(x-5,y-4,8,10,'#c8862a');p.r(x-5,y-6,8,3,'#fff8e8');p.r(x+3,y-2,3,2,'#8a5a20').r(x+5,y-2,2,6,'#8a5a20').r(x+3,y+3,3,2,'#8a5a20')},
+    store:(p,x,y)=>{ball(p,x,y+2,6,5,'#b89458');p.r(x-2,y-5,5,4,'#a07c44');p.r(x-3,y-3,7,2,'#6a4a28')},
+    bakery:(p,x,y)=>{ball(p,x,y,7,4,'#d89448');for(const i of[-3,0,3])p.l(x+i-1,y-2,x+i+1,y+1,'#f8d090')},
+    smith:(p,x,y)=>{p.r(x-6,y-4,11,4,'#8a8c94').r(x+5,y-3,2,2,'#8a8c94').r(x-3,y,6,2,'#5c5e66').r(x-5,y+2,10,3,'#6c6e76')},
+    school:(p,x,y)=>{p.r(x-7,y-4,14,9,'#f4ecd8');p.r(x-1,y-4,2,9,'#c8382e');for(const i of[-5,2])p.r(x+i,y-2,3,1,'#5a4a40').r(x+i,y+1,3,1,'#5a4a40')},
+    watch:(p,x,y)=>{p.tri(x,y-7,x-4,y+4,x+4,y+4,'#f0c040');p.tri(x-7,y-2,x+7,y-2,x,y+4,'#f0c040');ball(p,x,y,2,2,'#8a6410')}};
+  for(const k in ICON){const p=new P(22,22);p.r(3,1,16,2,'#3a3a40');ball(p,11,12,10,9,'#6a4426');ball(p,11,12,8,7,'#e8d4a0');ICON[k](p,11,12);p.o();put('sg_'+k,p)}
+  /* the town's own houses, for the peoples who build with boards: [walls, roof] */
+  const TOWN={bank:['#d8d0bc','#5a6a78'],inn:['#b86a4a','#6a3a2a'],store:['#8aa8a0','#a8503a'],bakery:['#e8c890','#c8683a'],smith:['#8c847c','#4a4448'],school:['#c8584a','#4a4a6a'],watch:['#a89878','#3a5a3a']};
+  const town=(p,W,b,role,age)=>{const[wc0,rc0]=TOWN[role],wc=C(wc0),rc=C(rc0),cx=W>>1,ww=78,x=cx-39,stone=role==='bank'||role==='smith'||age===1&&role==='watch',wall=age===3?(i,j)=>mul(wc,j%4===3||(i+(j/4|0)%2*4)%9===0?.84:.96+h2(i/9|0,j/4|0)*.1):stone?M.stone(wc):M.plank(wc),two=age>1||role==='inn',wh=two?54:38,eave=b-wh;
+    box(p,x,eave,ww,wh,wall);if(age===1){paint(p,x,b-8,x+ww,b,null,M.stone(C('#8c847a')));for(const i of[0,24,51,ww-3])p.r(x+i,eave,3,wh-8,'#5a3c24');p.r(x,eave,ww,3,'#5a3c24')}
+    let top;if(age===2){paint(p,x-2,eave-18,x+ww+2,eave,null,M.plank(mixc(wc,rc,.2)));p.r(cx-22,eave-27,44,9,mul(rc,.95));p.r(x-4,eave-19,ww+8,3,mul(rc,1.2));p.r(cx-24,eave-29,48,3,mul(rc,1.2));top=eave-28}
+    else if(age===3){p.r(x-3,eave-6,ww+6,8,mul(rc,1.1));p.r(x-3,eave-6,ww+6,2,mul(rc,1.35));top=eave-6}
+    else{gable(p,cx,eave+1,ww+12,28,M.shingle(rc));top=eave-27}
+    if(role==='bank'){p.tri(x-2,eave+2,cx,eave-20,x+ww+2,eave+2,'#e8e2d0');p.tri(x+8,eave-1,cx,eave-15,x+ww-8,eave-1,'#c8c0a8');for(const i of[4,18,52,66]){p.r(x+i,eave+4,8,wh-8,'#f0ecdc');p.r(x+i+5,eave+4,3,wh-8,'#c4bca4');p.r(x+i-1,eave+2,10,3,'#f8f4e8');p.r(x+i-1,b-5,10,5,'#c4bca4')}top=eave-20}
+    if(role==='school'){const ty=top-16;p.r(cx-9,ty,18,18,wc);p.r(cx+3,ty,6,18,mul(wc,.78));p.tri(cx-13,ty+1,cx,ty-15,cx+13,ty+1,rc);ball(p,cx,ty+8,4,5,'#f0c040');p.r(cx-1,ty-21,2,7,'#5c5c64')}
+    if(role==='watch'){p.r(x+ww-20,top-14,18,18,wc);p.r(x+ww-22,top-18,22,5,mul(rc,1.1));win(p,x+ww-15,top-11,age||1,1);p.r(x+ww-12,top-34,2,17,'#6a4222');p.tri(x+ww-10,top-34,x+ww+2,top-29,x+ww-10,top-25,'#c8382e')}
+    if(role==='smith'||role==='bakery'){chimney(p,x+ww-16,top-6,24,2);for(const[u,v,r]of[[0,12,4],[4,19,3]])p.e(x+ww-12+u,top-6-v,r,r,'#d8d4d0',255,.2)}
+    door(p,cx,b,16,24,2,role==='bank'?'#6a5a30':'#7a4c28');
+    if(role!=='bank'){for(const i of[6,ww-16])win(p,x+i,b-19,age===1?1:2,1)}if(two&&role!=='bank')for(const i of[8,35,ww-18])win(p,x+i,eave+7,age===1?1:2,i===35);
+    if(age>=2&&role!=='bank'){const ay=b-31,ac=role==='inn'?'#3a6a4a':role==='store'?'#c8382e':role==='bakery'?'#d87a3a':null;if(ac){paint(p,x-4,ay,x+ww+4,ay+7,null,(i)=>C(((i-x)/6|0)%2?'#f4ecd8':ac));for(let i=x-4;i<x+ww+4;i+=6)p.r(i+1,ay+7,4,2,(((i-x)/6|0)%2)?'#f4ecd8':ac)}}
+    if(role==='inn'){barrel(p,x+1,b);barrel(p,x+11,b);if(age===2){const py=b-31;for(const i of[-2,ww-1])p.r(x+i,py+7,3,24,'#8a5a30')}}
+    if(role==='store'){p.r(x+2,b-9,12,9,'#a87c44').r(x+2,b-9,12,2,'#d8a860').r(x+6,b-9,2,9,'#6a4a28');ball(p,x+ww-7,b-5,6,6,'#b89458')}
+    if(role==='bakery')for(let i=0;i<3;i++)ball(p,x+8+i*8,b-3,4,3,'#d89448');
+    if(role==='smith'){p.r(x+ww-22,b-9,16,4,'#6c6e76').r(x+ww-18,b-5,8,5,'#4a4c54');p.r(x+6,b-6,12,6,'#5c524c');p.r(x+8,b-8,8,3,'#ff8a30',EM)}
+    if(role==='watch'){p.r(x+4,b-14,3,14,'#6a4222').r(x+10,b-16,3,16,'#6a4222').r(x+2,b-11,14,2,'#6a4222')}
+    const sy=age===2?eave-13:b-36;if(role!=='bank'){p.r(cx-9,sy-9,18,18,'#6a4426');p.r(cx-8,sy-8,16,16,'#e8d4a0');ICON[role](p,cx,sy)}else{ball(p,cx,eave-6,8,8,'#e8d4a0');ICON.bank(p,cx,eave-6)}};
+  for(const role in TOWN)for(let age=1;age<4;age++){const p=new P(96,124);town(p,96,123,role,age);p.o();const k=`t_${role}_${age}`;put(k,p);HOMES[k]={w:3,h:124/32,k}}
+  /* what stands about a yard */
+  const DECO={fence:p=>{for(let x=1;x<30;x+=6)p.r(x,14,3,14,'#b88450').r(x,13,3,2,'#d8a870');p.r(0,18,32,2,'#8a5a30').r(0,23,32,2,'#8a5a30')},
+    flowers:p=>{ball(p,16,24,15,5,'#4a8a3a');for(let i=0;i<22;i++){const x=3+(h2(i,2)*26|0),y=17+(h2(2,i)*9|0);p.r(x,y,3,3,['#e8584a','#f8d050','#f090c0','#f8f4f0','#a078e0'][i%5]);p.px(x+1,y+1,'#fff0a0')}},
+    wood:p=>{for(const[x,y]of[[8,24],[16,24],[24,24],[12,17],[20,17],[16,10]]){ball(p,x,y,4.4,4.4,'#8a5a30');ball(p,x,y,2.6,2.6,'#d8a868')}},
+    barrels:p=>{barrel(p,4,28);barrel(p,15,28);barrel(p,10,18)},
+    lamp:p=>{p.r(15,6,3,22,'#3a3a40');p.r(11,3,11,9,'#3a3a40');p.r(13,5,7,6,'#ffd874',EM);p.r(12,27,9,2,'#3a3a40')},
+    hay:p=>{ball(p,16,20,13,9,'#d8b048');for(let i=0;i<30;i++)p.r(5+(h2(i,5)*22|0),13+(h2(5,i)*13|0),3,1,i%2?'#f0d070':'#a8842c');p.r(3,21,26,2,'#8a5a30')},
+    wash:p=>{p.r(1,8,3,20,'#8a5a30').r(28,8,3,20,'#8a5a30');p.l(2,10,29,10,'#d8d0c0');p.r(6,11,7,10,'#f4f0e8').r(15,11,6,8,'#e8685a').r(22,11,5,11,'#5a88c8')},
+    veg:p=>{p.r(1,17,30,11,'#7a5230');for(let y=19;y<28;y+=4)for(let x=3;x<29;x+=5){ball(p,x+1,y,2.4,2,'#5aa844');p.px(x+1,y,(x+y)%3?'#e87a30':'#c8382e')}},
+    bench:p=>{p.r(3,19,26,3,'#b88450').r(3,14,26,3,'#a47444').r(5,22,3,6,'#6a4222').r(24,22,3,6,'#6a4222').r(5,16,2,4,'#6a4222').r(25,16,2,4,'#6a4222')}};
+  for(const k in DECO){const p=new P(32,30);DECO[k](p);p.o();put('dc_'+k,p)}
   const RACES=Object.keys(LOOK).concat(Object.keys(OWN));
   for(const race of RACES)for(const[sz,w,h]of[[2,64,100],[3,96,144]]){const p=new P(w,h);(GROWN[race]?grown:block)(p,w,h-1,race,sz);p.o();const k=`h_${race}_3_${sz}`;put(k,p);HOMES[k]={w:w/32,h:h/32,k}}
   for(const race of RACES)for(let age=0;age<3;age++)for(const[sz,w,h]of[[2,64,66],[3,96,94]]){const p=new P(w,h);if(OWN[race])OWN[race](p,w,h-1,age,sz);else house(p,w,h-1,race,age,sz);p.o();
