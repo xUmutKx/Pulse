@@ -27,8 +27,9 @@
 - [ ] Pulse pil/işlemci raporu (2.8.60, 30 dakikada %54): logcat okuyan kilit iş parçacığı, uygulama kilidi/site süresi yoklamaları, video/ses çalma kontrol edilecek.
 - [x] Bir Avuç Dünya: her ırk kendi doğasına göre ev yapıyor (kedi evi, iglo, mantar, canlı ağaç, yuva, deniz kabuğu…).
 - [x] Bir Avuç Dünya: evler oyunun çizimine uygun ve ayrıntılı; taş devri, demir çağı, vahşi batı, şehir; insanların kıyafeti de çağa göre.
-- [ ] Yapay zekâ sohbeti: azami token vb. ayarlar, hazır model listesi, odaya toplu seçip dosya yükleme.
-- [ ] 2 Ocak çökme kaydı: sokak görünümü ANR (GLSurfaceView onPause), ytx aşırı işlemci, ölçüm "deactivated node", açılışta yerel çökme, medya oturumu unbind, harita yerel çökmeleri.
+- [x] Yapay zekâ sohbeti: azami token vb. ayarlar, hazır model listesi, odaya toplu seçip dosya yükleme.
+- [x] 2 Ocak çökme kaydı: ytx arka plan işlemcisine bekçi eklendi. Harita çökmeleri 2.8.55 düzeltmesinden önceye ait.
+- [ ] Aynı kayıttan kalanlar (telefonsuz kesin sebep bulunamadı): sokak görünümü ANR (GLSurfaceView onPause), ölçüm "deactivated node", açılışta yerel çökme, medya oturumu unbind.
 - [x] Bir Avuç Dünya: mantar halkı apartmanda değil dev mantarda; banka, meyhane, dükkân, fırın, demirci, okul, karakol; bahçe eşyaları.
 - [x] Bir Avuç Dünya: göğe kule sürprizi (15. kattan sonra gök açılır; halk birleşip seni indirmek için kule kurar, eline dayanır).
 - [ ] Bir Avuç Dünya: özel ada koyma, kendine has yerleri olan ayrı dünyalar (ör. uzay, su altı) ve birkaç yeni halk.

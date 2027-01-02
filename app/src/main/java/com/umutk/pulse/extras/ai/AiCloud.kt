@@ -219,6 +219,10 @@ object AiCloud {
             withContext(Dispatchers.IO) {
                 val body = JSONObject().put("model", m.id).put("messages", messages).put("stream", true)
                 if (tools != null && tools.length() > 0) body.put("tools", tools)
+                // only what the owner set: some services refuse a value they do not know, so "Auto" sends nothing
+                AiTune.answer(c).takeIf { it > 0 }?.let { body.put("max_tokens", it) }
+                AiTune.temperature(c).takeIf { it >= 0f }?.let { body.put("temperature", it.toDouble()) }
+                AiTune.topP(c).takeIf { it >= 0f }?.let { body.put("top_p", it.toDouble()) }
                 h.requestMethod = "POST"; h.doOutput = true
                 h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("Accept", "text/event-stream")
                 val code = try { net { h.outputStream.use { it.write(body.toString().toByteArray()) }; h.responseCode } } catch (e: CloudError) { ensureActive(); throw e }
