@@ -484,6 +484,11 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyToolkitLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyBlackOutLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextBookmarks" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextYtx" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMaps" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextNotes" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ShareTextMessages" tools:node="remove" />
         <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
