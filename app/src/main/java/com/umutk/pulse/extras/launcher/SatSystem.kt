@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,6 +158,10 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
     val sats = remember(crew, ids, w, h) { Array(all) { Sat(w * .5f, h * .2f, crew.getOrElse(it) { _ -> SkyFleet.DUTIES + it - n }, (2 * PI * it / all.coerceAtLeast(1)).toFloat(), ids.getOrElse(it - n) { -1 }) } }
     // the station: where it is and how near
     val shipAt = remember { floatArrayOf(w * .5f, h * .2f, 1f) }
+    // where the person put it (parts of the screen) and how big, dragged and pinched unless it is locked
+    val held = remember { floatArrayOf(LauncherPrefs.lxStr("sky.shipdx", "").toFloatOrNull() ?: 0f, LauncherPrefs.lxStr("sky.shipdy", "").toFloatOrNull() ?: 0f, LauncherPrefs.lxStr("sky.shipk", "").toFloatOrNull() ?: 1f) }
+    var moved by remember { mutableIntStateOf(0) }
+    LaunchedEffect(moved) { if (moved > 0) { kotlinx.coroutines.delay(600); LauncherPrefs.setLx(ctx, "sky.shipdx", held[0].toString()); LauncherPrefs.setLx(ctx, "sky.shipdy", held[1].toString()); LauncherPrefs.setLx(ctx, "sky.shipk", held[2].toString()) } }
     var clock by remember { mutableStateOf(0f) }
     val stage = remember(lite) { GlBodies.app = ctx.applicationContext; BodyStage(!lite, if (lite) .6f else 1f) }
     var liftT by remember { mutableStateOf(-1f) }
@@ -190,6 +195,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
             // the station goes round over the desktop, nearer in front and farther behind
             if (ship && GlBodies.real()) { val ph = t * .03f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .2f + SkyTilt.x * w * .04f; shipAt[1] = h * .27f + sin(ph * 1.7f) * h * .03f + sin(t * .25f) * h * .006f + SkyTilt.y * h * .02f; shipAt[2] = .92f + .1f * (sin(ph) + 1) / 2 }
             else if (ship) { val ph = t * .085f * speed * dir; shipAt[0] = w * .5f + cos(ph) * w * .31f; shipAt[1] = h * .2f + sin(ph) * h * .075f; shipAt[2] = .86f + .26f * (sin(ph) + 1) / 2 }
+            if (ship) { shipAt[0] += held[0] * w; shipAt[1] += held[1] * h; shipAt[2] *= held[2] }
             // a launch: the rocket, then the new satellite joins the others
             SkyFleet.going?.let { g ->
                 if (liftT < 0f) { liftT = 0f; SatSys.sound(0) } else liftT += dt
@@ -269,6 +275,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 val at = Offset(shipAt[0], shipAt[1])
                 for (s in sats) with(SkyFleet) { link(at, Offset(s.x, s.y), tintOf(s).copy(alpha = dim), clock + s.role * .37f, ultra) }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .16f * dim), Color.Transparent), at, 110 * u), 110 * u, at)
+                LauncherPrefs.lxStr("sky.name", "").takeIf { it.isNotBlank() }?.let { label(it, at + Offset(0f, 72 * u * shipAt[2]), u, accent) }
             }
             if (liftT >= 0f) SkyFleet.going?.let { g -> with(SkyFleet) { launch(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f), u * 1.2f, SkyFleet.COLOURS[g.colour % SkyFleet.COLOURS.size], heavy) }
                 if (liftT > 4.2f) { val p = SkyFleet.place(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f)); val k = (liftT - 4.2f) / (SkyFleet.LAUNCH - 4.2f); translate(p.x, p.y - 30 * u) { scale(u * k, u, Offset.Zero) { with(DeskSky) { satellite(accent, 0f, k, true, 0f, kali) } } } } }
@@ -296,6 +303,12 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
         })
         if (ship) Box(Modifier.offset { frame; IntOffset((shipAt[0] - 110 * u).toInt(), (shipAt[1] - 60 * u).toInt()) }.size(with(dens) { (220 * u).toDp() }, with(dens) { (120 * u).toDp() }).pointerInput(Unit) {
+            androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoom, _ ->
+                if (!LauncherPrefs.lxOn("sky.shiplock", false)) {
+                    held[0] = (held[0] + pan.x / w).coerceIn(-.5f, .5f); held[1] = (held[1] + pan.y / h).coerceIn(-.15f, .7f); held[2] = (held[2] * zoom).coerceIn(.4f, 3f); moved++
+                }
+            }
+        }.pointerInput(Unit) {
             detectTapGestures(onTap = { SatSys.sound(1); SkyFleet.panel = -2 }, onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
         })
         SkyPanel(look, accent)

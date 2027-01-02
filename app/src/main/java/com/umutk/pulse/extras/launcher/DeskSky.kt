@@ -275,6 +275,13 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
         (0 until SkyFleet.DUTIES).forEach { r -> Toggle(SkyFleet.dutyName(r), "sky.s$r", SatSys.flies(r), r) }
         Toggle(tr("Space station (ISS)", "Uzay istasyonu (ISS)"), "sky.shuttle", true, -2)
         if (SkyFleet.station()) Choice(tr("Station look", "İstasyon görünümü"), "sky.ship", "photo", listOf("photo" to tr("Real photo", "Gerçek fotoğraf"), "model" to tr("3D model", "3D model")))
+        if (SkyFleet.station()) {
+            Toggle(tr("Lock the station's place", "İstasyonun yerini kilitle"), "sky.shiplock")
+            androidx.compose.foundation.text.BasicTextField(LauncherPrefs.lxStr("sky.name", ""), { LauncherPrefs.setLx(ctx, "sky.name", it.take(24)) }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(d.accent),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, d.accent.copy(alpha = .6f), RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+                decorationBox = { f -> Box { if (LauncherPrefs.lxStr("sky.name", "").isEmpty()) Text(tr("Station name", "İstasyon adı"), color = ink.copy(alpha = .45f), fontSize = 14.sp); f() } })
+        }
         Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
         Choice(tr("Colour", "Renk"), "sky.color", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "blue" to tr("Blue", "Mavi"), "green" to tr("Green", "Yeşil"), "orange" to tr("Orange", "Turuncu"), "purple" to tr("Purple", "Mor"), "red" to tr("Red", "Kırmızı"), "white" to tr("White", "Beyaz")))
         Toggle(tr("Neon window frames", "Neon pencere çerçevesi"), "sky.neon", true)
