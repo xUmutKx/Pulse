@@ -70,7 +70,10 @@ function walk(to,yaw,pitch,then){go={l:way(eye,to),yaw,pitch,then,t:0};sit=0}
 const sees=(x,y,z)=>Math.atan2(eye.x-x,eye.z-z);
 /** Where one stands to take the thing [b], [far] from it: before a shelf along the long walls, or before the wall over the desk. */
 const standAt=(b,far)=>b.side?{x:b.x-far-.1,z:clamp(b.z,-1,1)}:{x:clamp(b.x,-4.4,4.4),z:b.dir?b.z-far:ZS+far};
-function goBox(b){if(busy)return;if(mine===b)return;put();const far=innerWidth<innerHeight?1.55:1.4;walk(standAt(b,far),null,null,()=>{mine=b;b.hot=1;Kit.tone(320,.12,'triangle',.07,520);Kit.hiss(.18,1500,.08,700);if(!Live.slip(b))card(b)});go.look=[b.x,b.y,b.z];Kit.tone(700,.05,'sine',.05)}
+/** The cases on the wall, one after the other: an arrow on each side of the card takes the next one off the shelf. */
+function turns(b){const e=$('info'),l=Rack.cases,at=l.indexOf(b);if(!e||at<0)return;const r=document.createElement('div');r.className='turns';r.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-top:8px;opacity:1';
+  r.innerHTML=[-1,0,1].map(d=>d?'<button aria-label="'+(d<0?t('Previous','Önceki'):t('Next','Sonraki'))+'" style="width:54px;height:38px;font-size:24px;line-height:1">'+(d<0?'‹':'›')+'</button>':'<span>'+(at+1)+' / '+l.length+'</span>').join('');e.append(r);r.querySelectorAll('button').forEach((q,i)=>q.onclick=()=>{Kit.wake();goBox(l[(at+(i?1:-1)+l.length)%l.length])})}
+function goBox(b){if(busy)return;if(mine===b)return;put();const far=innerWidth<innerHeight?1.55:1.4;walk(standAt(b,far),null,null,()=>{mine=b;b.hot=1;Kit.tone(320,.12,'triangle',.07,520);Kit.hiss(.18,1500,.08,700);if(!Live.slip(b)){card(b);if(b.it)turns(b)}});go.look=[b.x,b.y,b.z];Kit.tone(700,.05,'sine',.05)}
 function put(){if(tv.on){tv.on=0;tv.k=0;Kit.tone(420,.08,'square',.03,220)}if(mine){mine=null;Kit.hiss(.16,900,.08,400)}card()}
 /** The cover of one of our games: the room's own address for it in the app, its folder on the site. */
 const coverOf=id=>/\.hgame\.pulse\.local$/.test(location.hostname)?'/_lib/cover?p='+encodeURIComponent('html:arc'+id):'../'+id+'/cover.jpg';
@@ -188,7 +191,7 @@ function frame(dt,on){if(!q){if(!on)return;q=1}if(on){/* a walk begins and ends 
     const o=b.o||0;
     if(o){st.push().move(x,y,z);if(b.gi<TABLES)G3.draw(Inside.of(b.g[0]));else pop(b,o);st.pop()}st.push().move(x+o*[-.62,.62,-.5][b.va|0],y+Math.sin(Math.min(1,o)*PI)*[.26,.2,.42][b.va|0],z+o*[.06,.1,-.3][b.va|0]).ry(ry+o*[.35,-.5,.9][b.va|0]).rx(rx).rz(rz+Math.sin(o*PI)*.5);if(b.kind==='box'){G3.draw(M.box,b.c);const f=Shelf.fit(b.g[0]);if(f)G3.draw(f)}else if(b.it){if(c)st.size(1+.38*c*(1-(b.d||0)));Rack.one(b,c>.5?1.9:b.lift>.02?1.75:1.5)}else G3.draw(Shelf.thing(b.kind));
     // the lit edge lies on the thing itself, in its own frame: round the cover of what stands, round the back of what lies
-    if(b.lift>.012&&!mine&&!c){const f=b.t==='f';st.push();if(f)st.move(0,b.it?.029:.047,0).rx(-PI/2).size(b.w+.012,b.h+.012,1);else st.move(0,0,(b.kind==='box'?BH/2:.182)+.004).size(BW+.012,BT+.012,1);G3.draw(M.rim,0xffcf6a,.5);st.pop()}
+    if(b.lift>.012&&!mine&&!c&&!b.spine){const f=b.t==='f';st.push();if(f)st.move(0,b.it?.029:.047,0).rx(-PI/2).size(b.w+.012,b.h+.012,1);else st.move(0,0,(b.kind==='box'?BH/2:.182)+.004).size(BW+.012,BT+.012,1);G3.draw(M.rim,0xffcf6a,.5);st.pop()}
     const m=st.m,lit=c>.5?1.62:b.lift>.02?1.6:1.3;
     if(b.kind==='box')T.q.push(...m.slice(0,12),CELL(b.gi)%8/8,(CELL(b.gi)>>3)/SHEET,1/8,1/SHEET,BW-.012,BH-.012,lit,BT/2+.0012);if(b.kind==='box'){st.push().move(0,0,BH/2).rx(PI/2);const n=st.m,k=b.gi<TABLES?24+(b.gi/5|0):86+((b.gi-TABLES)/5|0);T.q.push(...n.slice(0,12),k%8/8,((k>>3)+(b.gi<TABLES?b.gi:b.gi-TABLES)%5/5)/SHEET,1/8,1/5/SHEET,BW-.02,BT-.01,lit,.0012);st.pop()}st.pop()}
   conDraw(st,tm,dt);flags(st,tm,dt);Rack.draw(st,dt);Live.draw(st,tm,F);
