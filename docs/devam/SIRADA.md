@@ -16,7 +16,8 @@
 - [ ] Patika (bisiklet oyunu): sepet/ödül nesneleri daha kolay alınsın (tam ortasından geçmek gerekmesin); çok daha güzel manzaralar, dağ başından başlayan manzara izleme anları; daha iyi bisikletler alınabilsin; daha gelişmiş güneş ve ışık.
 - [x] Bir Avuç Dünya (krallık oyunu): buhar, elektrik, roket, uzay istasyonu, Ay ve Mars; krizler; bir ülkenin yönetimini alma; yeni canlılar, boy farkı, daha büyük harita (tarayıcıda denendi, telefonda denenecek).
 - [x] Bir Avuç Dünya: daha büyük fırçalar, gerçek dünya haritası, dikey ekranda küçük arayüz ve iki sıra sekme.
-- [ ] Ya Tutarsa (hamur oyunu): parmakla döndürerek kamerayı çevirme.
+- [x] Ya Tutarsa (hamur oyunu): ikinci parmakla döndürerek kamerayı çevirme (telefonda denenecek).
+- [ ] Bir Avuç Dünya 2. tur: varsayılan güzel 2B piksel görünüm (3B ayarlardan), kahverengi ahşap arayüz ve tema seçimi, iki kıskaçla yönetilen dev yengeç, meteor/bomba/TNT/havai fişek, köpek ve kediler, keşfedince açılan kilitler (logoya 7 dokunuş hepsini açar), daha çok özellik ve davranış.
 
 ## Eskiden kalanlar
 
