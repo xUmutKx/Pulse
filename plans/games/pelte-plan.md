@@ -24,3 +24,8 @@ Seen only as drawn pictures and in the page test, never on a real phone: frame r
 - The pasture run (House > Run): seven gates round the valley on foot against the clock (GATES), timer and gate in the goal bar, 40 coins, 80 for a new best. Bot in node: all seven gates in 39 s from the Fold.
 - Seen in the real renderer (_test/shot.js with a scene set in code): frog eyes, firefly lantern and cat ears on penned jellies.
 Not done from Roket's list: "haritayı pixle" (not sure what is meant), and the things lying on top of each other (not found yet).
+
+## 2027-01-02
+- 8 hayvan kostümü, dans, yedi kapılı koşu.
+- Elmalar ağacın tacının altına asıldı, havada duran kalmadı.
+- Ayarlar'da "Pikselli görüntü": düşük çözünürlük ve keskin pikseller.
