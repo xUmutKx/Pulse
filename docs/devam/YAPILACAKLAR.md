@@ -106,3 +106,9 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Nar: ikinci bölüm İp Yürüyüşü, halkada sallanma (boss yok; telefonda denenmedi).
 - Sahipsiz Pijama: Damlar uzadı (çamaşır asansörü, ikinci tel, yeni son çatı; telefonda denenmedi).
 - Yüzyıl Arayla: üçüncü yer Metro (5 oda) oyunda; iki kişiyle ve telefonda denenmedi.
+
+## Issue ve paylaş menüsü turu (derlenmedi; telefonda denenmedi)
+- #349 island ANR; #352-354 masaüstü konsol; #347 imleç boyutu ve terminal renkleri; #350 yüzen görev çubuğu; #346/#351 istasyonu sürükle/kilitle/adlandır; #345 canlı gökyüzü; #359 sesli yardımcı (özgün, JARVIS değil; uygulamalar arası çalışmaz, sistem paneli yok); #342 istasyon ışıkları.
+- Ekran görüntüsü düzenleyici: köşeli kırpma, T aracında metni kopyalama.
+- Paylaş menüsü: link hedefleri Ayarlar > Genel altında açılıp kapanır.
+- #345 eksik: odak modu ve Ay/Mars temaları. #341 yalnız soru. Issue lar kapatılmadı (onay bekliyor).
