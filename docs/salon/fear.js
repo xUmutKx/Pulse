@@ -12,6 +12,8 @@ const Fear=(()=>{const IDS=['sisalti','acikisik']/* the true horror games only; 
   const fl=tm=>{const a=Math.sin(tm*2.3)*Math.sin(tm*.71);return(.82+Math.sin(tm*13)*.06+Math.sin(tm*21.7)*.05)*(a>.86?.25+.3*(Math.sin(tm*60)>0):1)};
   const LAMP=()=>[-HW+.45+OX,1.35,DZ+OZ,2.6,0xff5a24,2.1*fl(G3.now||0)];
   function flame(st,k){for(let i=0;i<3;i++){const e=1-i*.28;st.push().move(0,-.352,0).size(.05*e,.1*e*k,.05*e);G3.draw(M.flame,[0xf0480c,0xff8a1c,0xffd860][i],i*.3);st.pop()}}
+  /** The old lantern with its fire, stood on something: its ring at [y]. */
+  function stand(st,x,y,z,tm){door();st.push().move(x,y,z);G3.draw(mesh.lamp);flame(st,.7+fl(tm)*.5);st.pop()}
   function room(st,tm){door();G3.put(mesh.door,OX,0,OZ);st.push().move(-HW+.205+OX,1.66,DZ+OZ).rx(Math.sin(tm*1.1)*.05);G3.draw(mesh.lamp);flame(st,.7+fl(tm)*.5);st.pop();st.push().move(-HW+.075+OX,2.3,DZ+OZ).ry(PI/2).rx(PI/2);Lib.letter(st.m,t('Horror','Korku'),0xff3418,.9,.17,1.2+fl(tm)*1.3);st.pop()}
   /** The lantern or its door under the finger, in the room. */
   function tap(d){if(!Down.on||d[0]>=0)return false;const k=(-HW+.15+OX-eye.x)/d[0],z=eye.z+d[2]*k,y=eyeY()+d[1]*k;if(k<0||Math.abs(z-DZ-OZ)>.46||y<0||y>2.4)return false;Down.to(-HW+1.15+OX,DZ+OZ,{x:-HW+.1+OX,y:1.3,z:DZ+OZ},()=>enter());Kit.tone(160,.3,'sine',.07,90);return true}
@@ -72,4 +74,4 @@ const Fear=(()=>{const IDS=['sisalti','acikisik']/* the true horror games only; 
     st.push().move(hx,hy+.16,hz).ry(eye.yaw+.3).rz(sw*2).rx(Math.cos(bob*.5)*.06).size(.68);G3.draw(mesh.lamp,0xffffff,.05*f);if(f>.08)flame(st,f);st.pop();
     if(Math.random()<dt*9)Bits.add(eye.x+aim[0]*1.6+any(-.7,.7),eye.y+any(-.6,.6),eye.z+aim[2]*1.6+any(-.7,.7),{c:0x6a4a2a,g:-.02,v:.05,s:.005,l:3,f:0});Bits.draw();G3.end({bloom:.7,dark:.9,light:1.05,tint:0})}
   document.head.insertAdjacentHTML('beforeend','<style>body.fear #olr,body.fear #gm{display:none}body.fear #info{background:#0c0706f2;border:1.5px solid #7a2a1899;box-shadow:0 0 30px #a0301844}body.fear #info .go{flex:1;background:#c8401c;color:#fff}body.fear #libb button{white-space:nowrap;background:#0c0706d9;border-color:#7a2a18}</style>');
-  return{get on(){return on},enter,leave,touch,step,frame,room,tap,LAMP,get items(){return items},show}})();
+  return{stand,get on(){return on},enter,leave,touch,step,frame,room,tap,LAMP,get items(){return items},show}})();

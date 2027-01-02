@@ -32,14 +32,20 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
   /** The other side of the room, by the door: a long low cupboard with what one keeps on it, where the case of new games stood. */
   const FRAMES=[[-.9,1.6,.7,.49],[0,1.76,.84,.588],[.9,1.6,.7,.49]],HORROR=['sisalti','acikisik','sahte'].map(id=>({id,c:0x2a2430,slot:-1,show:0,far:0,wait:0}));
   /** The lantern on the cupboard under the finger: down the passage of the horror games. */
-  function tap(d){const a=-3.72+1.1-eye.x,b=.97-eyeY(),c=Hall.HD-.27-eye.z,u=a*d[0]+b*d[1]+c*d[2];if(u<=0||u>4.5||Math.hypot(a-d[0]*u,b-d[1]*u,c-d[2]*u)>.2)return false;put();Fear.enter();return true}
+  function tap(d){const a=-3.72+1.1-eye.x,b=.97-eyeY(),c=Hall.HD-.27-eye.z,u=a*d[0]+b*d[1]+c*d[2];if(u<=0||u>4.5||Math.hypot(a-d[0]*u,b-d[1]*u,c-d[2]*u)>.2)return false;put();if(!gate)walk({x:GX()+2.3,z:GZ},Math.PI/2,.02,()=>{gate=.001;Kit.hiss(1.5,180,.18,60,'lowpass');Kit.tone(55,1.6,'sawtooth',.04,40)});return true}
+  /** The door that comes out of the wall beside the cupboard: its frame, then the leaf swings into the room and one is through. */
+  const GX=()=>-Hall.HW+.22,GZ=2.9/* the side wall, in the corner to the right of the cupboard */;let gate=0,hole=null,leaf=null;
+  function opening(st,dt){if(!gate)return;const was=gate;gate+=dt;if(!hole){let m=new Mesh();const b=(c,x,y,z,w,h,d,k)=>B(m,c,x,y,z,w,h,d,k);b(0x050302,0,1.04,0,.9,2.08,.012,GLOW);b(0xb02010,0,.02,-.012,.86,.02,.006,GLOW);for(const q of[-1,1])b(0x55504a,q*.52,1.08,-.02,.14,2.16,.08,STONE);b(0x55504a,0,2.23,-.02,1.18,.14,.08,STONE);hole=m.done();
+      m=new Mesh();for(let i=0;i<5;i++)b([0x2a1d15,0x32231a,0x241912,0x2e2017,0x281b13][i],.09+i*.18,1.04,0,.174,2.06,.04,WOOD);for(const y of[.4,1.6])b(0x3a3a3c,.4,y,-.025,.74,.07,.012,METAL);b(0x8a7a50,.76,1.02,-.04,.05,.05,.05,METAL);leaf=m.done()}
+    const q=clamp((gate-.35)/1.1,0,1),a=q*q*(3-2*q);st.push().move(GX(),0,GZ).ry(-Math.PI/2).size(1,clamp(gate/.35,.02,1),1);G3.draw(hole);st.pop();if(gate>.3){st.push().move(GX(),0,GZ).ry(-Math.PI/2).move(.45,0,-.06).ry(-a*1.9).move(-.9,0,0);G3.draw(leaf);st.pop()}
+    if(was<1.75&&gate>=1.75)Fear.enter();if(gate>3.2)gate=0}
   let side=null;function dresser(){const m=new Mesh(),b=(c,x,y,z,w,h,d,k=OAK)=>B(m,c,x,y,z,w,h,d,k),c=0x5e371d,X0=-3.72,Z=Hall.HD-.25;b(c,X0,.42,Z,2.6,.72,.42);b(0x74452a,X0,.8,Z,2.72,.05,.48,WOOD);for(let i=0;i<4;i++){b(0x74452a,X0+(i-1.5)*.64,.42,Z-.216,.58,.58,.016);B(m,0xd8a850,X0+(i-1.5)*.64,.46,Z-.235,.1,.014,.014,METAL)}for(const s of[-1,1])for(const q of[-1,1])b(0x3a2415,X0+s*1.2,.03,Z+q*.16,.07,.07,.07,WOOD);
-    ['globe','radio','clock','cam','cube','lamp'].forEach((k,i)=>{m.push().move(X0-1.1+i*.44,.825,Z-.02);gadget(m,k,0,0,0);m.pop()});
+    ['globe','radio','clock','cam','cube'].forEach((k,i)=>{m.push().move(X0-1.1+i*.44,.825,Z-.02);gadget(m,k,0,0,0);m.pop()});
     // three framed covers of the horror games over it; the lantern at its end opens their passage
     for(const[x,y,w,h]of FRAMES)b(0x3a2415,X0+x,y,Hall.HD-.04,w+.09,h+.09,.04,WOOD);side=m.done()}
   const look=()=>G3.f&&G3.f[0]>.1&&!outside()&&eye.x>-2;
   /** The wall's words, and now and then a few covers more. */
-  function draw(st,dt){if(!side)dresser();G3.put(side,0,0,0);
+  function draw(st,dt){if(!side)dresser();G3.put(side,0,0,0);opening(st,dt);Fear.stand(st,-3.72+1.1,.825+.43,Hall.HD-.27,G3.now||0);
     if(eye.x<0&&eye.z>0&&!outside()){for(const p of HORROR)if(!p.pic)p.pic=coverOf(p.id);Lib.claim('b',HORROR);HORROR.forEach((p,i)=>{if(p.slot<0)return;const[x,y,w,h]=FRAMES[i];st.push().move(-3.72+x,y,Hall.HD-.066).ry(PI).rx(PI/2);Lib.face('b',st.m,p.slot,w,h,.65,0);st.pop()})}
     if(!mesh)return;G3.put(mesh,0,0,0);if(!look())return;if((wait-=dt)<0){wait=.12;Lib.claim('m',list)}}
   /** One case where the room has it now ([m] its pose); near the eye a finer picture. */
