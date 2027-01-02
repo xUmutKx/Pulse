@@ -125,4 +125,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - 3 4 5 Player Games (kose): 152 oyun, tek tus, 2D tam ekran arena, buyuk tuslar, 10 kisilik online, yeni logo ve kapak (derlenmedi)
 - 3 4 5 Player Games: tavuk, beyaz unicorn, karaktere isim/goz rengi/RGB aksesuar, dukkan (altinla desen ve arac boyasi), 10 karakterli kapak (derlenmedi)
 - Son Ada (sonada): yeni oyun, paraşüt+çanta, bayrak, takım; yaya/tank; 2D/3D; listelere eklendi (derlenmedi)
-- 2.8.61 sürümü: Kotlin kontrolü geçti, main birleştirme ve release derlemesi başlatıldı
+- 2.8.61: Kotlin kontrolü geçti; oyunlar main birleştirmesiyle Game Hub güncellemesi olarak çıkıyor, release derlemesi başlatılmadı
