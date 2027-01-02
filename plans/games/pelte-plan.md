@@ -30,3 +30,4 @@ Not done from Roket's list: "haritayı pixle" (not sure what is meant), and the 
 - Elmalar ağacın tacının altına asıldı, havada duran kalmadı.
 - Ayarlar'da "Pikselli görüntü": düşük çözünürlük ve keskin pikseller.
 - Harita büyüdü: dağ halkası 40 m dışarı kaydı, arada yeni çayır (koru, elma ağaçları, kaya, çiçek, böğürtlen).
+- Dış çayırda dört yeni bölge: Kum Tepeleri (kaktüs), Pembe Koru (pembe ağaçlar), Kırağı Tepesi (kar, buz), Taşlık (büyük kayalar). Her birinde iki tür yabani pelte.
