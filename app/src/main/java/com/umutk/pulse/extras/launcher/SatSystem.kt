@@ -271,6 +271,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 drawLine(accent.copy(alpha = .7f * dim), Offset(dockAt.x - 14 * u, dockAt.y + 20 * u), Offset(dockAt.x + 14 * u, dockAt.y + 20 * u), 3f)
             }
             fun tintOf(s: Sat): Color = if (s.extra >= 0) own.firstOrNull { it.id == s.extra }?.let { SkyFleet.COLOURS[it.colour % SkyFleet.COLOURS.size] } ?: accent else SatSys.colour() ?: SkyFleet.COLOURS[s.role % SkyFleet.COLOURS.size]
+            if (SkyLife.on() && !saving) with(SkyLife) { draw(clock, u, if (ship) Offset(shipAt[0], shipAt[1]) else Offset(w * .5f, h * .27f), dim) }
             if (ship) {
                 val at = Offset(shipAt[0], shipAt[1])
                 for (s in sats) with(SkyFleet) { link(at, Offset(s.x, s.y), tintOf(s).copy(alpha = dim), clock + s.role * .37f, ultra) }
