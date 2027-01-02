@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,7 +66,7 @@ internal object RoutePoints {
 
 /**
  * Where from, over which stops, where to, on top of the map: a press on a row changes it, the handle (or holding the row) moves it to another place in the order,
- * the arrows turn the whole way round and + adds a stop before the end.
+ * the arrows turn the whole way round and the + between the last two rows adds a stop there.
  */
 @Composable
 internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color, glass: Color, shape: Shape, pick: (Int) -> Unit, add: () -> Unit, tight: Boolean = false, order: (List<Place?>) -> Unit) {
@@ -74,12 +75,10 @@ internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color
     var held by remember { mutableIntStateOf(-1) }; var moved by remember { mutableFloatStateOf(0f) }
     fun to(): Int = if (held < 0) -1 else (held + Math.round(moved / px)).coerceIn(0, now.size - 1)
     fun drop() { val a = held; val b = to(); held = -1; moved = 0f; if (a >= 0 && b >= 0 && a != b) put(now.toMutableList().also { it.add(b, it.removeAt(a)) }) }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Box(Modifier.size(42.dp, if (tight) rowH else 42.dp).clip(CircleShape).clickable { put(now.reversed()) }, contentAlignment = Alignment.Center) { MapGlyph("swap", ink, 22.dp) }
-                // a screen on its side has no height to spare: + stands in the card itself
-                if (tight) Box(Modifier.size(42.dp, rowH).clip(CircleShape).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 20.dp) }
             }
             Column(Modifier.weight(1f).heightIn(max = rowH * (if (tight) 3 else 5)).verticalScroll(rememberScrollState(), enabled = held < 0)) {
                 all.forEachIndexed { i, p ->
@@ -99,11 +98,13 @@ internal fun RouteCard(start: Place?, stops: List<Place>, end: Place, ink: Color
                         if (i in 1 until all.size - 1) Box(Modifier.size(34.dp).clickable { put(now.filterIndexed { k, _ -> k != i }) }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .7f), 15.dp) }
                         Box(Modifier.size(38.dp, rowH).pointerInput(i) { detectVerticalDragGestures({ held = i; moved = 0f }, { drop() }, { held = -1; moved = 0f }) { c, d -> c.consume(); moved += d } }, contentAlignment = Alignment.Center) { MapGlyph("grip", ink.copy(alpha = .6f), 20.dp) }
                     }
-                    if (i < all.size - 1) Box(Modifier.fillMaxWidth().padding(start = 34.dp).height(1.dp).background(ink.copy(alpha = .1f)))
+                    // + rides on the line above the destination, between where from and where to: the new stop goes in right there
+                    if (i < all.size - 1) Box(Modifier.fillMaxWidth().padding(start = 34.dp).height(1.dp).zIndex(if (i == all.size - 2) 2f else 0f).background(ink.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
+                        if (i == all.size - 2 && held < 0) Box(Modifier.requiredSize(28.dp).clip(if (T.material) CircleShape else shape).background(if (T.dark) Color(0xFF1C1D20) else Color(0xFFF4F5F7)).border(1.dp, ink.copy(alpha = .18f), if (T.material) CircleShape else shape).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 16.dp) }
+                    }
                 }
             }
         }
-        if (!tight) Box(Modifier.size(44.dp).clip(if (T.material) CircleShape else shape).background(glass).clickable { add() }, contentAlignment = Alignment.Center) { PIcon("add", ink, 21.dp) }
     }
 }
 
