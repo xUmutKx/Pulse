@@ -112,3 +112,7 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Ekran görüntüsü düzenleyici: köşeli kırpma, T aracında metni kopyalama.
 - Paylaş menüsü: link hedefleri Ayarlar > Genel altında açılıp kapanır.
 - #345 eksik: odak modu ve Ay/Mars temaları. #341 yalnız soru. Issue lar kapatılmadı (onay bekliyor).
+
+## Konsol ve harita modelleri (derlenmedi, telefonda denenmedi)
+- Masaüstü disk oynatıcı: render edilmiş, uzun ince konsol (scripts/render_console.py).
+- Haritalar: apartman ve kuleler yeniden hazır 3B modellerle; 3D modeller ekranında "Hazır modeller" anahtarı.
