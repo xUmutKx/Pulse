@@ -20,3 +20,6 @@ Checked: on a software canvas stand-in (`_test/run.js`) whole nights, each job, 
 - Bots with characters (the liar, the quiet one, the accuser), lines that depend on who speaks.
 ## Files
 sim.js rules and bots; art.js all drawing; jobs.js the hand jobs; sound.js; game.js pages, controls, light, talk; _test/. Save key `sahte` (+ `sahte.plus`).
+
+## 2027-01-02: three new jobs
+Fill the oil lamp (hold the jug, let go between two marks; over the top it spills and starts again), Turn the tiles (3x3 Iznik tiles, tap to turn until the pattern meets), Polish the helmet (rub until the bar is full). Six new places: Great Hall (lamp, helmet), Tile Room, Picture Gallery, Stone Court, Workshop; the Great Hall had no job before. SPOTS only grew at the end, old indices kept. _test/jobs.js plays lamp and tiles; the page stand-in grows about 45 MB a frame, so run parts of it alone.

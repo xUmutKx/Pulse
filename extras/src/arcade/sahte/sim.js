@@ -26,7 +26,8 @@ const FURN=[['gong',31,22,2,1],['column',26,19,1,1],['column',37,19,1,1],['colum
  ['booth',51,38,4,2],['rope',48,41,2,1],['rope',57,41,2,1],['bust',60,35,1,1]];
 /* jobs: kind, room, the cell one stands on, where the thing itself hangs or lies */
 const SPOTS=[['mend',1,7,9],['dust',1,14,4],['dust',2,27,4],['hang',2,32,4],['hang',2,36,5],['coins',3,49,8],['coins',3,57,10],['label',3,59,5],
- ['mend',4,4,20],['label',4,10,19],['wind',5,50,20],['wind',5,55,19],['hang',5,59,21],['wind',6,16,40],['label',6,7,35],['mend',7,27,35],['dust',7,37,35],['coins',8,50,37],['dust',8,49,35],['label',8,58,36]];
+ ['mend',4,4,20],['label',4,10,19],['wind',5,50,20],['wind',5,55,19],['hang',5,59,21],['wind',6,16,40],['label',6,7,35],['mend',7,27,35],['dust',7,37,35],['coins',8,50,37],['dust',8,49,35],['label',8,58,36],
+ ['lamp',0,27,20],['tiles',4,13,25],['polish',0,36,21],['lamp',7,30,40],['tiles',2,30,10],['polish',1,12,12]];
 /* the pictures one can slip through: groups lead to each other */
 const DOORS=[[1,10,3,0],[4,13,18,0],[6,11,33,0],[3,52,3,1],[5,57,18,1],[8,55,34,1],[2,30,3,2],[7,31,34,2]];
 const FIX={dark:{r:6,x:17,y:34,n:['Fuse box','Sigorta kutusu']},damp:{r:1,x:4,y:5,n:['Climate valve','İklim vanası']}};

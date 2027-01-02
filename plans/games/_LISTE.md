@@ -29,7 +29,7 @@ Kimlik = klasör: `extras/src/arcade/<kimlik>/`, hepsi main dalında. Site: http
 | `kilim` | Woven Road / Kilim Yolu | Loop Hero | kilim-plan.md | 1 yürüyücü, 14 kart, 6 düşman, Büyük Güve, 6 evli köy (Nakış evi) | iki yürüyücü daha, üç yeni kumaş, kendi destesini seçme |
 | `nar` | Nar: Two Nights / Nar: İki Gece | The Messenger | nar-plan.md | iki bölge: Fener Mahallesi (boss Davulcu) ve İp Yürüyüşü (halkada sallanma) | İp Yürüyüşü’nün bossu, 5 bölge daha (yaklaşık 2 saat), sonra açılan şehir |
 | `acikisik` | Left Burning / Açık Kalan Işık | Slenderman tarzı korku serisi | acikisik-plan.md | 1. iş: çam kampı, 5 lamba, Pervane | 1. işin tamamı (45-60 dk), sonra koridor, market, göl, havuz, gece otobüsü |
-| `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
+| `sahte` | The Forgery / Sahte Eser | Among Us | sahte-plan.md | 9 odalı müze, 6-10 eser, 9 çeşit iş 26 yerde, botlarla, iki taraf da oynanır | çevrimiçi oynama, sonra yeni haritalar |
 | `tenekeay` | Tin Moon / Teneke Ay | Roblox tycoon oyunları | tenekeay-plan.md | 4 güverte, 21 yapı, yaklaşık 14 dk (bot) | roket siparişleri ve makas, kuzey güverte, yeni aylar |
 | `leke` | Blot: The Spoiled Atlas / Leke: Bozulan Atlas | Plague Inc | leke-plan.md | 5 tür, 6 senaryo, 57 ülke, 75 deniz ve 37 hava yolu, yaşayan mürekkep | yeni türler: uğultu, ayna, rüya; daha çok senaryo |
 | `maya` | What If It Rises / Ya Tutarsa | yutarak büyüme (Katamari, Hole.io) | maya-plan.md | mutfak: 1,2 cm’den 84 cm’ye, 1270 eşya | merdiven ve daireler, sokak, çarşı, şehir, göl |

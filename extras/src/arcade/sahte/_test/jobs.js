@@ -7,4 +7,7 @@ run('wind',10,()=>{p.ev('pointerdown',at(230,150));for(let a=0;a<27;a+=.2){p.ev(
 run('mend',0,()=>{const mid=[[0,1.1],[1.1,2.5],[2.5,3.7],[3.7,5.1],[5.1,Math.PI*2]].map(([a,b])=>[150+52*Math.cos((a+b)/2),150+52*Math.sin((a+b)/2)]);[[42,52],[256,58],[46,250],[252,246],[150,276]].forEach((q,i)=>drag(q[0],q[1],mid[i][0],mid[i][1]))});
 run('coins',5,()=>{for(let r=0;r<3;r++)for(let t=0;t<3;t++){for(let i=0;i<9;i++)drag(50+(i%5)*50+(i>4?25:0),52+(i/5|0)*54,55+t*96,230);for(let i=0;i<20;i++)drag(20+(i%10)*28,130,55+t*96,230)}});
 run('label',7,()=>{for(let r=0;r<3;r++)for(let a=0;a<3;a++)for(let b=0;b<3;b++)drag(54+a*96,262,54+b*96,198)});
+run('lamp',20,()=>{/* fill, read the level through the draw, let go between the marks */p.ev('pointerdown',at(150,150));for(let i=0;i<400&&G.job&&!G.job.end;i++){p.step(.02);const j=G.job.j;let lv=null,ms=[];const c={fillRect(x,y,w,h){if(x===138&&w===64&&h<80.5&&y>139)lv=h/80},moveTo(x,y){if(x===130)ms.push((220-y)/80)}};const px=new Proxy(c,{get:(t,k)=>k in t?t[k]:(k==='createLinearGradient'||k==='createRadialGradient')?()=>({addColorStop(){}}):()=>{},set:()=>true});j.draw(px);if(lv!=null&&ms.length===2&&lv>(ms[0]+ms[1])/2){p.ev('pointerup',at(150,150));break}}});
+run('tiles',21,()=>{const R=G.job.j.R;for(let i=0;i<9;i++)for(let g=0;g<4&&R[i]!==0;g++){p.ev('pointerdown',at(70+(i%3)*80,70+(i/3|0)*80));p.ev('pointerup',at(70+(i%3)*80,70+(i/3|0)*80))}p.step(.02)});
+run('polish',22,()=>{for(let r=0;r<3;r++)for(let y=58;y<212;y+=10)drag(45,y,255,y,18)});
 console.log('jobs counted',G.S.p[0].jobs.filter(j=>j.d).length)})()
