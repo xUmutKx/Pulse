@@ -9,6 +9,9 @@ Asked: a life game in the manner of The Sims, playable both as a pixel game and 
 ## Stage 1 (done 2027-01-01)
 One furnished house and garden, Defne, 6 needs, 23 things to do (each in steps at their real places: fridge, counter, stove, table), a queue that can be taken back, she decides herself when idle, 4 skills, day and night with lamps per room, money from work and pictures, a small daily bill, wishes, clothes, save with export and import, lesson at the start, EN + TR, touch, mouse, keyboard.
 
+## Stage 2a (2027-01-02, done): who she is and how she feels
+Every new life draws 3 of 8 traits (Cheerful, Tidy, Night owl, Foodie, Artistic, Sociable, Bookworm, Hard-working) that change how fast needs run down and what some acts give. Feelings with a cause last a while: Well fed (after cooking), Fresh (shower), Had fun (film, dance, game), Well rested (a full night), Glad (a wish), Tired of work, and the bad ones when a need falls under 10 (Starving, Grubby, Lonely, Worn out). Each adds to or takes from the mood and some slow a need; they show under the wishes and are said when they come. Old saves get Cheerful, Artistic, Foodie. Checked with hane-tools/run.js (every action, a week alone).
+
 ## Stage 2: a family and a street
 - Make a person: face, hair, body, clothes, 3 of 24 traits that change what they like and how they act. Up to 8 in a house; children, old people, cats and dogs.
 - Relations: friendship, love, grudge; talks made of little drawn pictures, not babble. Guests, neighbours at the fence, parties. Marriage, birth, growing old (can be switched off).
