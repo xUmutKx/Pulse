@@ -13,12 +13,12 @@ const LANDS=[
     way:[[500,520],[640,450],[660,620],[470,690],[310,560],[350,330],[610,250],[840,400],[840,720],[560,890],[200,820],[110,500],[170,170],[520,90],[880,130]]}];
 const SQUARES=28,TILE={f:['🚀','#3fce50'],b:['🍌','#ff5a4a'],r:['🎲','#ffc93a'],s:['🌀','#b06aff'],g:['🪙','#ffe27a']};
 /** [SQUARES] places evenly along a land's road. */
-function road(way){const len=[0];for(let i=1;i<way.length;i++)len.push(len[i-1]+Math.hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]));const all=len.at(-1);
+function isleRoad(way){const len=[0];for(let i=1;i<way.length;i++)len.push(len[i-1]+Math.hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]));const all=len.at(-1);
   return Array.from({length:SQUARES},(_,k)=>{const d=all*k/(SQUARES-1);let i=1;while(i<way.length-1&&len[i]<d)i++;const u=cl((d-len[i-1])/(len[i]-len[i-1]||1),0,1);return[way[i-1][0]+(way[i][0]-way[i-1][0])*u,way[i-1][1]+(way[i][1]-way[i-1][1])*u]})}
 function isle(){const n=M.n,L=LANDS[D.map%4];M.rounds=999;M.teams=0;
   // the special squares lie differently every time, never on the first two or the last
   const kinds=Array(SQUARES).fill(''),free=[...Array(SQUARES-3).keys()].map(i=>i+2).sort(()=>Math.random()-.5);[...'fffbbbrrsggg'].forEach(k=>kinds[free.pop()]=k);
-  IS={L,at:road(L.way),kinds,pos:Array(n).fill(0),show:Array(n).fill(0),who:0,turn:1,die:0,state:'ask',wait:0,left:0,dir:1,say:t('Throw the die!','Zar at!'),won:-1,then:performance.now()};
+  IS={L,at:isleRoad(L.way),kinds,pos:Array(n).fill(0),show:Array(n).fill(0),who:0,turn:1,die:0,state:'ask',wait:0,left:0,dir:1,say:t('Throw the die!','Zar at!'),won:-1,then:performance.now()};
   layout([...Array(M.h).keys()]);dress();phase='isle';isleAsk()}
 function isleAsk(){const i=IS.who;IS.state='ask';IS.wait=i<M.h?0:.9;IS.die=0;
   actions(i<M.h?`<button class="btn go" data-a="roll" style="background:${COL[i]}">🎲 ${Net_.name(i)}</button>${btn('home',t('Leave','Çık'))}`:btn('home',t('Leave','Çık')))}
