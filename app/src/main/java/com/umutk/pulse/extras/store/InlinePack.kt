@@ -162,8 +162,8 @@ object HdWalls {
             "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 592042L, "1.6.1", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "350fc211a2c49856f34b859888c832a0ba38df559312d87a88a02ca8b6e59e19", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 121L, "2026-12-27T00:00:00Z")
             // out of the APK to make it lighter, fetched on their first use (PackAssets); built by scripts/srcpack.py
-            "megagames" -> return ExtraModule(id, "Built-in games", "Yerleşik oyunlar", "veri", "oyun", 1410641L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
-                "d391ec306db2bd518a782bfc2e67b61c0a687d515dfc072d47e10dcc27c0c1d6", null, null, null, null, "LicenseRef-Pulse", null, null, "Built-in games", "Yerleşik oyunlar", 121L, "2026-12-26T00:00:00Z")
+            "megagames" -> return ExtraModule(id, "Built-in games", "Yerleşik oyunlar", "veri", "oyun", 1416120L, "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
+                "47dc8aa399beacc6acdef01bfd641029560aaa366115c1fe802b6efd1aec7737", null, null, null, null, "LicenseRef-Pulse", null, null, "Built-in games", "Yerleşik oyunlar", 121L, "2027-01-02T00:00:00Z")
             "streetart" -> return ExtraModule(id, "Street game surfaces", "Sokak oyunu yüzeyleri", "veri", "oyun", 8488122L, "1.2.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/${com.umutk.pulse.BuildConfig.PACK_REF}/extras/packs/$id.zip",
                 "5ab7e5651a7628f45c58a38525b6aff3cc26cc7aa0b00bdef788c86472654c1b", null, null, null, null, "CC0-1.0", null, null, "Street game surfaces", "Sokak oyunu yüzeyleri", 121L, "2026-12-26T00:00:00Z")
             // real places for the street game, plans and words only (extras/src/places, scripts/streetplaces.py); listed on the game's telephone under Places

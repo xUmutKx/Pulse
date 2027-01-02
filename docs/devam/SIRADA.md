@@ -6,11 +6,12 @@
 - [x] Buyurun: kampüs, müze, gemi, otel, lokanta; oda alanı parmakla çizilir; bahçeler; sıra; yeni karakterler; çalışan taşıma ve listeden sürükleme; piksel görünüm; gemide güverteler, makine dairesi, havuz, filikalar.
 - [x] Buyurun gemisi: Titanic'ten esinli görünüm (siyah gövde, dört baca, balkonlar).
 - [ ] Buyurun: binaların kendi kuralları (okulda dönem ve not, müzede keşif, gemide rota, otelde oda anahtarı ve temizlik).
-- [ ] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
+- [x] Stres Oyuncakları: grafikler çok daha iyi olacak; yüklenen antistress APK'sındaki oyuncak türlerinden fikir al (görsel ve kod kopyalanmaz).
 - [ ] Circle to Search: telefon yataydayken ekran görüntüsü ters/yan dönüyor.
 - [ ] Krallık oyunu (2.5D olan): yapay zekâlı krallıklar büyür; tarih, karakter özellikleri, krizler, yönetim, savaş ve ittifak, daha derin teknoloji; uzay istasyonu, Ay ve Mars kolonisi; daha çok biyom, ağaç ve canlı çeşidi (boy farkı, sinek, yılan, kurbağa); büyük harita.
 - [ ] Pijama: sağ/sol el düğmeleri yerine parmakla; yatayda ekran ikiye bölünür (sağ yarı sağ el, sol yarı sol el); daha çok yol, mantıklı tırmanma, bulmacalar; baş ile gövde arasındaki boşluğa bak.
 - [ ] Hane: kendi karakterini yaratma (yuvarlak top kafa gibi durmasın), piksel görünümü de kaliteli olsun, evin dışı görünsün ve yeşil olsun, bol eşya; ek paket gibi içerik (aşk, aile, ev, dışarı), bu türün bilinen oyunlarından esinli ama kopya değil.
+- [ ] Şehir kurma oyunu (Ilıcapınar ekranı): elektrik kabloyla taşınır, santral ve eşya yerleşimi; gürültü, koku, kirlilik; daha geniş okyanus; binalar zamanla gelişir; 2.5D gezinti; DLC gibi ek paketler (8 paket); amaçlar ve senaryolar; çok daha fazla içerik.
 
 ## Eskiden kalanlar
 
