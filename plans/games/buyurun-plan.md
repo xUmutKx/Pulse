@@ -13,6 +13,8 @@ An architect's desk. Each house is a model of card and balsa on a green cutting 
 ## The other four houses (2027-01-02)
 `houses.js` and `models6.js`: campus, museum, ship, hotel, one place each on the same floor engine; medical rooms and things are hidden there. Each has 2 first rooms, 6 to 9 rooms for wishes, its own staff names, events and jobs. Card pictures added to thumbs.webp. Still open: their own rules (term and marks, expeditions, route and ports, keys and cleaning rounds).
 
+Since then (2027-01-02): five places (restaurant added); rooms drawn by finger; queues in lines; workers carried and dragged off the hiring list; ship with `decks` in REGS, stairs and engines placed by `welcome()`, hull drawn from the deck rects in land.js; pixel look is `pixel()` in main.js (coarse canvas), key `buyurun.px`.
+
 ## What stands today (stage 2a, pushed 2027-01-01 04:52)
 - Five hospitals (REGS in data.js): Old Town, Harbour (people come in waves), Snow Plateau (cold, stoves), Film Lot (looks pay), Desert Fair (heat, water). Each has its own floor shape, complaints, 3 stars, scenery, colour and its own save. Stars of all of them open the next (0, 1, 3, 5, 8) and open rooms and decorations.
 - 18 rooms (11 cures, desk, look, listen, tea, toilets, shop, study), 11 complaints, 44 things: 42 in the DECO/ROOMS lists with calm and beauty, on floor, as rug, on walls. Beauty of the whole raises patience and pay; decorations inside a room raise its quality.
