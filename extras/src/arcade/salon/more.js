@@ -13,13 +13,13 @@ const Rack=(()=>{const X=Hall.HW-.07,WIDE=2.5,Y0=2.24,TOP=3.24,MOST=49/* as many
     const RI=.27;BX=.32;BY=.23;body=T.slab(BX,BY,.04,.006,0xffffff,PLAIN,.002).done();
     const m=new Mesh(),n=(c,x,y,z,w,h,d,k=OAK)=>B(m,c,x,y,z,w,h,d,k),wood=0x5e371d,e=0x3a2415,th=.019,y=Y0,n_=list.length;
     // what stands where, from the reader's left: a run of spines, a cover, a pile, a thing
-    const pile=Math.min(9,n_/5|0),rest=Math.max(0,n_-2*pile-2),r1=Math.ceil(rest/3),r2=Math.ceil((rest-r1)/2),plan=[['s',r1],['f',1],['g','bot'],['p',pile],['s',r2],['g','clock'],['p',pile],['f',1],['s',rest-r1-r2],['g','globe']];
-    const wide={s:k=>k*(th+.0015),f:k=>k*(BX+.02),p:()=>BY+.02,g:()=>.13},used=plan.reduce((a,[t_,k])=>a+wide[t_](k),0),gap=Math.max(.004,(WIDE-used)/(plan.length-1));
+    const pile=Math.min(9,n_/5|0),rest=Math.max(0,n_-2*pile-2),r1=Math.ceil(rest/3),r2=Math.ceil((rest-r1)/2),plan=[['s',r1],['f',1],['g','bot'],['p',pile],['p',pile],['s',r2],['g','clock'],['f',1],['s',rest-r1-r2],['g','globe']];
+    const wide={s:k=>k*(th+.0015)+(k>4?.06:0),f:k=>k*(BX+.02),p:()=>BY+.02,g:()=>.13},used=plan.reduce((a,[t_,k])=>a+wide[t_](k),0),gap=Math.max(.004,(WIDE-used)/(plan.length-1));
     cases=[];let z=-WIDE/2,at=0;
     const put1=(q)=>{const it=list[at++];if(!it)return;const gi=GAMES.length,o=Lib.OWN[it.id],d=it.d||'',no=cases.length,cap=CAPS[Math.max(0,Math.min(2,(q.z+WIDE/2)/WIDE*3|0))];GAMES.push([it.id,it.t?it.t[0]:o?o[0]:it.n,it.t?it.t[1]:o?o[1]:it.n,it.t?it.e[0]:o?o[4]:d,it.t?it.e[1]:o?o[5]:d,'1',it.c]);
       const b={k:0,hot:0,kind:'case',it,l:[gi],g:GAMES[gi],gi,c:it.c,cap,no,h:th,th,hk:1,spine:true,x:X-.09,ry:0,rz:0,t:'f',dir:-1,side:1,i:box.length,...q};box.push(b);cases.push(b)};
     for(const[kind,k]of plan){const w=wide[kind](k);
-      if(kind==='s')for(let i=0;i<k;i++){const hk=[1,.95,.98,.93][(i*7+at)%4];put1({w:th,h:BY*hk,hk,y:y+BY*hk/2+.012,z:z+i*(th+.0015)+th/2,rx:PI/2})}
+      if(kind==='s')for(let i=0;i<k;i++){const hk=[1,.95,.98,.93][(i*7+at)%4],lean=k>4&&i>=k-2?.24:0/* the last two of a run lean on the rest */;put1({w:th,h:BY*hk,hk,y:y+BY*hk/2*Math.cos(lean)+.012+th/2*Math.sin(lean),z:z+i*(th+.0015)+th/2+(lean?BY*hk/2*Math.sin(lean)+(i-k+2)*.004:0),rx:PI/2+lean})}
       else if(kind==='f')put1({spine:false,w:BX,h:BY,th:.022,x:X-.07,y:y+BY/2+.012,z:z+w/2,ry:-PI/2,rx:PI/2});
       else if(kind==='p')for(let i=0;i<k;i++)put1({w:BY,h:th,y:y+.012+th/2+i*(th+.001),z:z+w/2+[0,.006,-.005,.003][i%4],rx:0});
       else{m.push().move(X-.11,y+.012,z+w/2).ry(-PI/2);gadget(m,k,0,0,0);m.pop()}
