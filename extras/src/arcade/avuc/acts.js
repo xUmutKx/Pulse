@@ -117,7 +117,7 @@ pw('bless','r_war','Set at war','Savaştır','t',(x,y)=>{const c=CT[zon[zAt(x|0,
 /* a brush that goes over a tile many times changes it once in a stroke */
 let stroke=new Set();const once=i=>{if(stroke.has(i))return false;stroke.add(i);return true};
 /** The hand at work. ph: 0 touched, 1 moving, 2 held still. */
-let lastUse=-99;function useP(p,x,y,r,ph){if(!inW(x|0,y|0))return;if(ph===0)stroke.clear();const now=UI.now||0;if(p.m==='b'){brush(x|0,y|0,r,(i,u,v,d)=>p.f(i,u,v,d,p));if(ph!==2||WD.tick%6===0)sfx3(p.tab==='land'||p.tab==='biome'?'dig':'tick',x,y);return}
+let lastUse=-99;function useP(p,x,y,r,ph){if(!inW(x|0,y|0))return;if(ph===0)stroke.clear();const now=UI.now||0;if(p.m==='b'){const K_=GAME.brush||'round',X=x|0,Y=y|0;brush(X,Y,r,(i,u,v,d)=>{if(K_==='spray'&&r&&Math.random()>.22||K_==='ring'&&r>1&&d<r-1.4||K_==='diamond'&&Math.abs(u-X)+Math.abs(v-Y)>r)return;p.f(i,u,v,d,p)},K_==='square');if(ph!==2||WD.tick%6===0)sfx3(p.tab==='land'||p.tab==='biome'?'dig':'tick',x,y);return}
   if(p.m==='d'||p.m==='t'){if(ph!==0&&(p.m==='t'&&!p.rate||now-lastUse<(p.rate||10)*16))return;if(ph!==0&&p.kin!==undefined&&ph===2)return;lastUse=now;p.f(x,y);return}if(p.m==='h'){p.f(x,y);return}
   if(p.m==='u'){if(!p.f)return;if(p.many&&r>1){const l=[];around(x,y,r+.5,u=>{l.push(u)});for(const u of l)if(!u.dead&&once('u'+u.id))p.f(u);return}const u=unitAt(x,y);if(u&&once('u'+u.id))p.f(u)}}
 function unitAt(x,y,r=1.6){let b=null,d=r*r;around(x,y,r+1.5,(u,e)=>{const q=e-Math.min(2,u.sz*.5)*.6-(isCiv(u)?.3:0);if(!u.hide&&q<d){d=q;b=u}});return b}
