@@ -36,7 +36,7 @@ let ac=null;const snd={on(){if(M.mute)return null;try{ac=ac||new(window.AudioCon
 
 /* ---- the shift ---- */
 const pickN=(l,n,r)=>{l=l.slice();const o=[];while(o.length<n&&l.length)o.push(l.splice(r()*l.length|0,1)[0]);return o};
-function begin(again){const g=city.g,lv=Plus.level,first=!M.n||!!again,r=Math.random,talk=pickN(CALLS.filter(q=>!q.none&&!(first&&q.id==='oil')),7,r),no=pickN(CALLS.filter(q=>q.none),1,r),wire=pickN(WIRES,6,r);
+function begin(again){const g=city.g,lv=Plus.level,first=!M.n||!!again,r=Math.random,late=!first&&M.n>=3?1:0,talk=pickN(CALLS.filter(q=>!q.none&&!(first&&q.id==='oil')),7+late*2,r),no=pickN(CALLS.filter(q=>q.none),1+late,r),wire=pickN(WIRES,6+late*2,r);
   /* the first night starts with the kitchen fire: one vehicle, one good word */
   const mid=[...talk.slice(first?0:1),...no].sort(()=>r()-.5),l=[first?CALLS.find(q=>q.id==='oil'):talk[0]];while(mid.length||wire.length)l.push(wire.length&&(!mid.length||r()<.44)?wire.pop():mid.pop());
   const sky=first?'clear':['clear','clear','rain','match','storm'][r()*5|0];

@@ -33,3 +33,6 @@ Notes and rig: (only in the chat's own folder, not in the repo)
 - On the site the "All games / full screen / install" buttons lie over the open events list on a wide screen.
 - Push only through tools/gate.sh (tests first): one push without it broke the start for about a minute.
 - Turkish cover: briefs/soon/hatta-cover-tr.jpg.
+
+## 2027-01-02: more calls, longer nights
+Calls: 10 with talk + 2 with none became 18 + 4 (deep cut, bee sting, low sugar, basement flood, smoke in the corridor, baby coming, a man on the road, face drooping; a cat up a tree, a joke call). Radio: 10 became 16 (boat, parked car, shoplifter, cold man on a bench, water main, fireworks). First aid stays with common public advice. From the fourth night a shift holds 9 calls, 2 with none and 8 over the radio (was 7, 1, 6).
