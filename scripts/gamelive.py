@@ -2,7 +2,7 @@
 """The games one by one, as Game Hub reads them to say that there is an update: gamelive.py <folder>
 Every game of extras/src/arcade becomes <id>.zip, the built-in ones and VoxelCraft's scripts too, and games.json says what is in each (file: SHA-256).
 .github/workflows/games.yml puts the folder on the branch "games" whenever a game changes on main, so a game is brought up to date without a new Pulse. Saves live in the page's own store and are not touched."""
-import hashlib, io, json, os, re, sys, zipfile
+import hashlib, io, json, os, re, sys, tempfile, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arcadepack as ap
 src = os.path.join(ap.root, 'extras', 'src'); out = sys.argv[1]; os.makedirs(out, exist_ok=True)
@@ -18,6 +18,9 @@ def read(d, keep):
 
 def game(d):
     r = read(d, lambda f: True)
+    if os.path.basename(d) == 'kose':
+        with tempfile.TemporaryDirectory() as t:
+            ap.nest(os.path.dirname(d), t); r.update(read(t, lambda f: True))
     for f in r:
         if f.endswith(('.html', '.js')):
             t = r[f].decode('utf-8', 'surrogateescape')

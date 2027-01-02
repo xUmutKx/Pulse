@@ -8,11 +8,11 @@
 
 ## Eksik ve zayıf
 - Telefonda hiç denenmedi (yalnız tarayıcı): joystick hissi, 3D hızı, ısınma.
-- Online yok; rakiplerin hepsi bot.
+- Online var (oda kodu, 8 kişiye kadar); iki tarayıcı sayfasıyla denendi, telefonda denenmedi.
 - Karakterler kutu ve daireden; görünüm seçimi (3 4 5'teki gibi dükkân) yok.
 - 3D'de gölge yok; duvar arkasında kalan oyuncu görünmüyor.
 - Botlar engelde takılabiliyor; Bayrak maçları 300 saniyede 3'e zor ulaşıyor (ölçülen: 0:0 – 2:1).
-- Son Kalan botlarla kısa sürüyor (10–20 sn): ada büyümeli ya da çember yavaşlamalı.
+- Son Kalan büyük sahada (4 kat), botlarla 2,5–7 dakika.
 - Ses yalnız bip; müzik yok. Başarım yok.
 
 ## Sıradaki geliştirmeler (önem sırasıyla)
@@ -20,7 +20,7 @@
 2. Bayrak'ta botlar: biri taşırken diğerleri eşlik etsin, biri üssü korusun.
 3. Duvar arkasında silüet; yakın çekim ve hafif gölge.
 4. Karakter seçimi ve görünümler.
-5. Online (ortak _net.js ile).
+5. Online: kopup geri gelme, kurucu çıkınca devretme.
 
 ## Yeni eklenen oyunlar (durum)
 - 3 4 5 Kişilik Oyunlar: 153 oyun hatasız bitiyor (botlarla denendi); telefonda denenmedi.
