@@ -104,3 +104,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Tuz Bülteni: 3-6. günler, yatakhane, Nazlı seçimi (24 günün 6’sı; derlenmedi, telefonda denenmedi).
 - Bir Adres: 4-10. günler (adres, hesap, yatak listesi, depo işi; derlenmedi, telefonda denenmedi).
 - Nar: ikinci bölüm İp Yürüyüşü, halkada sallanma (boss yok; telefonda denenmedi).
+- Sahipsiz Pijama: Damlar uzadı (çamaşır asansörü, ikinci tel, yeni son çatı; telefonda denenmedi).
